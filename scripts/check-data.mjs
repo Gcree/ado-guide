@@ -81,6 +81,17 @@ for (const tour of TOURS) {
       if (!songsMap.has(sid)) error(`[tour:${tour.id}/${g.id}] 找不到歌曲 ID "${sid}"`);
     }
   }
+  if (tour.wishlist && Array.isArray(tour.wishlist.songs)) {
+    for (const x of tour.wishlist.songs) {
+      if (typeof x === "string") {
+        if (!songsMap.has(x)) error(`[tour:${tour.id}/wishlist] 找不到歌曲 ID "${x}"`);
+      } else if (!x || typeof x !== "object" || (!x.id && !x.ja)) {
+        error(`[tour:${tour.id}/wishlist] 項目要是歌曲 ID、{ id } 或 { ja }`);
+      } else if (x.id && !songsMap.has(x.id)) {
+        error(`[tour:${tour.id}/wishlist] 找不到歌曲 ID "${x.id}"`);
+      }
+    }
+  }
   for (const sh of (tour.shows || [])) {
     if (!isValidDate(sh.date)) error(`[tour:${tour.id}/${sh.id}] 日期格式錯誤: ${sh.date}`);
     // 實際歌單（songs／encore）：歌曲 ID，或本站還沒收錄的 { ja: "曲名" }（可加 id 連到已收錄的歌）

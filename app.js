@@ -285,6 +285,21 @@
   let mySetlist = loadSetlist(store, VALID_SONG_IDS);
   let sharedList = null;
   let activePlayList = null;
+  const NAV_QUEUE_KEY = "nav-queue";
+  function loadNavQueue() {
+    try {
+      const parsed = JSON.parse(session.get(NAV_QUEUE_KEY) || "null");
+      return Array.isArray(parsed) ? parsed.filter(id => BY[id]) : null;
+    } catch (e) { return null; }
+  }
+  function saveNavQueue(ids) {
+    navQueue = Array.isArray(ids) && ids.length ? [...new Set(ids.filter(id => BY[id]))] : null;
+    try {
+      if (navQueue) sessionStorage.setItem(NAV_QUEUE_KEY, JSON.stringify(navQueue));
+      else sessionStorage.removeItem(NAV_QUEUE_KEY);
+    } catch (e) {}
+  }
+  let navQueue = loadNavQueue();
   const cntSetlistEl = document.getElementById("cntSetlist");
   const masteryBarEl = document.getElementById("masteryBar");
   const masteryLabelEl = document.getElementById("masteryLabel");
@@ -462,6 +477,21 @@
     moreBtn.textContent = rest ? T("再看 {0} 首", Math.min(STEP, rest)) : T("收合清單");
   }
   // free：粉絲說沒有固定應援；hold（含 sug）：還查不到可靠的應援資料
+  function currentListSongs() {
+    const rawTerm = (listQ ? listQ.value : "").trim();
+    const term = rawTerm.toLowerCase();
+    const cleanTerm = cleanSearchStr(term);
+    const matchesTerm = s => !term || matchScore(s, term, cleanTerm) >= 0;
+    if (filter === "setlist") {
+      const sourceIds = sharedList || mySetlist;
+      const rows = sourceIds.map(id => BY[id]).filter(Boolean).filter(matchesTerm);
+      if (sort === "cheer") rows.sort((a, b) => b.cheer - a.cheer || a.no - b.no);
+      return rows;
+    }
+    const rows = ordered().filter(s => matchesTerm(s) && matchesCategory(s));
+    if (filter === "frequent" && sort !== "cheer") rows.sort((a, b) => FREQ_ORDER.get(a.id) - FREQ_ORDER.get(b.id));
+    return rows;
+  }
   function renderList() {
     clearTimeout(searchTimer);
     searchTimer = 0;
@@ -469,15 +499,7 @@
     const term = rawTerm.toLowerCase();
     const cleanTerm = cleanSearchStr(term);
     const matchesTerm = s => !term || matchScore(s, term, cleanTerm) >= 0;
-    let rows;
-    if (filter === "setlist") {
-      const sourceIds = sharedList || mySetlist;
-      rows = sourceIds.map(id => BY[id]).filter(Boolean).filter(matchesTerm);
-      if (sort === "cheer") rows.sort((a, b) => b.cheer - a.cheer || a.no - b.no);
-    } else {
-      rows = ordered().filter(s => matchesTerm(s) && matchesCategory(s));
-      if (filter === "frequent" && sort !== "cheer") rows.sort((a, b) => FREQ_ORDER.get(a.id) - FREQ_ORDER.get(b.id));
-    }
+    const rows = currentListSongs();
     const quizBest = loadQuizBest(store), mySet = new Set(mySetlist);
     list.innerHTML = rows.map(s => rowHtml(s, quizBest, mySet)).join("");
     const plain = !term && (filter === "original" || filter === "all"), total = rows.length;
@@ -524,6 +546,15 @@
     if (!a || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey || ev.button !== 0) return;
     if (BY[a.dataset.id]) {
       ev.preventDefault();
+      if (a.closest("#songList")) {
+        saveNavQueue(currentListSongs().map(s => s.id));
+      } else if (a.closest("#shelf")) {
+        saveNavQueue([...a.closest("#shelf").querySelectorAll("a[data-id]")].map(el => el.dataset.id));
+      } else if (a.closest("#songIndex")) {
+        saveNavQueue([...a.closest("#songIndex").querySelectorAll("a[data-id]")].map(el => el.dataset.id));
+      } else {
+        saveNavQueue(null);
+      }
       location.hash = a.dataset.id;
     }
   });
@@ -537,6 +568,7 @@
       const ids = activeSetlistIds();
       if (!ids.length) return;
       activePlayList = [...ids];
+      saveNavQueue(null);
       if (BY[ids[0]]) tapPlay(BY[ids[0]]);
       if (PAGE_SONG) goSong(ids[0]);
       else location.hash = ids[0];
@@ -2631,7 +2663,7 @@
       }
     }
   }
-  lyLoaded.then(() => { if (S && !songV.hidden) fillSong(); });
+  lyLoaded.then(() => { if (S && !songV.hidden) { fillSong(); paintNav(S); } });
 
   // 現在動作：以目前這一行為準。沒有動作的行不提示（聽 Ado 唱）
   // 整首沒有逐行標記的歌（自由搖、應援還在整理），整首用同一個提示，不跳字卡
@@ -3195,10 +3227,10 @@
   document.querySelectorAll("#moreDlg button:not([aria-pressed]), #moreDlg a, #toolImmersiveMenuBtn, #toolPipMenuBtn, #rateDlg [data-rate]").forEach(el => el.addEventListener("click", () => setTimeout(closeSheets, 0)));
 
   // ── 練習工具 ──
-  // 優先級判斷：現場影片 (Live Video) > MV > 演唱會音源 (Live Audio)；有現場影片時預設 Live 優先
-  const preferLiveStored = store.get("tool-prefer-live");
-  const preferLiveDefault = preferLiveStored === null ? true : preferLiveStored === "1";
-  const TOOL = { click: store.get("tool-click") === "1", autonext: store.get("tool-autonext") === "1", shuffle: store.get("tool-shuffle") === "1", related: store.get("tool-related") === "1" && store.get("tool-shuffle") !== "1", lamp: store.get("tool-lamp") === "1", "prefer-live": preferLiveDefault };
+  // 優先級判斷：現場影片 (Live Video) > MV > 演唱會音源 (Live Audio)；有現場影片時預設 Live 優先；播完自動下一首預設開啟
+  const TOOL_DEFAULTS = { click: false, autonext: true, shuffle: false, related: false, lamp: false, "prefer-live": true };
+  const readTool = k => { const v = store.get("tool-" + k); return v === null ? TOOL_DEFAULTS[k] : v === "1"; };
+  const TOOL = { click: readTool("click"), autonext: readTool("autonext"), shuffle: readTool("shuffle"), related: readTool("related") && !readTool("shuffle"), lamp: readTool("lamp"), "prefer-live": readTool("prefer-live") };
 
   // ── 隨機播放：下一首（按鈕、播完自動下一首、歌詞小窗的下一首）照洗過的順序走，全部輪過一次才會重複；上一首回到剛剛聽的那首 ──
   // 洗好的順序和聽過的紀錄只記在這個分頁（sessionStorage），關掉分頁就重來
@@ -3220,18 +3252,23 @@
     session.set("shuffle-hist", JSON.stringify(h.slice(-80)));
     session.set("shuffle-queue", JSON.stringify(shufList("shuffle-queue").filter(id => id !== s.id)));
   }
-  function navTargets(s) {
-    if (!TOOL.shuffle && !TOOL.related && activePlayList && activePlayList.length) {
-      const idx = activePlayList.indexOf(s.id);
-      if (idx >= 0) {
-        return [BY[activePlayList[idx - 1]] || null, BY[activePlayList[idx + 1]] || null];
-      }
+  function navSeq(s) {
+    if (activePlayList && activePlayList.length && activePlayList.includes(s.id)) {
+      return activePlayList.map(id => BY[id]).filter(Boolean);
     }
-    const seq = ordered(), at = seq.indexOf(s);
-    if (!TOOL.shuffle && !TOOL.related) return [seq[at - 1], seq[at + 1]];
+    if (navQueue && navQueue.length && navQueue.includes(s.id)) {
+      return navQueue.map(id => BY[id]).filter(Boolean);
+    }
+    const cur = currentListSongs();
+    if (cur.includes(s)) return cur;
+    return ordered();
+  }
+  function navTargets(s) {
+    const seq = navSeq(s), at = seq.indexOf(s);
+    if (!TOOL.shuffle && !TOOL.related) return [seq[at - 1] || null, seq[at + 1] || null];
     const h = shufList("shuffle-hist"), prev = h[h.length - 1] === s.id ? BY[h[h.length - 2]] : null;
     if (TOOL.shuffle) return [prev, shuffleNext(s)];
-    // 接關聯曲：這個分頁還沒聽過的關聯曲先接；都聽過了就照首頁順序往下
+    // 接關聯曲：這個分頁還沒聽過的關聯曲先接；都聽過了就照目前清單順序往下
     const r = relNext(s);
     return [prev, r ? r.s : seq[at + 1] || seq[0], r ? r.why : ""];
   }
@@ -4068,7 +4105,7 @@
       lampConnect();
       return;
     }
-    TOOL[k] = !TOOL[k]; store.set("tool-" + k, TOOL[k] ? "1" : null); paintTools();
+    TOOL[k] = !TOOL[k]; store.set("tool-" + k, TOOL[k] ? "1" : (TOOL_DEFAULTS[k] ? "0" : null)); paintTools();
     if (k === "click" && TOOL.click && !songV.hidden) clickCtx();
     // 隨機播放、接關聯曲只能開一個
     if ((k === "shuffle" || k === "related") && TOOL[k]) { const o = k === "shuffle" ? "related" : "shuffle"; TOOL[o] = false; store.set("tool-" + o, null); paintTools(); }
@@ -4102,11 +4139,17 @@
   // 上次就開著拍點聲：瀏覽器要等使用者點一下或按鍵才肯出聲，第一次互動時把聲音準備好
   ["pointerdown", "keydown"].forEach(ev => document.addEventListener(ev, () => { if (TOOL.click && !songV.hidden) clickCtx(); }, true));
 
-  // 播完自動下一首：跟下一首按鈕同一首（照首頁目前的排序，開了隨機播放就照洗過的順序）
+  // 播完自動下一首：跟下一首按鈕同一首（照目前清單排序，自動跳過尚無 MV 的預留曲；開了隨機播放就照洗過的順序）
   function ended() {
     // 測驗中播完：結算，不跳下一首
     if (QZ) return quizFinish();
     if (!TOOL.autonext || !S) return;
+    if (!TOOL.shuffle && !TOOL.related) {
+      const seq = navSeq(S), at = seq.indexOf(S);
+      const nx = at >= 0 ? seq.slice(at + 1).find(x => Boolean(x && x.yt)) : null;
+      if (nx) goSong(nx.id);
+      return;
+    }
     const nx = navTargets(S)[1];
     if (nx) goSong(nx.id);
   }
@@ -4785,6 +4828,7 @@
       filter = "setlist";
       shown = LIMIT;
       activePlayList = [...parsedList];
+      saveNavQueue(null);
       h = parsedList[0];
       if (!PAGE_SONG) history.replaceState(null, "", `#${h}`);
       else if (h !== PAGE_SONG) history.replaceState(null, "", new URL(`song/${h}/`, document.baseURI));
@@ -4826,6 +4870,7 @@
     } else {
       const wasSong = !songV.hidden;
       activePlayList = null;
+      saveNavQueue(null);
       if (parsedList !== null) {
         sharedList = parsedList;
         filter = "setlist";

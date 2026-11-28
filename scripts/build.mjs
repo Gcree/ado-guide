@@ -839,6 +839,55 @@ function renderLang(L) {
     });});
     update();
   }
+  // 開演倒數橫幅：自動倒數日期最近、還沒結束的那一場（開演後 4 小時內算正在開演）；全部演完就收起來
+  var cd=document.getElementById("tourCount"),cdData=document.getElementById("tourCountData");
+  if(cd&&cdData){
+    var CD=null;try{CD=JSON.parse(cdData.textContent);}catch(e){}
+    if(CD&&CD.shows&&CD.shows.length){
+      var ENDED=4*3600e3,cdShows=CD.shows.map(function(s){return{s:s,at:Date.parse(s.at)};}).sort(function(a,b){return a.at-b.at;});
+      var cdLead=document.getElementById("tourCountLead"),cdName=document.getElementById("tourCountName"),cdMeta=document.getElementById("tourCountMeta"),cdPre=document.getElementById("tourCountPre"),cdNum=document.getElementById("tourCountNum"),cdUnit=document.getElementById("tourCountUnit"),cdBar=document.getElementById("tourCountBar"),cdFill=document.getElementById("tourCountFill"),cdFirst=true;
+      // 進度條：從上一場開演（第一場則從開演前 100 天）走到這一場開演
+      var LEAD=100*864e5;
+      function jstDay(ms){return Math.floor((ms+9*3600e3)/864e5);}
+      function put(el,t){if(el.textContent!==t)el.textContent=t;}
+      function cdRender(){
+        var now=Date.now(),x=null,T=CD.t;
+        for(var i=0;i<cdShows.length;i++)if(now<cdShows[i].at+ENDED){x=cdShows[i];break;}
+        if(!x){cd.hidden=true;return;}
+        var xi=cdShows.indexOf(x),from=xi>0?cdShows[xi-1].at:x.at-LEAD,pct=Math.min(1,Math.max(0,(now-from)/(x.at-from)));
+        var dd=jstDay(x.at)-jstDay(now),state=now>=x.at?"live":dd<=0?"today":dd===1?"tomorrow":"days";
+        put(cdLead,x===cdShows[0]?T.first:T.next);
+        put(cdName,x.s.name);put(cdMeta,x.s.meta);
+        if(state==="days"){put(cdPre,T.pre);put(cdNum,String(dd));put(cdUnit,T.unit);}
+        else{put(cdPre,"");put(cdNum,state==="today"?T.today.replace("{0}",x.s.start):T[state]);put(cdUnit,"");}
+        cd.className="tour-count is-"+state;
+        cd.hidden=false;
+        if(cdBar&&cdFill){
+          // 第一次顯示先讓瀏覽器量過 0% 的樣子，進度條才會從左邊長出來
+          if(cdFirst){void cdFill.offsetWidth;cdFirst=false;}
+          cdFill.style.width=(pct*100).toFixed(2)+"%";
+          cdBar.setAttribute("aria-valuenow",String(Math.round(pct*100)));
+          cdBar.setAttribute("aria-valuetext",[cdPre.textContent,cdNum.textContent,cdUnit.textContent].join(" ").replace(/\s+/g," ").trim());
+        }
+      }
+      // 分頁放著過了午夜、從別頁按上一頁回來都要重算
+      document.addEventListener("visibilitychange",function(){if(!document.hidden)cdRender();});
+      addEventListener("pageshow",function(e){if(e.persisted)cdRender();});
+      setInterval(cdRender,60e3);
+      cdRender();
+    }
+  }
+  // 點巡演頁的單曲卡片進歌曲頁時，記下同一排書架／清單的曲目順序，讓上一首、下一首照這排走
+  document.addEventListener("click",function(e){
+    var a=e.target.closest("a[data-id],a[data-wish-id]");if(!a)return;
+    var box=a.closest(".tour-shelf,.tour-wish,.tour-cover-tier,.tour-day-body");if(!box)return;
+    var ids=[],seen={};
+    box.querySelectorAll("a[data-id],a[data-wish-id]").forEach(function(el){
+      var id=el.getAttribute("data-id")||el.getAttribute("data-wish-id");
+      if(id&&!seen[id]){seen[id]=1;ids.push(id);}
+    });
+    try{if(ids.length)sessionStorage.setItem("nav-queue",JSON.stringify(ids));}catch(err){}
+  });
 })();
 </script>`;
 
@@ -939,11 +988,17 @@ function renderLang(L) {
 
     // ── 版面：主標（直接開練）→ ① 預熱（開演前）→ ② 各場歌單（開演後，每天各自點開）→ 現場小提醒 → 常見問題 ──
     const UI = {
-      zh: { covers: "更多翻唱", coversSub: "預熱沒列到的 {0} 首；加上預熱的 {1} 首，就是本站全部 {2} 首翻唱。", alsoIn: "{0}已列在 {1}", sep: "；", sep2: "", t1: "現場有固定應援", t1s: "過去演唱會已經有固定手燈色、拍手或喊聲，最值得先練", t2: "演唱會唱過", t2s: "Ado 在演唱會唱過，應援還在整理，先把旋律聽熟", t3: "翻唱專輯收錄", t3s: "兩張《歌ってみたアルバム》裡的其他歌", t4: "其他歌ってみた", t4s: "YouTube 上的歌ってみた，依投稿年份由新到舊", playTier: "練這層", older: "顯示更早的翻唱（{0} 首）", olderHide: "收合更早的翻唱", year: "{0} 年", nav: "本頁導覽", prev: "上一組", next: "下一組", play: "練這組", playAll: "開始練預熱歌單", toShows: "看各場歌單", step: "第 {0} 步", songs: "{0} 首", playable: "{0} 首可連播", day: "Day {0}", pending: "尚未開演", tba: "歌單整理中", published: "{0} 首・點開看歌單（含劇透）", playShow: "照這場練", source: "來源", encore: "安可", rotating: "替換曲", notOnSite: "本站尚未收錄", core: "每場都唱的歌", coreSub: "已公開 {0} 場都有唱，還沒公開的場次先練這些", coreSum: "{0} 首・點開看（含劇透）", status0: "還沒開演，先練預熱歌單", statusN: "已公開 {0}／{1} 場歌單", dates: "{0} – {1}・{2} 都市 {3} 場", jst: "時間皆為日本時間，以官方公告為準", view3d: "3D 視野參考" },
-      en: { covers: "More Covers", coversSub: "The {0} covers not in the warm-up. Together with the {1} warm-up songs, that makes all {2} covers on this site.", alsoIn: "{0} is already in group {1}", sep: "; ", sep2: " ", t1: "Confirmed live chants", t1s: "Established lightstick colors, claps or calls from past concerts — practice these first", t2: "Sung live before", t2s: "Ado has sung these in concert; chants are still being confirmed, so learn the melody first", t3: "On the cover albums", t3s: "The rest of both Utattemita Albums", t4: "Other Utattemita covers", t4s: "Utattemita uploads on YouTube, newest first", playTier: "Practice this tier", older: "Show older covers ({0})", olderHide: "Hide older covers", year: "{0}", nav: "On this page", prev: "Previous group", next: "Next group", play: "Practice this set", playAll: "Start warm-up practice", toShows: "Setlists by show", step: "Step {0}", songs: "{0} songs", playable: "{0} playable", day: "Day {0}", pending: "Not yet", tba: "Setlist coming soon", published: "{0} songs · tap to reveal (spoilers)", playShow: "Practice this show", source: "Source", encore: "Encore", rotating: "Rotating", notOnSite: "Not on this site yet", core: "Played at every show", coreSub: "Sung at all {0} published shows — practice these for shows still to come", coreSum: "{0} songs · tap to reveal (spoilers)", status0: "Tour hasn't started — warm up first", statusN: "{0} of {1} setlists published", dates: "{0} – {1} · {2} cities, {3} shows", jst: "Times are JST; check official announcements", view3d: "3D Seat View" },
-      ja: { covers: "その他のカバー", coversSub: "予習リストにない{0}曲。予習の{1}曲と合わせて、収録しているカバー全{2}曲です。", alsoIn: "{0}は{1}に掲載", sep: "／", sep2: "", t1: "ライブ応援が定着", t1s: "過去のライブでペンライト色・手拍子・コールが定着している曲。まずはここから", t2: "ライブで披露済み", t2s: "ライブで歌われたことがある曲。応援は確認中なので、まずメロディを覚えよう", t3: "カバーアルバム収録", t3s: "『歌ってみたアルバム』2作品のその他の収録曲", t4: "その他の歌ってみた", t4s: "YouTube の歌ってみた。新しい順", playTier: "この段を練習", older: "それ以前のカバーを表示（{0}曲）", olderHide: "以前のカバーを閉じる", year: "{0}年", nav: "このページの目次", prev: "前のグループ", next: "次のグループ", play: "このリストで練習", playAll: "予習リストで練習を始める", toShows: "公演ごとのセトリへ", step: "STEP {0}", songs: "{0}曲", playable: "{0}曲を連続再生", day: "DAY{0}", pending: "開催前", tba: "セトリ準備中", published: "{0}曲・タップで表示（ネタバレ注意）", playShow: "このセトリで練習", source: "出典", encore: "アンコール", rotating: "日替わり", notOnSite: "未収録", core: "全公演で披露", coreSub: "公開済み{0}公演すべてで披露。これからの公演はまずこの曲から", coreSum: "{0}曲・タップで表示（ネタバレ注意）", status0: "開幕前。まずは予習リストから", statusN: "{0}／{1}公演のセトリを公開中", dates: "{0} – {1}・{2}都市 {3}公演", jst: "時間はすべて日本時間。最新情報は公式でご確認ください", view3d: "3D 座席視界" }
+      zh: { covers: "更多翻唱", coversSub: "預熱沒列到的 {0} 首；加上預熱的 {1} 首，就是本站全部 {2} 首翻唱。", alsoIn: "{0}已列在 {1}", sep: "；", sep2: "", t1: "現場有固定應援", t1s: "過去演唱會已經有固定手燈色、拍手或喊聲，最值得先練", t2: "演唱會唱過", t2s: "Ado 在演唱會唱過，應援還在整理，先把旋律聽熟", t3: "翻唱專輯收錄", t3s: "兩張《歌ってみたアルバム》裡的其他歌", t4: "其他歌ってみた", t4s: "YouTube 上的歌ってみた，依投稿年份由新到舊", playTier: "練這層", older: "顯示更早的翻唱（{0} 首）", olderHide: "收合更早的翻唱", year: "{0} 年", nav: "本頁導覽", prev: "上一組", next: "下一組", play: "練這組", playAll: "開始練預熱歌單", toShows: "看各場歌單", step: "第 {0} 步", songs: "{0} 首", playable: "{0} 首可連播", day: "Day {0}", pending: "尚未開演", tba: "歌單整理中", published: "{0} 首・點開看歌單（含劇透）", playShow: "照這場練", source: "來源", encore: "安可", rotating: "替換曲", notOnSite: "本站尚未收錄", core: "每場都唱的歌", coreSub: "已公開 {0} 場都有唱，還沒公開的場次先練這些", coreSum: "{0} 首・點開看（含劇透）", status0: "還沒開演，先練預熱歌單", statusN: "已公開 {0}／{1} 場歌單", dates: "{0} – {1}・{2} 都市 {3} 場", jst: "時間皆為日本時間，以官方公告為準", view3d: "3D 視野參考", cdTitle: "開演倒數" },
+      en: { covers: "More Covers", coversSub: "The {0} covers not in the warm-up. Together with the {1} warm-up songs, that makes all {2} covers on this site.", alsoIn: "{0} is already in group {1}", sep: "; ", sep2: " ", t1: "Confirmed live chants", t1s: "Established lightstick colors, claps or calls from past concerts — practice these first", t2: "Sung live before", t2s: "Ado has sung these in concert; chants are still being confirmed, so learn the melody first", t3: "On the cover albums", t3s: "The rest of both Utattemita Albums", t4: "Other Utattemita covers", t4s: "Utattemita uploads on YouTube, newest first", playTier: "Practice this tier", older: "Show older covers ({0})", olderHide: "Hide older covers", year: "{0}", nav: "On this page", prev: "Previous group", next: "Next group", play: "Practice this set", playAll: "Start warm-up practice", toShows: "Setlists by show", step: "Step {0}", songs: "{0} songs", playable: "{0} playable", day: "Day {0}", pending: "Not yet", tba: "Setlist coming soon", published: "{0} songs · tap to reveal (spoilers)", playShow: "Practice this show", source: "Source", encore: "Encore", rotating: "Rotating", notOnSite: "Not on this site yet", core: "Played at every show", coreSub: "Sung at all {0} published shows — practice these for shows still to come", coreSum: "{0} songs · tap to reveal (spoilers)", status0: "Tour hasn't started — warm up first", statusN: "{0} of {1} setlists published", dates: "{0} – {1} · {2} cities, {3} shows", jst: "Times are JST; check official announcements", view3d: "3D Seat View", cdTitle: "Countdown" },
+      ja: { covers: "その他のカバー", coversSub: "予習リストにない{0}曲。予習の{1}曲と合わせて、収録しているカバー全{2}曲です。", alsoIn: "{0}は{1}に掲載", sep: "／", sep2: "", t1: "ライブ応援が定着", t1s: "過去のライブでペンライト色・手拍子・コールが定着している曲。まずはここから", t2: "ライブで披露済み", t2s: "ライブで歌われたことがある曲。応援は確認中なので、まずメロディを覚えよう", t3: "カバーアルバム収録", t3s: "『歌ってみたアルバム』2作品のその他の収録曲", t4: "その他の歌ってみた", t4s: "YouTube の歌ってみた。新しい順", playTier: "この段を練習", older: "それ以前のカバーを表示（{0}曲）", olderHide: "以前のカバーを閉じる", year: "{0}年", nav: "このページの目次", prev: "前のグループ", next: "次のグループ", play: "このリストで練習", playAll: "予習リストで練習を始める", toShows: "公演ごとのセトリへ", step: "STEP {0}", songs: "{0}曲", playable: "{0}曲を連続再生", day: "DAY{0}", pending: "開催前", tba: "セトリ準備中", published: "{0}曲・タップで表示（ネタバレ注意）", playShow: "このセトリで練習", source: "出典", encore: "アンコール", rotating: "日替わり", notOnSite: "未収録", core: "全公演で披露", coreSub: "公開済み{0}公演すべてで披露。これからの公演はまずこの曲から", coreSum: "{0}曲・タップで表示（ネタバレ注意）", status0: "開幕前。まずは予習リストから", statusN: "{0}／{1}公演のセトリを公開中", dates: "{0} – {1}・{2}都市 {3}公演", jst: "時間はすべて日本時間。最新情報は公式でご確認ください", view3d: "3D 座席視界", cdTitle: "開演カウントダウン" }
     }[L.code];
     const fmt = (str, ...a) => str.replace(/\{(\d)\}/g, (m, i) => a[+i]);
+    // 開演倒數橫幅：畫面上的字由頁面腳本填，這裡只給字串
+    const COUNT_T = {
+      zh: { sep: "・", first: "距離首場", next: "距離下一場", pre: "還有", unit: "天", tomorrow: "明天開演", today: "今天 {0} 開演", live: "正在開演" },
+      en: { sep: " · ", first: "Opening night", next: "Next show", pre: "", unit: "days to go", tomorrow: "Tomorrow", today: "Today, {0}", live: "On stage now" },
+      ja: { sep: "・", first: "初日まで", next: "次の公演まで", pre: "あと", unit: "日", tomorrow: "明日開演", today: "本日 {0} 開演", live: "公演中" }
+    }[L.code];
     const arrow = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 6l6 6-6 6"/></svg>`;
     const playIco = `<svg class="tour-play-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>`;
     // 連播只排有 MV 的歌（預留曲沒有影片可以練）
@@ -1135,6 +1190,57 @@ function renderLang(L) {
           </ol>
         </nav>`;
 
+    // 開演倒數橫幅：場次資料放 JSON，由頁面腳本挑最近的一場；沒有 JS 或全部演完時不顯示
+    const countData = {
+      shows: cityGroups.flatMap(cg => cg.shows.map((sh, di) => ({
+        at: `${sh.date}T${sh.start}:00+09:00`,
+        start: sh.start,
+        name: cg.shows.length > 1 ? `${cg.city} ${fmt(UI.day, di + 1)}` : cg.city,
+        meta: [`${fmtDate(sh.date, false)}${L.code === "en" ? ` (${sh.day.en})` : `（${sh.day[L.code]}）`}`, sh.venue[L.code], `START\u00a0${sh.start}`].join(COUNT_T.sep)
+      }))),
+      t: COUNT_T
+    };
+    const countHtml = shows.length ? `<aside class="tour-count" id="tourCount" aria-label="${esc(UI.cdTitle)}" hidden>
+          <div class="tour-count-info">
+            <span class="tour-count-lead" id="tourCountLead"></span>
+            <strong class="tour-count-name" id="tourCountName"></strong>
+            <span class="tour-count-meta" id="tourCountMeta"></span>
+          </div>
+          <p class="tour-count-big"><span class="tour-count-pre" id="tourCountPre"></span><strong class="tour-count-num" id="tourCountNum"></strong><span class="tour-count-unit" id="tourCountUnit"></span></p>
+          <div class="tour-count-bar" id="tourCountBar" role="progressbar" aria-label="${esc(UI.cdTitle)}" aria-valuemin="0" aria-valuemax="100"><span class="tour-count-fill" id="tourCountFill"></span></div>
+          <script type="application/json" id="tourCountData">${json(countData)}</script>
+        </aside>` : "";
+
+    const wishCfg = tour.wishlist && Array.isArray(tour.wishlist.songs) && tour.wishlist.songs.length ? tour.wishlist : null;
+    const wishEntries = wishCfg ? wishCfg.songs.map(x => {
+      if (typeof x === "string") return { song: SONG_BY_ID.get(x) || null, note: null };
+      if (x && typeof x === "object") {
+        const song = x.id ? (SONG_BY_ID.get(x.id) || null) : null;
+        return { song, text: x.ja || "", note: (x.note && x.note[L.code]) || (x.sub && x.sub[L.code]) || "" };
+      }
+      return { song: null, text: "", note: "" };
+    }).filter(e => e.song || e.text) : [];
+    const wishPlayIds = wishEntries.filter(e => canPlay(e.song)).map(e => e.song.id);
+    const wishItemHtml = e => {
+      if (e.song) {
+        const s = e.song;
+        const subText = e.note || subOf(s);
+        return `<li><a class="tour-wish-card" href="song/${s.id}/" data-wish-id="${s.id}">${thumbHtml(s, 80, 45, true)}<span class="tour-wish-meta"><span class="tour-wish-ja" lang="ja">${esc(s.ja)}</span><span class="tour-wish-sub"><span>${esc(subText)}</span>${penDots(s)}</span></span><span class="acts">${actIcons(s)}</span></a></li>`;
+      }
+      const subText = e.note || UI.notOnSite;
+      return `<li><span class="tour-wish-card is-plain" data-wish-text="${esc(e.text)}"><span class="thumb thumb-ph" aria-hidden="true"><span>${esc(UI.notOnSite)}</span></span><span class="tour-wish-meta"><span class="tour-wish-ja">${esc(e.text)}</span><span class="tour-wish-sub"><span>${esc(subText)}</span></span></span></span></li>`;
+    };
+    const wishlistHtml = wishCfg && wishEntries.length ? `<aside class="tour-wish" id="tourWishlist" aria-labelledby="tourWishH">
+          <div class="tour-wish-head">
+            <div class="tour-wish-copy">
+              <h3 id="tourWishH">${esc(wishCfg.title[L.code])}<span class="count">${esc(fmt(UI.songs, wishEntries.length))}</span></h3>
+              <p class="sec-sub">${esc(wishCfg.sub[L.code])}</p>
+            </div>
+            ${playBtn(wishPlayIds, UI.play)}
+          </div>
+          <ul class="tour-wish-list">${wishEntries.map(wishItemHtml).join("")}</ul>
+        </aside>` : "";
+
     const tourMainHtml = `<main class="col tour-main" id="main">
       <nav class="tour-crumb" aria-label="Breadcrumb">
         <a href="./">${esc(L.name)}</a>
@@ -1151,6 +1257,7 @@ function renderLang(L) {
           ${warmPlayIds.length ? `<a class="btn primary tour-cta-main" href="${esc(playHref(warmPlayIds))}">${playIco}<span>${esc(UI.playAll)}</span></a>` : ""}
           <a class="tint-link" href="${rest}#shows">${esc(UI.toShows)}${arrow}</a>
         </div>
+        ${countHtml}
       </section>
 
       <div class="tour-body">
@@ -1159,6 +1266,7 @@ function renderLang(L) {
           <section class="tour-sec" id="warmup" aria-labelledby="warmH">
             ${stepHead(1, "warmH", tc.warmTitle, tc.warmSub)}
             <div class="tour-shelves">${shelvesHtml}</div>
+            ${wishlistHtml}
           </section>
 
           <section class="tour-sec" id="shows" aria-labelledby="showsH">

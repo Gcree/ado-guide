@@ -234,13 +234,31 @@ await test("主視覺快速搜尋（#q）、頂欄搜尋鈕與快捷鍵 /", asyn
 
 await test("點歌進歌曲頁，返回首頁", async page => {
   await page.goto(BASE);
-  await page.click('#songList a[data-id="usseewa"]');
-  await page.waitForFunction(() => location.hash === "#usseewa" && !document.getElementById("song").hidden);
+  // 首頁預設「原創曲＋推出順序」：點第一首うっせぇわ，下一首應為第二首原創曲（レディメイド），不應跳到翻唱曲
+  const [firstOrig, secondOrig] = await page.evaluate(() => [...document.querySelectorAll("#songList a[data-id]")].slice(0, 2).map(a => a.dataset.id));
+  await page.click(`#songList a[data-id="${firstOrig}"]`);
+  await page.waitForFunction(id => location.hash === "#" + id && !document.getElementById("song").hidden, firstOrig);
   assert.match(await page.textContent("#sTitle"), /うっせぇわ/);
   await page.waitForFunction(() => document.querySelectorAll("#lines .ln").length > 10);
-  assert.ok(await page.getAttribute("#nextSong", "href"));
+  assert.equal(await page.getAttribute("#nextSong", "href"), `#${secondOrig}`, "下一首應照目前清單排序接第二首");
   await page.click(".songbar a.ib");
   await page.waitForFunction(() => !document.getElementById("home").hidden);
+
+  // 切換成「動作多的在前」＋「常唱精選」，下一首必須照當前篩選與排序走
+  await page.click('[data-f="frequent"]');
+  const [freq1, freq2] = await page.evaluate(() => [...document.querySelectorAll("#songList a[data-id]")].slice(0, 2).map(a => a.dataset.id));
+  await page.click(`#songList a[data-id="${freq1}"]`);
+  await page.waitForFunction(id => location.hash === "#" + id && !document.getElementById("song").hidden, freq1);
+  assert.equal(await page.getAttribute("#nextSong", "href"), `#${freq2}`, "常唱精選下一首應照精選順序走");
+  await page.click(".songbar a.ib");
+  await page.waitForFunction(() => !document.getElementById("home").hidden);
+
+  await page.click('[data-f="cover"]');
+  await page.click("#sortBtn");
+  const [cov1, cov2] = await page.evaluate(() => [...document.querySelectorAll("#songList a[data-id]")].slice(0, 2).map(a => a.dataset.id));
+  await page.click(`#songList a[data-id="${cov1}"]`);
+  await page.waitForFunction(id => location.hash === "#" + id && !document.getElementById("song").hidden, cov1);
+  assert.equal(await page.getAttribute("#nextSong", "href"), `#${cov2}`, "翻唱＋動作多的在前排序，下一首應接清單第二首");
 });
 
 await test("歌曲獨立頁：語言連結指向同一首", async page => {
@@ -568,7 +586,40 @@ await test("Live / MV 切換：#usseewa 切換 #videoSourcePill 正確更新歌�
   assert.ok(Math.abs(tLiveBack - 167.96) < 0.8, `切回 Live 第 49 句應在 167.96s 附近，實際 ${tLiveBack.toFixed(2)}s`);
 });
 
+await test("播完自動下一首：預設開啟、播畢自動切下一首，關閉後重整維持關閉", async page => {
+  await openSong(page, "#show");
+  await page.click("#dockMore");
+  await page.waitForFunction(() => document.getElementById("moreDlg").open);
+  assert.equal(await page.getAttribute("#tool-autonext", "aria-pressed"), "true", "預設應開啟播完自動下一首");
+  await page.keyboard.press("Escape");
+  await page.waitForFunction(() => !document.getElementById("moreDlg").open);
+
+  // 播畢應自動切到下一首（首頁預設排序 show 的下一首是 usseewa）
+  await page.evaluate(() => window.__yt.fireState(0));
+  await page.waitForFunction(() => location.hash !== "#show");
+  const nextHash = await page.evaluate(() => location.hash);
+
+  // 手動關閉後，重整頁面仍應維持關閉，且播畢不再跳歌
+  await page.click("#dockMore");
+  await page.waitForFunction(() => document.getElementById("moreDlg").open);
+  await page.click("#tool-autonext");
+  assert.equal(await page.getAttribute("#tool-autonext", "aria-pressed"), "false");
+  assert.equal(await page.evaluate(() => localStorage.getItem("tool-autonext")), "0");
+  await page.reload();
+  await page.waitForFunction(() => window.__yt && window.__ytReady && !document.getElementById("song")?.hidden);
+  await page.click("#dockMore");
+  await page.waitForFunction(() => document.getElementById("moreDlg").open);
+  assert.equal(await page.getAttribute("#tool-autonext", "aria-pressed"), "false", "關閉後重整應維持關閉");
+  await page.keyboard.press("Escape");
+  await page.waitForFunction(() => !document.getElementById("moreDlg").open);
+  await page.evaluate(() => window.__yt.fireState(0));
+  await page.waitForTimeout(200);
+  assert.equal(await page.evaluate(() => location.hash), nextHash, "關閉自動下一首後播畢不應跳歌");
+});
+
 await test("Live 合輯片段（LIVE_VIDEOS start/end）：tsumitobatsu 預設 Live 帶入區間與 &t=、單曲控制列、區間鎖定、切同影片 villain 正確重載", async page => {
+  // 關閉自動下一首，才能測試播畢後留在原曲按 YouTube 原生重播的區間鎖定
+  await page.addInitScript(() => localStorage.setItem("tool-autonext", "0"));
   await openSong(page, "#tsumitobatsu");
   assert.equal(await page.isVisible("#videoSourcePill"), true);
   assert.equal(await page.getAttribute('[data-video-source="live"]', "aria-pressed"), "true");
@@ -938,17 +989,21 @@ await test("巡演專頁（tour/utattemita-2027/）：首頁橫幅導流、外�
   assert.equal(await page.getAttribute(".tour-venue-3d", "target"), "_blank");
   assert.equal(await page.locator("#show-tokyo-2 .tour-day-label").textContent(), "Day 2", "同場館第二天應標 Day 2");
   assert.equal(await page.locator("#warmup .tour-shelf").count(), 4, "預熱應有 4 排分組書架");
+  const shelfIds = await page.evaluate(() => [...document.querySelectorAll("#warmup .tour-shelf")].map(el => el.id));
+  assert.deepEqual(shelfIds, ["group-album-2", "group-recent-covers", "group-album-1", "group-hot-covers"], "預熱順序應為：翻唱專輯 2 → 近期翻唱 → 翻唱專輯 1 → 熱門翻唱");
+  assert.equal(await page.locator("#tourWishlist .tour-wish-card").count(), 6, "站長私心想聽應列出 6 首");
+  assert.equal(await page.locator('#tourWishlist [data-wish-text="Chandelier"]').count(), 1, "站長私心想聽應包含尚未收錄的 Chandelier");
   // 預熱＋更多翻唱＝本站全部翻唱，每首只出現一次
   const coverIds = await page.evaluate(() => [...document.querySelectorAll("#warmup .card, #covers .song")].map(a => a.dataset.id));
   assert.equal(coverIds.length >= 80, true, "預熱＋更多翻唱應涵蓋所有翻唱曲");
   assert.equal(new Set(coverIds).size, coverIds.length, "同一首翻唱在頁面上不應重複出現");
 
   // 書架：歌多的那排按下一組會往右捲、上一組解除停用
-  await page.click('#group-origin-and-hot [data-dir="1"]');
-  await page.waitForFunction(() => document.querySelector("#shelf-origin-and-hot").scrollLeft > 0 && !document.querySelector('#group-origin-and-hot [data-dir="-1"]').disabled);
-  // 04 書架最前面應為最新的翻唱曲（brain、andjuly、staywithme）
-  const firstThree04 = await page.evaluate(() => [...document.querySelectorAll("#shelf-origin-and-hot .card")].slice(0, 3).map(a => a.dataset.id));
-  assert.deepEqual(firstThree04, ["brain", "andjuly", "staywithme"], "04 應依日期由新到舊排在前面");
+  await page.click('#group-recent-covers [data-dir="1"]');
+  await page.waitForFunction(() => document.querySelector("#shelf-recent-covers").scrollLeft > 0 && !document.querySelector('#group-recent-covers [data-dir="-1"]').disabled);
+  // 02 近期翻唱最前面應為最新的翻唱曲（brain、andjuly、staywithme）
+  const firstThree02 = await page.evaluate(() => [...document.querySelectorAll("#shelf-recent-covers .card")].slice(0, 3).map(a => a.dataset.id));
+  assert.deepEqual(firstThree02, ["brain", "andjuly", "staywithme"], "02 應依日期由新到舊排在前面");
 
   // 本頁導覽：點「全部翻唱」會捲到那段並亮起
   await page.click('#tourRail a[data-sec="covers"]');
@@ -962,19 +1017,20 @@ await test("巡演專頁（tour/utattemita-2027/）：首頁橫幅導流、外�
   assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), "light");
   assert.equal(await page.getAttribute('#langPop [data-lang-link="ja"]', "href"), "jp/tour/utattemita-2027/");
 
-  // 從巡演頁點歌卡片進歌曲獨立頁 → 點上一步應回到巡演頁（不是強制回首頁）
-  await page.click('#shelf-live-verified a[data-id="hibana"]');
+  // 從巡演頁點歌卡片進歌曲獨立頁 → 上一首／下一首應照該排書架順序走，點上一步應回到巡演頁
+  await page.click('#shelf-recent-covers a[data-id="hibana"]');
   await page.waitForURL("**/song/hibana/");
   await page.waitForFunction(() => document.querySelectorAll("#lines .ln").length > 0);
+  assert.equal(await page.getAttribute("#nextSong", "href"), "song/charles/", "從巡演書架進來的下一首應接同一排的下一首〈シャルル〉");
   await page.click(".songbar a.ib");
   await page.waitForFunction(() => location.pathname.endsWith("/tour/utattemita-2027/"));
 
   // 「練這組」一按就從清單第一首開始練，下一首照清單走；切下一首後按上一步也應回到巡演頁
-  await page.click("#group-live-verified .tour-play");
+  await page.click("#group-album-1 .tour-play");
   await page.waitForFunction(() => location.hash === "#unravel" && !document.getElementById("song").hidden);
-  assert.match(await page.getAttribute("#nextSong", "href") || "", /hibana/, "下一首應照清單接〈ヒバナ〉");
+  assert.match(await page.getAttribute("#nextSong", "href") || "", /aishite/, "下一首應照清單接〈愛して愛して愛して〉");
   await page.click("#nextSong");
-  await page.waitForFunction(() => location.hash === "#hibana");
+  await page.waitForFunction(() => location.hash === "#aishite");
   await page.click(".songbar a.ib");
   await page.waitForFunction(() => location.pathname.endsWith("/tour/utattemita-2027/"));
 
