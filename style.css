@@ -10731,6 +10731,15 @@ a.tour-wish-card:hover {
 
 .tour-wish-card .acts {
   flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.tour-wish-card .acts svg {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 auto;
 }
 
 @media (max-width: 640px) {

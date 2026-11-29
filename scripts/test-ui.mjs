@@ -993,6 +993,8 @@ await test("巡演專頁（tour/utattemita-2027/）：首頁橫幅導流、外�
   assert.deepEqual(shelfIds, ["group-album-2", "group-recent-covers", "group-album-1", "group-hot-covers"], "預熱順序應為：翻唱專輯 2 → 近期翻唱 → 翻唱專輯 1 → 熱門翻唱");
   assert.equal(await page.locator("#tourWishlist .tour-wish-card").count(), 6, "站長私心想聽應列出 6 首");
   assert.equal(await page.locator('#tourWishlist [data-wish-text="Chandelier"]').count(), 1, "站長私心想聽應包含尚未收錄的 Chandelier");
+  const maxWishSvg = await page.evaluate(() => Math.max(0, ...[...document.querySelectorAll("#tourWishlist .acts svg")].map(el => Math.max(el.getBoundingClientRect().width, el.getBoundingClientRect().height))));
+  assert.ok(maxWishSvg > 0 && maxWishSvg <= 20, `站長私心想聽動作圖示尺寸應為 16px 左右，實際 ${maxWishSvg}px`);
   // 預熱＋更多翻唱＝本站全部翻唱，每首只出現一次
   const coverIds = await page.evaluate(() => [...document.querySelectorAll("#warmup .card, #covers .song")].map(a => a.dataset.id));
   assert.equal(coverIds.length >= 80, true, "預熱＋更多翻唱應涵蓋所有翻唱曲");
