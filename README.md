@@ -2,190 +2,163 @@
 
 [![Ado 應援指南：看 MV，跟著亮起的歌詞一起應援](assets/og.jpg)](https://ado.kuti.cc/)
 
-非官方粉絲製作的 Ado 演唱會應援指南網站。看著官方 MV，跟著歌詞知道哪裡拍手、哪裡喊、哪裡跟著唱、哪裡安靜聽。不照任何一場的歌單，不會暴雷。
+非官方粉絲製作的 Ado 演唱會應援練習網站。跟著官方 MV 或現場影片的同步歌詞，清楚標示哪裡拍手、哪裡喊聲、哪裡大合唱、哪裡揮手或安靜聽。預設不照任何一場的實際歌單排列，安心預習不怕暴雷。
 
-**👉 打開網站：<https://ado.kuti.cc/>**（English：<https://ado.kuti.cc/en/>・日本語：<https://ado.kuti.cc/jp/>）
+**👉 打開網站：<https://ado.kuti.cc/>**
+- 語系切換：[繁體中文](https://ado.kuti.cc/)・[English](https://ado.kuti.cc/en/)・[日本語](https://ado.kuti.cc/jp/)
+- 專題頁面：[演唱會新手須知＆全曲手燈顏色](https://ado.kuti.cc/guide/)・[Adoの歌ってみたツアー2027 翻唱巡迴預習](https://ado.kuti.cc/tour/utattemita-2027/)
 
-- **80 首歌**：原創曲和翻唱曲都有，每首有自己的網址，可以直接分享。
-- **同步歌詞**：日文（含假名）和繁體中文翻譯，唱到哪一句亮哪一句；觀眾要唱的字、喊的聲另外標色。
-- **現在要做的事**：歌詞依動作上色，大字提醒字卡跟著拍子提示拍手、合唱、喊聲；電腦版影片下方另有提示框。
-- **螢光棒顏色**：每首歌的代表色，畫面燈光也跟著變。
-- **練習工具**：打開歌曲自動播放、0.5／0.75 倍速、拍點聲、連動手燈（搭配 PenlightSync）、只看大合唱、播完自動下一首、分享目前時間。
-- 手機直拿、橫拿和電腦都能用。
+---
 
-應援寫錯或時間不準，可以在網站頁尾按「意見回饋」，或在歌曲頁的「練習工具」→「回報錯誤」告訴我們。
+## 網站功能一覽
 
-### 連動手燈（PenlightSync）
+### 1. 收錄 159 首曲目與多維度找歌
+- **完整曲庫**：收錄原創曲、合作曲與翻唱曲（包含《Adoの歌ってみたアルバム》第 1 張與《その２》全曲目，持續更新）。每首歌皆有獨立網址（`/song/<id>/`），可直接分享或帶入指定秒數。
+- **分類與排序**：支援依「原創曲／合作曲／翻唱／現場／常唱精選／有應援／全部／待練清單」篩選，以及「推出順序」或「動作多的在前」排序。
+- **新手快速入門**：首頁提供「推薦練習（9 首必練）」、「最近幾首」、互動式唱片架（隨機抽歌）、「歷年曲目一覽（可依年份篩選）」與即時全文搜尋（日／中／英文皆可，按 `/` 快速搜尋）。
 
-電腦版支援與 [PenlightSync](https://github.com/Gcree/penlight-sync)（v1.7.0 起）桌面 App 連動，透過藍牙即時控制 Ado 官方手燈。
+### 2. 同步歌詞與逐行應援標記
+- **多語歌詞與卡拉 OK**：繁中版提供日文（可開關假名注音）與繁體中文翻譯；英文版附羅馬拼音；日文版呈現純日文。支援逐字卡拉 OK 同步、自動捲動、景深聚焦、字體飛入與三段字體大小。
+- **7 種應援動作標色**：歌詞依「大合唱、拍手（含反拍）、揮手、跳躍、喊聲、手勢、安靜聽」分色標示，觀眾要唱的詞與喊聲另外強調；可一鍵切換「只看大合唱」或跳轉上／下一段大合唱。
+- **MV／現場版（Live）雙軌切換**：收錄 28 首官方現場影片（含 Utattemita Live Movie 單曲區間播放、專屬單曲進度列與區間鎖定保護）與多首官方現場音源，並可在「更多」選單開啟「優先播放 Live 版」。
 
-1. 在首頁點擊「下載手燈連動」按鈕（會依作業系統自動下載 Windows 或 macOS 最新版；亦可從按鈕下拉選單選取），開啟 PenlightSync 後，在「色彩」頁將「取色來源」選為「網站（Ado 應援指南）」，並按「開始連動」連上手燈。
-2. 在網站歌曲頁右上角的「練習工具」選單中，點擊「連動手燈」。
-3. 連上後手燈會跟著歌曲代表色每小節變換，並在副歌高潮自動閃爍。
+### 3. 即時提示、動作動畫與應援速覽
+- **大字提醒與節拍動畫**：播放時於對應段落跳出提醒字卡與跟著歌曲節拍動作的小人動畫（大合唱、喊聲、拍手／反拍、揮手、跳躍），支援「減少動態效果」與淺色／深色主題。
+- **現在要做的事與整首時間軸**：電腦版影片下方即時顯示當前動作、接下來 3 個應援動作倒數，以及可點擊跳轉的整首應援時間軸。
+- **應援速覽**：提供手燈推薦色、應援重點、出處、收錄專輯、製作團隊、Uta-Net 正版歌詞連結、串流平台與關聯曲延伸聽。
 
-> **瀏覽器說明**：請使用 Chrome 或 Edge。若在 Chrome 從線上網站連線時被阻擋，可在 `chrome://flags/#local-network-access-check` 關閉檢查，或直接以本機網址（`http://localhost:8000`）開啟網站。Safari 因安全限制無法從 HTTPS 網頁連線本機 WebSocket，請使用 Chrome 或 Edge。
+### 4. 多元練習工具
+- **測驗模式（拍點挑戰，快捷鍵 `Q`）**：藏起歌詞標色與提示，在該拍手、喊聲、合唱或跳躍的瞬間按空白鍵或點「按這裡」，即時判定 Perfect／Good／Miss、結算 S–D 等級與各動作命中率，並於本機紀錄最佳成績。
+- **3D 沉浸模式（快捷鍵 `F`）**：模擬從觀眾席看向舞台大螢幕的 3D 演唱會場館，具備上下層舞台、光束、依代表色隨拍子擺動的觀眾席手燈海，以及副歌高潮彩帶與舞台特效。
+- **歌詞小窗（PiP，快捷鍵 `P`）**：將即時同步歌詞與應援提示獨立成懸浮視窗，可一邊做其他事一邊練習。
+- **播放與自訂清單**：支援 0.5×／0.75×／1× 變速練習、節拍器（拍點聲）、舞台燈光、播完自動下一首（預設開啟）、隨機播放、下一首接關聯曲，以及可分享連結的「待練清單」。
 
-以下是給維護網站的人看的說明。
+### 5. 專題頁面
+- **演唱會新手須知＆全曲手燈顏色（`/guide/`）**：整理入場前必看現場規定（全程禁止拍照錄音錄影、禁止攜帶望遠鏡、官方手燈中控、藍色玫瑰 Dress Code、應援禮儀）、全曲手燈顏色速查表與常見問題。
+- **Adoの歌ってみたツアー2027 翻唱巡迴預習（`/tour/utattemita-2027/`）**：整理開演倒數、東京／大阪／愛知 6 場公演日程、不暴雷預熱分組書架（支援一鍵「練這組」載入連播），以及開演後的防暴雷摺疊各場歌單。
 
-## 1. 專案結構
+### 6. 跨裝置、離線使用（PWA）與三語系
+- 完整適配電腦、平板與手機（直拿／橫拿皆可），手機版歌曲頁採整頁捲動與底部練習工具列，並提供淺色／深色／跟隨系統外觀。
+- 支援加入主畫面（PWA）與離線快取：開啟過一次網站後，在場館無訊號環境依然可以離線瀏覽全站歌詞、應援重點與手燈顏色（YouTube 影片需連網播放）。
 
-平常只改下面前五個檔案，用 http(s) 開啟就能用；發布時 GitHub Actions 會另外建出每首歌的獨立頁，並把歌詞拆成每首一個小檔（打開哪首才下載哪首）。
+---
+
+## 連動手燈（PenlightSync）
+
+電腦版支援搭配 [PenlightSync](https://github.com/Gcree/penlight-sync)（v1.7.0 起）桌面 App，透過藍牙即時控制 Ado 官方手燈：
+
+1. 點擊網站頂欄或頁尾的「手燈連動程式」，下載對應系統的最新版（Windows／macOS）。
+2. 開啟 PenlightSync 後，在「色彩」頁將「取色來源」選為「網站（Ado 應援指南）」，並點擊「開始連動」連上手燈。
+3. 在網站歌曲頁右上角點擊「連動手燈」。
+4. 連線成功後，手燈會跟著每首歌的代表色變換，並在副歌高潮自動閃爍。
+
+> **瀏覽器說明**：建議使用 Chrome 或 Edge。若 Chrome 從線上 HTTPS 網站連線本機 WebSocket 時被阻擋，可前往 `chrome://flags/#local-network-access-check` 關閉檢查，或改以本機伺服器（`http://localhost:8000`）開啟網站。Safari 因安全限制無法從 HTTPS 網頁連線本機 WebSocket。
+
+---
+
+## 回報錯誤與意見回饋
+
+若發現應援動作寫錯、手燈顏色需補充或歌詞時間不準，可以透過以下方式回報：
+- 在網站頁尾點擊「意見回饋」。
+- 在歌曲頁底部工具列點擊「更多」→「回報錯誤」（會自動帶入當前的歌名、時間與句子）。
+
+---
+
+## 開發與維護說明
+
+以下給維護應援指南網站的人參考。
+
+### 專案結構
+
+平時直接修改原始檔並用本機靜態伺服器開啟即可預覽；發布時 GitHub Actions 會自動執行檢查、測試並建置靜態檔到 `dist/`（含每首歌的獨立頁、專題頁、三語系頁面與分首歌詞快取）。
 
 ```text
-index.html                  ← 網站的版面（HTML）
-style.css                   ← 樣式：顏色、排版、手機版
-shared/render.js            ← 建置與瀏覽器共用的渲染工具（手燈色、動作表、歌詞／速覽）
-js/                         ← 獨立功能模組（setlist.js 待練清單、penlight.js 手燈連線、quiz-engine.js 測驗判定）
-app.js                      ← 所有互動程式（播放、歌詞捲動、搜尋、燈光效果）
-songs.js                    ← 歌曲資料表（歌單 SONGS、歌ネット編號 UT、螢光棒 PEN、拍點 BEAT、副歌高潮 CLIMAX）
-song-lyrics.js              ← 每首歌的同步日文歌詞、繁中翻譯與逐行應援動作（免建置本機直開使用）
-song-lyrics-live.js         ← 現場版（LIVE）同步歌詞（免建置本機直開使用）
-karaoke-sources.js          ← 卡拉OK逐字時間來源與對齊邏輯
-karaoke-cache.json          ← 靜態卡拉OK時間快取；建置時拆成 dist/karaoke/<id>.json
-i18n.js                     ← 英文、日文版的介面翻譯（key 是中文原文）；建置時拆成 i18n/en.js、i18n/ja.js
-CHANGELOG.md                ← 更新日誌；網站頁尾的「更新日誌」直接讀這個檔案
-manifest.webmanifest        ← 加到手機主畫面時的名稱、圖示（含 maskable）、捷徑與顏色；建置另產 en/ 與 jp/ 版本
-sw.js                       ← 離線用的 Service Worker：原子快取核心外殼並依單曲雜湊復用未變動歌詞
-assets/                     ← 網站圖示（favicon、主畫面／maskable 圖示）、分享預覽圖 og.jpg；icons/ 是頁尾社群圖示
-package.json                ← 專案腳本與開發相依（esbuild、kuromoji、playwright、@axe-core/playwright）
-scripts/check-data.mjs      ← 資料自動檢查：檢查歌曲、歌詞、karaoke-cache.json 與 i18n 覆蓋率
-scripts/test-ui.mjs         ← 畫面冒煙與無障礙測試（Playwright + axe-core）：走一遍 dist/ 首頁、歌曲頁、清單、離線等
-scripts/build.mjs           ← 建置：用 esbuild 合併壓縮 JS/CSS、三語系頁面、拆檔 lyrics/*.json、karaoke/*.json、lyrics/hashes.json、多語系 manifest 與 SEO 檔案到 dist/
-tools/studio/               ← 新歌工作站（只在本機用）：server.mjs 開介面、cli.mjs 命令列，兩者共用 core.mjs；寫入規則在 lyrics-store.js、song-meta-store.js；規劃見 docs/studio-plan.md
-CLAUDE.md                   ← 給 Claude 的工作說明（改資料用工作站命令列、應援資料的規矩、怎麼發布）
-tools/romaji/               ← 英文版歌詞的羅馬拼音：建置前用 kuromoji 自動產生 song-romaji.json（不進版控），讀錯的寫在 overrides.json
-.github/workflows/pages.yml ← push / PR 到 main 時快取 npm 與 Playwright、跑全部檢查並發布 dist/ 到 GitHub Pages
-README.md                   ← 這份說明
-google….html               ← Google Search Console 的擁有權驗證檔，不要刪
-開啟網站.command             ← 在自己的 Mac 上看網站時點兩下（開一個本機伺服器）
-工作站.bat／工作站.command    ← 點兩下打開新歌工作站（Windows／Mac）
+index.html                  ← 網站版面模板（首頁、歌曲頁、選單與頁尾）
+style.css                   ← 全站樣式（深淺主題、動畫、手機與平板版面）
+app.js                      ← 主要互動邏輯（播放、同步歌詞、大字提醒、搜尋、燈光與測驗）
+shared/render.js            ← 建置期與瀏覽器共用的渲染函式（手燈色、動作表、歌詞／速覽）
+js/                         ← 獨立功能模組（setlist.js 待練清單、penlight.js 手燈連線、quiz-engine.js 測驗引擎）
+songs.js                    ← 歌曲主資料（SONGS、UT、PEN、BEAT、CLIMAX、LIVES、LIVE_VIDEOS、PRACTICE 等）
+song-lyrics.js              ← MV 版逐行同步歌詞、繁中翻譯與應援標記（免建置本機預覽用）
+song-lyrics-live.js         ← 現場版（Live）逐行同步歌詞與應援標記（免建置本機預覽用）
+guide-data.js               ← 「演唱會新手須知＆全曲手燈顏色」（/guide/）三語文案資料
+tours.js                    ← 巡演預習專頁（/tour/<id>/）日程、預熱分組與各場歌單資料
+karaoke-sources.js          ← 卡拉 OK 逐字時間來源與對齊邏輯
+karaoke-cache.json          ← 靜態卡拉 OK 逐字時間快取（建置時拆分為 dist/karaoke/<id>.json）
+i18n.js                     ← 英文、日文介面與資料翻譯字典（建置時拆分為 dist/i18n/en.js、ja.js）
+manifest.webmanifest        ← PWA 設定檔（建置時另產 en/ 與 jp/ 版本）
+sw.js                       ← Service Worker 離線快取（原子快取核心與依單曲雜湊復用歌詞）
+assets/                     ← 網站圖示、分享預覽圖 og.jpg、3D 場館腳本 stage3d.js 與社群圖示
+scripts/                    ← 建置、資料驗證、卡拉 OK 測試、Playwright UI／無障礙測試與 lastmod 計算腳本
+tools/romaji/               ← 英文版歌詞羅馬拼音產生器（kuromoji）與讀音覆寫表 overrides.json
+tools/stage3d/              ← 3D 沉浸模式場館原始碼與建置設定
+docs/                       ← 網站架構圖（architecture.md）與沉浸模式設計說明（immersive-mode.md）
+CHANGELOG.md                ← 更新日誌（頁尾「更新日誌」直接讀取，建置時自動擷取最新版本號）
+.github/workflows/pages.yml ← push / PR 到 main 時執行驗證並部署 dist/ 到 GitHub Pages
+開啟網站.command             ← Mac 本機雙擊快速啟動靜態伺服器預覽網站
 ```
 
-資料表說明：
+### 核心資料表說明
 
-| 檔案 | 名稱 | 內容 |
+| 檔案 | 變數／欄位 | 用途 |
 | --- | --- | --- |
-| `app.js` | `ACT` | 應援動作的名稱、圖示與說明（大合唱、拍手、揮手、跳躍、喊聲、手勢、安靜聽） |
-| `app.js` | `PENC` | 螢光棒顏色的色碼與中文名稱 |
-| `app.js` | `REPORT` | 回報表單：Google 表單「Ado 應援指南｜回報與意見回饋」的網址與各題的 entry 編號；改表單題目後要重新對編號，留空時改成複製文字 |
-| `songs.js` | `SONGS` | 歌單：歌名、MV、長度、整首應援重點；`hold: true` 表示應援和螢光棒顏色還沒確認，資料留著但畫面不顯示；`sug: true`（翻唱曲依曲風寫的建議）也一樣先不顯示 |
-| `songs.js` | `UT` | 每首歌在 Uta-Net 的歌詞頁編號（「正版歌詞」連結） |
-| `songs.js` | `PEN` | 每首歌的螢光棒顏色；開頭 `?` 是原文的預測，先不顯示，畫面當作沒指定 |
-| `songs.js` | `BEAT` | 每首歌的 BPM、第一個小節的時間與拍點是否可靠（燈光與拍點聲用） |
-| `songs.js` | `CLIMAX` | 副歌高潮噴彩帶的時間 |
+| `songs.js` | `SONGS` | 歌單主表：歌名、MV ID、曲長、分類（原創／合作／翻唱）、應援重點；`hold: true` 或 `sug: true` 的曲目保留資料但不當作正式應援顯示 |
+| `songs.js` | `PEN` | 每首歌的推薦手燈色；以 `?` 開頭表示推測顏色，畫面暫不顯示 |
+| `songs.js` | `BEAT` / `CLIMAX` | BPM、第一小節起點與副歌高潮時間（燈光、拍點聲、手燈閃爍與彩帶特效用） |
+| `songs.js` | `LIVE_VIDEOS` / `LIVES` | 官方現場影片（支援 `start`／`end` 區間播放）與官方現場音源資訊 |
+| `songs.js` | `UT` / `PRACTICE` | Uta-Net 正版歌詞連結編號、首頁「推薦練習」與「常唱精選」分層清單 |
+| `song-lyrics.js` | `SONG_LYRICS` | MV 版逐行資料 `{ time, jp, tr, acts, sing, call }`（建置時自動拆成 `dist/lyrics/<id>.json`） |
+| `song-lyrics-live.js` | `SONG_LYRICS_LIVE` | 現場版逐行資料（建置時自動拆成 `dist/lyrics-live/<id>.json`） |
+| `app.js` | `ACT` / `PENC` / `REPORT` | 7 種應援動作定義、手燈色碼表與 Google 回報表單對應欄位 |
 
-`song-lyrics.js` 是唯一要改的歌詞檔，`lyrics/` 由建置自動產生，不用手動改。每一行是 `{ time, jp, tr, acts, sing, call }`：`time` 是 MV 秒數，`acts` 是這行的動作，`sing` 是觀眾要唱的字，`call` 是喊聲。
+### 多語言（中文／English／日本語）
 
-### 多語言（英文、日文）
+- **網址結構**：中文位於根目錄 `/`，英文位於 `/en/`，日文位於 `/jp/`（`hreflang` 對應 `zh-Hant`、`en`、`ja`），全站頁面與 `sitemap.xml` 皆完整對應三語系。
+- **介面翻譯**：原始檔維持繁體中文，互動文字以 `T("中文")` 包裹並於 `i18n.js` 補齊英日翻譯；執行 `npm run build` 時會列出尚未翻譯的字串。
+- **英文羅馬拼音**：GitHub Actions 建置前會自動執行 `npm run romaji` 產生 `song-romaji.json`（不進版控），若個別字詞斷詞或讀音有誤可寫入 `tools/romaji/overrides.json`。
 
-- 網址：中文在根目錄，英文在 `/en/`，日文在 `/jp/`（語言代碼照標準寫 `ja`）。每一頁都有 hreflang 告訴 Google 三種語言的對應頁，網站地圖也列出三種語言。
-- 介面文字：`index.html`、`app.js` 照常寫中文；`app.js` 裡畫面上的字用 `T("中文")` 包起來，翻譯寫在 `i18n.js`（`{0}`、`{1}` 是要填進去的數字或歌名）。應援重點、喊聲、出處這些資料也用中文原文當 key 翻譯。
-- 新增或改了中文字之後跑 `node scripts/build.mjs dist`，最後會列出英文、日文還沒翻譯的句子（畫面上先顯示中文），把它們補進 `i18n.js` 就好。
-- 歌詞：英文版歌詞下面放羅馬拼音（GitHub Actions 建置前自動產生，本機要看的話先跑 `npm install --no-save kuromoji@0.1.2 && node tools/romaji/romaji.mjs`）；日文版只放日文原文。
-- 搜尋標題、說明：在 `scripts/build.mjs` 的 `songTitle`、`songDesc` 和首頁的 `COPY` 裡，三種語言分開寫。
+### 本機預覽、建置與測試
 
-## 2. 在自己電腦上看
-
-直接點開 `index.html` 時 YouTube 不允許嵌入播放，MV 不會播。請點兩下 `開啟網站.command`，或在資料夾裡開一個靜態伺服器：
+直接雙擊 `index.html` 開啟時，YouTube 會封鎖嵌入式播放，請透過本機伺服器開啟（Mac 可直接雙擊 `開啟網站.command`）：
 
 ```bash
 python3 -m http.server 8000
 ```
 
-再打開 <http://localhost:8000/>。
+再開啟 <http://localhost:8000/>。免建置直開時會自動載入整份 `song-lyrics.js`／`song-lyrics-live.js`。
 
-想看發布後的樣子（含每首歌的獨立頁、`esbuild` 壓縮與分首快取）：
-
-```bash
-npm run build
-```
-
-再到 `dist` 資料夾開靜態伺服器。獨立頁的網址、分享圖與 canonical 都寫成正式網址，所以本機只用來看版面和功能。
-
-直接開原始檔時沒有拆好的歌詞，網頁會自動改讀整份 `song-lyrics.js`／`song-lyrics-live.js`；建置後的網頁（`<html data-lyrics="…">`）會一首一首讀 `lyrics/`、`lyrics/hashes.json` 與 `karaoke/<id>.json`（`dist/` 不複製整包 `song-lyrics.js`／`song-lyrics-live.js`）。
-
-### 新歌工作站
-
-Windows 點兩下 `工作站.bat`，Mac 點兩下 `工作站.command`（或 `node tools/studio/server.mjs --open`），會打開新歌工作站 <http://localhost:5178/tools/studio/ui/>：左邊歌單、中間預覽（字幕浮在畫面上）和時間軸／歌詞表、右邊編輯選取的句子、歌曲資料和情報包。改的東西先存在這台電腦的草稿（可以復原），按「存檔」（Ctrl+S）才寫回歌詞檔；檔案在你打開後被改過（命令列、自動對時、另一個分頁）會擋下來不蓋掉。快捷鍵：空白鍵打點、`[` `]` 微調、Enter 試聽、↑↓ 上下句、1–7 應援、G 下一個要檢查的句子、Ctrl+Z 復原；按 `?` 看全部。
-
-- **像剪輯軟體一樣操作**（參考 Premiere、剪映、Arctime）：拖尺規移動播放指針；句子中間拖曳整句移動、拖兩邊修剪開始／結尾；磁鐵開著會吸附拍點、播放指針、其他句子的頭尾（按住 Alt 不吸）；空白處拖曳框選；點兩下句子直接改字、點兩下空白處加一句；右鍵有這句能做的事。用播放指針剪：`I`／`O` 設開始／結尾、Ctrl+B 拆句、`N` 加一句、Delete 刪除；按住空白鍵＝按下是開始、放開是結尾。「連動」（`W`）開著時，移動一句後面的句子跟著移。歌詞表點兩下格子改時間、日文、中文，Enter 往下、Tab 換欄。Ctrl+C／Ctrl+V 複製貼上應援。預覽和時間軸中間的線可以上下拖，`` ` `` 收起兩邊面板，`=` `-` `\` 縮放、整首放進畫面。
-
-- **現場版**：標題旁的選單切換 MV 版或某一場現場（官方 LIVE 映像、現場音源）。還沒有時間軸的場次可以「從 MV 複製歌詞」，再整段平移（點第一句、Shift＋End 選到最後）或一句句打點。一首歌只存一場現場版，換場存檔前會先問。
-- **應援建議**：時間軸上的斜線是「可能有應援」的句子，只依量過的歌詞特徵（括號裡的和聲、英文重複句、出現 3 次以上的句子），附現有歌曲裡的命中率；不會自動寫進去，要按「採用」。歌曲狀態維持「暫定建議」時網站不會顯示。
-- **發布**：會列出要發布的檔案、commit 訊息，網站看得到的改動預設順便寫一條更新日誌（同一天併進當天那一版，不然第三碼 +1）。
-
-**第一次使用**：點兩下就會自動安裝需要的工具（Git、Node.js、FFmpeg、uv，和工作站的 Python 環境：yt-dlp、librosa、PyTorch、Demucs、Whisper；Windows 裝 NVIDIA 顯卡版，約 3–4 GB）。Windows 用 winget，裝完要關掉視窗再點一次；Mac 要先裝好 [Homebrew](https://brew.sh)。安裝腳本在 `tools/studio/setup/`。
-
-- **拍點與副歌高潮**：匯入新歌時會從音訊自動算 BPM、第一小節、副歌高潮，填進 BEAT、CLIMAX（速度可能是兩倍或一半時會提醒）。已有的歌在右邊「歌曲」分頁→「分析音訊」，可以改選速度、點選副歌高潮候選、寫入 BEAT。命令列：`analyze <id>`；`bench --download` 拿現有資料對答案，量準確度。
-- **自動對時、翻譯**：「歌曲」分頁→「自動對時」把目前的日文歌詞對到人聲上（先分離人聲，再用 Whisper 對齊，每句有信心分數）；「翻譯缺的中文」把沒有中文的句子交給 agy（要先跑一次 `node tools/studio/agent-cli.mjs --probe` 設定）。沒有官方字幕的新歌：`lyrics-import <id> --file 歌詞.tsv --align`，歌詞可以不寫時間。第一次會下載模型（Demucs 約 80 MB、Whisper large-v3 約 3 GB）。
-- **＋ 匯入**：貼 YouTube 網址，新增一首「整理中」的歌：歌名、長度、日期從影片資訊來；頻道有上傳日文字幕的話直接當歌詞初稿（含時間），有繁中字幕就對到每一句的中文（YouTube 自動產生、自動翻譯的字幕不收）；音訊存在 `tools/studio/work/<id>/`，給之後自動算拍點、對時用。命令列：`node tools/studio/cli.mjs fetch <網址> --id <英文 id>`。
-
-- **存回歌詞檔**、**歌曲資料**：任何瀏覽器都能直接存，不用選資料夾。存檔前會確認檔案在你打開之後沒被改過，避免蓋掉別的分頁或 git pull 的內容。
-- **⟳ 同步**：從 GitHub 拉最新的資料（例如 Claude 推上來的 `research/` 情報包）。
-- **🚀 發布**：跑資料檢查和卡拉OK測試，只 commit 歌曲資料（`songs.js`、`song-lyrics.js`、`song-lyrics-live.js`、`i18n.js`、`research/`），拉遠端最新後推上 `main`，約 2 分鐘網站更新。要在 `main` 分支才能發布；其他檔案的改動不會被帶進去。
-- 網站本身也能在 <http://localhost:5178/> 預覽。
-- **命令列**：介面能做的事都能用指令做（`node tools/studio/cli.mjs help`），例如 `meta shinka --pen "?赤白"`、`line shinka 12 --acts clap`、`check`、`publish -m "…"`。Claude 也是用這套改資料（見 `CLAUDE.md`）。
-- **翻譯工具試用**：`node tools/studio/agent-cli.mjs --probe` 會試 agy／gemini／claude 哪個叫得動，並把能用的寫進 `tools/studio/config.json`（只存在這台電腦）。
-
-接下來要加的匯入新歌、自動算拍點、自動對時，規劃在 [`docs/studio-plan.md`](docs/studio-plan.md)。
-
-### 歌詞對時
-
-新增歌曲或修正時間都在上面的工作站做：
-
-1. 選歌。已經有歌詞的歌直接列出每一句；新歌在「歌曲」分頁按「貼上歌詞」（一行一句「日文<Tab>中文」，可以不寫時間；也可以「從檔案載入」.lrc、.txt 或時間軸 .json）。
-2. 播放影片，每句開始唱的時候按空白鍵；`[` `]` 微調 0.05 秒，Enter 從那句前 2 秒重播檢查。反應時間（預設 150 毫秒）會先扣掉。改的東西存在這台電腦的草稿，重新整理不會不見。
-3. 按「存檔」（Ctrl+S）。會先檢查時間順序、曲長、應援動作和合唱詞，沒問題才寫進 `song-lyrics.js`（MV 版）或 `song-lyrics-live.js`（現場版），其他歌一個字都不會動。
-   - 手上只有時間軸 JSON 檔時：`node tools/studio/cli.mjs lyrics-import <id> --file <id>.json`（換掉已經有的現場版加 `--live`；還沒有現場版的場次要在工作站「從 MV 複製歌詞」建）。
-4. 跑 `node tools/studio/cli.mjs check` 確認。
-
-網站上顯示的歌曲資料在「歌曲」分頁改：狀態（正式／暫定建議／自由應援／整理中）、手燈色（依點選順序）、整首應援動作（可以「從逐句帶入」）、應援重點與英日翻譯、副歌高潮秒數、官方 LIVE 映像。按「存歌曲資料」時一樣先檢查，再只改這首歌在 `songs.js`（和 `i18n.js`）裡的那幾行。
-
-### 資料自動檢查與測試腳本
-
-安裝開發相依（`esbuild`、`kuromoji`、`playwright`、`@axe-core/playwright`）後，可用 `package.json` 腳本一鍵執行檢查、測試與建置：
+安裝開發相依後，可執行完整的檢查、建置與測試流程：
 
 ```bash
 npm install --no-package-lock
-npm test        # 依序執行 npm run check、npm run test:karaoke、npm run test:unit
+npm test        # 依序執行資料檢查（check）、卡拉 OK 測試與單元測試
 npm run romaji  # 產生英文版歌詞用的 song-romaji.json
-npm run build   # 建置並以 esbuild 壓縮輸出到 dist/
+npm run build   # 使用 esbuild 壓縮並建置三語系頁面、分首歌詞與 SEO 檔案至 dist/
 ```
 
-改了畫面或互動程式，可以再跑畫面與無障礙測試（第一次要先裝 Playwright 瀏覽器；YouTube 會換成假的播放器，不用連網）：
+若修改了畫面或互動行為，可再執行 Playwright 畫面冒煙與 axe-core 無障礙測試（首次需安裝瀏覽器）：
 
 ```bash
 npx playwright install chromium-headless-shell
 npm run build && npm run test:ui
 ```
 
-其他常用腳本：`npm run check`（只檢查資料）、`npm run test:karaoke`、`npm run test:unit`（工作站、羅馬拼音與共用模組單元測試）、`npm run stage3d:build`、`npm run studio`（開啟新歌工作站）、`npm run dev`（Mac 本機開站）。
+若修改了 3D 沉浸模式場館原始碼（`tools/stage3d/`），可執行 `npm run stage3d:build` 重新打包 `assets/stage3d.js`。
 
-## 3. 發布到 GitHub Pages
+### 部署、SEO 與改版流程
 
-儲存庫是公開的，**Settings** → **Pages** 的 Source 設為 **GitHub Actions**。推到 `main` 後 `.github/workflows/pages.yml` 會跑 `node scripts/build.mjs dist` 並發布 `dist/`，一兩分鐘後 <https://gcree.github.io/ado-guide/> 就會更新；進度在 GitHub 的 **Actions** 分頁。
+- **自動部署**：儲存庫透過 GitHub Actions（`.github/workflows/pages.yml`）在推送至 `main` 後執行全套驗證並部署 `dist/` 至 GitHub Pages（自訂網域 `https://ado.kuti.cc/`）。
+- **SEO 與 AI 友善**：建置時自動產生每首歌的獨立頁面（`/song/<id>/`）、新手須知（`/guide/`）、巡演專頁（`/tour/<id>/`）、`sitemap.xml`（依 git 歷史寫入每頁實際更新日期）、`robots.txt`、`llms.txt`、`llms-full.txt` 與結構化資料（schema.org）。尚在整理中或未發行預留曲會自動標記 `noindex, follow` 並移出網站地圖。
+- **快取與版本號**：原始檔使用 `?v=dev`，建置時依檔案內容雜湊自動替換版本參數；更新 `CHANGELOG.md`（格式 `## vX.Y.Z — YYYY-MM-DD`，同日小更動併入當日版本、新功能或大改版第二碼 +1、小更動第三碼 +1）後，頁尾版本號會於建置時自動同步。
 
-## 4. 搜尋引擎（SEO）
+---
 
-- **每首歌一頁**：`song/<id>/` 有自己的標題、說明、canonical 與結構化資料（schema.org 的 WebPage／MusicRecording），打開會直接進那首歌。網站內切歌仍用 `#<id>`，搜尋引擎收錄的是獨立頁。
-- **網站地圖**：`sitemap.xml` 列出首頁和所有歌曲頁，已提交到 Google Search Console。新增歌曲後不用另外提交，Google 會再讀。
-- **Google Search Console**：建議在 GSC 新增「網址前置字元」`https://ado.kuti.cc/`（首頁 HTML 標記與根目錄的 `googlea6b361c7e6e7d11c.html` 驗證檔均已具備，可秒通過驗證），並提交 `https://ado.kuti.cc/sitemap.xml`。
-- **網站爬蟲（robots.txt）**：現已綁定自訂獨立網域，`robots.txt` 位於網域根目錄 `https://ado.kuti.cc/robots.txt`，能被所有搜尋引擎與 AI 爬蟲完整讀取。
+## 資料來源與致謝
 
-## 5. 改版流程
+- **原創曲應援動作整理**：[じゅん🌝ぴ 在 note 的整理](https://note.com/jun1217imokenp/n/nda2715681fcd)
+- **網站架構與歌詞格式靈感**：[Vaundy 台北場應援指南](https://vaundy.tiaui.co/)（[GitHub](https://github.com/watain666/Vaundy-Taiwan-2026)，fork 自 [SEOUL 응원가이드](https://vaundy-seoul-2026.pages.dev/)）
+- **官方 MV 與現場影片**：Ado 官方 YouTube 頻道
+- **正版歌詞連結**：[Uta-Net](https://www.uta-net.com/artist/29298/)
+- **藍牙手燈連動工具**：[PenlightSync](https://github.com/Gcree/penlight-sync)
 
-1. 改 `index.html`、`style.css`、`app.js`、`songs.js` 或 `song-lyrics.js`。
-2. 跑 `node scripts/check-data.mjs` 確認資料沒有格式或邏輯錯誤。
-3. 不用改快取版本字串：原始檔寫 `?v=dev`，建置時會依內容自動換成新的，手機不會讀到舊檔。
-4. 在 `CHANGELOG.md` 寫更新內容（標題寫 `## vX.Y.Z — 日期`）：同一天的小更動加進當天那一版，當天還沒有就把第三碼 +1 開一版；新功能或大改版另開新版、第二碼 +1。建置時頁尾版本號會自動換成最上面那一版，不用手改 `index.html`。
-5. 新增歌曲時，`songs.js` 的 `SONGS` 加一筆、`song-lyrics.js` 加歌詞，就會自動多一個獨立頁、歌詞檔，並列進網站地圖。
-6. commit 並推到 `main`，GitHub Actions 會自動檢查並發布。
-
-## 6. 資料來源與致謝
-
-- 原創曲的應援動作：[じゅん🌝ぴ 在 note 的整理](https://note.com/jun1217imokenp/n/nda2715681fcd)（2024 年 4 月）。翻唱曲原文沒寫；依曲風寫的建議和原文只是預測的螢光棒顏色先不顯示。
-- 網站架構與歌詞檔格式參考 [Vaundy 台北場應援指南](https://vaundy.tiaui.co/)（[GitHub](https://github.com/watain666/Vaundy-Taiwan-2026)），它 fork 自 [SEOUL 응원가이드](https://vaundy-seoul-2026.pages.dev/)。
-- MV：Ado 官方 YouTube 頻道。
-- 正版歌詞連結：[Uta-Net](https://www.uta-net.com/artist/29298/)。
-
-實際應援以現場氣氛和 Ado 的引導為準。MV、歌詞與圖像的著作權屬於原權利人。
+實際應援以現場氣氛與 Ado 的引導為準。MV、歌曲、歌詞與圖像之著作權皆屬於原權利人。
