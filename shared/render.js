@@ -157,6 +157,105 @@
     return out.join("");
   }
 
+  function jaStaticHTML(txt, sung = []) {
+    const str = String(txt ?? "");
+    const re = /([\u4e00-\u9fff々〆ヵヶ]+)[(（]([\u3040-\u30ffー]+)[)）]/g;
+    const hit = new Set();
+    (Array.isArray(sung) ? sung : []).forEach(w => {
+      if (!w) return;
+      const i = str.lastIndexOf(w);
+      if (i >= 0) for (let j = i; j < i + w.length; j++) hit.add(j);
+    });
+    const out = [];
+    let inSung = false;
+    const setSung = next => {
+      if (next === inSung) return;
+      out.push(next ? '<span class="sung">' : "</span>");
+      inSung = next;
+    };
+    const pushPlain = (chunk, at) => {
+      for (const c of chunk) {
+        setSung(hit.has(at));
+        out.push(esc(c));
+        at += c.length;
+      }
+    };
+    let last = 0;
+    let m;
+    while ((m = re.exec(str))) {
+      pushPlain(str.slice(last, m.index), last);
+      setSung(hit.has(m.index));
+      out.push(`<ruby>${esc(m[1])}<rt>${esc(m[2])}</rt></ruby>`);
+      last = re.lastIndex;
+    }
+    pushPlain(str.slice(last), last);
+    setSung(false);
+    return out.join("");
+  }
+
+  function songCueHighlights(s, lines, code, T) {
+    if (!s || s.hold || !Array.isArray(lines) || !lines.length) {
+      return { items: [], totalGroups: 0, totalLines: 0 };
+    }
+    const t = resolveT(T);
+    const cleanLyric = jp => {
+      const stripped = String(jp || "").replace(/([\u4e00-\u9fff々〆ヵヶ]+)[(（][\u3040-\u30ffー]+[)）]/g, "$1").trim();
+      return stripped.length > 36 ? stripped.slice(0, 35) + "…" : stripped;
+    };
+    const sep = code === "en" ? " / " : "／";
+    const grouped = [];
+    let totalLines = 0;
+
+    for (const l of lines) {
+      if (!l) continue;
+      const sing = Array.isArray(l.sing) ? l.sing.filter(Boolean) : [];
+      const rawActs = Array.isArray(l.acts) ? l.acts.filter(a => ACT_MAP[a] && a !== "listen") : [];
+      const acts = sing.length && !rawActs.includes("sing") ? ["sing", ...rawActs] : rawActs;
+      const callText = l.call ? (isOffbeat(l.call, t) ? t("反拍拍手") : t(l.call)) : "";
+      if (!acts.length && !callText) continue;
+      totalLines++;
+
+      const time = Math.max(0, Number(l.time) || 0);
+      const actKeys = acts.length ? acts : ["call"];
+      const actNames = actKeys.map(a => t(ACT_MAP[a].name));
+      let detail = "";
+      if (callText) {
+        detail = sing.length ? `${callText} · ${[...new Set(sing)].join(sep)}` : callText;
+      } else if (sing.length) {
+        detail = [...new Set(sing)].join(sep);
+      } else if (l.jp) {
+        detail = isNote(l.jp) ? t(l.jp.trim()) : cleanLyric(l.jp);
+      } else {
+        detail = actNames.join(sep);
+      }
+
+      const key = `${actKeys.join(",")}||${detail}`;
+      const prev = grouped[grouped.length - 1];
+      if (prev && prev.key === key && time - prev.lastTime <= 12) {
+        prev.lastTime = time;
+        continue;
+      }
+      grouped.push({
+        key,
+        time,
+        lastTime: time,
+        timeText: fmt(time),
+        acts: actKeys,
+        actNames,
+        detail
+      });
+    }
+
+    const items = grouped.slice(0, 16).map(({ time, timeText, acts, actNames, detail }) => ({
+      time,
+      timeText,
+      acts,
+      actNames,
+      detail
+    }));
+    return { items, totalGroups: grouped.length, totalLines };
+  }
+
   const credKey = n => String(n || "").replace(/\s*\(.*\)\s*$/, "").trim();
   const credHas = (s, part, key) =>
     !!(s && s.credit && Array.isArray(s.credit[part]) && s.credit[part].some(n => credKey(n) === key));
@@ -315,6 +414,8 @@
     penOf,
     penDots,
     jaHTML,
+    jaStaticHTML,
+    songCueHighlights,
     credKey,
     credHas,
     credRole,

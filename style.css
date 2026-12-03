@@ -2739,10 +2739,6 @@ main.col {
     padding-block: 0;
   }
 
-  .on-song footer {
-    display: none;
-  }
-
   .on-song #song {
     height: 100vh;
     height: 100dvh;
@@ -2769,11 +2765,6 @@ main.col {
     flex: 1;
     min-height: 0;
     height: auto;
-  }
-
-  /* 手機的歌曲頁是固定一個畫面高、歌詞在裡面捲；SEO 用的應援速覽留在 HTML 但不佔版面（同樣內容按「速覽」看得到），不然會把歌詞擠到 0 高 */
-  .on-song .song-guide-inline {
-    display: none;
   }
 }
 
@@ -3605,8 +3596,6 @@ body.immersive-mode.has-venue .cue {
 
 .song-index-sec {
   padding: 4px 0;
-  content-visibility: auto;
-  contain-intrinsic-size: auto 500px;
 }
 
 /* 年份選單：沿用頂欄的 .menu／.pop 下拉選單，按鈕用 .pill-btn；固定靠右，選單往左下展開 */
@@ -3654,11 +3643,6 @@ body.immersive-mode.has-venue .cue {
 
 .pop-item[role="menuitemradio"]>.pop-meta {
   flex: none;
-}
-
-/* 區塊平常用 content-visibility 省繪製，但那會把超出區塊的下拉選單裁掉；選單打開時先關掉 */
-.song-index-sec:has(.pop:not([hidden])) {
-  content-visibility: visible;
 }
 
 .song-index.reel-swap {
@@ -3839,6 +3823,92 @@ body.immersive-mode.has-venue .cue {
   font-size: 14px;
   line-height: 1.7;
   color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.guide-cues {
+  margin: 0 0 16px;
+  padding: 14px 16px;
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+
+.guide-cues-h {
+  margin: 0 0 4px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.guide-cues-sub {
+  margin: 0 0 10px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--muted);
+}
+
+.guide-cues-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.guide-cues-list li {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  align-items: baseline;
+  gap: 4px 10px;
+  padding: 6px 0;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.guide-cues-list li:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.guide-cue-t {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.guide-cue-acts {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.guide-cue-acts b {
+  display: inline-block;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--fill);
+  border: 1px solid var(--line);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.guide-cue-txt {
+  min-width: 0;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.guide-cues-more {
+  margin: 10px 0 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--muted);
 }
 
 .song-guide-inline .song-guide-card {
@@ -3846,7 +3916,8 @@ body.immersive-mode.has-venue .cue {
   padding: 16px 18px;
 }
 
-body.immersive-mode .song-guide-inline {
+body.immersive-mode .song-guide-inline,
+body.immersive-mode footer {
   display: none;
 }
 
@@ -3876,7 +3947,16 @@ body.immersive-mode .song-guide-inline {
   }
   .song-guide-inline {
     padding: 16px;
-    margin: 4px 0 8px;
+    margin: 12px 0 16px;
+  }
+  .guide-cues {
+    padding: 12px 14px;
+  }
+  .guide-cues-list li {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .guide-cue-txt {
+    grid-column: 1 / -1;
   }
   .song-guide-inline .song-guide-card {
     padding: 14px;
@@ -5789,8 +5869,7 @@ html:not(.on-song) #fx {
 }
 
 .faq {
-  content-visibility: auto;
-  contain-intrinsic-size: auto 500px;
+  min-width: 0;
 }
 
 #songs,
@@ -6904,8 +6983,6 @@ html:not(.on-song) #fx {
   color: var(--text);
   font-size: 13px;
   line-height: 1.5;
-  content-visibility: auto;
-  contain-intrinsic-size: auto 500px;
 }
 
 .site-foot .col {
@@ -8556,7 +8633,11 @@ html[lang="ja"] body {
   }
 
   .on-song #song {
-    padding-bottom: calc(70px + env(safe-area-inset-bottom, 0px));
+    padding-bottom: 16px;
+  }
+
+  .on-song footer {
+    padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px));
   }
 
   .dock-btn {

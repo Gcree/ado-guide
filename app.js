@@ -1620,7 +1620,7 @@
   // 留白放在歌詞清單（#lines）上，不放在捲動框上：捲動框的內距會撐住它自己的高度，視窗變矮時縮不回來
   const padEnd = () => {
     const half = LINES.length ? Math.round((pageScroll() ? innerHeight : sc.clientHeight) / 2) + "px" : "", imm = document.body.classList.contains("immersive-mode"), list = document.getElementById("lines");
-    sc.style.paddingBottom = imm ? "" : half;
+    sc.style.paddingBottom = imm || pageScroll() ? "" : half;
     if (songBarEl.offsetHeight) document.getElementById("song").style.setProperty("--songbar-h", songBarEl.offsetHeight + "px");
     list.style.paddingTop = imm ? half : "";
     list.style.paddingBottom = imm ? half : "";
@@ -2662,6 +2662,7 @@
         }
       }
     }
+    syncInlineCues(s);
   }
   lyLoaded.then(() => { if (S && !songV.hidden) { fillSong(); paintNav(S); } });
 
@@ -3337,6 +3338,26 @@
       `<li><a class="rel-link" href="${songHref(x.id)}" data-id="${x.id}">${thumb(x, 64, 36, true)}<span class="rel-t"><b lang="ja">${esc(x.ja)}</b>${role || x.cover ? `<small>${[role, x.cover ? T("翻唱") : ""].filter(Boolean).join("・")}</small>` : ""}</span></a></li>`).join("")}</ul></div>`).join("");
   }
   const extIco = `<svg class="ext" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>`;
+  function buildCueSectionHtml(s) {
+    if (!s || !SHARED.songCueHighlights) return "";
+    const builtin = getBuiltinSong(s.id, "mv");
+    const rawLines = builtin && builtin.lyrics;
+    if (!rawLines || !rawLines.length) return "";
+    const cueSummary = SHARED.songCueHighlights(s, rawLines, LANG, T);
+    if (!cueSummary || !cueSummary.items.length) return "";
+    const more = cueSummary.totalGroups > cueSummary.items.length
+      ? `<p class="guide-cues-more">${esc(T("其餘還有 {0} 處應援段落，播放上方 MV 可跟著同步歌詞完整練習。", cueSummary.totalGroups - cueSummary.items.length))}</p>`
+      : "";
+    return `<section class="guide-cues" aria-label="${esc(T("應援時間軸重點"))}"><h3 class="guide-cues-h">${esc(T("應援時間軸重點"))}</h3><p class="guide-cues-sub">${esc(T("整首歌共 {0} 句標記應援，以下整理主要段落與時間點：", cueSummary.totalLines))}</p><ol class="guide-cues-list">${cueSummary.items.map(it => `<li><time class="guide-cue-t">${esc(it.timeText)}</time><span class="guide-cue-acts">${it.actNames.map(n => `<b>${esc(n)}</b>`).join("")}</span><span class="guide-cue-txt">${esc(it.detail)}</span></li>`).join("")}</ol>${more}</section>`;
+  }
+  function syncInlineCues(s) {
+    const inlineEl = document.getElementById("songGuideInline");
+    if (!inlineEl || inlineEl.dataset.song !== s.id || inlineEl.querySelector(".guide-cues")) return;
+    const html = buildCueSectionHtml(s);
+    if (!html) return;
+    const cardNode = inlineEl.querySelector(".song-guide-card");
+    if (cardNode) cardNode.insertAdjacentHTML("beforebegin", html);
+  }
   function paintRelated(s) {
     const groups = relatedOf(s), n = new Set(groups.flatMap(g => g.songs.map(r => r.s.id))).size;
     // 速覽卡：詞曲、關聯曲、本站沒收的同作者作品（建置出來的歌曲頁沒有這塊，第一次用到時補上）
@@ -3362,12 +3383,16 @@
       const metaParts = s.upcoming
         ? [LANG === "en" ? `Scheduled ${dateStr}` : LANG === "ja" ? `${dateStr} リリース予定` : `預計 ${dateStr} 發行`, s.len].filter(Boolean)
         : [dateStr, s.len].filter(Boolean);
-      const lead = LANG === "en"
-        ? `Ado's "${dn || s.ja}"${dn ? ` (${s.ja})` : ""}${metaParts.length ? ` (${metaParts.join(", ")})` : ""}. ${p.none ? "No live penlight color on record yet: leave it to central control if the venue uses it, otherwise follow the stage lighting or the crowd." : `Recommended penlight: ${p.keys.map(penName).join(", ")}.`} ${tipText}`
-        : LANG === "ja"
-        ? `「${s.ja}」${metaParts.length ? `（${metaParts.join("・")}）` : ""}。${p.none ? "ライブでのペンライト色の情報はまだありません。無線制御があればそのままで、なければステージの照明や周りに合わせましょう。" : `おすすめペンライト：${p.keys.map(penName).join("・")}。`}${tipText}`
-        : `〈${s.ja}〉${dn ? `（${dn}）` : ""}${metaParts.length ? `（${metaParts.join("・")}）` : ""}。${p.none ? "本站還沒有這首的現場手燈色資料：有開中控就交給中控，沒有的話跟著舞台燈光或周圍觀眾。" : `推薦手燈：${p.keys.map(penName).join("、")}。`}${tipText}`;
-      inlineEl.innerHTML = `<h2 class="guide-inline-h">${T("〈{0}〉應援速覽", `${esc(s.ja)}${dn ? `（${esc(dn)}）` : ""}`)}</h2><p class="guide-inline-lead">${esc(lead)}</p>`;
+      const builtin = getBuiltinSong(s.id, "mv");
+      const rawLines = builtin && builtin.lyrics ? builtin.lyrics : [];
+      const lead = SHARED.songInlineSummary
+        ? SHARED.songInlineSummary(s, LANG, p, s.tips, rawLines, T, x => otherName(x))
+        : (LANG === "en"
+          ? `Ado's "${dn || s.ja}"${dn ? ` (${s.ja})` : ""}${metaParts.length ? ` (${metaParts.join(", ")})` : ""}. ${p.none ? "No live penlight color on record yet: leave it to central control if the venue uses it, otherwise follow the stage lighting or the crowd." : `Recommended penlight: ${p.keys.map(penName).join(", ")}.`} ${tipText}`
+          : LANG === "ja"
+          ? `「${s.ja}」${metaParts.length ? `（${metaParts.join("・")}）` : ""}。${p.none ? "ライブでのペンライト色の情報はまだありません。無線制御があればそのままで、なければステージの照明や周りに合わせましょう。" : `おすすめペンライト：${p.keys.map(penName).join("・")}。`}${tipText}`
+          : `〈${s.ja}〉${dn ? `（${dn}）` : ""}${metaParts.length ? `（${metaParts.join("・")}）` : ""}。${p.none ? "本站還沒有這首的現場手燈色資料：有開中控就交給中控，沒有的話跟著舞台燈光或周圍觀眾。" : `推薦手燈：${p.keys.map(penName).join("、")}。`}${tipText}`);
+      inlineEl.innerHTML = `<h2 class="guide-inline-h">${T("〈{0}〉應援速覽", `${esc(s.ja)}${dn ? `（${esc(dn)}）` : ""}`)}</h2><p class="guide-inline-lead">${esc(lead)}</p>${buildCueSectionHtml(s)}`;
       inlineEl.appendChild(cloned);
     }
   }

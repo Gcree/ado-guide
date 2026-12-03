@@ -200,6 +200,56 @@ test("shared/render: jaHTML ruby, .kw word grouping, and last-match sung highlig
   assert.ok(!escaped.includes("<B"));
 });
 
+test("shared/render: jaStaticHTML emits semantic ruby and contiguous sung spans without span.k", () => {
+  const html = ADO_SHARED.jaStaticHTML("確信(かくしん) Okay? 今(いま)と今(いま)", ["今(いま)"]);
+  assert.ok(html.includes("<ruby>確信<rt>かくしん</rt></ruby>"));
+  assert.ok(!html.includes('class="k'));
+  assert.equal((html.match(/<span class="sung">/g) || []).length, 1);
+  assert.ok(html.includes('<span class="sung"><ruby>今<rt>いま</rt></ruby></span>'));
+  assert.ok(!html.includes('class="sung"><ruby>今<rt>いま</rt></ruby></span>と'));
+
+  const escaped = ADO_SHARED.jaStaticHTML("A<B & C", ["A<B"]);
+  assert.ok(escaped.includes('<span class="sung">A&lt;B</span>'));
+  assert.ok(escaped.includes("&amp; C"));
+});
+
+test("shared/render: songCueHighlights extracts deduplicated cued timeline and respects hold", () => {
+  const songs = hydrateSongs();
+  const byId = Object.fromEntries(songs.map(s => [s.id, s]));
+  const Ten = makeT("en");
+  const Tja = makeT("ja");
+
+  const usseewaLines = SONG_LYRICS.find(x => x.id === "usseewa").lyrics;
+  const cuZh = ADO_SHARED.songCueHighlights(byId.usseewa, usseewaLines, "zh");
+  assert.ok(cuZh.items.length > 0);
+  assert.ok(cuZh.totalLines >= cuZh.items.length);
+  assert.ok(cuZh.items.every(it => /^\d+:\d{2}$/.test(it.timeText) && it.actNames.length > 0 && it.detail.length > 0));
+
+  const freedomLines = SONG_LYRICS.find(x => x.id === "freedom").lyrics;
+  const cuEn = ADO_SHARED.songCueHighlights(byId.freedom, freedomLines, "en", Ten);
+  assert.ok(cuEn.items.length > 0);
+  assert.ok(cuEn.items.some(it => it.actNames.includes("Clap") || it.actNames.includes("Call") || it.actNames.includes("Sing-along")));
+
+  const cuJa = ADO_SHARED.songCueHighlights(byId.usseewa, usseewaLines, "ja", Tja);
+  assert.ok(cuJa.items.length > 0);
+
+  // Deduplicates adjacent identical cues within 12s and caps at 16
+  const synthLines = Array.from({ length: 25 }, (_, i) => ({
+    time: i === 1 ? 8 : i * 15,
+    acts: ["clap"],
+    call: i < 2 ? "反拍" : `Cue ${i}`,
+    jp: ""
+  }));
+  const synRes = ADO_SHARED.songCueHighlights({ id: "syn", hold: false }, synthLines, "zh");
+  assert.equal(synRes.totalLines, 25);
+  assert.equal(synRes.totalGroups, 24);
+  assert.equal(synRes.items.length, 16);
+
+  // Held songs return empty
+  const heldRes = ADO_SHARED.songCueHighlights({ id: "held", hold: true }, usseewaLines, "zh");
+  assert.deepEqual(heldRes, { items: [], totalGroups: 0, totalLines: 0 });
+});
+
 test("shared/render: credKey, credHas, credRole, relatedOf, mainAct, lineAct, songInlineSummary", () => {
   const songs = hydrateSongs();
   const byId = Object.fromEntries(songs.map(s => [s.id, s]));

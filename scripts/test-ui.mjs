@@ -1279,6 +1279,77 @@ await test("無障礙（A11y）稽核：圖片 alt、按鈕名稱、表單標籤
   await auditPage("攻略頁 guide/（淺色）");
 });
 
+await test("Mobile-First SEO：手機直拿歌曲頁顯示速覽、時間軸與頁尾，首頁無 content-visibility 隱藏與巡演 JSON-LD 無 noindex", async page => {
+  // 1. Static HTML checks: #lines has no span.k soup, tour ItemList has only indexable URLs
+  const usseewaHtml = fs.readFileSync(path.join(dir, "song/usseewa/index.html"), "utf8");
+  const linesMatch = usseewaHtml.match(/<div id="lines">([\s\S]*?)<\/div>\s*<\/div>/);
+  assert.ok(linesMatch && linesMatch[1].length > 0, "dist/song/usseewa/index.html 應包含預渲染歌詞");
+  assert.equal(linesMatch[1].includes('class="k"'), false, "靜態歌詞 HTML 不應包含逐字 span.k");
+  assert.ok(usseewaHtml.includes('class="guide-cues"'), "歌曲頁應預渲染應援時間軸重點");
+
+  const smText = fs.readFileSync(path.join(dir, "sitemap.xml"), "utf8");
+  const smSet = new Set([...smText.matchAll(/<loc>(.*?)<\/loc>/g)].map(m => m[1]));
+  const tourHtml = fs.readFileSync(path.join(dir, "tour/utattemita-2027/index.html"), "utf8");
+  const tourLdMatch = tourHtml.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/);
+  assert.ok(tourLdMatch, "巡演頁應有 JSON-LD");
+  const tourGraph = JSON.parse(tourLdMatch[1])["@graph"] || [];
+  const prepList = tourGraph.find(g => g["@type"] === "ItemList");
+  assert.ok(prepList && Array.isArray(prepList.itemListElement) && prepList.itemListElement.length > 0);
+  const leaked = prepList.itemListElement.map(x => x.url).filter(u => !smSet.has(u));
+  assert.deepEqual(leaked, [], `巡演頁 JSON-LD ItemList 不應包含未收錄／noindex 網址：${leaked.slice(0, 5).join(", ")}`);
+
+  // 2. Portrait mobile rendering checks (Googlebot Smartphone 412x823)
+  for (const [route, expectCues] of [
+    ["song/usseewa/", true],
+    ["en/song/freedom/", true],
+    ["jp/song/hellosignals/", false]
+  ]) {
+    await page.goto(BASE + route);
+    await page.waitForFunction(() => document.querySelectorAll("#lines .ln").length > 0);
+    const metrics = await page.evaluate(() => {
+      const inline = document.getElementById("songGuideInline");
+      const foot = document.querySelector("footer");
+      const cues = document.querySelectorAll("#songGuideInline .guide-cues-list li").length;
+      const visLinks = [...document.querySelectorAll("a[href]")].filter(a => a.offsetParent !== null).length;
+      return {
+        sw: document.documentElement.scrollWidth,
+        cw: document.documentElement.clientWidth,
+        inlineDisp: inline ? getComputedStyle(inline).display : null,
+        inlineH: inline ? inline.getBoundingClientRect().height : 0,
+        footDisp: foot ? getComputedStyle(foot).display : null,
+        footH: foot ? foot.getBoundingClientRect().height : 0,
+        cues,
+        visLinks
+      };
+    });
+    assert.ok(metrics.sw <= metrics.cw, `${route} 手機版不應橫向溢位 (${metrics.sw} > ${metrics.cw})`);
+    assert.notEqual(metrics.inlineDisp, "none", `${route} 手機版 #songGuideInline 不應隱藏`);
+    assert.ok(metrics.inlineH > 100, `${route} 手機版 #songGuideInline 高度應 > 100 (${metrics.inlineH})`);
+    assert.notEqual(metrics.footDisp, "none", `${route} 手機版 footer 不應隱藏`);
+    assert.ok(metrics.footH > 100, `${route} 手機版 footer 高度應 > 100 (${metrics.footH})`);
+    if (expectCues) assert.ok(metrics.cues > 0, `${route} 應顯示應援時間軸重點`);
+    if (route === "song/usseewa/") assert.ok(metrics.visLinks >= 10, `手機版歌曲頁可見連結數應 >= 10，實際 ${metrics.visLinks}`);
+  }
+
+  // 3. Homepage FAQ & Footer have no content-visibility: auto skipping layout
+  await page.goto(BASE);
+  await page.waitForFunction(() => document.querySelectorAll("#songList li").length > 0);
+  const homeCheck = await page.evaluate(() => {
+    const faq = document.getElementById("faq");
+    const foot = document.querySelector("footer");
+    return {
+      faqCv: faq ? getComputedStyle(faq).contentVisibility : null,
+      footCv: foot ? getComputedStyle(foot).contentVisibility : null,
+      faqTextLen: faq ? faq.innerText.trim().length : 0,
+      footTextLen: foot ? foot.innerText.trim().length : 0
+    };
+  });
+  assert.notEqual(homeCheck.faqCv, "auto", "#faq 不應設 content-visibility: auto");
+  assert.notEqual(homeCheck.footCv, "auto", "footer 不應設 content-visibility: auto");
+  assert.ok(homeCheck.faqTextLen > 50, "#faq 應有可見文字");
+  assert.ok(homeCheck.footTextLen > 50, "footer 應有可見文字");
+}, { viewport: { width: 412, height: 823 }, isMobile: true, hasTouch: true });
+
 await browser.close();
 server.close();
 console.log(`\n${passed} passed, ${failed} failed`);

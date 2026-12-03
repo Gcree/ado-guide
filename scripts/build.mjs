@@ -69,7 +69,7 @@ const renderModPath = path.join(root, "shared/render.js");
 if (!fs.existsSync(renderModPath)) throw new Error("build.mjs 找不到共用模組：shared/render.js");
 const {
   ACT_MAP, PENC, PEN_ORDER, TIER_LABEL, esc, fmt, isoDuration, isNote, isOffbeat,
-  penOf: sharedPenOf, penDots: sharedPenDots, jaHTML,
+  penOf: sharedPenOf, penDots: sharedPenDots, jaHTML, jaStaticHTML, songCueHighlights,
   relatedOf: sharedRelatedOf, songInlineSummary: sharedSongInlineSummary,
   mainAct, lineAct
 } = require(renderModPath);
@@ -284,7 +284,8 @@ const runtimeKeySet = new Set([
   ...Object.values(PENC).map(([name]) => name),
   "彩色",
   ...Object.values(ACT_MAP).flatMap(a => [a.name, a.how]),
-  "全部年份", "{0} 首", "年份：", "；", "、"
+  "全部年份", "{0} 首", "年份：", "；", "、",
+  "應援時間軸重點", "整首歌共 {0} 句標記應援，以下整理主要段落與時間點：", "其餘還有 {0} 處應援段落，播放上方 MV 可跟著同步歌詞完整練習。"
 ]);
 for (const s of SONGS) {
   for (const t of (s.tips || [])) runtimeKeySet.add(t);
@@ -475,7 +476,7 @@ function renderLang(L) {
   const usedActs = new Set(SONGS.flatMap(s => s.acts.filter(a => a !== "listen")));
   const homeLegendHtml = Object.keys(ACT_MAP).filter(a => usedActs.has(a)).map(a => `<span class="a-${a}">${icon(a)}${T(ACT_MAP[a].name)}</span>`).join("");
   const ORIGINAL_SONGS = SONGS.filter(s => !s.cover && !s.collab);
-  const homeSongListHtml = ORIGINAL_SONGS.map(s => `<li><a class="song" href="song/${s.id}/" data-id="${s.id}">${thumbHtml(s, 80, 45, true)}<span class="song-main"><span class="name"><span class="ja" lang="ja">${esc(s.ja)}</span><span class="sub"><span class="zh">${esc(subOf(s))}</span>${penDots(s)}</span></span><span class="acts">${actIcons(s)}${s.free ? `<span class="free">${T("自由搖")}</span>` : ""}</span></span></a></li>`).join("");
+  const homeSongListHtml = ORIGINAL_SONGS.slice(0, 12).map(s => `<li><a class="song" href="song/${s.id}/" data-id="${s.id}">${thumbHtml(s, 80, 45, true)}<span class="song-main"><span class="name"><span class="ja" lang="ja">${esc(s.ja)}</span><span class="sub"><span class="zh">${esc(subOf(s))}</span>${penDots(s)}</span></span><span class="acts">${actIcons(s)}${s.free ? `<span class="free">${T("自由搖")}</span>` : ""}</span></span></a></li>`).join("");
   const sortedForReel = [...SONGS].sort((a, b) => (b.date || "").localeCompare(a.date || "") || b.no - a.no);
   const reelRows = [0, 1, 2].map(i => {
     const start = Math.round((i * sortedForReel.length) / 3);
@@ -684,7 +685,7 @@ function renderLang(L) {
         const sing = s.hold ? [] : (l.sing || []);
         const cls = "ln" + (m ? " a-" + m : "") + (acts.includes("sing") ? " sing" : "");
         const jp = isNote(l.jp) ? T(l.jp.trim()) : l.jp;
-        const ja = jp ? jaHTML(jp, sing) : `<span class="ph">${T("日文歌詞（{0}）", fmt(l.time || 0))}</span>`;
+        const ja = jp ? jaStaticHTML(jp, sing) : `<span class="ph">${T("日文歌詞（{0}）", fmt(l.time || 0))}</span>`;
         const sub = subLine(l);
         const zh = sub ? esc(sub) : (l.jp || L.code !== "zh" ? "" : `<span class="ph">中譯</span>`);
         let callHtml = "";
@@ -719,8 +720,12 @@ function renderLang(L) {
     const relGroups = relatedOf(s, T);
     const relBlock = relGroups.length ? `<section class="rel-block" aria-label="${esc(T("關聯曲"))}"><h4 class="rel-title">${T("關聯曲")}<small>${T("同一位創作者、同一部作品，點了直接換歌")}</small></h4>${relGroups.map(g => `<div class="rel-g"><p class="rel-h"><b${g.kind === "who" ? ' lang="ja"' : ""}>${esc(g.name)}</b><small>${g.kind === "who" ? T("這首的{0}", esc(g.role)) : T("同一部作品")}</small></p><ul class="rel-list">${g.songs.map(({ s: x, role }) => `<li><a class="rel-link" href="song/${x.id}/" data-id="${x.id}">${thumbHtml(x, 64, 36, true)}<span class="rel-t"><b lang="ja">${esc(x.ja)}</b>${role || x.cover ? `<small>${[role, x.cover ? T("翻唱") : ""].filter(Boolean).join("・")}</small>` : ""}</span></a></li>`).join("")}</ul></div>`).join("")}</section>` : "";
     const inlineLead = songInlineSummary(s, L.code, pen, tips, lines, T);
+    const cueSummary = songCueHighlights(s, lines, L.code, T);
+    const cueHtml = cueSummary.items.length
+      ? `<section class="guide-cues" aria-label="${esc(T("應援時間軸重點"))}"><h3 class="guide-cues-h">${esc(T("應援時間軸重點"))}</h3><p class="guide-cues-sub">${esc(T("整首歌共 {0} 句標記應援，以下整理主要段落與時間點：", cueSummary.totalLines))}</p><ol class="guide-cues-list">${cueSummary.items.map(it => `<li><time class="guide-cue-t">${esc(it.timeText)}</time><span class="guide-cue-acts">${it.actNames.map(n => `<b>${esc(n)}</b>`).join("")}</span><span class="guide-cue-txt">${esc(it.detail)}</span></li>`).join("")}</ol>${cueSummary.totalGroups > cueSummary.items.length ? `<p class="guide-cues-more">${esc(T("其餘還有 {0} 處應援段落，播放上方 MV 可跟著同步歌詞完整練習。", cueSummary.totalGroups - cueSummary.items.length))}</p>` : ""}</section>`
+      : "";
     const inlineDl = cardInnerDl.replace(/ id="[^"]+"/g, "");
-    const inlineHtml = `<h2 class="guide-inline-h">${T("〈{0}〉應援速覽", `${esc(s.ja)}${dn ? `（${esc(dn)}）` : ""}`)}</h2><p class="guide-inline-lead">${esc(inlineLead)}</p><div class="song-guide-card">${inlineDl}${creditRows.length ? `<dl class="card-dl card-credit">${creditRows.join("")}</dl>` : ""}${relBlock}</div>`;
+    const inlineHtml = `<h2 class="guide-inline-h">${T("〈{0}〉應援速覽", `${esc(s.ja)}${dn ? `（${esc(dn)}）` : ""}`)}</h2><p class="guide-inline-lead">${esc(inlineLead)}</p>${cueHtml}<div class="song-guide-card">${inlineDl}${creditRows.length ? `<dl class="card-dl card-credit">${creditRows.join("")}</dl>` : ""}${relBlock}</div>`;
 
     // 轉換歌曲頁面的 HTML：預設展示歌曲 view，隱藏 home view 並移除首頁專屬的靜態文案（練習原則與常見問題）以減少跨頁重複內容；
     // 速覽彈窗（#guideDlg 裡的 #songGuideCard）由 app.js 載入時填值，不重複靜態輸出，避免與 #songGuideInline 疊字
@@ -966,8 +971,8 @@ function renderLang(L) {
           "@type": "ItemList",
           "@id": `${url}#preplist`,
           "name": tc.warmTitle,
-          "numberOfItems": uniqueTourSongs.length,
-          "itemListElement": uniqueTourSongs.map((s, idx) => ({
+          "numberOfItems": uniqueTourSongs.filter(isIndexableSong).length,
+          "itemListElement": uniqueTourSongs.filter(isIndexableSong).map((s, idx) => ({
             "@type": "ListItem",
             "position": idx + 1,
             "name": songTitle(s, L.code),
