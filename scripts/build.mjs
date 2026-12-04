@@ -285,7 +285,8 @@ const runtimeKeySet = new Set([
   "彩色",
   ...Object.values(ACT_MAP).flatMap(a => [a.name, a.how]),
   "全部年份", "{0} 首", "年份：", "；", "、",
-  "應援時間軸重點", "整首歌共 {0} 句標記應援，以下整理主要段落與時間點：", "其餘還有 {0} 處應援段落，播放上方 MV 可跟著同步歌詞完整練習。"
+  "應援時間軸重點", "整首歌共 {0} 句標記應援，以下整理主要段落與時間點：", "其餘還有 {0} 處應援段落，播放上方 MV 可跟著同步歌詞完整練習。",
+  "網站已更新到最新版", "重新整理"
 ]);
 for (const s of SONGS) {
   for (const t of (s.tips || [])) runtimeKeySet.add(t);
@@ -893,6 +894,7 @@ function renderLang(L) {
     });
     try{if(ids.length)sessionStorage.setItem("nav-queue",JSON.stringify(ids));}catch(err){}
   });
+  if("serviceWorker"in navigator&&document.documentElement.dataset.lyrics){var r=document.documentElement.dataset.root||"";addEventListener("load",function(){navigator.serviceWorker.register(new URL(r+"sw.js",document.baseURI).href,{scope:new URL(r||"./",document.baseURI).pathname}).catch(function(){});});}
 })();
 </script>`;
 
@@ -1509,8 +1511,9 @@ function renderLang(L) {
       short_name: copy.short_name,
       description: copy.description,
       lang: L.code,
+      id: "./",
       start_url: "./",
-      scope: "./",
+      scope: "../",
       icons: (rootManifest.icons || []).map(ic => ({ ...ic, src: `../${ic.src}` })),
       shortcuts: (rootManifest.shortcuts || []).map(sc => ({ ...sc, name: T(sc.name) }))
     };
@@ -1673,6 +1676,8 @@ if (fs.existsSync(path.join(root, "assets/favicon.ico"))) {
 // 離線用的 Service Worker：先存核心外殼與 lyrics/index.json／hashes.json（__PRECACHE__），再依每首雜湊分批存歌詞（__LYRICS_PRECACHE__）；VERSION 跟著內容走
 const corePrecache = [
   ...LANGS.map(L => L.dir || "./"),
+  ...LANGS.map(L => `${L.dir}guide/`),
+  ...TOURS.flatMap(t => LANGS.filter(L => t.copy && t.copy[L.code]).map(L => `${L.dir}tour/${t.id}/`)),
   `style.css?v=${hash(cssOut)}`,
   `songs.js?v=${hash(songsOut)}`,
   `karaoke-sources.js?v=${hash(karaokeSrcOut)}`,
@@ -1686,6 +1691,8 @@ const corePrecache = [
   "favicon.ico",
   "assets/favicon.svg",
   "assets/icon-192.png",
+  "assets/icon-512.png",
+  ...(fs.existsSync(path.join(root, "assets/icon-maskable-512.png")) ? ["assets/icon-maskable-512.png"] : []),
   ...(fs.existsSync(path.join(root, "assets/icon-maskable.svg")) ? ["assets/icon-maskable.svg"] : [])
 ];
 const lyricsPrecache = [

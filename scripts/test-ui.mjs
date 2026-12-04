@@ -466,7 +466,7 @@ await test("手機版面：首頁和歌曲頁沒有橫向捲動", async page => 
   assert.ok(sw2 <= cw2, `手機顯示頂欄搜尋鈕時 scrollWidth ${sw2} > ${cw2}`);
 }, { viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true });
 
-await test("離線：沒打開過的歌曲頁改開首頁的 #歌曲，歌詞照樣出來", async (page, ctx) => {
+await test("離線：沒打開過的歌曲頁、新手須知（guide/）與 2027 巡演頁（tour/）都可離線開啟", async (page, ctx) => {
   await page.goto(BASE);
   await page.evaluate(() => navigator.serviceWorker.ready);
   await page.reload();
@@ -475,6 +475,14 @@ await test("離線：沒打開過的歌曲頁改開首頁的 #歌曲，歌詞照
   await page.goto(BASE + "en/song/readymade/");
   await page.waitForFunction(() => location.hash === "#readymade" && document.querySelectorAll("#lines .ln").length > 10);
   assert.match(await page.textContent("#vmsg"), /offline/i);
+
+  await page.goto(BASE + "guide/");
+  await page.waitForFunction(() => Boolean(document.getElementById("guideH")));
+  assert.match(await page.textContent("#guideH"), /新手須知/);
+
+  await page.goto(BASE + "tour/utattemita-2027/");
+  await page.waitForFunction(() => Boolean(document.getElementById("tourH")));
+  assert.match(await page.textContent("#tourH"), /歌ってみた/);
 }, { serviceWorkers: "allow" });
 
 await test("SPA 換歌：首頁 → #usseewa → #show 更新 #songGuideInline", async page => {
@@ -741,15 +749,36 @@ await test("自訂待練清單與常唱熟練度：書籤按鈕、篩選、#list
 });
 
 checkSync("建置產物檢查：多語 manifest、字型剝離、karaoke JSON、hashes.json、未複製 song-lyrics.js", () => {
+  const rootManifest = JSON.parse(fs.readFileSync(path.join(dir, "manifest.webmanifest"), "utf8"));
   const enManifest = JSON.parse(fs.readFileSync(path.join(dir, "en/manifest.webmanifest"), "utf8"));
   const jpManifest = JSON.parse(fs.readFileSync(path.join(dir, "jp/manifest.webmanifest"), "utf8"));
   assert.equal(enManifest.lang, "en");
   assert.equal(jpManifest.lang, "ja");
+  assert.equal(rootManifest.id, "./");
+  assert.equal(rootManifest.scope, "./");
+  assert.equal(enManifest.id, "./");
+  assert.equal(enManifest.scope, "../");
+  assert.equal(jpManifest.id, "./");
+  assert.equal(jpManifest.scope, "../");
+  for (const m of [rootManifest, enManifest, jpManifest]) {
+    assert.ok(m.icons.some(ic => ic.type === "image/png" && ic.purpose === "maskable" && ic.src.endsWith("assets/icon-maskable-512.png")));
+  }
 
+  const zhHtml = fs.readFileSync(path.join(dir, "index.html"), "utf8");
   const enHtml = fs.readFileSync(path.join(dir, "en/index.html"), "utf8");
   const jpHtml = fs.readFileSync(path.join(dir, "jp/index.html"), "utf8");
   assert.equal(enHtml.includes("LINESeedTW"), false, "en/index.html 不應包含 LINESeedTW");
   assert.equal(jpHtml.includes("LINESeedTW"), false, "jp/index.html 不應包含 LINESeedTW");
+  for (const [html, appTitle] of [[zhHtml, "Ado 應援指南"], [enHtml, "Ado Fan Chant Guide"], [jpHtml, "Ado 応援ガイド"]]) {
+    assert.ok(html.includes('<meta name="apple-mobile-web-app-capable" content="yes">'));
+    assert.ok(html.includes('<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">'));
+    assert.ok(html.includes(`<meta name="apple-mobile-web-app-title" content="${appTitle}">`));
+  }
+
+  const swText = fs.readFileSync(path.join(dir, "sw.js"), "utf8");
+  for (const entry of ['"guide/"', '"en/guide/"', '"jp/guide/"', '"tour/utattemita-2027/"', '"assets/icon-512.png"', '"assets/icon-maskable-512.png"']) {
+    assert.ok(swText.includes(entry), `sw.js 應預快取 ${entry}`);
+  }
 
   const karaokeUss = JSON.parse(fs.readFileSync(path.join(dir, "karaoke/usseewa.json"), "utf8"));
   assert.equal(karaokeUss.format, "timed-lyrics-v1");

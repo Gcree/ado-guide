@@ -3,6 +3,7 @@
   "short_name": "Ado 應援指南",
   "description": "非官方粉絲製作的 Ado 演唱會應援指南：看著 MV 跟歌詞，練哪裡拍手、哪裡大合唱、手燈顏色與應援口號。",
   "lang": "zh-Hant-TW",
+  "id": "./",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
@@ -11,6 +12,7 @@
   "icons": [
     { "src": "assets/icon-192.png", "sizes": "192x192", "type": "image/png" },
     { "src": "assets/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "assets/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
     { "src": "assets/favicon.svg", "sizes": "any", "type": "image/svg+xml" },
     { "src": "assets/icon-maskable.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "maskable" }
   ],

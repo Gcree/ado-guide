@@ -1381,6 +1381,7 @@
 
   let deferredInstallPrompt = null;
   let pwaToastTimer = 0;
+  let pwaToastMode = "install";
   const isPWA = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
 
   window.addEventListener("beforeinstallprompt", ev => {
@@ -1396,6 +1397,7 @@
 
   function showPwaToast(autoDismiss = 8000) {
     if (!pwaToast || isPWA) return;
+    pwaToastMode = "install";
     clearTimeout(pwaToastTimer);
     pwaToast.hidden = false;
     pwaToastText.textContent = T("將網站加到主畫面練習？");
@@ -1412,6 +1414,23 @@
     }
   }
 
+  function showUpdateToast() {
+    if (!pwaToast) return;
+    pwaToastMode = "update";
+    clearTimeout(pwaToastTimer);
+    pwaToast.hidden = false;
+    pwaToastText.textContent = T("網站已更新到最新版");
+    pwaActionBtn.textContent = T("重新整理");
+    pwaActionBtn.hidden = false;
+    pwaXBtn.hidden = false;
+
+    requestAnimationFrame(() => {
+      pwaToast.classList.add("show");
+    });
+
+    pwaToastTimer = setTimeout(() => hidePwaToast(false), 10000);
+  }
+
   function hidePwaToast(recordDismiss = false) {
     if (!pwaToast) return;
     clearTimeout(pwaToastTimer);
@@ -1426,7 +1445,11 @@
 
   function handlePwaInstall() {
     clearTimeout(pwaToastTimer);
-    const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent || "");
+    if (pwaToastMode === "update") {
+      location.reload();
+      return;
+    }
+    const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent || "") || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 
     if (pwaActionBtn.textContent === T("知道了")) {
       hidePwaToast(true);
@@ -1473,7 +1496,7 @@
     pwaActionBtn.addEventListener("click", handlePwaInstall);
   }
   if (pwaXBtn) {
-    pwaXBtn.addEventListener("click", () => hidePwaToast(true));
+    pwaXBtn.addEventListener("click", () => hidePwaToast(pwaToastMode === "install"));
   }
   if (pwaInstallBtn) {
     pwaInstallBtn.addEventListener("click", () => {
@@ -2548,7 +2571,20 @@
     addEventListener("offline", () => { if (!ready && !(S && !songV.hidden && !activeVideoId(S))) { clearTimeout(readyTimer); videoMsg(OFFLINE); } });
   }
   // 離線用的 Service Worker：只有建置過的網站才有 sw.js；ROOT 讓英文、日文版也註冊到網站根目錄
-  if (LYV && "serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register(ROOT + "sw.js").catch(() => {}));
+  if (LYV && "serviceWorker" in navigator) {
+    const hadSwController = Boolean(navigator.serviceWorker.controller);
+    let swUpdateNotified = false;
+    navigator.serviceWorker.addEventListener("controllerchange", () => {
+      if (hadSwController && !swUpdateNotified) {
+        swUpdateNotified = true;
+        showUpdateToast();
+      }
+    });
+    addEventListener("load", () => navigator.serviceWorker.register(
+      new URL(ROOT + "sw.js", document.baseURI).href,
+      { scope: new URL(ROOT || "./", document.baseURI).pathname }
+    ).catch(() => {}));
+  }
   // 本機直接開原始檔時：同網址以前跑過建置版留下的 Service Worker 會一直給舊的 style.css／app.js，清掉
   else if ("serviceWorker" in navigator) {
     navigator.serviceWorker.getRegistrations().then(rs => rs.forEach(r => r.unregister())).catch(() => {});
