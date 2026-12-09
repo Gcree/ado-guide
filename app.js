@@ -268,6 +268,17 @@
       return out;
     } catch (e) { return {}; }
   };
+  // 練習次數：{ 歌曲 id: 次數 }，記在這台裝置（算法見下面的 countPractice）
+  const PRACTICE_KEY = "practice-count";
+  const loadPractice = (st = store) => {
+    try {
+      const o = JSON.parse(st.get(PRACTICE_KEY) || "{}");
+      if (!o || typeof o !== "object" || Array.isArray(o)) return {};
+      const out = {};
+      Object.entries(o).forEach(([id, n]) => { if (BY[id] && Number.isInteger(n) && n > 0) out[id] = n; });
+      return out;
+    } catch (e) { return {}; }
+  };
   const computeMastery = (best, freqIds) => {
     if (SETLIST.computeMastery) return SETLIST.computeMastery(best, freqIds);
     let completed = 0, mastered = 0;
@@ -280,6 +291,11 @@
     });
     return { completed, mastered, total: freqIds.length };
   };
+
+  // 分享圖卡（js/share-card.js）：圖上的網址、日期、每首歌的手燈色
+  const CARD = window.ADO_CARD || null, CARD_SITE = "ado.kuti.cc";
+  const cardColors = s => { const p = penOf(s); return p.none ? [] : p.keys.map(k => (k === "彩" ? "rainbow" : PENC[k] ? PENC[k][1] : null)).filter(Boolean); };
+  const cardDate = () => new Date().toLocaleDateString(LANG === "ja" ? "ja-JP" : LANG === "en" ? "en-US" : "zh-TW", { year: "numeric", month: "2-digit", day: "2-digit" });
 
   let S = null;
   let mySetlist = loadSetlist(store, VALID_SONG_IDS);
@@ -351,6 +367,8 @@
     }
     if (setlistPlayBtn) setlistPlayBtn.disabled = ids.length === 0;
     if (setlistShareBtn) setlistShareBtn.disabled = ids.length === 0;
+    const imgBtn = document.getElementById("setlistImgBtn");
+    if (imgBtn) imgBtn.disabled = ids.length === 0;
     if (setlistClearBtn) setlistClearBtn.disabled = mySetlist.length === 0;
     if (setlistSaveBtn) setlistSaveBtn.hidden = !sharedList;
     if (setlistExitBtn) setlistExitBtn.hidden = !sharedList;
@@ -399,15 +417,17 @@
     return "";
   };
 
-  const rowHtml = (s, quizBest = loadQuizBest(store), mySet = new Set(mySetlist)) => {
+  const rowHtml = (s, quizBest = loadQuizBest(store), mySet = new Set(mySetlist), plays = loadPractice()) => {
     const bestEntry = quizBest && quizBest[s.id];
     const grade = bestEntry && typeof bestEntry.score === "number" ? gradeOf(bestEntry.score) : "";
     const gradeTitle = grade ? T("測驗最高分：{0} 分（{1}）", bestEntry.score, grade) : "";
     const gradeBadge = grade ? `<span class="quiz-grade grade-${grade.toLowerCase()}" title="${esc(gradeTitle)}" aria-label="${esc(gradeTitle)}">${grade}</span>` : "";
+    const n = plays[s.id] || 0, playsTitle = n ? T("已練 {0} 次", n) : "";
+    const playsBadge = n ? `<span class="practice-n" title="${esc(playsTitle)}" aria-label="${esc(playsTitle)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3"/></svg>${n}</span>` : "";
     const inList = mySet.has(s.id);
     const setlistLbl = T(inList ? "移出待練清單" : "加入待練清單");
     const setlistBtn = `<button type="button" class="setlist-btn" data-setlist-id="${s.id}" aria-pressed="${inList}" aria-label="${esc(setlistLbl)}" title="${esc(setlistLbl)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v17l-6-4-6 4V4z"/></svg></button>`;
-    return `<li><a class="song" href="song/${s.id}/" data-id="${s.id}">${thumb(s, 80, 45, true)}<span class="song-main"><span class="name"><span class="ja" lang="ja">${esc(s.ja)}</span><span class="sub"><span class="zh">${esc(subOf(s))}</span>${tierTagOf(s)}${liveTagOf(s)}${penDots(s)}</span></span><span class="acts">${actIcons(s)}${s.free ? `<span class="free">${T("自由搖")}</span>` : ""}${sort === "cheer" && s.cheer ? `<span class="cnt">${T("{0} 句", s.cheer)}</span>` : ""}${gradeBadge}</span></span></a>${setlistBtn}</li>`;
+    return `<li><a class="song" href="song/${s.id}/" data-id="${s.id}">${thumb(s, 80, 45, true)}<span class="song-main"><span class="name"><span class="ja" lang="ja">${esc(s.ja)}</span><span class="sub"><span class="zh">${esc(subOf(s))}</span>${tierTagOf(s)}${liveTagOf(s)}${penDots(s)}</span></span><span class="acts">${actIcons(s)}${s.free ? `<span class="free">${T("自由搖")}</span>` : ""}${sort === "cheer" && s.cheer ? `<span class="cnt">${T("{0} 句", s.cheer)}</span>` : ""}${playsBadge}${gradeBadge}</span></span></a>${setlistBtn}</li>`;
   };
   let searchTimer = 0;
   const FILTER_LABEL = { original: "原創曲", collab: "合作曲", cover: "翻唱", live: "現場", frequent: "常唱精選", cheer: "有應援", setlist: "待練清單", all: "全部" };
@@ -500,8 +520,8 @@
     const cleanTerm = cleanSearchStr(term);
     const matchesTerm = s => !term || matchScore(s, term, cleanTerm) >= 0;
     const rows = currentListSongs();
-    const quizBest = loadQuizBest(store), mySet = new Set(mySetlist);
-    list.innerHTML = rows.map(s => rowHtml(s, quizBest, mySet)).join("");
+    const quizBest = loadQuizBest(store), mySet = new Set(mySetlist), plays = loadPractice();
+    list.innerHTML = rows.map(s => rowHtml(s, quizBest, mySet, plays)).join("");
     const plain = !term && (filter === "original" || filter === "all"), total = rows.length;
     const allMatchCount = term && filter !== "all" ? SONGS.filter(matchesTerm).length : 0;
     list.classList.remove("collapsed");
@@ -582,6 +602,26 @@
       const url = base + formatListHash(ids);
       try { await navigator.clipboard.writeText(url); toast(T("已複製待練清單分享連結")); }
       catch (e) { prompt(T("複製這個連結："), url); }
+    });
+  }
+  // 存成圖片：把清單畫成一張直式圖卡（歌名＋手燈色），手機叫出分享、電腦下載
+  const setlistImgBtn = document.getElementById("setlistImgBtn");
+  if (setlistImgBtn && CARD) {
+    setlistImgBtn.hidden = false;
+    setlistImgBtn.addEventListener("click", async () => {
+      const ids = activeSetlistIds();
+      if (!ids.length || setlistImgBtn.disabled) return;
+      setlistImgBtn.disabled = true;
+      try {
+        const songs = ids.map(id => BY[id]).map(s => ({ ja: s.ja, sub: otherName(s) || "", colors: cardColors(s) }));
+        const blob = await CARD.setlist(songs, {
+          brand: T("Ado 應援指南"), title: T(sharedList ? "待練清單" : "我的待練清單"), count: T("共 {0} 首", ids.length),
+          more: n => T("……還有 {0} 首", n), site: CARD_SITE, date: cardDate(), tagline: T("看 MV 跟著歌詞一起練應援")
+        });
+        const how = await CARD.deliver(blob, "ado-setlist.png", T("我的 Ado 待練清單") + ` ${CARD_SITE}`);
+        if (how === "downloaded") toast(T("已下載圖片"));
+      } catch (e) { toast(T("圖片做不出來，請再試一次")); }
+      finally { setlistImgBtn.disabled = activeSetlistIds().length === 0; }
     });
   }
   if (setlistClearBtn) {
@@ -1743,12 +1783,13 @@
         }
       }
       el.innerHTML = `<div class="ja" lang="ja">${ja}</div>${zh ? `<div class="zh">${zh}</div>` : ""}<div class="acts">${l.acts.map(icon).join("")}</div>${callHtml}`;
-      el.addEventListener("click", () => seek(l.t));
-      el.addEventListener("keydown", e => { if (e.key === "Enter") seek(l.t); });
+      el.addEventListener("click", () => lineTap(i));
+      el.addEventListener("keydown", e => { if (e.key === "Enter") lineTap(i); });
       box.appendChild(el);
     });
     lineEls = [...box.querySelectorAll(".ln")];
     lineEls.forEach(el => { el._ks = [...el.querySelectorAll(".k")]; });
+    clearLoop();
     curLine = -1; box.classList.remove("has-now");
     const used = new Set(LINES.flatMap(l => l.acts));
     focusAct = "";
@@ -2306,6 +2347,79 @@
   singPrev.addEventListener("click", () => { const t = singAt(-1, now()); if (t != null) seek(t); });
   singNext.addEventListener("click", () => { const t = singAt(1, now()); if (t != null) seek(t); });
 
+  // ── 重複這句（R）：把現在這句（前奏、間奏時是下一句）設成循環，播到句尾自動回到句首，用來反覆練密集的喊聲、反拍段落 ──
+  // 重複中點別的句子會把範圍延伸到那句（A-B 循環）；← → 整段往前後移一句；拉影片進度條跳出範圍就自動取消
+  let LOOP = null, loopSeekAt = 0, loopTimer = 0;
+  const loopBtns = [...document.querySelectorAll("[data-loop]")];
+  // 句首往前留一點，第一個字才不會被切掉；句尾最多 10 秒（後面接長間奏的句子不要連間奏一起重複）
+  const loopA = () => Math.max(0, LINES[LOOP.a].t - .35);
+  const loopB = () => Math.min(lineEnd(LOOP.b), LINES[LOOP.b].t + 10) + .15;
+  function paintLoop() {
+    loopBtns.forEach(b => { b.setAttribute("aria-pressed", String(!!LOOP)); b.disabled = !LINES.length; });
+    lineEls.forEach((el, i) => el.classList.toggle("in-loop", !!LOOP && i >= LOOP.a && i <= LOOP.b));
+  }
+  function loopSeek() { loopSeekAt = performance.now(); holdUntil = 0; seek(loopA()); }
+  function setLoop(a, b = a) {
+    if (!LINES[a] || !LINES[b]) return clearLoop();
+    LOOP = { a: Math.min(a, b), b: Math.max(a, b) };
+    paintLoop();
+    loopSeek();
+    // 背景分頁時畫面不會更新，另外用計時器看要不要跳回句首
+    clearInterval(loopTimer);
+    loopTimer = setInterval(() => { if (document.hidden) loopCheck(now(), isPlaying()); }, 250);
+  }
+  function clearLoop(announce) {
+    clearInterval(loopTimer);
+    const was = !!LOOP;
+    LOOP = null;
+    paintLoop();
+    if (was && announce) toast(T("已取消重複"));
+  }
+  function toggleLoop() {
+    if (LOOP) return clearLoop(true);
+    if (!LINES.length || QZ || !ready) return;
+    const t = now(), li = lineAt(t);
+    setLoop(li >= 0 ? li : Math.min(LINES.length - 1, nextIdxAt(t)));
+    toast(T("重複這句，再按一次「重複」或 R 取消；點別句可以延伸範圍"));
+  }
+  function shiftLoop(d) {
+    if (!LOOP) return;
+    const len = LOOP.b - LOOP.a, a = Math.max(0, Math.min(LINES.length - 1 - len, LOOP.a + d));
+    setLoop(a, a + len);
+  }
+  // 點歌詞：平常是跳到那句；重複中點範圍外的句子 → 範圍延伸到那句
+  function lineTap(i) {
+    if (!LINES[i]) return;
+    if (LOOP && (i < LOOP.a || i > LOOP.b)) { setLoop(Math.min(LOOP.a, i), Math.max(LOOP.b, i)); return; }
+    seek(LINES[i].t);
+  }
+  function loopCheck(t, playing) {
+    if (!LOOP || !playing || QZ || performance.now() - loopSeekAt < 700) return;
+    const a = loopA(), b = loopB();
+    // 遠遠跑出範圍：使用者自己拉了進度條或跳段，不再拉回來
+    if (t < a - 1.5 || t > b + 2.5) return clearLoop(true);
+    if (t >= b) loopSeek();
+  }
+  loopBtns.forEach(b => b.addEventListener("click", () => { closeSheets(); toggleLoop(); }));
+
+  // 練習次數：實際播過的長度（跳過的不算）累積到整首的六成就記一次；同一首重播、重複段落也算，換歌重算
+  let pcAcc = 0, pcLast = -1;
+  function resetPracticeCount() { pcAcc = 0; pcLast = -1; }
+  function countPractice(t, playing) {
+    if (!S || songV.hidden || !playing) { pcLast = -1; return; }
+    const d = pcLast < 0 ? 0 : t - pcLast;
+    pcLast = t;
+    if (d > 0 && d < 1.5) pcAcc += d;
+    const dur = DUR();
+    if (!(dur > 30) || pcAcc < dur * .6) return;
+    pcAcc = 0;
+    const plays = loadPractice(), n = (plays[S.id] || 0) + 1;
+    plays[S.id] = n;
+    store.set(PRACTICE_KEY, JSON.stringify(plays));
+    if ([5, 10, 20, 30, 50, 100].includes(n)) toast(T("〈{0}〉已練 {1} 次！", S.ja, n));
+    if (homeReady) renderList();
+  }
+
   function resetPlayer() {
     clearTimeout(readyTimer);
     clearTimeout(muteTimer);
@@ -2595,7 +2709,7 @@
     quizStop(); closeSheets(); playerRetries = 0;
     switchSeq++; quizStartSeq++; karaokeLoadSeq++; karaokeLoadingId = null; karaokeTiming = null;
     clearRippleTimers(); lastCueNextHtml = ""; lastTrackPct = -1; blasted = false;
-    S = s; curKey = null; hideAlert(); START = t; remember(s.id);
+    S = s; curKey = null; hideAlert(); START = t; remember(s.id); clearLoop(); resetPracticeCount();
     if (routeSource) {
       videoSourceOverride = routeSource;
       routeSource = null;
@@ -3117,11 +3231,11 @@
 
   // 語言切換
   // 歌詞顯示選項：預設值 → 記在這台裝置
-  const OPT = { ja: true, kana: true, zh: true, karaoke: false, sing: false, scroll: true, size: "m", blur: true, fly: true, light: true };
+  const OPT = { ja: true, kana: true, zh: true, karaoke: false, sing: false, scroll: true, size: "m", blur: true, fly: true, light: true, hide: false };
   try {
     const savedOpt = JSON.parse(store.get("view-opts") || "null");
     if (savedOpt && typeof savedOpt === "object" && !Array.isArray(savedOpt)) {
-      ["ja", "kana", "zh", "karaoke", "sing", "scroll", "blur", "fly", "light"].forEach(k => {
+      ["ja", "kana", "zh", "karaoke", "sing", "scroll", "blur", "fly", "light", "hide"].forEach(k => {
         if (typeof savedOpt[k] === "boolean") OPT[k] = savedOpt[k];
       });
       if (savedOpt.size === "s" || savedOpt.size === "m" || savedOpt.size === "l") OPT.size = savedOpt.size;
@@ -3133,6 +3247,8 @@
     box.classList.toggle("size-s", OPT.size === "s"); box.classList.toggle("size-l", OPT.size === "l");
     box.classList.toggle("depth-focus", OPT.blur !== false);
     box.classList.toggle("fly-in", OPT.fly !== false);
+    // 背詞模式：還沒唱到的句子遮起來（樣式在 .hide-ahead），唱到那句才揭曉
+    box.classList.toggle("hide-ahead", !!OPT.hide);
     document.body.classList.toggle("no-lights", OPT.light === false);
     if (!OPT.karaoke) {
       box.querySelectorAll(".k.lit").forEach(k => k.classList.remove("lit"));
@@ -4575,6 +4691,7 @@
     }
     const targets = quizTargets();
     if (!targets.length) { toast(T("這首沒有逐行應援，不能測驗")); return; }
+    clearLoop();
     // lastT 先記現在的位置，seek(0) 若是非同步延遲，armed 先保持 false 等真正回到開頭才開始判定
     const startT = now();
     QZ = { targets, stray: 0, combo: 0, maxCombo: 0, lastT: startT, armed: startT < 1.0, done: false, rate: RATE };
@@ -4670,6 +4787,18 @@
       if (homeReady) renderList();
     }
     QZ.result = { score: st.score, rank, c: st.c };
+    // 成績圖卡先在背景畫好，按「存成圖片」時才來得及在同一次點擊裡叫出手機的分享選單
+    if (CARD) {
+      const song = S, acts = Object.keys(ACT).filter(a => st.per[a]).map(a => {
+        const p = st.per[a];
+        return { act: a, name: ACT[a].name, hit: typeof p.hit === "number" ? p.hit : (p.perfect || 0) + (p.good || 0), total: p.total };
+      });
+      const meta = [QZ.rate !== 1 ? `${QZ.rate}×` : "", QZ.maxCombo > 1 ? T("最多 {0} 連擊", QZ.maxCombo) : ""].filter(Boolean).join("・");
+      QZ.cardP = CARD.quiz(
+        { song: song.ja, sub: otherName(song) || "", colors: cardColors(song), grade: rank, score: st.score, perfect: st.c.perfect, good: st.c.good, miss: st.c.miss, stray: QZ.stray, acts },
+        { brand: T("Ado 應援指南"), kicker: T("應援測驗"), scoreText: T("分（滿分 100）"), perfect: "Perfect", good: "Good", miss: "Miss", stray: T("多按"), comboText: meta, site: CARD_SITE, tagline: T("看 MV 跟著歌詞一起練應援") }
+      ).catch(() => null);
+    }
     document.getElementById("qrRank").textContent = rank;
     document.getElementById("qrScore").textContent = T("{0} 分", st.score);
     document.getElementById("qrMeta").textContent = `〈${S.ja}〉${QZ.rate !== 1 ? `・${QZ.rate}×` : ""}${QZ.maxCombo > 1 ? "・" + T("最多 {0} 連擊", QZ.maxCombo) : ""}`;
@@ -4688,6 +4817,12 @@
     quizDlg.returnValue = "";
     if (!QZ) return;
     if (v === "retry") { quizStop(); quizStart(); }
+    else if (v === "image" && QZ.cardP) {
+      const blob = await QZ.cardP, id = S && S.id;
+      if (!blob) toast(T("圖片做不出來，請再試一次"));
+      else if (await CARD.deliver(blob, `ado-quiz-${id}.png`, T("〈{0}〉應援測驗 {1}", S.ja, QZ.result.rank) + ` ${CARD_SITE}`) === "downloaded") toast(T("已下載圖片"));
+      if (QZ && !songV.hidden && !quizDlg.open) quizDlg.showModal();
+    }
     else if (v === "copy" && QZ.result) {
       const r = QZ.result, text = T("〈{0}〉應援測驗 {1}（{2} 分，Perfect {3}・Good {4}・Miss {5}）", S.ja, r.rank, r.score, r.c.perfect, r.c.good, r.c.miss) + `｜${T("Ado 應援指南")} ${LYV ? new URL(`song/${S.id}/`, document.baseURI).href : location.href.split("#")[0] + "#" + S.id}`;
       try { await navigator.clipboard.writeText(text); toast(T("已複製成績")); } catch (e) { prompt(T("複製這段內容："), text); }
@@ -4696,6 +4831,7 @@
       quizStop();
     }
   });
+  if (CARD) document.getElementById("qrImgBtn").hidden = false;
   quizBtn.addEventListener("click", () => {
     closeSheets();
     QZ ? quizStop() : quizStart();
@@ -4823,6 +4959,9 @@
     } else if (e.key === "q" || e.key === "Q") {
       e.preventDefault();
       if (!quizBtn.disabled) QZ ? quizStop() : quizStart();
+    } else if ((e.key === "r" || e.key === "R") && !QZ) {
+      e.preventDefault();
+      toggleLoop();
     } else if (e.key === "p" || e.key === "P") {
       e.preventDefault();
       togglePip();
@@ -4831,6 +4970,8 @@
       e.preventDefault(); isPlaying() ? pause() : play();
     } else if ((e.key === "ArrowLeft" || e.key === "ArrowRight") && LINES.length && e.target !== cueTrack) {
       e.preventDefault();
+      // 重複中：整段循環往前／往後移一句
+      if (LOOP) { shiftLoop(e.key === "ArrowRight" ? 1 : -1); return; }
       const t = now(), li = lineAt(t), cur = lastStartedAt(t);
       // 往前：這句剛開始 1.5 秒內就回上一句，不然回這句開頭（空白間奏中則回到上一句）
       const to = e.key === "ArrowRight" ? LINES[cur + 1] : (li >= 0 ? (t - LINES[li].t > 1.5 ? LINES[li] : LINES[li - 1]) : LINES[cur]);
@@ -5460,6 +5601,8 @@
       clicks(t, playing);
       lampFrame(t, playing);
       quizFrame(t);
+      loopCheck(t, playing);
+      countPractice(t, playing);
       // 歌曲頁燈光換成這首的螢光棒顏色，回首頁換回藍白
       const want = S && !songV.hidden ? S : null;
       if (want !== penSong) { penSong = want; bg.pen(want && penOf(want).cols); idleDrawn = false; blasted = false; }

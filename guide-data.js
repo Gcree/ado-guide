@@ -15,7 +15,7 @@
   const GUIDE = {
     id: "guide",
     // 頁面內容實際改動的日期（sitemap lastmod、結構化資料 dateModified）；改文案時一起更新
-    updated: "2026-11-27",
+    updated: "2026-12-09",
     copy: {
       zh: {
         title: "Ado 演唱會新手須知＆全曲手燈顏色｜禁止事項與中控",
@@ -30,6 +30,23 @@
         rulesCount: "{0} 條",
         warnTag: "禁止",
         rulesNote: "各場規定可能略有不同，出發前請再確認該場官方網站與票券上的注意事項。",
+        // 出發檢查清單：勾選紀錄只存在使用者這台裝置（localStorage「guide-check」），id 不要隨便改，改了舊的勾選會不見
+        checkTitle: "出發檢查清單",
+        checkCount: "{0} 項",
+        checkSub: "出門前逐項勾一下，勾選紀錄只存在這台裝置。",
+        checkDone: "已完成 {0}／{1}",
+        checkAll: "全部準備好了，出發吧！",
+        checkReset: "全部重勾",
+        checks: [
+          { id: "ticket", text: "電子票券打得開，手機充飽電、帶行動電源" },
+          { id: "battery", text: "手燈電池裝好（常見為 3 顆 4 號 AAA），另帶一組備用" },
+          { id: "strap", text: "手燈套上手繩" },
+          { id: "pair", text: "照官方公告完成手燈綁定（有中控的場次）" },
+          { id: "binoculars", text: "沒帶望遠鏡" },
+          { id: "silent", text: "手機轉靜音，進場後收進包包，全程不拍照錄影" },
+          { id: "shoes", text: "穿好走的鞋；想配合 Dress Code 就帶點藍色或玫瑰" },
+          { id: "offline", text: "網站加到主畫面、先開過想練的歌，排隊時收訊差也能複習" }
+        ],
         rules: [
           {
             id: "rule-photo",
@@ -105,6 +122,22 @@
         rulesCount: "{0} rules",
         warnTag: "Banned",
         rulesNote: "Rules can vary by show. Double-check the official website and your ticket guidelines before you go.",
+        checkTitle: "Pre-Show Checklist",
+        checkCount: "{0} items",
+        checkSub: "Tick each item before you head out. Your checks are saved on this device only.",
+        checkDone: "{0} of {1} done",
+        checkAll: "All set — enjoy the show!",
+        checkReset: "Uncheck all",
+        checks: [
+          { id: "ticket", text: "E-ticket opens; phone fully charged, power bank packed" },
+          { id: "battery", text: "Penlight batteries in (usually 3 × AAA), plus a spare set" },
+          { id: "strap", text: "Wrist strap attached to your penlight" },
+          { id: "pair", text: "Penlight paired as the official notice says (shows with central control)" },
+          { id: "binoculars", text: "No binoculars in your bag" },
+          { id: "silent", text: "Phone on silent and put away inside — no photos or video" },
+          { id: "shoes", text: "Comfortable shoes; a touch of blue or roses if you're joining the dress code" },
+          { id: "offline", text: "Site added to your home screen and songs opened once, so you can review in the queue even with weak signal" }
+        ],
         rules: [
           {
             id: "rule-photo",
@@ -179,6 +212,22 @@
         rulesCount: "{0}項目",
         warnTag: "禁止",
         rulesNote: "公演ごとに細かな規定が異なる場合があります。出発前に公式サイトとチケットの注意事項を必ず確認してください。",
+        checkTitle: "出発前チェックリスト",
+        checkCount: "{0}項目",
+        checkSub: "出発前にひとつずつチェック。チェック状態はこの端末にだけ保存されます。",
+        checkDone: "{1}項目中 {0} 完了",
+        checkAll: "準備完了！ライブを楽しんで！",
+        checkReset: "チェックを外す",
+        checks: [
+          { id: "ticket", text: "電子チケットが開ける・スマホは満充電、モバイルバッテリーも持った" },
+          { id: "battery", text: "ペンライトに電池を入れた（多くは単4電池3本）、予備も1セット" },
+          { id: "strap", text: "ペンライトにストラップを付けた" },
+          { id: "pair", text: "公式の案内どおりペンライトの連携を済ませた（制御演出のある公演）" },
+          { id: "binoculars", text: "双眼鏡は持っていない" },
+          { id: "silent", text: "スマホはマナーモード、入場後はカバンへ。撮影・録音・録画はしない" },
+          { id: "shoes", text: "歩きやすい靴。ドレスコードに乗るなら青やバラを少し" },
+          { id: "offline", text: "サイトをホーム画面に追加し、練習したい曲を一度開いておいた（電波が弱い待機列でも復習できる）" }
+        ],
         rules: [
           {
             id: "rule-photo",

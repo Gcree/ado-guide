@@ -7,7 +7,7 @@
   const TOURS = [
     {
       id: "utattemita-2027",
-      updated: "2026-11-29",
+      updated: "2026-12-09",
       startDate: "2027-01-10",
       endDate: "2027-02-28",
       // 首頁入口橫幅顯示用（只顯示第一個 active: true 的巡演）

@@ -894,12 +894,13 @@ checkSync("攻略＆手燈小抄（guide/）：三語輸出、sitemap、hreflang
     const { title, desc } = metaOf(h);
     assert.ok(title.length <= p.titleMax, `${p.rel} <title> ${title.length} 字超過 ${p.titleMax}：${title}`);
     assert.ok(desc.length <= 155, `${p.rel} description ${desc.length} 字超過 155`);
-    // 區塊順序：新手規則 → 色票牆 → 常見問題；本頁導覽也是同樣順序
-    const [iRules, iColors, iFaq] = ["rules", "colors", "faq"].map(id => h.indexOf(`id="${id}" aria-labelledby="${id}H"`));
-    assert.ok(iRules > 0 && iRules < iColors && iColors < iFaq, `${p.rel} 區塊順序應為 #rules → #colors → #faq`);
+    // 區塊順序：新手規則 → 出發檢查清單 → 色票牆 → 常見問題；本頁導覽也是同樣順序
+    const [iRules, iCheck, iColors, iFaq] = ["rules", "check", "colors", "faq"].map(id => h.indexOf(`id="${id}" aria-labelledby="${id}H"`));
+    assert.ok(iRules > 0 && iRules < iCheck && iCheck < iColors && iColors < iFaq, `${p.rel} 區塊順序應為 #rules → #check → #colors → #faq`);
+    assert.equal((h.match(/<input type="checkbox" data-check="/g) || []).length, 8, `${p.rel} 出發檢查清單應有 8 項`);
     const rail = h.match(/<nav class="tour-rail" id="tourRail"[\s\S]*?<\/nav>/)[0];
     const railTop = [...rail.matchAll(/<li class="tour-rail-item"><a href="guide\/#([\w-]+)"/g)].map(m => m[1]);
-    assert.deepEqual(railTop, ["rules", "colors", "faq"], `${p.rel} 本頁導覽順序應為 rules → colors → faq`);
+    assert.deepEqual(railTop, ["rules", "check", "colors", "faq"], `${p.rel} 本頁導覽順序應為 rules → check → colors → faq`);
     // 規則：不再另外放禁令提醒卡（內容與規則卡重複）；最常踩雷的兩條（warn）排最前面並帶標記
     assert.equal(h.includes("guide-alert"), false, `${p.rel} 不應再有重複規則內容的禁令提醒卡`);
     const rules = [...h.matchAll(/<article class="guide-rule( is-warn)?" id="(rule-[\w-]+)"/g)].map(m => [m[2], !!m[1]]);
@@ -916,8 +917,8 @@ checkSync("攻略＆手燈小抄（guide/）：三語輸出、sitemap、hreflang
     // 三個段落標題都帶計數；主標下的一行目錄（規定、手燈顏色、常見問題）計數與段落標題一致
     const map = h.match(/<nav class="guide-map"[\s\S]*?<\/nav>/);
     assert.ok(map, `${p.rel} 主標下應有一行目錄`);
-    assert.deepEqual([...map[0].matchAll(/href="guide\/#([\w-]+)"/g)].map(m => m[1]), ["rules", "colors", "faq"], `${p.rel} 主標目錄應依序連到三段`);
-    for (const id of ["rules", "colors", "faq"]) {
+    assert.deepEqual([...map[0].matchAll(/href="guide\/#([\w-]+)"/g)].map(m => m[1]), ["rules", "check", "colors", "faq"], `${p.rel} 主標目錄應依序連到四段`);
+    for (const id of ["rules", "check", "colors", "faq"]) {
       const headCount = h.match(new RegExp(`<h2 id="${id}H">[^<]*<span class="count">([^<]*)</span>`));
       assert.ok(headCount, `${p.rel} #${id} 標題應帶計數`);
       assert.equal(map[0].match(new RegExp(`<a href="guide/#${id}">[\\s\\S]*?</a>`))[0].includes(headCount[1]), true, `${p.rel} 主標目錄 #${id} 的計數應與段落標題一致`);
@@ -1105,7 +1106,7 @@ await test("攻略＆手燈小抄（guide/）：首頁導流、規則在色票�
   assert.equal(await page.isVisible("#rules .guide-group.is-warn .guide-rule-tag"), true, "禁令那塊應有「禁止」標籤");
 
   // 找歌、篩選交給首頁：沒有搜尋框、篩選膠囊、檢視切換、大型歌單表
-  assert.equal(await page.locator('main input, main [type="search"], [data-fc], [data-fa], [data-fk], [data-view], .guide-item, #guideList, #guidePlay').count(), 0, "攻略頁不應有重複的找歌工具");
+  assert.equal(await page.locator('main input:not([type="checkbox"]), main [type="search"], [data-fc], [data-fa], [data-fk], [data-view], .guide-item, #guideList, #guidePlay').count(), 0, "攻略頁不應有重複的找歌工具");
 
   // 色票牆：每張色卡的膠囊數＝卡頭曲數，總數＝全部可索引的歌（每首只出現一次）
   const wall = await page.evaluate(() => [...document.querySelectorAll("#colors .guide-color")].map(c => ({ g: c.dataset.g, n: parseInt(c.querySelector("h3 .count").textContent, 10), ids: [...c.querySelectorAll("a.guide-pill-song")].map(a => a.dataset.id) })));

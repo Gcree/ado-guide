@@ -1644,6 +1644,28 @@ main.col {
   display: none;
 }
 
+/* 背詞模式：還沒唱到的句子把歌詞、翻譯、喊聲糊掉，唱到那句才揭曉；動作圖示留著，提醒「這裡有事要做」 */
+.hide-ahead .ln .ja,
+.hide-ahead .ln .zh,
+.hide-ahead .ln .call {
+  transition: filter var(--dur-base) var(--ease), opacity var(--dur-base) var(--ease), color var(--dur-base) var(--ease);
+}
+
+.hide-ahead .ln:not(.now):not(.past) .ja,
+.hide-ahead .ln:not(.now):not(.past) .zh,
+.hide-ahead .ln:not(.now):not(.past) .call {
+  filter: blur(7px);
+  opacity: .45;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* 重複這句：循環範圍的句子框一圈虛線 */
+.ln.in-loop {
+  outline: 1.5px dashed color-mix(in srgb, var(--accent) 70%, transparent);
+  outline-offset: -2px;
+}
+
 .size-s {
   --ly-k: .88;
 }
@@ -6704,6 +6726,32 @@ html:not(.on-song) #fx {
   font-variant-numeric: tabular-nums;
 }
 
+.practice-n {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--muted);
+  background: var(--hover);
+  font-variant-numeric: tabular-nums;
+}
+
+.practice-n svg {
+  width: 11px;
+  height: 11px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
 .quiz-grade.grade-s {
   background: var(--grade-s-bg);
   color: var(--grade-s-fg);
@@ -9935,6 +9983,56 @@ main.col.tour-main {
   padding: 0 20px 12px;
 }
 
+/* 加入行事曆：還沒開演的場次底下一排小連結 */
+.tour-cal {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  margin-top: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+}
+
+.tour-day-body .tour-cal {
+  margin-top: 4px;
+}
+
+.tour-cal-h {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--faint);
+}
+
+.tour-cal-h svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.tour-cal-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  color: var(--tint);
+  font-weight: 600;
+  text-decoration: none;
+  text-underline-offset: 4px;
+}
+
+@media (hover: hover) {
+  .tour-cal-link:hover {
+    text-decoration: underline;
+  }
+}
+
 .tour-day-actions {
   display: flex;
   flex-wrap: wrap;
@@ -11228,6 +11326,125 @@ a.tour-wish-card:hover {
   height: 7px;
 }
 
+/* ①-2 出發檢查清單：一塊卡片底，上面進度（完成幾項＋細進度條），下面可勾選的列 */
+.on-guide .guide-check {
+  border-radius: var(--radius-card);
+  background: var(--card);
+  overflow: hidden;
+}
+
+.on-guide .guide-check-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 32px;
+  padding: var(--guide-pad-y) var(--guide-pad-x) 10px;
+}
+
+.on-guide .guide-check-prog {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.on-guide .guide-check.is-done .guide-check-prog {
+  color: var(--tint);
+}
+
+.on-guide .guide-check-bar {
+  height: 4px;
+  margin: 0 var(--guide-pad-x) 8px;
+  border-radius: 99px;
+  background: var(--line);
+  overflow: hidden;
+}
+
+.on-guide .guide-check-bar span {
+  display: block;
+  width: 0;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--tint);
+  transition: width var(--dur-base) var(--ease);
+}
+
+.on-guide .guide-check-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.on-guide .guide-check-list li+li {
+  border-top: 1px solid var(--line);
+}
+
+.on-guide .guide-check-list label {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px var(--guide-pad-x);
+  cursor: pointer;
+  font-size: 15px;
+  line-height: 1.55;
+}
+
+.on-guide .guide-check-list label:hover {
+  background: var(--hover);
+}
+
+.on-guide .guide-check-list input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+}
+
+.on-guide .guide-check-box {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  margin-top: 1px;
+  border: 2px solid var(--faint);
+  border-radius: 6px;
+  transition: background-color var(--dur-quick) var(--ease), border-color var(--dur-quick) var(--ease);
+}
+
+.on-guide .guide-check-box svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: #fff;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0;
+}
+
+.on-guide .guide-check-list input:checked+.guide-check-box {
+  background: var(--tint);
+  border-color: var(--tint);
+}
+
+.on-guide .guide-check-list input:checked+.guide-check-box svg {
+  opacity: 1;
+}
+
+.on-guide .guide-check-list input:checked~.guide-check-txt {
+  color: var(--muted);
+  text-decoration: line-through;
+  text-decoration-color: color-mix(in srgb, var(--muted) 60%, transparent);
+}
+
+.on-guide .guide-check-list input:focus-visible+.guide-check-box {
+  outline: 2px solid var(--tint);
+  outline-offset: 2px;
+}
+
 .on-guide .guide-wall {
   min-width: 0;
   border-radius: var(--radius-card);
@@ -11359,6 +11576,7 @@ a.tour-wish-card:hover {
   .on-guide .guide-dots i,
   .on-guide .guide-pill-song,
   .on-guide .guide-group,
+  .on-guide .guide-check,
   .on-guide .guide-wall {
     border: 1px solid CanvasText;
   }

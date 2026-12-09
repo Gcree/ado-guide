@@ -55,6 +55,7 @@ const FRONTEND_SCRIPTS = [
   "js/setlist.js",
   "js/penlight.js",
   "js/quiz-engine.js",
+  "js/share-card.js",
   "app.js"
 ];
 const frontendParts = FRONTEND_SCRIPTS.map(f => {
@@ -883,6 +884,25 @@ function renderLang(L) {
       cdRender();
     }
   }
+  // 出發檢查清單（guide/）：勾選記在這台裝置，顯示完成幾項
+  document.querySelectorAll("[data-check-key]").forEach(function(box){
+    var key=box.getAttribute("data-check-key"),boxes=[].slice.call(box.querySelectorAll("input[data-check]"));
+    var prog=box.querySelector("[data-check-prog]"),fill=box.querySelector("[data-check-fill]"),reset=box.querySelector("[data-check-reset]");
+    if(!boxes.length)return;
+    var saved={};try{saved=JSON.parse(localStorage.getItem(key)||"{}")||{};}catch(e){}
+    boxes.forEach(function(b){b.checked=!!saved[b.getAttribute("data-check")];});
+    function paint(){
+      var n=boxes.filter(function(b){return b.checked;}).length,all=n===boxes.length;
+      prog.textContent=all?box.getAttribute("data-all"):box.getAttribute("data-tpl").replace("{0}",n).replace("{1}",boxes.length);
+      if(fill)fill.style.width=(n/boxes.length*100)+"%";
+      box.classList.toggle("is-done",all);
+      if(reset)reset.hidden=!n;
+    }
+    function save(){var o={};boxes.forEach(function(b){if(b.checked)o[b.getAttribute("data-check")]=1;});try{if(Object.keys(o).length)localStorage.setItem(key,JSON.stringify(o));else localStorage.removeItem(key);}catch(e){}}
+    boxes.forEach(function(b){b.addEventListener("change",function(){save();paint();});});
+    if(reset)reset.addEventListener("click",function(){boxes.forEach(function(b){b.checked=false;});save();paint();boxes[0].focus();});
+    paint();
+  });
   // 點巡演頁的單曲卡片進歌曲頁時，記下同一排書架／清單的曲目順序，讓上一首、下一首照這排走
   document.addEventListener("click",function(e){
     var a=e.target.closest("a[data-id],a[data-wish-id]");if(!a)return;
@@ -1006,6 +1026,39 @@ function renderLang(L) {
       en: { sep: " · ", first: "Opening night", next: "Next show", pre: "", unit: "days to go", tomorrow: "Tomorrow", today: "Today, {0}", live: "On stage now" },
       ja: { sep: "・", first: "初日まで", next: "次の公演まで", pre: "あと", unit: "日", tomorrow: "明日開演", today: "本日 {0} 開演", live: "公演中" }
     }[L.code];
+    // 加入行事曆：還沒開演的場次各輸出一個 .ics（iPhone、Mac、Outlook 點了就能加）和 Google 日曆連結
+    // 活動從開場到開演後 3 小時（結束時間是預估）；備註寫開場／開演時間、這場的預習網址和新手須知的出發檢查清單
+    const CAL_T = {
+      zh: { add: "加入行事曆", gcal: "Google 日曆", ics: "Apple／Outlook（.ics）", time: "開場 {0}／開演 {1}（日本時間）", end: "結束時間為預估，以官方公告為準", prep: "應援預習", check: "出發前檢查清單" },
+      en: { add: "Add to calendar", gcal: "Google Calendar", ics: "Apple / Outlook (.ics)", time: "Doors {0} / Start {1} (JST)", end: "End time is an estimate; check official announcements", prep: "Chant practice", check: "Pre-show checklist" },
+      ja: { add: "カレンダーに追加", gcal: "Google カレンダー", ics: "Apple／Outlook（.ics）", time: "開場 {0}／開演 {1}（日本時間）", end: "終演時間は目安です。最新情報は公式でご確認ください", prep: "応援予習", check: "出発前チェックリスト" }
+    }[L.code];
+    const calStamp = (date, hm, addMin = 0) => new Date(Date.parse(`${date}T${hm}:00+09:00`) + addMin * 60e3).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+    const icsText = str => String(str).replace(/\\/g, "\\\\").replace(/([,;])/g, "\\$1").replace(/\r?\n/g, "\\n");
+    // 每行最多 75 bytes，超過就折行（下一行開頭空一格）；不切開多位元組字元
+    const icsFold = line => {
+      const out = []; let cur = "", n = 0;
+      for (const ch of line) {
+        const b = Buffer.byteLength(ch);
+        if (n + b > (out.length ? 74 : 75)) { out.push(cur); cur = ""; n = 0; }
+        cur += ch; n += b;
+      }
+      out.push(cur);
+      return out.join("\r\n ");
+    };
+    const calFor = (sh, label) => {
+      const title = `${tc.name} ${label}`, from = calStamp(sh.date, sh.open), to = calStamp(sh.date, sh.start, 180);
+      const place = sh.venue[L.code], pageUrl = `${url}#show-${sh.id}`;
+      const notes = [fmt(CAL_T.time, sh.open, sh.start), CAL_T.end, `${CAL_T.prep}: ${pageUrl}`, `${CAL_T.check}: ${home}guide/#check`].join("\n");
+      const ics = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//ado.kuti.cc//Ado Fan Chant Guide//EN", "CALSCALE:GREGORIAN", "METHOD:PUBLISH", "BEGIN:VEVENT",
+        `UID:${tour.id}-${sh.id}@ado.kuti.cc`, `DTSTAMP:${(tour.updated || sh.date).replace(/-/g, "")}T000000Z`, `DTSTART:${from}`, `DTEND:${to}`,
+        `SUMMARY:${icsText(title)}`, `LOCATION:${icsText(place)}`, `DESCRIPTION:${icsText(notes)}`, `URL:${pageUrl}`, "END:VEVENT", "END:VCALENDAR"].map(icsFold).join("\r\n") + "\r\n";
+      const icsRel = `${rest}${sh.id}.ics`;
+      write(`${L.dir}${icsRel}`, ics);
+      const gcal = "https://calendar.google.com/calendar/render?" + new URLSearchParams({ action: "TEMPLATE", text: title, dates: `${from}/${to}`, location: place, details: notes, ctz: "Asia/Tokyo" });
+      const calIco = `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4M12 13v5M9.5 15.5h5"/></svg>`;
+      return `<div class="tour-cal" role="group" aria-label="${esc(`${CAL_T.add}：${label}`)}"><span class="tour-cal-h">${calIco}${esc(CAL_T.add)}</span><a class="tour-cal-link" href="${esc(icsRel)}" type="text/calendar">${esc(CAL_T.ics)}</a><a class="tour-cal-link" href="${esc(gcal)}" target="_blank" rel="noopener">${esc(CAL_T.gcal)} ↗</a></div>`;
+    };
     const arrow = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 6l6 6-6 6"/></svg>`;
     const playIco = `<svg class="tour-play-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>`;
     // 連播只排有 MV 的歌（預留曲沒有影片可以練）
@@ -1133,9 +1186,10 @@ function renderLang(L) {
       const note = sh.note && sh.note[L.code] ? `<span class="tour-show-note">${esc(sh.note[L.code])}</span>` : "";
       const head = `<span class="tour-day-top">${label}<strong class="tour-day-date">${esc(dateDisp)}</strong>${note}</span><span class="tour-day-time">OPEN ${esc(sh.open)} / START ${esc(sh.start)}</span>`;
       const main = (sh.songs || []).map(entryOf), enc = (sh.encore || []).map(entryOf);
+      const cal = sh.date >= todayIso ? calFor(sh, multi ? `${sh.city[L.code]} ${fmt(UI.day, di + 1)}` : sh.city[L.code]) : "";
       if (!main.length) {
         const state = sh.date >= todayIso ? UI.pending : UI.tba;
-        return `<div class="tour-day is-pending" id="show-${esc(sh.id)}">${head}<span class="tour-day-state">${esc(state)}</span></div>`;
+        return `<div class="tour-day is-pending" id="show-${esc(sh.id)}">${head}<span class="tour-day-state">${esc(state)}</span>${cal}</div>`;
       }
       const ids = [...main, ...enc].filter(e => canPlay(e.song)).map(e => e.song.id);
       const src = sh.source && sh.source.url ? `<a class="tour-source" href="${esc(sh.source.url)}" target="_blank" rel="noopener">${esc(UI.source)}：${esc(sh.source.name || sh.source.url)} ↗</a>` : "";
@@ -1143,7 +1197,7 @@ function renderLang(L) {
       return `<details class="tour-day" id="show-${esc(sh.id)}">
         <summary>${head}<span class="tour-day-state is-ready">${esc(fmt(UI.published, main.length + enc.length))}</span></summary>
         <div class="tour-day-body">
-          <div class="tour-day-actions">${playBtn(ids, UI.playShow)}${src}</div>
+          <div class="tour-day-actions">${playBtn(ids, UI.playShow)}${src}</div>${cal}
           <ol class="songs tour-setlist">${main.map((e, i) => setlistItem(e, i + 1)).join("")}${encHtml}</ol>
         </div>
       </details>`;
@@ -1359,6 +1413,7 @@ function renderLang(L) {
     //  - 禁止事項是唯一的強調：兩條禁令收在同一塊淡紅底、上面一個「禁止」標籤，嚴重字眼紅字
     const counts = {
       rules: fill(GC.rulesCount, { 0: GC.rules.length }),
+      check: fill(GC.checkCount, { 0: GC.checks.length }),
       colors: fill(GC.colorsCount, vars),
       faq: fill(GC.faqCount, { 0: GC.faqs.length })
     };
@@ -1411,6 +1466,20 @@ function renderLang(L) {
             <p class="guide-note">${rich(GC.rulesNote)}</p>
           </section>`;
 
+    // ①-2 出發檢查清單：可勾選，勾選紀錄由頁面腳本（tourInlineScript）存在這台裝置；沒有 JS 時一樣能勾，只是不會記住
+    const checkIco = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>`;
+    const checkHtml = `<section class="tour-sec guide-check-sec" id="check" aria-labelledby="checkH">
+            ${headHtml("check", GC.checkTitle, GC.checkSub)}
+            <div class="guide-check" data-check-key="guide-check" data-tpl="${esc(GC.checkDone)}" data-all="${esc(GC.checkAll)}">
+              <div class="guide-check-top">
+                <p class="guide-check-prog" data-check-prog aria-live="polite">${esc(fill(GC.checkDone, { 0: 0, 1: GC.checks.length }))}</p>
+                <button type="button" class="chip sm guide-check-reset" data-check-reset hidden>${esc(GC.checkReset)}</button>
+              </div>
+              <div class="guide-check-bar" aria-hidden="true"><span data-check-fill></span></div>
+              <ul class="guide-check-list">${GC.checks.map(c => `<li><label><input type="checkbox" data-check="${esc(c.id)}"><span class="guide-check-box" aria-hidden="true">${checkIco}</span><span class="guide-check-txt">${rich(c.text)}</span></label></li>`).join("")}</ul>
+            </div>
+          </section>`;
+
     const faqs = GC.faqs.map(f => ({ q: plain(fill(f.q, vars)), a: fill(f.a, vars) }));
     const faqHtml = `<section class="faq tour-sec" id="faq" aria-labelledby="faqH">
             ${headHtml("faq", GC.faqTitle, "")}
@@ -1418,14 +1487,16 @@ function renderLang(L) {
           </section>`;
 
     // 主標下一行目錄（像巡演頁的日期列）：三段的名稱＋計數（跟段落標題同一組數字），文字連結；離開這頁的兩顆按鈕放在說明下面
-    const mapHtml = `<nav class="guide-map" aria-label="${esc(GC.mapLabel)}"><ul>${["rules", "colors", "faq"].map(id => `<li><a href="${rest}#${id}">${id === "colors" ? `<span class="guide-dots" aria-hidden="true">${usedColors.slice(0, 4).map(dotHtml).join("")}</span>` : ""}<b>${esc({ rules: GC.rulesTitle, colors: GC.colorsTitle, faq: GC.faqTitle }[id])}</b><span>${esc(counts[id])}</span></a></li>`).join("")}</ul></nav>`;
+    const SEC_IDS = ["rules", "check", "colors", "faq"];
+    const secTitle = { rules: GC.rulesTitle, check: GC.checkTitle, colors: GC.colorsTitle, faq: GC.faqTitle };
+    const mapHtml = `<nav class="guide-map" aria-label="${esc(GC.mapLabel)}"><ul>${SEC_IDS.map(id => `<li><a href="${rest}#${id}">${id === "colors" ? `<span class="guide-dots" aria-hidden="true">${usedColors.slice(0, 4).map(dotHtml).join("")}</span>` : ""}<b>${esc(secTitle[id])}</b><span>${esc(counts[id])}</span></a></li>`).join("")}</ul></nav>`;
 
     const tour0 = TOURS.find(t => t.copy && t.copy[L.code]);
     const tourHref = tour0 ? `tour/${tour0.id}/` : "";
-    const railLink = id => `<a href="${rest}#${id}" data-sec="${id}" data-label="${esc({ rules: GC.rulesTitle, colors: GC.colorsTitle, faq: GC.faqTitle }[id])}"><span class="tour-rail-dot" aria-hidden="true"></span><span>${esc({ rules: GC.rulesTitle, colors: GC.colorsTitle, faq: GC.faqTitle }[id])}</span></a>`;
+    const railLink = id => `<a href="${rest}#${id}" data-sec="${id}" data-label="${esc(secTitle[id])}"><span class="tour-rail-dot" aria-hidden="true"></span><span>${esc(secTitle[id])}</span></a>`;
     const railHtml = `<nav class="tour-rail" id="tourRail" aria-label="${esc(GC.nav)}">
           <div class="tour-rail-head"><span>${esc(GC.nav)}</span><span class="tour-rail-pct" id="tourRailPct" aria-hidden="true">0%</span></div>
-          <ol class="tour-rail-list">${["rules", "colors", "faq"].map(id => `<li class="tour-rail-item">${railLink(id)}</li>`).join("")}</ol>
+          <ol class="tour-rail-list">${SEC_IDS.map(id => `<li class="tour-rail-item">${railLink(id)}</li>`).join("")}</ol>
         </nav>`;
 
     const guideMainHtml = `<main class="col tour-main guide-main" id="main">
@@ -1450,6 +1521,7 @@ function renderLang(L) {
         ${railHtml}
         <div class="tour-content">
           ${rulesHtml}
+          ${checkHtml}
           ${colorsHtml}
           ${faqHtml}
         </div>
