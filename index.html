@@ -166,28 +166,46 @@
         </div>
       </section>
 
-      <!-- 應援練習說明 -->
-      <section class="home-guide" id="homeGuide" aria-labelledby="homeGuideH">
-        <div class="sec-head">
-          <div>
-            <h2 id="homeGuideH">演唱會應援練習原則</h2>
-            <p class="sec-sub">進場前先把節奏、手燈顏色與合唱段落練熟</p>
-          </div>
-        </div>
-        <div class="home-guide-grid">
-          <article class="guide-pill">
-            <h3>看懂歌詞應援標記</h3>
-            <p>播放官方 MV 或現場音源後，歌詞亮起顏色代表要一起做的動作：大合唱跟著唱、拍手與反拍跟著擊掌、喊聲在間奏喊「Hey!」，若現場有不同應援則以現場為主。</p>
-          </article>
-          <article class="guide-pill">
-            <h3>手燈顏色切換通則</h3>
-            <p>每首歌旁的小圓點是推薦手燈顏色。現場有開中控時，手燈由會場統一控制，不用自己切；沒開中控時再照小圓點切色，沒標顏色的歌就跟著舞台燈光或周圍觀眾。</p>
-          </article>
-          <article class="guide-pill">
-            <h3>不暴雷、支援藍牙連動</h3>
-            <p>所有歌曲依推出順序排列，不依照任何單場歌單，安心預習不怕暴雷。電腦版可搭配站長自製 PenlightSync 透過藍牙自動切換官方手燈顏色。</p>
-          </article>
-        </div>
+      <!-- 首頁入口卡：歌曲練習、新手須知、巡演預習、手燈連動。巡演那張的網址、曲數由 scripts/build.mjs 填；全部巡演演完就拿掉那張 -->
+      <section class="home-links" id="homeLinks" aria-labelledby="homeLinksH">
+        <h2 class="sr-only" id="homeLinksH">從這裡開始</h2>
+        <ul class="home-links-grid">
+          <li><a class="home-link" href="songs/" data-home-link="songs">
+            <span class="home-link-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg></span>
+            <span class="home-link-t">歌曲練習</span>
+            <span class="home-link-d">看 MV 跟著同步歌詞，練拍手、合唱和喊聲</span>
+            <span class="home-link-m" id="homeLinkSongsN"></span>
+          </a></li>
+          <li><a class="home-link" href="guide/" data-home-link="guide">
+            <span class="home-link-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 4h6l1 2h3v15H5V6h3z"/><path d="M9 12l2 2 4-4"/></svg></span>
+            <span class="home-link-t">新手須知</span>
+            <span class="home-link-d">現場規定、出發清單，還有每首歌的手燈顏色</span>
+          </a></li>
+          <li data-home-tour><a class="home-link" href="tour/" data-home-link="tour">
+            <span class="home-link-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></span>
+            <span class="home-link-t">2027 巡迴預習</span>
+            <span class="home-link-d">各場歌單整理好，一鍵照順序開練</span>
+          </a></li>
+          <li><div class="home-link is-lamp">
+            <span class="home-link-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M10 3h4v9l-2 9-2-9z"/><path d="M8 12h8"/></svg></span>
+            <span class="home-link-t">手燈連動</span>
+            <span class="home-link-d" data-lamp-note>電腦裝上 PenlightSync，官方手燈會跟著歌變色</span>
+            <span class="home-link-d" data-lamp-none hidden>只有 Windows／Mac 電腦版，用電腦打開本站就能下載</span>
+            <span class="home-link-dl">
+              <a class="pill-btn" data-lamp-os="win" href="https://github.com/Gcree/penlight-sync/releases/latest/download/PenlightSync-Windows-x64.zip">下載 Windows 版</a>
+              <a class="pill-btn" data-lamp-os="mac" href="https://github.com/Gcree/penlight-sync/releases/latest/download/PenlightSync-macOS.zip">下載 macOS 版</a>
+            </span>
+          </div></li>
+        </ul>
+      </section>
+
+      <!-- 新手須知重點：現場規定＋行前注意事項，條列；內容由 scripts/build.mjs 從 guide-data.js 填入，只在首頁輸出 -->
+      <section class="home-notes" id="homeNotes" hidden></section>
+
+      <!-- 歌曲練習頁（songs/）的標題：首頁、歌曲頁會剝掉 -->
+      <section class="songs-head" id="songsHead" aria-labelledby="songsHeadH">
+        <h1 id="songsHeadH">歌曲練習</h1>
+        <p class="sec-sub">看 MV、跟著同步歌詞，把每首歌的應援練熟</p>
       </section>
 
       <!-- 書架：先練這幾首，橫向滑動 -->
@@ -295,13 +313,37 @@
         <nav class="song-index" id="songIndex" aria-label="全部歌曲連結"></nav>
       </section>
 
+      <!-- 應援練習說明（歌曲練習頁最下面） -->
+      <section class="home-guide" id="homeGuide" aria-labelledby="homeGuideH">
+        <div class="sec-head">
+          <div>
+            <h2 id="homeGuideH">演唱會應援練習原則</h2>
+            <p class="sec-sub">進場前先把節奏、手燈顏色與合唱段落練熟</p>
+          </div>
+        </div>
+        <div class="home-guide-grid">
+          <article class="guide-pill">
+            <h3>看懂歌詞應援標記</h3>
+            <p>播放官方 MV 或現場音源後，歌詞亮起顏色代表要一起做的動作：大合唱跟著唱、拍手與反拍跟著擊掌、喊聲在間奏喊「Hey!」，若現場有不同應援則以現場為主。</p>
+          </article>
+          <article class="guide-pill">
+            <h3>手燈顏色切換通則</h3>
+            <p>每首歌旁的小圓點是推薦手燈顏色。現場有開中控時，手燈由會場統一控制，不用自己切；沒開中控時再照小圓點切色，沒標顏色的歌就跟著舞台燈光或周圍觀眾。</p>
+          </article>
+          <article class="guide-pill">
+            <h3>不暴雷、支援藍牙連動</h3>
+            <p>所有歌曲依推出順序排列，不依照任何單場歌單，安心預習不怕暴雷。電腦版可搭配站長自製 PenlightSync 透過藍牙自動切換官方手燈顏色。</p>
+          </article>
+        </div>
+      </section>
+
       <!-- 常見問題 -->
       <section class="faq" id="faq" aria-labelledby="faqH">
         <h2 id="faqH">常見問題</h2>
         <div class="faq-list">
           <details class="faq-item" open>
             <summary>第一次去 Ado 演唱會，要先練哪幾首？</summary>
-            <p>先練首頁「推薦練習」的 9 首：踊、唱、逆光、うっせぇわ、ウタカタララバイ、新時代、FREEDOM、クラクラ、ギラギラ，都是歷年最常唱、互動最多的曲目。想找常唱但偏跟唱或聆聽的歌，可在下方「常唱精選」查看；若遇翻唱主題巡演，請改用「翻唱」篩選。</p>
+            <p>先練「歌曲練習」頁最上面「推薦練習」的 9 首：踊、唱、逆光、うっせぇわ、ウタカタララバイ、新時代、FREEDOM、クラクラ、ギラギラ，都是歷年最常唱、互動最多的曲目。想找常唱但偏跟唱或聆聽的歌，可用歌曲練習頁的「常唱精選」篩選；若遇翻唱主題巡演，請改用「翻唱」篩選。</p>
           </details>
           <details class="faq-item" open>
             <summary>Ado 演唱會可以跟著唱嗎？</summary>
@@ -309,7 +351,7 @@
           </details>
           <details class="faq-item">
             <summary>手燈連動怎麼用？</summary>
-            <p>點右上角的「手燈連動程式」下載 PenlightSync（Windows、macOS）。用藍牙連上 Ado 官方手燈，再打開歌曲頁的「連動手燈」，播哪首歌，手燈就換成那首的顏色。</p>
+            <p>在首頁的「手燈連動」卡片，或右上角選單裡的「手燈連動程式」下載 PenlightSync（Windows、macOS）。用藍牙連上 Ado 官方手燈，再打開歌曲頁的「連動手燈」，播哪首歌，手燈就換成那首的顏色。</p>
           </details>
         </div>
       </section>
@@ -318,7 +360,7 @@
     <!-- 歌曲頁 -->
     <div class="view" id="song" hidden>
       <nav class="songbar" aria-label="切換歌曲">
-        <a class="ib" href="./" aria-label="回首頁歌曲清單"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></a>
+        <a class="ib" href="songs/" aria-label="回歌曲清單"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></a>
         <div class="pick">
           <a class="ib" id="prevSong" aria-label="上一首"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 6l-6 6 6 6"/></svg></a>
           <h1 id="sTitle" lang="ja"></h1>
@@ -437,7 +479,7 @@
         <div class="foot-links">
           <nav class="foot-nav" aria-label="網站">
             <span class="foot-h">網站</span>
-            <a href="#songs">全部歌曲</a>
+            <a href="songs/">歌曲練習</a>
             <a href="tour/utattemita-2027/">翻唱巡迴 2027</a>
             <button type="button" id="logBtn" aria-haspopup="dialog" aria-controls="logDlg">更新日誌</button>
             <button type="button" id="feedbackBtn">意見回饋</button>

@@ -23,7 +23,8 @@ flowchart TB
   SRC --> CI
 
   subgraph DIST["dist → GitHub Pages：ado.kuti.cc"]
-    Z["/ 中文首頁"]
+    Z["/ 中文首頁（落地頁）"]
+    SL["songs/ 歌曲練習（歌單）"]
     EN["/en/"]
     JP["/jp/"]
     SP["song/id/ 三種語言<br/>base href・data-song・SEO"]
@@ -34,18 +35,23 @@ flowchart TB
 
   subgraph RT["瀏覽器執行期：app.js SPA"]
     ROUTE{"route()<br/>#id@秒 或 data-song"}
-    HOME["首頁 #home"]
+    HOME["首頁 #home<br/>data-page=home：主視覺＋入口卡＋新手須知重點＋FAQ<br/>data-page=songs：書架＋全部歌曲＋曲目一覽"]
     SONG["歌曲頁 #song"]
     ROUTE -- 沒有歌 --> HOME
     ROUTE -- 有歌 --> SONG
 
-    subgraph H["首頁"]
+    subgraph H["首頁（/）"]
       CRATE["斜線玻璃輪播：隨機抽、拖曳、放大轉場"]
-      SEARCH["搜尋 q／barQ 同步"]
-      FILTER["篩選・排序・再看 12 首"]
-      SHELF["推薦練習 6 首"]
+      SEARCH["快速搜尋 q：Enter 帶字到 songs/?q="]
+      LINKS["入口卡・新手須知重點（guide-data.js）"]
       FAQ["常見問題"]
     end
+    subgraph SLH["歌曲練習（songs/）"]
+      SHELF["推薦練習 9 首・最近幾首"]
+      FILTER["篩選・排序・再看 12 首・待練清單 #list="]
+      REEL["歷年曲目一覽"]
+    end
+    HOME --- SLH
     HOME --- H
 
     subgraph S["歌曲頁"]
@@ -123,5 +129,5 @@ sequenceDiagram
     F->>F: 燈光・彩帶（CLIMAX）・手燈・小窗
   end
   P-->>F: 播完 ended() → 自動下一首（照首頁排序）
-  U->>R: 返回 → 首頁：停手燈、暫停、關沉浸、捲回 listY
+  U->>R: 返回 → 歌單（songs/）：停手燈、暫停、關沉浸、捲回 listY
 ```

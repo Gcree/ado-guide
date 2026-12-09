@@ -341,16 +341,35 @@ function translateTemplate(html, L, T) {
 
 // 英文、日文版在子資料夾：共用的 CSS、JS、圖示往上一層找；<html> 標上語言
 const NAV_COPY = {
-  zh: { label: "站內導覽", home: "首頁", guide: "新手須知", tour: "2027 巡迴" },
-  en: { label: "Site navigation", home: "Home", guide: "Guide", tour: "2027 Tour" },
-  ja: { label: "サイト内ナビ", home: "トップ", guide: "初心者ガイド", tour: "2027ツアー" }
+  zh: { label: "站內導覽", home: "首頁", songs: "歌曲練習", guide: "新手須知", tour: "2027 巡迴" },
+  en: { label: "Site navigation", home: "Home", songs: "Songs", guide: "Guide", tour: "2027 Tour" },
+  ja: { label: "サイト内ナビ", home: "トップ", songs: "曲で練習", guide: "初心者ガイド", tour: "2027ツアー" }
 };
+// 首頁模板（index.html）的 #home 裡有三種頁面的區塊：首頁 /、歌曲練習 songs/、歌曲頁 song/<id>/ 各自剝掉用不到的。
+// 每塊以那段的中文註解開頭、六格縮排的 </section> 結尾（裡面巢狀的 section 縮排更深，不會誤配）
+const SECTION_RE = {
+  hero: /[ \t]*<!-- 主視覺：[\s\S]*?\n {6}<\/section>\n+/,
+  homeLinks: /[ \t]*<!-- 首頁入口卡[\s\S]*?\n {6}<\/section>\n+/,
+  homeNotes: /[ \t]*<!-- 新手須知重點[\s\S]*?<section class="home-notes" id="homeNotes"[^>]*><\/section>\n+/,
+  songsHead: /[ \t]*<!-- 歌曲練習頁（songs\/）的標題[\s\S]*?\n {6}<\/section>\n+/,
+  starter: /[ \t]*<!-- 書架：先練這幾首[\s\S]*?\n {6}<\/section>\n+/,
+  latest: /[ \t]*<!-- 書架：最近幾首[\s\S]*?\n {6}<\/section>\n+/,
+  songs: /[ \t]*<!-- 全部歌曲：[\s\S]*?\n {6}<\/section>\n+/,
+  songIndex: /[ \t]*<!-- 歷年曲目一覽[\s\S]*?\n {6}<\/section>\n+/,
+  homeGuide: /[ \t]*<!-- 應援練習說明[\s\S]*?\n {6}<\/section>\n+/,
+  faq: /[ \t]*<!-- 常見問題 -->[\s\S]*?\n {6}<\/section>\n+/
+};
+const stripSections = (html, keys, label) => keys.reduce((h, k) => mustReplace(h, SECTION_RE[k], "", `${label} strip #${k}`), html);
+// <html data-page>：app.js 靠它分首頁（home）和歌曲練習頁（songs）
+const markPage = (html, kind) => mustReplace(html, /<html lang="([^"]+)" /, (m, lang) => `<html lang="${lang}" data-page="${kind}" `, `page data-page=${kind}`);
+
 function renderBarNav(L, rest) {
   const n = NAV_COPY[L.code] || NAV_COPY.zh;
   const activeTour = TOURS.find(t => t.active) || TOURS[0];
-  const cur = rest === "" ? "home" : rest === "guide/" ? "guide" : rest.startsWith("tour/") ? "tour" : "";
+  const cur = rest === "" ? "home" : rest === "songs/" || rest.startsWith("song/") ? "songs" : rest === "guide/" ? "guide" : rest.startsWith("tour/") ? "tour" : "";
   const items = [
     ["home", "./", n.home],
+    ["songs", "songs/", n.songs],
     ["guide", "guide/", n.guide],
     ...(activeTour ? [["tour", `tour/${activeTour.id}/`, n.tour]] : [])
   ];
@@ -444,7 +463,7 @@ const FREQ_3 = (PRACTICE[3] || []).map(id => SONGS.find(s => s.id === id)).filte
 const STARTERS = FREQ_1;
 const FREQ_ALL_CNT = FREQ_1.length + FREQ_2.length + FREQ_3.length;
 const LATEST = SONGS.filter(s => !s.upcoming).sort((a, b) => (b.date || "").localeCompare(a.date || "") || a.no - b.no).slice(0, 6);
-const urls = [""];
+const urls = ["", "songs/"];
 
 const rootManifest = JSON.parse(read("manifest.webmanifest"));
 const MANIFEST_COPY = {
@@ -514,20 +533,26 @@ function renderLang(L) {
       title: `Ado 應援指南｜演唱會手燈顏色、大合唱與拍手教學（${SONGS.length} 首）`,
       desc: `第一次去 Ado 演唱會也不慌：${SONGS.length} 首歌各有一頁，跟著官方 MV 和日中同步歌詞，哪裡拍手、哪裡大合唱、哪裡喊「Hey!」、手燈切什麼顏色都標好了。非官方粉絲製作，不照任何場次歌單，不暴雷。`,
       site: `非官方粉絲製作的 Ado 演唱會應援指南：收錄 ${SONGS.length} 首歌曲教學，看著 MV 跟同步歌詞，練哪裡拍手、哪裡大合唱、哪裡喊聲，還有每首手燈推薦顏色與藍牙手燈連動。`,
-      list: "Ado 演唱會歌曲應援清單", listDesc: `Ado ${INDEXABLE_SONGS.length} 首歌曲的演唱會應援教學與同步歌詞`
+      list: "Ado 演唱會歌曲應援清單", listDesc: `Ado ${INDEXABLE_SONGS.length} 首歌曲的演唱會應援教學與同步歌詞`,
+      songsTitle: `歌曲練習：Ado 全部 ${SONGS.length} 首應援教學｜Ado 應援指南`,
+      songsDesc: `Ado ${SONGS.length} 首歌的應援練習清單：推薦先練的 9 首、最新歌曲，還能依原創、合作、翻唱、現場版、常唱精選篩選，存成自己的待練清單。`
     },
     en: {
       title: `Ado Fan Chant Guide | Lightstick Colors & Chants (${SONGS.length} Songs)`,
       // Google 摘要大約 155 字元：只留「每首一頁、MV＋同步歌詞、拍手合唱喊聲與手燈色」這幾個重點
       desc: `Ado concert chant guide for ${SONGS.length} songs: official MVs with synced lyrics and romaji show where to clap, sing along, shout "Hey!" and which penlight to use.`,
       site: `An unofficial fan-made guide to Ado concert chants: ${SONGS.length} songs with synced lyrics, romaji, sing-along parts, clap and call cues, and penlight / lightstick colors.`,
-      list: "Ado concert chant guide by song", listDesc: `Chant guides and synced lyrics for ${INDEXABLE_SONGS.length} Ado songs`
+      list: "Ado concert chant guide by song", listDesc: `Chant guides and synced lyrics for ${INDEXABLE_SONGS.length} Ado songs`,
+      songsTitle: `All ${SONGS.length} Ado Songs to Practice | Ado Fan Chant Guide`,
+      songsDesc: `Practice chants for ${SONGS.length} Ado songs: 9 starter picks, the latest releases, and filters for originals, collabs, covers, live versions and setlist regulars. Save your own practice list.`
     },
     ja: {
       title: `Ado 応援ガイド｜ライブのペンライト色・コール・合唱（全${SONGS.length}曲）`,
       desc: `初めてのAdoライブでも大丈夫。${SONGS.length}曲それぞれに専用ページ、公式MVと同期歌詞で、手拍子・合唱・「Hey!」コールの場所とペンライトの色をチェックできます。ファンによる非公式サイト、セトリのネタバレなし。`,
       site: `ファンが作った非公式のAdoライブ応援ガイド。${SONGS.length}曲の同期歌詞、合唱パート、手拍子・コールのタイミング、ペンライト色をまとめています。`,
-      list: "Ado ライブ応援ガイド 曲一覧", listDesc: `Adoの${INDEXABLE_SONGS.length}曲の応援ガイドと同期歌詞`
+      list: "Ado ライブ応援ガイド 曲一覧", listDesc: `Adoの${INDEXABLE_SONGS.length}曲の応援ガイドと同期歌詞`,
+      songsTitle: `曲で練習：Ado 全${SONGS.length}曲の応援ガイド｜Ado 応援ガイド`,
+      songsDesc: `Adoの${SONGS.length}曲を応援練習。まず練習したい9曲、最新曲、オリジナル・コラボ・カバー・ライブ版・定番曲で絞り込み、自分の練習リストも作れます。`
     }
   }[L.code];
   const homeLd = {
@@ -553,19 +578,6 @@ function renderLang(L) {
         "sameAs": [THREADS, INSTAGRAM, "https://github.com/Gcree"]
       },
       {
-        "@type": "ItemList",
-        "@id": `${home}#songlist`,
-        "name": COPY.list,
-        "description": COPY.listDesc,
-        "numberOfItems": INDEXABLE_SONGS.length,
-        "itemListElement": INDEXABLE_SONGS.map((s, idx) => ({
-          "@type": "ListItem",
-          "position": idx + 1,
-          "name": songTitle(s, L.code),
-          "url": `${home}song/${s.id}/`
-        }))
-      },
-      {
         "@type": "FAQPage",
         "@id": `${home}#faq`,
         "mainEntity": FAQ.map(([name, text]) => ({ "@type": "Question", name, "acceptedAnswer": { "@type": "Answer", text } }))
@@ -580,23 +592,100 @@ function renderLang(L) {
     extra: L.code === "zh" && GSC_VERIFY && `<meta name="google-site-verification" content="${GSC_VERIFY}">`
   });
   homeHtml = mustReplace(homeHtml, '<h1 id="sTitle" lang="ja"></h1>', '<p id="sTitle" lang="ja"></p>', "home #sTitle");
-  homeHtml = mustReplace(homeHtml, '<nav class="song-index" id="songIndex" aria-label="' + esc(T("全部歌曲連結")) + '"></nav>', `<nav class="song-index" id="songIndex" aria-label="${esc(T("全部歌曲連結"))}">${homeSongIndexHtml}</nav>`, "home #songIndex");
-  homeHtml = mustReplace(homeHtml, '<div class="pop narrow reel-year-pop" id="reelYearPop" role="menu" aria-label="' + esc(T("選擇年份")) + '" hidden></div>', `<div class="pop narrow reel-year-pop" id="reelYearPop" role="menu" aria-label="${esc(T("選擇年份"))}" hidden>${homeYearItemsHtml}</div>`, "home #reelYearPop");
-  homeHtml = mustReplace(homeHtml, '<ul class="songs collapsed" id="songList"></ul>', `<ul class="songs collapsed" id="songList">${homeSongListHtml}</ul>`, "home #songList");
-  homeHtml = mustReplace(homeHtml, '<ul class="shelf" id="shelf"></ul>', `<ul class="shelf" id="shelf">${homeShelfHtml}</ul>`, "home #shelf");
-  homeHtml = mustReplace(homeHtml, '<ul class="shelf" id="latestShelf"></ul>', `<ul class="shelf" id="latestShelf">${homeLatestShelfHtml}</ul>`, "home #latestShelf");
-  homeHtml = mustReplace(homeHtml, '<span class="count" id="songCount"></span>', `<span class="count" id="songCount">${T("{0} 首", ORIGINAL_SONGS.length)}</span>`, "home #songCount");
-  homeHtml = mustReplace(homeHtml, /(<p class="list-progress" id="listProgress"[^>]*>)[^<]*(<\/p>)/, (m, a, b) => `${a}${T("已列出 {0}／{1} 首", Math.min(12, ORIGINAL_SONGS.length), ORIGINAL_SONGS.length)}${b}`, "home #listProgress");
-  homeHtml = mustReplace(homeHtml, /(<b class="cnt" id="cntFreqAll">)[^<]*(<\/b>)/, (m, a, b) => `${a}${FREQ_ALL_CNT}${b}`, "home #cntFreqAll");
-  homeHtml = mustReplace(homeHtml, /(<b class="cnt" id="cntFreq1">)[^<]*(<\/b>)/, (m, a, b) => `${a}${FREQ_1.length}${b}`, "home #cntFreq1");
-  homeHtml = mustReplace(homeHtml, /(<b class="cnt" id="cntFreq2">)[^<]*(<\/b>)/, (m, a, b) => `${a}${FREQ_2.length}${b}`, "home #cntFreq2");
-  homeHtml = mustReplace(homeHtml, /(<b class="cnt" id="cntFreq3">)[^<]*(<\/b>)/, (m, a, b) => `${a}${FREQ_3.length}${b}`, "home #cntFreq3");
-  homeHtml = mustReplace(homeHtml, /(<b class="cnt" id="cntLiveAll">)[^<]*(<\/b>)/, (m, a, b) => `${a}${LIVE_ALL_CNT}${b}`, "home #cntLiveAll");
-  homeHtml = mustReplace(homeHtml, /(<b class="cnt" id="cntLiveVideo">)[^<]*(<\/b>)/, (m, a, b) => `${a}${LIVE_VID_CNT}${b}`, "home #cntLiveVideo");
-  homeHtml = mustReplace(homeHtml, /(<b class="cnt" id="cntLiveAudio">)[^<]*(<\/b>)/, (m, a, b) => `${a}${LIVE_AUD_CNT}${b}`, "home #cntLiveAudio");
-  homeHtml = mustReplace(homeHtml, /(<div class="home-legend" id="homeLegend"[^>]*>)(<\/div>)/, (m, a, b) => `${a}${homeLegendHtml}${b}`, "home #homeLegend");
+  homeHtml = stripSections(homeHtml, ["songsHead", "starter", "latest", "songs", "songIndex", "homeGuide"], "home");
+  homeHtml = markPage(homeHtml, "home");
+  // 入口卡：歌曲數、巡演那張（目前的巡演；這個語言沒有巡演頁就拿掉）
+  homeHtml = mustReplace(homeHtml, '<span class="home-link-m" id="homeLinkSongsN"></span>', `<span class="home-link-m" id="homeLinkSongsN">${esc(T("{0} 首", SONGS.length))}</span>`, "home #homeLinkSongsN");
+  const homeTour = TOURS.find(t => t.active && t.copy && t.copy[L.code]);
+  homeHtml = homeTour
+    ? mustReplace(homeHtml, '<li data-home-tour><a class="home-link" href="tour/"', `<li><a class="home-link" href="tour/${homeTour.id}/"`, "home tour card")
+    : mustReplace(homeHtml, /\s*<li data-home-tour>[\s\S]*?<\/a><\/li>/, "", "home strip tour card");
+  // 新手須知重點：現場規定（標題＋一句說明）、行前注意事項（出發檢查清單的項目），條列；**字** 顯示成紅字
+  {
+    const rich = str => esc(str).replace(/\*\*(.+?)\*\*/g, '<strong class="guide-hot">$1</strong>');
+    const ruleLi = r => `<li${r.warn ? ' class="is-warn"' : ""}><a href="guide/#${r.id}"><b>${rich(r.title)}</b></a><span>${rich(r.body)}</span></li>`;
+    const notesHtml = `<section class="home-notes" id="homeNotes" aria-labelledby="homeNotesH">
+        <div class="sec-head">
+          <div>
+            <h2 id="homeNotesH">${esc(GC.homeTitle)}</h2>
+            <p class="sec-sub">${esc(GC.homeSub)}</p>
+          </div>
+        </div>
+        <div class="home-notes-grid">
+          <div class="home-notes-col">
+            <h3>${esc(GC.rulesTitle)}</h3>
+            <ul class="home-notes-list is-rules">${GC.rules.map(ruleLi).join("")}</ul>
+          </div>
+          <div class="home-notes-col">
+            <h3>${esc(GC.homePrep)}</h3>
+            <ul class="home-notes-list is-prep">${GC.checks.map(c => `<li>${rich(c.text)}</li>`).join("")}</ul>
+          </div>
+        </div>
+        <p class="home-notes-more"><a class="tint-link" href="guide/">${esc(GC.homeMore)}${arrowIco}</a></p>
+      </section>`;
+    homeHtml = mustReplace(homeHtml, '<section class="home-notes" id="homeNotes" hidden></section>', () => notesHtml, "home #homeNotes");
+  }
+
+  // ── 歌曲練習頁（songs/）：同一份模板，拿掉主視覺、入口卡、新手須知、常見問題，只留書架、全部歌曲、曲目一覽、練習原則 ──
+  const songsLd = {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "CollectionPage",
+        "@id": `${home}songs/#webpage`,
+        "url": `${home}songs/`,
+        "name": COPY.songsTitle,
+        "description": COPY.songsDesc,
+        "inLanguage": L.html,
+        "isPartOf": { "@type": "WebSite", "@id": `${home}#website` },
+        "dateModified": UPDATED,
+        "mainEntity": { "@id": `${home}songs/#songlist` },
+        "breadcrumb": {
+          "@type": "BreadcrumbList",
+          "itemListElement": [
+            { "@type": "ListItem", "position": 1, "name": L.name, "item": home },
+            { "@type": "ListItem", "position": 2, "name": T("歌曲練習"), "item": `${home}songs/` }
+          ]
+        }
+      },
+      {
+        "@type": "ItemList",
+        "@id": `${home}songs/#songlist`,
+        "name": COPY.list,
+        "description": COPY.listDesc,
+        "numberOfItems": INDEXABLE_SONGS.length,
+        "itemListElement": INDEXABLE_SONGS.map((s, idx) => ({
+          "@type": "ListItem",
+          "position": idx + 1,
+          "name": songTitle(s, L.code),
+          "url": `${home}song/${s.id}/`
+        }))
+      }
+    ]
+  };
+  let songsHtml = page(tpl, L, T, { rest: "songs/", base: "../", title: COPY.songsTitle, desc: COPY.songsDesc, ld: songsLd });
+  songsHtml = mustReplace(songsHtml, '<h1 id="sTitle" lang="ja"></h1>', '<p id="sTitle" lang="ja"></p>', "songs #sTitle");
+  songsHtml = stripSections(songsHtml, ["hero", "homeLinks", "homeNotes", "faq"], "songs");
+  songsHtml = markPage(songsHtml, "songs");
+  songsHtml = mustReplace(songsHtml, '<nav class="song-index" id="songIndex" aria-label="' + esc(T("全部歌曲連結")) + '"></nav>', `<nav class="song-index" id="songIndex" aria-label="${esc(T("全部歌曲連結"))}">${homeSongIndexHtml}</nav>`, "songs #songIndex");
+  songsHtml = mustReplace(songsHtml, '<div class="pop narrow reel-year-pop" id="reelYearPop" role="menu" aria-label="' + esc(T("選擇年份")) + '" hidden></div>', `<div class="pop narrow reel-year-pop" id="reelYearPop" role="menu" aria-label="${esc(T("選擇年份"))}" hidden>${homeYearItemsHtml}</div>`, "songs #reelYearPop");
+  songsHtml = mustReplace(songsHtml, '<ul class="songs collapsed" id="songList"></ul>', `<ul class="songs collapsed" id="songList">${homeSongListHtml}</ul>`, "songs #songList");
+  songsHtml = mustReplace(songsHtml, '<ul class="shelf" id="shelf"></ul>', `<ul class="shelf" id="shelf">${homeShelfHtml}</ul>`, "songs #shelf");
+  songsHtml = mustReplace(songsHtml, '<ul class="shelf" id="latestShelf"></ul>', `<ul class="shelf" id="latestShelf">${homeLatestShelfHtml}</ul>`, "songs #latestShelf");
+  songsHtml = mustReplace(songsHtml, '<span class="count" id="songCount"></span>', `<span class="count" id="songCount">${T("{0} 首", ORIGINAL_SONGS.length)}</span>`, "songs #songCount");
+  songsHtml = mustReplace(songsHtml, /(<p class="list-progress" id="listProgress"[^>]*>)[^<]*(<\/p>)/, (m, a, b) => `${a}${T("已列出 {0}／{1} 首", Math.min(12, ORIGINAL_SONGS.length), ORIGINAL_SONGS.length)}${b}`, "songs #listProgress");
+  songsHtml = mustReplace(songsHtml, /(<b class="cnt" id="cntFreqAll">)[^<]*(<\/b>)/, (m, a, b) => `${a}${FREQ_ALL_CNT}${b}`, "songs #cntFreqAll");
+  songsHtml = mustReplace(songsHtml, /(<b class="cnt" id="cntFreq1">)[^<]*(<\/b>)/, (m, a, b) => `${a}${FREQ_1.length}${b}`, "songs #cntFreq1");
+  songsHtml = mustReplace(songsHtml, /(<b class="cnt" id="cntFreq2">)[^<]*(<\/b>)/, (m, a, b) => `${a}${FREQ_2.length}${b}`, "songs #cntFreq2");
+  songsHtml = mustReplace(songsHtml, /(<b class="cnt" id="cntFreq3">)[^<]*(<\/b>)/, (m, a, b) => `${a}${FREQ_3.length}${b}`, "songs #cntFreq3");
+  songsHtml = mustReplace(songsHtml, /(<b class="cnt" id="cntLiveAll">)[^<]*(<\/b>)/, (m, a, b) => `${a}${LIVE_ALL_CNT}${b}`, "songs #cntLiveAll");
+  songsHtml = mustReplace(songsHtml, /(<b class="cnt" id="cntLiveVideo">)[^<]*(<\/b>)/, (m, a, b) => `${a}${LIVE_VID_CNT}${b}`, "songs #cntLiveVideo");
+  songsHtml = mustReplace(songsHtml, /(<b class="cnt" id="cntLiveAudio">)[^<]*(<\/b>)/, (m, a, b) => `${a}${LIVE_AUD_CNT}${b}`, "songs #cntLiveAudio");
+  songsHtml = mustReplace(songsHtml, /(<div class="home-legend" id="homeLegend"[^>]*>)(<\/div>)/, (m, a, b) => `${a}${homeLegendHtml}${b}`, "songs #homeLegend");
   // 「演唱會應援練習原則」下面接一條到攻略＆手燈總表的入口（歌曲頁會連同這段一起剝掉）
-  homeHtml = mustReplace(homeHtml, /(<section class="home-guide" id="homeGuide"[\s\S]*?)(\s*<\/section>)/, (m, a, b) => `${a}\n        <a class="tint-link guide-entry-link" href="guide/">${esc(GC.linkHome)}${arrowIco}</a>${b}`, "home #homeGuide guide link");
+  songsHtml = mustReplace(songsHtml, /(<section class="home-guide" id="homeGuide"[\s\S]*?)(\s*<\/section>)/, (m, a, b) => `${a}\n        <a class="tint-link guide-entry-link" href="guide/">${esc(GC.linkHome)}${arrowIco}</a>${b}`, "songs #homeGuide guide link");
+  write(`${L.dir}songs/index.html`, songsHtml);
+
   // 首頁寫檔延到巡演頁之後：巡演倒數橫幅要用巡演頁算好的場次資料
   let homeCdHtml = "";
 
@@ -639,7 +728,7 @@ function renderLang(L) {
           "@id": `${url}#breadcrumb`,
           "itemListElement": [
             { "@type": "ListItem", "position": 1, "name": L.name, "item": home },
-            { "@type": "ListItem", "position": 2, "name": T("全部歌曲"), "item": `${home}#songs` },
+            { "@type": "ListItem", "position": 2, "name": T("歌曲練習"), "item": `${home}songs/` },
             { "@type": "ListItem", "position": 3, "name": T("〈{0}〉應援指南", s.ja), "item": url }
           ]
         },
@@ -736,7 +825,7 @@ function renderLang(L) {
     songHtml = mustReplace(songHtml, '<body>', '<body class="on-song">', "song <body>");
     songHtml = mustReplace(songHtml, '<div class="view home" id="home">', '<div class="view home" id="home" hidden>', "song #home");
     songHtml = mustReplace(songHtml, /<!-- 巡演專頁橫幅[\s\S]*?<section class="tour-cd-sec" id="tourBanner"[\s\S]*?<\/section>\s*/, "", "song strip #tourBanner");
-    songHtml = mustReplace(songHtml, /<!-- 應援練習說明 -->[\s\S]*?<section class="home-guide" id="homeGuide"[\s\S]*?<\/section>\s*/, "", "song strip #homeGuide");
+    songHtml = stripSections(songHtml, ["homeLinks", "homeNotes", "songsHead", "homeGuide"], "song");
     songHtml = mustReplace(songHtml, /<!-- 常見問題 -->[\s\S]*?<section class="faq" id="faq"[\s\S]*?<\/section>\s*/, "", "song strip #faq");
     songHtml = mustReplace(songHtml, /<h1 id="heroH">([\s\S]*?)<\/h1>/, (m, inner) => `<p id="heroH">${inner}</p>`, "song #heroH");
     songHtml = mustReplace(songHtml, '<div class="view" id="song" hidden>', '<div class="view" id="song">', "song #song");
@@ -1145,7 +1234,7 @@ function renderLang(L) {
     const playIco = `<svg class="tour-play-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>`;
     // 連播只排有 MV 的歌（預留曲沒有影片可以練）
     const canPlay = s => Boolean(s && s.yt);
-    const playHref = ids => `./#list=${ids.join(",")}?play=1`;
+    const playHref = ids => `songs/#list=${ids.join(",")}?play=1`;
     const fmtDate = (d, withYear = true) => {
       const [y, m, dd] = d.split("-");
       return L.code === "en" ? `${["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][+m - 1]} ${+dd}${withYear ? `, ${y}` : ""}` : `${withYear ? y + "/" : ""}${m}/${dd}`;
@@ -1452,7 +1541,6 @@ function renderLang(L) {
     tourHtml = mustReplace(tourHtml, '<body>', '<body class="on-tour">', "tour <body>");
     tourHtml = mustReplace(tourHtml, /<canvas id="fx"[\s\S]*?<div class="shell">/, '<div class="shell">', "tour strip canvases");
     tourHtml = mustReplace(tourHtml, /<main class="col" id="main">[\s\S]*?<\/main>/, () => tourMainHtml, "tour <main>");
-    tourHtml = tourHtml.replace('<a href="#songs">', '<a href="./#songs">');
     tourHtml = tourHtml.replace(/<button type="button" id="(?:logBtn|feedbackBtn|pwaInstallBtn)"[^>]*>[^<]*<\/button>\s*/g, "");
     tourHtml = mustReplace(tourHtml, /<div class="toast" id="toast"[\s\S]*?<\/body>/, () => `${tourInlineScript}\n</body>`, "tour strip dialogs & app scripts");
     write(`${L.dir}${rest}index.html`, tourHtml);
@@ -1666,7 +1754,7 @@ function renderLang(L) {
         ${mapHtml}
         <p class="tour-lead">${rich(GC.lead)}</p>
         <div class="tour-cta guide-cta">
-          <a class="btn primary tour-cta-main guide-home-link" href="./">${esc(fill(GC.ctaHome, vars))}</a>
+          <a class="btn primary tour-cta-main guide-home-link" href="songs/">${esc(fill(GC.ctaHome, vars))}</a>
           ${tourHref ? `<a class="btn ghost tour-cta-main guide-tour-link" href="${tourHref}">${esc(GC.toTour)}</a>` : ""}
         </div>
       </section>
@@ -1724,7 +1812,6 @@ function renderLang(L) {
     guideHtml = mustReplace(guideHtml, '<body>', '<body class="on-guide">', "guide <body>");
     guideHtml = mustReplace(guideHtml, /<canvas id="fx"[\s\S]*?<div class="shell">/, '<div class="shell">', "guide strip canvases");
     guideHtml = mustReplace(guideHtml, /<main class="col" id="main">[\s\S]*?<\/main>/, () => guideMainHtml, "guide <main>");
-    guideHtml = guideHtml.replace('<a href="#songs">', '<a href="./#songs">');
     guideHtml = guideHtml.replace('<a href="guide/">', '<a href="guide/" aria-current="page">');
     guideHtml = guideHtml.replace(/<button type="button" id="(?:logBtn|feedbackBtn|pwaInstallBtn)"[^>]*>[^<]*<\/button>\s*/g, "");
     guideHtml = mustReplace(guideHtml, /<div class="toast" id="toast"[\s\S]*?<\/body>/, () => `${tourInlineScript}\n</body>`, "guide strip dialogs & app scripts");
@@ -1780,6 +1867,7 @@ function generateLlmsTxt() {
     `> English: ${SITE}en/ ・ 日本語: ${SITE}jp/`,
     ``,
     `網站首頁：${SITE}`,
+    `歌曲練習（全部歌曲清單）：${SITE}songs/`,
     `${GUIDE.copy.zh.llms}：${SITE}guide/`,
     ...(TOURS.length ? TOURS.map(t => `巡演專頁（${t.copy.zh.shortName}）：${SITE}tour/${t.id}/`) : []),
     `完整歌詞與應援全文檔：${SITE}llms-full.txt`,
@@ -1834,6 +1922,7 @@ function generateLlmsFullTxt() {
     `> 本檔案提供 AI Agents 與 LLM 爬蟲最完整、無歧義的 Ado 演唱會應援資料庫，包含 ${SONGS.length} 首歌曲的元資料、應援指南、手燈顏色與同步日中雙語歌詞。`,
     ``,
     `網站首頁：${SITE}`,
+    `歌曲練習（全部歌曲清單）：${SITE}songs/`,
     ``
   ];
 
@@ -1903,6 +1992,7 @@ if (fs.existsSync(path.join(root, "assets/favicon.ico"))) {
 // 離線用的 Service Worker：先存核心外殼與 lyrics/index.json／hashes.json（__PRECACHE__），再依每首雜湊分批存歌詞（__LYRICS_PRECACHE__）；VERSION 跟著內容走
 const corePrecache = [
   ...LANGS.map(L => L.dir || "./"),
+  ...LANGS.map(L => `${L.dir}songs/`),
   ...LANGS.map(L => `${L.dir}guide/`),
   ...TOURS.flatMap(t => LANGS.filter(L => t.copy && t.copy[L.code]).map(L => `${L.dir}tour/${t.id}/`)),
   `style.css?v=${hash(cssOut)}`,

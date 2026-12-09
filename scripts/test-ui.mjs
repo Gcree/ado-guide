@@ -85,8 +85,39 @@ const press = (page, key) => page.evaluate(k => document.body.dispatchEvent(new 
 
 console.log("=== UI smoke tests ===");
 
-await test("首頁：歌單、搜尋、篩選", async page => {
+await test("首頁（落地頁）：入口卡、新手須知重點、常見問題；沒有歌單", async page => {
   await page.goto(BASE);
+  assert.equal(await page.locator("#songList, #shelf, #songIndex, #homeGuide").count(), 0, "首頁不應再有歌單、書架、曲目一覽、練習原則");
+  const links = await page.evaluate(() => [...document.querySelectorAll("#homeLinks a.home-link")].map(a => a.getAttribute("href")));
+  assert.deepEqual(links, ["songs/", "guide/", "tour/utattemita-2027/"], "入口卡應連到歌曲練習、新手須知、巡演預習");
+  const total = await page.evaluate(() => window.ADO_SONGS.SONGS.length);
+  assert.equal(await page.textContent("#homeLinkSongsN"), `${total} 首`);
+  // 新手須知重點：現場規定（禁令排前面、紅點）＋行前注意事項，條列
+  assert.equal(await page.locator("#homeNotes .is-rules li").count(), 5);
+  assert.equal(await page.locator("#homeNotes .is-rules li.is-warn").count(), 2);
+  assert.equal(await page.locator("#homeNotes .is-prep li").count(), 8);
+  assert.equal(await page.getAttribute("#homeNotes .is-rules li:first-child a", "href"), "guide/#rule-photo");
+  assert.ok(await page.locator("#faq .faq-item").count() >= 3, "首頁應保留常見問題");
+  const navHrefs = await page.evaluate(() => [...document.querySelectorAll(".bar-nav a")].map(a => a.getAttribute("href")));
+  assert.deepEqual(navHrefs, ["./", "songs/", "guide/", "tour/utattemita-2027/"]);
+  await page.click('#homeLinks a[href="songs/"]');
+  await page.waitForURL("**/songs/");
+  assert.equal(await page.getAttribute('.bar-nav a[data-nav="songs"]', "aria-current"), "page");
+});
+
+await test("舊網址：首頁的 #songs、#list= 轉到歌曲練習頁", async page => {
+  await page.goto(BASE + "#list=usseewa,show");
+  await page.waitForFunction(() => location.pathname === "/songs/" && location.hash === "#list=usseewa,show" && !document.getElementById("setlistBar").hidden);
+  assert.equal(await page.locator("#songList li:not([hidden])").count(), 2);
+  await page.goto(BASE + "en/#songs");
+  await page.waitForFunction(() => location.pathname === "/en/songs/" && !location.hash);
+  // 首頁直接開歌（#id）照舊在首頁開
+  await page.goto(BASE + "#usseewa");
+  await page.waitForFunction(() => location.pathname === "/" && !document.getElementById("song").hidden);
+});
+
+await test("歌曲練習頁（songs/）：歌單、搜尋、篩選", async page => {
+  await page.goto(BASE + "songs/");
   assert.equal(await page.getAttribute('[data-f="original"]', "aria-pressed"), "true");
   const origCount = await page.evaluate(() => window.ADO_SONGS.SONGS.filter(s => !s.cover && !s.collab).length);
   assert.equal(await page.textContent("#songCount"), `${origCount} 首`);
@@ -174,7 +205,7 @@ await test("首頁：歌單、搜尋、篩選", async page => {
 
 await test("主視覺快速搜尋（#q）、頂欄搜尋鈕與快捷鍵 /", async page => {
   await page.goto(BASE);
-  await page.waitForFunction(() => document.querySelectorAll("#songList li").length > 0);
+  await page.waitForFunction(() => document.querySelectorAll("#glass .glass-card").length > 0);
   assert.equal(await page.isVisible("#barSearchBtn"), false, "首頁頂端有大搜尋框時不應顯示頂欄搜尋鈕");
 
   // 停在預設「原創曲」，在主視覺 #q 仍可即時搜尋全部歌曲（含翻唱曲）
@@ -192,64 +223,69 @@ await test("主視覺快速搜尋（#q）、頂欄搜尋鈕與快捷鍵 /", asyn
   await page.waitForFunction(() => !document.getElementById("song").hidden && location.hash === "#unravel");
   assert.equal(await page.isVisible("#heroSuggest"), false);
 
-  // 回首頁，重新搜尋並直接按 Enter（未選項目）→ 捲到歌單、填入 #listQ 並自動切換「全部」
+  // 回首頁，`/` 在頂端聚焦 #q；捲到常見問題 → 顯示頂欄搜尋鈕，點了回到最上面聚焦 #q
   await page.evaluate(() => { location.hash = ""; });
   await page.waitForFunction(() => !document.getElementById("home").hidden && document.getElementById("song").hidden);
-  assert.equal(await page.getAttribute('[data-f="original"]', "aria-pressed"), "true");
-  await page.fill("#q", "unravel");
-  await page.waitForFunction(() => !document.getElementById("heroSuggest").hidden);
-  await page.focus("#q");
-  await page.keyboard.press("Enter");
-  await page.waitForFunction(() =>
-    document.getElementById("heroSuggest").hidden &&
-    document.getElementById("listQ").value === "unravel" &&
-    document.querySelector('[data-f="all"]')?.getAttribute("aria-pressed") === "true"
-  );
-  assert.equal(await page.isVisible('#songList li:not([hidden]) a[data-id="unravel"]'), true);
-
-  await page.click("#qClear");
-  assert.equal(await page.inputValue("#q"), "");
-  assert.equal(await page.isVisible("#qClear"), false);
-  await page.click("#listQClear");
-
-  // `/` 快捷鍵：在頂端聚焦 #q；在歌單區聚焦 #listQ
   await page.evaluate(() => { document.activeElement?.blur(); window.scrollTo(0, 0); window.dispatchEvent(new Event("scroll")); });
   await page.waitForFunction(() => document.getElementById("barSearchBtn").hidden);
   await page.keyboard.press("/");
   assert.equal(await page.evaluate(() => document.activeElement?.id), "q");
   await page.evaluate(() => document.activeElement?.blur());
+  await page.evaluate(() => { document.getElementById("faq").scrollIntoView({ block: "start" }); });
+  await page.waitForFunction(() => !document.getElementById("barSearchBtn").hidden);
+  await page.click("#barSearchBtn");
+  assert.equal(await page.evaluate(() => document.activeElement?.id), "q");
+  // 等平滑捲回最上面再操作搜尋欄，不然捲動途中會點到頂欄或輪播
+  await page.waitForFunction(() => scrollY === 0);
 
-  await page.evaluate(() => { document.getElementById("songs").scrollIntoView({ block: "start" }); });
-  await page.waitForFunction(() => document.getElementById("heroSearch").getBoundingClientRect().bottom <= document.getElementById("bar").offsetHeight + 8);
+  // 搜尋後直接按 Enter（未選項目）→ 帶著字到歌曲練習頁，填入 #listQ 並自動切換「全部」
+  await page.fill("#q", "unravel");
+  await page.waitForFunction(() => !document.getElementById("heroSuggest").hidden);
+  assert.match(await page.textContent("#qsMoreBtn"), /到歌曲練習/);
+  await page.click("#qClear");
+  assert.equal(await page.inputValue("#q"), "");
+  assert.equal(await page.isVisible("#qClear"), false);
+  await page.fill("#q", "unravel");
+  await page.focus("#q");
+  await page.keyboard.press("Enter");
+  await page.waitForURL("**/songs/");
+  await page.waitForFunction(() =>
+    document.getElementById("listQ").value === "unravel" &&
+    document.querySelector('[data-f="all"]')?.getAttribute("aria-pressed") === "true"
+  );
+  assert.equal(await page.isVisible('#songList li:not([hidden]) a[data-id="unravel"]'), true);
+  assert.equal(await page.evaluate(() => location.search), "", "網址應拿掉 ?q");
+  await page.click("#listQClear");
+
+  // 歌曲練習頁：`/` 聚焦 #listQ；捲到下面 → 頂欄搜尋鈕帶回歌單搜尋
+  await page.evaluate(() => { document.activeElement?.blur(); window.scrollTo(0, 0); });
   await page.keyboard.press("/");
   assert.equal(await page.evaluate(() => document.activeElement?.id), "listQ");
   await page.evaluate(() => document.activeElement?.blur());
-
-  // 滑到下方 #faq（兩個搜尋框都離開視野）→ 顯示 #barSearchBtn，點擊回到歌單並聚焦 #listQ
-  await page.evaluate(() => { document.getElementById("faq").scrollIntoView({ block: "start" }); });
+  await page.evaluate(() => { document.getElementById("songIndexSec").scrollIntoView({ block: "start" }); });
   await page.waitForFunction(() => !document.getElementById("barSearchBtn").hidden);
   await page.click("#barSearchBtn");
   assert.equal(await page.evaluate(() => document.activeElement?.id), "listQ");
 });
 
-await test("點歌進歌曲頁，返回首頁", async page => {
-  await page.goto(BASE);
+await test("歌曲練習頁點歌進歌曲頁，返回歌單", async page => {
+  await page.goto(BASE + "songs/");
   // 首頁預設「原創曲＋推出順序」：點第一首うっせぇわ，下一首應為第二首原創曲（レディメイド），不應跳到翻唱曲
   const [firstOrig, secondOrig] = await page.evaluate(() => [...document.querySelectorAll("#songList a[data-id]")].slice(0, 2).map(a => a.dataset.id));
   await page.click(`#songList a[data-id="${firstOrig}"]`);
   await page.waitForFunction(id => location.hash === "#" + id && !document.getElementById("song").hidden, firstOrig);
   assert.match(await page.textContent("#sTitle"), /うっせぇわ/);
   await page.waitForFunction(() => document.querySelectorAll("#lines .ln").length > 10);
-  assert.equal(await page.getAttribute("#nextSong", "href"), `#${secondOrig}`, "下一首應照目前清單排序接第二首");
+  assert.equal(await page.getAttribute("#nextSong", "href"), `/songs/#${secondOrig}`, "下一首應照目前清單排序接第二首（留在 songs/）");
   await page.click(".songbar a.ib");
-  await page.waitForFunction(() => !document.getElementById("home").hidden);
+  await page.waitForFunction(() => !document.getElementById("home").hidden && location.pathname === "/songs/");
 
   // 切換成「動作多的在前」＋「常唱精選」，下一首必須照當前篩選與排序走
   await page.click('[data-f="frequent"]');
   const [freq1, freq2] = await page.evaluate(() => [...document.querySelectorAll("#songList a[data-id]")].slice(0, 2).map(a => a.dataset.id));
   await page.click(`#songList a[data-id="${freq1}"]`);
   await page.waitForFunction(id => location.hash === "#" + id && !document.getElementById("song").hidden, freq1);
-  assert.equal(await page.getAttribute("#nextSong", "href"), `#${freq2}`, "常唱精選下一首應照精選順序走");
+  assert.equal(await page.getAttribute("#nextSong", "href"), `/songs/#${freq2}`, "常唱精選下一首應照精選順序走");
   await page.click(".songbar a.ib");
   await page.waitForFunction(() => !document.getElementById("home").hidden);
 
@@ -258,7 +294,7 @@ await test("點歌進歌曲頁，返回首頁", async page => {
   const [cov1, cov2] = await page.evaluate(() => [...document.querySelectorAll("#songList a[data-id]")].slice(0, 2).map(a => a.dataset.id));
   await page.click(`#songList a[data-id="${cov1}"]`);
   await page.waitForFunction(id => location.hash === "#" + id && !document.getElementById("song").hidden, cov1);
-  assert.equal(await page.getAttribute("#nextSong", "href"), `#${cov2}`, "翻唱＋動作多的在前排序，下一首應接清單第二首");
+  assert.equal(await page.getAttribute("#nextSong", "href"), `/songs/#${cov2}`, "翻唱＋動作多的在前排序，下一首應接清單第二首");
 });
 
 await test("歌曲獨立頁：語言連結指向同一首", async page => {
@@ -429,7 +465,7 @@ await test("英文版：介面翻譯", async page => {
 });
 
 await test("手機版面：首頁和歌曲頁沒有橫向捲動", async page => {
-  for (const url of ["", "#usseewa", "jp/#show"]) {
+  for (const url of ["", "songs/", "#usseewa", "jp/#show"]) {
     await page.goto(BASE + url);
     await page.waitForTimeout(300);
     const [sw, cw] = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]);
@@ -461,8 +497,8 @@ await test("離線：沒打開過的歌曲頁、新手須知（guide/）與 2027
   assert.match(await page.textContent("#tourH"), /歌ってみた/);
 }, { serviceWorkers: "allow" });
 
-await test("SPA 換歌：首頁 → #usseewa → #show 更新 #songGuideInline", async page => {
-  await page.goto(BASE);
+await test("SPA 換歌：歌曲練習頁 → #usseewa → #show 更新 #songGuideInline", async page => {
+  await page.goto(BASE + "songs/");
   await page.fill("#listQ", "usseewa");
   await page.click('#songList a[data-id="usseewa"]');
   await page.waitForFunction(() => location.hash === "#usseewa" && document.getElementById("songGuideInline")?.dataset.song === "usseewa");
@@ -504,7 +540,7 @@ await test("工作表關閉按鈕：#moreDlg 裡的 .sheet-close 可關閉 #more
 });
 
 await test("膠捲跑馬燈 stepReel 在切到歌曲頁後停止更新", async page => {
-  await page.goto(BASE);
+  await page.goto(BASE + "songs/");
   await page.locator("#songIndex .reel-track").first().waitFor({ state: "attached" });
   await page.locator("#songIndex").scrollIntoViewIfNeeded();
   await page.waitForTimeout(120);
@@ -653,7 +689,7 @@ await test("Live 合輯片段（LIVE_VIDEOS start/end）：tsumitobatsu 預設 L
 });
 
 await test("自訂待練清單：書籤按鈕、篩選、#list= 分享", async page => {
-  await page.goto(BASE);
+  await page.goto(BASE + "songs/");
   await page.fill("#listQ", "usseewa");
 
   await page.click('.setlist-btn[data-setlist-id="usseewa"]');
@@ -761,6 +797,13 @@ checkSync("建置產物檢查：多語 manifest、字型剝離、karaoke JSON、
   assert.equal(showSongHtml.includes('<meta name="robots" content="index, follow'), true, "已確認歌曲頁應為 index, follow");
   assert.equal(showSongHtml.includes('"@type":"FAQPage"'), false, "歌曲頁不應輸出畫面上不可見的 FAQPage JSON-LD");
   assert.equal(showSongHtml.includes('id="homeGuide"'), false, "歌曲頁不應夾帶隱藏的首頁練習原則區塊");
+  for (const id of ["homeLinks", "homeNotes", "songsHead"]) assert.equal(showSongHtml.includes(`id="${id}"`), false, `歌曲頁不應夾帶 #${id}`);
+  assert.equal(sitemap.includes("<loc>https://ado.kuti.cc/songs/</loc>"), true, "sitemap 應包含歌曲練習頁");
+  const songsZhHtml = fs.readFileSync(path.join(dir, "songs/index.html"), "utf8");
+  assert.equal(songsZhHtml.includes('"@type":"ItemList"'), true, "歌曲練習頁應輸出歌曲 ItemList");
+  assert.equal(songsZhHtml.includes('<link rel="canonical" href="https://ado.kuti.cc/songs/">'), true);
+  for (const id of ["glassStage", "homeLinks", "homeNotes", "faq"]) assert.equal(songsZhHtml.includes(`id="${id}"`), false, `歌曲練習頁不應有 #${id}`);
+  assert.equal((songsZhHtml.match(/<h1[ >]/g) || []).length, 1, "歌曲練習頁只有一個 h1");
   assert.equal(showSongHtml.includes('id="faq"'), false, "歌曲頁不應夾帶隱藏的首頁 FAQ 區塊");
   assert.equal(showSongHtml.includes('property="og:image" content="https://i.ytimg.com/vi/pgXpM4l_MwI/hqdefault.jpg"'), true, "有 MV 的歌曲頁應使用該曲縮圖作為 og:image");
 
@@ -899,7 +942,7 @@ checkSync("攻略＆手燈小抄（guide/）：三語輸出、sitemap、hreflang
     // 主標：目錄在 h1 下面、說明之後是兩顆按鈕（去首頁挑歌是主要按鈕、巡演預習是淺底按鈕）；頁尾不再重複放
     const hero = h.match(/<section class="tour-hero guide-hero"[\s\S]*?<\/section>/)[0];
     assert.ok(hero.indexOf('class="guide-map"') < hero.indexOf('class="tour-lead"') && hero.indexOf('class="tour-lead"') < hero.indexOf('class="tour-cta guide-cta"'), `${p.rel} 主標順序應為 h1 → 目錄 → 說明 → 按鈕`);
-    assert.match(hero, new RegExp(`<a class="btn primary tour-cta-main guide-home-link" href="\\./">[^<]*${songCount}`), `${p.rel} 主標應有「到首頁挑歌（${songCount} 首）」按鈕`);
+    assert.match(hero, new RegExp(`<a class="btn primary tour-cta-main guide-home-link" href="songs/">[^<]*${songCount}`), `${p.rel} 主標應有「到歌曲練習挑歌（${songCount} 首）」按鈕`);
     assert.match(hero, /<a class="btn ghost tour-cta-main guide-tour-link" href="tour\/utattemita-2027\/">/, `${p.rel} 主標應有巡演預習按鈕`);
     assert.equal(/guide-foot-cta|tour-foot-cta/.test(h), false, `${p.rel} 頁尾不應再重複放導流連結`);
   }
@@ -907,8 +950,8 @@ checkSync("攻略＆手燈小抄（guide/）：三語輸出、sitemap、hreflang
   const llms = fs.readFileSync(path.join(dir, "llms.txt"), "utf8");
   assert.equal(llms.includes("演唱會新手須知與全曲手燈顏色：https://ado.kuti.cc/guide/"), true, "llms.txt 應列出攻略頁");
   const homeHtml = fs.readFileSync(path.join(dir, "index.html"), "utf8");
-  assert.match(homeHtml, /<nav class="bar-nav"[\s\S]*?data-nav="home" aria-current="page"[\s\S]*?href="guide\/"[\s\S]*?href="tour\/utattemita-2027\/"/, "頂欄導覽應含首頁、新手須知與 2027 巡迴連結");
-  assert.match(homeHtml, /<section class="home-guide" id="homeGuide"[\s\S]*?href="guide\/"[\s\S]*?<\/section>/, "首頁練習原則區塊應有攻略頁入口");
+  assert.match(homeHtml, /<nav class="bar-nav"[\s\S]*?data-nav="home" aria-current="page"[\s\S]*?href="songs\/"[\s\S]*?href="guide\/"[\s\S]*?href="tour\/utattemita-2027\/"/, "頂欄導覽應含首頁、歌曲練習、新手須知與 2027 巡迴連結");
+  assert.match(fs.readFileSync(path.join(dir, "songs/index.html"), "utf8"), /<section class="home-guide" id="homeGuide"[\s\S]*?href="guide\/"[\s\S]*?<\/section>/, "歌曲練習頁的練習原則區塊應有攻略頁入口");
   assert.equal(fs.readFileSync(path.join(dir, "tour/utattemita-2027/index.html"), "utf8").includes('class="tint-link guide-entry-link" href="guide/"'), true, "巡演頁現場小提醒應連到攻略頁");
   assert.equal(fs.readFileSync(path.join(dir, "song/show/index.html"), "utf8").includes('<a href="guide/">'), true, "歌曲頁頁尾應連到攻略頁");
 
@@ -1025,13 +1068,13 @@ await test("巡演專頁（tour/utattemita-2027/）：首頁橫幅導流、外�
   await page.click(".songbar a.ib");
   await page.waitForFunction(() => location.pathname.endsWith("/tour/utattemita-2027/"));
 
-  // 外部直接開歌曲頁（無站內 referrer）→ 按上一步應導回首頁
+  // 外部直接開歌曲頁（無站內 referrer）→ 按上一步應導到歌曲練習頁
   const extPage = await page.context().newPage();
   await extPage.goto(BASE + "song/hibana/");
   await extPage.waitForFunction(() => document.querySelectorAll("#lines .ln").length > 0);
-  assert.equal(await extPage.getAttribute(".songbar a.ib", "href"), "./");
+  assert.equal(await extPage.getAttribute(".songbar a.ib", "href"), "songs/");
   await extPage.click(".songbar a.ib");
-  await extPage.waitForFunction(() => location.pathname === "/" && !document.getElementById("home").hidden);
+  await extPage.waitForFunction(() => location.pathname === "/songs/" && !document.getElementById("home").hidden);
   await extPage.close();
 });
 
@@ -1053,7 +1096,7 @@ await test("巡演專頁（手機版面）：無橫向捲動、浮動導覽按�
 
 await test("攻略＆手燈小抄（guide/）：首頁導流、規則在色票表前、禁令收成一塊、色列可直接連結、無重複歌單工具、色票膠囊進歌曲頁再返回、主標目錄導流、外觀與語言", async page => {
   await page.goto(BASE);
-  await page.click('#homeGuide a[href="guide/"]');
+  await page.click('#homeNotes a.tint-link[href="guide/"]');
   await page.waitForURL("**/guide/");
   assert.match(await page.textContent("#guideH"), /新手須知/);
 
@@ -1103,7 +1146,7 @@ await test("攻略＆手燈小抄（guide/）：首頁導流、規則在色票�
   await page.waitForFunction(() => location.hash === "#rules");
   assert.equal(await page.getAttribute(".guide-cta .guide-tour-link", "href"), "tour/utattemita-2027/");
   await page.click(".guide-home-link");
-  await page.waitForFunction(() => location.pathname.replace(/index\.html$/, "").endsWith("/") && !location.pathname.includes("/guide/"));
+  await page.waitForFunction(() => location.pathname === "/songs/");
   const all = await page.evaluate(() => window.ADO_SONGS.SONGS.length);
   await page.goBack();
   await page.waitForFunction(() => location.pathname.endsWith("/guide/"));
@@ -1232,8 +1275,11 @@ await test("無障礙（A11y）稽核：圖片 alt、按鈕名稱、表單標籤
     }
   };
 
-  await page.goto(BASE);
+  await page.goto(BASE + "songs/");
   await page.waitForFunction(() => document.querySelectorAll("#songList li").length > 0);
+  await auditPage("歌曲練習頁");
+  await page.goto(BASE);
+  await page.waitForFunction(() => document.querySelectorAll("#glass .glass-card").length > 0);
   await auditPage("首頁");
 
   await page.fill("#q", "a");
@@ -1324,7 +1370,7 @@ await test("Mobile-First SEO：手機直拿歌曲頁顯示速覽、時間軸與�
 
   // 3. Homepage FAQ & Footer have no content-visibility: auto skipping layout
   await page.goto(BASE);
-  await page.waitForFunction(() => document.querySelectorAll("#songList li").length > 0);
+  await page.waitForFunction(() => document.querySelectorAll("#glass .glass-card").length > 0);
   const homeCheck = await page.evaluate(() => {
     const faq = document.getElementById("faq");
     const foot = document.querySelector("footer");

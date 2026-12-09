@@ -8,6 +8,14 @@
   // ROOT：英文、日文版在 /en/、/jp/ 底下，歌詞檔、更新日誌這些共用檔案要往上一層找
   const LANG = document.documentElement.dataset.lang || "zh";
   const ROOT = document.documentElement.dataset.root || "";
+  // 這是哪一種頁：home＝首頁（落地頁，沒有歌單）、songs＝歌曲練習頁（songs/，沒有主視覺）；歌曲頁是空的，兩種區塊都有
+  // 歌單從首頁搬到 songs/ 以後，舊的 #songs、#list=…、#…?f=… 連結轉過去，# 後面原封不動帶著
+  const PAGE_KIND = document.documentElement.dataset.page || "";
+  const songsPageHash = h => PAGE_KIND === "home" && (/^#(songs$|list=)/.test(h) || /^#[^?]*\?(.*&)?f=/.test(h));
+  const toSongsPage = h => location.replace("songs/" + (h === "#songs" ? "" : h));
+  // 只換 # 的網址：songs/ 和歌曲頁有 <base href="../">，直接寫 "#x" 會被解析成首頁的網址，要接在這一頁的路徑後面
+  const hereHash = h => location.pathname + location.search + h;
+  if (songsPageHash(location.hash)) { toSongsPage(location.hash); return; }
   const DICT = (window.ADO_I18N || {})[LANG] || {};
   const T = (src, ...args) => (DICT[src] ?? src).replace(/\{(\d+)\}/g, (_, i) => args[i]);
   // 英文版歌詞下面那行放羅馬拼音，日文版不放，中文版放中譯
@@ -358,14 +366,14 @@
     saveSetlist(store, mySetlist);
     syncSetlistUi();
     const label = T(res.added ? "移出待練清單" : "加入待練清單");
-    list.querySelectorAll(`.setlist-btn[data-setlist-id="${id}"]`).forEach(btn => {
+    list?.querySelectorAll(`.setlist-btn[data-setlist-id="${id}"]`).forEach(btn => {
       btn.setAttribute("aria-pressed", String(res.added));
       btn.setAttribute("aria-label", label);
       btn.title = label;
     });
     if (filter === "setlist" && !sharedList) renderList();
     // 歌單上的書籤：圖示彈一下；「更多」選單裡的那顆：原地變成「✓ 已加入」，不另外跳通知
-    list.querySelectorAll(`.setlist-btn[data-setlist-id="${id}"] svg`).forEach(svg => microPop(svg, 1.35));
+    list?.querySelectorAll(`.setlist-btn[data-setlist-id="${id}"] svg`).forEach(svg => microPop(svg, 1.35));
     if (fromBtn && MICRO) MICRO.done(fromBtn, T(res.added ? "已加入待練清單" : "已移出待練清單"));
     else toast(T(res.added ? "已加入待練清單" : "已移出待練清單"));
   }
@@ -457,6 +465,7 @@
     if (refocus && listQ) listQ.focus({ preventScroll: true });
   }
   function syncListPaging() {
+    if (!list) return;
     const items = list.children, total = items.length;
     for (let i = 0; i < total; i++) items[i].hidden = i >= shown;
     const plain = !(listQ ? listQ.value : "").trim() && (filter === "original" || filter === "all");
@@ -485,6 +494,7 @@
     return rows;
   }
   function renderList() {
+    if (!list) return;
     clearTimeout(searchTimer);
     searchTimer = 0;
     const rawTerm = (listQ ? listQ.value : "").trim();
@@ -571,7 +581,7 @@
     setlistShareBtn.addEventListener("click", async () => {
       const ids = activeSetlistIds();
       if (!ids.length) return;
-      const base = LYV ? new URL("./", document.baseURI).href : `${location.origin}${location.pathname}`;
+      const base = LYV ? new URL("songs/", document.baseURI).href : `${location.origin}${location.pathname}`;
       const url = base + formatListHash(ids);
       try { await navigator.clipboard.writeText(url); MICRO ? MICRO.done(setlistShareBtn, T("已複製")) : toast(T("已複製待練清單分享連結")); }
       catch (e) { prompt(T("複製這個連結："), url); }
@@ -615,7 +625,7 @@
       saveSetlist(store, mySetlist);
       sharedList = null;
       filter = "setlist";
-      if (parseListHash(location.hash, VALID_SONG_IDS) !== null) history.replaceState(null, "", "#songs");
+      if (parseListHash(location.hash, VALID_SONG_IDS) !== null) history.replaceState(null, "", hereHash(PAGE_KIND === "songs" ? "" : "#songs"));
       syncFilterChips();
       syncSetlistUi();
       renderList();
@@ -626,7 +636,7 @@
     setlistExitBtn.addEventListener("click", () => {
       sharedList = null;
       if (!mySetlist.length) filter = "original";
-      if (parseListHash(location.hash, VALID_SONG_IDS) !== null) history.replaceState(null, "", "#songs");
+      if (parseListHash(location.hash, VALID_SONG_IDS) !== null) history.replaceState(null, "", hereHash(PAGE_KIND === "songs" ? "" : "#songs"));
       syncFilterChips();
       syncSubFilters();
       syncSetlistUi();
@@ -635,7 +645,7 @@
   }
   // ── 職責分離搜尋：主視覺即時快搜全站（#q）＋歌單區就近篩選（#listQ） ──
   const songsSec = document.getElementById("songs");
-  songsSec.addEventListener("click", ev => {
+  songsSec?.addEventListener("click", ev => {
     if (ev.target.closest("[data-switch-all]")) switchToAllFilter(ev.detail === 0);
   });
 
@@ -730,7 +740,7 @@
       }).join("");
       heroSuggestList.hidden = false;
       heroSuggestFoot.hidden = false;
-      heroSuggestFoot.innerHTML = `<button type="button" class="qs-more" id="qsMoreBtn">${esc(T("在下方清單查看全部 {0} 首結果 ↓", matched.length))}</button>`;
+      heroSuggestFoot.innerHTML = `<button type="button" class="qs-more" id="qsMoreBtn">${esc((listQ ? T("在下方清單查看全部 {0} 首結果 ↓", matched.length) : T("到歌曲練習查看全部 {0} 首結果 →", matched.length)))}</button>`;
     } else {
       heroSuggestList.innerHTML = "";
       heroSuggestList.hidden = true;
@@ -741,8 +751,9 @@
     q.setAttribute("aria-expanded", "true");
     q.removeAttribute("aria-activedescendant");
   }
+  // 首頁沒有歌單：帶著搜尋字到歌曲練習頁（songs/?q=…），那邊載入後再篩
   function jumpToListSearch(rawTerm) {
-    if (!listQ) return;
+    if (!listQ) { location.href = "songs/?q=" + encodeURIComponent(rawTerm); return; }
     listQ.value = rawTerm;
     syncFieldClear(listQ, listQClear);
     closeHeroSuggest();
@@ -762,6 +773,7 @@
     songsSec.scrollIntoView({ block: "start", behavior: reduce ? "auto" : "smooth" });
     listQ.focus({ preventScroll: true });
   }
+  if (q) {
   syncFieldClear(q, qClear);
   q.addEventListener("input", () => {
     syncFieldClear(q, qClear);
@@ -807,6 +819,7 @@
       }
     }
   });
+  }
   if (heroSuggestList) {
     heroSuggestList.addEventListener("mousemove", ev => {
       const pos = `${ev.clientX},${ev.clientY}`;
@@ -916,14 +929,15 @@
   });
   const SORT_NAME = { date: T("推出順序"), cheer: T("動作多的在前") };
   function syncSort() {
+    if (!sortBtn) return;
     sortLabel.textContent = SORT_NAME[sort];
     sortBtn.setAttribute("aria-label", T("排序：{0}（點一下切換）", SORT_NAME[sort]));
   }
-  sortBtn.addEventListener("click", () => {
+  sortBtn?.addEventListener("click", () => {
     sort = sort === "cheer" ? "date" : "cheer"; store.set("list-sort", sort === "cheer" ? "cheer" : null);
     syncSort(); renderList(); replay(list, "swap");
   });
-  moreBtn.addEventListener("click", e => {
+  moreBtn?.addEventListener("click", e => {
     const before = shown, total = list.children.length;
     if (before >= total) {
       shown = LIMIT; syncListPaging();
@@ -951,8 +965,8 @@
     setupShelf(LATEST, "latestShelf");
     if (MICRO) {
       document.querySelectorAll(".chips, .sub-chips").forEach(box => MICRO.seg(box, { item: ".chip, .sub-chip", target: el => el.firstElementChild || el, mode: "ring" }));
-      // 書架卡片、常見問題捲進畫面時依序浮現（長歌單不做，找歌不用等）
-      MICRO.reveal(document.querySelectorAll("#shelf > li, #latestShelf > li, #faq .faq-item, .home-guide > *"));
+      // 書架卡片、首頁入口卡與新手須知、常見問題捲進畫面時依序浮現（長歌單不做，找歌不用等）
+      MICRO.reveal(document.querySelectorAll("#shelf > li, #latestShelf > li, #faq .faq-item, .home-guide > *, .home-links-grid > li, .home-notes-col"));
     }
     const idxNav = document.getElementById("songIndex");
     const reelNowEl = document.getElementById("reelNow");
@@ -1220,7 +1234,8 @@
 
   // 圖示說明：只列清單裡用得到的動作
   const usedActs = new Set(SONGS.flatMap(s => s.acts.filter(a => a !== "listen")));
-  document.getElementById("homeLegend").innerHTML = Object.keys(ACT).filter(a => usedActs.has(a))
+  const homeLegendEl = document.getElementById("homeLegend");
+  if (homeLegendEl) homeLegendEl.innerHTML = Object.keys(ACT).filter(a => usedActs.has(a))
     .map(a => `<span class="a-${a}">${icon(a)}${ACT[a].name}</span>`).join("");
 
   // ── 頂欄：一往下捲就變半透明；主視覺與歌單搜尋框都離開視野後才顯示頂欄搜尋鈕 ──
@@ -1241,6 +1256,8 @@
   addEventListener("resize", onBarScrollOrResize, { passive: true });
   if (barSearchBtn) {
     barSearchBtn.addEventListener("click", () => {
+      // 首頁沒有歌單：回到最上面用主視覺的搜尋欄
+      if (!songsSec) { scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" }); if (q) q.focus({ preventScroll: true }); return; }
       songsSec.scrollIntoView({ block: "start", behavior: reduce ? "auto" : "smooth" });
       if (listQ) listQ.focus({ preventScroll: true });
     });
@@ -1557,13 +1574,15 @@
       backBtn.href = entryReturnUrl;
       backBtn.setAttribute("aria-label", T("返回上一頁"));
     } else {
-      backBtn.href = "./";
-      backBtn.setAttribute("aria-label", T("回首頁歌曲清單"));
+      // 從首頁主視覺開的歌回首頁；歌曲練習頁、歌曲頁回歌單（songs/）
+      backBtn.href = PAGE_KIND === "home" ? "./" : "songs/";
+      backBtn.setAttribute("aria-label", T(PAGE_KIND === "home" ? "回首頁" : "回歌曲清單"));
     }
   }
   syncBackBtn();
   const pathSong = () => { const m = location.pathname.match(/\/song\/([^/]+)\/?$/); return m && BY[m[1]] ? m[1] : ""; };
-  const songHref = id => (PAGE_SONG ? `song/${id}/` : "#" + id);
+  // 首頁、歌曲練習頁在同一頁換 #；songs/ 有 <base href="../">，要寫成完整路徑才不會連到首頁
+  const songHref = id => (PAGE_SONG ? `song/${id}/` : PAGE_KIND === "songs" ? hereHash("#" + id) : "#" + id);
   let lastPath = location.pathname;
   function goSong(id) {
     if (!PAGE_SONG) { location.hash = id; return; }
@@ -4626,6 +4645,9 @@
       } else if (listQ) {
         if (!isElInView(listSearch)) songsSec.scrollIntoView({ block: "start", behavior: reduce ? "auto" : "smooth" });
         listQ.focus({ preventScroll: !isElInView(listSearch) });
+      } else if (q) {
+        scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" });
+        q.focus({ preventScroll: true });
       }
       return;
     }
@@ -4689,6 +4711,7 @@
     });
   }
   function route() {
+    if (songsPageHash(location.hash)) { toSongsPage(location.hash); return; }
     // 每首歌的獨立頁（song/<id>/）沒有 # 時直接開那首
     const rawH = location.hash.slice(1) || pathSong();
     let h = rawH;
@@ -4714,7 +4737,7 @@
       activePlayList = [...parsedList];
       saveNavQueue(null);
       h = parsedList[0];
-      if (!PAGE_SONG) history.replaceState(null, "", `#${h}`);
+      if (!PAGE_SONG) history.replaceState(null, "", hereHash(`#${h}`));
       else if (h !== PAGE_SONG) history.replaceState(null, "", new URL(`song/${h}/`, document.baseURI));
       else history.replaceState(null, "", location.pathname);
     }
@@ -4725,7 +4748,7 @@
       if (pick) {
         s = pick;
         id = pick.id;
-        if (!PAGE_SONG) history.replaceState(null, "", `#${pick.id}`);
+        if (!PAGE_SONG) history.replaceState(null, "", hereHash(`#${pick.id}`));
         else if (pick.id !== PAGE_SONG) history.replaceState(null, "", new URL(`song/${pick.id}/`, document.baseURI));
       }
     }
@@ -4823,6 +4846,8 @@
         + `<path id="${id}" d="M50 50m-10.6 0a10.6 10.6 0 1 1 21.2 0a10.6 10.6 0 1 1 -21.2 0" fill="none"/><text><textPath href="#${id}">ADO · ${esc(s.ja)} · 応援 ·</textPath></text></svg></span></span>`;
     };
 
+    // 歌曲練習頁（songs/）沒有主視覺：CD 照樣給書架用，輪播整段不跑
+    if (document.getElementById("glassStage")) {
     const N = 10, POOL = SONGS.filter(s => s.yt && !s.hold && !s.cover && !s.collab && !s.upcoming);
     const hero = document.querySelector(".hero"), stage = document.getElementById("glassStage"), list = document.getElementById("glass"), goBtn = document.getElementById("glassGo"), goT = document.getElementById("glassGoT"), heroField = document.getElementById("heroSearch"), qIn = document.getElementById("q");
     // 斜線方向（往右下）；尺寸都以正中間那張的邊長 card 為單位：旁邊那張的距離、堆疊間距、往鏡頭靠近多少
@@ -5076,6 +5101,7 @@
       rw = innerWidth; rh = innerHeight;
       if (!homeV.hidden) { measure(); paint(); }
     });
+    }
   }
   // ── 首頁巡演倒數（天、時、分）：挑最近、還沒結束的那場（開演後 4 小時內算正在開演）倒數到開演；全部演完就收起來。
   // 首頁看不到、分頁在背景時不跑；數字換了才寫，換的那一下從上面滑進來（減少動態效果時不動）
@@ -5118,6 +5144,14 @@
   }
 
   route();
+  // 從首頁搜尋帶過來的字（songs/?q=…）：填進歌單篩選，網址拿掉 ?q
+  if (PAGE_KIND === "songs" && !location.hash) {
+    const pq = new URLSearchParams(location.search).get("q");
+    if (pq && pq.trim()) {
+      history.replaceState(null, "", location.pathname);
+      jumpToListSearch(pq.trim().slice(0, 60));
+    }
+  }
 
   // 返回按鈕：從站內其他頁（如巡演專頁）進來就準確回上一頁；從本頁首頁點進來就平滑清 hash；外部點進來則導回首頁
   if (backBtn) {
@@ -5148,7 +5182,7 @@
   const markBtn = document.querySelector("header.bar a.mark");
   if (markBtn) {
     markBtn.addEventListener("click", ev => {
-      if (!PAGE_SONG && location.hash) {
+      if (PAGE_KIND === "home" && location.hash) {
         ev.preventDefault();
         location.hash = "";
       }

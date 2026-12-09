@@ -3613,6 +3613,277 @@ body.immersive-mode.has-venue .cue {
   padding: 4px 0;
 }
 
+/* ── 首頁（落地頁）：入口卡、新手須知重點；歌曲練習頁（songs/）的標題 ── */
+.home-links-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.home-links-grid>li {
+  display: flex;
+  min-width: 0;
+}
+
+.home-link {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 20px;
+  border-radius: 18px;
+  background: var(--card);
+  color: var(--text);
+  text-decoration: none;
+  transition: background-color var(--dur-hover) var(--ease), transform var(--dur-base) var(--ease);
+}
+
+@media (hover: hover) {
+  a.home-link:hover {
+    background: color-mix(in srgb, var(--card), var(--text) 5%);
+  }
+}
+
+a.home-link:active {
+  transform: scale(.98);
+}
+
+a.home-link:focus-visible {
+  outline: 2px solid var(--tint);
+  outline-offset: 2px;
+}
+
+.home-link-ico {
+  width: 44px;
+  height: 44px;
+  margin-bottom: 10px;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--tint) 16%, transparent);
+  color: var(--tint);
+}
+
+.home-link-ico svg {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.home-link-t {
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.home-link-d {
+  color: var(--faint);
+  font-size: 14px;
+  line-height: 1.6;
+  text-wrap: pretty;
+}
+
+.home-link-m {
+  margin-top: auto;
+  padding-top: 10px;
+  color: var(--tint);
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.home-link-dl {
+  margin-top: auto;
+  padding-top: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.home-link-dl .pill-btn {
+  min-height: 36px;
+  padding: 0 16px;
+  display: inline-flex;
+  align-items: center;
+  font-size: 14px;
+  text-decoration: none;
+}
+
+.home-link-dl .pill-btn[hidden],
+.home-link-d[hidden] {
+  display: none;
+}
+
+.home-notes {
+  --warn-ink: #ff8a5c;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+:root[data-theme="light"] .home-notes {
+  --warn-ink: #b42318;
+}
+
+.home-notes-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.home-notes-col {
+  min-width: 0;
+  padding: 20px 22px 22px;
+  border-radius: 18px;
+  background: var(--card);
+}
+
+.home-notes-col h3 {
+  margin: 0 0 14px;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.home-notes-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.home-notes-list li {
+  position: relative;
+  padding-left: 18px;
+  font-size: 15px;
+  line-height: 1.6;
+  text-wrap: pretty;
+}
+
+.home-notes-list li::before {
+  content: "";
+  position: absolute;
+  left: 2px;
+  top: .65em;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--faint);
+}
+
+.home-notes-list li.is-warn::before {
+  background: var(--warn-ink);
+}
+
+.home-notes-list a {
+  color: inherit;
+  text-decoration: none;
+  border-radius: 4px;
+}
+
+@media (hover: hover) {
+  .home-notes-list a:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+
+.home-notes-list a:focus-visible {
+  outline: 2px solid var(--tint);
+  outline-offset: 2px;
+}
+
+.home-notes-list.is-rules span {
+  display: block;
+  margin-top: 2px;
+  color: var(--faint);
+  font-size: 14px;
+}
+
+.home-notes .guide-hot {
+  color: var(--warn-ink);
+  font-weight: 800;
+}
+
+.home-notes-more {
+  margin: 2px 0 0;
+}
+
+.songs-head {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: clamp(12px, 4vw, 40px);
+  min-width: 0;
+}
+
+.songs-head h1 {
+  margin: 0;
+  font-family: var(--font-ja);
+  font-size: clamp(34px, 5vw, 52px);
+  font-weight: 800;
+  line-height: 1.08;
+  letter-spacing: -.03em;
+}
+
+@media (max-width: 960px) {
+  .home-links-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* 手機：入口卡一張一列，圖示放左邊 */
+@media (max-width: 600px) {
+  .home-links-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .home-link {
+    display: grid;
+    grid-template-columns: 40px minmax(0, 1fr);
+    align-content: start;
+    column-gap: 14px;
+    row-gap: 2px;
+    padding: 16px;
+  }
+
+  .home-link>* {
+    grid-column: 2;
+  }
+
+  .home-link-ico {
+    grid-column: 1;
+    grid-row: 1 / span 4;
+    width: 40px;
+    height: 40px;
+    margin: 0;
+  }
+
+  .home-link-m,
+  .home-link-dl {
+    padding-top: 6px;
+  }
+
+  .home-notes-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .home-notes-col {
+    padding: 18px;
+  }
+}
+
 /* 年份選單：沿用頂欄的 .menu／.pop 下拉選單，按鈕用 .pill-btn；固定靠右，選單往左下展開 */
 .reel-year-menu {
   margin-left: auto;

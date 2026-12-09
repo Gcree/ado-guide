@@ -1,6 +1,6 @@
 // 演唱會新手須知＆全曲手燈顏色（guide/）的三語文案
 // 只放這一頁的文字；手燈顏色表的歌、顏色、曲數一律由 scripts/build.mjs 從 songs.js 算，不要在這裡寫死歌名或數字
-// 找歌、篩選交給首頁；這一頁只做「現場規定＋出發檢查清單＋動作試看＋全曲手燈顏色＋常見問題」，版面原則見 scripts/build.mjs 的 guide/ 段落
+// 找歌、篩選交給歌曲練習頁（songs/）；首頁的「新手須知」重點也讀這裡的 rules、checks（home* 那幾條是首頁那塊的標題）；這一頁只做「現場規定＋出發檢查清單＋動作試看＋全曲手燈顏色＋常見問題」，版面原則見 scripts/build.mjs 的 guide/ 段落
 // 規則照 rules 陣列的順序顯示；warn: true 是一定要遵守的禁止事項，排最前面、加紅色標記
 // 用 **字** 包起來的是嚴重的禁止字眼（禁止、不能、不行），畫面上顯示成紅字；<title>、description、結構化資料、本頁導覽會拿掉 **
 // 文字裡的 {must}（必練曲名單）、{mustN}、{covers}、{songs}、{all}（首頁全部曲數）、{n}（色數）由建置時代入
@@ -109,7 +109,7 @@
         noneName: "未指定",
         noneHint: "跟著中控或舞台燈光",
         colorsNote: "用到多種顏色的歌會放在第一個主色那一列。顏色為粉絲整理的現場推薦，並非官方指定；有開中控時一切以中控為準，尚無現場資料的歌不會列入。",
-        ctaHome: "到首頁挑歌練（{all} 首）",
+        ctaHome: "到歌曲練習挑歌練（{all} 首）",
         faqTitle: "常見問題",
         faqCount: "{0} 題",
         faqs: [
@@ -124,6 +124,11 @@
         // 其他頁面導過來的連結文字
         linkFoot: "新手須知＆手燈顏色",
         linkHome: "第一次去演唱會？先看新手須知和手燈顏色",
+        // 首頁「新手須知」重點：現場規定（rules 的標題＋說明）和行前注意事項（checks），條列
+        homeTitle: "新手須知",
+        homeSub: "第一次去 Ado 演唱會，出發前先看這幾條",
+        homePrep: "行前注意事項",
+        homeMore: "看完整新手須知和每首手燈顏色",
         linkTour: "看演唱會新手須知和手燈顏色",
         llms: "演唱會新手須知與全曲手燈顏色"
       },
@@ -231,6 +236,10 @@
         toTour: "2027 cover tour prep",
         linkFoot: "Beginner guide & penlight colors",
         linkHome: "First concert? Read the beginner guide and penlight colors",
+        homeTitle: "Beginner Guide",
+        homeSub: "Going to your first Ado concert? Read these before you head out",
+        homePrep: "Before You Go",
+        homeMore: "Full beginner guide and every song's penlight color",
         linkTour: "Read the concert beginner guide and penlight colors",
         llms: "Concert beginner guide & penlight colors"
       },
@@ -324,7 +333,7 @@
         noneName: "指定なし",
         noneHint: "無線制御か照明に合わせて",
         colorsNote: "複数の色を使う曲は最初の主色の欄にまとめています。ファン有志の非公式おすすめなので、無線制御があるときは制御に従ってください。ライブ情報がまだない曲は載せていません。",
-        ctaHome: "トップで曲を選んで練習（{all}曲）",
+        ctaHome: "曲一覧から選んで練習（{all}曲）",
         faqTitle: "よくある質問",
         faqCount: "{0}問",
         faqs: [
@@ -338,6 +347,10 @@
         toTour: "2027 歌ってみたツアー予習へ",
         linkFoot: "初心者ガイド＆ペンライト色",
         linkHome: "初めてのライブなら、初心者ガイドとペンライト色へ",
+        homeTitle: "初心者ガイド",
+        homeSub: "初めてのAdoライブなら、出発前にここだけチェック",
+        homePrep: "出発前の注意",
+        homeMore: "初心者ガイドと全曲のペンライト色を見る",
         linkTour: "ライブ初心者ガイドとペンライト色を見る",
         llms: "ライブ初心者ガイド＆ペンライト色早見表"
       }
