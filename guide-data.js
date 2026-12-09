@@ -1,6 +1,6 @@
 // 演唱會新手須知＆全曲手燈顏色（guide/）的三語文案
 // 只放這一頁的文字；手燈顏色表的歌、顏色、曲數一律由 scripts/build.mjs 從 songs.js 算，不要在這裡寫死歌名或數字
-// 找歌、篩選、測驗交給首頁；這一頁只做「現場規定＋全曲手燈顏色＋常見問題」，版面原則見 scripts/build.mjs 的 guide/ 段落
+// 找歌、篩選交給首頁；這一頁只做「現場規定＋出發檢查清單＋動作試看＋全曲手燈顏色＋常見問題」，版面原則見 scripts/build.mjs 的 guide/ 段落
 // 規則照 rules 陣列的順序顯示；warn: true 是一定要遵守的禁止事項，排最前面、加紅色標記
 // 用 **字** 包起來的是嚴重的禁止字眼（禁止、不能、不行），畫面上顯示成紅字；<title>、description、結構化資料、本頁導覽會拿掉 **
 // 文字裡的 {must}（必練曲名單）、{mustN}、{covers}、{songs}、{all}（首頁全部曲數）、{n}（色數）由建置時代入
@@ -37,6 +37,24 @@
         checkDone: "已完成 {0}／{1}",
         checkAll: "全部準備好了，出發吧！",
         checkReset: "全部重勾",
+        // 動作試看（不用開影片）：hits 是一小節四拍裡哪幾拍要做（1＝做），示範每分鐘 120 拍、兩小節
+        tryTitle: "應援動作試看",
+        tryCount: "{0} 種",
+        trySub: "不用開影片，點一下就能看到每種動作的節奏；開著聲音會聽到拍點（每分鐘 120 拍，示範兩小節）。",
+        trySound: "聲音",
+        tryIdle: "點右邊任一個動作開始示範",
+        tryCall: "Hey!",
+        tryActs: [
+          { id: "clap", act: "clap", name: "拍手", how: "每一拍都拍：1・2・3・4", hits: "1111" },
+          { id: "offbeat", act: "clap", name: "反拍拍手", how: "空・拍・空・拍：只在第 2、4 拍拍", hits: "0101" },
+          { id: "call", act: "call", name: "喊聲", how: "跟著拍子喊短句，常見是第 1、3 拍", hits: "1010" },
+          { id: "wave", act: "wave", name: "揮手", how: "手舉高，兩拍往一邊揮", hits: "1010" },
+          { id: "jump", act: "jump", name: "跳躍", how: "每拍跳一下，落地踩在拍子上", hits: "1111" },
+          { id: "sing", act: "sing", name: "大合唱", how: "手燈舉高跟著一起唱，身體慢慢晃", hits: "1000" }
+        ],
+        penTitle: "手燈試色",
+        penHint: "點一個顏色，手燈和背景光會跟著換色，下面對應的那一列也會標出來。",
+        penNow: "{0}：{1} 首",
         checks: [
           { id: "ticket", text: "電子票券打得開，手機充飽電、帶行動電源" },
           { id: "battery", text: "手燈電池裝好（常見為 3 顆 4 號 AAA），另帶一組備用" },
@@ -128,6 +146,23 @@
         checkDone: "{0} of {1} done",
         checkAll: "All set — enjoy the show!",
         checkReset: "Uncheck all",
+        tryTitle: "Try the Moves",
+        tryCount: "{0} moves",
+        trySub: "No video needed — tap a move to see its rhythm. With sound on you'll hear the beat (120 BPM, two bars).",
+        trySound: "Sound",
+        tryIdle: "Tap a move to start the demo",
+        tryCall: "Hey!",
+        tryActs: [
+          { id: "clap", act: "clap", name: "Clap", how: "Clap on every beat: 1 · 2 · 3 · 4", hits: "1111" },
+          { id: "offbeat", act: "clap", name: "Off-beat clap", how: "Rest · clap · rest · clap — only on beats 2 and 4", hits: "0101" },
+          { id: "call", act: "call", name: "Call", how: "Shout short phrases on the beat, usually 1 and 3", hits: "1010" },
+          { id: "wave", act: "wave", name: "Wave", how: "Arms up, sway to one side every two beats", hits: "1010" },
+          { id: "jump", act: "jump", name: "Jump", how: "Jump every beat and land on the beat", hits: "1111" },
+          { id: "sing", act: "sing", name: "Sing-along", how: "Penlight up, sing along and sway slowly", hits: "1000" }
+        ],
+        penTitle: "Penlight color tester",
+        penHint: "Tap a color — the penlight and background glow switch to it, and the matching row below lights up.",
+        penNow: "{0}: {1} songs",
         checks: [
           { id: "ticket", text: "E-ticket opens; phone fully charged, power bank packed" },
           { id: "battery", text: "Penlight batteries in (usually 3 × AAA), plus a spare set" },
@@ -218,6 +253,23 @@
         checkDone: "{1}項目中 {0} 完了",
         checkAll: "準備完了！ライブを楽しんで！",
         checkReset: "チェックを外す",
+        tryTitle: "応援アクションお試し",
+        tryCount: "{0}種類",
+        trySub: "動画なしでも、タップするとアクションのリズムが見られます。音を出すと拍が聞こえます（BPM 120・2小節）。",
+        trySound: "サウンド",
+        tryIdle: "右のアクションをタップしてデモ開始",
+        tryCall: "Hey!",
+        tryActs: [
+          { id: "clap", act: "clap", name: "クラップ", how: "毎拍たたく：1・2・3・4", hits: "1111" },
+          { id: "offbeat", act: "clap", name: "裏拍クラップ", how: "ウン・パン・ウン・パン：2拍目と4拍目だけ", hits: "0101" },
+          { id: "call", act: "call", name: "コール", how: "拍に合わせて短く叫ぶ。1拍目と3拍目が多い", hits: "1010" },
+          { id: "wave", act: "wave", name: "ウェーブ", how: "腕を上げて2拍ごとに左右へ振る", hits: "1010" },
+          { id: "jump", act: "jump", name: "ジャンプ", how: "毎拍ジャンプ、着地を拍に合わせる", hits: "1111" },
+          { id: "sing", act: "sing", name: "シンガロング", how: "ペンライトを掲げて一緒に歌い、ゆっくり揺れる", hits: "1000" }
+        ],
+        penTitle: "ペンライト色お試し",
+        penHint: "色をタップすると、ペンライトと背景の光がその色に。下の対応する行もハイライトされます。",
+        penNow: "{0}：{1}曲",
         checks: [
           { id: "ticket", text: "電子チケットが開ける・スマホは満充電、モバイルバッテリーも持った" },
           { id: "battery", text: "ペンライトに電池を入れた（多くは単4電池3本）、予備も1セット" },

@@ -1,5 +1,5 @@
-// 畫面冒煙測試：用 Playwright 開建置好的網站（dist/），把首頁、歌曲頁、分享、測驗模式、離線、手機版面都走一遍
-// 外部網路一律擋掉；YouTube 播放器換成假的（時間由測試控制），測驗判定才測得準
+// 畫面冒煙測試：用 Playwright 開建置好的網站（dist/），把首頁、歌曲頁、分享、重複這句、離線、手機版面都走一遍
+// 外部網路一律擋掉；YouTube 播放器換成假的（時間由測試控制），時間相關的行為才測得準
 // 用法：node scripts/build.mjs dist && node scripts/test-ui.mjs dist
 // 需要 Playwright：npm install --no-save --no-package-lock playwright && npx playwright install chromium-headless-shell
 import assert from "node:assert/strict";
@@ -357,7 +357,7 @@ await test("練習工具列：手機在底部，選單從下面拉出", async pa
   await page.click("#dockMore");
   await page.waitForFunction(() => document.getElementById("moreDlg").open);
   assert.equal(await page.evaluate(() => document.getElementById("moreDlg").classList.contains("as-sheet")), true);
-  assert.equal(await page.isVisible('#moreDlg [data-tool="click"]'), true, "手機的拍點聲在「更多」裡");
+  assert.equal(await page.isVisible('#moreDlg [data-loop]'), true, "手機的重複這句在「更多」裡");
   await page.mouse.click(180, 40);
   await page.waitForFunction(() => !document.getElementById("moreDlg").open);
 }, { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
@@ -394,13 +394,23 @@ await test("隨機播放：下一首照洗過的順序，上一首回到剛剛�
   assert.equal(await page.getAttribute("#nextSong", "href"), orderedNext);
 });
 
-await test("首頁「隨機練一首」：點了會打開一首有應援的歌", async page => {
+await test("首頁主視覺：撐滿一個畫面、「練這首」打開正中間那首", async page => {
   await page.goto(BASE);
-  await page.click("#randomLink");
+  await page.waitForFunction(() => document.querySelectorAll("#glass .glass-card").length === 10);
+  const fit = await page.evaluate(() => { const r = document.querySelector(".hero").getBoundingClientRect(); return Math.abs(r.bottom - innerHeight); });
+  assert.ok(fit <= 2, `主視覺底部應貼齊畫面底部，差 ${fit}px`);
+  const id = await page.getAttribute("#glassGo", "data-id");
+  await page.click("#glassGo");
   await page.waitForFunction(() => !document.getElementById("song").hidden);
-  const id = await page.evaluate(() => location.hash.slice(1));
-  const ok = await page.evaluate(i => { const s = window.ADO_SONGS.SONGS.find(x => x.id === i); return !!s && !s.hold && !s.sug && (s.free || (s.tips && s.tips.length > 0)); }, id);
-  assert.ok(ok, `抽到的歌要有應援資料：${id}`);
+  assert.equal(await page.evaluate(() => location.hash.slice(1)), id, "應打開按鈕上那首");
+});
+
+await test("加入主畫面提示：主視覺搜尋欄還在畫面上時不出來，捲過去才出來", async page => {
+  await page.goto(BASE);
+  await page.waitForTimeout(3200);
+  assert.equal(await page.isVisible("#pwaToast"), false, "提示不應蓋住主視覺的搜尋欄");
+  await page.evaluate(() => scrollTo(0, document.querySelector(".hero").getBoundingClientRect().bottom + scrollY));
+  await page.waitForFunction(() => document.getElementById("pwaToast").classList.contains("show"));
 });
 
 await test("影片錯誤訊息：換歌後收掉", async page => {
@@ -411,43 +421,9 @@ await test("影片錯誤訊息：換歌後收掉", async page => {
   await page.waitForFunction(() => document.getElementById("vstatus").hidden);
 });
 
-await test("測驗模式：按鈕停用、藏提示、判定、結算", async page => {
-  await openSong(page, "#totmusica");
-  assert.equal(await page.isDisabled("#toolQuiz"), true, "沒有逐行應援的歌不能測驗");
-  await page.evaluate(() => { location.hash = "show"; });
-  await page.waitForFunction(() => document.title.startsWith("唱") && !document.getElementById("toolQuiz").disabled);
-  await press(page, "q");
-  await page.waitForFunction(() => document.body.classList.contains("quiz-on"));
-  assert.equal(await page.isVisible("#legend"), false, "圖例要藏起來");
-  assert.equal(await page.isVisible("#quizHud"), true);
-  // 〈唱〉58.6 秒開始一段拍手；暫停在拍點上作答，誤差可以精準控制
-  const [bpm, off] = await page.evaluate(() => window.ADO_SONGS.BEAT.show);
-  const P = 60 / bpm, beat = Math.ceil((58.7 - off) / P), tk = off + beat * P;
-  const answer = async (t, want) => {
-    await page.evaluate(x => { window.__yt.pauseVideo(); window.__yt.seekTo(x); }, t);
-    await page.waitForTimeout(80);
-    await press(page, " ");
-    assert.equal((await page.textContent("#qzJudge b")).trim(), want, `${t.toFixed(2)} 秒應該是 ${want}`);
-  };
-  await page.evaluate(x => { window.__yt.pauseVideo(); window.__yt.seekTo(x); }, tk - 1);
-  await page.waitForTimeout(80);
-  await answer(tk, "Perfect");
-  await answer(tk + P + .12, "Good");
-  // 兩拍正中間：離最近的題目超過 Good 的判定窗
-  await answer(tk + 2 * P + P / 2, "多按了");
-  // 跳到最後：中間沒按的記成略過，播完結算
-  await page.evaluate(() => { window.__yt.seekTo(9999); window.__yt.playVideo(); });
-  await page.waitForFunction(() => document.getElementById("quizDlg").open);
-  assert.match(await page.textContent("#qrBest"), /跳過/);
-  assert.equal(await page.textContent("#qrPerfect"), "1");
-  assert.equal(await page.textContent("#qrGood"), "1");
-  await page.click('#quizDlg button[value="answer"]');
-  await page.waitForFunction(() => !document.body.classList.contains("quiz-on"));
-});
-
 await test("英文版：介面翻譯", async page => {
   await openSong(page, "en/#usseewa");
-  assert.equal((await page.textContent("#toolQuiz")).trim(), "Quiz");
+  assert.equal((await page.textContent("#alertTool")).trim(), "Cues");
   assert.equal((await page.textContent("#dockMore")).trim(), "More");
   assert.equal(await page.getAttribute("html", "lang"), "en");
 });
@@ -496,31 +472,9 @@ await test("SPA 換歌：首頁 → #usseewa → #show 更新 #songGuideInline",
   assert.match(await page.textContent("#songGuideInline .guide-inline-h"), /唱/);
 });
 
-await test("測驗模式「再挑戰」在延遲 seek 時不會自動判成 0 分 D", async page => {
-  await openSong(page, "#show");
-  await press(page, "q");
-  await page.waitForFunction(() => document.body.classList.contains("quiz-on"));
-  await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
-  await page.evaluate(() => { window.__yt.seekTo(9999); window.__yt.playVideo(); });
-  await page.waitForFunction(() => document.getElementById("quizDlg").open);
-  // 模擬非同步 seekTo(0) 延遲，驗證 QZ.armed 保護不會馬上結束測驗
-  await page.evaluate(() => {
-    const origSeek = window.__yt.seekTo.bind(window.__yt);
-    window.__yt.seekTo = x => setTimeout(() => origSeek(x), 45);
-  });
-  await page.click('#quizDlg button[value="retry"]');
-  await page.waitForFunction(() => !document.getElementById("quizDlg").open && document.body.classList.contains("quiz-on"));
-  await page.waitForTimeout(250);
-  assert.equal(await page.evaluate(() => document.getElementById("quizDlg").open), false, "再挑戰不應該立刻跳回 0 分結算框");
-  assert.equal(await page.evaluate(() => document.body.classList.contains("quiz-on")), true);
-  assert.equal((await page.textContent("#qzScore")).trim(), "0");
-  assert.match((await page.textContent("#qzProg")).trim(), /^0／\d+/);
-  assert.ok(await page.evaluate(() => window.__yt.getCurrentTime()) < 2, "播放器應該回到開頭附近");
-});
-
 await test("淺色主題 + 沉浸模式：手機底部 .dock 維持深色半透明底", async page => {
   await page.goto(BASE);
-  await page.click("#themeBtn");
+  await page.click("#barMenuBtn");
   await page.click('#themePop [data-theme-pick="light"]');
   await page.waitForFunction(() =>
     document.documentElement.dataset.theme === "light" &&
@@ -698,18 +652,9 @@ await test("Live 合輯片段（LIVE_VIDEOS start/end）：tsumitobatsu 預設 L
   assert.equal(await page.getAttribute("#cardYt", "href"), "https://www.youtube.com/watch?v=mYJshNOfv_w&t=1375s");
 });
 
-await test("自訂待練清單與常唱熟練度：書籤按鈕、篩選、#list= 分享、quiz-best 等級與進度條", async page => {
-  await page.addInitScript(() => {
-    localStorage.setItem("quiz-best", JSON.stringify({ usseewa: { score: 96, rate: 1 } }));
-  });
+await test("自訂待練清單：書籤按鈕、篩選、#list= 分享", async page => {
   await page.goto(BASE);
-  await page.waitForFunction(() => !document.getElementById("masteryBar").hidden);
-  assert.equal(await page.isVisible("#masteryBar"), true);
-  assert.ok((await page.textContent("#masteryLabel")).trim().length > 0);
-  const fillWidth = await page.evaluate(() => document.getElementById("masteryFill").style.width);
-  assert.ok(parseFloat(fillWidth) > 0, `#masteryFill 寬度應大於 0，實際：${fillWidth}`);
   await page.fill("#listQ", "usseewa");
-  assert.equal((await page.textContent('#songList li:not([hidden]):has(a[data-id="usseewa"]) .quiz-grade')).trim(), "S");
 
   await page.click('.setlist-btn[data-setlist-id="usseewa"]');
   assert.equal(await page.getAttribute('.setlist-btn[data-setlist-id="usseewa"]', "aria-pressed"), "true");
@@ -894,13 +839,15 @@ checkSync("攻略＆手燈小抄（guide/）：三語輸出、sitemap、hreflang
     const { title, desc } = metaOf(h);
     assert.ok(title.length <= p.titleMax, `${p.rel} <title> ${title.length} 字超過 ${p.titleMax}：${title}`);
     assert.ok(desc.length <= 155, `${p.rel} description ${desc.length} 字超過 155`);
-    // 區塊順序：新手規則 → 出發檢查清單 → 色票牆 → 常見問題；本頁導覽也是同樣順序
-    const [iRules, iCheck, iColors, iFaq] = ["rules", "check", "colors", "faq"].map(id => h.indexOf(`id="${id}" aria-labelledby="${id}H"`));
-    assert.ok(iRules > 0 && iRules < iCheck && iCheck < iColors && iColors < iFaq, `${p.rel} 區塊順序應為 #rules → #check → #colors → #faq`);
+    // 區塊順序：新手規則 → 出發檢查清單 → 動作試看 → 色票牆 → 常見問題；本頁導覽也是同樣順序
+    const [iRules, iCheck, iTry, iColors, iFaq] = ["rules", "check", "try", "colors", "faq"].map(id => h.indexOf(`id="${id}" aria-labelledby="${id}H"`));
+    assert.ok(iRules > 0 && iRules < iCheck && iCheck < iTry && iTry < iColors && iColors < iFaq, `${p.rel} 區塊順序應為 #rules → #check → #try → #colors → #faq`);
+    assert.equal((h.match(/data-try-act="/g) || []).length, 6, `${p.rel} 動作試看應有 6 個動作`);
+    assert.ok(h.includes('class="guide-pen" data-pen'), `${p.rel} 色票牆上方應有手燈試色`);
     assert.equal((h.match(/<input type="checkbox" data-check="/g) || []).length, 8, `${p.rel} 出發檢查清單應有 8 項`);
     const rail = h.match(/<nav class="tour-rail" id="tourRail"[\s\S]*?<\/nav>/)[0];
     const railTop = [...rail.matchAll(/<li class="tour-rail-item"><a href="guide\/#([\w-]+)"/g)].map(m => m[1]);
-    assert.deepEqual(railTop, ["rules", "check", "colors", "faq"], `${p.rel} 本頁導覽順序應為 rules → check → colors → faq`);
+    assert.deepEqual(railTop, ["rules", "check", "try", "colors", "faq"], `${p.rel} 本頁導覽順序應為 rules → check → try → colors → faq`);
     // 規則：不再另外放禁令提醒卡（內容與規則卡重複）；最常踩雷的兩條（warn）排最前面並帶標記
     assert.equal(h.includes("guide-alert"), false, `${p.rel} 不應再有重複規則內容的禁令提醒卡`);
     const rules = [...h.matchAll(/<article class="guide-rule( is-warn)?" id="(rule-[\w-]+)"/g)].map(m => [m[2], !!m[1]]);
@@ -917,8 +864,8 @@ checkSync("攻略＆手燈小抄（guide/）：三語輸出、sitemap、hreflang
     // 三個段落標題都帶計數；主標下的一行目錄（規定、手燈顏色、常見問題）計數與段落標題一致
     const map = h.match(/<nav class="guide-map"[\s\S]*?<\/nav>/);
     assert.ok(map, `${p.rel} 主標下應有一行目錄`);
-    assert.deepEqual([...map[0].matchAll(/href="guide\/#([\w-]+)"/g)].map(m => m[1]), ["rules", "check", "colors", "faq"], `${p.rel} 主標目錄應依序連到四段`);
-    for (const id of ["rules", "check", "colors", "faq"]) {
+    assert.deepEqual([...map[0].matchAll(/href="guide\/#([\w-]+)"/g)].map(m => m[1]), ["rules", "check", "try", "colors", "faq"], `${p.rel} 主標目錄應依序連到五段`);
+    for (const id of ["rules", "check", "try", "colors", "faq"]) {
       const headCount = h.match(new RegExp(`<h2 id="${id}H">[^<]*<span class="count">([^<]*)</span>`));
       assert.ok(headCount, `${p.rel} #${id} 標題應帶計數`);
       assert.equal(map[0].match(new RegExp(`<a href="guide/#${id}">[\\s\\S]*?</a>`))[0].includes(headCount[1]), true, `${p.rel} 主標目錄 #${id} 的計數應與段落標題一致`);
@@ -985,7 +932,7 @@ await test("預留曲目（#unknownmothergoose）：顯示 #vstatus、#cardYt �
   const cardYtHref = await page.getAttribute("#cardYt", "href");
   assert.ok(!cardYtHref || !cardYtHref.includes("watch?v="), `#cardYt 不應含壞掉的 watch?v= 連結：${cardYtHref}`);
   assert.equal((await page.textContent("#cardYt")).trim(), "尚未公開");
-  assert.equal(await page.isDisabled("#toolQuiz"), true, "沒有歌詞的預留曲目應停用測驗");
+  assert.equal(await page.isDisabled("#toolLoop"), true, "沒有歌詞的預留曲目應停用重複這句");
   const badImgs = await page.evaluate(() =>
     [...document.querySelectorAll("img[src]")].map(i => i.getAttribute("src")).filter(s => /ytimg\.com\/vi\/\//.test(s || ""))
   );
@@ -1010,6 +957,18 @@ await test("新收錄歌曲（#binks、#fairytale）：正常開啟且無 JS 錯
 await test("巡演專頁（tour/utattemita-2027/）：首頁橫幅導流、外觀切換、各場歌單分 Day、一鍵開練", async page => {
   await page.goto(BASE);
   assert.equal(await page.isVisible("#tourBanner a.tour-banner"), true, "首頁應顯示巡演預習橫幅");
+  // 開演倒數：天、時、分都有數字，不顯示秒；是主視覺右上角的浮空膠囊
+  await page.waitForFunction(() => /^\d+$/.test(document.getElementById("tcdD").textContent) && /^\d\d$/.test(document.getElementById("tcdM").textContent));
+  assert.equal(await page.locator("#tcdS").count(), 0, "倒數只到分");
+  const pos = await page.evaluate(() => {
+    const b = document.getElementById("tourBanner"), h = document.querySelector(".hero"), r = b.getBoundingClientRect(), hr = h.getBoundingClientRect();
+    const bar = document.getElementById("bar").getBoundingClientRect();
+    return { inside: h.contains(b), heroTop: hr.top, belowBar: r.top - bar.bottom, right: document.documentElement.clientWidth - r.right, wide: innerWidth >= 1000 };
+  });
+  assert.ok(pos.inside, "倒數膠囊應在主視覺裡");
+  assert.ok(Math.abs(pos.heroTop) <= 1, `頂欄應蓋在主視覺上（主視覺從頁面最頂端開始），差 ${pos.heroTop}px`);
+  // 電腦版：貼著畫面右邊（留一段空隙）、在頂欄底下
+  if (pos.wide) assert.ok(pos.belowBar >= 8 && pos.belowBar < 40 && pos.right > 16 && pos.right < 80, `倒數膠囊應在主視覺右上角：離頂欄 ${pos.belowBar}、離右邊 ${pos.right}`);
   await page.click("#tourBanner a.tour-banner");
   await page.waitForURL("**/tour/utattemita-2027/");
   assert.match(await page.textContent("#tourH"), /歌ってみたツアー2027/);
@@ -1043,8 +1002,8 @@ await test("巡演專頁（tour/utattemita-2027/）：首頁橫幅導流、外�
   assert.equal(await page.evaluate(() => [...document.querySelectorAll("details.tour-day")].some(d => d.open)), false, "各場歌單預設應收合");
 
   // 頂欄外觀與語言切換在巡演獨立頁正常運作
-  await page.click("#themeBtn");
-  await page.waitForFunction(() => !document.getElementById("themePop").hidden);
+  await page.click("#barMenuBtn");
+  await page.waitForFunction(() => !document.getElementById("barMenuPop").hidden);
   await page.click('#themePop [data-theme-pick="light"]');
   assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), "light");
   assert.equal(await page.getAttribute('#langPop [data-lang-link="ja"]', "href"), "jp/tour/utattemita-2027/");
@@ -1151,13 +1110,13 @@ await test("攻略＆手燈小抄（guide/）：首頁導流、規則在色票�
   assert.match(await page.textContent(".guide-home-link"), new RegExp(`${all}`), "去首頁挑歌的曲數應等於首頁全部歌");
 
   // 外觀切換、語言連結
-  await page.click("#themeBtn");
-  await page.waitForFunction(() => !document.getElementById("themePop").hidden);
+  await page.click("#barMenuBtn");
+  await page.waitForFunction(() => !document.getElementById("barMenuPop").hidden);
   await page.click('#themePop [data-theme-pick="light"]');
   assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), "light");
   assert.equal(await page.getAttribute('#langPop [data-lang-link="en"]', "href"), "en/guide/");
   assert.equal(await page.getAttribute('#langPop [data-lang-link="ja"]', "href"), "jp/guide/");
-  await page.click("#langBtn");
+  await page.click("#barMenuBtn");
   await page.click('#langPop [data-lang-link="en"]');
   await page.waitForURL("**/en/guide/");
   assert.match(await page.textContent("#guideH"), /Beginner Guide/);
@@ -1218,6 +1177,8 @@ await test("無障礙（A11y）稽核：圖片 alt、按鈕名稱、表單標籤
   if (!AxeBuilder) console.log("    (未安裝 @axe-core/playwright，執行內建 DOM A11y 稽核)");
 
   const auditPage = async (label) => {
+    // 主視覺的字、搜尋建議選單打開時都會淡入；等會停的動畫播完再量對比，不然會量到半透明的字
+    await page.waitForFunction(() => document.getAnimations().every(a => a.playState !== "running" || a.effect?.getTiming().iterations === Infinity));
     const issues = await page.evaluate(() => {
       const errs = [];
       const isShown = el => {
@@ -1256,9 +1217,9 @@ await test("無障礙（A11y）稽核：圖片 alt、按鈕名稱、表單標籤
 
     if (AxeBuilder) {
       const res = await new AxeBuilder({ page }).analyze();
-      // 首頁唱片箱的連結：axe 4.11+ 把 CD 環形字和側帶（都是 aria-hidden 的裝飾）當成可見文字，
-      // 要求連結名稱逐字包含「ADO · 歌名 · 応援 · Ado 歌名」。名稱「歌名，打開應援頁」已含歌名，這條只對它跳過。
-      const decorative = n => n.target.some(t => /^a\[data-crate=/.test(t));
+      // 首頁主視覺輪播卡片的連結：卡片疊在一起時，axe 4.11+ 會把相鄰卡片的文字當成這張的可見文字，
+      // 要求連結名稱逐字包含它。名稱「歌名，打開應援頁」已說明用途，這條只對它跳過。
+      const decorative = n => n.target.some(t => /^a\[data-glass=/.test(t));
       const violations = res.violations
         .map(v => v.id === "label-content-name-mismatch" ? { ...v, nodes: v.nodes.filter(n => !decorative(n)) } : v)
         .filter(v => v.nodes.length);
@@ -1279,7 +1240,7 @@ await test("無障礙（A11y）稽核：圖片 alt、按鈕名稱、表單標籤
   await page.waitForFunction(() => !document.getElementById("heroSuggest").hidden && document.querySelectorAll("#heroSuggestList .qs-item").length > 0);
   await auditPage("首頁（深色快速搜尋展開）");
 
-  await page.click("#themeBtn");
+  await page.click("#barMenuBtn");
   await page.click('#themePop [data-theme-pick="light"]');
   await page.waitForFunction(() => document.documentElement.dataset.theme === "light" && !document.documentElement.classList.contains("vt-theme"));
   await page.focus("#q");

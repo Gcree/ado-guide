@@ -54,7 +54,7 @@ const FRONTEND_SCRIPTS = [
   "shared/render.js",
   "js/setlist.js",
   "js/penlight.js",
-  "js/quiz-engine.js",
+  "js/micro.js",
   "js/share-card.js",
   "app.js"
 ];
@@ -265,6 +265,8 @@ const [cssOut, songsOut, appOut, karaokeSrcOut] = await Promise.all([
   minifyJs(karaokeSrc)
 ]);
 
+// 新手須知／巡演頁不載主站腳本，全站微互動（js/micro.js）壓縮後直接內嵌
+const microInline = (await minifyJs(read("js/micro.js"))).replace(/<\/script/gi, "<\\/script");
 let src = read("index.html");
 src = mustReplace(src, /<span class="build">[^<]*<\/span>/, () => `<span class="build">${VERSION} · <time datetime="${UPDATED}">${UPDATED}</time></span>`, "index.html span.build");
 src = mustReplace(src, /style\.css\?v=[^"]*/, () => `style.css?v=${hash(cssOut)}`, "index.html style.css?v=");
@@ -585,7 +587,6 @@ function renderLang(L) {
   homeHtml = mustReplace(homeHtml, '<ul class="shelf" id="latestShelf"></ul>', `<ul class="shelf" id="latestShelf">${homeLatestShelfHtml}</ul>`, "home #latestShelf");
   homeHtml = mustReplace(homeHtml, '<span class="count" id="songCount"></span>', `<span class="count" id="songCount">${T("{0} 首", ORIGINAL_SONGS.length)}</span>`, "home #songCount");
   homeHtml = mustReplace(homeHtml, /(<p class="list-progress" id="listProgress"[^>]*>)[^<]*(<\/p>)/, (m, a, b) => `${a}${T("已列出 {0}／{1} 首", Math.min(12, ORIGINAL_SONGS.length), ORIGINAL_SONGS.length)}${b}`, "home #listProgress");
-  homeHtml = mustReplace(homeHtml, /(<span id="factSongs">)[^<]*(<\/span>)/, (m, a, b) => `${a}${SONGS.length}${b}`, "home #factSongs");
   homeHtml = mustReplace(homeHtml, /(<b class="cnt" id="cntFreqAll">)[^<]*(<\/b>)/, (m, a, b) => `${a}${FREQ_ALL_CNT}${b}`, "home #cntFreqAll");
   homeHtml = mustReplace(homeHtml, /(<b class="cnt" id="cntFreq1">)[^<]*(<\/b>)/, (m, a, b) => `${a}${FREQ_1.length}${b}`, "home #cntFreq1");
   homeHtml = mustReplace(homeHtml, /(<b class="cnt" id="cntFreq2">)[^<]*(<\/b>)/, (m, a, b) => `${a}${FREQ_2.length}${b}`, "home #cntFreq2");
@@ -596,7 +597,8 @@ function renderLang(L) {
   homeHtml = mustReplace(homeHtml, /(<div class="home-legend" id="homeLegend"[^>]*>)(<\/div>)/, (m, a, b) => `${a}${homeLegendHtml}${b}`, "home #homeLegend");
   // 「演唱會應援練習原則」下面接一條到攻略＆手燈總表的入口（歌曲頁會連同這段一起剝掉）
   homeHtml = mustReplace(homeHtml, /(<section class="home-guide" id="homeGuide"[\s\S]*?)(\s*<\/section>)/, (m, a, b) => `${a}\n        <a class="tint-link guide-entry-link" href="guide/">${esc(GC.linkHome)}${arrowIco}</a>${b}`, "home #homeGuide guide link");
-  write(`${L.dir}index.html`, homeHtml);
+  // 首頁寫檔延到巡演頁之後：巡演倒數橫幅要用巡演頁算好的場次資料
+  let homeCdHtml = "";
 
   // ── 各歌曲獨立頁面（完全靜態預渲染標題、應援重點、手燈顏色、歌詞與 JSON-LD 結構化資料） ──
   for (let i = 0; i < SONGS.length; i++) {
@@ -733,7 +735,7 @@ function renderLang(L) {
     // 速覽彈窗（#guideDlg 裡的 #songGuideCard）由 app.js 載入時填值，不重複靜態輸出，避免與 #songGuideInline 疊字
     songHtml = mustReplace(songHtml, '<body>', '<body class="on-song">', "song <body>");
     songHtml = mustReplace(songHtml, '<div class="view home" id="home">', '<div class="view home" id="home" hidden>', "song #home");
-    songHtml = mustReplace(songHtml, /<!-- 巡演專頁橫幅[\s\S]*?<section class="tour-banner-sec" id="tourBanner"[\s\S]*?<\/section>\s*/, "", "song strip #tourBanner");
+    songHtml = mustReplace(songHtml, /<!-- 巡演專頁橫幅[\s\S]*?<section class="tour-cd-sec" id="tourBanner"[\s\S]*?<\/section>\s*/, "", "song strip #tourBanner");
     songHtml = mustReplace(songHtml, /<!-- 應援練習說明 -->[\s\S]*?<section class="home-guide" id="homeGuide"[\s\S]*?<\/section>\s*/, "", "song strip #homeGuide");
     songHtml = mustReplace(songHtml, /<!-- 常見問題 -->[\s\S]*?<section class="faq" id="faq"[\s\S]*?<\/section>\s*/, "", "song strip #faq");
     songHtml = mustReplace(songHtml, /<h1 id="heroH">([\s\S]*?)<\/h1>/, (m, inner) => `<p id="heroH">${inner}</p>`, "song #heroH");
@@ -753,9 +755,11 @@ function renderLang(L) {
   }
 
   // ── 巡演預習專頁（tour/<id>/）：獨立靜態頁，不載入主站大型腳本，只掛輕量選單／外觀互動 ──
-  const tourInlineScript = `<script>
+  const tourInlineScript = `<script>${microInline}</script>
+<script>
 (function(){
-  var menus=[["lampBtn","lampPop"],["langBtn","langPop"],["themeBtn","themePop"]].map(function(p){return[document.getElementById(p[0]),document.getElementById(p[1])];}).filter(function(p){return p[0]&&p[1];});
+  var MI=window.ADO_MICRO;
+  var menus=[["barMenuBtn","barMenuPop"]].map(function(p){return[document.getElementById(p[0]),document.getElementById(p[1])];}).filter(function(p){return p[0]&&p[1];});
   function closeAll(){menus.forEach(function(p){p[1].hidden=true;p[0].setAttribute("aria-expanded","false");});}
   menus.forEach(function(p){
     p[0].addEventListener("click",function(e){
@@ -766,6 +770,12 @@ function renderLang(L) {
     });
   });
   document.addEventListener("click",function(e){if(!e.target.closest(".menu"))closeAll();});
+  // 手燈連動程式只留這台電腦能用的那一顆下載（跟主站 app.js 同一套判斷）
+  (function(){var pf=(navigator.userAgentData&&navigator.userAgentData.platform)||navigator.platform||"",ua=navigator.userAgent||"";
+    var os=/mac/i.test(pf)&&navigator.maxTouchPoints<=1?"mac":(/win/i.test(pf)||/windows nt/i.test(ua))?"win":"";
+    [].forEach.call(document.querySelectorAll("[data-lamp-os]"),function(a){a.hidden=a.getAttribute("data-lamp-os")!==os;});
+    [].forEach.call(document.querySelectorAll("[data-lamp-none]"),function(el){el.hidden=!!os;});
+    [].forEach.call(document.querySelectorAll("[data-lamp-note]"),function(el){el.hidden=!os;});})();
   document.addEventListener("keydown",function(e){if(e.key==="Escape")closeAll();});
   var mq=matchMedia("(prefers-color-scheme: light)");
   function applyTheme(mode){
@@ -852,7 +862,7 @@ function renderLang(L) {
     var CD=null;try{CD=JSON.parse(cdData.textContent);}catch(e){}
     if(CD&&CD.shows&&CD.shows.length){
       var ENDED=4*3600e3,cdShows=CD.shows.map(function(s){return{s:s,at:Date.parse(s.at)};}).sort(function(a,b){return a.at-b.at;});
-      var cdLead=document.getElementById("tourCountLead"),cdName=document.getElementById("tourCountName"),cdMeta=document.getElementById("tourCountMeta"),cdPre=document.getElementById("tourCountPre"),cdNum=document.getElementById("tourCountNum"),cdUnit=document.getElementById("tourCountUnit"),cdBar=document.getElementById("tourCountBar"),cdFill=document.getElementById("tourCountFill"),cdFirst=true;
+      var cdLead=document.getElementById("tourCountLead"),cdName=document.getElementById("tourCountName"),cdMeta=document.getElementById("tourCountMeta"),cdPre=document.getElementById("tourCountPre"),cdNum=document.getElementById("tourCountNum"),cdUnit=document.getElementById("tourCountUnit"),cdBar=document.getElementById("tourCountBar"),cdFill=document.getElementById("tourCountFill"),cdFirst=true,cdCounted=false;
       // 進度條：從上一場開演（第一場則從開演前 100 天）走到這一場開演
       var LEAD=100*864e5;
       function jstDay(ms){return Math.floor((ms+9*3600e3)/864e5);}
@@ -865,7 +875,7 @@ function renderLang(L) {
         var dd=jstDay(x.at)-jstDay(now),state=now>=x.at?"live":dd<=0?"today":dd===1?"tomorrow":"days";
         put(cdLead,x===cdShows[0]?T.first:T.next);
         put(cdName,x.s.name);put(cdMeta,x.s.meta);
-        if(state==="days"){put(cdPre,T.pre);put(cdNum,String(dd));put(cdUnit,T.unit);}
+        if(state==="days"){put(cdPre,T.pre);if(!cdCounted&&MI){cdCounted=true;MI.countTo(cdNum,dd,{from:Math.max(0,dd-30)});}else put(cdNum,String(dd));put(cdUnit,T.unit);}
         else{put(cdPre,"");put(cdNum,state==="today"?T.today.replace("{0}",x.s.start):T[state]);put(cdUnit,"");}
         cd.className="tour-count is-"+state;
         cd.hidden=false;
@@ -891,8 +901,11 @@ function renderLang(L) {
     if(!boxes.length)return;
     var saved={};try{saved=JSON.parse(localStorage.getItem(key)||"{}")||{};}catch(e){}
     boxes.forEach(function(b){b.checked=!!saved[b.getAttribute("data-check")];});
+    var lastN=-1;
     function paint(){
       var n=boxes.filter(function(b){return b.checked;}).length,all=n===boxes.length;
+      if(MI&&lastN>=0&&n!==lastN)MI.pop(prog,all?1.25:1.12);
+      lastN=n;
       prog.textContent=all?box.getAttribute("data-all"):box.getAttribute("data-tpl").replace("{0}",n).replace("{1}",boxes.length);
       if(fill)fill.style.width=(n/boxes.length*100)+"%";
       box.classList.toggle("is-done",all);
@@ -914,6 +927,75 @@ function renderLang(L) {
     });
     try{if(ids.length)sessionStorage.setItem("nav-queue",JSON.stringify(ids));}catch(err){}
   });
+  // 動作試看（guide/）：每分鐘 120 拍示範兩小節；拍點聲、拍手聲用 WebAudio 現做，不載音檔；聲音開關記在這台裝置
+  var tr=document.querySelector("[data-try]");
+  if(tr){
+    var stage=tr.querySelector(".guide-try-stage"),cap=tr.querySelector(".try-cap"),bubble=tr.querySelector(".try-bubble"),snd=tr.querySelector("[data-try-sound]");
+    var beatEls=[].slice.call(tr.querySelectorAll(".try-beats li")),tbtns=[].slice.call(tr.querySelectorAll("[data-try-act]"));
+    var SPB=.5,BEATS=8,LEAD=.12,ttimers=[],ac=null,soundOn=true;
+    try{soundOn=localStorage.getItem("try-sound")!=="0";}catch(e){}
+    snd.setAttribute("aria-pressed",String(soundOn));
+    snd.addEventListener("click",function(){soundOn=!soundOn;snd.setAttribute("aria-pressed",String(soundOn));try{if(soundOn)localStorage.removeItem("try-sound");else localStorage.setItem("try-sound","0");}catch(e){}});
+    function tstop(){
+      ttimers.forEach(clearTimeout);ttimers=[];
+      stage.className="guide-try-stage";bubble.classList.remove("say");
+      beatEls.forEach(function(li){li.classList.remove("on","hit");});
+      tbtns.forEach(function(b){b.setAttribute("aria-pressed","false");});
+      cap.textContent=cap.getAttribute("data-idle");
+    }
+    function tone(t,f,d,v,type){var o=ac.createOscillator(),g=ac.createGain();o.type=type||"sine";o.frequency.value=f;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+d+.03);}
+    var noise=null;
+    function clapAt(t){
+      if(!noise){var n=Math.floor(ac.sampleRate*.14);noise=ac.createBuffer(1,n,ac.sampleRate);var dd=noise.getChannelData(0);for(var i=0;i<n;i++)dd[i]=(Math.random()*2-1)*Math.pow(1-i/n,4);}
+      [0,.012,.024].forEach(function(o,i){var src=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();src.buffer=noise;f.type="bandpass";f.frequency.value=1200+i*300;f.Q.value=.9;g.gain.value=i===2?.9:.5;src.connect(f);f.connect(g);g.connect(ac.destination);src.start(t+o);});
+    }
+    function tplay(b){
+      tstop();
+      var id=b.getAttribute("data-try-act"),hits=b.getAttribute("data-hits")||"1111";
+      b.setAttribute("aria-pressed","true");
+      cap.textContent=b.getAttribute("data-how");
+      stage.style.setProperty("--beat",SPB+"s");stage.style.setProperty("--lead",LEAD+"s");
+      void stage.offsetWidth;stage.className="guide-try-stage is-playing is-"+id;
+      if(soundOn){try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();if(ac.state==="suspended")ac.resume();}catch(e){ac=null;}}
+      var t0=ac&&soundOn?ac.currentTime+LEAD:0;
+      for(var k=0;k<BEATS;k++)(function(k){
+        var hit=hits.charAt(k%4)==="1";
+        if(ac&&soundOn){var t=t0+k*SPB;tone(t,k%4===0?1500:1000,.05,.18);if(hit&&(id==="clap"||id==="offbeat"))clapAt(t);if(hit&&id==="call")tone(t,330,.16,.22,"sawtooth");}
+        ttimers.push(setTimeout(function(){
+          beatEls.forEach(function(li,i){li.classList.toggle("on",i===k%4);li.classList.toggle("hit",i===k%4&&hit);});
+          if(hit&&MI)MI.pop(beatEls[k%4],1.3);
+          if(id==="call"){bubble.classList.toggle("say",hit);if(hit&&MI)MI.pop(bubble,1.25);}
+        },(LEAD+k*SPB)*1000));
+      })(k);
+      ttimers.push(setTimeout(tstop,(LEAD+BEATS*SPB)*1000+250));
+    }
+    tbtns.forEach(function(b){b.addEventListener("click",function(){if(b.getAttribute("aria-pressed")==="true")tstop();else tplay(b);});});
+  }
+  // 手燈試色（guide/）：換手燈、背景光和小人手燈的顏色，標出下面對應的色列
+  var pen=document.querySelector("[data-pen]");
+  if(pen){
+    var pbtns=[].slice.call(pen.querySelectorAll("[data-pen-c]")),pnow=pen.querySelector(".guide-pen-now"),de=document.documentElement;
+    pbtns.forEach(function(b){b.addEventListener("click",function(){
+      var on=b.getAttribute("aria-pressed")!=="true",c=b.getAttribute("data-pen-c"),row=b.getAttribute("data-pen-row");
+      pbtns.forEach(function(x){x.setAttribute("aria-pressed",String(on&&x===b));});
+      document.querySelectorAll(".guide-color.is-picked").forEach(function(r){r.classList.remove("is-picked");});
+      de.classList.toggle("pen-on",on);de.classList.toggle("pen-rb",on&&c==="rainbow");
+      if(on){
+        de.style.setProperty("--pl",c==="rainbow"?"#ff4a5a":c);
+        var r=document.getElementById(row);if(r)r.classList.add("is-picked");
+        pnow.innerHTML="";var a=document.createElement("a");a.href="#"+row;a.className="guide-pen-jump";
+        a.textContent=pen.getAttribute("data-now").replace("{0}",b.getAttribute("data-pen-name")).replace("{1}",b.getAttribute("data-pen-n"))+" ↓";
+        pnow.appendChild(a);
+        if(MI)MI.pop(pen.querySelector(".guide-pen-head"),1.18);
+      }else{de.style.removeProperty("--pl");pnow.textContent=pnow.getAttribute("data-hint")||"";}
+    });});
+    pnow.setAttribute("data-hint",pnow.textContent);
+  }
+  // 全站微互動：頂欄導覽底線、捲進畫面依序浮現（長歌單不做）
+  if(MI){
+    document.querySelectorAll(".bar-nav").forEach(function(b){MI.seg(b,{item:".bar-nav-link",mode:"line",follow:true});});
+    MI.reveal(document.querySelectorAll(".guide-rule,.guide-check-list li,.guide-color,.guide-try-stage,.faq-item,.tour-shelf .shelf>li,.tour-wish li,.tour-day,.tour-sec .guide-pill"));
+  }
   if("serviceWorker"in navigator&&document.documentElement.dataset.lyrics){var r=document.documentElement.dataset.root||"";addEventListener("load",function(){navigator.serviceWorker.register(new URL(r+"sw.js",document.baseURI).href,{scope:new URL(r||"./",document.baseURI).pathname}).catch(function(){});});}
 })();
 </script>`;
@@ -1374,10 +1456,43 @@ function renderLang(L) {
     tourHtml = tourHtml.replace(/<button type="button" id="(?:logBtn|feedbackBtn|pwaInstallBtn)"[^>]*>[^<]*<\/button>\s*/g, "");
     tourHtml = mustReplace(tourHtml, /<div class="toast" id="toast"[\s\S]*?<\/body>/, () => `${tourInlineScript}\n</body>`, "tour strip dialogs & app scripts");
     write(`${L.dir}${rest}index.html`, tourHtml);
+
+    // ── 首頁的開演倒數橫幅（天、時、分）：只做主打巡演；還沒開演的場次都放進資料，app.js 挑最近、還沒結束的那場倒數 ──
+    if (tour === (TOURS.find(t => t.active) || TOURS[0])) {
+      const CD_T = {
+        zh: { open: "開場", start: "開演", sep: "・", wk: d => `（${d}）`, live: "正在開演", sr: "距離{0}開演還有 {1} 天 {2} 小時 {3} 分" },
+        en: { open: "Doors", start: "Start", sep: " · ", wk: d => ` (${d})`, live: "On stage now", sr: "{1} days {2} hours {3} minutes until {0}" },
+        ja: { open: "開場", start: "開演", sep: "・", wk: d => `（${d}）`, live: "公演中", sr: "{0}開演まであと {1} 日 {2} 時間 {3} 分" }
+      }[L.code];
+      const cdDate = sh => { const [y, m, d] = sh.date.split("-"); return L.code === "en" ? `${fmtDate(sh.date)}${CD_T.wk(sh.day.en)}` : `${y}.${+m}.${+d}${CD_T.wk(sh.day[L.code])}`; };
+      const cdTime = sh => L.code === "en" ? `${CD_T.open} ${sh.open}${CD_T.sep}${CD_T.start} ${sh.start}` : `${sh.open} ${CD_T.open}\u3000${sh.start} ${CD_T.start}`;
+      const upcoming = cityGroups.flatMap(cg => cg.shows.map((sh, di) => ({ sh, name: cg.shows.length > 1 ? `${cg.city} ${fmt(UI.day, di + 1)}` : cg.city, cg })))
+        .filter(x => x.sh.date >= todayIso)
+        .map(x => ({ at: `${x.sh.date}T${x.sh.start}:00+09:00`, name: x.name, d: cdDate(x.sh), v: `${x.cg.city}${CD_T.sep}${x.cg.venueName}`, t: cdTime(x.sh) }));
+      if (upcoming.length) {
+        const f = upcoming[0];
+        const unit = (id, label) => `<span class="tcd-u"><b id="${id}">--</b><small>${label}</small></span>`;
+        homeCdHtml = `<section class="tour-cd-sec" id="tourBanner" aria-label="${esc(tc.bannerTitle || tc.name)}">
+        <div class="tour-cd" id="tourCd">
+          <div class="tcd-clock" aria-hidden="true">${unit("tcdD", "DAYS")}${unit("tcdH", "HRS")}${unit("tcdM", "MIN")}</div>
+          <p class="tcd-live" id="tcdLive" hidden>${esc(CD_T.live)}</p>
+          <p class="sr-only" id="tcdSr"></p>
+          <div class="tcd-info">
+            <p class="tcd-l1"><span class="tcd-date" id="tcdDate">${esc(f.d)}</span><span class="tcd-venue" id="tcdVenue">${esc(f.v)}</span></p>
+            <p class="tcd-l2" id="tcdTime">${esc(f.t)}</p>
+          </div>
+          <a class="tcd-go tour-banner" href="${rest}"><span class="tcd-go-t">${esc(tc.bannerCta)}</span>${arrow}</a>
+          <script type="application/json" id="tourCdData">${json({ shows: upcoming, t: { live: CD_T.live, sr: CD_T.sr } })}</script>
+        </div>
+      </section>`;
+      }
+    }
   }
+  homeHtml = mustReplace(homeHtml, '<section class="tour-cd-sec" id="tourBanner" hidden></section>', () => homeCdHtml, "home #tourBanner");
+  write(`${L.dir}index.html`, homeHtml);
 
   // ── 演唱會新手攻略＆手燈色票小抄（guide/）：跟巡演頁一樣是獨立靜態頁，不載主站大型腳本 ──
-  //    找歌、篩選、測驗交給首頁；這頁只做：主標（目錄＋去首頁挑歌、巡演預習兩顆按鈕）→ ① 現場規定（禁令排最前）→ ② 全曲手燈顏色表 → ③ 常見問題
+  //    找歌、篩選交給首頁；這頁只做：主標（目錄＋去首頁挑歌、巡演預習兩顆按鈕）→ ① 現場規定（禁令排最前）→ ② 全曲手燈顏色表 → ③ 常見問題
   {
     const rest = "guide/";
     const url = home + rest;
@@ -1414,6 +1529,7 @@ function renderLang(L) {
     const counts = {
       rules: fill(GC.rulesCount, { 0: GC.rules.length }),
       check: fill(GC.checkCount, { 0: GC.checks.length }),
+      try: fill(GC.tryCount, { 0: GC.tryActs.length }),
       colors: fill(GC.colorsCount, vars),
       faq: fill(GC.faqCount, { 0: GC.faqs.length })
     };
@@ -1441,8 +1557,18 @@ function renderLang(L) {
     // 圖例只在用得到的時候出現：有必練曲才放星號、有雙色歌才放迷你色點
     const hasMulti = wallSongs.some(s => colorsOf(s).length > 1);
     const legendHtml = `<ul class="guide-legend">${mustSongs.length ? `<li>${starIco}${esc(GC.legendMust)}</li>` : ""}${hasMulti ? `<li><span class="guide-dots" aria-hidden="true">${usedColors.slice(1, 3).map(dotHtml).join("")}</span>${esc(GC.legendDots)}</li>` : ""}</ul>`;
+    // 手燈試色：點顏色 → 手燈、背景光、動作試看小人的手燈都換成那個色，下面對應的色列標出來
+    const penHtml = `<div class="guide-pen" data-pen data-now="${esc(GC.penNow)}">
+              <div class="guide-pen-light" aria-hidden="true"><span class="guide-pen-head"></span><span class="guide-pen-stick"></span></div>
+              <div class="guide-pen-main">
+                <p class="guide-pen-h">${esc(GC.penTitle)}</p>
+                <div class="guide-pen-btns" role="group" aria-label="${esc(GC.penTitle)}">${colorRows.filter(c => c.k !== "none").map(c => `<button type="button" class="guide-pen-btn" data-pen-c="${c.k === "彩" ? "rainbow" : colorHex(c.k)}" data-pen-row="${c.id}" data-pen-name="${esc(colorName(c.k))}" data-pen-n="${c.songs.length}" aria-pressed="false"><span class="guide-dots" aria-hidden="true">${dotHtml(c.k)}</span><span>${esc(colorName(c.k))}</span></button>`).join("")}</div>
+                <p class="guide-pen-now" aria-live="polite">${esc(GC.penHint)}</p>
+              </div>
+            </div>`;
     const colorsHtml = `<section class="tour-sec guide-colors-sec" id="colors" aria-labelledby="colorsH">
             ${headHtml("colors", GC.colorsTitle, GC.colorsSub)}
+            ${penHtml}
             ${legendHtml}
             <div class="guide-wall">
             ${colorRows.map(rowHtml).join("\n            ")}
@@ -1480,6 +1606,33 @@ function renderLang(L) {
             </div>
           </section>`;
 
+    // ①-3 動作試看：左邊舞台（小人＋四拍格），右邊動作按鈕；節奏、聲音、動畫由頁面腳本跑（tourInlineScript 的 [data-try]）
+    // 小人右手拿著手燈，顏色跟手燈試色器（--pl）連動
+    const tryFig = `<svg class="try-fig" viewBox="0 0 120 150" aria-hidden="true">
+              <g class="try-body">
+                <circle class="try-head" cx="60" cy="30" r="12"/>
+                <ellipse class="try-mouth" cx="60" cy="34" rx="3" ry="2"/>
+                <path class="try-torso" d="M60 42V92M60 92L47 130M60 92L73 130"/>
+                <g class="try-arm try-arm-l"><path d="M52 52V86"/></g>
+                <g class="try-arm try-arm-r"><path d="M68 52V86"/><path class="try-pen" d="M68 86V106"/></g>
+              </g>
+            </svg>`;
+    const tryHtml = `<section class="tour-sec guide-try-sec" id="try" aria-labelledby="tryH">
+            ${headHtml("try", GC.tryTitle, GC.trySub)}
+            <div class="guide-try" data-try>
+              <div class="guide-try-stage">
+                ${tryFig}
+                <span class="try-bubble" aria-hidden="true">${esc(GC.tryCall)}</span>
+                <ol class="try-beats" aria-hidden="true"><li>1</li><li>2</li><li>3</li><li>4</li></ol>
+                <p class="try-cap" aria-live="polite" data-idle="${esc(GC.tryIdle)}">${esc(GC.tryIdle)}</p>
+              </div>
+              <div class="guide-try-side">
+                <div class="guide-try-btns" role="group" aria-label="${esc(GC.tryTitle)}">${GC.tryActs.map(a => `<button type="button" class="guide-try-btn a-${esc(a.act)}" data-try-act="${esc(a.id)}" data-hits="${esc(a.hits)}" data-how="${esc(a.how)}" aria-pressed="false"><svg aria-hidden="true"><use href="#i-${esc(a.act)}"/></svg><span>${esc(a.name)}</span></button>`).join("")}</div>
+                <button type="button" class="chip sm guide-try-sound" data-try-sound aria-pressed="true">${esc(GC.trySound)}</button>
+              </div>
+            </div>
+          </section>`;
+
     const faqs = GC.faqs.map(f => ({ q: plain(fill(f.q, vars)), a: fill(f.a, vars) }));
     const faqHtml = `<section class="faq tour-sec" id="faq" aria-labelledby="faqH">
             ${headHtml("faq", GC.faqTitle, "")}
@@ -1487,8 +1640,8 @@ function renderLang(L) {
           </section>`;
 
     // 主標下一行目錄（像巡演頁的日期列）：三段的名稱＋計數（跟段落標題同一組數字），文字連結；離開這頁的兩顆按鈕放在說明下面
-    const SEC_IDS = ["rules", "check", "colors", "faq"];
-    const secTitle = { rules: GC.rulesTitle, check: GC.checkTitle, colors: GC.colorsTitle, faq: GC.faqTitle };
+    const SEC_IDS = ["rules", "check", "try", "colors", "faq"];
+    const secTitle = { rules: GC.rulesTitle, check: GC.checkTitle, try: GC.tryTitle, colors: GC.colorsTitle, faq: GC.faqTitle };
     const mapHtml = `<nav class="guide-map" aria-label="${esc(GC.mapLabel)}"><ul>${SEC_IDS.map(id => `<li><a href="${rest}#${id}">${id === "colors" ? `<span class="guide-dots" aria-hidden="true">${usedColors.slice(0, 4).map(dotHtml).join("")}</span>` : ""}<b>${esc(secTitle[id])}</b><span>${esc(counts[id])}</span></a></li>`).join("")}</ul></nav>`;
 
     const tour0 = TOURS.find(t => t.copy && t.copy[L.code]);
@@ -1500,6 +1653,7 @@ function renderLang(L) {
         </nav>`;
 
     const guideMainHtml = `<main class="col tour-main guide-main" id="main">
+      <div class="guide-glow" aria-hidden="true"></div>
       <nav class="tour-crumb" aria-label="Breadcrumb">
         <a href="./">${esc(L.name)}</a>
         <span aria-hidden="true">/</span>
@@ -1522,6 +1676,7 @@ function renderLang(L) {
         <div class="tour-content">
           ${rulesHtml}
           ${checkHtml}
+          ${tryHtml}
           ${colorsHtml}
           ${faqHtml}
         </div>

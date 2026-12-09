@@ -12,9 +12,8 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ADO_SHARED = require(path.join(root, "shared/render.js"));
 const ADO_SETLIST = require(path.join(root, "js/setlist.js"));
 const ADO_PENLIGHT = require(path.join(root, "js/penlight.js"));
-const ADO_QUIZ = require(path.join(root, "js/quiz-engine.js"));
 
-const { SONGS, PEN, BEAT, SERIES, PRACTICE } = require(path.join(root, "songs.js"));
+const { SONGS, PEN, SERIES } = require(path.join(root, "songs.js"));
 const SONG_LYRICS = require(path.join(root, "song-lyrics.js"));
 const I18N = require(path.join(root, "i18n.js"));
 
@@ -52,7 +51,7 @@ test("UMD modules load cleanly in browser <script> context and concatenated bund
   win.globalThis = win;
   const ctx = vm.createContext(win);
 
-  const files = ["shared/render.js", "js/setlist.js", "js/penlight.js", "js/quiz-engine.js"];
+  const files = ["shared/render.js", "js/setlist.js", "js/penlight.js"];
   for (const rel of files) {
     vm.runInContext(fs.readFileSync(path.join(root, rel), "utf8"), ctx, { filename: rel });
   }
@@ -60,7 +59,6 @@ test("UMD modules load cleanly in browser <script> context and concatenated bund
   assert.equal(typeof win.ADO_SHARED.jaHTML, "function");
   assert.equal(typeof win.ADO_SETLIST.parseListHash, "function");
   assert.equal(typeof win.ADO_PENLIGHT.createPenlightClient, "function");
-  assert.equal(typeof win.ADO_QUIZ.buildTargets, "function");
 
   // Concatenated bundle simulation (matches build.mjs script concatenation)
   const bundleWin = { Date, Math, Array, Object, Set, Map, JSON, Number, String, Boolean, RegExp, Error, Infinity, NaN, setTimeout, clearTimeout };
@@ -71,8 +69,7 @@ test("UMD modules load cleanly in browser <script> context and concatenated bund
   vm.runInContext(bundleSrc, vm.createContext(bundleWin), { filename: "bundle.js" });
 
   assert.deepEqual([...bundleWin.ADO_SHARED.PEN_ORDER], ADO_SHARED.PEN_ORDER);
-  assert.equal(bundleWin.ADO_SETLIST.gradeOf(95), "S");
-  assert.equal(bundleWin.ADO_QUIZ.QZ_POINT.good, 0.6);
+  assert.equal(bundleWin.ADO_SETLIST.formatListHash(["show"]), "#list=show");
 });
 
 // ── 2. shared/render.js (Contract A) ─────────────────────────────────────────
@@ -301,7 +298,6 @@ test("shared/render: credKey, credHas, credRole, relatedOf, mainAct, lineAct, so
 
 test("js/setlist: parseListHash & formatListHash across Set, Map, plain object, and null", () => {
   assert.equal(ADO_SETLIST.STORAGE_KEY, "practice-setlist");
-  assert.equal(ADO_SETLIST.QUIZ_BEST_KEY, "quiz-best");
 
   const idSet = new Set(["usseewa", "show", "odo"]);
   const idMap = new Map([["usseewa", 1], ["show", 1]]);
@@ -319,7 +315,7 @@ test("js/setlist: parseListHash & formatListHash across Set, Map, plain object, 
   assert.equal(ADO_SETLIST.formatListHash(["usseewa", "show", "usseewa"]), "#list=usseewa,show");
 });
 
-test("js/setlist: storage load/save, toggle, gradeOf, loadQuizBest, computeMastery", () => {
+test("js/setlist: storage load/save and toggle", () => {
   const mem = new Map();
   const webStorage = {
     getItem: k => (mem.has(k) ? mem.get(k) : null),
@@ -348,41 +344,6 @@ test("js/setlist: storage load/save, toggle, gradeOf, loadQuizBest, computeMaste
   assert.deepEqual(t1, { ids: ["usseewa", "show"], added: true });
   const t2 = ADO_SETLIST.toggleSetlistId(t1.ids, "usseewa");
   assert.deepEqual(t2, { ids: ["show"], added: false });
-
-  assert.equal(ADO_SETLIST.gradeOf(100), "S");
-  assert.equal(ADO_SETLIST.gradeOf(95), "S");
-  assert.equal(ADO_SETLIST.gradeOf(94), "A");
-  assert.equal(ADO_SETLIST.gradeOf(85), "A");
-  assert.equal(ADO_SETLIST.gradeOf(84), "B");
-  assert.equal(ADO_SETLIST.gradeOf(70), "B");
-  assert.equal(ADO_SETLIST.gradeOf(69), "C");
-  assert.equal(ADO_SETLIST.gradeOf(50), "C");
-  assert.equal(ADO_SETLIST.gradeOf(49), "D");
-
-  mem.set(ADO_SETLIST.QUIZ_BEST_KEY, "[1,2,3]");
-  assert.deepEqual(ADO_SETLIST.loadQuizBest(webStorage), {});
-
-  mem.set(
-    ADO_SETLIST.QUIZ_BEST_KEY,
-    JSON.stringify({
-      usseewa: { score: 96, rate: 1 },
-      show: { score: 80, rate: 0.75 },
-      bad1: { score: "99" },
-      bad2: { score: null },
-      bad3: [100],
-      odo: { score: 85 }
-    })
-  );
-  const best = ADO_SETLIST.loadQuizBest(appStore);
-  assert.deepEqual(best, {
-    usseewa: { score: 96, rate: 1 },
-    show: { score: 80, rate: 0.75 },
-    odo: { score: 85, rate: 1 }
-  });
-
-  const freqIds = [...PRACTICE[1], ...PRACTICE[2], ...PRACTICE[3]];
-  const mastery = ADO_SETLIST.computeMastery(best, freqIds);
-  assert.deepEqual(mastery, { completed: 3, mastered: 2, total: freqIds.length });
 });
 
 // ── 4. js/penlight.js (Contract C) ───────────────────────────────────────────
@@ -547,138 +508,6 @@ test("js/penlight: exponential reconnect backoff while enabled and cancel on set
   assert.equal(sockets.length, countAtDisable);
 });
 
-// ── 5. js/quiz-engine.js (Contract D) ────────────────────────────────────────
-
-test("js/quiz-engine: builds exact show targets and matches Playwright E2E tolerances", () => {
-  const showLyrics = SONG_LYRICS.find(x => x.id === "show");
-  const showSong = hydrateSongs().find(s => s.id === "show");
-  const beat = BEAT.show;
-  const targets = ADO_QUIZ.buildTargets({
-    lines: showLyrics.lyrics,
-    beat,
-    dur: showSong.dur,
-    isOffbeat: ADO_SHARED.isOffbeat,
-    actMap: ADO_SHARED.ACT_MAP
-  });
-
-  assert.ok(targets.length > 10);
-  // First target is onset sing at 0.6s
-  assert.equal(targets[0].act, "sing");
-  assert.equal(targets[0].kind, "onset");
-  assert.equal(targets[0].t, 0.6);
-  assert.equal(targets[0].idx, 0);
-  assert.equal(targets[0].done, false);
-  assert.equal(targets[0].res, null);
-  assert.equal(targets[0].result, null);
-
-  // Verify exact test-ui.mjs clap beat math around 58.6s
-  const [bpm, off] = beat;
-  const P = 60 / bpm;
-  const k = Math.ceil((58.7 - off) / P);
-  const tk = off + k * P;
-
-  const clapTarget = targets.find(tg => tg.kind === "beat" && Math.abs(tg.t - tk) < 1e-6);
-  assert.ok(clapTarget, "Expected beat target at tk for show clap section");
-  assert.equal(clapTarget.act, "clap");
-
-  // Perfect at exact beat
-  const rPerf = ADO_QUIZ.judgeTap({ targets, t: tk });
-  assert.equal(rPerf.kind, "perfect");
-  assert.equal(rPerf.hit, clapTarget);
-  assert.ok(Math.abs(rPerf.delta) < 1e-9);
-  // judgeTap must be pure (does NOT mutate target)
-  assert.equal(clapTarget.res, null);
-  assert.equal(clapTarget.done, false);
-
-  // Mark target consumed and judge next beat with +0.12s offset -> Good
-  clapTarget.res = rPerf.kind;
-  clapTarget.result = rPerf.kind;
-  clapTarget.done = true;
-
-  const rGood = ADO_QUIZ.judgeTap({ targets, t: tk + P + 0.12 });
-  assert.equal(rGood.kind, "good");
-  assert.ok(Math.abs(rGood.delta - 0.12) < 1e-6);
-
-  // Halfway between beats -> stray
-  const rStray = ADO_QUIZ.judgeTap({ targets, t: tk + 2 * P + P / 2 });
-  assert.equal(rStray.kind, "stray");
-  assert.equal(rStray.hit, null);
-  assert.equal(rStray.delta, null);
-});
-
-test("js/quiz-engine: offbeat claps only target beats 2 and 4 (bar === 1 || bar === 3) and rate scales window", () => {
-  const Ten = makeT("en");
-  const beat = [120, 0.5, 1]; // P = 0.5s; beats at 0.5 (bar 0), 1.0 (bar 1), 1.5 (bar 2), 2.0 (bar 3), 2.5 (bar 0), 3.0 (bar 1)
-  const targets = ADO_QUIZ.buildTargets({
-    lines: [
-      { time: 0.4, acts: ["clap"], call: "Off-beat", duration: 3.0 }
-    ],
-    beat,
-    dur: 10,
-    isOffbeat: txt => ADO_SHARED.isOffbeat(txt, Ten)
-  });
-
-  // Only bars 1 and 3: t = 1.0, 2.0, 3.0
-  assert.deepEqual(targets.map(x => x.t), [1.0, 2.0, 3.0]);
-  assert.equal(ADO_QUIZ.quizAct({ acts: ["clap"], call: "Off-beat" }, txt => ADO_SHARED.isOffbeat(txt, Ten)), "clap");
-
-  // At 0.5x playback speed, beat window scales by 0.5 (perfect <= 0.04, good <= 0.08)
-  assert.equal(ADO_QUIZ.judgeTap({ targets, t: 1.03, rate: 0.5 }).kind, "perfect");
-  assert.equal(ADO_QUIZ.judgeTap({ targets, t: 1.06, rate: 0.5 }).kind, "good");
-  assert.equal(ADO_QUIZ.judgeTap({ targets, t: 1.10, rate: 0.5 }).kind, "stray");
-
-  // Real gyakkou offbeat section check
-  const gyakkouLyrics = SONG_LYRICS.find(x => x.id === "gyakkou");
-  const gTargets = ADO_QUIZ.buildTargets({
-    lines: gyakkouLyrics.lyrics,
-    beat: BEAT.gyakkou,
-    dur: 250,
-    isOffbeat: ADO_SHARED.isOffbeat
-  });
-  const [gBpm, gOff] = BEAT.gyakkou;
-  const gP = 60 / gBpm;
-  const offbeatClaps = gTargets.filter(tg => tg.kind === "beat" && tg.label.includes("反拍"));
-  assert.ok(offbeatClaps.length > 0);
-  for (const tg of offbeatClaps) {
-    const k = Math.round((tg.t - gOff) / gP);
-    const bar = ((k % 4) + 4) % 4;
-    assert.ok(bar === 1 || bar === 3, `Expected bar 1 or 3 for offbeat clap, got bar ${bar}`);
-  }
-});
-
-test("js/quiz-engine: summarizeQuiz computes score, grade, skipped, and per-action breakdown", () => {
-  const targets = [
-    { t: 1, act: "sing", kind: "onset", done: true, res: "perfect", result: "perfect" },
-    { t: 2, act: "clap", kind: "beat", done: true, result: "good", res: "good" },
-    { t: 3, act: "clap", kind: "beat", done: true, res: "miss" },
-    { t: 4, act: "wave", kind: "onset", done: true, res: "skip" },
-    { t: 5, act: "call", kind: "onset", done: true, result: "skipped" }
-  ];
-
-  const sum = ADO_QUIZ.summarizeQuiz({ targets, extra: 2 });
-  // (1 + 0.6 + 0) / 3 = 53.33 -> 53 (C)
-  assert.equal(sum.score, 53);
-  assert.equal(sum.grade, "C");
-  assert.equal(sum.total, 3);
-  assert.equal(sum.skipped, 2);
-  assert.equal(sum.judged, 3);
-  assert.equal(sum.perfect, 1);
-  assert.equal(sum.good, 1);
-  assert.equal(sum.miss, 1);
-  assert.equal(sum.extra, 2);
-  assert.deepEqual(sum.per, {
-    sing: { hit: 1, total: 1 },
-    clap: { hit: 1, total: 2 }
-  });
-
-  // Explicit counts override derivation
-  const explicit = ADO_QUIZ.summarizeQuiz({ perfect: 19, good: 1, miss: 0, extra: 1 });
-  assert.equal(explicit.score, 98);
-  assert.equal(explicit.grade, "S");
-  assert.equal(explicit.total, 20);
-  assert.equal(explicit.judged, 20);
-});
-
 test("shared/render: hold override in penOf and single Latin char in jaHTML", () => {
   const holdPen = ADO_SHARED.penOf({ id: "usseewa", hold: true }, PEN);
   assert.equal(holdPen.none, true);
@@ -734,31 +563,4 @@ test("js/penlight: SecurityError and maxRetries transition safely to unavailable
   sockets[2].fail();
   assert.equal(attempts, 3);
   assert.equal(c2.state, "unavailable");
-});
-
-test("js/quiz-engine: segment merging, lineEnd callback, and nearest-target priority", () => {
-  // Two adjacent wave lines with gap < 0.05 merge into 1 onset; third line with gap >= 0.05 starts new segment
-  const targets = ADO_QUIZ.buildTargets({
-    lines: [
-      { t: 1.0, dur: 1.0, acts: ["wave"], sing: [], call: null },
-      { t: 2.02, dur: 1.0, acts: ["wave"], sing: [], call: null },
-      { t: 4.0, dur: 1.0, acts: ["wave"], sing: [], call: null }
-    ],
-    dur: 10,
-    actMap: ADO_SHARED.ACT_MAP
-  });
-  assert.equal(targets.length, 2);
-  assert.deepEqual(targets.map(t => t.t), [1.0, 4.0]);
-  assert.equal(targets[0].label, "舉手揮動");
-
-  // Nearest pending target wins, ignoring already consumed targets
-  const custom = [
-    { t: 10.0, act: "clap", kind: "beat", win: [0.08, 0.16], done: true, res: "perfect" },
-    { t: 10.2, act: "clap", kind: "beat", win: [0.08, 0.16], done: false, res: null },
-    { t: 10.4, act: "clap", kind: "beat", win: [0.08, 0.16], done: false, result: "miss" }
-  ];
-  const r = ADO_QUIZ.judgeTap({ targets: custom, t: 10.13 });
-  assert.equal(r.hit, custom[1]);
-  assert.equal(r.kind, "perfect");
-  assert.ok(Math.abs(r.delta - -0.07) < 1e-6);
 });

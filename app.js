@@ -3,7 +3,6 @@
   const SHARED = window.ADO_SHARED || {};
   const SETLIST = window.ADO_SETLIST || {};
   const PENLIGHT = window.ADO_PENLIGHT || {};
-  const QUIZ = window.ADO_QUIZ || {};
 
   // ── 語言：<html data-lang> 由建置寫入（zh／en／ja）；文字以中文原文當 key 查 i18n.js 的字典，查不到就顯示中文
   // ROOT：英文、日文版在 /en/、/jp/ 底下，歌詞檔、更新日誌這些共用檔案要往上一層找
@@ -255,19 +254,6 @@
     const has = ids.includes(id);
     return { ids: has ? ids.filter(x => x !== id) : [...ids, id], added: !has };
   };
-  const gradeOf = score => (SETLIST.gradeOf ? SETLIST.gradeOf(score) : (score >= 95 ? "S" : score >= 85 ? "A" : score >= 70 ? "B" : score >= 50 ? "C" : "D"));
-  const loadQuizBest = (st = store) => {
-    if (SETLIST.loadQuizBest) return SETLIST.loadQuizBest(st);
-    try {
-      const parsed = JSON.parse(st.get("quiz-best") || "{}");
-      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
-      const out = {};
-      Object.entries(parsed).forEach(([id, v]) => {
-        if (v && typeof v === "object" && !Array.isArray(v) && typeof v.score === "number" && Number.isFinite(v.score)) out[id] = v;
-      });
-      return out;
-    } catch (e) { return {}; }
-  };
   // 練習次數：{ 歌曲 id: 次數 }，記在這台裝置（算法見下面的 countPractice）
   const PRACTICE_KEY = "practice-count";
   const loadPractice = (st = store) => {
@@ -279,19 +265,14 @@
       return out;
     } catch (e) { return {}; }
   };
-  const computeMastery = (best, freqIds) => {
-    if (SETLIST.computeMastery) return SETLIST.computeMastery(best, freqIds);
-    let completed = 0, mastered = 0;
-    freqIds.forEach(id => {
-      const entry = best && best[id];
-      if (entry && typeof entry.score === "number" && Number.isFinite(entry.score)) {
-        completed++;
-        if (entry.score >= 85) mastered++;
-      }
-    });
-    return { completed, mastered, total: freqIds.length };
-  };
-
+  // 全站微互動（js/micro.js）：滑動指示、原地完成、數字彈跳、區塊浮現；沒載到就全部略過
+  const MICRO = window.ADO_MICRO || null;
+  const microPop = (el, k) => { if (MICRO && el) MICRO.pop(el, k); };
+  if (MICRO) {
+    // 頂欄導覽：底線跟著滑鼠走；歌詞字體大小：實心膠囊滑過去
+    document.querySelectorAll(".bar-nav").forEach(box => MICRO.seg(box, { item: ".bar-nav-link", mode: "line", follow: true }));
+    document.querySelectorAll(".sheet-seg").forEach(box => MICRO.seg(box, { item: "button", mode: "pill" }));
+  }
   // 分享圖卡（js/share-card.js）：圖上的網址、日期、每首歌的手燈色
   const CARD = window.ADO_CARD || null, CARD_SITE = "ado.kuti.cc";
   const cardColors = s => { const p = penOf(s); return p.none ? [] : p.keys.map(k => (k === "彩" ? "rainbow" : PENC[k] ? PENC[k][1] : null)).filter(Boolean); };
@@ -317,9 +298,6 @@
   }
   let navQueue = loadNavQueue();
   const cntSetlistEl = document.getElementById("cntSetlist");
-  const masteryBarEl = document.getElementById("masteryBar");
-  const masteryLabelEl = document.getElementById("masteryLabel");
-  const masteryFillEl = document.getElementById("masteryFill");
   const setlistBarEl = document.getElementById("setlistBar");
   const setlistInfoEl = document.getElementById("setlistInfo");
   const setlistPlayBtn = document.getElementById("setlistPlayBtn");
@@ -331,15 +309,6 @@
 
   const activeSetlistIds = () => (sharedList || mySetlist).filter(id => BY[id]);
 
-  function updateMasteryBar() {
-    if (!masteryBarEl) return;
-    const best = loadQuizBest(store);
-    const { completed, mastered, total } = computeMastery(best, FREQ_ALL);
-    masteryBarEl.hidden = completed === 0;
-    if (masteryLabelEl) masteryLabelEl.textContent = T("常唱曲熟練度 {0}／{1} 首", mastered, total);
-    if (masteryFillEl) masteryFillEl.style.width = `${total > 0 ? Math.round((mastered / total) * 100) : 0}%`;
-  }
-
   function syncToolSetlistBtn() {
     if (!toolSetlistBtn) return;
     const inList = !!(S && mySetlist.includes(S.id));
@@ -350,7 +319,11 @@
   }
 
   function syncSetlistUi() {
-    if (cntSetlistEl) cntSetlistEl.textContent = String(mySetlist.length);
+    if (cntSetlistEl && cntSetlistEl.textContent !== String(mySetlist.length)) {
+      const had = cntSetlistEl.textContent !== "";
+      cntSetlistEl.textContent = String(mySetlist.length);
+      if (had) microPop(cntSetlistEl, 1.4);
+    }
     syncToolSetlistBtn();
     if (!setlistBarEl) return;
     const showBar = filter === "setlist" || !!sharedList;
@@ -378,7 +351,7 @@
     document.querySelectorAll("[data-f]").forEach(x => x.setAttribute("aria-pressed", String(x.dataset.f === filter)));
   }
 
-  function toggleSetlistSong(id) {
+  function toggleSetlistSong(id, fromBtn) {
     if (!BY[id]) return;
     const res = toggleSetlistId(mySetlist, id);
     mySetlist = res.ids;
@@ -391,7 +364,10 @@
       btn.title = label;
     });
     if (filter === "setlist" && !sharedList) renderList();
-    toast(T(res.added ? "已加入待練清單" : "已移出待練清單"));
+    // 歌單上的書籤：圖示彈一下；「更多」選單裡的那顆：原地變成「✓ 已加入」，不另外跳通知
+    list.querySelectorAll(`.setlist-btn[data-setlist-id="${id}"] svg`).forEach(svg => microPop(svg, 1.35));
+    if (fromBtn && MICRO) MICRO.done(fromBtn, T(res.added ? "已加入待練清單" : "已移出待練清單"));
+    else toast(T(res.added ? "已加入待練清單" : "已移出待練清單"));
   }
 
   // 螢光棒顏色的小圓點
@@ -417,17 +393,13 @@
     return "";
   };
 
-  const rowHtml = (s, quizBest = loadQuizBest(store), mySet = new Set(mySetlist), plays = loadPractice()) => {
-    const bestEntry = quizBest && quizBest[s.id];
-    const grade = bestEntry && typeof bestEntry.score === "number" ? gradeOf(bestEntry.score) : "";
-    const gradeTitle = grade ? T("測驗最高分：{0} 分（{1}）", bestEntry.score, grade) : "";
-    const gradeBadge = grade ? `<span class="quiz-grade grade-${grade.toLowerCase()}" title="${esc(gradeTitle)}" aria-label="${esc(gradeTitle)}">${grade}</span>` : "";
+  const rowHtml = (s, mySet = new Set(mySetlist), plays = loadPractice()) => {
     const n = plays[s.id] || 0, playsTitle = n ? T("已練 {0} 次", n) : "";
     const playsBadge = n ? `<span class="practice-n" title="${esc(playsTitle)}" aria-label="${esc(playsTitle)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3"/></svg>${n}</span>` : "";
     const inList = mySet.has(s.id);
     const setlistLbl = T(inList ? "移出待練清單" : "加入待練清單");
     const setlistBtn = `<button type="button" class="setlist-btn" data-setlist-id="${s.id}" aria-pressed="${inList}" aria-label="${esc(setlistLbl)}" title="${esc(setlistLbl)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v17l-6-4-6 4V4z"/></svg></button>`;
-    return `<li><a class="song" href="song/${s.id}/" data-id="${s.id}">${thumb(s, 80, 45, true)}<span class="song-main"><span class="name"><span class="ja" lang="ja">${esc(s.ja)}</span><span class="sub"><span class="zh">${esc(subOf(s))}</span>${tierTagOf(s)}${liveTagOf(s)}${penDots(s)}</span></span><span class="acts">${actIcons(s)}${s.free ? `<span class="free">${T("自由搖")}</span>` : ""}${sort === "cheer" && s.cheer ? `<span class="cnt">${T("{0} 句", s.cheer)}</span>` : ""}${playsBadge}${gradeBadge}</span></span></a>${setlistBtn}</li>`;
+    return `<li><a class="song" href="song/${s.id}/" data-id="${s.id}">${thumb(s, 80, 45, true)}<span class="song-main"><span class="name"><span class="ja" lang="ja">${esc(s.ja)}</span><span class="sub"><span class="zh">${esc(subOf(s))}</span>${tierTagOf(s)}${liveTagOf(s)}${penDots(s)}</span></span><span class="acts">${actIcons(s)}${s.free ? `<span class="free">${T("自由搖")}</span>` : ""}${sort === "cheer" && s.cheer ? `<span class="cnt">${T("{0} 句", s.cheer)}</span>` : ""}${playsBadge}</span></span></a>${setlistBtn}</li>`;
   };
   let searchTimer = 0;
   const FILTER_LABEL = { original: "原創曲", collab: "合作曲", cover: "翻唱", live: "現場", frequent: "常唱精選", cheer: "有應援", setlist: "待練清單", all: "全部" };
@@ -520,13 +492,14 @@
     const cleanTerm = cleanSearchStr(term);
     const matchesTerm = s => !term || matchScore(s, term, cleanTerm) >= 0;
     const rows = currentListSongs();
-    const quizBest = loadQuizBest(store), mySet = new Set(mySetlist), plays = loadPractice();
-    list.innerHTML = rows.map(s => rowHtml(s, quizBest, mySet, plays)).join("");
+    const mySet = new Set(mySetlist), plays = loadPractice();
+    list.innerHTML = rows.map(s => rowHtml(s, mySet, plays)).join("");
     const plain = !term && (filter === "original" || filter === "all"), total = rows.length;
     const allMatchCount = term && filter !== "all" ? SONGS.filter(matchesTerm).length : 0;
     list.classList.remove("collapsed");
     syncListPaging();
-    countEl.textContent = plain ? T("{0} 首", total) : T("{0} 首符合", total);
+    const countText = plain ? T("{0} 首", total) : T("{0} 首符合", total);
+    if (countEl.textContent !== countText) { const had = !!countEl.textContent; countEl.textContent = countText; if (had) microPop(countEl, 1.12); }
     if (listSearchHint) {
       if (total > 0 && term && filter !== "all" && allMatchCount > total) {
         listSearchHint.hidden = false;
@@ -580,7 +553,7 @@
   });
   if (toolSetlistBtn) {
     toolSetlistBtn.addEventListener("click", () => {
-      if (S) toggleSetlistSong(S.id);
+      if (S) toggleSetlistSong(S.id, toolSetlistBtn);
     });
   }
   if (setlistPlayBtn) {
@@ -600,7 +573,7 @@
       if (!ids.length) return;
       const base = LYV ? new URL("./", document.baseURI).href : `${location.origin}${location.pathname}`;
       const url = base + formatListHash(ids);
-      try { await navigator.clipboard.writeText(url); toast(T("已複製待練清單分享連結")); }
+      try { await navigator.clipboard.writeText(url); MICRO ? MICRO.done(setlistShareBtn, T("已複製")) : toast(T("已複製待練清單分享連結")); }
       catch (e) { prompt(T("複製這個連結："), url); }
     });
   }
@@ -619,7 +592,7 @@
           more: n => T("……還有 {0} 首", n), site: CARD_SITE, date: cardDate(), tagline: T("看 MV 跟著歌詞一起練應援")
         });
         const how = await CARD.deliver(blob, "ado-setlist.png", T("我的 Ado 待練清單") + ` ${CARD_SITE}`);
-        if (how === "downloaded") toast(T("已下載圖片"));
+        if (how === "downloaded") MICRO ? MICRO.done(setlistImgBtn, T("已下載")) : toast(T("已下載圖片"));
       } catch (e) { toast(T("圖片做不出來，請再試一次")); }
       finally { setlistImgBtn.disabled = activeSetlistIds().length === 0; }
     });
@@ -972,11 +945,15 @@
     syncSort();
     syncFilterChips();
     syncSubFilters();
-    updateMasteryBar();
     syncSetlistUi();
     renderList();
     setupShelf(STARTERS, "shelf");
     setupShelf(LATEST, "latestShelf");
+    if (MICRO) {
+      document.querySelectorAll(".chips, .sub-chips").forEach(box => MICRO.seg(box, { item: ".chip, .sub-chip", target: el => el.firstElementChild || el, mode: "ring" }));
+      // 書架卡片、常見問題捲進畫面時依序浮現（長歌單不做，找歌不用等）
+      MICRO.reveal(document.querySelectorAll("#shelf > li, #latestShelf > li, #faq .faq-item, .home-guide > *"));
+    }
     const idxNav = document.getElementById("songIndex");
     const reelNowEl = document.getElementById("reelNow");
     const yearBtn = document.getElementById("reelYearBtn");
@@ -1185,29 +1162,10 @@
     }
   }
 
-  // 「隨機練一首」：按下去那一刻才抽（首頁的點擊處理接著用 data-id 換頁）；只抽有應援資料的歌，不抽剛剛練過的那首
-  const randomLink = document.getElementById("randomLink");
-  const pickRandom = () => {
-    const last = recentIds()[0], pool = SONGS.filter(s => !s.hold && s.tips.length && s.id !== last), s = pool[Math.floor(Math.random() * pool.length)];
-    if (!s) return;
-    randomLink.dataset.id = s.id;
-    randomLink.href = `song/${s.id}/`;
-  };
-  let randomPickedByKey = false;
-  randomLink.addEventListener("keydown", e => {
-    if (e.key === "Enter") {
-      randomPickedByKey = true;
-      pickRandom();
-    }
-  });
-  randomLink.addEventListener("click", () => {
-    if (randomPickedByKey) { randomPickedByKey = false; return; }
-    pickRandom();
-  });
-
   // 書架：推薦先練的 9 首＋最近發佈的 6 首；下方進度條跟著捲動走，箭頭到底就停用
   const STARTERS = FREQ_BY_TIER[1].map(id => BY[id]).filter(Boolean);
   const LATEST = SONGS.filter(s => !s.upcoming).sort((a, b) => (b.date || "").localeCompare(a.date || "") || a.no - b.no).slice(0, 6);
+  const cdHover = matchMedia("(hover: hover) and (pointer: fine)").matches && !reduce;
   function setupShelf(songs, prefix) {
     const shelf = document.getElementById(prefix);
     const shelfNav = document.getElementById(`${prefix}Nav`);
@@ -1234,6 +1192,24 @@
       if (had === shelfPrev && shelfPrev.disabled) shelfNext.focus();
       else if (had === shelfNext && shelfNext.disabled) shelfPrev.focus();
     }
+    // 滑過封面：銀色 CD 從封面後面抽出一點，跟著游標傾斜、反光；第一次滑過才放進 DOM（觸控裝置、減少動態效果不做）
+    if (cdHover) {
+      shelf.addEventListener("pointerover", e => {
+        const card = e.target.closest(".card[data-id]");
+        if (!card || card.querySelector(".card-disc") || !window.ADO_CD || !BY[card.dataset.id]) return;
+        const disc = document.createElement("span");
+        disc.className = "card-disc"; disc.setAttribute("aria-hidden", "true");
+        disc.innerHTML = window.ADO_CD(BY[card.dataset.id]);
+        card.prepend(disc);
+      });
+      shelf.addEventListener("pointermove", e => {
+        const card = e.target.closest(".card[data-id]");
+        if (!card) return;
+        const r = card.getBoundingClientRect();
+        card.style.setProperty("--px", ((e.clientX - r.left) / r.width - .5).toFixed(3));
+        card.style.setProperty("--py", ((e.clientY - r.top) / r.height - .5).toFixed(3));
+      }, { passive: true });
+    }
     shelf.addEventListener("scroll", () => { if (!shelfTick) shelfTick = requestAnimationFrame(measureShelf); }, { passive: true });
     if (window.ResizeObserver) new ResizeObserver(() => measureShelf()).observe(shelf);
     [[shelfPrev, -1], [shelfNext, 1]].forEach(([b, dir]) => b.addEventListener("click", () => shelf.scrollBy({ left: dir * shelf.clientWidth * .8, behavior: reduce ? "auto" : "smooth" })));
@@ -1242,23 +1218,10 @@
   if (!document.documentElement.dataset.song) ensureHomeReady();
   lyLoaded.then(() => { if (homeReady) renderList(); });
 
-  // 最近看過：記最多 3 首在這台裝置；主視覺顯示「繼續練〈最近那首〉」
-  const resumeLink = document.getElementById("resumeLink"), resumeName = document.getElementById("resumeName");
-  const recentIds = () => { try { return JSON.parse(store.get("recent") || "[]").filter(id => BY[id]); } catch (e) { return []; } };
-  function renderRecent() {
-    const id = recentIds()[0];
-    resumeLink.hidden = !id;
-    if (!id) return;
-    resumeLink.href = `song/${id}/`;
-    resumeLink.dataset.id = id;
-    resumeName.textContent = BY[id].ja;
-  }
-  const remember = id => store.set("recent", JSON.stringify([id, ...recentIds().filter(x => x !== id)].slice(0, 3)));
-  // 圖示說明：只列清單裡用得到的動作；主視覺說明裡的歌曲數也照實際資料
+  // 圖示說明：只列清單裡用得到的動作
   const usedActs = new Set(SONGS.flatMap(s => s.acts.filter(a => a !== "listen")));
   document.getElementById("homeLegend").innerHTML = Object.keys(ACT).filter(a => usedActs.has(a))
     .map(a => `<span class="a-${a}">${icon(a)}${ACT[a].name}</span>`).join("");
-  document.getElementById("factSongs").textContent = SONGS.length;
 
   // ── 頂欄：一往下捲就變半透明；主視覺與歌單搜尋框都離開視野後才顯示頂欄搜尋鈕 ──
   const bar = document.getElementById("bar"), heroSearch = document.getElementById("heroSearch");
@@ -1284,9 +1247,10 @@
   }
   syncBar();
 
-  // ── 下拉選單（頂欄的手燈 App、語言、外觀，首頁的曲目年份）：點外面、按 Esc 或打開另一個就關；方向鍵在項目間移動 ──
-  const barMenus = [["lampBtn", "lampPop"], ["langBtn", "langPop"], ["themeBtn", "themePop"], ["reelYearBtn", "reelYearPop"]].map(([b, p]) => ({ btn: document.getElementById(b), pop: document.getElementById(p) })).filter(m => m.btn && m.pop);
-  const menuItems = m => [...m.pop.querySelectorAll('[role^="menuitem"]')];
+  // ── 下拉選單（頂欄的漢堡選單：外觀、語言、手燈 App；首頁的曲目年份）：點外面、按 Esc 或打開另一個就關；方向鍵在項目間移動 ──
+  const barMenus = [["barMenuBtn", "barMenuPop"], ["reelYearBtn", "reelYearPop"]].map(([b, p]) => ({ btn: document.getElementById(b), pop: document.getElementById(p) })).filter(m => m.btn && m.pop);
+  // 藏起來的項目（例如這台電腦用不到的那顆手燈程式下載）不算，方向鍵才不會卡在看不到的項目上
+  const menuItems = m => [...m.pop.querySelectorAll('[role^="menuitem"]')].filter(el => !el.hidden);
   function closeMenus(except) {
     barMenus.forEach(m => {
       if (m === except || m.pop.hidden) return;
@@ -1329,13 +1293,6 @@
   });
 
   // ── 外觀：淺色／深色／跟隨系統，記在這台裝置（head 裡的小段程式已經先套過一次） ──
-  const themeBtn = document.getElementById("themeBtn"), themeIco = document.getElementById("themeIco");
-  const THEME_ICON = {
-    light: "M12 7.5a4.5 4.5 0 1 0 0 9a4.5 4.5 0 1 0 0-9zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4",
-    dark: "M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z",
-    system: "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18zM12 3v18"
-  };
-  const THEME_NAME = { light: T("淺色"), dark: T("深色"), system: T("跟隨系統") };
   const sysLight = matchMedia("(prefers-color-scheme: light)");
   const themePref = () => { const p = store.get("theme"); return p === "light" || p === "dark" ? p : "system"; };
   // 手機瀏覽器頂端的顏色跟著頁面底色；沉浸模式一律深色
@@ -1346,12 +1303,9 @@
   let pipWin = null, pipEls = null, canvasPip = null, isPipActive = false;
   let lastPipLine = -2, lastPipPlayState = null, lastPipSongNo = -1, lastPipLines = null, lastPipPct = -1;
   let venue = null, venueP = null, venueRO = null, venueResizeHandler = null;
-  let quizStartSeq = 0;
   function applyTheme() {
     const p = themePref();
     document.documentElement.dataset.theme = p === "light" || (p === "system" && sysLight.matches) ? "light" : "dark";
-    themeIco.setAttribute("d", THEME_ICON[p]);
-    themeBtn.setAttribute("aria-label", T("外觀：{0}", THEME_NAME[p]));
     document.querySelectorAll("[data-theme-pick]").forEach(b => b.setAttribute("aria-checked", String(b.dataset.themePick === p)));
     syncThemeColor();
     if (typeof syncPipState === "function") syncPipState();
@@ -1366,7 +1320,15 @@
   // ── 手燈 App 下載（PenlightSync）：抓最新版本，把下載連結、版本和檔案大小填進選單 ──
   const lampDlWinLink = document.getElementById("lampDlWinLink"), lampDlMacLink = document.getElementById("lampDlMacLink");
   const lampDlWinDesc = document.getElementById("lampDlWinDesc"), lampDlMacDesc = document.getElementById("lampDlMacDesc");
-  [[lampDlWinLink, "Windows"], [lampDlMacLink, "macOS"]].forEach(([a, os]) => a.addEventListener("click", () => toast(T("✨ 已開始下載 PenlightSync {0} 版！", os))));
+  document.querySelectorAll("[data-lamp-os]").forEach(a => a.addEventListener("click", () => toast(T("✨ 已開始下載 PenlightSync {0} 版！", a.dataset.lampOs === "mac" ? "macOS" : "Windows"))));
+  // 頂欄選單和頁尾都只留這台電腦能用的那一顆下載（iPad 會自稱 Mac，用觸控點數排除）；手機、平板、Linux 兩顆都藏，改顯示說明
+  {
+    const pf = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || "", ua = navigator.userAgent || "";
+    const os = /mac/i.test(pf) && navigator.maxTouchPoints <= 1 ? "mac" : /win/i.test(pf) || /windows nt/i.test(ua) ? "win" : "";
+    document.querySelectorAll("[data-lamp-os]").forEach(a => { a.hidden = a.dataset.lampOs !== os; });
+    document.querySelectorAll("[data-lamp-none]").forEach(el => { el.hidden = !!os; });
+    document.querySelectorAll("[data-lamp-note]").forEach(el => { el.hidden = !os; });
+  }
   const LAMP_RELEASE_KEY = "penlight-sync-release-v1";
   const LAMP_DL_PREFIX = "https://github.com/Gcree/penlight-sync/releases/download/";
   let lampReleaseLoaded = false;
@@ -1408,8 +1370,9 @@
       })
       .catch(() => { lampReleaseLoaded = false; });
   }
-  const lampBtnEl = document.getElementById("lampBtn");
-  if (lampBtnEl) lampBtnEl.addEventListener("click", loadLampRelease);
+  // 打開頂欄的漢堡選單時才去抓（手燈 App 的下載連結在選單裡）
+  const barMenuBtnEl = document.getElementById("barMenuBtn");
+  if (barMenuBtnEl) barMenuBtnEl.addEventListener("click", loadLampRelease);
 
   // ── 加入主畫面 Toast（PWA Install Toast） ──
   const pwaToast = document.getElementById("pwaToast");
@@ -1551,15 +1514,20 @@
     });
   }
 
-  // 第一次造訪或超過 7 天：載入 2.5 秒後主動提示 toast（僅在首頁提示，不遮擋歌詞）
+  // 第一次造訪或超過 7 天：主動提示 toast。只在首頁提示（不遮擋歌詞），而且等主視覺的搜尋欄捲出畫面才出來，
+  // 不然提示會剛好蓋在搜尋欄和「練這首」按鈕上；載入後至少等 2.5 秒
   if (!isPWA) {
     const dismissedTime = parseInt(store.get("install-dismissed") || "0", 10);
     const oneWeek = 7 * 24 * 60 * 60 * 1000;
-    if (!dismissedTime || (Date.now() - dismissedTime > oneWeek)) {
+    const heroSearchWrap = document.getElementById("heroSearchWrap");
+    if (heroSearchWrap && (!dismissedTime || (Date.now() - dismissedTime > oneWeek))) {
       setTimeout(() => {
-        if (!document.body.classList.contains("on-song")) {
+        const io = new IntersectionObserver(([e]) => {
+          if (e.isIntersecting || homeV.hidden || document.body.classList.contains("on-song")) return;
+          io.disconnect();
           showPwaToast(8000);
-        }
+        });
+        io.observe(heroSearchWrap);
       }, 2500);
     }
   }
@@ -2044,7 +2012,6 @@
     updateVideoSourceUi();
     videoMsg("");
     hideAlert();
-    quizStop();
 
     const doSwitch = (ok = true) => {
       if (seq !== switchSeq || S !== song || songV.hidden) return;
@@ -2053,8 +2020,6 @@
       hideAlert();
       blasted = false;
       renderLines(!ok);
-      document.getElementById("toolQuiz").disabled = !TAGGED;
-      document.querySelectorAll('[data-tool="click"]').forEach(b => b.disabled = !BEAT[song.id] || targetSource === "live");
 
       const targetSpec = activeVideoSpec(song, targetSource);
       const targetKey = activeVideoKey(targetSpec);
@@ -2377,7 +2342,7 @@
   }
   function toggleLoop() {
     if (LOOP) return clearLoop(true);
-    if (!LINES.length || QZ || !ready) return;
+    if (!LINES.length || !ready) return;
     const t = now(), li = lineAt(t);
     setLoop(li >= 0 ? li : Math.min(LINES.length - 1, nextIdxAt(t)));
     toast(T("重複這句，再按一次「重複」或 R 取消；點別句可以延伸範圍"));
@@ -2394,7 +2359,7 @@
     seek(LINES[i].t);
   }
   function loopCheck(t, playing) {
-    if (!LOOP || !playing || QZ || performance.now() - loopSeekAt < 700) return;
+    if (!LOOP || !playing || performance.now() - loopSeekAt < 700) return;
     const a = loopA(), b = loopB();
     // 遠遠跑出範圍：使用者自己拉了進度條或跳段，不再拉回來
     if (t < a - 1.5 || t > b + 2.5) return clearLoop(true);
@@ -2706,10 +2671,10 @@
   }
 
   function openSong(s, t = 0) {
-    quizStop(); closeSheets(); playerRetries = 0;
-    switchSeq++; quizStartSeq++; karaokeLoadSeq++; karaokeLoadingId = null; karaokeTiming = null;
+    closeSheets(); playerRetries = 0;
+    switchSeq++; karaokeLoadSeq++; karaokeLoadingId = null; karaokeTiming = null;
     clearRippleTimers(); lastCueNextHtml = ""; lastTrackPct = -1; blasted = false;
-    S = s; curKey = null; hideAlert(); START = t; remember(s.id); clearLoop(); resetPracticeCount();
+    S = s; curKey = null; hideAlert(); START = t; clearLoop(); resetPracticeCount();
     if (routeSource) {
       videoSourceOverride = routeSource;
       routeSource = null;
@@ -2745,7 +2710,6 @@
     paintNav(s);
     fillSong();
     paintRelated(s);
-    document.querySelectorAll('[data-tool="click"]').forEach(b => b.disabled = !BEAT[s.id] || curSrc === "live");
     loadVideo();
     updateAmbientColors(s);
     if (!hasDocPip()) prepCanvasPip();
@@ -2771,8 +2735,6 @@
     } else if (OPT.karaoke && curSrc === "mv" && LINES.length > 0 && (!karaokeTiming || karaokeTiming.songId !== s.id)) {
       loadKaraokeTiming(s);
     }
-    // 測驗要有逐行應援才出得了題
-    document.getElementById("toolQuiz").disabled = !TAGGED;
     document.getElementById("cueSummary").innerHTML = TAGGED ? s.tips.map(t => `<li>${esc(t)}</li>`).join("") : "";
     document.getElementById("cueIcon").innerHTML = `<use href="#${ACT[s.acts[0] || "listen"].icon}"/>`;
     cueBox.className = "cue";
@@ -2965,7 +2927,7 @@
   function hideAlert() { if (alKey) { al.className = "alert"; alKey = ""; } cueFrame.style.opacity = 0; }
   function alerts(t, playing, cue) {
     // 測驗中不提示：字卡和邊框光都會洩題
-    if (!alertOn || !playing || !cue || QZ) return hideAlert();
+    if (!alertOn || !playing || !cue) return hideAlert();
     const b = beatAt(t), pulse = b && !reduce ? beatPulse(b) * (b.known && !b.down ? .6 : 1) : 0;
     al.style.setProperty("--pulse", pulse.toFixed(3));
     // 「唱」最後的 Clap Clap Clap：三下圓點
@@ -3018,7 +2980,7 @@
     return id;
   }
   function spawnGlyphWave(targetEl) {
-    if (!targetEl || OPT.light === false || reduce || QZ) return;
+    if (!targetEl || OPT.light === false || reduce) return;
     const old = targetEl.querySelectorAll(".chorus-glyph-wave");
     old.forEach(w => w.remove());
 
@@ -3036,7 +2998,7 @@
   }
 
   function triggerChorusRipples(lineEl, lineData, isClimax) {
-    if (!lineEl || OPT.light === false || reduce || QZ) return;
+    if (!lineEl || OPT.light === false || reduce) return;
     const sungEls = lineEl.querySelectorAll(".sung");
     if (sungEls.length) {
       sungEls.forEach((el, idx) => {
@@ -3315,6 +3277,8 @@
     sh.dlg.classList.toggle("as-sheet", asSheet);
     sh.dlg.style.left = sh.dlg.style.top = "";
     if (asSheet) sh.dlg.showModal(); else { sh.dlg.show(); placeSheet(sh, btn); }
+    // 抽屜裡的項目依序滑上來：照看得到的順序編號（樣式在 .sheet.as-sheet[open] .pop-item）
+    if (asSheet) [...sh.dlg.querySelectorAll(".pop-item, .sheet-row")].filter(el => el.getClientRects().length).forEach((el, i) => el.style.setProperty("--i", Math.min(i, 12)));
     sh.btns.forEach(b => b.setAttribute("aria-expanded", "true"));
     // 用鍵盤打開時焦點移到第一個可見項目
     if (!asSheet) {
@@ -3381,9 +3345,9 @@
 
   // ── 練習工具 ──
   // 優先級判斷：現場影片 (Live Video) > MV > 演唱會音源 (Live Audio)；有現場影片時預設 Live 優先；播完自動下一首預設開啟
-  const TOOL_DEFAULTS = { click: false, autonext: true, shuffle: false, related: false, lamp: false, "prefer-live": true };
+  const TOOL_DEFAULTS = { autonext: true, shuffle: false, related: false, lamp: false, "prefer-live": true };
   const readTool = k => { const v = store.get("tool-" + k); return v === null ? TOOL_DEFAULTS[k] : v === "1"; };
-  const TOOL = { click: readTool("click"), autonext: readTool("autonext"), shuffle: readTool("shuffle"), related: readTool("related") && !readTool("shuffle"), lamp: readTool("lamp"), "prefer-live": readTool("prefer-live") };
+  const TOOL = { autonext: readTool("autonext"), shuffle: readTool("shuffle"), related: readTool("related") && !readTool("shuffle"), lamp: readTool("lamp"), "prefer-live": readTool("prefer-live") };
 
   // ── 隨機播放：下一首（按鈕、播完自動下一首、歌詞小窗的下一首）照洗過的順序走，全部輪過一次才會重複；上一首回到剛剛聽的那首 ──
   // 洗好的順序和聽過的紀錄只記在這個分頁（sessionStorage），關掉分頁就重來
@@ -4283,7 +4247,6 @@
       return;
     }
     TOOL[k] = !TOOL[k]; store.set("tool-" + k, TOOL[k] ? "1" : (TOOL_DEFAULTS[k] ? "0" : null)); paintTools();
-    if (k === "click" && TOOL.click && !songV.hidden) clickCtx();
     // 隨機播放、接關聯曲只能開一個
     if ((k === "shuffle" || k === "related") && TOOL[k]) { const o = k === "shuffle" ? "related" : "shuffle"; TOOL[o] = false; store.set("tool-" + o, null); paintTools(); }
     if ((k === "shuffle" || k === "related") && S) {
@@ -4313,13 +4276,8 @@
       switchVideoSource(btn.dataset.videoSource);
     });
   }
-  // 上次就開著拍點聲：瀏覽器要等使用者點一下或按鍵才肯出聲，第一次互動時把聲音準備好
-  ["pointerdown", "keydown"].forEach(ev => document.addEventListener(ev, () => { if (TOOL.click && !songV.hidden) clickCtx(); }, true));
-
   // 播完自動下一首：跟下一首按鈕同一首（照目前清單排序，自動跳過尚無 MV 的預留曲；開了隨機播放就照洗過的順序）
   function ended() {
-    // 測驗中播完：結算，不跳下一首
-    if (QZ) return quizFinish();
     if (!TOOL.autonext || !S) return;
     if (!TOOL.shuffle && !TOOL.related) {
       const seq = navSeq(S), at = seq.indexOf(S);
@@ -4329,30 +4287,6 @@
     }
     const nx = navTargets(S)[1];
     if (nx) goSong(nx.id);
-  }
-
-  // 拍點聲：在拍子上響一聲「喀」，小節第一拍高一點；聲音提前排好，不會跟著畫面掉格
-  let actx = null, lastClick = null;
-  function clickCtx() {
-    try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === "suspended") actx.resume(); } catch (e) { actx = null; }
-    return actx;
-  }
-  function tick(at, strong) {
-    const o = actx.createOscillator(), g = actx.createGain();
-    o.frequency.value = strong ? 1760 : 1320;
-    g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(strong ? .32 : .2, at + .002); g.gain.exponentialRampToValueAtTime(.0001, at + .05);
-    o.connect(g).connect(actx.destination); o.start(at); o.stop(at + .06);
-  }
-  function clicks(t, playing) {
-    if (!TOOL.click || !playing || !actx || actx.state !== "running") { lastClick = null; return; }
-    const b = beatAt(t); if (!b) return;
-    // 下一拍在 0.12 秒內就先排進去（影片時間換成真實時間要除以速度）
-    const wait = (1 - b.f) * b.P / RATE;
-    if (wait < .12 && lastClick !== b.k + 1) {
-      lastClick = b.k + 1;
-      const bar = (((b.k + 1) % 4) + 4) % 4;
-      tick(actx.currentTime + wait, b.known && bar === 0);
-    }
   }
 
   // ── 手燈連動（PenlightSync，js/penlight.js） ──
@@ -4600,246 +4534,6 @@
   }
   addEventListener("pagehide", lampStop);
 
-  // ── 測驗模式（js/quiz-engine.js）：應援提示藏起來，該應援的地方自己按空白鍵或點「按這裡」，依時間準不準給分 ──
-  // 題目：連續同一個動作（含標籤）的行合成一段；有拍點資料的拍手段每拍一題（反拍只算第 2、4 拍），其他動作只在段落開頭一題
-  // 判定窗以真實秒數計（影片秒數 ÷ 速度），放慢練也一樣公平；段落開頭比較難抓，判定窗放寬
-  const QZ_WIN = QUIZ.QZ_WIN || { beat: [.08, .16], onset: [.15, .35] };
-  const QZ_POINT = QUIZ.QZ_POINT || { perfect: 1, good: .6, miss: 0 };
-  const quizBtn = document.getElementById("toolQuiz"), quizHud = document.getElementById("quizHud"), quizPad = document.getElementById("quizPad"), quizDlg = document.getElementById("quizDlg");
-  const qzScore = document.getElementById("qzScore"), qzJudge = document.getElementById("qzJudge"), qzCombo = document.getElementById("qzCombo"), qzProg = document.getElementById("qzProg");
-  let QZ = null;
-  // 這行要做的主要動作：跟大字提醒的字卡同一套判斷
-  const quizAct = QUIZ.quizAct || (l => isOffbeat(l.call) ? "clap" : l.sing.length ? "sing" : l.call && l.acts.includes("call") ? "call" : mainAct(l.acts));
-  function quizTargets() {
-    if (QUIZ.buildTargets) {
-      return QUIZ.buildTargets({
-        lines: LINES,
-        beat: BEAT[S.id] || null,
-        dur: DUR(),
-        isOffbeat,
-        lineEnd,
-        actMap: ACT_MAP
-      });
-    }
-    const out = [], bt = BEAT[S.id], sig = l => l.acts.join(",") + cueLabel(l);
-    for (let i = 0; i < LINES.length; i++) {
-      const l = LINES[i];
-      if (!l.acts.length) continue;
-      let j = i;
-      while (LINES[j + 1] && LINES[j + 1].acts.length && sig(LINES[j + 1]) === sig(l) && Math.abs(lineEnd(j) - LINES[j + 1].t) < 0.05) j++;
-      const end = lineEnd(j), act = quizAct(l), off = isOffbeat(l.call);
-      let n = 0;
-      if (bt && act === "clap") {
-        const P = 60 / bt[0];
-        for (let k = Math.ceil((l.t - .1 - bt[1]) / P); bt[1] + k * P < end - .05; k++) {
-          const bar = ((k % 4) + 4) % 4;
-          if (off && bar !== 1 && bar !== 3) continue;
-          out.push({ t: bt[1] + k * P, act, kind: "beat", res: null, result: null, done: false }); n++;
-        }
-      }
-      if (!n) out.push({ t: l.t, act, kind: "onset", res: null, result: null, done: false });
-      i = j;
-    }
-    return out;
-  }
-  const quizWin = tg => ((tg && tg.win) || QZ_WIN[tg.kind]).map(w => w * RATE);
-  function quizStats() {
-    if (QUIZ.summarizeQuiz) {
-      const sum = QUIZ.summarizeQuiz({ targets: QZ.targets, extra: QZ.stray });
-      const c = { perfect: sum.perfect || 0, good: sum.good || 0, miss: sum.miss || 0, skip: sum.skipped || 0 };
-      const per = sum.per || {};
-      return { c, per, judged: sum.judged, total: sum.total, score: sum.score, grade: sum.grade || gradeOf(sum.score) };
-    }
-    const c = { perfect: 0, good: 0, miss: 0, skip: 0 }, per = {};
-    QZ.targets.forEach(tg => {
-      if (tg.res) c[tg.res]++;
-      if (!tg.res || tg.res === "skip") return;
-      const p = per[tg.act] = per[tg.act] || { hit: 0, total: 0 };
-      p.total++; if (tg.res !== "miss") p.hit++;
-    });
-    const judged = c.perfect + c.good + c.miss;
-    const score = judged ? Math.round((c.perfect + c.good * QZ_POINT.good) / judged * 100) : 0;
-    return { c, per, judged, total: QZ.targets.length - c.skip, score, grade: gradeOf(score) };
-  }
-  function quizPaint() {
-    const st = quizStats();
-    qzScore.textContent = st.score;
-    qzCombo.textContent = QZ.combo > 1 ? T("{0} 連擊", QZ.combo) : "";
-    qzProg.textContent = T("{0}／{1} 題", st.judged, st.total);
-  }
-  function quizJudge(kind, act, d) {
-    const NAME = { perfect: "Perfect", good: "Good", miss: "Miss", stray: T("多按了") };
-    const hint = act ? ACT[act].name + (d != null && kind !== "miss" && Math.abs(d) >= .03 ? "・" + T(d < 0 ? "早 {0} 秒" : "晚 {0} 秒", Math.abs(d / RATE).toFixed(2)) : "") : "";
-    qzJudge.innerHTML = `<b class="j-${kind}">${NAME[kind]}</b>${hint ? `<span>${esc(hint)}</span>` : ""}`;
-    replay(qzJudge, "pop", 300);
-  }
-  function setVideoSourcePillDisabled(disabled) {
-    if (!videoSourcePill) return;
-    videoSourcePill.querySelectorAll("[data-video-source]").forEach(btn => {
-      btn.disabled = !!disabled;
-    });
-  }
-  async function quizStart() {
-    if (!S || !ready || !activeVideoId(S)) return;
-    const song = S;
-    const seq = ++quizStartSeq;
-    if (song.liveVideo && currentVideoSource(song) === "live") {
-      if (!lyReady) await lyLoaded;
-      if (!lyHave(song, "mv")) await loadLyrics(song, "mv");
-      if (seq !== quizStartSeq || S !== song || songV.hidden || !ready) return;
-      switchVideoSource("mv", { startSeconds: 0 });
-    }
-    const targets = quizTargets();
-    if (!targets.length) { toast(T("這首沒有逐行應援，不能測驗")); return; }
-    clearLoop();
-    // lastT 先記現在的位置，seek(0) 若是非同步延遲，armed 先保持 false 等真正回到開頭才開始判定
-    const startT = now();
-    QZ = { targets, stray: 0, combo: 0, maxCombo: 0, lastT: startT, armed: startT < 1.0, done: false, rate: RATE };
-    clearRippleTimers();
-    setVideoSourcePillDisabled(true);
-    document.body.classList.add("quiz-on");
-    cueBox.querySelector("h2").textContent = T("測驗模式");
-    quizBtn.setAttribute("aria-pressed", "true");
-    quizHud.hidden = false; qzJudge.innerHTML = "";
-    hideAlert(); quizPaint();
-    seek(0);
-    const afterT = now();
-    if (afterT < 1.0) {
-      QZ.armed = true;
-      QZ.lastT = afterT;
-    }
-    toast(T("測驗開始：該應援的地方按空白鍵或點「按這裡」"));
-  }
-  function quizStop() {
-    quizStartSeq++;
-    setVideoSourcePillDisabled(false);
-    if (!QZ) return;
-    QZ = null;
-    document.body.classList.remove("quiz-on");
-    cueBox.querySelector("h2").textContent = T("現在要做的事");
-    quizBtn.setAttribute("aria-pressed", "false");
-    quizHud.hidden = true;
-    if (quizDlg.open) quizDlg.close();
-  }
-  function quizTap() {
-    if (!QZ || QZ.done) return;
-    replay(quizPad, "hit", 120);
-    const t = now();
-    let hit = null, kind = "stray", delta = null;
-    if (QUIZ.judgeTap) {
-      ({ hit, kind, delta } = QUIZ.judgeTap({ targets: QZ.targets, t, rate: RATE }));
-    } else {
-      let bd = Infinity;
-      QZ.targets.forEach(tg => { const d = Math.abs(t - tg.t); if (!tg.res && !tg.done && d <= quizWin(tg)[1] && d < bd) { bd = d; hit = tg; } });
-      if (hit) {
-        kind = bd <= quizWin(hit)[0] ? "perfect" : "good";
-        delta = t - hit.t;
-      }
-    }
-    if (!hit) { QZ.stray++; quizJudge("stray"); return; }
-    hit.res = kind;
-    hit.result = kind;
-    hit.done = true;
-    QZ.combo++; QZ.maxCombo = Math.max(QZ.maxCombo, QZ.combo);
-    quizJudge(kind, hit.act, delta);
-    quizPaint();
-  }
-  function quizFrame(t) {
-    if (!QZ || QZ.done) return;
-    if (!QZ.armed) {
-      if (!(t < 1.0 || t < QZ.lastT - 0.5)) return;
-      QZ.armed = true;
-      QZ.lastT = t;
-    }
-    let changed = false;
-    if (t < QZ.lastT - .5) {
-      // 往回跳：跳回點之後的題目重新作答，可以只重練一段
-      QZ.targets.forEach(tg => { if (tg.t >= t - .2 && (tg.res || tg.done)) { tg.res = null; tg.result = null; tg.done = false; changed = true; } });
-      QZ.combo = 0;
-    } else if (t - QZ.lastT > 1.2) {
-      // 往前跳（點歌詞、按 →、切到別的分頁回來）：中間沒機會按的題目不算分
-      QZ.targets.forEach(tg => { if (!tg.res && !tg.done && tg.t >= QZ.lastT && tg.t < t - quizWin(tg)[1]) { tg.res = "skip"; tg.result = "skip"; tg.done = true; changed = true; } });
-    }
-    QZ.targets.forEach(tg => {
-      if (tg.res || tg.done || t <= tg.t + quizWin(tg)[1]) return;
-      tg.res = "miss"; tg.result = "miss"; tg.done = true; QZ.combo = 0; changed = true;
-      quizJudge("miss", tg.act);
-    });
-    QZ.lastT = t;
-    if (changed) quizPaint();
-    const last = QZ.targets[QZ.targets.length - 1];
-    if (t > last.t + 2 && QZ.targets.every(tg => tg.res || tg.done)) quizFinish();
-  }
-  function quizFinish() {
-    if (!QZ || QZ.done) return;
-    QZ.targets.forEach(tg => { if (!tg.res && !tg.done) { tg.res = "miss"; tg.result = "miss"; tg.done = true; } });
-    QZ.done = true;
-    pause();
-    const st = quizStats(), rank = st.grade || gradeOf(st.score);
-    // 最佳成績：整首都有作答（沒有略過）才記
-    const best = loadQuizBest(store);
-    const prev = best[S.id] || null;
-    const full = !st.c.skip, isNew = full && (!prev || st.score > prev.score);
-    if (isNew) {
-      best[S.id] = { score: st.score, rate: QZ.rate };
-      store.set(SETLIST.QUIZ_BEST_KEY || "quiz-best", JSON.stringify(best));
-      updateMasteryBar();
-      if (homeReady) renderList();
-    }
-    QZ.result = { score: st.score, rank, c: st.c };
-    // 成績圖卡先在背景畫好，按「存成圖片」時才來得及在同一次點擊裡叫出手機的分享選單
-    if (CARD) {
-      const song = S, acts = Object.keys(ACT).filter(a => st.per[a]).map(a => {
-        const p = st.per[a];
-        return { act: a, name: ACT[a].name, hit: typeof p.hit === "number" ? p.hit : (p.perfect || 0) + (p.good || 0), total: p.total };
-      });
-      const meta = [QZ.rate !== 1 ? `${QZ.rate}×` : "", QZ.maxCombo > 1 ? T("最多 {0} 連擊", QZ.maxCombo) : ""].filter(Boolean).join("・");
-      QZ.cardP = CARD.quiz(
-        { song: song.ja, sub: otherName(song) || "", colors: cardColors(song), grade: rank, score: st.score, perfect: st.c.perfect, good: st.c.good, miss: st.c.miss, stray: QZ.stray, acts },
-        { brand: T("Ado 應援指南"), kicker: T("應援測驗"), scoreText: T("分（滿分 100）"), perfect: "Perfect", good: "Good", miss: "Miss", stray: T("多按"), comboText: meta, site: CARD_SITE, tagline: T("看 MV 跟著歌詞一起練應援") }
-      ).catch(() => null);
-    }
-    document.getElementById("qrRank").textContent = rank;
-    document.getElementById("qrScore").textContent = T("{0} 分", st.score);
-    document.getElementById("qrMeta").textContent = `〈${S.ja}〉${QZ.rate !== 1 ? `・${QZ.rate}×` : ""}${QZ.maxCombo > 1 ? "・" + T("最多 {0} 連擊", QZ.maxCombo) : ""}`;
-    ["perfect", "good", "miss"].forEach(k => document.getElementById("qr" + k[0].toUpperCase() + k.slice(1)).textContent = st.c[k]);
-    document.getElementById("qrStray").textContent = QZ.stray;
-    document.getElementById("qrActs").innerHTML = Object.keys(ACT).filter(a => st.per[a]).map(a => {
-      const p = st.per[a], hitCnt = typeof p.hit === "number" ? p.hit : ((p.perfect || 0) + (p.good || 0));
-      const pct = p.total ? Math.round(hitCnt / p.total * 100) : 0;
-      return `<li class="a-${a}"><span>${ACT[a].name}</span><i><span style="width:${pct}%"></span></i><b>${hitCnt}／${p.total}</b></li>`;
-    }).join("");
-    document.getElementById("qrBest").textContent = !full ? T("中間有跳過的段落，這次不記最佳成績。") : isNew ? (prev ? T("刷新最佳成績！（之前 {0} 分）", prev.score) : T("第一次挑戰這首，已記下成績。")) : T("最佳成績 {0} 分", prev.score);
-    quizDlg.showModal();
-  }
-  quizDlg.addEventListener("close", async () => {
-    const v = quizDlg.returnValue;
-    quizDlg.returnValue = "";
-    if (!QZ) return;
-    if (v === "retry") { quizStop(); quizStart(); }
-    else if (v === "image" && QZ.cardP) {
-      const blob = await QZ.cardP, id = S && S.id;
-      if (!blob) toast(T("圖片做不出來，請再試一次"));
-      else if (await CARD.deliver(blob, `ado-quiz-${id}.png`, T("〈{0}〉應援測驗 {1}", S.ja, QZ.result.rank) + ` ${CARD_SITE}`) === "downloaded") toast(T("已下載圖片"));
-      if (QZ && !songV.hidden && !quizDlg.open) quizDlg.showModal();
-    }
-    else if (v === "copy" && QZ.result) {
-      const r = QZ.result, text = T("〈{0}〉應援測驗 {1}（{2} 分，Perfect {3}・Good {4}・Miss {5}）", S.ja, r.rank, r.score, r.c.perfect, r.c.good, r.c.miss) + `｜${T("Ado 應援指南")} ${LYV ? new URL(`song/${S.id}/`, document.baseURI).href : location.href.split("#")[0] + "#" + S.id}`;
-      try { await navigator.clipboard.writeText(text); toast(T("已複製成績")); } catch (e) { prompt(T("複製這段內容："), text); }
-      if (QZ && !songV.hidden && !quizDlg.open) quizDlg.showModal();
-    } else {
-      quizStop();
-    }
-  });
-  if (CARD) document.getElementById("qrImgBtn").hidden = false;
-  quizBtn.addEventListener("click", () => {
-    closeSheets();
-    QZ ? quizStop() : quizStart();
-  });
-  // 按下去那一刻就判定（不等放開）；不搶焦點，空白鍵才不會按到別的按鈕
-  quizPad.addEventListener("pointerdown", e => { e.preventDefault(); quizTap(); });
-  quizPad.addEventListener("click", e => { if (e.detail === 0) quizTap(); });
-
   // 分享目前時間：網址後面加 @秒數，打開就從那裡開始
   document.getElementById("shareBtn").addEventListener("click", async () => {
     if (!S) return;
@@ -4922,7 +4616,7 @@
 
   // 鍵盤：首頁按 / 聚焦搜尋；歌曲頁空白鍵播放／暫停，← → 上一句、下一句（在輸入框裡不搶按鍵）
   addEventListener("keydown", e => {
-    if (e.metaKey || e.ctrlKey || e.altKey || dlg.open || logDlg.open || quizDlg.open || SHEETS.some(sh => sh.dlg.open) || barMenus.some(m => !m.pop.hidden)) return;
+    if (e.metaKey || e.ctrlKey || e.altKey || dlg.open || logDlg.open || SHEETS.some(sh => sh.dlg.open) || barMenus.some(m => !m.pop.hidden)) return;
     if (e.target.closest("input, textarea, select, [contenteditable]")) return;
     if (!homeEl.hidden && e.key === "/") {
       e.preventDefault();
@@ -4941,25 +4635,13 @@
       setImmersive(false);
       return;
     }
-    if (e.key === "Escape" && QZ) {
-      e.preventDefault();
-      quizStop();
-      return;
-    }
     if (e.key === "f" || e.key === "F") {
       e.preventDefault();
       toggleImmersive();
       return;
     }
     if (!ready) return;
-    // 測驗中空白鍵拿來作答（播放／暫停改用 K）；按住不放不算連按
-    if (QZ && e.key === " ") {
-      e.preventDefault();
-      if (!e.repeat) quizTap();
-    } else if (e.key === "q" || e.key === "Q") {
-      e.preventDefault();
-      if (!quizBtn.disabled) QZ ? quizStop() : quizStart();
-    } else if ((e.key === "r" || e.key === "R") && !QZ) {
+    if (e.key === "r" || e.key === "R") {
       e.preventDefault();
       toggleLoop();
     } else if (e.key === "p" || e.key === "P") {
@@ -5089,9 +4771,9 @@
       }
       ensureHomeReady();
       closeSheets();
-      setImmersive(false, true); quizStop();
+      setImmersive(false, true);
       clearTimeout(readyTimer); clearTimeout(muteTimer); clearRippleTimers();
-      switchSeq++; quizStartSeq++; karaokeLoadSeq++; karaokeLoadingId = null; karaokeTiming = null;
+      switchSeq++; karaokeLoadSeq++; karaokeLoadingId = null; karaokeTiming = null;
       if (pipWin && !pipWin.closed) { try { pipWin.close(); } catch (e) {} pipWin = null; pipEls = null; }
       if (document.pictureInPictureElement) { document.exitPictureInPicture().catch(() => {}); }
       stopCanvasPip();
@@ -5103,12 +4785,11 @@
       syncBar();
       idleDrawn = false; ensureFrame();
       document.title = PAGE_SONG ? T("Ado 應援指南") : PAGE_TITLE;
-      updateMasteryBar();
       syncFilterChips();
       syncSubFilters();
       syncSetlistUi();
       renderList();
-      renderRecent(); crateShow(); resumeReel(); measureHomeReel();
+      heroShow(); resumeReel(); measureHomeReel();
       const targetId = parsedList !== null ? "songs" : h;
       const target = targetId && document.getElementById(targetId);
       if (target) target.scrollIntoView({ block: "start" }); else scrollTo(0, listY);
@@ -5121,322 +4802,321 @@
     }
     hasRouted = true;
   }
-  // 唱片架點下去時自己做轉場（CD 和封面飛過去），這次換頁不用交叉淡化
-  let quietNav = false, crateShow = () => {};
+  // 主視覺正中間那張點下去時自己做轉場（縮圖放大成影片框），這次換頁不用交叉淡化
+  let quietNav = false, heroShow = () => {};
   addEventListener("hashchange", () => { if (quietNav) { quietNav = false; route(); } else transition(route); });
 
-  // ── 首頁主視覺的唱片架：每次隨機抽 3～5 首 MV，插圖做成 CD 封套；滑過 CD 浮出，點了 CD 和封面飛去那首的頁面 ──
+  // ── 首頁主視覺：斜線輪播（MV 縮圖沿一條斜線排開；正中間那張最正、原尺寸，往左上、右下每多一張就多轉 15°、放大、往鏡頭靠近，越外面的疊在越上面）──
+  // 每次進首頁從原創 MV 隨機抽 10 首，無限循環。每一步快速移一格、停 1.4 秒；可拖曳、點旁邊的卡片、左右鍵、觸控板左右滑，空白鍵暫停。
+  // 點正中間那張（或搜尋欄右端的「練這首」）：縮圖直接放大成歌曲頁的影片框
   {
-    // 縮圖是 16:9，封套是正方形：數字是裁切的水平位置（0 最左、100 最右），逐首看過縮圖決定。
-    // 踊、ロックスター、エルフ 的縮圖以大字為主或角色太小，裁成正方形不好看，先不放；還沒確認螢光棒色（hold）的也不放
-    const FX = { show: 55, usseewa: 45, readymade: 40, gyakkou: 50, shinjidai: 55, giragira: 35, kurakura: 58, saikyo: 55, aiaia: 50, totmusica: 50, kira: 40, ibara: 45, rebellion: 50, chocolat: 62, ashura: 45, kokoro: 50, himawari: 50, dignity: 55, hibana: 50, magic: 50, kanjaa: 65 };
-    const POOL = Object.keys(FX).map(id => BY[id]).filter(s => s && !s.hold && Boolean(s.yt));
-    const hero = document.querySelector(".hero"), stage = document.getElementById("crateStage"), crate = document.getElementById("crate");
-    const crateNow = document.getElementById("crateNow"), shuffleBtn = document.getElementById("shuffle");
-    // 觸控與否要即時判斷：平板接上滑鼠、或視窗縮放時會變
-    const touchMQ = matchMedia("(hover: none)");
-    const rnd = (a, b) => a + Math.random() * (b - a);
-    const wait = ms => new Promise(r => setTimeout(r, ms));
-    const idle = () => T("從 {0} 首 MV 抽出 {1} 張", POOL.length, crate.children.length);
-    // CD 和側帶用的兩個顏色：螢光棒的前兩色；彩色的用粉紅＋水藍
+    // CD 和其他地方用的兩個顏色：螢光棒的前兩色；彩色的用粉紅＋水藍
     const inks = s => {
       const { keys } = penOf(s), cs = keys.filter(k => k !== "彩").map(k => PENC[k][1]), rb = keys.includes("彩");
       return [cs[0] || (rb ? "#ff7ab8" : "#5fd4ff"), cs[1] || (rb ? "#5fd4ff" : "#c9d3e3")];
     };
-    const obiDots = s => penOf(s).keys.map(k => `<span style="background:${k === "彩" ? "conic-gradient(#ff4a5a, #ffd84a, #4ee08a, #5fd4ff, #a374ff, #ff4a5a)" : PENC[k][1]}"></span>`).join("");
-    const art = s => {
-      const i = new Image();
-      i.alt = ""; i.decoding = "async";
-      if (!s || !s.yt) return i;
-      let fellBack = false;
-      const fallback = () => {
-        if (fellBack) return;
-        fellBack = true;
-        i.src = `https://i.ytimg.com/vi/${s.yt}/mqdefault.jpg`;
-      };
-      // 沒有高解析縮圖時 YouTube 回 120×90 的灰圖，改用中尺寸
-      i.onload = () => { if (!fellBack && i.naturalWidth < 200) fallback(); };
-      i.onerror = fallback;
-      i.src = `https://i.ytimg.com/vi/${s.yt}/maxresdefault.jpg`;
-      return i;
-    };
     let moldN = 0;
-    // CD 本體；歌曲頁標題旁的小唱片也用這個
+    // CD 本體：首頁書架滑過時抽出的 CD、歌曲頁標題旁的小唱片共用
     window.ADO_CD = s => {
       const [p1, p2] = inks(s), id = `cd-mold-${++moldN}`;
       return `<span class="cd" style="--p1:${p1};--p2:${p2}"><span class="cd-face"></span><span class="cd-rain"></span><span class="cd-spin"><svg class="cd-mold" viewBox="0 0 100 100" aria-hidden="true">`
         + `<path id="${id}" d="M50 50m-10.6 0a10.6 10.6 0 1 1 21.2 0a10.6 10.6 0 1 1 -21.2 0" fill="none"/><text><textPath href="#${id}">ADO · ${esc(s.ja)} · 応援 ·</textPath></text></svg></span></span>`;
     };
 
-    // 由前左下往後右上排，越後面越深；隨機只在小範圍抖動，構圖不會散
-    function layout(n) {
-      const probe = document.createElement("li");
-      probe.className = "rec"; probe.style.visibility = "hidden"; crate.append(probe);
-      const unit = probe.offsetWidth; probe.remove();
-      // 每張往右的距離不超過舞台剩下的寬度，手機上整疊也不會超出螢幕；桌機可以往右溢出一點，但不超出視窗（平板橫放時兩側留白很少）
-      const room = innerWidth > 900 ? Math.min(stage.clientWidth * 1.3, innerWidth - stage.getBoundingClientRect().left - 24) : stage.clientWidth;
-      const step = Math.min((n > 4 ? .36 : .46) * unit, (room - unit * 1.1) / (n - 1));
-      return Array.from({ length: n }, (_, i) => ({ x: i * step + rnd(-6, 6), y: -i * (n > 4 ? .07 : .1) * unit + rnd(-8, 8), z: -i * .62 * unit, r: rnd(-3.5, 3.5) }));
-    }
-    function deal() {
-      const n = 3 + Math.floor(Math.random() * 3), picks = [...POOL].sort(() => Math.random() - .5).slice(0, n), pos = layout(n);
-      crate.innerHTML = "";
-      // 最前面那張先放進 DOM，Tab 順序從前面開始；後面的用 z-index 壓在下面
-      picks.forEach((s, i) => {
-        const li = document.createElement("li"), p = pos[i], [p1, p2] = inks(s);
-        li.className = "rec is-out"; li.style.zIndex = String(10 - i);
-        Object.entries({ "--x": p.x + "px", "--y": p.y + "px", "--z": p.z + "px", "--r": p.r + "deg", "--i": i, "--fx": FX[s.id] + "%", "--p1": p1, "--p2": p2 }).forEach(([k, v]) => li.style.setProperty(k, v));
-        li.innerHTML = `<a href="song/${s.id}/" data-crate="${s.id}" aria-label="${T("{0}，打開應援頁", esc(s.ja))}"><span class="floor"></span><span class="float"><span class="jacket">${window.ADO_CD(s)}`
-          + `<span class="tray"></span><span class="sleeve"><span class="obi" aria-hidden="true"><i>Ado</i><u></u><b lang="ja">${esc(s.ja)}</b><s>${obiDots(s)}</s></span></span>`
-          + `<span class="spine"></span><span class="lip"></span></span></span></a>`;
-        const img = art(s);
-        // 右側斷面用同一張插圖的右緣，載入後才知道最後用的是哪個尺寸
-        img.addEventListener("load", () => li.style.setProperty("--art", `url("${img.currentSrc}")`));
-        li.querySelector(".sleeve").prepend(img);
-        li._song = s;
-        crate.append(li);
-        setTimeout(() => li.classList.remove("is-out"), reduce ? 0 : 80 + (n - i) * 90);
-      });
-      crateNow.textContent = idle();
-      startCycle();
-    }
+    const N = 10, POOL = SONGS.filter(s => s.yt && !s.hold && !s.cover && !s.collab && !s.upcoming);
+    const hero = document.querySelector(".hero"), stage = document.getElementById("glassStage"), list = document.getElementById("glass"), goBtn = document.getElementById("glassGo"), goT = document.getElementById("glassGoT"), heroField = document.getElementById("heroSearch"), qIn = document.getElementById("q");
+    // 斜線方向（往右下）；尺寸都以正中間那張的邊長 card 為單位：旁邊那張的距離、堆疊間距、往鏡頭靠近多少
+    const UX = .848, UY = .53, TURN = 15, GROW = .1, TILT = 6, SP = 1.067, ST = .267, DEPTH = .3;
+    const STEP_MS = 900, HOLD_MS = 1400;
+    let picks = [], cards = [], card = 300, t = 0, tw = null, raf = 0, built = false, busy = false, waitT = 0;
+    const wrap = o => ((o % N) + N * 1.5) % N - N / 2;
+    const cur = () => ((Math.round(tw ? tw.to : t) % N) + N) % N;
 
-    // 選中一張：前面的往前倒（像翻唱片箱），選中的抽高；背後的光和下面那行字換成這首的螢光棒色
-    // hint：手機上下面那行要不要多一句操作提示（"tap" 選到了、再點打開；"swipe" 自動輪播中、可以滑）
-    function setOn(li, hint) {
-      const recs = [...crate.children], k = recs.indexOf(li);
-      recs.forEach((x, i) => { x.classList.toggle("is-on", x === li); x.classList.toggle("is-deep", x === li && k > 0); x.classList.toggle("is-lean", k > 0 && i < k); });
-      crate.classList.toggle("has-on", !!li);
-      if (!li) { hero.style.removeProperty("--glow"); crateNow.textContent = idle(); return; }
-      const s = li._song;
-      hero.style.setProperty("--glow", inks(s)[0]);
-      crateNow.innerHTML = `${penDots(s)}${hint ? "" : T("螢光棒 · ")}<b lang="ja">${esc(s.ja)}</b>${hint === "tap" ? `<span class="crate-hint">${T("再點一下打開")}</span>` : hint === "swipe" ? `<span class="crate-hint">${T("左右滑動翻唱片")}</span>` : ""}`;
-    }
-
-    // 手機沒有滑過：唱片架在畫面裡時每隔幾秒輪流讓一張的 CD 浮出；手指一碰就停，放開 6 秒沒動才接著輪
-    let cycle = 0, resumeT = 0, inView = true, busy = false;
-    function startCycle() {
-      clearInterval(cycle); clearTimeout(resumeT);
-      if (!touchMQ.matches || reduce || busy) return setOn(null);
-      const recs = [...crate.children], cur = crate.querySelector(".rec.is-on");
-      let k = Math.max(0, recs.indexOf(cur));
-      setOn(recs[k], "swipe");
-      if (inView) cycle = setInterval(() => !homeV.hidden && setOn(recs[++k % recs.length], "swipe"), 3200);
-    }
-    const holdCycle = () => { clearInterval(cycle); clearTimeout(resumeT); resumeT = setTimeout(() => !busy && inView && startCycle(), 6000); };
-    touchMQ.addEventListener("change", startCycle);
-    new IntersectionObserver(([e]) => { inView = e.isIntersecting; if (touchMQ.matches) inView ? startCycle() : (clearInterval(cycle), clearTimeout(resumeT)); }).observe(stage);
-
-    // 手機的「翻唱片」：手指在唱片架上左右滑，滑到哪張就抽起哪張，整個架子和反光跟著手指轉；
-    // 上下滑照常捲動頁面（touch-action: pan-y）。點一下先選起來，再點一下才打開
-    let drag = null, lastPointer = "mouse", wasOn = false, swallowClick = false;
-    const recUnder = x => {
-      // 用每張封套的水平中心找最近的一張；前面的往左、後面的往右，跟手指方向一致
-      let best = null, d = Infinity;
-      for (const li of crate.children) {
-        const r = li.querySelector(".sleeve").getBoundingClientRect(), c = Math.abs(r.left + r.width / 2 - x);
-        if (c < d) { d = c; best = li; }
-      }
-      return best;
+    // 縮圖先用中尺寸（快），靠近中間才換高解析；YouTube 沒有高解析時回 120×90 的灰圖，就留在中尺寸
+    const hiRes = li => {
+      if (li._hi) return;
+      li._hi = true;
+      const probe = new Image();
+      probe.onload = () => { if (probe.naturalWidth >= 200) li.querySelector("img").src = probe.src; };
+      probe.src = `https://i.ytimg.com/vi/${li._song.yt}/maxresdefault.jpg`;
     };
+    function build() {
+      picks = [...POOL].sort(() => Math.random() - .5).slice(0, N);
+      list.innerHTML = "";
+      cards = picks.map((s, i) => {
+        const li = document.createElement("li");
+        li.className = "glass-card";
+        li.setAttribute("aria-roledescription", T("投影片"));
+        li.setAttribute("aria-label", T("第 {0}／{1} 首", i + 1, N));
+        li.innerHTML = `<a href="song/${s.id}/" data-glass="${s.id}" draggable="false" aria-label="${esc(T("{0}，打開應援頁", s.ja))}"><img src="https://i.ytimg.com/vi/${s.yt}/mqdefault.jpg" alt="" decoding="async" draggable="false"><span class="glass-sheen" aria-hidden="true"></span></a>`;
+        li._song = s;
+        list.append(li);
+        return li;
+      });
+      built = true;
+      t = 0; tw = null;
+      measure(); paint(); settle();
+    }
+    // 卡片邊長跟著舞台大小：寬的 27%（手機 40%）、高的 42%，取小的
+    function measure() {
+      // 頂欄直接蓋在主視覺上（不佔位置）：主視覺往上拉到頁面最頂端（--hero-pull），撐滿一整個畫面；
+      // --bar-h 是頂欄高度，右上角的倒數膠囊、手機版的標題從頂欄底下開始排
+      hero.style.setProperty("--hero-pull", "0px");
+      const natTop = Math.round(hero.getBoundingClientRect().top + scrollY), barEl = document.getElementById("bar");
+      hero.style.setProperty("--hero-pull", natTop + "px");
+      hero.style.setProperty("--hero-top", "0px");
+      if (barEl) hero.style.setProperty("--bar-h", Math.round(barEl.getBoundingClientRect().bottom) + "px");
+      hero.style.setProperty("--sbw", Math.max(0, innerWidth - document.documentElement.clientWidth) + "px");
+      const w = stage.clientWidth, h = stage.clientHeight;
+      card = Math.round(Math.max(140, Math.min(300, w * (w < 700 ? .4 : .27), h * .42)));
+      list.style.setProperty("--card", card + "px");
+    }
+    // 依目前位置 t（移動中是小數）擺每一張
+    function paint() {
+      const vel = tw ? Math.max(0, 1 - (performance.now() - tw.start) / tw.dur) : 0;
+      cards.forEach((li, i) => {
+        const o = wrap(i - t), a = Math.abs(o), sg = o < 0 ? -1 : 1;
+        const dist = sg * (Math.min(a, 1) * SP + Math.max(0, a - 1) * ST) * card;
+        const d = Math.min(1, Math.max(0, a - .6) / 1.4);
+        const h = reduce ? 0 : d * 6 + vel * Math.min(a, 1) * 5;
+        const blur = reduce ? 0 : Math.max(0, a - 1.2) * 1.3 + vel * .8 * Math.min(a, 1);
+        li.style.transform = `perspective(${(card * 3.67).toFixed(0)}px) translate3d(${(dist * UX).toFixed(1)}px, ${(dist * UY).toFixed(1)}px, ${(DEPTH * card * a).toFixed(1)}px) `
+          + `rotate3d(${(-UY * sg).toFixed(3)}, ${(UX * sg).toFixed(3)}, 0, ${(TILT * Math.min(a, 2.5)).toFixed(2)}deg) rotate(${(sg * TURN * a).toFixed(2)}deg) scale(${(1 + GROW * a).toFixed(3)})`;
+        li.style.opacity = Math.max(0, Math.min(1, (3.9 - a) / .6)).toFixed(3);
+        li.style.zIndex = String(100 + Math.round(a * 100));
+        li.style.filter = d < .01 && blur < .01 ? "" : `blur(${blur.toFixed(2)}px) saturate(${(1 + d * .35).toFixed(2)}) drop-shadow(${h.toFixed(1)}px 0 0 rgba(255, 40, 200, ${(.75 * d).toFixed(2)})) drop-shadow(${(-h).toFixed(1)}px ${(h * .4).toFixed(1)}px 0 rgba(0, 210, 255, ${(.75 * d).toFixed(2)}))`;
+        li.style.setProperty("--sheen", (d * .7).toFixed(3));
+        li.style.visibility = a > 4.4 ? "hidden" : "";
+        li.classList.toggle("is-on", a < .2);
+        if (a < 2.2) hiRes(li);
+      });
+    }
+    // 停下來以後：只有正中間那張可以 Tab 到；搜尋欄右端的「練這首」換成這首
+    function settle() {
+      const c = cur(), s = picks[c];
+      if (!s) return;
+      cards.forEach((li, i) => {
+        const on = i === c;
+        li.setAttribute("aria-hidden", String(!on));
+        li.querySelector("a").tabIndex = on ? 0 : -1;
+      });
+      goBtn.href = `song/${s.id}/`;
+      goBtn.dataset.id = s.id;
+      goBtn.setAttribute("aria-label", T("練這首〈{0}〉", s.ja));
+      // 按鈕上直接寫正中間那首的歌名；搜尋欄右邊留的空間跟著按鈕寬度走
+      if (goT.textContent !== s.ja) {
+        goT.textContent = s.ja;
+        goT.lang = "ja";
+        goBtn.title = s.ja;
+        if (!reduce) goT.animate([{ transform: "translateY(35%)", filter: "blur(3px)" }, { transform: "none", filter: "none" }], { duration: 320, easing: "cubic-bezier(.05, .7, .1, 1)" });
+      }
+      if (goBtn.offsetWidth) heroField.style.setProperty("--go-w", goBtn.offsetWidth + "px");
+    }
+    // 每一步：一開始快、後面慢慢停（ease-out quart）
+    function frame(now) {
+      raf = 0;
+      if (tw) {
+        const p = Math.min(1, (now - tw.start) / tw.dur);
+        t = tw.from + (tw.to - tw.from) * (1 - Math.pow(1 - p, 4));
+        if (p >= 1) { t = tw.to; tw = null; settle(); }
+        paint();
+      }
+      if (tw) raf = requestAnimationFrame(frame);
+    }
+    function goTo(target) {
+      if (!built || busy) return;
+      waitT = performance.now();
+      if (reduce) { tw = null; t = target; paint(); settle(); return; }
+      const k = Math.min(2, .7 + .3 * Math.abs(target - t));
+      tw = { from: t, to: target, start: performance.now(), dur: STEP_MS * k };
+      if (!raf) raf = requestAnimationFrame(frame);
+    }
+    const go = d => goTo(Math.round(tw ? tw.to : t) + d);
+
+    // 自動輪播：首頁看得到、舞台在畫面裡、焦點不在舞台裡、沒在拖、沒按空白鍵暫停，才會自己走
+    let paused = reduce, focused = false, inView = false, auto = 0;
+    // 在搜尋欄打字時也停：按鈕上的歌名一直換、搜尋欄跟著伸縮會干擾
+    const autoOn = () => !paused && !focused && inView && !drag && !busy && !homeV.hidden && !document.hidden && document.activeElement !== qIn;
+    function syncAuto() {
+      clearInterval(auto);
+      if (autoOn()) auto = setInterval(() => { if (autoOn() && !tw && performance.now() - waitT >= HOLD_MS) go(1); }, 200);
+    }
+    new IntersectionObserver(([e]) => { inView = e.isIntersecting; syncAuto(); }).observe(stage);
+    document.addEventListener("visibilitychange", syncAuto);
+    qIn.addEventListener("focus", syncAuto);
+    qIn.addEventListener("blur", syncAuto);
+    stage.addEventListener("focusin", () => { focused = true; syncAuto(); });
+    stage.addEventListener("focusout", e => { if (!stage.contains(e.relatedTarget)) { focused = false; syncAuto(); } });
+    // 鍵盤：左右（上下）鍵換一張，焦點跟著到正中間那張；空白鍵暫停／繼續
+    stage.addEventListener("keydown", e => {
+      if (e.key === " ") { e.preventDefault(); paused = !paused; syncAuto(); return; }
+      const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+      if (!d) return;
+      e.preventDefault(); e.stopPropagation();
+      go(d);
+      settle();
+      cards[cur()].querySelector("a").focus({ preventScroll: true });
+    });
+    // 觸控板左右滑（只認水平方向，直向滾輪照常捲頁面）
+    let wheelAcc = 0, wheelAt = 0;
+    stage.addEventListener("wheel", e => {
+      if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
+      e.preventDefault();
+      wheelAcc += e.deltaX;
+      const now = performance.now();
+      if (Math.abs(wheelAcc) > 40 && now - wheelAt > 260) { go(Math.sign(wheelAcc)); wheelAcc = 0; wheelAt = now; }
+    }, { passive: false });
+
+    // 拖曳：沿斜線拖，卡片跟著手走，放開時依速度吸到最近的一張；直向滑照常捲頁面（touch-action: pan-y）
+    let drag = null, swallowClick = false;
     stage.addEventListener("pointerdown", e => {
-      lastPointer = e.pointerType;
-      if (e.pointerType !== "touch" || busy) return;
-      const li = e.target.closest(".rec");
-      wasOn = !!li && li.classList.contains("is-on");
-      drag = { x: e.clientX, y: e.clientY, on: false };
-      holdCycle();
+      if (!built || busy || e.button !== 0) return;
+      drag = { x: e.clientX, y: e.clientY, t0: t, on: false, id: e.pointerId, lt: t, lw: performance.now(), v: 0 };
     });
     stage.addEventListener("pointermove", e => {
-      if (!drag || e.pointerType !== "touch") return;
+      if (!drag || e.pointerId !== drag.id) return;
       const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
       if (!drag.on) {
-        if (Math.abs(dx) < 10 || Math.abs(dx) < Math.abs(dy)) return;
-        drag.on = true;
+        if (Math.abs(dx) < 8 || Math.abs(dx) < Math.abs(dy) * .8) { if (Math.abs(dy) > 12) drag = null; return; }
+        drag.on = true; drag.t0 = t; tw = null;
+        try { stage.setPointerCapture(e.pointerId); } catch (err) {}
+        stage.classList.add("is-drag"); syncAuto();
       }
-      const r = stage.getBoundingClientRect();
-      if (!reduce) crate.style.setProperty("--px", Math.max(-.5, Math.min(.5, (e.clientX - r.left) / r.width - .5)).toFixed(3));
-      const li = recUnder(e.clientX);
-      if (li && !li.classList.contains("is-on")) {
-        setOn(li, "tap");
-        // 換到下一張時輕輕震一下（只有支援的 Android 瀏覽器會震）
-        if (navigator.vibrate && navigator.userActivation?.hasBeenActive !== false) navigator.vibrate(6);
-      }
+      const nt = drag.t0 - (dx * UX + dy * UY) / (SP * card * .9), now = performance.now();
+      drag.v = drag.v * .6 + ((nt - drag.lt) / Math.max(.001, (now - drag.lw) / 1000)) * .4;
+      drag.lt = nt; drag.lw = now; t = nt;
+      paint();
     });
-    const endDrag = () => {
+    const endDrag = e => {
       if (!drag) return;
-      if (drag.on) { swallowClick = true; setTimeout(() => swallowClick = false, 350); crate.style.setProperty("--px", 0); }
-      drag = null;
-      holdCycle();
+      const d = drag; drag = null;
+      stage.classList.remove("is-drag");
+      if (!d.on) { syncAuto(); return; }
+      swallowClick = true; setTimeout(() => { swallowClick = false; }, 300);
+      try { if (e && e.pointerId != null && stage.hasPointerCapture(e.pointerId)) stage.releasePointerCapture(e.pointerId); } catch (err) {}
+      goTo(Math.round(t + Math.max(-3, Math.min(3, d.v * .14))));
+      syncAuto();
     };
     stage.addEventListener("pointerup", endDrag);
-    stage.addEventListener("pointercancel", () => { if (drag) { drag.on = false; endDrag(); } });
+    stage.addEventListener("pointercancel", endDrag);
 
-    // 滑過：整個唱片架只聽一組事件。離開後稍等一下才收回，滑到隔壁那張時不會先閃回原狀
-    let leaveT = 0;
-    crate.addEventListener("pointerover", e => {
-      const li = e.target.closest(".rec");
-      if (!li || busy || e.pointerType === "touch") return;
-      clearTimeout(leaveT);
-      if (!li.classList.contains("is-on")) setOn(li);
-    });
-    crate.addEventListener("pointerleave", e => { if (e.pointerType === "touch") return; clearTimeout(leaveT); leaveT = setTimeout(() => !busy && setOn(null), 140); });
-    crate.addEventListener("focusin", e => { const li = e.target.closest(".rec"); if (li && !busy && lastPointer !== "touch") setOn(li); });
-    crate.addEventListener("focusout", e => { if (!crate.contains(e.relatedTarget) && !busy && !touchMQ.matches) setOn(null); });
-    // 指標視差：整個架子微微轉向游標，封套和 CD 的反光也跟著走
-    if (!reduce) {
-      stage.addEventListener("pointermove", e => {
-        if (e.pointerType === "touch") return;
-        const r = stage.getBoundingClientRect();
-        crate.style.setProperty("--px", ((e.clientX - r.left) / r.width - .5).toFixed(3));
-        crate.style.setProperty("--py", ((e.clientY - r.top) / r.height - .5).toFixed(3));
-      });
-      stage.addEventListener("pointerleave", () => { crate.style.setProperty("--px", 0); crate.style.setProperty("--py", 0); });
-    }
-
-    shuffleBtn.addEventListener("click", () => {
-      if (busy) return;
-      busy = true;
-      shuffleBtn.classList.add("turning"); setTimeout(() => shuffleBtn.classList.remove("turning"), 600);
-      clearInterval(cycle); setOn(null);
-      [...crate.children].forEach((li, i) => setTimeout(() => li.classList.add("is-out"), reduce ? 0 : i * 60));
-      setTimeout(() => {
-        busy = false;
-        if (homeV.hidden) { dealt = false; return; }
-        deal();
-      }, reduce ? 0 : 520);
-    });
-
-    // 點擊：那張轉正抽出 → 首頁淡掉 → 換到歌曲頁 → CD 弧線飛到歌名旁變成小唱片，封面展開成 16:9 的 MV 畫面
-    crate.addEventListener("click", e => {
-      const a = e.target.closest("a[data-crate]");
+    // 點擊：旁邊的卡片轉到正中間；正中間那張直接打開（影片在點下去這一刻先開始播）
+    const open = (li, kb) => { tapPlay(li._song); launch(li, kb); };
+    list.addEventListener("click", e => {
+      const a = e.target.closest("a[data-glass]");
       if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
       e.preventDefault();
-      if (swallowClick) return;
-      // 手指點：還沒選起來的那張先抽起來，再點一下才打開（滑鼠滑過時已經選好了，點了直接打開）
-      if (lastPointer === "touch" && e.detail !== 0 && !wasOn) { setOn(a.parentElement, "tap"); holdCycle(); return; }
-      // 飛行動畫後才換頁，那時已經不算點擊：影片在點下去這一刻先開始播
-      if (!busy && a.parentElement._song) tapPlay(a.parentElement._song);
-      // detail 是 0：用鍵盤按 Enter，落地後把焦點交給歌曲頁的返回鍵
-      fly(a.parentElement, e.detail === 0);
+      if (swallowClick || busy) return;
+      const li = a.parentElement, i = cards.indexOf(li), o = wrap(i - t);
+      if (Math.abs(o) > .3) { goTo(Math.round(t + o)); return; }
+      open(li, e.detail === 0);
     });
-    // 飛行替身放在一層 .crate 裡，封套、側帶、反光、CD 直接套唱片架原本的樣式，交接那一格看起來完全一樣。
-    // 只動 transform／opacity／clip-path，交給合成器跑：歌曲頁在背後建播放器、排歌詞時也不會掉格
-    const box = (el, r) => (Object.assign(el.style, { left: r.left + "px", top: r.top + "px", width: r.width + "px", height: r.height + "px" }), el);
-    const div = (cls, html = "") => Object.assign(document.createElement("div"), { className: cls, innerHTML: html });
-    const move = (from, to) => `translate(${to.left - from.left}px, ${to.top - from.top}px) scale(${to.width / from.width})`;
-    // 節奏（毫秒）：抽出 260 → 首頁淡出 200 後換頁 → 第一段共 340 → 第二段 600 → 落地 160，約 1.2 秒到定位。
-    // 第一段結尾保留速度、第二段帶速度起步，中間不會停住；CD 水平慢、垂直快，走成一道弧線
-    const DUR = { pull: 260, fade: 200, up: 340, fly: 600, land: 160 };
-    const EASE = { up: "cubic-bezier(.35, 0, .65, .85)", fly: "cubic-bezier(.25, .35, .2, 1)", flyX: "cubic-bezier(.4, .2, .2, 1)", flyY: "cubic-bezier(.15, .5, .2, 1)" };
-    function reset() {
-      crate.classList.remove("pulling");
-      [...crate.children].forEach(x => { x.classList.remove("is-pull"); x.style.visibility = ""; });
-      busy = false;
-      startCycle();
-    }
-    async function fly(li, kb) {
+    goBtn.addEventListener("click", e => {
+      if (!built || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+      e.preventDefault();
       if (busy) return;
+      // 移動中按下去：打開按鈕上寫的那首（上一次停下來的那張），不是正要轉過來的那張
+      const i = Math.max(0, picks.findIndex(s => s.id === goBtn.dataset.id));
+      if (tw || Math.abs(wrap(i - t)) > .01) { tw = null; t = Math.round(t + wrap(i - t)); paint(); settle(); }
+      open(cards[i], e.detail === 0);
+    });
+    // 正中間那張放大成歌曲頁的影片框：首頁淡掉 → 換頁 → 替身從卡片的位置飛到影片框，落地後淡掉
+    async function launch(li, kb) {
       const s = li._song;
       if (reduce) { location.hash = s.id; return; }
-      busy = true; clearInterval(cycle); clearTimeout(leaveT);
-      let layer = null, screen = null, mini = null, fades = [];
+      busy = true; syncAuto();
+      const img = li.querySelector("img"), from = img.getBoundingClientRect();
+      const ghost = Object.assign(document.createElement("div"), { className: "arc-fly" });
+      Object.assign(ghost.style, { left: from.left + "px", top: from.top + "px", width: from.width + "px", height: from.height + "px" });
+      const gi = new Image(); gi.src = img.currentSrc || img.src; gi.alt = ""; ghost.append(gi);
+      document.body.append(ghost);
+      const r0 = parseFloat(getComputedStyle(img).borderTopLeftRadius) || 0;
+      let fades = [];
       try {
-        setOn(li);
-        crate.classList.add("pulling"); li.classList.add("is-pull");
-        // 抽出的轉場快結束就起飛，不停在原地等
-        await wait(DUR.pull);
-        const cd = li.querySelector(".cd"), sleeve = li.querySelector(".sleeve"), fx = FX[s.id];
-        const dr = cd.getBoundingClientRect(), sr = sleeve.getBoundingClientRect();
-        layer = div("crate crate-fly");
-        ["--p1", "--p2", "--fx"].forEach(k => layer.style.setProperty(k, li.style.getPropertyValue(k)));
-        layer.style.setProperty("--px", crate.style.getPropertyValue("--px") || 0);
-        document.body.append(layer);
-
-        // 第一段（還在首頁）：CD 往上抽出、封面微微浮起，首頁和頂欄淡掉。這段不需要知道終點，先交給合成器跑
-        const gSq = box(div("fly-g"), sr);
-        gSq.style.setProperty("--s", sr.width + "px");
-        gSq.append(sleeve.cloneNode(true));
-        // CD 分兩層：外層只管水平、內層管垂直和縮放，兩個方向用不同的曲線就是弧線。
-        // CD 一路都在封面後面，跟它在封套裡的位置一致；飛到歌名旁時已經在影片框上方，不會被蓋住
-        const gCd = box(div("fly-g", `<div class="fly-y">${cd.outerHTML}</div>`), dr), gCdY = gCd.firstElementChild;
-        layer.append(gCd, gSq);
         li.style.visibility = "hidden";
-        const lift = { left: dr.left + dr.width * .1, top: dr.top - dr.height * .5, width: dr.width * .8 };
-        const up = { left: sr.left - sr.width * .02, top: sr.top - sr.height * .04, width: sr.width * 1.04 };
-        const legUp = { duration: DUR.up, easing: EASE.up, fill: "forwards" };
-        const t0 = performance.now();
-        gCdY.animate([{ transform: "none" }, { transform: `translateY(${lift.top - dr.top}px) scale(.8)` }], legUp);
-        gCd.animate([{ transform: "none" }, { transform: `translateX(${lift.left - dr.left}px)` }], legUp);
-        gSq.animate([{ transform: "none" }, { transform: move(sr, up) }], legUp);
-        const bar = document.getElementById("bar");
-        fades = [homeV, bar].map(el => el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: DUR.fade, easing: "cubic-bezier(.3, 0, 1, 1)", fill: "forwards" }));
-        // 等首頁淡完才換頁；換頁那一下主執行緒很忙，第一段還在合成器上跑，畫面不會停
+        fades = [homeV, document.getElementById("bar")].map(el => el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, easing: "cubic-bezier(.3, 0, 1, 1)", fill: "forwards" }));
         await Promise.all(fades.map(f => f.finished.catch(() => {})));
-        if (location.hash.slice(1) === s.id) {
-          route();
-        } else {
+        if (location.hash.slice(1) === s.id) route();
+        else {
           const routed = new Promise(r => addEventListener("hashchange", r, { once: true }));
           quietNav = true;
           location.hash = s.id;
           await routed;
         }
-        fades.forEach(f => { try { f.cancel(); } catch (e) {} });
+        fades.forEach(f => { try { f.cancel(); } catch (err) {} });
         fades = [];
-        const left = Math.max(0, DUR.up - (performance.now() - t0));
-        // 歌曲頁（連同背景的舞台燈）先藏著，第二段開始才淡入
-        [songV, document.getElementById("fx")].forEach(el => el && el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 360, delay: left + 60, easing: "cubic-bezier(.05, .7, .1, 1)", fill: "backwards" }));
-        screen = document.getElementById("screen");
-        mini = document.querySelector("#sTitle .sdisc");
-        const fr = screen.getBoundingClientRect(), mr = mini ? mini.getBoundingClientRect() : { left: fr.left + fr.width / 2, top: fr.top, width: 1, height: 1 };
-        [screen, mini].forEach(x => x && (x.style.visibility = "hidden"));
-        await wait(left);
-
-        // 第二段：封面換成終點大小的 16:9 畫面，先裁成剛才那塊正方形（上面疊著同一張封套，側帶和反光都在），
-        // 一邊展開一邊讓封套淡掉；CD 弧線飛到歌名旁縮成小唱片
-        const k = up.width / fr.height, ox = (fr.width - fr.height) * fx / 100, radius = parseFloat(getComputedStyle(screen).borderTopLeftRadius) || 0;
-        const gArt = box(div("fly-g fly-art"), fr);
-        const artImg = document.createElement("img");
-        const srcImg = sleeve.querySelector("img");
-        artImg.src = (srcImg && (srcImg.currentSrc || srcImg.src)) || "";
-        artImg.alt = "";
-        gArt.append(artImg);
-        const cover = div("fly-cover");
-        Object.assign(cover.style, { left: ox + "px", width: fr.height + "px" });
-        cover.style.setProperty("--s", fr.height + "px");
-        cover.append(sleeve.cloneNode(true));
-        gArt.append(cover);
-        gSq.replaceWith(gArt);
-        const legFly = { duration: DUR.fly, fill: "forwards" };
-        gArt.animate([
-          { transform: move(fr, { left: up.left - k * ox, top: up.top, width: fr.width * k }), clipPath: `inset(0 ${fr.width - ox - fr.height}px 0 ${ox}px round ${3 / k}px)` },
-          { transform: "none", clipPath: `inset(0 0 0 0 round ${radius}px)` }
-        ], { ...legFly, easing: EASE.fly });
-        cover.animate([{ opacity: 1 }, { opacity: 0 }], { duration: DUR.fly * .4, easing: "ease-out", fill: "forwards" });
-        gCd.animate([{ transform: `translateX(${lift.left - dr.left}px)` }, { transform: `translateX(${mr.left - dr.left}px)` }], { ...legFly, easing: EASE.flyX });
-        gCdY.animate([{ transform: `translateY(${lift.top - dr.top}px) scale(.8)` }, { transform: `translateY(${mr.top - dr.top}px) scale(${mr.width / dr.width})` }], { ...legFly, easing: EASE.flyY });
-        await wait(DUR.fly);
-        // 落地：底下的播放器和小唱片露出來，替身淡掉，不會硬切
-        [screen, mini].forEach(x => x && (x.style.visibility = ""));
-        const closingLayer = layer;
-        layer = null;
-        closingLayer.animate([{ opacity: 1 }, { opacity: 0 }], { duration: DUR.land, easing: "ease-out", fill: "forwards" }).finished.catch(() => {}).then(() => closingLayer.remove());
+        const screen = document.getElementById("screen"), to = screen.getBoundingClientRect();
+        screen.style.visibility = "hidden";
+        [songV, document.getElementById("fx")].forEach(el => el && el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 360, delay: 80, easing: "cubic-bezier(.05, .7, .1, 1)", fill: "backwards" }));
+        const radius = parseFloat(getComputedStyle(screen).borderTopLeftRadius) || 0;
+        // 正方形的卡片拉成 16:9 的影片框：圖用 object-fit: cover，拉伸時跟著裁
+        await ghost.animate([
+          { transform: "none", borderRadius: `${r0}px` },
+          { transform: `translate(${to.left - from.left}px, ${to.top - from.top}px) scale(${to.width / from.width}, ${to.height / from.height})`, borderRadius: `${radius * from.width / to.width}px / ${radius * from.height / to.height}px` }
+        ], { duration: 560, easing: "cubic-bezier(.25, .35, .2, 1)", fill: "forwards" }).finished.catch(() => {});
+        screen.style.visibility = "";
+        await ghost.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, easing: "ease-out", fill: "forwards" }).finished.catch(() => {});
         if (kb) document.querySelector(".songbar a.ib")?.focus({ preventScroll: true });
       } finally {
-        fades.forEach(f => { try { f.cancel(); } catch (e) {} });
-        [screen, mini].forEach(x => x && (x.style.visibility = ""));
-        if (layer) layer.remove();
-        reset();
+        fades.forEach(f => { try { f.cancel(); } catch (err) {} });
+        const screen = document.getElementById("screen");
+        if (screen) screen.style.visibility = "";
+        ghost.remove();
+        li.style.visibility = "";
+        busy = false;
+        syncAuto();
       }
     }
 
-    // 直接打開歌曲頁時首頁是隱藏的，量不到唱片大小：等回到首頁再發牌
-    let dealt = false;
-    crateShow = () => { if (!dealt) { dealt = true; deal(); } };
-    // 換了視窗大小，重新排（間距跟著唱片大小算）
-    let rw = innerWidth;
-    addEventListener("resize", () => { if (Math.abs(innerWidth - rw) < 40 || busy) return; rw = innerWidth; if (homeV.hidden) dealt = false; else deal(); });
+    // 直接打開歌曲頁時首頁是隱藏的，量不到舞台大小：等回到首頁再排
+    heroShow = () => { if (!built) build(); else { measure(); paint(); } syncAuto(); };
+    let rw = innerWidth, rh = innerHeight;
+    addEventListener("resize", () => {
+      if (!built || (Math.abs(innerWidth - rw) < 20 && Math.abs(innerHeight - rh) < 60)) return;
+      rw = innerWidth; rh = innerHeight;
+      if (!homeV.hidden) { measure(); paint(); }
+    });
   }
+  // ── 首頁巡演倒數（天、時、分）：挑最近、還沒結束的那場（開演後 4 小時內算正在開演）倒數到開演；全部演完就收起來。
+  // 首頁看不到、分頁在背景時不跑；數字換了才寫，換的那一下從上面滑進來（減少動態效果時不動）
+  {
+    const $ = id => document.getElementById(id), box = $("tourCd"), data = $("tourCdData");
+    let CD = null;
+    try { CD = data && JSON.parse(data.textContent); } catch (e) {}
+    if (box && CD && CD.shows && CD.shows.length) {
+      const shows = CD.shows.map(s => ({ ...s, ms: Date.parse(s.at) })).sort((a, b) => a.ms - b.ms);
+      const el = { d: $("tcdD"), h: $("tcdH"), m: $("tcdM") }, two = n => String(n).padStart(2, "0");
+      const put = (e, t) => {
+        if (e.textContent === t) return;
+        e.textContent = t;
+        if (!reduce) { e.classList.remove("tick"); void e.offsetWidth; e.classList.add("tick"); }
+      };
+      let cur = null;
+      const render = () => {
+        if (homeV.hidden || document.hidden) return;
+        const now = Date.now(), x = shows.find(s => now < s.ms + 4 * 3600e3);
+        if (!x) { $("tourBanner").hidden = true; clearInterval(timer); return; }
+        if (x !== cur) {
+          cur = x;
+          $("tcdDate").textContent = x.d; $("tcdVenue").textContent = x.v; $("tcdTime").textContent = x.t;
+        }
+        const live = now >= x.ms;
+        box.classList.toggle("is-live", live);
+        $("tcdLive").hidden = !live;
+        // 只到分：剩 30 秒也算 1 分（無條件進位），開演那一刻剛好歸零
+        const left = Math.max(0, Math.ceil((x.ms - now) / 60e3));
+        const d = Math.floor(left / 1440), h = Math.floor(left % 1440 / 60), m = left % 60;
+        put(el.d, String(d)); put(el.h, two(h)); put(el.m, two(m));
+        const sr = live ? CD.t.live : CD.t.sr.replace("{0}", x.name).replace("{1}", d).replace("{2}", h).replace("{3}", m);
+        if ($("tcdSr").textContent !== sr) $("tcdSr").textContent = sr;
+      };
+      // 每 5 秒看一次就夠（只顯示到分），回到首頁、切回分頁時馬上重算
+      const timer = setInterval(render, 5000);
+      document.addEventListener("visibilitychange", render);
+      render();
+    }
+  }
+
   route();
 
   // 返回按鈕：從站內其他頁（如巡演專頁）進來就準確回上一頁；從本頁首頁點進來就平滑清 hash；外部點進來則導回首頁
@@ -5598,9 +5278,7 @@
       guardClip();
       const cue = update(), playing = S && !songV.hidden && isPlaying(), t = now();
       updateClipBar(t, playing);
-      clicks(t, playing);
       lampFrame(t, playing);
-      quizFrame(t);
       loopCheck(t, playing);
       countPractice(t, playing);
       // 歌曲頁燈光換成這首的螢光棒顏色，回首頁換回藍白

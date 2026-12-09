@@ -10,7 +10,6 @@
   "use strict";
 
   const STORAGE_KEY = "practice-setlist";
-  const QUIZ_BEST_KEY = "quiz-best";
 
   function isValidId(id, validIdSet) {
     if (typeof id !== "string" || !id) return false;
@@ -94,57 +93,12 @@
     return { ids: [...clean, target], added: true };
   }
 
-  function gradeOf(score) {
-    const n = Number(score);
-    return n >= 95 ? "S" : n >= 85 ? "A" : n >= 70 ? "B" : n >= 50 ? "C" : "D";
-  }
-
-  function loadQuizBest(storage) {
-    const raw = readStorage(storage, QUIZ_BEST_KEY);
-    if (!raw || typeof raw !== "string") return {};
-    try {
-      const parsed = JSON.parse(raw);
-      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
-      const out = {};
-      for (const id of Object.keys(parsed)) {
-        if (id === "__proto__" || id === "constructor" || id === "prototype") continue;
-        const entry = parsed[id];
-        if (!entry || typeof entry !== "object" || Array.isArray(entry)) continue;
-        if (typeof entry.score !== "number" || !Number.isFinite(entry.score)) continue;
-        const rate = typeof entry.rate === "number" && Number.isFinite(entry.rate) && entry.rate > 0 ? entry.rate : 1;
-        out[id] = { score: entry.score, rate };
-      }
-      return out;
-    } catch (e) {
-      return {};
-    }
-  }
-
-  function computeMastery(best, freqIds) {
-    const map = best && typeof best === "object" && !Array.isArray(best) ? best : {};
-    const ids = Array.isArray(freqIds) ? freqIds : [];
-    let completed = 0;
-    let mastered = 0;
-    for (const id of ids) {
-      const entry = Object.prototype.hasOwnProperty.call(map, id) ? map[id] : null;
-      if (entry && typeof entry === "object" && typeof entry.score === "number" && Number.isFinite(entry.score)) {
-        completed++;
-        if (entry.score >= 85) mastered++;
-      }
-    }
-    return { completed, mastered, total: ids.length };
-  }
-
   return {
     STORAGE_KEY,
-    QUIZ_BEST_KEY,
     parseListHash,
     formatListHash,
     loadSetlist,
     saveSetlist,
-    toggleSetlistId,
-    gradeOf,
-    loadQuizBest,
-    computeMastery
+    toggleSetlistId
   };
 });

@@ -1,4 +1,4 @@
-// 分享圖卡：待練清單、測驗成績畫成一張 1080×1350（IG／Threads 直式 4:5）的 PNG，手機叫出分享選單、電腦直接下載
+// 分享圖卡：待練清單畫成一張 1080×1350（IG／Threads 直式 4:5）的 PNG，手機叫出分享選單、電腦直接下載
 // 圖卡一律深色底（跟網站深色主題同一套色），不跟淺色主題走，分享出去每張看起來都一樣
 // 文字由 app.js 用 T() 翻好再傳進來，這個模組不碰語言
 (function (root, factory) {
@@ -10,7 +10,6 @@
   const W = 1080, H = 1350, PAD = 84;
   const C = {
     bg0: "#070a12", bg1: "#0d1730", text: "#f4f6fb", muted: "#a9b1c6", faint: "#6c7590", line: "rgba(255,255,255,.1)", tint: "#02b4f5",
-    grade: { S: "#ffd84a", A: "#5fd4ff", B: "#5fd68a", C: "#ffb36b", D: "#9aa1b4" },
     act: { sing: "#02b4f5", clap: "#02b4f5", wave: "#ffd84a", jump: "#5fd68a", call: "#ff7aa8", gesture: "#bc9cff", listen: "#9aa1b4" }
   };
   const RAINBOW = ["#ff4a5a", "#ff9a3c", "#ffd84a", "#4ee08a", "#5fd4ff", "#5d9dfe", "#a374ff"];
@@ -63,11 +62,6 @@
     let lo = 0, hi = str.length;
     while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (ctx.measureText(str.slice(0, mid) + "…").width <= maxW) lo = mid; else hi = mid - 1; }
     return str.slice(0, lo) + "…";
-  }
-  function roundRect(ctx, x, y, w, h, r) {
-    ctx.beginPath();
-    ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
-    ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
   }
   function dot(ctx, x, y, r, col) {
     ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2);
@@ -133,57 +127,6 @@
     return toBlob(cv);
   }
 
-  // 測驗成績：r = { song, sub, colors, grade, score, perfect, good, miss, stray, combo, rate, acts: [{ act, name, hit, total }] }
-  // t = { brand, kicker, scoreText, perfect, good, miss, stray, comboText, site, tagline }
-  async function quiz(r, t) {
-    const F = fontStacks();
-    await ensureFonts(F, [t.brand, t.kicker, t.scoreText, t.comboText, t.site, t.tagline, t.stray, r.song, r.sub, ...r.acts.map(a => a.name)].join("") + "SABCD0123456789");
-    const { cv, ctx } = canvas();
-    glow(ctx, r.colors);
-    header(ctx, F, t.brand, t.kicker);
-    // 歌名
-    ctx.fillStyle = C.text; ctx.font = `800 64px ${F.ja}`;
-    ctx.fillText(fit(ctx, `〈${r.song}〉`, W - PAD * 2), PAD - 20, PAD + 136);
-    if (r.sub) { ctx.fillStyle = C.muted; ctx.font = `400 30px ${F.ui}`; ctx.fillText(fit(ctx, r.sub, W - PAD * 2), PAD, PAD + 188); }
-    // 等第：大圓圈＋字母，右邊分數
-    const gc = C.grade[r.grade] || C.text, cx = PAD + 150, cy = PAD + 390;
-    ctx.beginPath(); ctx.arc(cx, cy, 150, 0, Math.PI * 2); ctx.fillStyle = hexA(gc, .14); ctx.fill();
-    ctx.lineWidth = 8; ctx.strokeStyle = gc; ctx.stroke();
-    ctx.fillStyle = gc; ctx.font = `800 190px ${F.ui}`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-    ctx.fillText(r.grade, cx, cy + 8);
-    ctx.textAlign = "left";
-    ctx.fillStyle = C.text; ctx.font = `800 108px ${F.ui}`; ctx.fillText(String(r.score), cx + 210, cy - 34);
-    ctx.fillStyle = C.muted; ctx.font = `400 34px ${F.ui}`; ctx.fillText(t.scoreText, cx + 214, cy + 52);
-    if (t.comboText) { ctx.fillStyle = C.faint; ctx.font = `400 28px ${F.ui}`; ctx.fillText(fit(ctx, t.comboText, W - PAD - cx - 214), cx + 214, cy + 100); }
-    ctx.textBaseline = "alphabetic";
-    // Perfect／Good／Miss／多按 四格
-    const boxY = PAD + 590, boxW = (W - PAD * 2 - 3 * 20) / 4;
-    [[t.perfect, r.perfect, C.grade.S], [t.good, r.good, C.grade.A], [t.miss, r.miss, "#ff7a8a"], [t.stray, r.stray, C.muted]].forEach(([label, n, col], i) => {
-      const x = PAD + i * (boxW + 20);
-      roundRect(ctx, x, boxY, boxW, 130, 22); ctx.fillStyle = "rgba(255,255,255,.05)"; ctx.fill();
-      ctx.fillStyle = col; ctx.font = `800 52px ${F.ui}`; ctx.textAlign = "center"; ctx.fillText(String(n), x + boxW / 2, boxY + 70);
-      ctx.fillStyle = C.muted; ctx.font = `400 26px ${F.ui}`; ctx.fillText(label, x + boxW / 2, boxY + 108);
-      ctx.textAlign = "left";
-    });
-    // 各動作命中率長條
-    const acts = r.acts.slice(0, 5);
-    let y = boxY + 200;
-    acts.forEach(a => {
-      const pct = a.total ? a.hit / a.total : 0, col = C.act[a.act] || C.tint;
-      ctx.fillStyle = C.text; ctx.font = `700 30px ${F.ui}`; ctx.textBaseline = "middle";
-      ctx.fillText(fit(ctx, a.name, 200), PAD, y);
-      const bx = PAD + 220, bw = W - PAD * 2 - 220 - 130;
-      roundRect(ctx, bx, y - 10, bw, 20, 10); ctx.fillStyle = "rgba(255,255,255,.08)"; ctx.fill();
-      if (pct > 0) { roundRect(ctx, bx, y - 10, Math.max(20, bw * pct), 20, 10); ctx.fillStyle = col; ctx.fill(); }
-      ctx.fillStyle = C.muted; ctx.font = `400 28px ${F.ui}`; ctx.textAlign = "right";
-      ctx.fillText(`${a.hit}/${a.total}`, W - PAD, y);
-      ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
-      y += 64;
-    });
-    footer(ctx, F, t.site, t.tagline);
-    return toBlob(cv);
-  }
-
   // 手機（觸控）且瀏覽器能分享檔案：叫出分享選單；其他：直接下載
   // 回傳 "shared"｜"downloaded"｜"cancel"
   async function deliver(blob, filename, text) {
@@ -200,5 +143,5 @@
     return "downloaded";
   }
 
-  return { setlist, quiz, deliver, W, H };
+  return { setlist, deliver, W, H };
 });
