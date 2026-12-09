@@ -56,6 +56,7 @@ const FRONTEND_SCRIPTS = [
   "js/penlight.js",
   "js/micro.js",
   "js/share-card.js",
+  "js/paper.js",
   "app.js"
 ];
 const frontendParts = FRONTEND_SCRIPTS.map(f => {
@@ -72,7 +73,7 @@ const {
   ACT_MAP, PENC, PEN_ORDER, TIER_LABEL, esc, fmt, isoDuration, isNote, isOffbeat,
   penOf: sharedPenOf, penDots: sharedPenDots, jaHTML, jaStaticHTML, songCueHighlights,
   relatedOf: sharedRelatedOf, songInlineSummary: sharedSongInlineSummary,
-  mainAct, lineAct
+  mainAct, lineAct, paperTip, paperActsHTML, songIndexHTML
 } = require(renderModPath);
 const LYRICS = require(path.join(root, "song-lyrics.js"));
 const LYRICS_LIVE = require(path.join(root, "song-lyrics-live.js"));
@@ -287,7 +288,7 @@ const runtimeKeySet = new Set([
   ...Object.values(PENC).map(([name]) => name),
   "彩色",
   ...Object.values(ACT_MAP).flatMap(a => [a.name, a.how]),
-  "全部年份", "{0} 首", "年份：", "；", "、",
+  "{0} 首", "；", "、",
   "應援時間軸重點", "整首歌共 {0} 句標記應援，以下整理主要段落與時間點：", "其餘還有 {0} 處應援段落，播放上方 MV 可跟著同步歌詞完整練習。",
   "網站已更新到最新版", "重新整理"
 ]);
@@ -351,11 +352,10 @@ const SECTION_RE = {
   hero: /[ \t]*<!-- 主視覺：[\s\S]*?\n {6}<\/section>\n+/,
   homeLinks: /[ \t]*<!-- 首頁入口卡[\s\S]*?<section class="home-links" id="homeLinks"[^>]*><\/section>\n+/,
   homeNotes: /[ \t]*<!-- 新手須知重點[\s\S]*?<section class="home-notes" id="homeNotes"[^>]*><\/section>\n+/,
-  songsHead: /[ \t]*<!-- 歌曲練習頁（songs\/）的標題[\s\S]*?\n {6}<\/section>\n+/,
-  starter: /[ \t]*<!-- 書架：先練這幾首[\s\S]*?\n {6}<\/section>\n+/,
+  songsHero: /[ \t]*<!-- 歌曲練習頁主視覺[\s\S]*?\n {6}<\/section>\n+/,
   latest: /[ \t]*<!-- 書架：最近幾首[\s\S]*?\n {6}<\/section>\n+/,
   songs: /[ \t]*<!-- 全部歌曲：[\s\S]*?\n {6}<\/section>\n+/,
-  songIndex: /[ \t]*<!-- 歷年曲目一覽[\s\S]*?\n {6}<\/section>\n+/,
+  songIndex: /[ \t]*<!-- 曲目索引[\s\S]*?\n {6}<\/section>\n+/,
   homeGuide: /[ \t]*<!-- 應援練習說明[\s\S]*?\n {6}<\/section>\n+/,
   faq: /[ \t]*<!-- 常見問題 -->[\s\S]*?\n {6}<\/section>\n+/
 };
@@ -488,7 +488,7 @@ function renderLang(L) {
   const tpl = mustReplace(langTemplate(L, T), '<button type="button" id="logBtn"', () => `<a href="guide/">${esc(GC.linkFoot)}</a>\n            <button type="button" id="logBtn"`, "footer guide link");
   const thumbHtml = (s, w, h, lazy) => s.yt
     ? `<img class="thumb" src="https://i.ytimg.com/vi/${s.yt}/mqdefault.jpg" alt="" width="${w}" height="${h}" decoding="async"${lazy ? ' loading="lazy"' : ""}>`
-    : `<span class="thumb thumb-ph" aria-hidden="true"><span>${esc(s.upcoming ? T("預留曲目") : T("尚無 MV"))}</span></span>`;
+    : `<span class="thumb thumb-ph" aria-hidden="true" data-ch="${esc([...s.ja][0] || "")}"><span>${esc(s.upcoming ? T("預留曲目") : T("尚無 MV"))}</span></span>`;
   const icon = a => `<svg class="a-${a}" role="img" aria-label="${esc(T(ACT_MAP[a]?.name || a))}"><use href="#${ACT_MAP[a]?.icon || "i-sing"}"/></svg>`;
   const penDots = s => sharedPenDots(s, PEN, T);
   const subOf = s => [namePart(s, L.code), s.cover ? T("翻唱") : (s.collab ? T("合作") : ""), s.upcoming ? T("即將發行") : ""].filter(Boolean).join("・");
@@ -499,28 +499,32 @@ function renderLang(L) {
   const usedActs = new Set(SONGS.flatMap(s => s.acts.filter(a => a !== "listen")));
   const homeLegendHtml = Object.keys(ACT_MAP).filter(a => usedActs.has(a)).map(a => `<span class="a-${a}">${icon(a)}${T(ACT_MAP[a].name)}</span>`).join("");
   const ORIGINAL_SONGS = SONGS.filter(s => !s.cover && !s.collab);
-  const homeSongListHtml = ORIGINAL_SONGS.slice(0, 12).map(s => `<li><a class="song" href="song/${s.id}/" data-id="${s.id}">${thumbHtml(s, 80, 45, true)}<span class="song-main"><span class="name"><span class="ja" lang="ja">${esc(s.ja)}</span><span class="sub"><span class="zh">${esc(subOf(s))}</span>${penDots(s)}</span></span><span class="acts">${actIcons(s)}${s.free ? `<span class="free">${T("自由搖")}</span>` : ""}</span></span></a></li>`).join("");
-  const sortedForReel = [...SONGS].sort((a, b) => (b.date || "").localeCompare(a.date || "") || b.no - a.no);
-  const reelRows = [0, 1, 2].map(i => {
-    const start = Math.round((i * sortedForReel.length) / 3);
-    const end = Math.round(((i + 1) * sortedForReel.length) / 3);
-    return sortedForReel.slice(start, end);
-  });
-  const reelCardHtml = s => {
-    const sub = namePart(s, L.code) || (s.upcoming ? T("即將發行") : "") || (s.cover ? T("翻唱") : (s.collab ? T("合作") : ""));
-    const year = (s.date || "").slice(0, 4);
-    return `<a class="reel-card" href="song/${s.id}/" data-id="${s.id}" draggable="false">${thumbHtml(s, 116, 65, true)}<span class="reel-info"><span class="reel-ja" lang="ja">${esc(s.ja)}</span><span class="reel-meta">${penDots(s)}<span class="reel-year">${esc(year)}</span>${sub ? `<span class="reel-sub">${esc(sub)}</span>` : ""}</span></span></a>`;
+  // 全部歌曲的封面格（跟 app.js 的 rowHtml 同一個樣子）：先預渲染原創曲前 24 首，每年第一首標年份
+  const tileGlow = s => {
+    const p = sharedPenOf(s, PEN, T);
+    if (p.none) return "";
+    const k = p.keys.find(x => x !== "彩" && PENC[x]);
+    return k ? PENC[k][1] : (p.keys.includes("彩") ? "#a374ff" : "");
   };
-  const reelYearCounts = {};
-  for (const s of sortedForReel) { const y = (s.date || "").slice(0, 4); if (/^\d{4}$/.test(y)) reelYearCounts[y] = (reelYearCounts[y] || 0) + 1; }
-  const yearItemHtml = (y, label, n) => `<button type="button" class="pop-item" role="menuitemradio" data-year="${y}" aria-checked="${y ? "false" : "true"}"><span>${esc(label)}</span><span class="pop-meta">${esc(T("{0} 首", n))}</span><svg class="pop-check" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>`;
-  const homeYearItemsHtml = yearItemHtml("", T("全部年份"), SONGS.length)
-    + Object.keys(reelYearCounts).sort((a, b) => b - a).map(y => yearItemHtml(y, y, reelYearCounts[y])).join("");
-  const homeSongIndexHtml = reelRows.map((row, idx) =>
-    `<div class="reel-row" data-dir="${idx % 2 === 1 ? "1" : "-1"}"><div class="reel-track">${row.map(reelCardHtml).join("")}</div></div>`
-  ).join("");
-  const shelfHtml = (list, lazy = false) => list.map(s => `<li><a class="card" href="song/${s.id}/" data-id="${s.id}">${thumbHtml(s, 320, 180, lazy)}<span class="card-text"><span class="card-ja" lang="ja">${esc(s.ja)}</span><span class="card-sub"><span>${esc(subOf(s))}</span><span class="acts">${actIcons(s)}</span></span></span></a></li>`).join("");
-  const homeShelfHtml = shelfHtml(STARTERS, false);
+  const tileHtml = (s, year) => {
+    const glow = tileGlow(s);
+    const cover = s.yt ? `<img class="thumb" src="https://i.ytimg.com/vi/${s.yt}/hqdefault.jpg" alt="" width="480" height="360" decoding="async" loading="lazy">` : thumbHtml(s, 480, 360, true);
+    const live = s.liveVideo || (s.live && s.yt) ? `<span class="live-tag is-video">${T("Live 影片")}</span>` : "";
+    const tags = `${year ? `<span class="tile-year">${year}</span>` : ""}${live}`;
+    const acts = `${actIcons(s)}${s.free ? `<span class="free">${T("自由搖")}</span>` : ""}`;
+    return `<li class="tile"${glow ? ` style="--glow:${glow}"` : ""}><a class="tile-a" href="song/${s.id}/" data-id="${s.id}"><span class="tile-text"><span class="ja" lang="ja">${esc(s.ja)}</span><span class="sub"><span class="zh">${esc(subOf(s))}</span>${penDots(s)}</span></span><span class="cover">${cover}${tags ? `<span class="cover-tags">${tags}</span>` : ""}${acts ? `<span class="acts">${acts}</span>` : ""}<span class="cover-play" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5.2v13.6L19 12z"/></svg></span></span></a></li>`;
+  };
+  let prevYear = "";
+  const homeSongListHtml = ORIGINAL_SONGS.slice(0, 24).map(s => {
+    const y = (s.date || "").slice(0, 4), year = y && y !== prevYear ? y : "";
+    if (y) prevYear = y;
+    return tileHtml(s, year);
+  }).join("");
+  const homeSongIndexHtml = songIndexHTML(SONGS, T);
+  const shelfHtml = (list, lazy = false) => list.map(s => `<li><a class="card" href="song/${s.id}/" data-id="${s.id}">${thumbHtml(s, 320, 180, lazy)}<span class="card-text">${s.date ? `<span class="card-date">${esc(s.date.replace(/-/g, "."))}</span>` : ""}<span class="card-ja" lang="ja">${esc(s.ja)}</span><span class="card-sub"><span>${esc(subOf(s))}</span><span class="acts">${actIcons(s)}</span></span></span></a></li>`).join("");
+  // 歌曲練習頁主視覺：推薦練習 9 首（底下那排小縮圖＝歌單連結，滑過或聚焦會把那首轉到正中間）＋正中間那首的說明，先預渲染第一首
+  const PAPER = STARTERS.filter(s => s.yt);
+  const paperPicksHtml = PAPER.map((s, i) => `<li><a class="sh-pick" href="song/${s.id}/" data-id="${s.id}"${i ? "" : ' aria-current="true"'}><span class="card-text"><span class="card-ja" lang="ja">${esc(s.ja)}</span></span></a></li>`).join("");
   const homeLatestShelfHtml = shelfHtml(LATEST, true);
 
   // 常見問題：結構化資料直接讀這個語言畫面上的文字，兩邊一致
@@ -592,7 +596,7 @@ function renderLang(L) {
     extra: L.code === "zh" && GSC_VERIFY && `<meta name="google-site-verification" content="${GSC_VERIFY}">`
   });
   homeHtml = mustReplace(homeHtml, '<h1 id="sTitle" lang="ja"></h1>', '<p id="sTitle" lang="ja"></p>', "home #sTitle");
-  homeHtml = stripSections(homeHtml, ["songsHead", "starter", "latest", "songs", "songIndex", "homeGuide"], "home");
+  homeHtml = stripSections(homeHtml, ["songsHero", "latest", "songs", "songIndex", "homeGuide"], "home");
   homeHtml = markPage(homeHtml, "home");
   // 入口卡（不規則格子，跟主視覺同一套玻璃感）：
   //   歌曲練習：大張，推薦練習前 5 首的 MV 縮圖沿斜線疊起來（中間最正，往外每張多轉 15°、放大，越外面疊越上面，跟主視覺一樣）
@@ -788,12 +792,21 @@ function renderLang(L) {
   songsHtml = stripSections(songsHtml, ["hero", "homeLinks", "homeNotes", "faq"], "songs");
   songsHtml = markPage(songsHtml, "songs");
   songsHtml = mustReplace(songsHtml, '<nav class="song-index" id="songIndex" aria-label="' + esc(T("全部歌曲連結")) + '"></nav>', `<nav class="song-index" id="songIndex" aria-label="${esc(T("全部歌曲連結"))}">${homeSongIndexHtml}</nav>`, "songs #songIndex");
-  songsHtml = mustReplace(songsHtml, '<div class="pop narrow reel-year-pop" id="reelYearPop" role="menu" aria-label="' + esc(T("選擇年份")) + '" hidden></div>', `<div class="pop narrow reel-year-pop" id="reelYearPop" role="menu" aria-label="${esc(T("選擇年份"))}" hidden>${homeYearItemsHtml}</div>`, "songs #reelYearPop");
-  songsHtml = mustReplace(songsHtml, '<ul class="songs collapsed" id="songList"></ul>', `<ul class="songs collapsed" id="songList">${homeSongListHtml}</ul>`, "songs #songList");
-  songsHtml = mustReplace(songsHtml, '<ul class="shelf" id="shelf"></ul>', `<ul class="shelf" id="shelf">${homeShelfHtml}</ul>`, "songs #shelf");
+  songsHtml = mustReplace(songsHtml, '<ul class="songs tiles collapsed" id="songList"></ul>', `<ul class="songs tiles collapsed" id="songList">${homeSongListHtml}</ul>`, "songs #songList");
+  if (PAPER.length) {
+    const s0 = PAPER[0];
+    songsHtml = mustReplace(songsHtml, '<ol class="sh-picks" id="shelf"></ol>', `<ol class="sh-picks" id="shelf">${paperPicksHtml}</ol>`, "songs #shelf");
+    songsHtml = mustReplace(songsHtml, '<p class="sh-title" id="paperTitle" lang="ja"></p>', `<p class="sh-title" id="paperTitle" lang="ja">${esc(s0.ja)}</p>`, "songs #paperTitle");
+    songsHtml = mustReplace(songsHtml, '<span id="paperMeta"></span><span class="sh-acts" id="paperActs"></span>', `<span id="paperMeta">${[subOf(s0), s0.len].filter(Boolean).map(x => `<span>${esc(x)}</span>`).join("")}</span><span class="sh-acts" id="paperActs">${paperActsHTML(s0, PEN, T)}</span>`, "songs #paperMeta");
+    songsHtml = mustReplace(songsHtml, '<p class="sh-tip" id="paperTip"></p>', `<p class="sh-tip" id="paperTip">${esc(paperTip(tipsOf(s0)))}</p>`, "songs #paperTip");
+    songsHtml = mustReplace(songsHtml, '<a class="sh-all" id="paperAll" href="#songs"></a>', `<a class="sh-all" id="paperAll" href="#songs">${esc(T("看全部 {0} 首", SONGS.length))}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v13M6 12l6 6 6-6"/></svg></a>`, "songs #paperAll");
+    songsHtml = mustReplace(songsHtml, '<a class="sh-go" id="paperGo" href="songs/">', `<a class="sh-go" id="paperGo" href="song/${s0.id}/" data-id="${s0.id}" aria-label="${esc(T("開始練習〈{0}〉", s0.ja))}">`, "songs #paperGo");
+    // 輪播的圖還沒畫出來之前，先放正中間那張的縮圖（也是這頁最大的圖）
+    songsHtml = mustReplace(songsHtml, '<div class="sh-flat" id="paperFlat" aria-hidden="true"></div>', `<div class="sh-flat" id="paperFlat" aria-hidden="true"><img class="sh-card is-on" src="https://i.ytimg.com/vi/${s0.yt}/mqdefault.jpg" alt="" width="320" height="180" fetchpriority="high"></div>`, "songs #paperFlat");
+  }
   songsHtml = mustReplace(songsHtml, '<ul class="shelf" id="latestShelf"></ul>', `<ul class="shelf" id="latestShelf">${homeLatestShelfHtml}</ul>`, "songs #latestShelf");
   songsHtml = mustReplace(songsHtml, '<span class="count" id="songCount"></span>', `<span class="count" id="songCount">${T("{0} 首", ORIGINAL_SONGS.length)}</span>`, "songs #songCount");
-  songsHtml = mustReplace(songsHtml, /(<p class="list-progress" id="listProgress"[^>]*>)[^<]*(<\/p>)/, (m, a, b) => `${a}${T("已列出 {0}／{1} 首", Math.min(12, ORIGINAL_SONGS.length), ORIGINAL_SONGS.length)}${b}`, "songs #listProgress");
+  songsHtml = mustReplace(songsHtml, /(<p class="list-progress" id="listProgress"[^>]*>)[^<]*(<\/p>)/, (m, a, b) => `${a}${T("已列出 {0}／{1} 首", Math.min(24, ORIGINAL_SONGS.length), ORIGINAL_SONGS.length)}${b}`, "songs #listProgress");
   songsHtml = mustReplace(songsHtml, /(<b class="cnt" id="cntFreqAll">)[^<]*(<\/b>)/, (m, a, b) => `${a}${FREQ_ALL_CNT}${b}`, "songs #cntFreqAll");
   songsHtml = mustReplace(songsHtml, /(<b class="cnt" id="cntFreq1">)[^<]*(<\/b>)/, (m, a, b) => `${a}${FREQ_1.length}${b}`, "songs #cntFreq1");
   songsHtml = mustReplace(songsHtml, /(<b class="cnt" id="cntFreq2">)[^<]*(<\/b>)/, (m, a, b) => `${a}${FREQ_2.length}${b}`, "songs #cntFreq2");
@@ -945,7 +958,7 @@ function renderLang(L) {
     songHtml = mustReplace(songHtml, '<body>', '<body class="on-song">', "song <body>");
     songHtml = mustReplace(songHtml, '<div class="view home" id="home">', '<div class="view home" id="home" hidden>', "song #home");
     songHtml = mustReplace(songHtml, /<!-- 巡演專頁橫幅[\s\S]*?<section class="tour-cd-sec" id="tourBanner"[\s\S]*?<\/section>\s*/, "", "song strip #tourBanner");
-    songHtml = stripSections(songHtml, ["homeLinks", "homeNotes", "songsHead", "homeGuide"], "song");
+    songHtml = stripSections(songHtml, ["homeLinks", "homeNotes", "songsHero", "homeGuide"], "song");
     songHtml = mustReplace(songHtml, `        <!-- 斜貼膠帶：疊在主視覺和下一區的交界上（只有首頁有，內容由 scripts/build.mjs 填） -->\n        <div class="home-tape" id="homeTape" hidden></div>\n`, "", "song #homeTape");
     songHtml = mustReplace(songHtml, /<!-- 常見問題 -->[\s\S]*?<section class="faq" id="faq"[\s\S]*?<\/section>\s*/, "", "song strip #faq");
     songHtml = mustReplace(songHtml, /<h1 id="heroH">([\s\S]*?)<\/h1>/, (m, inner) => `<p id="heroH">${inner}</p>`, "song #heroH");

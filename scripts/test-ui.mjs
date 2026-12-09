@@ -145,6 +145,82 @@ await test("舊網址：首頁的 #songs、#list= 轉到歌曲練習頁", async 
   await page.waitForFunction(() => location.pathname === "/" && !document.getElementById("song").hidden);
 });
 
+await test("歌曲練習頁主視覺：推薦練習紙張輪播（換歌、鍵盤、小縮圖、開始練習）", async page => {
+  await page.goto(BASE + "songs/");
+  await page.waitForFunction(() => document.querySelectorAll("#shelf a[data-id]").length === 9);
+  const ids = await page.evaluate(() => [...document.querySelectorAll("#shelf a[data-id]")].map(a => a.dataset.id));
+  const ja = await page.evaluate(ids => ids.map(id => window.ADO_SONGS.SONGS.find(s => s.id === id).ja), ids);
+  assert.equal(await page.textContent("#paperTitle"), ja[0]);
+  assert.equal(await page.getAttribute("#shelf li:first-child a", "aria-current"), "true");
+  assert.equal(await page.getAttribute("#paperGo", "href"), `song/${ids[0]}/`);
+  // 先暫停自動輪播，後面的步驟才不會被它換掉
+  await page.click("#paperPlay");
+  assert.equal(await page.getAttribute("#paperPlay", "aria-label"), "繼續輪播");
+  await page.click("#paperNext");
+  assert.equal(await page.textContent("#paperTitle"), ja[1]);
+  assert.equal(await page.getAttribute("#shelf li:nth-child(2) a", "aria-current"), "true", "小進度條應標出第 2 首");
+  assert.equal(await page.getAttribute("#shelf li:nth-child(2) a", "aria-current"), "true");
+  assert.equal(await page.locator('#shelf a[aria-current="true"]').count(), 1);
+  await page.click("#paperPrev");
+  await page.click("#paperPrev");
+  assert.equal(await page.textContent("#paperTitle"), ja[8], "第一首往前是最後一首");
+  // 鍵盤：舞台上左右鍵換歌，Enter 打開正中間那首
+  await page.focus("#paperStage");
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowRight");
+  assert.equal(await page.textContent("#paperTitle"), ja[1]);
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(id => location.hash === "#" + id && !document.getElementById("song").hidden, ids[1]);
+  await page.evaluate(() => { location.hash = ""; });
+  await page.waitForFunction(() => !document.getElementById("home").hidden);
+  // 小縮圖：聚焦時把那首轉到正中間；「開始練習」打開那首
+  await page.focus("#shelf li:nth-child(5) a");
+  assert.equal(await page.textContent("#paperTitle"), ja[4]);
+  assert.equal(await page.getAttribute("#paperGo", "data-id"), ids[4]);
+  await page.click("#paperGo");
+  await page.waitForFunction(id => location.hash === "#" + id && !document.getElementById("song").hidden, ids[4]);
+});
+
+await test("歌曲練習頁主視覺：從還沒練過的開始、練過幾首、應援小抄、看全部歌曲", async page => {
+  // 先記成練過推薦的前兩首（跟歌曲頁「已練幾次」同一個紀錄）
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem("seeded")) return;
+    sessionStorage.setItem("seeded", "1");
+    localStorage.setItem("practice-count", JSON.stringify({ odo: 2, show: 1 }));
+  });
+  await page.goto(BASE + "songs/", { waitUntil: "domcontentloaded" });
+  await page.waitForFunction(() => document.getElementById("paperProgT").textContent !== "");
+  const ids = await page.evaluate(() => [...document.querySelectorAll("#shelf a[data-id]")].map(a => a.dataset.id));
+  assert.deepEqual(ids.slice(0, 2), ["odo", "show"], "推薦練習前兩首應是踊、唱");
+  assert.equal(await page.getAttribute("#shelf li:nth-child(3) a", "aria-current"), "true", "應從第一首還沒練過的開始");
+  await page.click("#paperPlay");
+  assert.equal(await page.textContent("#paperProgT"), "練過 2／9 首");
+  assert.equal(await page.locator("#shelf .sh-pick.is-played").count(), 2);
+  assert.match(await page.textContent("#paperMeta"), /還沒練過/);
+  // 應援小抄：動作和手燈色、一句重點
+  assert.ok(await page.locator("#paperActs svg").count() > 0, "應列出應援動作圖示");
+  assert.ok((await page.textContent("#paperActs")).length > 0, "動作圖示要有給螢幕閱讀器的文字");
+  assert.ok((await page.textContent("#paperTip")).length > 0, "應有一句應援重點");
+  await page.click("#paperPrev");
+  await page.click("#paperPrev");
+  assert.match(await page.textContent("#paperMeta"), /已練 2 次/);
+  assert.ok((await page.textContent("#paperBigTrack")).includes("踊"), "背景大字應換成正中間那首");
+  // 「看全部 N 首」：切到「全部」再捲到下面的全部歌曲，數字對得上；網址不多 #
+  const before = await page.evaluate(() => location.href);
+  const allText = await page.textContent("#paperAll");
+  await page.click("#paperAll");
+  await page.waitForFunction(() => document.getElementById("songs").getBoundingClientRect().top < 200);
+  assert.equal(await page.evaluate(() => location.href), before);
+  assert.equal(await page.getAttribute('#songs [data-f="all"]', "aria-pressed"), "true", "應切到「全部」");
+  assert.equal((await page.textContent("#songCount")).match(/\d+/)[0], allText.match(/\d+/)[0], "清單數字應跟連結一樣");
+  // 捲到清單中間：搜尋＋篩選黏在頂欄下面；黏住時換篩選，捲回清單開頭
+  await page.evaluate(() => { const l = document.querySelector("#songList li:nth-child(10)"); scrollTo(0, l.getBoundingClientRect().top + scrollY - 300); });
+  await page.waitForFunction(() => document.getElementById("listBar").classList.contains("is-stuck"));
+  await page.click('#listBar [data-f="original"]');
+  await page.waitForFunction(() => !document.getElementById("listBar").classList.contains("is-stuck"));
+  assert.ok(await page.evaluate(() => document.querySelector("#songs .sec-head").getBoundingClientRect().top > 0), "換篩選後應看得到清單標題");
+});
+
 await test("歌曲練習頁（songs/）：歌單、搜尋、篩選", async page => {
   await page.goto(BASE + "songs/");
   assert.equal(await page.getAttribute('[data-f="original"]', "aria-pressed"), "true");
@@ -568,18 +644,15 @@ await test("工作表關閉按鈕：#moreDlg 裡的 .sheet-close 可關閉 #more
   await page.waitForFunction(() => !document.getElementById("moreDlg").open);
 });
 
-await test("膠捲跑馬燈 stepReel 在切到歌曲頁後停止更新", async page => {
+await test("曲目索引：全部歌曲一年一排、由舊到新，練過的打勾", async page => {
+  await page.addInitScript(() => { try { localStorage.setItem("practice-count", JSON.stringify({ usseewa: 3 })); } catch (e) {} });
   await page.goto(BASE + "songs/");
-  await page.locator("#songIndex .reel-track").first().waitFor({ state: "attached" });
-  await page.locator("#songIndex").scrollIntoViewIfNeeded();
-  await page.waitForTimeout(120);
-  await page.evaluate(() => { location.hash = "usseewa"; });
-  await page.waitForFunction(() => !document.getElementById("song").hidden && document.getElementById("home").hidden);
-  await page.waitForTimeout(100);
-  const t1 = await page.evaluate(() => getComputedStyle(document.querySelector("#songIndex .reel-track")).transform);
-  await page.waitForTimeout(280);
-  const t2 = await page.evaluate(() => getComputedStyle(document.querySelector("#songIndex .reel-track")).transform);
-  assert.equal(t1, t2, "切到歌曲頁後 #songIndex .reel-track transform 應該維持靜止");
+  const total = await page.evaluate(() => window.ADO_SONGS.SONGS.length);
+  assert.equal(await page.locator("#songIndex a[data-id]").count(), total, "預渲染的索引應列出全部歌曲");
+  const years = await page.locator("#songIndex .idx-yn").allTextContents();
+  assert.deepEqual(years, [...years].sort(), "年份應由舊到新");
+  await page.waitForFunction(() => document.querySelector('#songIndex a[data-id="usseewa"]')?.classList.contains("is-played"));
+  assert.equal(await page.locator("#songIndex a.is-played").count(), 1, "只有練過的那首打勾");
 });
 
 await test("Live / MV 切換：#usseewa 切換 #videoSourcePill 正確更新歌詞與時間軸", async page => {
@@ -1249,6 +1322,8 @@ await test("無障礙（A11y）稽核：圖片 alt、按鈕名稱、表單標籤
   if (!AxeBuilder) console.log("    (未安裝 @axe-core/playwright，執行內建 DOM A11y 稽核)");
 
   const auditPage = async (label) => {
+    // 滑鼠移到角落：前一步點選單留下的游標位置，換頁後可能剛好停在某顆按鈕上，量到的是滑過時的顏色
+    await page.mouse.move(0, 0);
     // 主視覺的字、搜尋建議選單打開時都會淡入；等會停的動畫播完再量對比，不然會量到半透明的字
     await page.waitForFunction(() => document.getAnimations().every(a => a.playState !== "running" || a.effect?.getTiming().iterations === Infinity));
     const issues = await page.evaluate(() => {

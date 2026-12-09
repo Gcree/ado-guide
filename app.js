@@ -203,7 +203,7 @@
   const sortBtn = document.getElementById("sortBtn"), sortLabel = document.getElementById("sortLabel");
   const listProgress = document.getElementById("listProgress");
   // 清單先只露 12 首，看到底按「再看 12 首」才接著列下一批；76 首的連結都在 HTML 裡，搜尋引擎照樣看得到
-  const LIMIT = 12, STEP = 12;
+  const LIMIT = 24, STEP = 24;
   // 列到第幾首記在這個分頁裡：重新整理、或從別頁按上一頁回來，清單長度不變，瀏覽器才捲得回原位
   const shownKey = "list-shown", session = { get: k => { try { return sessionStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { sessionStorage.setItem(k, v); } catch (e) {} } };
   let filter = "original", sort = store.get("list-sort") === "cheer" ? "cheer" : "date", shown = Math.max(LIMIT, +session.get(shownKey) || 0);
@@ -211,7 +211,7 @@
   const ordered = () => sort === "cheer" ? [...SONGS].sort((a, b) => b.cheer - a.cheer || a.no - b.no) : SONGS;
   const thumb = (s, w, h, lazy) => s.yt
     ? `<img class="thumb" src="https://i.ytimg.com/vi/${s.yt}/mqdefault.jpg" alt="" width="${w}" height="${h}" decoding="async"${lazy ? ' loading="lazy"' : ""}>`
-    : `<span class="thumb thumb-ph" aria-hidden="true"><span>${esc(s.upcoming ? T("預留曲目") : T("尚無 MV"))}</span></span>`;
+    : `<span class="thumb thumb-ph" aria-hidden="true" data-ch="${esc([...s.ja][0] || "")}"><span>${esc(s.upcoming ? T("預留曲目") : T("尚無 MV"))}</span></span>`;
   // 歌名下面那行：中文名（和日文一樣時用英文名）、是不是翻唱
   // 歌名下面那行：中文版放官方中文名，英文版放英文名，日文版不放；翻唱／合作曲加註
   const otherName = s => (LANG === "ja" ? "" : LANG === "en" ? (s.en && s.en !== s.ja ? s.en : "") : (s.zh !== s.ja ? s.zh : (s.en && s.en !== s.ja ? s.en : "")));
@@ -401,13 +401,23 @@
     return "";
   };
 
-  const rowHtml = (s, mySet = new Set(mySetlist), plays = loadPractice()) => {
+  // 全部歌曲：一格一首的封面格。封面上疊年份／現場標籤（左上）、應援動作（左下）、待練書籤（右上）；
+  // 底下的光暈是這首的手燈色
+  const tileGlow = s => { const c = cardColors(s); return c.find(x => x !== "rainbow") || (c[0] === "rainbow" ? "#a374ff" : ""); };
+  const coverHtml = s => s.yt
+    ? `<img class="thumb" src="https://i.ytimg.com/vi/${s.yt}/hqdefault.jpg" alt="" width="480" height="360" decoding="async" loading="lazy">`
+    : thumb(s, 480, 360, true);
+  const PLAY_ICO = `<span class="cover-play" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5.2v13.6L19 12z"/></svg></span>`;
+  const rowHtml = (s, mySet = new Set(mySetlist), plays = loadPractice(), opt = {}) => {
     const n = plays[s.id] || 0, playsTitle = n ? T("已練 {0} 次", n) : "";
     const playsBadge = n ? `<span class="practice-n" title="${esc(playsTitle)}" aria-label="${esc(playsTitle)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3"/></svg>${n}</span>` : "";
     const inList = mySet.has(s.id);
     const setlistLbl = T(inList ? "移出待練清單" : "加入待練清單");
     const setlistBtn = `<button type="button" class="setlist-btn" data-setlist-id="${s.id}" aria-pressed="${inList}" aria-label="${esc(setlistLbl)}" title="${esc(setlistLbl)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v17l-6-4-6 4V4z"/></svg></button>`;
-    return `<li><a class="song" href="song/${s.id}/" data-id="${s.id}">${thumb(s, 80, 45, true)}<span class="song-main"><span class="name"><span class="ja" lang="ja">${esc(s.ja)}</span><span class="sub"><span class="zh">${esc(subOf(s))}</span>${tierTagOf(s)}${liveTagOf(s)}${penDots(s)}</span></span><span class="acts">${actIcons(s)}${s.free ? `<span class="free">${T("自由搖")}</span>` : ""}${sort === "cheer" && s.cheer ? `<span class="cnt">${T("{0} 句", s.cheer)}</span>` : ""}${playsBadge}</span></span></a>${setlistBtn}</li>`;
+    const glow = tileGlow(s);
+    const tags = `${opt.year ? `<span class="tile-year">${opt.year}</span>` : ""}${tierTagOf(s)}${liveTagOf(s)}`;
+    const acts = `${actIcons(s)}${s.free ? `<span class="free">${T("自由搖")}</span>` : ""}${sort === "cheer" && s.cheer ? `<span class="cnt">${T("{0} 句", s.cheer)}</span>` : ""}`;
+    return `<li class="tile${n ? " is-played" : ""}"${glow ? ` style="--glow:${glow}"` : ""}><a class="tile-a" href="song/${s.id}/" data-id="${s.id}"><span class="tile-text"><span class="ja" lang="ja">${esc(s.ja)}</span><span class="sub"><span class="zh">${esc(subOf(s))}</span>${penDots(s)}${playsBadge}</span></span><span class="cover">${coverHtml(s)}${tags ? `<span class="cover-tags">${tags}</span>` : ""}${acts ? `<span class="acts">${acts}</span>` : ""}${PLAY_ICO}</span></a>${setlistBtn}</li>`;
   };
   let searchTimer = 0;
   const FILTER_LABEL = { original: "原創曲", collab: "合作曲", cover: "翻唱", live: "現場", frequent: "常唱精選", cheer: "有應援", setlist: "待練清單", all: "全部" };
@@ -503,7 +513,14 @@
     const matchesTerm = s => !term || matchScore(s, term, cleanTerm) >= 0;
     const rows = currentListSongs();
     const mySet = new Set(mySetlist), plays = loadPractice();
-    list.innerHTML = rows.map(s => rowHtml(s, mySet, plays)).join("");
+    // 照推出順序瀏覽時，每一年的第一首標上年份
+    const yearOn = sort === "date" && !term && filter !== "setlist" && filter !== "frequent";
+    let prevYear = "";
+    list.innerHTML = rows.map(s => {
+      const y = (s.date || "").slice(0, 4), year = yearOn && y && y !== prevYear ? y : "";
+      if (y) prevYear = y;
+      return rowHtml(s, mySet, plays, { year });
+    }).join("");
     const plain = !term && (filter === "original" || filter === "all"), total = rows.length;
     const allMatchCount = term && filter !== "all" ? SONGS.filter(matchesTerm).length : 0;
     list.classList.remove("collapsed");
@@ -551,8 +568,8 @@
       ev.preventDefault();
       if (a.closest("#songList")) {
         saveNavQueue(currentListSongs().map(s => s.id));
-      } else if (a.closest("#shelf")) {
-        saveNavQueue([...a.closest("#shelf").querySelectorAll("a[data-id]")].map(el => el.dataset.id));
+      } else if (a.closest("#shelf") || a.closest("#songsHero")) {
+        saveNavQueue([...document.querySelectorAll("#shelf a[data-id]")].map(el => el.dataset.id));
       } else if (a.closest("#songIndex")) {
         saveNavQueue([...a.closest("#songIndex").querySelectorAll("a[data-id]")].map(el => el.dataset.id));
       } else {
@@ -653,6 +670,7 @@
     syncFieldClear(listQ, listQClear);
     listQ.addEventListener("input", ev => {
       syncFieldClear(listQ, listQClear);
+      toListTop();
       shown = LIMIT;
       clearTimeout(searchTimer);
       if (!navigator.webdriver && ev && ev.isTrusted && ev.inputType === "insertText" && (!ev.data || ev.data.length === 1) && listQ.value) {
@@ -908,7 +926,36 @@
   syncSubFilters();
   syncSetlistUi();
 
+  // 歌曲練習頁：搜尋＋篩選捲動時黏在頂欄下面（手機只黏篩選那一排），黏住了才加毛玻璃底色。
+  // 黏住時換篩選、打字，清單會變短，先捲回清單開頭，不然畫面會掉到清單後面
+  let toListTop = () => {};
+  const listBar = document.getElementById("listBar");
+  if (listBar && document.documentElement.dataset.page === "songs") {
+    const barEl = document.querySelector(".bar"), headEl = listBar.parentElement.querySelector(".sec-head");
+    let stickEl = listBar, tick = 0, lastTop = -1;
+    const stickTop = () => (barEl ? Math.max(0, Math.round(barEl.getBoundingClientRect().bottom)) : 0);
+    const syncStick = () => {
+      tick = 0;
+      const el = getComputedStyle(listBar).display === "contents" ? listBar.querySelector(".chips") : listBar;
+      if (!el) return;
+      if (el !== stickEl) { stickEl.classList.remove("is-stuck"); stickEl = el; }
+      const top = stickTop();
+      if (top !== lastTop) { lastTop = top; document.documentElement.style.setProperty("--bar-stick", top + "px"); }
+      const r = stickEl.getBoundingClientRect(), h = headEl ? headEl.getBoundingClientRect() : r;
+      stickEl.classList.toggle("is-stuck", r.height > 0 && r.top <= top + 1 && h.bottom < r.top - 4);
+    };
+    const queue = () => { if (!tick) tick = requestAnimationFrame(syncStick); };
+    addEventListener("scroll", queue, { passive: true });
+    addEventListener("resize", queue);
+    syncStick();
+    toListTop = () => {
+      if (!stickEl.classList.contains("is-stuck") || !headEl) return;
+      scrollTo({ top: Math.max(0, headEl.getBoundingClientRect().top + scrollY - stickTop() - 16), behavior: "auto" });
+    };
+  }
+
   document.querySelectorAll("[data-f]").forEach(b => b.addEventListener("click", () => {
+    toListTop();
     filter = b.dataset.f; shown = LIMIT;
     if (filter === "live") liveSub = "all";
     if (filter === "frequent") freqSub = "all";
@@ -954,7 +1001,7 @@
     if (!reduce) fresh.forEach((li, i) => { li.style.setProperty("--k", i); li.classList.add("fresh"); });
     if (e.detail === 0 && fresh[0]) fresh[0].querySelector("a").focus();
   });
-  let homeReady = false, resumeReel = () => {}, measureHomeReel = () => {};
+  let homeReady = false, markIndex = () => {};
   function ensureHomeReady() {
     if (homeReady) return;
     homeReady = true;
@@ -963,218 +1010,26 @@
     syncSubFilters();
     syncSetlistUi();
     renderList();
-    setupShelf(STARTERS, "shelf");
+    setupPaper();
     setupShelf(LATEST, "latestShelf");
     if (MICRO) {
       document.querySelectorAll(".chips, .sub-chips").forEach(box => MICRO.seg(box, { item: ".chip, .sub-chip", target: el => el.firstElementChild || el, mode: "ring" }));
       // 書架卡片、首頁入口卡與新手須知、常見問題捲進畫面時依序浮現（長歌單不做，找歌不用等）
-      MICRO.reveal(document.querySelectorAll("#shelf > li, #latestShelf > li, #faq .faq-q, #faq .faq-a, .home-guide > *, .home-links-grid > li, .home-note"));
+      MICRO.reveal(document.querySelectorAll("#latestShelf > li, #faq .faq-q, #faq .faq-a, .home-guide > *, .home-links-grid > li, .home-note"));
     }
+    // 曲目索引：沒預渲染（從歌曲頁切回來）就自己畫；練過的打勾
     const idxNav = document.getElementById("songIndex");
-    const reelNowEl = document.getElementById("reelNow");
-    const yearBtn = document.getElementById("reelYearBtn");
-    const yearPop = document.getElementById("reelYearPop");
-    const yearLbl = document.getElementById("reelYearLbl");
-    // 平常顯示操作提示；滑過或聚焦某首時換成那首的年份與手燈色
-    const defaultReelNow = reelNowEl ? reelNowEl.textContent : "";
-    const yearOf = s => (s.date || "").slice(0, 4);
-    const sortedForReel = [...SONGS].sort((a, b) => (b.date || "").localeCompare(a.date || "") || b.no - a.no);
-    if (yearPop && !yearPop.children.length) {
-      const counts = {};
-      sortedForReel.forEach(s => { const y = yearOf(s); if (/^\d{4}$/.test(y)) counts[y] = (counts[y] || 0) + 1; });
-      const item = (y, label, n) => `<button type="button" class="pop-item" role="menuitemradio" data-year="${y}" aria-checked="${y ? "false" : "true"}"><span>${esc(label)}</span><span class="pop-meta">${esc(T("{0} 首", n))}</span><svg class="pop-check" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>`;
-      yearPop.innerHTML = item("", T("全部年份"), SONGS.length) + Object.keys(counts).sort((a, b) => b - a).map(y => item(y, y, counts[y])).join("");
-    }
     if (idxNav) {
-      const reelCardHtml = s => {
-        const sub = subOf(s);
-        return `<a class="reel-card" href="song/${s.id}/" data-id="${s.id}" draggable="false">${thumb(s, 116, 65, true)}<span class="reel-info"><span class="reel-ja" lang="ja">${esc(s.ja)}</span><span class="reel-meta">${penDots(s)}<span class="reel-year">${esc(yearOf(s))}</span>${sub ? `<span class="reel-sub">${esc(sub)}</span>` : ""}</span></span></a>`;
-      };
-      // 全部歌曲分三排；單一年份歌少，改成一到兩排，每排才不會只有兩三張一直重複
-      const reelRowsHtml = list => {
-        const n = list.length > 16 ? 3 : list.length > 8 ? 2 : 1;
-        return Array.from({ length: n }, (_, i) => list.slice(Math.round((i * list.length) / n), Math.round(((i + 1) * list.length) / n)))
-          .map((row, idx) => `<div class="reel-row" data-dir="${idx % 2 === 1 ? "1" : "-1"}"><div class="reel-track">${row.map(reelCardHtml).join("")}</div></div>`)
-          .join("");
-      };
-      const songsOfYear = y => y ? sortedForReel.filter(s => yearOf(s) === y) : sortedForReel;
-      if (!idxNav.children.length) idxNav.innerHTML = reelRowsHtml(sortedForReel);
-      idxNav.classList.add("js-reel");
-      idxNav.addEventListener("dragstart", e => e.preventDefault());
-      let reelVis = false, rafId = 0, lastT = 0, states = [];
-      // 複製整排接在後面做無縫循環；一個循環的長度直接量第一張複本的位置，視窗變寬時再補複本
-      const addCopy = st => {
-        st.orig.forEach(node => {
-          const clone = node.cloneNode(true);
-          clone.setAttribute("aria-hidden", "true");
-          clone.setAttribute("draggable", "false");
-          clone.tabIndex = -1;
-          clone.removeAttribute("id");
-          st.track.appendChild(clone);
-        });
-        st.copies++;
-      };
-      const measureRow = st => {
-        const viewW = idxNav.clientWidth, kids = st.track.children;
-        if (!viewW || !kids[st.orig.length]) return;
-        st.period = kids[st.orig.length].offsetLeft - kids[0].offsetLeft;
-        while (st.period > 0 && st.period * (st.copies - 1) < viewW) addCopy(st);
-      };
-      const wrapAndApply = st => {
-        if (!st.period) measureRow(st);
-        if (!st.period) return;
-        while (st.x <= -st.period) st.x += st.period;
-        while (st.x > 0) st.x -= st.period;
-        st.track.style.transform = `translate3d(${st.x.toFixed(2)}px,0,0)`;
-      };
-      const setupRows = () => {
-        states = [...idxNav.querySelectorAll(".reel-row")].map((row, i) => {
-          const track = row.querySelector(".reel-track");
-          const orig = [...track.children];
-          orig.forEach(node => node.setAttribute("draggable", "false"));
-          const dir = Number(row.dataset.dir) || (i % 2 === 1 ? 1 : -1);
-          const baseSpeed = (i === 0 ? 28 : i === 1 ? 24 : 32) * dir;
-          const st = { row, track, orig, copies: 1, dir, baseSpeed, curSpeed: reduce ? 0 : baseSpeed, vel: 0, x: dir > 0 ? -600 : 0, period: 0, hover: false, drag: false, startX: 0, lastMoveT: 0, moved: 0 };
-          addCopy(st);
-          row.addEventListener("pointerenter", () => { st.hover = true; });
-          row.addEventListener("pointerleave", () => { st.hover = false; });
-          row.addEventListener("focusin", () => { st.hover = true; });
-          row.addEventListener("focusout", () => { st.hover = false; });
-          row.addEventListener("pointerdown", e => {
-            if (e.button !== 0 && e.pointerType === "mouse") return;
-            st.drag = true;
-            st.startX = e.clientX;
-            st.lastMoveT = performance.now();
-            st.vel = 0;
-            st.moved = 0;
-            row.classList.add("is-dragging");
-          });
-          row.addEventListener("wheel", e => {
-            if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
-            e.preventDefault();
-            st.x -= e.deltaX;
-            wrapAndApply(st);
-          }, { passive: false });
-          row.addEventListener("click", e => {
-            if (st.moved > 5) {
-              e.preventDefault();
-              e.stopPropagation();
-              st.moved = 0;
-            }
-          }, true);
-          return st;
+      if (!idxNav.children.length && SHARED.songIndexHTML) idxNav.innerHTML = SHARED.songIndexHTML(SONGS, T);
+      markIndex = () => {
+        const plays = loadPractice();
+        idxNav.querySelectorAll("a[data-id]").forEach(a => {
+          const n = plays[a.dataset.id] || 0;
+          a.classList.toggle("is-played", n > 0);
+          if (n) a.title = T("已練 {0} 次", n); else a.removeAttribute("title");
         });
       };
-      window.addEventListener("pointermove", e => {
-        states.forEach(st => {
-          if (!st.drag) return;
-          const now = performance.now();
-          const dtMove = Math.max(0.008, (now - st.lastMoveT) / 1000);
-          const dx = e.clientX - st.startX;
-          st.startX = e.clientX;
-          st.lastMoveT = now;
-          st.moved += Math.abs(dx);
-          st.vel = Math.max(-1400, Math.min(1400, dx / dtMove));
-          st.x += dx;
-          wrapAndApply(st);
-        });
-      }, { passive: true });
-      const endDrag = () => {
-        let ended = false;
-        states.forEach(st => {
-          if (!st.drag) return;
-          st.drag = false;
-          st.curSpeed = st.vel;
-          st.row.classList.remove("is-dragging");
-          ended = true;
-        });
-        if (ended && !rafId && reelVis && !homeV.hidden) { lastT = 0; rafId = requestAnimationFrame(stepReel); }
-      };
-      window.addEventListener("pointerup", endDrag, { passive: true });
-      window.addEventListener("pointercancel", endDrag, { passive: true });
-      setupRows();
-      const showCardMeta = card => {
-        if (!card || !reelNowEl) return;
-        const s = BY[card.dataset.id];
-        if (!s) return;
-        const penTxt = penOf(s).keys.map(penName).join(T("、"));
-        reelNowEl.textContent = `${yearOf(s)} · 〈${s.ja}〉 · ${T("螢光棒：")}${penTxt}`;
-      };
-      idxNav.addEventListener("pointerover", e => {
-        const card = e.target.closest(".reel-card");
-        if (card) showCardMeta(card);
-      });
-      idxNav.addEventListener("focusin", e => {
-        const card = e.target.closest(".reel-card");
-        if (card) showCardMeta(card);
-      });
-      idxNav.addEventListener("focusout", e => {
-        if (reelNowEl && (!e.relatedTarget || !idxNav.contains(e.relatedTarget))) {
-          reelNowEl.textContent = defaultReelNow;
-        }
-      });
-      idxNav.addEventListener("pointerleave", () => {
-        if (reelNowEl) reelNowEl.textContent = defaultReelNow;
-      });
-      const measureReel = () => {
-        if (homeV.hidden || !idxNav.offsetParent) return;
-        states.forEach(st => { st.period = 0; measureRow(st); wrapAndApply(st); });
-      };
-      measureHomeReel = measureReel;
-      measureReel();
-      window.addEventListener("resize", measureReel, { passive: true });
-      function stepReel(now) {
-        if (!reelVis || homeV.hidden || (reduce && states.every(st => !st.drag && Math.abs(st.curSpeed) < 0.5))) {
-          rafId = 0;
-          return;
-        }
-        const dt = lastT ? Math.min(0.06, (now - lastT) / 1000) : 0.016;
-        lastT = now;
-        states.forEach(st => {
-          if (st.drag) return;
-          const target = (!reelVis || reduce || st.hover) ? 0 : st.baseSpeed;
-          st.curSpeed += (target - st.curSpeed) * Math.min(1, dt * 6);
-          st.x += st.curSpeed * dt;
-          wrapAndApply(st);
-        });
-        rafId = requestAnimationFrame(stepReel);
-      }
-      const startReel = () => {
-        if (reelVis && !homeV.hidden && !rafId && (!reduce || states.some(st => st.drag || Math.abs(st.curSpeed) >= 0.5))) {
-          lastT = 0;
-          measureReel();
-          rafId = requestAnimationFrame(stepReel);
-        }
-      };
-      resumeReel = startReel;
-      // 選單的開關、方向鍵、Esc 跟頂欄選單共用（見 barMenus）；這裡只管選了哪一年
-      if (yearPop) yearPop.addEventListener("click", e => {
-        const item = e.target.closest("[data-year]");
-        if (!item || item.getAttribute("aria-checked") === "true") return;
-        const year = item.dataset.year;
-        yearPop.querySelectorAll("[data-year]").forEach(b => b.setAttribute("aria-checked", String(b === item)));
-        if (yearLbl) yearLbl.textContent = item.firstElementChild.textContent;
-        idxNav.innerHTML = reelRowsHtml(songsOfYear(year));
-        setupRows();
-        measureReel();
-        if (reelNowEl) reelNowEl.textContent = defaultReelNow;
-        if (!reduce) {
-          idxNav.classList.remove("reel-swap");
-          void idxNav.offsetWidth;
-          idxNav.classList.add("reel-swap");
-        }
-        startReel();
-      });
-      if ("IntersectionObserver" in window) {
-        const io = new IntersectionObserver(entries => {
-          reelVis = entries.some(en => en.isIntersecting);
-          startReel();
-        }, { rootMargin: "160px" });
-        io.observe(idxNav);
-      } else {
-        reelVis = true;
-        startReel();
-      }
+      markIndex();
     }
   }
 
@@ -1189,7 +1044,7 @@
     const shelfPrev = document.getElementById(`${prefix}Prev`);
     const shelfNext = document.getElementById(`${prefix}Next`);
     if (!shelf) return;
-    shelf.innerHTML = songs.map(s => `<li><a class="card" href="song/${s.id}/" data-id="${s.id}">${thumb(s, 320, 180, false)}<span class="card-text"><span class="card-ja" lang="ja">${esc(s.ja)}</span><span class="card-sub"><span>${esc(subOf(s))}</span><span class="acts">${actIcons(s)}</span></span></span></a></li>`).join("");
+    shelf.innerHTML = songs.map(s => `<li><a class="card" href="song/${s.id}/" data-id="${s.id}">${thumb(s, 320, 180, false)}<span class="card-text">${s.date ? `<span class="card-date">${esc(s.date.replace(/-/g, "."))}</span>` : ""}<span class="card-ja" lang="ja">${esc(s.ja)}</span><span class="card-sub"><span>${esc(subOf(s))}</span><span class="acts">${actIcons(s)}</span></span></span></a></li>`).join("");
     let shelfTick = 0;
     function measureShelf() {
       shelfTick = 0;
@@ -1231,6 +1086,389 @@
     [[shelfPrev, -1], [shelfNext, 1]].forEach(([b, dir]) => b.addEventListener("click", () => shelf.scrollBy({ left: dir * shelf.clientWidth * .8, behavior: reduce ? "auto" : "smooth" })));
     measureShelf();
   }
+
+  // 歌曲練習頁主視覺：推薦練習 9 首排成紙張輪播。正中間那張攤平，兩邊揉成紙團，轉到中間時慢慢攤開。
+  // 畫圖在 js/paper.js（WebGL）；不支援 WebGL 時改成平面卡片，動作一樣。位置 t 是小數（移動中），第 i 張的偏移 o = i - t
+  function setupPaper() {
+    const hero = document.getElementById("songsHero");
+    if (!hero) return;
+    const stage = document.getElementById("paperStage"), canvas = document.getElementById("paperCanvas"), flat = document.getElementById("paperFlat");
+    const picksEl = document.getElementById("shelf"), nowEl = document.getElementById("paperNow");
+    const titleEl = document.getElementById("paperTitle"), metaEl = document.getElementById("paperMeta"), goEl = document.getElementById("paperGo");
+    const actsEl = document.getElementById("paperActs"), tipEl = document.getElementById("paperTip"), bigEl = document.getElementById("paperBig"), bigTrack = document.getElementById("paperBigTrack");
+    const progT = document.getElementById("paperProgT"), allEl = document.getElementById("paperAll");
+    const prevB = document.getElementById("paperPrev"), nextB = document.getElementById("paperNext"), playB = document.getElementById("paperPlay");
+    const songs = STARTERS.filter(s => s.yt), N = songs.length;
+    if (!N) { hero.hidden = true; return; }
+    const pad2 = n => String(n).padStart(2, "0");
+    if (picksEl.children.length !== N) picksEl.innerHTML = songs.map((s, i) => `<li><a class="sh-pick" href="song/${s.id}/" data-id="${s.id}"><span class="card-text"><span class="card-ja" lang="ja">${esc(s.ja)}</span></span></a></li>`).join("");
+    const picks = [...picksEl.querySelectorAll("a[data-id]")];
+    // 間距（以正中間那張的邊長為單位）：旁邊那張、再外面每一張；停留多久換下一首、每一步走多久
+    const A = 1.06, B = .86, HOLD = 3800, STEP = 1050;
+    const paper = window.ADO_PAPER ? window.ADO_PAPER(canvas) : null;
+    hero.classList.toggle("is-gl", !!paper);
+    let t = 0, tw = null, raf = 0, last = 0, S = 300, W = 0, H = 0, elapsed = 0, shown = -1, plays = loadPractice();
+    let paused = reduce, focused = false, hovering = false, inView = false, drag = null, swallowClick = false, drawn = 0;
+    // 滑鼠讓正中間那張跟著傾斜（tilt 慢慢追 aim）；拖得越快紙越皺（wob）
+    const tilt = { x: 0, y: 0 }, aim = { x: 0, y: 0 };
+    let wob = 0;
+    // 從推薦裡第一首還沒練過的開始；全部練過就從第一首
+    t = Math.max(0, songs.findIndex(s => !plays[s.id]));
+    const wrap = o => ((o % N) + N * 1.5) % N - N / 2;
+    const cur = () => ((Math.round(tw ? tw.to : t) % N) + N) % N;
+    const hexRgb = h => { const m = /^#?([0-9a-f]{6})$/i.exec(h || ""); return m ? [0, 2, 4].map(k => parseInt(m[1].slice(k, k + 2), 16) / 255) : [.8, .8, .82]; };
+    const glowOf = s => cardColors(s).find(c => c !== "rainbow") || (cardColors(s)[0] === "rainbow" ? "#a374ff" : "");
+
+    if (paper) {
+      paper.setCards(songs.map((s, i) => ({
+        lo: `https://i.ytimg.com/vi/${s.yt}/mqdefault.jpg`,
+        hi: `https://i.ytimg.com/vi/${s.yt}/maxresdefault.jpg`,
+        tint: hexRgb(glowOf(s)).map(v => .55 + v * .3),
+        seed: i * 7 + 3
+      })), () => { hero.classList.add("is-ready"); kick(); });
+    } else {
+      // 平面卡片：每首一張圖，位置跟 WebGL 版一樣算
+      flat.innerHTML = songs.map(s => `<img class="sh-card" src="https://i.ytimg.com/vi/${s.yt}/mqdefault.jpg" alt="" width="320" height="180" decoding="async" draggable="false">`).join("");
+    }
+    const flatCards = paper ? [] : [...flat.querySelectorAll("img")];
+
+    // 紙的背面：一張橫線筆記紙，印著歌名、手燈色和這首的應援重點（揉起來時從縫裡看得到）
+    function sheet(s, i) {
+      const Z = 512, cv = document.createElement("canvas");
+      cv.width = cv.height = Z;
+      const x = cv.getContext("2d"), jaFont = getComputedStyle(titleEl).fontFamily, bodyFont = getComputedStyle(document.body).fontFamily;
+      x.fillStyle = "#f4f1e9";
+      x.fillRect(0, 0, Z, Z);
+      x.lineWidth = 2;
+      x.strokeStyle = "rgba(70, 110, 200, .22)";
+      for (let y = 112; y < Z; y += 36) { x.beginPath(); x.moveTo(0, y); x.lineTo(Z, y); x.stroke(); }
+      x.strokeStyle = "rgba(225, 70, 95, .4)";
+      x.beginPath(); x.moveTo(56, 0); x.lineTo(56, Z); x.stroke();
+      x.fillStyle = "rgba(225, 70, 95, .85)";
+      x.font = `800 17px ${bodyFont}`;
+      x.fillText(`No.${pad2(i + 1)}  ${T("應援小抄")}`, 72, 40);
+      x.fillStyle = "rgba(28, 28, 40, .9)";
+      x.font = `800 46px ${jaFont}`;
+      let title = s.ja;
+      while (title.length > 1 && x.measureText(title).width > Z - 96) title = title.slice(0, -1);
+      x.fillText(title, 72, 92);
+      // 手燈色：右上角幾個小圓點
+      penOf(s).cols.slice(0, 5).forEach((c, k) => { x.fillStyle = c; x.beginPath(); x.arc(Z - 34 - k * 22, 34, 8, 0, Math.PI * 2); x.fill(); });
+      x.fillStyle = "rgba(38, 48, 96, .8)";
+      x.font = `600 21px ${bodyFont}`;
+      const lines = [];
+      s.tips.forEach(tip => {
+        let line = "";
+        for (const ch of `・${tip}`) {
+          if (x.measureText(line + ch).width > Z - 96) { lines.push(line); line = "  "; }
+          line += ch;
+        }
+        lines.push(line);
+      });
+      lines.slice(0, 11).forEach((ln, k) => x.fillText(ln, 72, 140 + k * 36));
+      return cv;
+    }
+
+    // 9 首練過幾首（實際播過整首六成算一次，記在這台裝置）：右上角的進度條、底下小縮圖的勾、說明裡的「已練 N 次」
+    function progress() {
+      plays = loadPractice();
+      const n = songs.filter(s => plays[s.id]).length;
+      progT.textContent = n === N ? T("{0} 首都練過了", N) : T("練過 {0}／{1} 首", n, N);
+      picks.forEach((a, k) => a.classList.toggle("is-played", !!plays[songs[k].id]));
+      if (shown >= 0) { const k = shown; shown = -2; caption(k, true); }
+    }
+
+    // 每張卡的位置、揉皺程度、翻滾角度（idle：沒在動時紙團慢慢飄、轉）
+    function place(i, now) {
+      const o = wrap(i - t), a = Math.abs(o), sg = o < 0 ? -1 : 1, e = Math.min(1, a);
+      const c0 = e * e * (3 - 2 * e) + .16 * Math.min(1, Math.max(0, a - 1)), c = c0 + (1 - Math.min(1, c0)) * wob, flatK = 1 - Math.min(1, c0);
+      const sh = paper && paper.shapeOf(i), sp = sh ? sh.spin : [0, 0, 0], ph = sh ? sh.phase : i;
+      const idle = reduce ? 0 : now / 1000;
+      return {
+        i, o, a, c,
+        x: sg * (Math.min(a, 1) * A + Math.max(0, a - 1) * B),
+        y: Math.sin(idle * .8 + ph) * .03 * c + .02 * (1 - c),
+        z: -.3 * Math.min(a, 2.6),
+        rx: c * (sp[0] * .7 + Math.sin(idle * .45 + ph) * .18) - .05 * (1 - c) - tilt.y * .26 * flatK,
+        ry: c * (sp[1] * .5 + Math.cos(idle * .35 + ph) * .2) - o * .35 + .1 * (1 - c) + tilt.x * .32 * flatK,
+        rz: c * (sp[2] * 1.1 + idle * .12 * (sp[2] < 0 ? -1 : 1)) - .045 * (1 - c),
+        k: 1 - .08 * c,
+        alpha: Math.max(0, Math.min(1, (4.05 - a) / .7))
+      };
+    }
+    function render(now) {
+      if (!W) return;
+      const items = [];
+      for (let i = 0; i < N; i++) {
+        const it = place(i, now);
+        if (it.alpha > 0) items.push(it);
+        if (paper && it.a < 1.6) paper.hi(i);
+      }
+      if (paper) {
+        paper.draw(items, { shadow: document.documentElement.dataset.theme === "light" ? .2 : .5 });
+        return;
+      }
+      flatCards.forEach((img, i) => {
+        const it = place(i, now);
+        img.style.transform = `translate(-50%, -50%) translate3d(${(it.x * S).toFixed(1)}px, ${(-it.y * S).toFixed(1)}px, 0) rotate(${(it.rz * .4).toFixed(3)}rad) scale(${(it.k * (1 - .34 * Math.min(1, it.c))).toFixed(3)})`;
+        img.style.opacity = (it.alpha * (1 - .35 * Math.min(1, it.c))).toFixed(3);
+        img.style.zIndex = String(100 - Math.round(it.a * 10));
+        img.classList.toggle("is-on", it.a < .5);
+      });
+    }
+
+    // 背景的超大歌名：一條橫跨整個畫面、慢慢往左跑的空心字（日文名＋另一個名字重複到比畫面寬，放兩份接成無縫循環）
+    let bigFor = "";
+    function fitBig() {
+      const s = songs[shown < 0 ? cur() : shown];
+      if (!s || !W) return;
+      const fs = Math.round(Math.max(96, Math.min(260, H * .46)));
+      const unit = `${s.ja}\u3000${otherName(s) || ""}\u3000\u3000`;
+      const units = [...unit].reduce((n, ch) => n + (/[\u3000-\u9fff\uff00-\uffef]/.test(ch) ? 1 : .6), 0);
+      const reps = Math.max(1, Math.ceil(W / Math.max(1, units * fs * .96)));
+      const key = `${s.id}|${reps}`;
+      bigEl.style.fontSize = fs + "px";
+      if (bigFor === key) return;
+      bigFor = key;
+      const run = `<span lang="ja">${esc(unit.repeat(reps))}</span>`;
+      bigTrack.innerHTML = run + run;
+    }
+
+    // 正中間那首：編號、歌名、副標（練過幾次）、應援動作與手燈色、一句重點、「開始練習」連結、背景大字、小縮圖位置、光暈顏色
+    function caption(i, quiet) {
+      const s = songs[i];
+      if (!s || shown === i) return;
+      const first = shown < 0 || quiet;
+      shown = i;
+      const n = plays[s.id] || 0;
+      titleEl.textContent = s.ja;
+      metaEl.innerHTML = [subOf(s), s.len].filter(Boolean).map(x => `<span>${esc(x)}</span>`).join("")
+        + `<span class="sh-played${n ? " is-on" : ""}">${esc(n ? T("已練 {0} 次", n) : T("還沒練過"))}</span>`;
+      actsEl.innerHTML = SHARED.paperActsHTML ? SHARED.paperActsHTML(s, PEN, T) : "";
+      tipEl.textContent = SHARED.paperTip ? SHARED.paperTip(s.tips) : (s.tips[0] || "");
+      fitBig();
+      goEl.href = `song/${s.id}/`;
+      goEl.dataset.id = s.id;
+      goEl.setAttribute("aria-label", T("開始練習〈{0}〉", s.ja));
+      picks.forEach((a, k) => { if (k === i) a.setAttribute("aria-current", "true"); else a.removeAttribute("aria-current"); });
+      const g = glowOf(s);
+      if (g) hero.style.setProperty("--glow", g); else hero.style.removeProperty("--glow");
+      if (first || reduce) return;
+      [titleEl, metaEl.parentNode, tipEl].forEach((el, k) => el.animate([{ opacity: 0, transform: "translateY(10px)", filter: "blur(4px)" }, { opacity: 1, transform: "none", filter: "none" }], { duration: 440, delay: k * 35, easing: "cubic-bezier(.05, .7, .1, 1)", fill: "backwards" }));
+      bigEl.animate([{ opacity: 0, filter: "blur(14px)" }, { opacity: 1, filter: "none" }], { duration: 700, easing: "cubic-bezier(.05, .7, .1, 1)" });
+    }
+
+    // 自動輪播：看得到、焦點不在輪播裡、滑鼠沒停在正中間那張或說明上、沒在拖、沒按暫停，才會自己走
+    const autoOn = () => !paused && !focused && !hovering && inView && !drag && !document.hidden;
+    const need = () => inView && !document.hidden && !!W;
+    function kick() {
+      if (raf || !need()) return;
+      last = performance.now();
+      raf = requestAnimationFrame(frame);
+    }
+    function frame(now) {
+      raf = 0;
+      const dt = Math.min(100, now - last);
+      last = now;
+      if (tw) {
+        const p = Math.min(1, (now - tw.start) / tw.dur);
+        t = tw.from + (tw.to - tw.from) * (1 - Math.pow(1 - p, 3));
+        if (p >= 1) { t = tw.to; tw = null; }
+      }
+      if (autoOn() && !tw) {
+        elapsed += dt;
+        if (elapsed >= HOLD) go(1);
+      }
+      const k = 1 - Math.pow(.88, dt / 16.7), dtx = aim.x - tilt.x, dty = aim.y - tilt.y;
+      tilt.x += dtx * k; tilt.y += dty * k;
+      wob += ((drag && drag.on ? Math.min(.34, Math.abs(drag.v) * .05) : 0) - wob) * k;
+      const busy = tw || drag || Math.abs(dtx) + Math.abs(dty) > .004 || wob > .004;
+      const on = picks[cur()];
+      if (on) on.style.setProperty("--p", tw ? "0" : Math.min(1, elapsed / HOLD).toFixed(3));
+      // 沒在換歌、沒在拖的時候紙團只是慢慢飄，30fps 就夠，省電
+      if (busy || now - drawn > 31) { drawn = now; render(now); }
+      if (need() && (!reduce || tw || drag || autoOn())) raf = requestAnimationFrame(frame);
+    }
+    function goTo(target) {
+      const from = cur();
+      elapsed = 0;
+      picks.forEach(a => a.style.removeProperty("--p"));
+      if (reduce) { tw = null; t = target; }
+      else {
+        const k = Math.min(1.8, .75 + .25 * Math.abs(target - t));
+        tw = { from: t, to: target, start: performance.now(), dur: STEP * k };
+      }
+      caption(cur());
+      if (from !== cur()) nowEl.setAttribute("aria-live", autoOn() ? "off" : "polite");
+      kick();
+      if (reduce) render(performance.now());
+    }
+    const go = d => goTo(Math.round(tw ? tw.to : t) + d);
+    const goIdx = i => goTo(Math.round(tw ? tw.to : t) + Math.round(wrap(i - (tw ? tw.to : t))));
+    function setPaused(p) {
+      paused = p;
+      playB.classList.toggle("is-paused", p);
+      playB.setAttribute("aria-label", T(p ? "繼續輪播" : "暫停輪播"));
+      nowEl.setAttribute("aria-live", p ? "polite" : "off");
+      kick();
+    }
+    function open(i) {
+      const s = songs[i];
+      if (!s) return;
+      saveNavQueue(songs.map(x => x.id));
+      location.hash = s.id;
+    }
+
+    // 尺寸：卡片邊長跟著舞台大小（高的 78%、寬的 30%，手機寬的 60%，最大 420）；頂欄蓋在主視覺上，跟首頁一樣往上拉
+    function measure() {
+      if (!hero.offsetParent) return;
+      hero.style.setProperty("--hero-pull", "0px");
+      const natTop = Math.round(hero.getBoundingClientRect().top + scrollY), barEl = document.getElementById("bar");
+      hero.style.setProperty("--hero-pull", natTop + "px");
+      if (barEl) hero.style.setProperty("--bar-h", Math.round(barEl.offsetHeight) + "px");
+      hero.style.setProperty("--sbw", Math.max(0, innerWidth - document.documentElement.clientWidth) + "px");
+      W = stage.clientWidth; H = stage.clientHeight;
+      S = Math.round(Math.max(150, Math.min(420, H * .78, W * (W < 700 ? .6 : .3))));
+      stage.style.setProperty("--s", S + "px");
+      if (paper) paper.resize(W, H, S, .5, .5);
+      fitBig();
+      render(performance.now());
+    }
+    if (window.ResizeObserver) new ResizeObserver(measure).observe(stage);
+    addEventListener("resize", measure);
+    // 從歌曲頁回來（練完一首）時重算練過幾首
+    new IntersectionObserver(([e]) => { inView = e.isIntersecting; if (inView) { progress(); measure(); kick(); } }).observe(stage);
+    addEventListener("storage", e => { if (e.key === PRACTICE_KEY) progress(); });
+    document.addEventListener("visibilitychange", kick);
+
+    // 點到哪一張：算每張卡在畫面上的中心和大小，挑最前面（離正中間最近）的那張
+    function hit(e) {
+      const r = stage.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top, now = performance.now();
+      let best = -1, ba = 9;
+      for (let i = 0; i < N; i++) {
+        const it = place(i, now);
+        if (it.alpha < .3) continue;
+        const p = paper ? paper.project(it.x, it.y, it.z) : { x: W / 2 + it.x * S, y: H / 2 - it.y * S, s: S };
+        const half = p.s * it.k * (.52 - .2 * Math.min(1, it.c));
+        if (Math.abs(px - p.x) < half && Math.abs(py - p.y) < half && it.a < ba) { ba = it.a; best = i; }
+      }
+      return best;
+    }
+    stage.addEventListener("pointerdown", e => {
+      if (e.button !== 0) return;
+      drag = { x: e.clientX, y: e.clientY, t0: t, on: false, id: e.pointerId, lt: t, lw: performance.now(), v: 0 };
+    });
+    stage.addEventListener("pointermove", e => {
+      if (!drag) {
+        if (e.pointerType !== "mouse") return;
+        if (!reduce) {
+          const r = stage.getBoundingClientRect();
+          aim.x = Math.max(-1, Math.min(1, (e.clientX - r.left - W / 2) / (S * 1.2)));
+          aim.y = Math.max(-1, Math.min(1, (e.clientY - r.top - H / 2) / (S * 1.2)));
+          kick();
+        }
+        const i = hit(e), onCenter = i >= 0 && Math.abs(wrap(i - t)) < .3;
+        stage.classList.toggle("is-hot", i >= 0);
+        if (onCenter !== hovering) { hovering = onCenter; kick(); }
+        return;
+      }
+      if (e.pointerId !== drag.id) return;
+      const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+      if (!drag.on) {
+        if (Math.abs(dx) < 8 || Math.abs(dx) < Math.abs(dy) * .8) { if (Math.abs(dy) > 12) drag = null; return; }
+        drag.on = true; drag.t0 = t; tw = null;
+        try { stage.setPointerCapture(e.pointerId); } catch (err) {}
+        stage.classList.add("is-drag");
+      }
+      const nt = drag.t0 - dx / (A * S), now = performance.now();
+      drag.v = drag.v * .6 + ((nt - drag.lt) / Math.max(.001, (now - drag.lw) / 1000)) * .4;
+      drag.lt = nt; drag.lw = now; t = nt;
+      caption(((Math.round(t) % N) + N) % N);
+      kick();
+      if (reduce) render(now);
+    });
+    const endDrag = e => {
+      if (!drag) return;
+      const d = drag; drag = null;
+      stage.classList.remove("is-drag");
+      if (!d.on) return;
+      swallowClick = true; setTimeout(() => { swallowClick = false; }, 300);
+      try { if (e && e.pointerId != null && stage.hasPointerCapture(e.pointerId)) stage.releasePointerCapture(e.pointerId); } catch (err) {}
+      goTo(Math.round(t + Math.max(-3, Math.min(3, d.v * .14))));
+    };
+    stage.addEventListener("pointerup", endDrag);
+    stage.addEventListener("pointercancel", endDrag);
+    stage.addEventListener("pointerleave", () => { stage.classList.remove("is-hot"); aim.x = aim.y = 0; hovering = false; kick(); });
+    // 點旁邊的紙團：轉到正中間；點正中間那張：打開那首
+    stage.addEventListener("click", e => {
+      if (swallowClick) return;
+      const i = hit(e);
+      if (i < 0) return;
+      if (Math.abs(wrap(i - t)) > .3) goIdx(i);
+      else open(i);
+    });
+    // 觸控板左右滑（只認水平方向，直向滾輪照常捲頁面）
+    let wheelAcc = 0, wheelAt = 0;
+    stage.addEventListener("wheel", e => {
+      if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
+      e.preventDefault();
+      wheelAcc += e.deltaX;
+      const now = performance.now();
+      if (Math.abs(wheelAcc) > 40 && now - wheelAt > 260) { go(Math.sign(wheelAcc)); wheelAcc = 0; wheelAt = now; }
+    }, { passive: false });
+    // 鍵盤：左右鍵換一首，Enter 打開正中間那首，空白鍵暫停／繼續
+    stage.addEventListener("keydown", e => {
+      if (e.key === " ") { e.preventDefault(); setPaused(!paused); return; }
+      if (e.key === "Enter") { e.preventDefault(); open(cur()); return; }
+      const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+      if (!d) return;
+      e.preventDefault();
+      go(d);
+    });
+    prevB.addEventListener("click", () => go(-1));
+    nextB.addEventListener("click", () => go(1));
+    playB.addEventListener("click", () => setPaused(!paused));
+    // 底下的小縮圖是歌單連結：滑過或聚焦先把那首轉到正中間，點下去才打開
+    let pickT = 0;
+    picksEl.addEventListener("pointerover", e => {
+      const a = e.target.closest("a[data-id]");
+      if (!a || e.pointerType !== "mouse") return;
+      clearTimeout(pickT);
+      pickT = setTimeout(() => goIdx(picks.indexOf(a)), 90);
+    });
+    picksEl.addEventListener("pointerout", () => clearTimeout(pickT));
+    picksEl.addEventListener("focusin", e => { const a = e.target.closest("a[data-id]"); if (a) goIdx(picks.indexOf(a)); });
+    // 鍵盤焦點在輪播裡、滑鼠停在說明或底下的控制列上：暫停自動輪播（滑鼠點按鈕留下的焦點不算；焦點在暫停鈕上也不算，按了「繼續」就要繼續走）
+    hero.addEventListener("focusin", e => {
+      focused = !!e.target.closest(".sh-stage, .sh-now, .sh-dock") && e.target !== playB && e.target.matches(":focus-visible");
+      kick();
+    });
+    hero.addEventListener("focusout", e => { if (!hero.contains(e.relatedTarget)) { focused = false; kick(); } });
+    [nowEl, picksEl.parentElement].forEach(el => {
+      el.addEventListener("pointerenter", e => { if (e.pointerType === "mouse") { hovering = true; kick(); } });
+      el.addEventListener("pointerleave", () => { hovering = false; kick(); });
+    });
+
+    // 「看全部 N 首」：捲到下面的全部歌曲（不改網址的 #，不然會被當成歌名）
+    // 「看全部 N 首」：切到「全部」再捲到清單，數字才對得上（不改網址的 #，不然會被當成歌名）
+    if (allEl) allEl.addEventListener("click", e => {
+      const box = document.getElementById("songs");
+      if (!box) return;
+      e.preventDefault();
+      const chip = box.querySelector('[data-f="all"]');
+      if (chip && chip.getAttribute("aria-pressed") !== "true") chip.click();
+      box.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+    });
+
+    setPaused(paused);
+    progress();
+    caption(cur());
+    measure();
+    kick();
+    // 背面的小抄等字型載好再畫，不然會用到後備字型
+    if (paper) (document.fonts ? document.fonts.ready : Promise.resolve()).then(() => songs.forEach((s, i) => paper.setBack(i, sheet(s, i))));
+  }
+
   if (!document.documentElement.dataset.song) ensureHomeReady();
   lyLoaded.then(() => { if (homeReady) renderList(); });
 
@@ -1266,8 +1504,8 @@
   }
   syncBar();
 
-  // ── 下拉選單（頂欄的漢堡選單：外觀、語言、手燈 App；首頁的曲目年份）：點外面、按 Esc 或打開另一個就關；方向鍵在項目間移動 ──
-  const barMenus = [["barMenuBtn", "barMenuPop"], ["reelYearBtn", "reelYearPop"]].map(([b, p]) => ({ btn: document.getElementById(b), pop: document.getElementById(p) })).filter(m => m.btn && m.pop);
+  // ── 下拉選單（頂欄的漢堡選單：外觀、語言、手燈 App）：點外面、按 Esc 或打開另一個就關；方向鍵在項目間移動 ──
+  const barMenus = [["barMenuBtn", "barMenuPop"]].map(([b, p]) => ({ btn: document.getElementById(b), pop: document.getElementById(p) })).filter(m => m.btn && m.pop);
   // 藏起來的項目（例如這台電腦用不到的那顆手燈程式下載）不算，方向鍵才不會卡在看不到的項目上
   const menuItems = m => [...m.pop.querySelectorAll('[role^="menuitem"]')].filter(el => !el.hidden);
   function closeMenus(except) {
@@ -4816,7 +5054,7 @@
       syncSubFilters();
       syncSetlistUi();
       renderList();
-      heroShow(); resumeReel(); measureHomeReel();
+      heroShow(); markIndex();
       const targetId = parsedList !== null ? "songs" : h;
       const target = targetId && document.getElementById(targetId);
       if (target) target.scrollIntoView({ block: "start" }); else scrollTo(0, listY);

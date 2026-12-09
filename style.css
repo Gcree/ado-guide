@@ -3573,7 +3573,7 @@ body.immersive-mode.has-venue .cue {
   }
 }
 
-/* ── 首頁應援說明、全部歌曲快速索引 & 歌曲頁內文應援詳情 ── */
+/* ── 首頁應援說明、曲目索引 & 歌曲頁內文應援詳情 ── */
 .home-guide,
 .song-index-sec {
   display: flex;
@@ -5158,39 +5158,403 @@ html[data-page="home"] .faq-a p {
   }
 }
 
-/* 歌曲練習頁（songs/）的標題 */
-.songs-head {
+/* ── 歌曲練習頁主視覺：推薦練習的紙張輪播 ──
+   滿版的一個畫面，頂欄蓋在上面（跟首頁主視覺一樣往上拉 --hero-pull）。由上往下：標題 → 舞台（WebGL 畫布）→ 正中間那首的說明 → 控制列。
+   舞台後面有一團光暈，顏色跟著正中間那首的手燈色（--glow，app.js 換） */
+.songs-hero {
+  --band: color-mix(in srgb, var(--text) 5%, var(--ground));
+  --glow: var(--tint);
+  position: relative;
+  z-index: 5;
+  margin-top: calc(-1 * var(--hero-pull, 60px));
+}
+
+.sh-band {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(280px, 1fr) auto auto;
+  grid-template-areas: "copy" "side" "stage" "now" "dock";
+  min-height: max(640px, 100svh);
+  margin-inline: calc(50% - (100vw - var(--sbw, 0px)) / 2);
+  padding: calc(var(--bar-h, 60px) + clamp(16px, 3vh, 32px)) calc((100vw - var(--sbw, 0px)) / 2 - 50%) clamp(20px, 3.5vh, 36px);
+  overflow: hidden;
+  background: var(--band);
+}
+
+/* 光暈：正中間那張的後面，顏色換歌時慢慢變 */
+.sh-band::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  width: min(1100px, 120vw);
+  aspect-ratio: 1.6;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--glow) 26%, transparent), transparent);
+  pointer-events: none;
+}
+
+@property --glow {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #5d9dfe;
+}
+
+.songs-hero {
+  transition: --glow .9s var(--ease);
+}
+
+.sh-copy {
+  grid-area: copy;
+  position: relative;
+  z-index: 2;
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding-top: clamp(12px, 4vw, 40px);
   min-width: 0;
 }
 
-.songs-head h1 {
+.sh-copy h1 {
   margin: 0;
   font-family: var(--font-ja);
-  font-size: clamp(34px, 5vw, 52px);
+  font-size: clamp(38px, 5.6vw, 72px);
   font-weight: 800;
-  line-height: 1.08;
-  letter-spacing: -.03em;
+  line-height: 1.1;
+  letter-spacing: -.04em;
 }
 
-/* 年份選單：沿用頂欄的 .menu／.pop 下拉選單，按鈕用 .pill-btn；固定靠右，選單往左下展開 */
-.reel-year-menu {
-  margin-left: auto;
+.sh-sub,
+.sh-why {
+  margin: 0;
+  color: var(--muted);
+  font-size: 15px;
+  font-weight: 700;
+  text-wrap: pretty;
 }
 
-.reel-year-btn {
+.sh-why {
+  display: none;
+}
+
+/* 「看全部 N 首」：直接捲到下面的全部歌曲 */
+.sh-all {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 0 12px 0 18px;
-  font-variant-numeric: tabular-nums;
+  width: fit-content;
+  margin-top: 2px;
+  color: var(--tint);
+  font-size: 14px;
+  font-weight: 800;
+  text-decoration: none;
 }
 
-.reel-year-btn .chev {
-  flex: none;
+.sh-all svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform var(--dur-base) var(--ease-spring);
+}
+
+@media (hover: hover) {
+  .sh-all:hover svg {
+    transform: translateY(3px);
+  }
+}
+
+.sh-all:focus-visible {
+  outline: 3px solid var(--tint);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+/* 右上角：「推薦練習」、為什麼是這 9 首、練過幾首 */
+.sh-side {
+  grid-area: side;
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  margin-top: 14px;
+}
+
+.sh-eyebrow {
+  margin: 0;
+  color: var(--tint);
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: .2em;
+}
+
+.sh-prog {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+/* 背景的超大歌名：一條滿版、慢慢往左跑的空心字，顏色跟著光暈換；疊在畫布後面 */
+.sh-big {
+  grid-area: stage;
+  position: absolute;
+  left: calc(50% - (100vw - var(--sbw, 0px)) / 2);
+  top: 50%;
+  z-index: 0;
+  width: calc(100vw - var(--sbw, 0px));
+  margin: 0;
+  overflow: hidden;
+  transform: translateY(-52%);
+  color: color-mix(in srgb, var(--glow) 6%, transparent);
+  -webkit-text-stroke: 1.5px color-mix(in srgb, var(--glow) 48%, transparent);
+  font-family: var(--font-ja);
+  font-size: 200px;
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -.03em;
+  white-space: nowrap;
+  pointer-events: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.sh-big-track {
+  display: inline-flex;
+  animation: sh-run 70s linear infinite;
+}
+
+@keyframes sh-run {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+/* 舞台：畫布撐滿整個畫面寬，卡片邊長 --s 由 app.js 量 */
+.sh-stage {
+  grid-area: stage;
+  position: relative;
+  z-index: 1;
+  margin-inline: calc(50% - (100vw - var(--sbw, 0px)) / 2);
+  cursor: grab;
+  touch-action: pan-y;
+  -webkit-user-select: none;
+  user-select: none;
+  outline: none;
+}
+
+.sh-stage.is-hot {
+  cursor: pointer;
+}
+
+.sh-stage.is-drag {
+  cursor: grabbing;
+}
+
+.sh-stage:focus-visible::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: calc(var(--s, 300px) + 20px);
+  height: calc(var(--s, 300px) + 20px);
+  transform: translate(-50%, -50%);
+  border-radius: 22px;
+  outline: 3px solid var(--tint);
+  pointer-events: none;
+}
+
+/* 紅藍錯位殘影，跟首頁主視覺的縮圖同一套 */
+.sh-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  filter: drop-shadow(3px 0 0 rgba(255, 40, 200, .4)) drop-shadow(-3px 0 0 rgba(0, 220, 255, .4));
+  transition: opacity .5s var(--ease);
+}
+
+.songs-hero.is-ready .sh-canvas {
+  opacity: 1;
+}
+
+/* 平面卡片：不支援 WebGL 時的輪播；支援時只放正中間那張縮圖，等畫布畫出來就淡掉 */
+.sh-flat {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  transition: opacity .5s var(--ease);
+}
+
+.songs-hero.is-ready .sh-flat {
+  opacity: 0;
+}
+
+.sh-card {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: var(--s, 300px);
+  height: var(--s, 300px);
+  border-radius: calc(var(--s, 300px) * .05);
+  object-fit: cover;
+  background: var(--card);
+  transform: translate(-50%, -50%) rotate(-2.6deg);
+  box-shadow: 0 30px 60px -30px rgba(0, 0, 0, .6);
+}
+
+.songs-hero:not(.is-gl) .sh-card:not(.is-on) {
+  filter: saturate(.6) brightness(.85);
+}
+
+/* 正中間那首的說明：一欄置中，只留歌名、一行資訊（另一個名字・長度・動作圖示・手燈色・練過幾次）、一句重點、開始練習 */
+.sh-now {
+  grid-area: now;
+  position: relative;
+  z-index: 2;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  margin-top: clamp(6px, 1.6vh, 16px);
+  text-align: center;
+}
+
+.sh-title {
+  max-width: 100%;
+  margin: 0;
+  overflow: hidden;
+  font-family: var(--font-ja);
+  font-size: clamp(30px, 3.4vw, 48px);
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -.03em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sh-meta {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 4px 10px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+#paperMeta,
+.sh-acts {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* 項目之間一個小點；動作圖示和手燈色算一項 */
+#paperMeta > span + span::before,
+.sh-acts::before {
+  content: "";
+  width: 3px;
+  height: 3px;
+  margin-right: 10px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: .5;
+  display: inline-block;
+  vertical-align: middle;
+}
+
+#paperMeta > span {
+  display: inline-flex;
+  align-items: center;
+}
+
+.sh-acts::before {
+  margin-right: 0;
+}
+
+.sh-acts:empty {
+  display: none;
+}
+
+.sh-acts svg {
+  width: 17px;
+  height: 17px;
+}
+
+.sh-acts .sh-act-i {
+  display: inline-flex;
+  gap: 6px;
+}
+
+.sh-pen {
+  display: inline-flex;
+}
+
+.sh-pen i {
+  width: 10px;
+  height: 10px;
+  margin-left: -3px;
+  border-radius: 50%;
+  background: var(--c);
+  box-shadow: 0 0 0 2px var(--band), 0 0 8px var(--c);
+}
+
+.sh-pen i:first-child {
+  margin-left: 0;
+}
+
+.sh-played.is-on {
+  color: var(--tint);
+}
+
+/* 一句重點 */
+.sh-tip {
+  max-width: min(480px, 100%);
+  margin: 2px 0 0;
+  color: color-mix(in srgb, var(--text) 82%, transparent);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.5;
+  text-wrap: balance;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+.sh-tip:empty {
+  display: none;
+}
+
+.sh-go {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin-top: 6px;
+  padding: 0 16px 0 20px;
+  border-radius: 999px;
+  background: var(--chip-on-bg);
+  color: var(--chip-on-fg);
+  font-size: 15px;
+  font-weight: 800;
+  text-decoration: none;
+  transition: var(--tr-press), filter var(--dur-hover) var(--ease);
+}
+
+.sh-go svg {
   width: 18px;
   height: 18px;
   fill: none;
@@ -5198,179 +5562,1018 @@ html[data-page="home"] .faq-a p {
   stroke-width: 2.2;
   stroke-linecap: round;
   stroke-linejoin: round;
-  transition: transform var(--dur-base) var(--ease-out);
-}
-
-.reel-year-btn[aria-expanded="true"] {
-  background: var(--fill-hover);
-}
-
-.reel-year-btn[aria-expanded="true"] .chev {
-  transform: rotate(180deg);
-}
-
-.reel-year-pop {
-  max-height: min(60vh, 470px);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
-
-.reel-year-pop .pop-item {
-  font-variant-numeric: tabular-nums;
-}
-
-.pop-item[role="menuitemradio"]>.pop-meta {
-  flex: none;
-}
-
-.song-index.reel-swap {
-  animation: reel-swap var(--dur-base) var(--ease-out);
-}
-
-@keyframes reel-swap {
-  from { opacity: 0; transform: translateY(6px); }
-  to { opacity: 1; transform: none; }
-}
-
-.song-index {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  width: 100%;
-  max-width: 100%;
-  overflow-x: clip;
-  overflow-y: visible;
-  padding: 6px 0;
-  margin: 0;
-  -webkit-mask-image: linear-gradient(90deg, transparent, #000 4%, #000 96%, transparent);
-  mask-image: linear-gradient(90deg, transparent, #000 4%, #000 96%, transparent);
-}
-
-.reel-row {
-  width: 100%;
-  overflow: visible;
-  padding: 2px 0;
-  cursor: grab;
-  user-select: none;
-  -webkit-user-select: none;
-  touch-action: pan-y;
-}
-
-.reel-row.is-dragging {
-  cursor: grabbing;
-}
-
-.reel-track {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  width: max-content;
-  will-change: transform;
-}
-
-.song-index:not(.js-reel) .reel-track {
-  animation: reel-fallback 120s linear infinite;
-}
-
-.song-index:not(.js-reel) .reel-row[data-dir="1"] .reel-track {
-  animation-direction: reverse;
-}
-
-@keyframes reel-fallback {
-  from { transform: translate3d(0, 0, 0); }
-  to { transform: translate3d(-50%, 0, 0); }
-}
-
-.reel-card {
-  position: relative;
-  flex: none;
-  width: 316px;
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 10px 16px 10px 10px;
-  border-radius: 14px;
-  background: var(--card);
-  color: var(--text);
-  text-decoration: none;
-  -webkit-tap-highlight-color: transparent;
-  transition: transform var(--dur-base) var(--ease-out), background-color var(--dur-hover) var(--ease);
+  transition: transform var(--dur-base) var(--ease-spring);
 }
 
 @media (hover: hover) {
-  .reel-card:hover {
-    transform: translateY(-2px);
-    background: var(--card-hover);
+  .sh-go:hover {
+    filter: brightness(1.08);
   }
 
-  .reel-card:hover .thumb {
-    transform: scale(1.03);
-    filter: brightness(1.05);
+  .sh-go:hover svg {
+    transform: translateX(3px);
   }
 }
 
-.reel-card:active {
-  background: var(--card-press);
-  transform: scale(.98);
+.sh-go:active {
+  transform: scale(.97);
 }
 
-.reel-card:focus-visible {
-  outline: 2px solid var(--tint);
+.sh-go:focus-visible {
+  outline: 3px solid var(--tint);
+  outline-offset: 3px;
+}
+
+/* 控制列：上一首 ─ 九段細線（正中間那首拉長、跑自動輪播的進度；練過的比較亮）─ 下一首，旁邊暫停。沒有底框，按鈕只有細邊 */
+.sh-dock {
+  grid-area: dock;
+  position: relative;
+  z-index: 2;
+  justify-self: center;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  max-width: 100%;
+  margin-top: clamp(16px, 3vh, 30px);
+}
+
+.sh-btn {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--text) 20%, transparent);
+  cursor: pointer;
+  transition: var(--tr-press), background-color var(--dur-hover) var(--ease), box-shadow var(--dur-hover) var(--ease);
+}
+
+.sh-btn svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.sh-play {
+  margin-left: 6px;
+}
+
+.sh-play .i-play {
+  display: none;
+  fill: currentColor;
+  stroke-width: 1.6;
+}
+
+.sh-play.is-paused .i-play {
+  display: block;
+}
+
+.sh-play.is-paused .i-pause {
+  display: none;
+}
+
+@media (hover: hover) {
+  .sh-btn:hover {
+    background: color-mix(in srgb, var(--text) 8%, transparent);
+    box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--text) 40%, transparent);
+  }
+}
+
+.sh-btn:active {
+  transform: scale(.92);
+}
+
+.sh-btn:focus-visible {
+  outline: 3px solid var(--tint);
   outline-offset: 2px;
 }
 
-.reel-card .thumb {
-  flex: none;
-  width: 116px;
-  height: 65px;
-  border-radius: 10px;
-  object-fit: cover;
-  background: var(--ground);
-  pointer-events: none;
-  transition: transform var(--dur-base) var(--ease), filter var(--dur-base) var(--ease);
-}
-
-.reel-info {
-  flex: 1 1 auto;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-}
-
-.reel-ja {
-  overflow: hidden;
-  font-family: var(--font-ja);
-  font-size: 16.5px;
-  font-weight: 700;
-  line-height: 1.3;
-  color: var(--text);
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.reel-meta {
+.sh-picks {
   display: flex;
   align-items: center;
-  gap: 7px;
-  min-width: 0;
-  color: var(--faint);
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sh-pick {
+  position: relative;
+  display: block;
+  width: 18px;
+  height: 4px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--text) 18%, transparent);
+  color: inherit;
+  text-decoration: none;
+  transition: width var(--dur-base) var(--ease-spring), background-color var(--dur-base) var(--ease);
+}
+
+.sh-pick.is-played {
+  background: color-mix(in srgb, var(--tint) 55%, transparent);
+}
+
+.sh-pick[aria-current="true"] {
+  width: 44px;
+  background: color-mix(in srgb, var(--text) 26%, transparent);
+}
+
+/* 點擊範圍往上下撐到 44px 高，細線也好按 */
+.sh-pick::before {
+  content: "";
+  position: absolute;
+  inset: -20px -3px;
+}
+
+/* 自動輪播的進度：正中間那段從左邊填滿（--p 由 app.js 每格寫） */
+.sh-pick::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--text);
+  transform: scaleX(var(--p, 0));
+  transform-origin: left;
+  opacity: 0;
+}
+
+.sh-pick[aria-current="true"]::after {
+  opacity: 1;
+}
+
+/* 歌名小泡泡：滑過、聚焦時浮在細線上面 */
+.sh-pick .card-text {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 14px);
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: var(--menu);
+  box-shadow: var(--menu-shadow);
+  color: var(--text);
   font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, 4px);
+  transition: opacity var(--dur-quick) var(--ease), transform var(--dur-quick) var(--ease);
+}
+
+@media (hover: hover) {
+  .sh-pick:hover {
+    background: color-mix(in srgb, var(--text) 45%, transparent);
+  }
+
+  .sh-pick:hover .card-text {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
+.sh-pick:focus-visible {
+  outline: 2px solid var(--tint);
+  outline-offset: 4px;
+}
+
+.sh-pick:focus-visible .card-text {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+/* 電腦：標題左上、「推薦練習／依演出頻率…／練過幾首」右上 */
+@media (min-width: 900px) {
+  .sh-band {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto minmax(280px, 1fr) auto auto;
+    grid-template-areas: "copy side" "stage stage" "now now" "dock dock";
+    column-gap: 40px;
+  }
+
+  .sh-side {
+    flex-direction: column;
+    align-items: flex-end;
+    align-self: end;
+    margin: 0;
+    text-align: right;
+  }
+
+  .sh-why {
+    display: block;
+    max-width: 360px;
+    color: var(--faint);
+    font-size: 13px;
+  }
+}
+
+@media (max-width: 600px) {
+  .sh-band {
+    grid-template-rows: auto auto minmax(240px, 1fr) auto auto;
+    min-height: max(600px, 100svh);
+  }
+
+  .sh-copy h1 {
+    font-size: 36px;
+  }
+
+  .sh-sub {
+    font-size: 14px;
+  }
+
+  .sh-big {
+    -webkit-text-stroke-width: 1px;
+  }
+
+  .sh-tip {
+    font-size: 14px;
+  }
+
+  .sh-dock {
+    gap: 10px;
+  }
+
+  .sh-picks {
+    gap: 5px;
+  }
+
+  .sh-pick {
+    width: 12px;
+  }
+
+  .sh-pick[aria-current="true"] {
+    width: 30px;
+  }
+
+  .sh-pick .card-text {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sh-big-track {
+    animation: none;
+  }
+
+  .songs-hero,
+  .sh-pick,
+  .sh-canvas,
+  .sh-flat {
+    transition: none;
+  }
+}
+
+/* ── 歌曲練習頁主視覺下面的區塊：跟主視覺、首頁同一套 ──
+   標題是英文小標＋粗標題（.home-head），區塊之間留大一點的空；搜尋＋篩選捲動時黏在頂欄下面，黏住才有毛玻璃底色 */
+html[data-page="songs"] .home {
+  gap: clamp(64px, 8vw, 104px);
+}
+
+html[data-page="songs"] .sec-head {
+  align-items: flex-end;
+  gap: 16px 24px;
+}
+
+html[data-page="songs"] .sec-head .count {
+  margin-left: 12px;
+  color: var(--faint);
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
+html[data-page="songs"] #songs {
+  scroll-margin-top: calc(var(--bar-stick, 56px) + 16px);
+}
+
+html[data-page="songs"] .list-bar {
+  position: sticky;
+  top: var(--bar-stick, 56px);
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  gap: 8px 20px;
+  margin-inline: -16px;
+  padding: 8px 16px;
+  border-radius: 0 0 22px 22px;
+  transition: background-color var(--dur-base) var(--ease), box-shadow var(--dur-base) var(--ease);
+}
+
+html[data-page="songs"] .list-bar .chips {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+/* 電腦：搜尋在左、篩選在右排成一列；篩選擠不下時橫向滑 */
+@media (min-width: 901px) {
+  html[data-page="songs"] .list-bar .list-search-row {
+    flex: 1 1 260px;
+    min-width: 220px;
+  }
+
+  html[data-page="songs"] .list-bar .list-search-row .field {
+    width: 100%;
+  }
+
+  html[data-page="songs"] .list-bar .chips {
+    flex: 0 1 auto;
+    gap: 0 6px;
+    min-width: 0;
+  }
+
+  html[data-page="songs"] .list-bar .chip > span {
+    padding: 0 14px;
+  }
+}
+
+html[data-page="songs"] .list-bar.is-stuck,
+html[data-page="songs"] .list-bar .chips.is-stuck {
+  background: var(--bar-bg);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  backdrop-filter: saturate(180%) blur(20px);
+  box-shadow: 0 18px 30px -24px rgba(0, 0, 0, .55), inset 0 -1px 0 color-mix(in srgb, var(--line) 50%, transparent);
+}
+
+/* 手機、平板：搜尋留在原地，只有篩選那一排黏住；篩選排成一排橫向滑 */
+@media (max-width: 900px) {
+  html[data-page="songs"] .list-bar {
+    display: contents;
+  }
+
+  html[data-page="songs"] .list-bar .chips {
+    position: sticky;
+    top: var(--bar-stick, 92px);
+    z-index: 6;
+    margin-inline: calc(16px - var(--home-pad));
+    padding: 2px calc(var(--home-pad) - 16px + 4px);
+    transition: background-color var(--dur-base) var(--ease), box-shadow var(--dur-base) var(--ease);
+  }
+}
+
+/* 最近幾首：歌名上面一行推出日期 */
+.shelf .card-date {
+  margin-bottom: 2px;
+  color: var(--faint);
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: .06em;
+}
+
+/* 還沒有 MV 的歌：縮圖放歌名第一個字的空心大字（跟主視覺背景字同一種），清單和曲目一覽只留這個字 */
+.thumb.thumb-ph[data-ch] {
+  position: relative;
+  border: 0;
+  background: radial-gradient(120% 140% at 15% 0%, color-mix(in srgb, var(--tint) 16%, var(--fill)), var(--fill));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--line) 55%, transparent);
+}
+
+.thumb.thumb-ph[data-ch]::before {
+  content: attr(data-ch);
+  grid-area: 1 / 1;
+  color: transparent;
+  -webkit-text-stroke: 1.2px color-mix(in srgb, var(--tint) 70%, transparent);
+  font-family: var(--font-ja);
+  font-size: 30px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.thumb.thumb-ph[data-ch] > span {
+  grid-area: 1 / 1;
+}
+
+#songList .thumb-ph[data-ch] > span {
+  display: none;
+}
+
+.shelf .card .thumb-ph[data-ch]::before {
+  font-size: clamp(64px, 9vw, 96px);
+  -webkit-text-stroke-width: 1.6px;
+}
+
+.shelf .card .thumb-ph[data-ch] > span {
+  align-self: end;
+  justify-self: start;
+}
+
+.rel-link .thumb-ph[data-ch]::before,
+.qs-item .thumb-ph[data-ch]::before {
+  content: none;
+}
+
+/* 練習原則：三張卡片加上空心大編號，底色跟主視覺那條帶子一樣；最下面的連結改成實心膠囊 */
+html[data-page="songs"] .home-guide-grid {
+  counter-reset: tip;
+  gap: 16px;
+}
+
+html[data-page="songs"] .guide-pill {
+  counter-increment: tip;
+  padding: 24px 24px 26px;
+  border-radius: 22px;
+  background: color-mix(in srgb, var(--text) 5%, var(--ground));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--line) 45%, transparent);
+}
+
+html[data-page="songs"] .guide-pill::before {
+  content: counter(tip, decimal-leading-zero);
+  display: block;
+  margin-bottom: 18px;
+  color: transparent;
+  -webkit-text-stroke: 1.4px color-mix(in srgb, var(--tint) 75%, transparent);
+  font-size: 48px;
+  font-weight: 800;
+  line-height: .9;
+  letter-spacing: -.04em;
+}
+
+html[data-page="songs"] .guide-pill h3 {
+  margin-bottom: 8px;
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: -.02em;
+}
+
+html[data-page="songs"] .guide-pill p {
+  color: var(--muted);
+  font-size: 14.5px;
+  line-height: 1.7;
+}
+
+html[data-page="songs"] .guide-entry-link {
+  min-height: 44px;
+  margin-top: 8px;
+  padding: 0 16px 0 20px;
+  border-radius: 999px;
+  background: var(--chip-on-bg);
+  color: var(--chip-on-fg);
+  font-size: 15px;
+  font-weight: 800;
+  text-decoration: none;
+}
+
+@media (max-width: 760px) {
+  html[data-page="songs"] .home-guide-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* 手機：編號放左邊，卡片不要拉太長 */
+  html[data-page="songs"] .guide-pill {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 16px;
+    padding: 20px 20px 22px 18px;
+  }
+
+  html[data-page="songs"] .guide-pill::before {
+    grid-row: 1 / span 2;
+    margin: 0;
+    font-size: 34px;
+  }
+}
+
+/* ── 全部歌曲：封面格 ──
+   一格一首、方形封面（YouTube 的 hqdefault 是 4:3 上下有黑邊，放大 1.34 倍剛好切掉），底下一圈這首手燈色的光暈。
+   封面上：左上年份（照推出順序時每年第一首）／現場／常唱分層，左下應援動作，右上待練書籤；滑過浮起、中間出現播放鍵 */
+#songList.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
+  gap: 30px 16px;
+  padding-top: 6px;
+}
+
+#songList.tiles > li {
+  position: relative;
+  display: block;
+  min-width: 0;
+  margin: 0;
+}
+
+.tile-a {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  color: var(--text);
+  text-decoration: none;
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.tile-a .cover {
+  order: -1;
+  position: relative;
+  display: grid;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 14px;
+  background: var(--card);
+  isolation: isolate;
+  box-shadow: 0 18px 30px -20px color-mix(in srgb, var(--glow, var(--tint)) 80%, transparent), 0 0 0 1px color-mix(in srgb, var(--line) 30%, transparent);
+  transition: transform var(--dur-base) var(--ease-spring), box-shadow var(--dur-base) var(--ease);
+}
+
+.tile-a .cover > * {
+  grid-area: 1 / 1;
+}
+
+.tile-a .cover .thumb {
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+  object-fit: cover;
+  transform: scale(1.34);
+  transition: transform var(--dur-slow, .6s) var(--ease);
+}
+
+.tile-a .cover .thumb-ph {
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+  transform: none;
+}
+
+#songList .tile-a .thumb-ph[data-ch]::before {
+  font-size: 64px;
+  -webkit-text-stroke-width: 1.5px;
+}
+
+.tile-a .cover-tags {
+  z-index: 1;
+  align-self: start;
+  justify-self: start;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  max-width: calc(100% - 52px);
+  margin: 8px;
+}
+
+.tile-year,
+.tile-a .cover-tags .live-tag,
+.tile-a .cover-tags .tier-tag {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1;
+  white-space: nowrap;
+  box-shadow: 0 4px 10px -4px rgba(0, 0, 0, .45);
+}
+
+.tile-year {
+  background: var(--chip-on-bg);
+  color: var(--chip-on-fg);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: .04em;
+}
+
+/* 現場：深色小標籤＋紅點（很多首都有，不要太搶） */
+.tile-a .cover-tags .live-tag {
+  gap: 5px;
+  background: rgba(14, 16, 24, .74);
+  color: #fff;
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+
+.tile-a .cover-tags .live-tag::before {
+  content: "";
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #ff4a4a;
+  box-shadow: 0 0 6px #ff4a4a;
+}
+
+.tile-a .cover-tags .live-tag.is-audio::before {
+  background: #c8ccd6;
+  box-shadow: none;
+}
+
+.tile-a .cover-tags .tier-tag {
+  background: var(--tint);
+  color: #fff;
+}
+
+.tile-a .cover-tags .tier-tag:not(.is-t1) {
+  background: rgba(20, 22, 30, .78);
+}
+
+/* 左下：應援動作圖示，毛玻璃小膠囊 */
+.tile-a .acts {
+  z-index: 1;
+  align-self: end;
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: calc(100% - 16px);
+  margin: 8px;
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: var(--bar-bg);
+  -webkit-backdrop-filter: saturate(170%) blur(14px);
+  backdrop-filter: saturate(170%) blur(14px);
+}
+
+.tile-a .acts svg {
+  flex: none;
+  width: 17px;
+  height: 17px;
+}
+
+.tile-a .acts .free,
+.tile-a .acts .cnt {
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.tile-a .cover-play {
+  z-index: 1;
+  align-self: center;
+  justify-self: center;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: var(--chip-on-bg);
+  color: var(--chip-on-fg);
+  box-shadow: 0 10px 24px -8px rgba(0, 0, 0, .5);
+  opacity: 0;
+  transform: scale(.7);
+  transition: opacity var(--dur-quick) var(--ease), transform var(--dur-base) var(--ease-spring);
+}
+
+.tile-a .cover-play svg {
+  width: 20px;
+  height: 20px;
+  margin-left: 3px;
+  fill: currentColor;
+}
+
+/* 歌名、另一個名字＋手燈色點＋練過幾次 */
+.tile-text {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  padding-inline: 2px;
+}
+
+.tile-text .ja {
+  overflow: hidden;
+  font-family: var(--font-ja);
+  font-size: 15px;
+  font-weight: 700;
   line-height: 1.3;
   white-space: nowrap;
-}
-
-.reel-year {
-  flex: none;
-  font-variant-numeric: tabular-nums;
-  font-weight: 600;
-  color: var(--muted);
-}
-
-.reel-sub {
-  overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.tile-text .sub {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--faint);
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+
+.tile-text .zh {
+  min-width: 0;
+  overflow: hidden;
   white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.tile-text .zh:empty {
+  display: none;
+}
+
+.tile-text .practice-n {
+  margin-left: auto;
+}
+
+/* 右上：待練書籤（點擊範圍撐到 44px） */
+#songList .tile .setlist-btn {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 2;
+  width: 34px;
+  height: 34px;
+  min-width: 0;
+  min-height: 0;
+  background: var(--bar-bg);
+  color: var(--text);
+  -webkit-backdrop-filter: saturate(170%) blur(14px);
+  backdrop-filter: saturate(170%) blur(14px);
+  box-shadow: 0 6px 14px -8px rgba(0, 0, 0, .5);
+  transition: transform var(--dur-base) var(--ease-spring), background-color var(--dur-hover) var(--ease);
+}
+
+#songList .tile .setlist-btn::before {
+  content: "";
+  position: absolute;
+  inset: -5px;
+}
+
+#songList .tile .setlist-btn svg {
+  width: 17px;
+  height: 17px;
+}
+
+#songList .tile .setlist-btn[aria-pressed="true"] {
+  background: var(--setlist-on-bg);
+  color: var(--setlist-on-fg);
+}
+
+@media (hover: hover) {
+  #songList .tile:hover .cover {
+    transform: translateY(-5px);
+    box-shadow: 0 28px 44px -20px color-mix(in srgb, var(--glow, var(--tint)) 95%, transparent), 0 0 0 1px color-mix(in srgb, var(--line) 30%, transparent);
+  }
+
+  #songList .tile:hover .cover .thumb {
+    transform: scale(1.42);
+  }
+
+  #songList .tile:hover .cover-play {
+    opacity: 1;
+    transform: none;
+  }
+
+  #songList .tile:hover .setlist-btn {
+    transform: translateY(-5px);
+  }
+}
+
+#songList .tile-a:active .cover {
+  transform: scale(.97);
+}
+
+#songList .tile-a:focus-visible .cover {
+  outline: 3px solid var(--tint);
+  outline-offset: 3px;
+}
+
+#songList .tile-a:focus-visible .cover-play {
+  opacity: 1;
+  transform: none;
+}
+
+/* 手機：一排三首，字、標籤、按鈕跟著縮；動作圖示最多三個 */
+@media (max-width: 600px) {
+  #songList.tiles {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 22px 10px;
+  }
+
+  .tile-a {
+    gap: 7px;
+  }
+
+  .tile-a .cover {
+    border-radius: 11px;
+  }
+
+  .tile-text {
+    gap: 1px;
+  }
+
+  .tile-text .ja {
+    font-size: 13px;
+  }
+
+  .tile-text .sub {
+    gap: 4px;
+    font-size: 11px;
+  }
+
+  .tile-a .cover-tags {
+    gap: 3px;
+    max-width: calc(100% - 38px);
+    margin: 5px;
+  }
+
+  .tile-year,
+  .tile-a .cover-tags .live-tag,
+  .tile-a .cover-tags .tier-tag {
+    height: 17px;
+    padding: 0 5px;
+    border-radius: 5px;
+    font-size: 9.5px;
+  }
+
+  .tile-a .acts {
+    gap: 2px;
+    margin: 5px;
+    padding: 3px 5px;
+  }
+
+  .tile-a .acts svg {
+    width: 13px;
+    height: 13px;
+  }
+
+  .tile-a .acts svg:nth-of-type(n+4) {
+    display: none;
+  }
+
+  .tile-a .acts .free {
+    font-size: 9.5px;
+  }
+
+  #songList .tile .setlist-btn {
+    top: 4px;
+    right: 4px;
+    width: 28px;
+    height: 28px;
+  }
+
+  #songList .tile .setlist-btn::before {
+    inset: -8px;
+  }
+
+  #songList .tile .setlist-btn svg {
+    width: 14px;
+    height: 14px;
+  }
+
+  #songList .tile-a .thumb-ph[data-ch]::before {
+    font-size: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tile-a .cover,
+  .tile-a .cover .thumb,
+  .tile-a .cover-play,
+  #songList .tile .setlist-btn {
+    transition: none;
+  }
+}
+
+/* ── 曲目索引：全部歌曲一年一排，純文字一眼看完 ──
+   左邊是空心大年份（跟練習原則卡片的編號同一種字），右邊歌名一路排下去；翻唱、合作在歌名後面標小字、顏色淡一點。
+   練過的歌名前面打勾（app.js 的 markIndex）；滑過那一年，年份描邊換成主色 */
+.song-index {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--line);
+}
+
+.idx-row {
+  display: grid;
+  grid-template-columns: 148px minmax(0, 1fr);
+  gap: 24px;
+  padding: 22px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.idx-y {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  font-weight: 400;
+}
+
+.idx-yn {
+  color: transparent;
+  -webkit-text-stroke: 1.4px color-mix(in srgb, var(--muted) 70%, transparent);
+  font-size: 44px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: .9;
+  letter-spacing: -.04em;
+  transition: -webkit-text-stroke-color var(--dur-hover) var(--ease);
+}
+
+.idx-n {
+  color: var(--faint);
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: .04em;
+}
+
+.idx-row:hover .idx-yn,
+.idx-row:focus-within .idx-yn {
+  -webkit-text-stroke-color: var(--tint);
+}
+
+.idx-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: start;
+  gap: 4px 26px;
+  margin: 0;
+  padding: 2px 0 0;
+  list-style: none;
+}
+
+.idx-list a {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 3px 0;
+  color: var(--text);
+  font-family: var(--font-ja);
+  font-size: 15.5px;
+  font-weight: 700;
+  line-height: 1.5;
+  text-decoration: none;
+  text-underline-offset: 5px;
+  text-decoration-thickness: 1.5px;
+  transition: color var(--dur-hover) var(--ease);
+}
+
+/* 翻唱、合作退一階：原創曲白字粗體，一眼就跳出來 */
+.idx-list a.is-sub {
+  color: var(--faint);
+  font-weight: 500;
+}
+
+.idx-k {
+  font-family: var(--font);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: .02em;
+}
+
+.idx-list a.is-played::before {
+  content: "";
+  flex: none;
+  align-self: center;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--tint) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 12.5l4 4 8-9'/%3E%3C/svg%3E") center / 10px no-repeat;
+}
+
+@media (hover: hover) {
+  .idx-list a:hover {
+    color: var(--tint);
+    text-decoration-line: underline;
+  }
+}
+
+.idx-list a:focus-visible {
+  border-radius: 4px;
+  outline: 2px solid var(--tint);
+  outline-offset: 3px;
+}
+
+@media (max-width: 600px) {
+  .idx-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+    padding: 18px 0;
+  }
+
+  .idx-y {
+    flex-direction: row;
+    align-items: baseline;
+    gap: 10px;
+  }
+
+  .idx-yn {
+    font-size: 32px;
+  }
+
+  .idx-list {
+    gap: 2px 18px;
+  }
+
+  .idx-list a {
+    font-size: 14.5px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .idx-yn,
+  .idx-list a {
+    transition: none;
+  }
 }
 
 .song-guide-inline {
@@ -5502,26 +6705,6 @@ body.immersive-mode footer {
 @media (max-width: 900px) {
   .home-guide-grid {
     grid-template-columns: minmax(0, 1fr);
-  }
-  .reel-track {
-    gap: 12px;
-  }
-  .reel-card {
-    width: 260px;
-    padding: 8px 12px 8px 8px;
-    gap: 11px;
-    border-radius: 14px;
-  }
-  .reel-card .thumb {
-    width: 92px;
-    height: 52px;
-    border-radius: 8px;
-  }
-  .reel-ja {
-    font-size: 15px;
-  }
-  .reel-meta {
-    font-size: 12px;
   }
   .song-guide-inline {
     padding: 16px;
@@ -7800,7 +8983,7 @@ html[lang="ja"] .hero #heroH {
   flex-direction: column;
 }
 
-.songs.collapsed li:nth-child(n+13) {
+.songs.collapsed li:nth-child(n+25) {
   display: none;
 }
 
@@ -9210,7 +10393,7 @@ body.immersive-mode {
   }
 }
 
-/* 歌曲清單：換篩選或排序時整份淡入上移；按「再看 12 首」時新露出的那批依序進場（每列 20ms，12 列總長 220ms） */
+/* 歌曲清單：換篩選或排序時整份淡入上移；按「再看 24 首」時新露出的那批依序進場（每列 20ms，12 列總長 220ms） */
 .songs.swap {
   animation: list-swap var(--dur-base) var(--ease-out);
 }
@@ -9334,8 +10517,7 @@ html.vt-theme::view-transition-new(root) {
     transform: none;
   }
 
-  .cd-spin,
-  .song-index:not(.js-reel) .reel-track {
+  .cd-spin {
     animation: none !important;
   }
 
@@ -10464,7 +11646,6 @@ body.immersive-mode .dock.autohide {
 #songList .thumb-ph,
 .shelf .card .thumb-ph,
 .rel-link .thumb-ph,
-.reel-card .thumb-ph,
 .qs-item .thumb-ph {
   display: grid;
   place-items: center;
@@ -10554,7 +11735,6 @@ body.immersive-mode .dock.autohide {
   .song-guide-inline,
   .song-guide-card,
   .faq-item,
-  .reel-card,
   .alert .card,
   .toast,
   .rel-block .rel-link,

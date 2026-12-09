@@ -76,6 +76,40 @@
     return full ? t("{0}色", word) : word;
   }
 
+  // 歌曲練習頁主視覺（推薦練習紙張輪播）正中間那首的應援小抄：動作＋手燈色、一句重點。建置時預渲染和 app.js 換歌共用同一份
+  function paperTip(tips) {
+    return (tips || []).slice(0, 4).reduce((best, t) => (!best || String(t).length < String(best).length ? t : best), "");
+  }
+  // 曲目索引：全部歌曲照推出順序、一年一排；翻唱、合作、即將發行在歌名後面標小字。
+  // 建置時預渲染進歌曲練習頁，從歌曲頁切回歌單時 app.js 用同一份補畫
+  function songIndexHTML(songs, T) {
+    const t = T || (x => x);
+    const rows = new Map();
+    [...songs]
+      .sort((a, b) => (a.date || "9999").localeCompare(b.date || "9999") || a.no - b.no)
+      .forEach(s => {
+        const y = /^\d{4}/.test(s.date || "") ? s.date.slice(0, 4) : "";
+        if (!rows.has(y)) rows.set(y, []);
+        rows.get(y).push(s);
+      });
+    return [...rows].map(([y, list]) => `<div class="idx-row"><h3 class="idx-y"><span class="idx-yn">${esc(y || t("即將發行"))}</span><span class="idx-n">${esc(t("{0} 首", list.length))}</span></h3><ul class="idx-list">${list.map(s => {
+      const kind = s.upcoming ? t("即將發行") : s.cover ? t("翻唱") : s.collab ? t("合作") : "";
+      return `<li><a href="song/${s.id}/" data-id="${s.id}"${kind ? ' class="is-sub"' : ""}><span lang="ja">${esc(s.ja)}</span>${kind ? `<span class="idx-k">${esc(kind)}</span>` : ""}</a></li>`;
+    }).join("")}</ul></div>`).join("");
+  }
+
+  function paperActsHTML(s, PEN, T) {
+    const t = resolveT(T);
+    // 只畫圖示（動作各自的顏色）和手燈色圓點；文字給螢幕閱讀器和滑鼠提示
+    const list = (s.acts || []).filter(a => a !== "listen" && ACT_MAP[a]);
+    const names = list.map(a => t(ACT_MAP[a].name)).join(t("、"));
+    const acts = list.length ? `<span class="sh-act-i" title="${esc(names)}">${list.map(a => `<svg class="a-${a}" aria-hidden="true"><use href="#${ACT_MAP[a].icon}"/></svg>`).join("")}<span class="sr-only">${esc(names)}</span></span>` : "";
+    const p = penOf(s, PEN, t);
+    const penT = t("手燈 {0}", p.shortText);
+    const pen = p.none ? "" : `<span class="sh-pen" title="${esc(penT)}">${p.cols.slice(0, 7).map(c => `<i aria-hidden="true" style="--c:${c}"></i>`).join("")}<span class="sr-only">${esc(penT)}</span></span>`;
+    return acts + pen;
+  }
+
   function penOf(s, PEN, T) {
     if (typeof PEN === "function") {
       T = PEN;
@@ -412,6 +446,9 @@
     isOffbeat,
     penName,
     penOf,
+    paperTip,
+    paperActsHTML,
+    songIndexHTML,
     penDots,
     jaHTML,
     jaStaticHTML,

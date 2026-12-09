@@ -49,7 +49,7 @@ flowchart TB
     subgraph SLH["歌曲練習（songs/）"]
       SHELF["推薦練習 9 首・最近幾首"]
       FILTER["篩選・排序・再看 12 首・待練清單 #list="]
-      REEL["歷年曲目一覽"]
+      REEL["曲目索引"]
     end
     HOME --- SLH
     HOME --- H
@@ -100,7 +100,7 @@ flowchart TB
 
 - **`package.json` 腳本**：`check`（資料驗證）、`test`（`check`＋`test:karaoke`＋`test:unit`）、`test:unit`（`studio.test.mjs`、`kana.test.mjs`、`shared/modules.test.mjs`）、`test:ui`（Playwright E2E + A11y）、`romaji`、`build`、`stage3d:build`、`studio`、`dev`。
 - **共用與拆分 UMD 模組**：`shared/render.js` 提供建置期（`scripts/build.mjs`）與瀏覽器共用的顏色／動作／歌詞與速覽渲染函式；`js/setlist.js`（待練清單與分享網址）、`js/penlight.js`（WebSocket 節流重連）可由 Node 單元測試直接 `require()` 驗證。
-- **合併與壓縮（`esbuild`）**：`scripts/build.mjs` 將 `shared/render.js`、`js/setlist.js`、`js/penlight.js`、`js/micro.js`、`js/share-card.js`、`app.js` 合併並壓縮為 `dist/app.js`（HTML 中的 `<!-- build:app-scripts:start/end -->` 收合為單一 `<script defer src="app.js?v=...">`），同時壓縮 `dist/style.css`、`dist/songs.js`、`dist/karaoke-sources.js`、`dist/i18n/{en,ja}.js`；`en/` 與 `jp/` 頁面在建置時會移除繁中 `LINESeedTW` 字型標記。
+- **合併與壓縮（`esbuild`）**：`scripts/build.mjs` 將 `shared/render.js`、`js/setlist.js`、`js/penlight.js`、`js/micro.js`、`js/share-card.js`、`js/paper.js`、`app.js` 合併並壓縮為 `dist/app.js`（HTML 中的 `<!-- build:app-scripts:start/end -->` 收合為單一 `<script defer src="app.js?v=...">`），同時壓縮 `dist/style.css`、`dist/songs.js`、`dist/karaoke-sources.js`、`dist/i18n/{en,ja}.js`；`en/` 與 `jp/` 頁面在建置時會移除繁中 `LINESeedTW` 字型標記。
 - **分首快取與多語系 PWA**：`karaoke-cache.json` 拆成 `dist/karaoke/<id>.json`，與 `lyrics/<id>.json`、`lyrics-live/<id>.json` 的內容雜湊一併寫入 `dist/lyrics/hashes.json`。Service Worker（`sw.js`）在安裝時原子快取 `CORE_PRECACHE`，並比對 `LYRICS_PRECACHE` 的每首 `?v=<hash>` 先復用舊快取命中項目，只抓新增或變動歌曲；`dist/` 不複製整包 `song-lyrics.js` / `song-lyrics-live.js`（僅保留於根目錄供免建置本機預覽），並輸出 `manifest.webmanifest`、`en/manifest.webmanifest`、`jp/manifest.webmanifest`（含 maskable SVG 與捷徑）。
 
 ## 2. 打開一首歌的流程

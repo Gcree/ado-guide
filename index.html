@@ -175,28 +175,36 @@
       <!-- 新手須知重點：現場規定＋行前注意事項，條列；內容由 scripts/build.mjs 從 guide-data.js 填入，只在首頁輸出 -->
       <section class="home-notes" id="homeNotes" hidden></section>
 
-      <!-- 歌曲練習頁（songs/）的標題：首頁、歌曲頁會剝掉 -->
-      <section class="songs-head" id="songsHead" aria-labelledby="songsHeadH">
-        <h1 id="songsHeadH">歌曲練習</h1>
-        <p class="sec-sub">看 MV、跟著同步歌詞，把每首歌的應援練熟</p>
-      </section>
-
-      <!-- 書架：先練這幾首，橫向滑動 -->
-      <section class="starter" aria-labelledby="starterH">
-        <div class="sec-head">
-          <div>
-            <h2 id="starterH">推薦練習</h2>
-            <p class="sec-sub">依演出頻率與互動密度整理，第一次去先練這 9 首</p>
+      <!-- 歌曲練習頁主視覺（songs/）：推薦練習的 9 首排成紙張輪播，正中間那張攤平、兩邊揉成紙團，紙的背面印著那首的應援小抄（js/paper.js 用 WebGL 畫，不支援時改用平面卡片）。
+           從還沒練過的那首開始轉，右上角是 9 首練過幾首；卡片下面左邊是歌名，右邊是應援動作、手燈色和一句重點。首頁、歌曲頁會剝掉 -->
+      <section class="songs-hero" id="songsHero" aria-labelledby="songsHeadH">
+        <div class="sh-band">
+          <div class="sh-copy">
+            <h1 id="songsHeadH">歌曲練習</h1>
+            <p class="sh-sub">看 MV、跟著同步歌詞，把每首歌的應援練熟</p>
+            <a class="sh-all" id="paperAll" href="#songs"></a>
           </div>
-        </div>
-        <ul class="shelf" id="shelf"></ul>
-        <div class="shelf-nav" id="shelfNav">
-          <div class="shelf-hint">
-            <span class="shelf-track" aria-hidden="true"><span class="shelf-thumb" id="shelfThumb"></span></span>
+          <div class="sh-side">
+            <h2 class="sh-eyebrow" id="starterH">推薦練習</h2>
+            <p class="sh-why">依演出頻率與互動密度整理，第一次去先練這 9 首</p>
+            <p class="sh-prog" id="paperProg"><span id="paperProgT"></span></p>
           </div>
-          <div class="shelf-btns">
-            <button type="button" class="round-btn" id="shelfPrev" aria-label="上一組" aria-controls="shelf" disabled><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 6l-6 6 6 6"/></svg></span></button>
-            <button type="button" class="round-btn" id="shelfNext" aria-label="下一組" aria-controls="shelf"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 6l6 6-6 6"/></svg></span></button>
+          <p class="sh-big" id="paperBig" aria-hidden="true"><span class="sh-big-track" id="paperBigTrack"></span></p>
+          <div class="sh-stage" id="paperStage" tabindex="0" role="region" aria-roledescription="輪播" aria-label="推薦練習輪播：拖曳或按左右鍵換歌，Enter 開始練習，空白鍵暫停">
+            <canvas class="sh-canvas" id="paperCanvas" aria-hidden="true"></canvas>
+            <div class="sh-flat" id="paperFlat" aria-hidden="true"></div>
+          </div>
+          <div class="sh-now" id="paperNow" aria-live="off">
+            <p class="sh-title" id="paperTitle" lang="ja"></p>
+            <p class="sh-meta"><span id="paperMeta"></span><span class="sh-acts" id="paperActs"></span></p>
+            <p class="sh-tip" id="paperTip"></p>
+            <a class="sh-go" id="paperGo" href="songs/"><span>開始練習</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6"/></svg></a>
+          </div>
+          <div class="sh-dock">
+            <button type="button" class="sh-btn" id="paperPrev" aria-label="上一首" aria-controls="paperStage"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 6l-6 6 6 6"/></svg></button>
+            <ol class="sh-picks" id="shelf"></ol>
+            <button type="button" class="sh-btn" id="paperNext" aria-label="下一首" aria-controls="paperStage"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 6l6 6-6 6"/></svg></button>
+            <button type="button" class="sh-btn sh-play" id="paperPlay" aria-label="暫停輪播" aria-controls="paperStage"><svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13M16 5.5v13"/></svg><svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.2v13.6L19 12z"/></svg></button>
           </div>
         </div>
       </section>
@@ -204,7 +212,8 @@
       <!-- 書架：最近幾首，依發佈時間自動更新 -->
       <section class="starter" aria-labelledby="latestH">
         <div class="sec-head">
-          <div>
+          <div class="home-head">
+            <p class="home-eyebrow" aria-hidden="true">New releases</p>
             <h2 id="latestH">最近幾首</h2>
             <p class="sec-sub">最新發佈的 6 首歌</p>
           </div>
@@ -221,12 +230,17 @@
         </div>
       </section>
 
-      <!-- 全部歌曲：像專輯曲目表，縮圖＋歌名＋動作圖示 -->
+      <!-- 全部歌曲：一格一首的封面格（封面上疊年份、現場、應援動作、待練書籤），必練的放大成 2×2 -->
       <section class="all-songs" id="songs" aria-labelledby="songsH">
         <div class="sec-head">
-          <h2 id="songsH">全部歌曲<span class="count" id="songCount"></span></h2>
+          <div class="home-head">
+            <p class="home-eyebrow" aria-hidden="true">All songs</p>
+            <h2 id="songsH">全部歌曲<span class="count" id="songCount"></span></h2>
+          </div>
           <button type="button" class="text-btn" id="sortBtn" aria-label="排序：推出順序（點一下切換）"><span id="sortLabel">推出順序</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg></button>
         </div>
+        <!-- 搜尋＋篩選：捲動清單時黏在頂欄下面（電腦兩個都黏，手機只黏篩選那一排），app.js 標 .is-stuck -->
+        <div class="list-bar" id="listBar">
         <div class="list-search-row">
           <div class="field md" id="listSearch">
             <svg class="field-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
@@ -245,6 +259,7 @@
           <button type="button" class="chip" data-f="all" aria-pressed="false" title="全部歌曲"><span>全部</span></button>
           <button type="button" class="chip" data-f="setlist" aria-pressed="false"><span>待練清單 <b class="cnt" id="cntSetlist">0</b></span></button>
         </div>
+        </div>
         <div class="sub-chips" id="freqSubFilter" hidden role="group" aria-label="常唱分層">
           <button type="button" class="sub-chip active" data-freq-sub="all" aria-pressed="true" title="全部三層常唱推薦曲"><span>全部常唱 <b class="cnt" id="cntFreqAll"></b></span></button>
           <button type="button" class="sub-chip" data-freq-sub="1" aria-pressed="false" title="高頻且應援點密集，新手必練"><span>必練 <b class="cnt" id="cntFreq1"></b></span></button>
@@ -261,26 +276,22 @@
           <div class="home-legend" id="homeLegend" aria-label="圖示代表的動作"></div>
         </div>
         <div class="list-search-hint" id="listSearchHint" hidden role="status"></div>
-        <ul class="songs collapsed" id="songList"></ul>
+        <ul class="songs tiles collapsed" id="songList"></ul>
         <div class="empty-note" id="songEmpty" hidden></div>
-        <!-- 清單看到底才接著列下一批：每按一次多 12 首 -->
+        <!-- 清單看到底才接著列下一批：每按一次多 24 首 -->
         <div class="list-more" id="listMore">
           <p class="list-progress" id="listProgress" aria-live="polite"></p>
-          <button type="button" class="pill-btn" id="moreBtn" aria-controls="songList">再看 12 首</button>
+          <button type="button" class="pill-btn" id="moreBtn" aria-controls="songList">再看 24 首</button>
         </div>
       </section>
 
-      <!-- 歷年曲目一覽：舞台燈海唱片膠捲牆，所有歌曲連結對訪客與搜尋引擎皆直接可見 -->
+      <!-- 曲目索引：全部歌曲照年份一年一排（純文字，一眼看完），練過的打勾；所有歌曲連結對訪客與搜尋引擎皆直接可見 -->
       <section class="song-index-sec" id="songIndexSec" aria-labelledby="songIndexH">
         <div class="sec-head">
-          <div>
-            <h2 id="songIndexH">歷年曲目一覽</h2>
-            <p class="sec-sub" id="reelNow" aria-live="polite">滑過預覽手燈色，可左右拖曳或點選曲目開始練習</p>
-          </div>
-          <!-- 年份：只看某一年的歌，選項由建置填入（app.js 沒看到選項時自己補） -->
-          <div class="menu reel-year-menu">
-            <button type="button" class="pill-btn reel-year-btn" id="reelYearBtn" aria-expanded="false" aria-haspopup="menu" aria-controls="reelYearPop"><span class="sr-only">年份：</span><span id="reelYearLbl">全部年份</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg></button>
-            <div class="pop narrow reel-year-pop" id="reelYearPop" role="menu" aria-label="選擇年份" hidden></div>
+          <div class="home-head">
+            <p class="home-eyebrow" aria-hidden="true">Index</p>
+            <h2 id="songIndexH">曲目索引</h2>
+            <p class="sec-sub">全部歌曲照年份排在一起，練過的會打勾，點歌名直接開始練</p>
           </div>
         </div>
         <nav class="song-index" id="songIndex" aria-label="全部歌曲連結"></nav>
@@ -289,7 +300,8 @@
       <!-- 應援練習說明（歌曲練習頁最下面） -->
       <section class="home-guide" id="homeGuide" aria-labelledby="homeGuideH">
         <div class="sec-head">
-          <div>
+          <div class="home-head">
+            <p class="home-eyebrow" aria-hidden="true">How to practice</p>
             <h2 id="homeGuideH">演唱會應援練習原則</h2>
             <p class="sec-sub">進場前先把節奏、手燈顏色與合唱段落練熟</p>
           </div>
@@ -640,6 +652,7 @@
 <script defer src="js/penlight.js?v=dev2"></script>
 <script defer src="js/micro.js?v=dev2"></script>
 <script defer src="js/share-card.js?v=dev2"></script>
+<script defer src="js/paper.js?v=dev2"></script>
 <script defer src="app.js?v=dev2"></script>
 <!-- build:app-scripts:end -->
 </body>
