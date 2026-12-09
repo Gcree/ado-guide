@@ -524,9 +524,9 @@ function renderLang(L) {
   const homeLatestShelfHtml = shelfHtml(LATEST, true);
 
   // 常見問題：結構化資料直接讀這個語言畫面上的文字，兩邊一致
-  const FAQ = [...tpl.matchAll(/<details class="faq-item"(?:\s+open)?>\s*<summary>([\s\S]*?)<\/summary>\s*<p>([\s\S]*?)<\/p>/g)]
+  const FAQ = [...tpl.matchAll(/<div class="faq-item">\s*<h3 class="faq-q">([\s\S]*?)<\/h3>[\s\S]*?<p>([\s\S]*?)<\/p>/g)]
     .map(m => m.slice(1).map(t => t.replace(/<br\s*\/?>/g, " ").replace(/<[^>]+>/g, "").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim()));
-  if (!FAQ.length) throw new Error("index.html 找不到常見問題（details.faq-item）");
+  if (!FAQ.length) throw new Error("index.html 找不到常見問題（div.faq-item 裡的 h3.faq-q 和回答）");
   const home = SITE + L.dir;
   const COPY = {
     zh: {
@@ -677,30 +677,66 @@ function renderLang(L) {
           <div class="ht-band is-a"><div class="ht-track">${tape(tapeA)}</div></div>
         </div>`, "home #homeTape");
   }
-  // 新手須知：左邊標題（電腦會黏著），右邊一條一張玻璃卡。前面是現場規定（標題＋說明＋重點），禁令那兩張有紅色「禁止」標籤；
-  // 最後一張是行前注意事項，每項前面一個勾選框，勾了記在這台裝置，跟新手須知頁的出發檢查清單共用（localStorage guide-check）。**字** 顯示成紅字
+  // 新手須知：標題在上，底下是不規則格子——
+  //   兩條禁令是「禁止」標誌卡（上緣一條警示膠帶、大大的禁止符號，跟主視覺一樣有紅藍錯位殘影），各佔半列；
+  //   其他三條規定各一張圖示卡（手燈那張用會換色的手燈）；整張卡都能點（標題連結撐滿卡片），連到新手須知頁那一條，滑過時圖示各有動畫；
+  //   最後一張是演唱會門票：左邊票根（ADMIT ONE、條碼、下一場日期），右邊行前注意事項勾選清單；全部勾完票根蓋上「READY!」章。
+  //   勾選記在這台裝置，跟新手須知頁的出發檢查清單共用（localStorage guide-check）。**字** 顯示成紅字
   {
     const rich = str => esc(str).replace(/\*\*(.+?)\*\*/g, '<strong class="guide-hot">$1</strong>');
-    const warnIco = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l9.5 16.5h-19z"/><path d="M12 10v4.5M12 17.2v.3"/></svg>`;
-    const checkIco = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>`;
-    const ruleHtml = r => `<li class="home-note${r.warn ? " is-warn" : ""}">
-            ${r.warn ? `<span class="home-note-tag">${warnIco}${esc(GC.warnTag)}</span>` : ""}<h3><a href="guide/#${r.id}">${rich(r.title)}</a></h3>
-            <p>${rich(r.body)}</p>${(r.points || []).length ? `
+    const svg = d => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+    const checkIco = svg('<path d="M5 12.5l4.5 4.5L19 7.5"/>');
+    const penKeys = PEN_ORDER.filter(k => PENC[k] && k !== "彩");
+    const stick = `<span class="hl-lamp-stick hn-stick" style="${penKeys.map((k, i) => `--c${i}:${PENC[k][1]}`).join(";")}"><i></i></span>`;
+    // 每條規定的裝飾：英文小標＋圖示（只是裝飾，讀屏跳過；沒列到的規定用 i 圖示）
+    const ART = {
+      "rule-photo": ["NO PHOTOS · NO REC", svg('<path d="M3.5 8.5h3.2l1.8-2.8h7l1.8 2.8h3.2v10.3H3.5z"/><circle cx="12" cy="13.2" r="3.4"/>')],
+      "rule-binoculars": ["NO BINOCULARS", svg('<circle cx="6.8" cy="15.6" r="3.6"/><circle cx="17.2" cy="15.6" r="3.6"/><path d="M4 13.2l2.2-7.4h3.4v9.6M20 13.2l-2.2-7.4h-3.4v9.6M9.6 10.4h4.8"/>')],
+      "rule-penlight": ["PENLIGHT", ""],
+      "rule-dresscode": ["DRESS CODE", svg('<path d="M8.6 4.2L4 6.8l1.9 4 2.1-1V20h8V9.8l2.1 1 1.9-4-4.6-2.6c-.6 1.6-1.9 2.5-3.4 2.5s-2.8-.9-3.4-2.5z"/>')],
+      "rule-etiquette": ["CHEER", svg('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/>')]
+    };
+    const info = svg('<circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.6v.2"/>');
+    // 首頁用短版文案（guide-data 的 homeRules／homeChecks），沒寫的沿用完整版
+    const ruleHtml = r0 => {
+      const r = { ...r0, ...((GC.homeRules || {})[r0.id] || {}) };
+      const [kicker, ico] = ART[r.id] || ["", info];
+      const art = r.id === "rule-penlight" ? stick : r.warn ? `<span class="hn-sign">${ico}</span>` : `<span class="hn-ico">${ico}</span>`;
+      return `<li class="home-note${r.warn ? " is-warn" : ""}" data-rule="${r.id}">
+            <span class="hn-art" aria-hidden="true">${art}</span>
+            ${kicker ? `<p class="hn-kicker" aria-hidden="true">${kicker}</p>` : ""}
+            <h3><a href="guide/#${r.id}">${rich(r.title)}</a></h3>
+            <p class="hn-body">${rich(r.body)}</p>${(r.points || []).length ? `
             <ul class="home-note-extra">${r.points.map(x => `<li>${rich(x)}</li>`).join("")}</ul>` : ""}
           </li>`;
+    };
+    // 票根上的日期：進行中巡演的下一場（都演完就最後一場；沒有巡演就不寫）
+    const tourNow = TOURS.find(t => t.active && t.copy && t.copy[L.code]);
+    const todayIso = new Date().toISOString().slice(0, 10);
+    const showDates = tourNow ? (tourNow.shows || []).map(sh => sh.date).filter(Boolean).sort() : [];
+    const nextDate = showDates.find(d => d >= todayIso) || showDates[showDates.length - 1] || "";
     const prepHtml = `<li class="home-note is-prep">
-            <h3><a href="guide/#check">${esc(GC.homePrep)}</a></h3>
-            <p>${esc(GC.homePrepSub)}</p>
-            <ul class="home-check" data-check-key="guide-check">${GC.checks.map(c => `<li><label><input type="checkbox" data-check="${esc(c.id)}"><span class="home-check-box" aria-hidden="true">${checkIco}</span><span class="home-check-txt">${rich(c.text)}</span></label></li>`).join("")}</ul>
+            <div class="hn-stub" aria-hidden="true">
+              <span class="hn-admit">ADMIT ONE</span>
+              <b class="hn-stub-t">PRE-SHOW<br>CHECK</b>
+              <span class="hn-code"></span>
+              <span class="hn-serial">${nextDate ? `No. ${nextDate.replace(/-/g, ".")}` : "No. 0001"}</span>
+              <span class="hn-stamp">READY!</span>
+            </div>
+            <div class="hn-ticket">
+              <h3><a href="guide/#check">${esc(GC.homePrep)}</a></h3>
+              <p class="hn-body">${esc(GC.homePrepSub)}</p>
+              <ul class="home-check" data-check-key="guide-check">${GC.checks.map(c => `<li><label><input type="checkbox" data-check="${esc(c.id)}"><span class="home-check-box" aria-hidden="true">${checkIco}</span><span class="home-check-txt">${rich((GC.homeChecks || {})[c.id] || c.text)}</span></label></li>`).join("")}</ul>
+            </div>
           </li>`;
     const notesHtml = `<section class="home-notes" id="homeNotes" aria-labelledby="homeNotesH">
-        <div class="home-notes-side">
+        <div class="home-notes-head">
           <div class="home-head">
             <p class="home-eyebrow" aria-hidden="true">Before the show</p>
             <h2 id="homeNotesH">${esc(GC.homeTitle)}</h2>
+            <p class="sec-sub">${esc(GC.homeSub)}</p>
           </div>
-          <p class="sec-sub">${esc(GC.homeSub)}</p>
-          <p class="home-notes-more"><a class="tint-link" href="guide/">${esc(GC.homeMore)}${arrowIco}</a></p>
+          <a class="tint-link home-notes-more" href="guide/">${esc(GC.homeMore)}${arrowIco}</a>
         </div>
         <ul class="home-notes-list">
           ${GC.rules.map(ruleHtml).join("\n          ")}

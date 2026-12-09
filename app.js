@@ -968,7 +968,7 @@
     if (MICRO) {
       document.querySelectorAll(".chips, .sub-chips").forEach(box => MICRO.seg(box, { item: ".chip, .sub-chip", target: el => el.firstElementChild || el, mode: "ring" }));
       // 書架卡片、首頁入口卡與新手須知、常見問題捲進畫面時依序浮現（長歌單不做，找歌不用等）
-      MICRO.reveal(document.querySelectorAll("#shelf > li, #latestShelf > li, #faq .faq-item, .home-guide > *, .home-links-grid > li, .home-note"));
+      MICRO.reveal(document.querySelectorAll("#shelf > li, #latestShelf > li, #faq .faq-q, #faq .faq-a, .home-guide > *, .home-links-grid > li, .home-note"));
     }
     const idxNav = document.getElementById("songIndex");
     const reelNowEl = document.getElementById("reelNow");
@@ -4598,6 +4598,8 @@
   }
   document.getElementById("reportBtn").addEventListener("click", () => { if (S) openReport(true); });
   document.getElementById("feedbackBtn").addEventListener("click", () => openReport(false));
+  // 首頁常見問題旁邊的「沒找到答案？問問站長」也打開同一個意見回饋
+  document.querySelectorAll("[data-feedback]").forEach(b => b.addEventListener("click", () => openReport(false)));
   dlg.addEventListener("close", async () => {
     if (dlg.returnValue !== "send" || !rpData) return;
     const d = { ...rpData, kind: rpKind.value, note: rpNote.value.trim() };
@@ -5113,6 +5115,10 @@
       let saved = {};
       try { saved = JSON.parse(store.get(key) || "{}") || {}; } catch (e) {}
       boxes.forEach(b => { b.checked = !!saved[b.dataset.check]; });
+      // 全部勾完，門票的票根蓋上「READY!」章（只是裝飾，不顯示勾了幾項）
+      const ticket = box.closest(".is-prep");
+      const stamp = () => ticket && ticket.classList.toggle("is-ready", boxes.every(x => x.checked));
+      stamp();
       box.addEventListener("change", ev => {
         const b = ev.target.closest("input[data-check]");
         if (!b) return;
@@ -5120,6 +5126,7 @@
         boxes.forEach(x => { if (x.checked) o[x.dataset.check] = 1; });
         store.set(key, Object.keys(o).length ? JSON.stringify(o) : null);
         if (b.checked) microPop(b.nextElementSibling, 1.25);
+        stamp();
       });
     }
   }

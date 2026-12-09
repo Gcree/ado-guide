@@ -130,7 +130,26 @@
         homeSub: "第一次去 Ado 演唱會，出發前先看這幾條",
         homePrep: "行前注意事項",
         homeMore: "看完整新手須知和每首手燈顏色",
-        homePrepSub: "出門前照這份清單再確認一次，到現場才不會手忙腳亂。",
+        homePrepSub: "出門前逐項打勾。",
+        // 首頁用的短版（標題、說明、重點）；沒寫的欄位沿用上面 rules 的完整版。完整版留給新手須知頁
+        homeRules: {
+          "rule-photo": { title: "場內**禁止**拍照、錄音、錄影", body: "進場到散場都**不能拍**，空舞台也不行。", points: ["手機轉靜音收進包包", "想留念就拍場外看板"] },
+          "rule-binoculars": { title: "**不能**帶望遠鏡", body: "Ado 不公開長相，官方明文**禁止攜帶與使用**。", points: ["雙筒、單筒、看劇用的都**不行**"] },
+          "rule-penlight": { title: "手燈有中控，不用自己切", body: "開演前用官方 App 綁定座位，場內會統一變色。", points: ["電池 3 顆 4 號，多帶一組", "記得套上手繩"] },
+          "rule-dresscode": { title: "Dress Code「藍色玫瑰」", body: "帶點藍色或玫瑰就好，不強制。", points: ["多半全程站著，穿好走的鞋", "別戴太大的帽子擋到後面"] },
+          "rule-etiquette": { title: "跟著 Ado 帶動就好", body: "口號不用全背，Ado 帶的時候一起喊、一起拍手。", points: ["曲中別突然大喊", "手燈別一直舉過頭"] }
+        },
+        // 首頁門票上的勾選項目短版（id 跟 checks 一樣，勾選紀錄共用）
+        homeChecks: {
+          ticket: "電子票打得開、手機充飽、帶行動電源",
+          battery: "手燈裝好電池，多帶一組",
+          strap: "手燈套上手繩",
+          pair: "照公告綁定手燈（有中控時）",
+          binoculars: "沒帶望遠鏡",
+          silent: "手機靜音、收進包包",
+          shoes: "穿好走的鞋",
+          offline: "網站加到主畫面、先開過想練的歌"
+        },
         linkTour: "看演唱會新手須知和手燈顏色",
         llms: "演唱會新手須知與全曲手燈顏色"
       },
@@ -242,7 +261,26 @@
         homeSub: "Going to your first Ado concert? Read these before you head out",
         homePrep: "Before You Go",
         homeMore: "Full beginner guide and every song's penlight color",
-        homePrepSub: "Run through this list before you leave so nothing catches you off guard at the venue.",
+        homePrepSub: "Tick these off before you leave.",
+        // 首頁用的短版（標題、說明、重點）；沒寫的欄位沿用上面 rules 的完整版。完整版留給新手須知頁
+        homeRules: {
+          "rule-photo": { title: "**No** photos, audio or video", body: "**Not allowed** from entry to exit — not even the empty stage.", points: ["Silence your phone and bag it", "Take souvenir shots of the signs outside"] },
+          "rule-binoculars": { title: "**No** binoculars", body: "Ado keeps her face private, so they're **officially banned**.", points: ["Opera glasses and monoculars **too**"] },
+          "rule-penlight": { title: "Penlights are centrally controlled", body: "Pair your seat in the official app; colors change on their own.", points: ["Takes 3 AAA batteries — bring spares", "Use the wrist strap"] },
+          "rule-dresscode": { title: "Dress code: blue roses", body: "A touch of blue or roses — totally optional.", points: ["You'll stand most of the show — comfy shoes", "Skip big hats that block the view"] },
+          "rule-etiquette": { title: "Follow Ado's lead", body: "No need to memorize chants — clap and call when Ado leads.", points: ["Don't shout mid-song", "Keep your penlight below head height"] }
+        },
+        // 首頁門票上的勾選項目短版（id 跟 checks 一樣，勾選紀錄共用）
+        homeChecks: {
+          ticket: "E-ticket opens, phone charged, power bank packed",
+          battery: "Penlight batteries in, spares packed",
+          strap: "Wrist strap on the penlight",
+          pair: "Penlight paired (if centrally controlled)",
+          binoculars: "No binoculars",
+          silent: "Phone silenced and in your bag",
+          shoes: "Comfy shoes",
+          offline: "Site on your home screen, songs opened once"
+        },
         linkTour: "Read the concert beginner guide and penlight colors",
         llms: "Concert beginner guide & penlight colors"
       },
@@ -354,7 +392,26 @@
         homeSub: "初めてのAdoライブなら、出発前にここだけチェック",
         homePrep: "出発前の注意",
         homeMore: "初心者ガイドと全曲のペンライト色を見る",
-        homePrepSub: "出かける前にこのリストでもう一度チェック。会場で慌てずにすみます。",
+        homePrepSub: "出発前にひとつずつチェック。",
+        // 首頁用的短版（標題、說明、重點）；沒寫的欄位沿用上面 rules 的完整版。完整版留給新手須知頁
+        homeRules: {
+          "rule-photo": { title: "撮影・録音・録画は**禁止**", body: "入場から退場まで**撮影NG**。無人のステージもダメです。", points: ["スマホはマナーモードでカバンへ", "記念撮影は会場外の看板で"] },
+          "rule-binoculars": { title: "双眼鏡は**持ち込み禁止**", body: "Ado は顔を公開していないため、**持ち込みも使用も禁止**。", points: ["単眼鏡・オペラグラスも**NG**"] },
+          "rule-penlight": { title: "ペンライトは無線制御で自動", body: "開演前に公式アプリで座席登録すれば、色は自動で変わります。", points: ["単4電池3本。予備もあると安心", "ストラップは手首に"] },
+          "rule-dresscode": { title: "ドレスコード「青い薔薇」", body: "青や薔薇を少し取り入れればOK。強制ではありません。", points: ["ほぼ立ちっぱなし。歩きやすい靴で", "大きな帽子は控えめに"] },
+          "rule-etiquette": { title: "Ado の煽りに合わせて", body: "コールは全部覚えなくて大丈夫。Ado が煽るところで一緒に。", points: ["曲中に急に叫ばない", "ペンライトを頭上に掲げ続けない"] }
+        },
+        // 首頁門票上的勾選項目短版（id 跟 checks 一樣，勾選紀錄共用）
+        homeChecks: {
+          ticket: "電子チケット・充電・モバイルバッテリー",
+          battery: "ペンライトに電池、予備も",
+          strap: "ペンライトにストラップ",
+          pair: "ペンライトの連携（無線制御の公演）",
+          binoculars: "双眼鏡は持っていかない",
+          silent: "スマホはマナーモードでカバンへ",
+          shoes: "歩きやすい靴",
+          offline: "ホーム画面に追加・練習したい曲を一度開く"
+        },
         linkTour: "ライブ初心者ガイドとペンライト色を見る",
         llms: "ライブ初心者ガイド＆ペンライト色早見表"
       }
