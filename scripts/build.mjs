@@ -349,7 +349,7 @@ const NAV_COPY = {
 // 每塊以那段的中文註解開頭、六格縮排的 </section> 結尾（裡面巢狀的 section 縮排更深，不會誤配）
 const SECTION_RE = {
   hero: /[ \t]*<!-- 主視覺：[\s\S]*?\n {6}<\/section>\n+/,
-  homeLinks: /[ \t]*<!-- 首頁入口卡[\s\S]*?\n {6}<\/section>\n+/,
+  homeLinks: /[ \t]*<!-- 首頁入口卡[\s\S]*?<section class="home-links" id="homeLinks"[^>]*><\/section>\n+/,
   homeNotes: /[ \t]*<!-- 新手須知重點[\s\S]*?<section class="home-notes" id="homeNotes"[^>]*><\/section>\n+/,
   songsHead: /[ \t]*<!-- 歌曲練習頁（songs\/）的標題[\s\S]*?\n {6}<\/section>\n+/,
   starter: /[ \t]*<!-- 書架：先練這幾首[\s\S]*?\n {6}<\/section>\n+/,
@@ -594,34 +594,118 @@ function renderLang(L) {
   homeHtml = mustReplace(homeHtml, '<h1 id="sTitle" lang="ja"></h1>', '<p id="sTitle" lang="ja"></p>', "home #sTitle");
   homeHtml = stripSections(homeHtml, ["songsHead", "starter", "latest", "songs", "songIndex", "homeGuide"], "home");
   homeHtml = markPage(homeHtml, "home");
-  // 入口卡：歌曲數、巡演那張（目前的巡演；這個語言沒有巡演頁就拿掉）
-  homeHtml = mustReplace(homeHtml, '<span class="home-link-m" id="homeLinkSongsN"></span>', `<span class="home-link-m" id="homeLinkSongsN">${esc(T("{0} 首", SONGS.length))}</span>`, "home #homeLinkSongsN");
-  const homeTour = TOURS.find(t => t.active && t.copy && t.copy[L.code]);
-  homeHtml = homeTour
-    ? mustReplace(homeHtml, '<li data-home-tour><a class="home-link" href="tour/"', `<li><a class="home-link" href="tour/${homeTour.id}/"`, "home tour card")
-    : mustReplace(homeHtml, /\s*<li data-home-tour>[\s\S]*?<\/a><\/li>/, "", "home strip tour card");
-  // 新手須知重點：現場規定（標題＋一句說明）、行前注意事項（出發檢查清單的項目），條列；**字** 顯示成紅字
+  // 入口卡（不規則格子，跟主視覺同一套玻璃感）：
+  //   歌曲練習：大張，推薦練習前 5 首的 MV 縮圖沿斜線疊起來（中間最正，往外每張多轉 15°、放大，越外面疊越上面，跟主視覺一樣）
+  //   新手須知：九色手燈一字排開；巡演預習：下一場的日期、城市；手燈連動：一支會換色的手燈＋只給這台電腦能用的那顆下載
+  {
+    const arrow = `<span class="hl-go" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12h13M13 6l6 6-6 6"/></svg></span>`;
+    // 跟主視覺同一套排法（app.js 的 UX/UY、SP/ST、TURN、GROW）：沿斜線往右下排，第一張旁邊留一整張寬，再外面的疊上去，
+    // 每往外一張多轉 15°、放大 10%，越外面疊越上面；最外兩張加主視覺那種紅藍錯位的殘影
+    const art = STARTERS.map(id => typeof id === "string" ? SONGS.find(x => x.id === id) : id).filter(s => s && s.yt).slice(0, 7);
+    const mid = (art.length - 1) / 2;
+    const artHtml = art.map((s, i) => {
+      const o = i - mid, a = Math.abs(o), sg = o < 0 ? -1 : 1;
+      const dist = sg * (Math.min(a, 1) * 1.067 + Math.max(0, a - 1) * .267);
+      const vars = `--dx:${(dist * .848).toFixed(3)};--dy:${(dist * .53).toFixed(3)};--r:${(sg * 15 * a).toFixed(1)}deg;--s:${(1 + .1 * a).toFixed(2)};z-index:${1 + Math.round(a * 2)}`;
+      return `<span class="hl-card${a >= 2 ? " is-far" : ""}" style="${vars}"><img src="https://i.ytimg.com/vi/${s.yt}/mqdefault.jpg" alt="" width="320" height="180" decoding="async" loading="lazy"></span>`;
+    }).join("");
+    // 主視覺下面的斜貼膠帶：一條寫推薦練習的歌名（日文），一條寫應援動作；只是裝飾，讀屏跳過
+    const tapeA = art.concat(STARTERS.slice(7)).map((s, i) => {
+      const k = PEN_ORDER[i % PEN_ORDER.length];
+      return `<span lang="ja">${esc(s.ja)}</span><i style="--c:${PENC[k] ? PENC[k][1] : "currentColor"}"></i>`;
+    }).join("");
+    const tapeB = ["CLAP", "CALL", "SING", "WAVE", "JUMP", "PENLIGHT", "ADO FAN CHANT GUIDE"].map(w => `<span>${w}</span><i></i>`).join("");
+    const tape = h => `<span class="ht-run">${h}${h}</span><span class="ht-run">${h}${h}</span>`;
+    // 九色手燈排成扇形（像台下一排人舉著），滑過時輪流揮一下
+    const penKeys = PEN_ORDER.filter(k => PENC[k] && k !== "彩");
+    const pm = (penKeys.length - 1) / 2;
+    const sticks = penKeys.map((k, i) => `<i style="--c:${PENC[k][1]};--i:${i};--r:${((i - pm) * 7).toFixed(1)}deg;--y:${((i - pm) ** 2 * 1.6).toFixed(1)}px"></i>`).join("");
+    const lampColors = penKeys.map((k, i) => `--c${i}:${PENC[k][1]}`).join(";");
+    const homeTour = TOURS.find(t => t.active && t.copy && t.copy[L.code]);
+    let tourLi = "";
+    if (homeTour) {
+      const shows = (homeTour.shows || []).filter(sh => sh.date).sort((a, b) => a.date.localeCompare(b.date));
+      const md = d => `${+d.slice(5, 7)}.${+d.slice(8, 10)}`;
+      const todayIso = new Date().toISOString().slice(0, 10);
+      const next = shows.find(sh => sh.date >= todayIso) || shows[shows.length - 1];
+      const last = shows[shows.length - 1];
+      const cities = [...new Set(shows.map(sh => sh.city && (sh.city[L.code] || sh.city.zh)).filter(Boolean))].join(" · ");
+      tourLi = `<li class="hl-tour"><a class="home-link is-tour" href="tour/${homeTour.id}/" data-home-link="tour">
+            <span class="hl-date"><small>${next ? next.date.slice(0, 4) : ""}</small><b>${next ? md(next.date) : ""}</b>${last && next && last !== next ? `<span>– ${md(last.date)}</span>` : ""}</span>
+            <span class="hl-body"><span class="home-link-t">${esc(T("巡迴預習"))}</span><span class="home-link-d">${esc(cities)}</span></span>
+            ${arrow}
+          </a></li>`;
+    }
+    const linksHtml = `<section class="home-links" id="homeLinks" aria-labelledby="homeLinksH">
+        <div class="home-head">
+          <p class="home-eyebrow" aria-hidden="true">Start here</p>
+          <h2 id="homeLinksH">${esc(T("從這裡開始"))}</h2>
+        </div>
+        <ul class="home-links-grid${homeTour ? "" : " no-tour"}">
+          <li class="hl-songs"><a class="home-link is-songs" href="songs/" data-home-link="songs">
+            <span class="hl-art" aria-hidden="true">${artHtml}</span>
+            <span class="hl-body">
+              <span class="home-link-m" id="homeLinkSongsN">${T("{0} 首", `<b>${SONGS.length}</b>`)}</span>
+              <span class="home-link-t">${esc(T("歌曲練習"))}</span>
+              <span class="home-link-d">${esc(T("看 MV 跟著同步歌詞，練拍手、合唱和喊聲"))}</span>
+            </span>
+            ${arrow}
+          </a></li>
+          <li class="hl-guide"><a class="home-link is-guide" href="guide/" data-home-link="guide">
+            <span class="hl-sticks" aria-hidden="true">${sticks}</span>
+            <span class="hl-body"><span class="home-link-t">${esc(T("新手須知"))}</span><span class="home-link-d">${esc(T("現場規定、出發清單，還有每首歌的手燈顏色"))}</span></span>
+            ${arrow}
+          </a></li>
+          ${tourLi}
+          <li class="hl-lamp"><div class="home-link is-lamp">
+            <span class="hl-lamp-stick" aria-hidden="true" style="${lampColors}"><i></i></span>
+            <span class="hl-body">
+              <span class="home-link-t">${esc(T("手燈連動"))}</span>
+              <span class="home-link-d" data-lamp-note>${esc(T("電腦裝上 PenlightSync，官方手燈會跟著歌變色"))}</span>
+              <span class="home-link-d" data-lamp-none hidden>${esc(T("只有 Windows／Mac 電腦版，用電腦打開本站就能下載"))}</span>
+            </span>
+            <span class="home-link-dl">
+              <a class="hl-dl" data-lamp-os="win" href="https://github.com/Gcree/penlight-sync/releases/latest/download/PenlightSync-Windows-x64.zip">${esc(T("下載 Windows 版"))}</a>
+              <a class="hl-dl" data-lamp-os="mac" href="https://github.com/Gcree/penlight-sync/releases/latest/download/PenlightSync-macOS.zip">${esc(T("下載 macOS 版"))}</a>
+            </span>
+          </div></li>
+        </ul>
+      </section>`;
+    homeHtml = mustReplace(homeHtml, '<section class="home-links" id="homeLinks" hidden></section>', () => linksHtml, "home #homeLinks");
+    homeHtml = mustReplace(homeHtml, '<div class="home-tape" id="homeTape" hidden></div>', () => `<div class="home-tape" aria-hidden="true">
+          <div class="ht-band is-b"><div class="ht-track">${tape(tapeB)}</div></div>
+          <div class="ht-band is-a"><div class="ht-track">${tape(tapeA)}</div></div>
+        </div>`, "home #homeTape");
+  }
+  // 新手須知：左邊標題（電腦會黏著），右邊一條一張玻璃卡。前面是現場規定（標題＋說明＋重點），禁令那兩張有紅色「禁止」標籤；
+  // 最後一張是行前注意事項，每項前面一個勾選框，勾了記在這台裝置，跟新手須知頁的出發檢查清單共用（localStorage guide-check）。**字** 顯示成紅字
   {
     const rich = str => esc(str).replace(/\*\*(.+?)\*\*/g, '<strong class="guide-hot">$1</strong>');
-    const ruleLi = r => `<li${r.warn ? ' class="is-warn"' : ""}><a href="guide/#${r.id}"><b>${rich(r.title)}</b></a><span>${rich(r.body)}</span></li>`;
+    const warnIco = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l9.5 16.5h-19z"/><path d="M12 10v4.5M12 17.2v.3"/></svg>`;
+    const checkIco = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>`;
+    const ruleHtml = r => `<li class="home-note${r.warn ? " is-warn" : ""}">
+            ${r.warn ? `<span class="home-note-tag">${warnIco}${esc(GC.warnTag)}</span>` : ""}<h3><a href="guide/#${r.id}">${rich(r.title)}</a></h3>
+            <p>${rich(r.body)}</p>${(r.points || []).length ? `
+            <ul class="home-note-extra">${r.points.map(x => `<li>${rich(x)}</li>`).join("")}</ul>` : ""}
+          </li>`;
+    const prepHtml = `<li class="home-note is-prep">
+            <h3><a href="guide/#check">${esc(GC.homePrep)}</a></h3>
+            <p>${esc(GC.homePrepSub)}</p>
+            <ul class="home-check" data-check-key="guide-check">${GC.checks.map(c => `<li><label><input type="checkbox" data-check="${esc(c.id)}"><span class="home-check-box" aria-hidden="true">${checkIco}</span><span class="home-check-txt">${rich(c.text)}</span></label></li>`).join("")}</ul>
+          </li>`;
     const notesHtml = `<section class="home-notes" id="homeNotes" aria-labelledby="homeNotesH">
-        <div class="sec-head">
-          <div>
+        <div class="home-notes-side">
+          <div class="home-head">
+            <p class="home-eyebrow" aria-hidden="true">Before the show</p>
             <h2 id="homeNotesH">${esc(GC.homeTitle)}</h2>
-            <p class="sec-sub">${esc(GC.homeSub)}</p>
           </div>
+          <p class="sec-sub">${esc(GC.homeSub)}</p>
+          <p class="home-notes-more"><a class="tint-link" href="guide/">${esc(GC.homeMore)}${arrowIco}</a></p>
         </div>
-        <div class="home-notes-grid">
-          <div class="home-notes-col">
-            <h3>${esc(GC.rulesTitle)}</h3>
-            <ul class="home-notes-list is-rules">${GC.rules.map(ruleLi).join("")}</ul>
-          </div>
-          <div class="home-notes-col">
-            <h3>${esc(GC.homePrep)}</h3>
-            <ul class="home-notes-list is-prep">${GC.checks.map(c => `<li>${rich(c.text)}</li>`).join("")}</ul>
-          </div>
-        </div>
-        <p class="home-notes-more"><a class="tint-link" href="guide/">${esc(GC.homeMore)}${arrowIco}</a></p>
+        <ul class="home-notes-list">
+          ${GC.rules.map(ruleHtml).join("\n          ")}
+          ${prepHtml}
+        </ul>
       </section>`;
     homeHtml = mustReplace(homeHtml, '<section class="home-notes" id="homeNotes" hidden></section>', () => notesHtml, "home #homeNotes");
   }
@@ -826,6 +910,7 @@ function renderLang(L) {
     songHtml = mustReplace(songHtml, '<div class="view home" id="home">', '<div class="view home" id="home" hidden>', "song #home");
     songHtml = mustReplace(songHtml, /<!-- 巡演專頁橫幅[\s\S]*?<section class="tour-cd-sec" id="tourBanner"[\s\S]*?<\/section>\s*/, "", "song strip #tourBanner");
     songHtml = stripSections(songHtml, ["homeLinks", "homeNotes", "songsHead", "homeGuide"], "song");
+    songHtml = mustReplace(songHtml, `        <!-- 斜貼膠帶：疊在主視覺和下一區的交界上（只有首頁有，內容由 scripts/build.mjs 填） -->\n        <div class="home-tape" id="homeTape" hidden></div>\n`, "", "song #homeTape");
     songHtml = mustReplace(songHtml, /<!-- 常見問題 -->[\s\S]*?<section class="faq" id="faq"[\s\S]*?<\/section>\s*/, "", "song strip #faq");
     songHtml = mustReplace(songHtml, /<h1 id="heroH">([\s\S]*?)<\/h1>/, (m, inner) => `<p id="heroH">${inner}</p>`, "song #heroH");
     songHtml = mustReplace(songHtml, '<div class="view" id="song" hidden>', '<div class="view" id="song">', "song #song");

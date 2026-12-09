@@ -3613,14 +3613,176 @@ body.immersive-mode.has-venue .cue {
   padding: 4px 0;
 }
 
-/* ── 首頁（落地頁）：入口卡、新手須知重點；歌曲練習頁（songs/）的標題 ── */
-.home-links-grid {
-  list-style: none;
+/* ── 首頁（落地頁）：跟主視覺同一套視覺 ──
+   底色用舞台那條帶子的顏色（--band），大圓角、細內框；標題跟主視覺一樣粗、字距收緊；
+   按鈕是 chip-on 實心膠囊；進度條是主視覺倒數膠囊那種毛玻璃。區塊之間留大一點的呼吸空間 */
+html[data-page="home"] .home {
+  --band: color-mix(in srgb, var(--text) 5%, var(--ground));
+  --tile-line: inset 0 0 0 1px color-mix(in srgb, var(--line) 45%, transparent);
+  --warn-ink: #ff8a5c;
+  gap: clamp(64px, 9vw, 112px);
+}
+
+:root[data-theme="light"][data-page="home"] .home {
+  --warn-ink: #b42318;
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme])[data-page="home"] .home {
+    --warn-ink: #b42318;
+  }
+}
+
+/* 區塊標題：上面一行英文小標（藍、拉開字距、前面一條短線），下面是主視覺那種粗標題 */
+.home-head {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.home-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   margin: 0;
-  padding: 0;
+  color: var(--tint);
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: .2em;
+  text-transform: uppercase;
+}
+
+.home-eyebrow::before {
+  content: "";
+  width: 28px;
+  height: 2px;
+  border-radius: 2px;
+  background: currentColor;
+}
+
+.home .home-head h2 {
+  margin: 0;
+  font-size: clamp(32px, 4.6vw, 48px);
+  font-weight: 800;
+  line-height: 1.04;
+  letter-spacing: -.045em;
+  white-space: normal;
+  text-wrap: balance;
+}
+
+.home-links {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  min-width: 0;
+  padding-top: 20px;
+}
+
+/* 斜貼膠帶：兩條交叉、往相反方向慢慢跑。不佔版面：掛在主視覺底邊（高度 0），兩端斜進舞台、中間落在下一區，把兩塊接起來；
+   疊在舞台縮圖上面、標題和搜尋欄下面（主視覺裡 z-index 2）；滿版寬度扣掉捲軸（--sbw 由 app.js 量） */
+.home-tape {
+  position: absolute;
+  top: 100%;
+  left: calc(50% - (100vw - var(--sbw, 0px)) / 2);
+  z-index: 2;
+  width: calc(100vw - var(--sbw, 0px));
+  height: 0;
+  pointer-events: none;
+}
+
+.ht-band {
+  position: absolute;
+  left: -6%;
+  right: -6%;
+  top: var(--tape-y, 30px);
+  padding: 12px 0;
+  overflow: hidden;
+  white-space: nowrap;
+  transform: translateY(-50%) rotate(-3.5deg);
+}
+
+.ht-band.is-a {
+  background: var(--chip-on-bg);
+  color: var(--chip-on-fg);
+  box-shadow: 0 18px 40px -22px rgba(0, 0, 0, .6);
+}
+
+.ht-band.is-b {
+  padding: 9px 0;
+  background: var(--tint);
+  color: #fff;
+  transform: translateY(-50%) rotate(3deg);
+}
+
+.ht-track {
+  display: flex;
+  width: max-content;
+  animation: ht-run 70s linear infinite;
+}
+
+.ht-band.is-b .ht-track {
+  animation-duration: 90s;
+  animation-direction: reverse;
+}
+
+.ht-run {
+  display: flex;
+  align-items: center;
+  flex: none;
+}
+
+.ht-band span {
+  padding: 0 .55em;
+  font-size: clamp(20px, 2.5vw, 30px);
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: -.02em;
+}
+
+.ht-band [lang="ja"] {
+  font-family: var(--font-ja);
+}
+
+.ht-band.is-b span {
+  font-size: clamp(13px, 1.3vw, 15px);
+  letter-spacing: .24em;
+}
+
+.ht-band i {
+  flex: none;
+  width: .5em;
+  height: .5em;
+  border-radius: 50%;
+  background: var(--c, currentColor);
+  box-shadow: 0 0 12px var(--c, transparent);
+  font-size: clamp(20px, 2.5vw, 30px);
+}
+
+.ht-band.is-b i {
+  width: 5px;
+  height: 5px;
+  font-size: inherit;
+  box-shadow: none;
+  opacity: .7;
+}
+
+@keyframes ht-run {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+/* 入口卡：不規則格子。電腦 4 欄：歌曲練習 2×2、新手須知 2×1、巡演和手燈各 1×1；平板 2 欄；手機一欄 */
+.home-links-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
+  grid-auto-rows: minmax(236px, auto);
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
 .home-links-grid>li {
@@ -3628,186 +3790,487 @@ body.immersive-mode.has-venue .cue {
   min-width: 0;
 }
 
+.hl-songs {
+  grid-column: span 2;
+  grid-row: span 2;
+}
+
+.hl-guide {
+  grid-column: span 2;
+}
+
+.home-links-grid.no-tour .hl-lamp {
+  grid-column: span 2;
+}
+
 .home-link {
-  flex: 1;
+  position: relative;
+  isolation: isolate;
   display: flex;
   flex-direction: column;
+  justify-content: flex-end;
   gap: 6px;
+  width: 100%;
   min-width: 0;
-  padding: 20px;
-  border-radius: 18px;
-  background: var(--card);
+  padding: 24px;
+  box-sizing: border-box;
+  overflow: hidden;
+  border-radius: 28px;
+  background: var(--band);
+  box-shadow: var(--tile-line);
   color: var(--text);
   text-decoration: none;
-  transition: background-color var(--dur-hover) var(--ease), transform var(--dur-base) var(--ease);
+  -webkit-tap-highlight-color: transparent;
+  transition: transform var(--dur-base) var(--ease-spring), box-shadow var(--dur-base) var(--ease), background-color var(--dur-hover) var(--ease);
+}
+
+/* 滑過時蓋一層主視覺縮圖那種斜向反光 */
+.home-link::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  border-radius: inherit;
+  background: linear-gradient(125deg, rgba(255, 255, 255, .12), rgba(255, 255, 255, 0) 42%, rgba(255, 255, 255, .05) 88%);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--dur-base) var(--ease);
 }
 
 @media (hover: hover) {
   a.home-link:hover {
-    background: color-mix(in srgb, var(--card), var(--text) 5%);
+    transform: translateY(-4px);
+    box-shadow: var(--tile-line), 0 24px 48px -28px rgba(0, 0, 0, .7);
+  }
+
+  a.home-link:hover::after {
+    opacity: 1;
+  }
+
+  a.home-link:hover .hl-go {
+    transform: translateX(3px);
   }
 }
 
 a.home-link:active {
-  transform: scale(.98);
+  transform: scale(.985);
 }
 
 a.home-link:focus-visible {
-  outline: 2px solid var(--tint);
-  outline-offset: 2px;
+  outline: 3px solid var(--tint);
+  outline-offset: 3px;
 }
 
-.home-link-ico {
-  width: 44px;
-  height: 44px;
-  margin-bottom: 10px;
-  display: grid;
-  place-items: center;
-  border-radius: 12px;
-  background: color-mix(in srgb, var(--tint) 16%, transparent);
-  color: var(--tint);
+.hl-body {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding-right: 56px;
 }
 
-.home-link-ico svg {
-  width: 24px;
-  height: 24px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.8;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+.is-lamp .hl-body {
+  padding-right: 0;
 }
 
 .home-link-t {
-  font-size: 18px;
-  font-weight: 700;
-  line-height: 1.3;
+  font-size: clamp(21px, 2.1vw, 25px);
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -.03em;
 }
 
 .home-link-d {
   color: var(--faint);
-  font-size: 14px;
-  line-height: 1.6;
+  font-size: 15px;
+  line-height: 1.5;
   text-wrap: pretty;
 }
 
-.home-link-m {
-  margin-top: auto;
-  padding-top: 10px;
-  color: var(--tint);
-  font-size: 13px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-
-.home-link-dl {
-  margin-top: auto;
-  padding-top: 12px;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.home-link-dl .pill-btn {
-  min-height: 36px;
-  padding: 0 16px;
-  display: inline-flex;
-  align-items: center;
-  font-size: 14px;
-  text-decoration: none;
-}
-
-.home-link-dl .pill-btn[hidden],
-.home-link-d[hidden] {
+.home-link-d[hidden],
+.hl-dl[hidden] {
   display: none;
 }
 
-.home-notes {
-  --warn-ink: #ff8a5c;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  min-width: 0;
-}
-
-:root[data-theme="light"] .home-notes {
-  --warn-ink: #b42318;
-}
-
-.home-notes-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-}
-
-.home-notes-col {
-  min-width: 0;
-  padding: 20px 22px 22px;
-  border-radius: 18px;
-  background: var(--card);
-}
-
-.home-notes-col h3 {
-  margin: 0 0 14px;
+.home-link-m {
+  color: var(--muted);
   font-size: 16px;
   font-weight: 700;
 }
 
+.home-link-m b {
+  margin-right: 4px;
+  color: var(--text);
+  font-size: clamp(48px, 6vw, 68px);
+  font-weight: 800;
+  line-height: .9;
+  letter-spacing: -.05em;
+}
+
+/* 右下角的箭頭：跟「練這首」同一顆 chip-on 圓鈕 */
+.hl-go {
+  position: absolute;
+  right: 20px;
+  bottom: 20px;
+  z-index: 4;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--chip-on-bg);
+  color: var(--chip-on-fg);
+  transition: transform var(--dur-base) var(--ease-spring);
+}
+
+.hl-go svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* 歌曲練習：MV 縮圖沿斜線疊起來（數字由 scripts/build.mjs 照主視覺的公式算好），滑過時往外散開一點 */
+.hl-art {
+  --cw: clamp(118px, 13.5vw, 150px);
+  position: relative;
+  z-index: 1;
+  flex: 1 1 auto;
+  min-height: 250px;
+  margin: -24px -24px 0;
+}
+
+.hl-card {
+  --spread: 1;
+  position: absolute;
+  left: calc(54% - var(--cw) / 2);
+  top: calc(40% - var(--cw) / 2);
+  width: var(--cw);
+  height: var(--cw);
+  border-radius: calc(var(--cw) * .073);
+  overflow: hidden;
+  background: #222;
+  box-shadow: 0 16px 36px -18px rgba(0, 0, 0, .6);
+  transform: translate(calc(var(--dx) * var(--cw) * var(--spread)), calc(var(--dy) * var(--cw) * var(--spread))) rotate(var(--r)) scale(var(--s));
+  transition: transform 520ms var(--ease-spring);
+}
+
+.hl-card.is-far {
+  filter: saturate(1.3) drop-shadow(4px 0 0 rgba(255, 40, 200, .55)) drop-shadow(-4px 0 0 rgba(0, 220, 255, .55));
+}
+
+.hl-card img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+@media (hover: hover) {
+  a.home-link:hover .hl-card {
+    --spread: 1.1;
+  }
+}
+
+.is-songs {
+  padding-top: 0;
+}
+
+/* 新手須知：九色手燈排成扇形（握把深色、燈管發光），滑過時輪流揮一下 */
+.hl-sticks {
+  position: absolute;
+  top: 26px;
+  right: 44px;
+  z-index: 1;
+  display: flex;
+  align-items: flex-start;
+  gap: clamp(8px, 1.1vw, 14px);
+}
+
+.hl-sticks i {
+  width: 9px;
+  height: 78px;
+  border-radius: 5px;
+  background: linear-gradient(to top, #39404d 0 24%, var(--c) 24%);
+  box-shadow: 0 -6px 22px -6px var(--c), 0 0 34px -12px var(--c);
+  transform: translateY(var(--y)) rotate(var(--r));
+  transform-origin: 50% 100%;
+}
+
+@media (hover: hover) {
+  a.home-link:hover .hl-sticks i {
+    animation: hl-wave 900ms var(--ease) calc(var(--i) * 60ms) both;
+  }
+}
+
+@keyframes hl-wave {
+  40% {
+    transform: translateY(var(--y)) rotate(calc(var(--r) + 14deg));
+  }
+
+  75% {
+    transform: translateY(var(--y)) rotate(calc(var(--r) - 8deg));
+  }
+}
+
+.is-guide {
+  min-height: 236px;
+}
+
+/* 巡演預習：下一場的日期放大 */
+.hl-date {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  margin-bottom: auto;
+  line-height: 1;
+}
+
+.hl-date small {
+  color: var(--tint);
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: .2em;
+}
+
+.hl-date b {
+  margin-top: 6px;
+  font-size: clamp(50px, 5.4vw, 64px);
+  font-weight: 800;
+  letter-spacing: -.055em;
+}
+
+.hl-date span {
+  margin-top: 6px;
+  color: var(--faint);
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -.02em;
+}
+
+/* 手燈連動：一支手燈輪流換成九種顏色；底下一顆下載鈕（只顯示這台電腦能用的那顆） */
+.hl-lamp-stick {
+  position: relative;
+  z-index: 1;
+  align-self: flex-start;
+  margin: 2px 0 auto 22px;
+  padding-bottom: 18px;
+  color: var(--c0, var(--tint));
+  transform: rotate(18deg);
+  transform-origin: 50% 100%;
+  animation: hl-lamp 13.5s steps(1) infinite;
+}
+
+.hl-lamp-stick i {
+  display: block;
+  width: 12px;
+  height: 92px;
+  border-radius: 7px;
+  background: linear-gradient(to top, #39404d 0 26%, currentColor 26%);
+  box-shadow: 0 -8px 26px -6px currentColor, 0 0 44px -14px currentColor;
+  transition: color .6s var(--ease);
+}
+
+@keyframes hl-lamp {
+  0% { color: var(--c0); }
+  11.1% { color: var(--c1); }
+  22.2% { color: var(--c2); }
+  33.3% { color: var(--c3); }
+  44.4% { color: var(--c4); }
+  55.5% { color: var(--c5); }
+  66.6% { color: var(--c6); }
+  77.7% { color: var(--c7); }
+  88.8% { color: var(--c8); }
+}
+
+.home-link-dl {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 10px;
+}
+
+.hl-dl {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 999px;
+  background: var(--chip-on-bg);
+  color: var(--chip-on-fg);
+  font-size: 15px;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: var(--tr-press), filter var(--dur-hover) var(--ease);
+}
+
+@media (hover: hover) {
+  .hl-dl:hover {
+    filter: brightness(1.15);
+  }
+}
+
+.hl-dl:active {
+  transform: scale(.96);
+}
+
+.hl-dl:focus-visible {
+  outline: 2px solid var(--tint);
+  outline-offset: 2px;
+}
+
+/* 新手須知：電腦左欄是標題（黏著不動），右欄一條一張卡；平板以下改成上下排 */
+.home-notes {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 28px;
+  min-width: 0;
+}
+
+.home-notes-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+  min-width: 0;
+}
+
+.home-notes-side .sec-sub {
+  font-size: 16px;
+}
+
+.home-notes-more {
+  margin: 0 0 0 -4px;
+}
+
 .home-notes-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
   display: flex;
   flex-direction: column;
   gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  min-width: 0;
 }
 
-.home-notes-list li {
-  position: relative;
-  padding-left: 18px;
-  font-size: 15px;
-  line-height: 1.6;
+.home-note {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+  padding: 26px 28px;
+  border-radius: 24px;
+  background: var(--band);
+  box-shadow: var(--tile-line);
+}
+
+/* 禁令那兩張：左上角透一點暖色，標題上面一枚紅色「禁止」 */
+.home-note.is-warn {
+  background: radial-gradient(120% 140% at 0 0, color-mix(in srgb, var(--warn-ink) 11%, transparent), transparent 60%), var(--band);
+}
+
+.home-note-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 11px 4px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--warn-ink) 16%, transparent);
+  color: var(--warn-ink);
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.3;
+  letter-spacing: .06em;
+}
+
+.home-note-tag svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.home-note h3 {
+  margin: 0;
+  font-size: clamp(19px, 2vw, 22px);
+  font-weight: 800;
+  line-height: 1.3;
+  letter-spacing: -.025em;
   text-wrap: pretty;
 }
 
-.home-notes-list li::before {
-  content: "";
-  position: absolute;
-  left: 2px;
-  top: .65em;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--faint);
-}
-
-.home-notes-list li.is-warn::before {
-  background: var(--warn-ink);
-}
-
-.home-notes-list a {
+.home-note h3 a {
   color: inherit;
   text-decoration: none;
   border-radius: 4px;
 }
 
 @media (hover: hover) {
-  .home-notes-list a:hover {
+  .home-note h3 a:hover {
     text-decoration: underline;
-    text-underline-offset: 3px;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 4px;
   }
 }
 
-.home-notes-list a:focus-visible {
+.home-note h3 a:focus-visible {
   outline: 2px solid var(--tint);
-  outline-offset: 2px;
+  outline-offset: 3px;
 }
 
-.home-notes-list.is-rules span {
-  display: block;
-  margin-top: 2px;
+.home-note>p {
+  margin: 0;
   color: var(--faint);
-  font-size: 14px;
+  font-size: 16px;
+  line-height: 1.65;
+  text-wrap: pretty;
+}
+
+.home-note-extra {
+  display: grid;
+  gap: 8px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.home-note-extra li {
+  position: relative;
+  padding-left: 22px;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.55;
+}
+
+.home-note-extra li::before {
+  content: "";
+  position: absolute;
+  left: 2px;
+  top: .5em;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--tint);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--tint) 70%, transparent);
+}
+
+.home-note.is-warn .home-note-extra li::before {
+  background: var(--warn-ink);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--warn-ink) 70%, transparent);
 }
 
 .home-notes .guide-hot {
@@ -3815,10 +4278,293 @@ a.home-link:focus-visible {
   font-weight: 800;
 }
 
-.home-notes-more {
-  margin: 2px 0 0;
+/* 行前注意事項：兩欄勾選清單；整行都能點，勾了打勾、字變淡加刪除線（跟新手須知頁的出發檢查清單共用紀錄） */
+.home-check {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2px 16px;
+  align-self: stretch;
+  margin: 6px -10px 0;
+  padding: 0;
+  list-style: none;
 }
 
+.home-check label {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-height: 44px;
+  padding: 10px;
+  box-sizing: border-box;
+  border-radius: 12px;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.55;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color var(--dur-hover) var(--ease);
+}
+
+@media (hover: hover) {
+  .home-check label:hover {
+    background: var(--fill);
+  }
+}
+
+.home-check input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.home-check-box {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  margin-top: 1px;
+  box-sizing: border-box;
+  border: 2px solid var(--faint);
+  border-radius: 7px;
+  transition: background-color var(--dur-quick) var(--ease), border-color var(--dur-quick) var(--ease);
+}
+
+.home-check-box svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: var(--chip-on-fg);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 22;
+  stroke-dashoffset: 22;
+  transition: stroke-dashoffset 300ms var(--ease) 40ms;
+}
+
+.home-check input:checked+.home-check-box {
+  border-color: var(--chip-on-bg);
+  background: var(--chip-on-bg);
+}
+
+.home-check input:checked+.home-check-box svg {
+  stroke-dashoffset: 0;
+}
+
+.home-check input:checked~.home-check-txt {
+  color: var(--faint);
+  text-decoration: line-through;
+  text-decoration-color: color-mix(in srgb, var(--faint) 60%, transparent);
+}
+
+.home-check input:focus-visible+.home-check-box {
+  outline: 2px solid var(--tint);
+  outline-offset: 2px;
+}
+
+/* 常見問題：卡片換成同一套底色和圓角 */
+html[data-page="home"] .faq {
+  gap: 28px;
+}
+
+html[data-page="home"] .faq-list {
+  gap: 12px;
+}
+
+html[data-page="home"] .faq-item {
+  padding: 0 24px;
+  border-radius: 24px;
+  background: var(--band);
+  box-shadow: var(--tile-line);
+}
+
+html[data-page="home"] .faq-item summary {
+  min-height: 72px;
+  font-weight: 700;
+  letter-spacing: -.01em;
+}
+
+@media (hover: hover) {
+  html[data-page="home"] .faq-item:has(> summary:hover) {
+    background: color-mix(in srgb, var(--band), var(--text) 4%);
+  }
+}
+
+html[data-page="home"] .faq-item p {
+  padding-bottom: 22px;
+  font-size: 16px;
+  line-height: 1.7;
+}
+
+/* 電腦：新手須知、常見問題都是左欄標題（黏著）、右欄內容 */
+@media (min-width: 900px) {
+  .home-notes,
+  html[data-page="home"] .faq {
+    display: grid;
+    grid-template-columns: minmax(0, 300px) minmax(0, 1fr);
+    align-items: start;
+    column-gap: clamp(32px, 5vw, 64px);
+  }
+
+  .home-notes-side,
+  html[data-page="home"] .faq>.home-head {
+    position: sticky;
+    top: 96px;
+  }
+}
+
+/* 平板：入口卡兩欄，歌曲練習、新手須知各佔一整列 */
+@media (max-width: 899px) {
+  .home-links-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-rows: minmax(210px, auto);
+  }
+
+  .hl-songs,
+  .hl-guide {
+    grid-column: span 2;
+  }
+
+  .hl-songs {
+    grid-row: auto;
+  }
+
+  .hl-art {
+    min-height: 280px;
+  }
+}
+
+/* 手機：一欄；卡片圓角、留白收小；巡演和手燈的裝飾縮小；「我記住了！」放到標題下面 */
+@media (max-width: 600px) {
+  html[data-page="home"] .home {
+    gap: 64px;
+  }
+
+  .home-links-grid {
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-rows: auto;
+    gap: 10px;
+  }
+
+  .hl-songs,
+  .hl-guide,
+  .home-links-grid.no-tour .hl-lamp {
+    grid-column: auto;
+  }
+
+  .home-link {
+    padding: 20px;
+    border-radius: 24px;
+  }
+
+  .hl-art {
+    --cw: 104px;
+    min-height: 220px;
+    margin: -20px -20px 0;
+  }
+
+  .is-guide {
+    min-height: 210px;
+  }
+
+  .hl-sticks {
+    top: 22px;
+    right: 22px;
+  }
+
+  .hl-sticks i {
+    width: 7px;
+    height: 60px;
+  }
+
+  .is-tour {
+    min-height: 0;
+  }
+
+  .hl-date {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 10px;
+    margin-bottom: 8px;
+  }
+
+  .hl-date small {
+    flex-basis: 100%;
+  }
+
+  .hl-date b {
+    font-size: 44px;
+  }
+
+  .is-lamp {
+    padding-right: 72px;
+  }
+
+  .ht-band.is-a {
+    transform: translateY(-50%) rotate(-6deg);
+  }
+
+  .ht-band.is-b {
+    transform: translateY(-50%) rotate(5deg);
+  }
+
+  .hl-lamp-stick {
+    position: absolute;
+    top: 22px;
+    right: 26px;
+    margin: 0;
+    padding: 0;
+  }
+
+  .hl-lamp-stick i {
+    width: 10px;
+    height: 72px;
+  }
+
+  .home-links {
+    padding-top: 36px;
+  }
+
+  .home-note {
+    padding: 22px 20px;
+    border-radius: 22px;
+  }
+
+  .home-check {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  html[data-page="home"] .faq-item {
+    padding: 0 20px;
+    border-radius: 20px;
+  }
+}
+
+/* 減少動態效果：膠帶不跑、手燈不換色不揮、卡片不散開、收合不做動畫 */
+@media (prefers-reduced-motion: reduce) {
+  .ht-track,
+  .hl-lamp-stick,
+  a.home-link:hover .hl-sticks i {
+    animation: none;
+  }
+
+  .hl-card,
+  .home-link,
+  .home-check-box svg {
+    transition: none;
+  }
+
+  a.home-link:hover,
+  a.home-link:hover .hl-go {
+    transform: none;
+  }
+}
+
+/* 歌曲練習頁（songs/）的標題 */
 .songs-head {
   display: flex;
   flex-direction: column;
@@ -3834,54 +4580,6 @@ a.home-link:focus-visible {
   font-weight: 800;
   line-height: 1.08;
   letter-spacing: -.03em;
-}
-
-@media (max-width: 960px) {
-  .home-links-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-/* 手機：入口卡一張一列，圖示放左邊 */
-@media (max-width: 600px) {
-  .home-links-grid {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 8px;
-  }
-
-  .home-link {
-    display: grid;
-    grid-template-columns: 40px minmax(0, 1fr);
-    align-content: start;
-    column-gap: 14px;
-    row-gap: 2px;
-    padding: 16px;
-  }
-
-  .home-link>* {
-    grid-column: 2;
-  }
-
-  .home-link-ico {
-    grid-column: 1;
-    grid-row: 1 / span 4;
-    width: 40px;
-    height: 40px;
-    margin: 0;
-  }
-
-  .home-link-m,
-  .home-link-dl {
-    padding-top: 6px;
-  }
-
-  .home-notes-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .home-notes-col {
-    padding: 18px;
-  }
 }
 
 /* 年份選單：沿用頂欄的 .menu／.pop 下拉選單，按鈕用 .pill-btn；固定靠右，選單往左下展開 */

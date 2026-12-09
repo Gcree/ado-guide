@@ -164,40 +164,13 @@
             </div>
           </div>
         </div>
+        <!-- 斜貼膠帶：疊在主視覺和下一區的交界上（只有首頁有，內容由 scripts/build.mjs 填） -->
+        <div class="home-tape" id="homeTape" hidden></div>
       </section>
 
-      <!-- 首頁入口卡：歌曲練習、新手須知、巡演預習、手燈連動。巡演那張的網址、曲數由 scripts/build.mjs 填；全部巡演演完就拿掉那張 -->
-      <section class="home-links" id="homeLinks" aria-labelledby="homeLinksH">
-        <h2 class="sr-only" id="homeLinksH">從這裡開始</h2>
-        <ul class="home-links-grid">
-          <li><a class="home-link" href="songs/" data-home-link="songs">
-            <span class="home-link-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg></span>
-            <span class="home-link-t">歌曲練習</span>
-            <span class="home-link-d">看 MV 跟著同步歌詞，練拍手、合唱和喊聲</span>
-            <span class="home-link-m" id="homeLinkSongsN"></span>
-          </a></li>
-          <li><a class="home-link" href="guide/" data-home-link="guide">
-            <span class="home-link-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 4h6l1 2h3v15H5V6h3z"/><path d="M9 12l2 2 4-4"/></svg></span>
-            <span class="home-link-t">新手須知</span>
-            <span class="home-link-d">現場規定、出發清單，還有每首歌的手燈顏色</span>
-          </a></li>
-          <li data-home-tour><a class="home-link" href="tour/" data-home-link="tour">
-            <span class="home-link-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></span>
-            <span class="home-link-t">2027 巡迴預習</span>
-            <span class="home-link-d">各場歌單整理好，一鍵照順序開練</span>
-          </a></li>
-          <li><div class="home-link is-lamp">
-            <span class="home-link-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M10 3h4v9l-2 9-2-9z"/><path d="M8 12h8"/></svg></span>
-            <span class="home-link-t">手燈連動</span>
-            <span class="home-link-d" data-lamp-note>電腦裝上 PenlightSync，官方手燈會跟著歌變色</span>
-            <span class="home-link-d" data-lamp-none hidden>只有 Windows／Mac 電腦版，用電腦打開本站就能下載</span>
-            <span class="home-link-dl">
-              <a class="pill-btn" data-lamp-os="win" href="https://github.com/Gcree/penlight-sync/releases/latest/download/PenlightSync-Windows-x64.zip">下載 Windows 版</a>
-              <a class="pill-btn" data-lamp-os="mac" href="https://github.com/Gcree/penlight-sync/releases/latest/download/PenlightSync-macOS.zip">下載 macOS 版</a>
-            </span>
-          </div></li>
-        </ul>
-      </section>
+      <!-- 首頁入口卡（不規則格子）：歌曲練習（大張，斜線疊起來的 MV 縮圖）、新手須知（九色手燈）、巡演預習（日期、城市）、手燈連動（會變色的手燈＋下載）。
+           內容由 scripts/build.mjs 填（要用到歌曲縮圖、巡演場次、手燈色）；全部巡演演完就不放巡演那張 -->
+      <section class="home-links" id="homeLinks" hidden></section>
 
       <!-- 新手須知重點：現場規定＋行前注意事項，條列；內容由 scripts/build.mjs 從 guide-data.js 填入，只在首頁輸出 -->
       <section class="home-notes" id="homeNotes" hidden></section>
@@ -339,7 +312,10 @@
 
       <!-- 常見問題 -->
       <section class="faq" id="faq" aria-labelledby="faqH">
-        <h2 id="faqH">常見問題</h2>
+        <div class="home-head">
+          <p class="home-eyebrow" aria-hidden="true">FAQ</p>
+          <h2 id="faqH">常見問題</h2>
+        </div>
         <div class="faq-list">
           <details class="faq-item" open>
             <summary>第一次去 Ado 演唱會，要先練哪幾首？</summary>

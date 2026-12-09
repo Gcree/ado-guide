@@ -92,11 +92,22 @@ await test("首頁（落地頁）：入口卡、新手須知重點、常見問�
   assert.deepEqual(links, ["songs/", "guide/", "tour/utattemita-2027/"], "入口卡應連到歌曲練習、新手須知、巡演預習");
   const total = await page.evaluate(() => window.ADO_SONGS.SONGS.length);
   assert.equal(await page.textContent("#homeLinkSongsN"), `${total} 首`);
-  // 新手須知重點：現場規定（禁令排前面、紅點）＋行前注意事項，條列
-  assert.equal(await page.locator("#homeNotes .is-rules li").count(), 5);
-  assert.equal(await page.locator("#homeNotes .is-rules li.is-warn").count(), 2);
-  assert.equal(await page.locator("#homeNotes .is-prep li").count(), 8);
-  assert.equal(await page.getAttribute("#homeNotes .is-rules li:first-child a", "href"), "guide/#rule-photo");
+  // 新手須知：一條一張卡，5 條現場規定（禁令兩條排前面，有「禁止」標籤）＋行前注意事項；沒有「我記住了！」和完成進度
+  assert.equal(await page.locator("#homeNotes .home-note").count(), 6);
+  assert.equal(await page.locator("#homeNotes .home-note.is-warn .home-note-tag").count(), 2);
+  assert.equal(await page.getAttribute("#homeNotes .home-note:first-child h3 a", "href"), "guide/#rule-photo");
+  assert.equal(await page.locator("#homeNotes button, #homeNotesProg").count(), 0, "新手須知不應再有「我記住了！」或完成進度");
+  // 行前注意事項每項前面一個勾選框：勾了記在這台裝置，跟新手須知頁的出發檢查清單共用（重新整理、換到新手須知頁都還在）
+  assert.equal(await page.locator('#homeNotes .is-prep input[type="checkbox"][data-check]').count(), 8);
+  await page.click('#homeNotes .is-prep li:first-child label');
+  const firstCheck = await page.getAttribute('#homeNotes .is-prep li:first-child input', "data-check");
+  assert.deepEqual(JSON.parse(await page.evaluate(() => localStorage.getItem("guide-check"))), { [firstCheck]: 1 });
+  await page.reload();
+  assert.equal(await page.isChecked('#homeNotes .is-prep li:first-child input'), true, "重新整理後應記得勾過哪項");
+  await page.goto(BASE + "guide/");
+  assert.equal(await page.isChecked(`.guide-check input[data-check="${firstCheck}"]`), true, "首頁勾的項目在新手須知頁也應勾著");
+  await page.evaluate(() => localStorage.removeItem("guide-check"));
+  await page.goto(BASE);
   assert.ok(await page.locator("#faq .faq-item").count() >= 3, "首頁應保留常見問題");
   const navHrefs = await page.evaluate(() => [...document.querySelectorAll(".bar-nav a")].map(a => a.getAttribute("href")));
   assert.deepEqual(navHrefs, ["./", "songs/", "guide/", "tour/utattemita-2027/"]);

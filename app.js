@@ -780,6 +780,8 @@
     renderHeroSuggest();
   });
   q.addEventListener("focus", () => {
+    // 「加到主畫面」提示是捲過主視覺才出來的；捲回來用搜尋欄時收掉，不然會蓋住清除鈕和搜尋建議（不算使用者關掉）
+    hidePwaToast(false);
     if (q.value.trim()) renderHeroSuggest();
   });
   q.addEventListener("keydown", ev => {
@@ -966,7 +968,7 @@
     if (MICRO) {
       document.querySelectorAll(".chips, .sub-chips").forEach(box => MICRO.seg(box, { item: ".chip, .sub-chip", target: el => el.firstElementChild || el, mode: "ring" }));
       // 書架卡片、首頁入口卡與新手須知、常見問題捲進畫面時依序浮現（長歌單不做，找歌不用等）
-      MICRO.reveal(document.querySelectorAll("#shelf > li, #latestShelf > li, #faq .faq-item, .home-guide > *, .home-links-grid > li, .home-notes-col"));
+      MICRO.reveal(document.querySelectorAll("#shelf > li, #latestShelf > li, #faq .faq-item, .home-guide > *, .home-links-grid > li, .home-note"));
     }
     const idxNav = document.getElementById("songIndex");
     const reelNowEl = document.getElementById("reelNow");
@@ -5101,6 +5103,24 @@
       rw = innerWidth; rh = innerHeight;
       if (!homeV.hidden) { measure(); paint(); }
     });
+    }
+  }
+  // ── 首頁新手須知：行前注意事項的勾選框記在這台裝置，跟新手須知頁的出發檢查清單共用同一份（localStorage「guide-check」，{ id: 1 }） ──
+  {
+    const box = document.querySelector("#homeNotes [data-check-key]");
+    if (box) {
+      const key = box.dataset.checkKey, boxes = [...box.querySelectorAll("input[data-check]")];
+      let saved = {};
+      try { saved = JSON.parse(store.get(key) || "{}") || {}; } catch (e) {}
+      boxes.forEach(b => { b.checked = !!saved[b.dataset.check]; });
+      box.addEventListener("change", ev => {
+        const b = ev.target.closest("input[data-check]");
+        if (!b) return;
+        const o = {};
+        boxes.forEach(x => { if (x.checked) o[x.dataset.check] = 1; });
+        store.set(key, Object.keys(o).length ? JSON.stringify(o) : null);
+        if (b.checked) microPop(b.nextElementSibling, 1.25);
+      });
     }
   }
   // ── 首頁巡演倒數（天、時、分）：挑最近、還沒結束的那場（開演後 4 小時內算正在開演）倒數到開演；全部演完就收起來。

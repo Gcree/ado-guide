@@ -124,11 +124,13 @@
         // 其他頁面導過來的連結文字
         linkFoot: "新手須知＆手燈顏色",
         linkHome: "第一次去演唱會？先看新手須知和手燈顏色",
-        // 首頁「新手須知」重點：現場規定（rules 的標題＋說明）和行前注意事項（checks），條列
+        // 首頁「新手須知」：一條一張卡，前面是現場規定（rules 的標題＋說明＋重點），最後一張是行前注意事項（checks）；
+        // 最後一張行前注意事項每項前面有勾選框，跟新手須知頁的出發檢查清單共用勾選紀錄（localStorage「guide-check」）
         homeTitle: "新手須知",
         homeSub: "第一次去 Ado 演唱會，出發前先看這幾條",
         homePrep: "行前注意事項",
         homeMore: "看完整新手須知和每首手燈顏色",
+        homePrepSub: "出門前照這份清單再確認一次，到現場才不會手忙腳亂。",
         linkTour: "看演唱會新手須知和手燈顏色",
         llms: "演唱會新手須知與全曲手燈顏色"
       },
@@ -240,6 +242,7 @@
         homeSub: "Going to your first Ado concert? Read these before you head out",
         homePrep: "Before You Go",
         homeMore: "Full beginner guide and every song's penlight color",
+        homePrepSub: "Run through this list before you leave so nothing catches you off guard at the venue.",
         linkTour: "Read the concert beginner guide and penlight colors",
         llms: "Concert beginner guide & penlight colors"
       },
@@ -351,6 +354,7 @@
         homeSub: "初めてのAdoライブなら、出発前にここだけチェック",
         homePrep: "出発前の注意",
         homeMore: "初心者ガイドと全曲のペンライト色を見る",
+        homePrepSub: "出かける前にこのリストでもう一度チェック。会場で慌てずにすみます。",
         linkTour: "ライブ初心者ガイドとペンライト色を見る",
         llms: "ライブ初心者ガイド＆ペンライト色早見表"
       }
