@@ -14994,3 +14994,31 @@ main.col.venue-main {
     flex-wrap: wrap;
   }
 }
+
+/* 出發檢查清單裡接到站內頁的連結（例如 3D 場館頁）：對齊項目文字，放在那一項下面 */
+.on-guide .guide-check-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin: -6px 0 0 calc(var(--guide-pad-x) + 34px);
+  padding: 0 0 12px;
+  color: var(--tint);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.on-guide .guide-check-link svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+}
+
+@media (hover: hover) {
+  .on-guide .guide-check-link:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}

@@ -31,6 +31,7 @@
         warnTag: "禁止",
         rulesNote: "各場規定可能略有不同，出發前請再確認該場官方網站與票券上的注意事項。",
         // 出發檢查清單：勾選紀錄只存在使用者這台裝置（localStorage「guide-check」），id 不要隨便改，改了舊的勾選會不見
+        // link／linkText：項目後面接一個站內連結（例如 3D 場館頁）；home: false 的項目不放進首頁的門票清單
         checkTitle: "出發檢查清單",
         checkCount: "{0} 項",
         checkSub: "出門前逐項勾一下，勾選紀錄只存在這台裝置。",
@@ -63,7 +64,8 @@
           { id: "binoculars", text: "沒帶望遠鏡" },
           { id: "silent", text: "手機轉靜音，進場後收進包包，全程不拍照錄影" },
           { id: "shoes", text: "穿好走的鞋；想配合 Dress Code 就帶點藍色或玫瑰" },
-          { id: "offline", text: "網站加到主畫面、先開過想練的歌，排隊時收訊差也能複習" }
+          { id: "offline", text: "網站加到主畫面、先開過想練的歌，排隊時收訊差也能複習" },
+          { id: "seat", text: "看過自己的座位在場館哪裡、從哪個入口進", link: "venue/ariake-arena/", linkText: "有明アリーナ 3D 場館", home: false }
         ],
         rules: [
           {
@@ -197,7 +199,8 @@
           { id: "binoculars", text: "No binoculars in your bag" },
           { id: "silent", text: "Phone on silent and put away inside — no photos or video" },
           { id: "shoes", text: "Comfortable shoes; a touch of blue or roses if you're joining the dress code" },
-          { id: "offline", text: "Site added to your home screen and songs opened once, so you can review in the queue even with weak signal" }
+          { id: "offline", text: "Site added to your home screen and songs opened once, so you can review in the queue even with weak signal" },
+          { id: "seat", text: "Checked where your seat is in the venue and which gate to use", link: "venue/ariake-arena/", linkText: "Ariake Arena 3D venue", home: false }
         ],
         rules: [
           {
@@ -328,7 +331,8 @@
           { id: "binoculars", text: "双眼鏡は持っていない" },
           { id: "silent", text: "スマホはマナーモード、入場後はカバンへ。撮影・録音・録画はしない" },
           { id: "shoes", text: "歩きやすい靴。ドレスコードに乗るなら青やバラを少し" },
-          { id: "offline", text: "サイトをホーム画面に追加し、練習したい曲を一度開いておいた（電波が弱い待機列でも復習できる）" }
+          { id: "offline", text: "サイトをホーム画面に追加し、練習したい曲を一度開いておいた（電波が弱い待機列でも復習できる）" },
+          { id: "seat", text: "自分の席が会場のどこか、どの入口から入るか確認した", link: "venue/ariake-arena/", linkText: "有明アリーナ 3D会場", home: false }
         ],
         rules: [
           {
