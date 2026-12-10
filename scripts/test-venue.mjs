@@ -1,6 +1,7 @@
 // 3D 場館頁冒煙測試：用 Playwright 開建置好的網站（dist/），走一遍載入、選座位、網址還原、坐站、座位圖、2D 版、三語，並存手機版與桌機版截圖
 // 外部網路一律擋掉。WebGL 用 SwiftShader（軟體算圖），沒有顯卡的 CI 也跑得動
 // 用法：node scripts/build.mjs dist && node scripts/test-venue.mjs dist [截圖資料夾，預設系統暫存資料夾的 ado-venue-shots]
+//       VENUE_NO_GL=1 npm run test:venue：模擬沒有 WebGL 的機器
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import http from "node:http";
@@ -28,7 +29,8 @@ const BASE = `http://127.0.0.1:${server.address().port}/`;
 
 const browser = await chromium.launch({
   channel: process.env.BROWSER_CHANNEL || undefined,
-  args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"]
+  // VENUE_NO_GL=1：關掉 WebGL，模擬開不了 3D 的機器（驗證 3D 項目會略過、2D 項目照跑）
+  args: process.env.VENUE_NO_GL ? ["--disable-webgl", "--disable-webgl2"] : ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"]
 });
 let failed = 0, passed = 0, skipped = 0;
 // 這台機器開不開得了 WebGL：開不了的話（例如沒有 SwiftShader 的 CI），只跑 2D 的項目，3D 的項目標「略過」，不擋發布
@@ -204,6 +206,41 @@ await test("沒有 WebGL：2D 版照樣能選座位、算距離", async (page, c
   assert.equal(seatParam(page), "F-10-100");
   assert.match(await page.textContent("#venueStats"), /籠子\s*≈ \d+ m/);
   assert.ok(await page.isVisible("#venueSide"), "側面視線圖要畫出來");
+});
+
+// 不管這台有沒有 WebGL 都跑：選座位、網址、坐站、三語都不需要 3D（CI 開不了 WebGL 時靠這項守住頁面邏輯）
+const noGl = ctx => ctx.addInitScript(() => {
+  const orig = HTMLCanvasElement.prototype.getContext;
+  HTMLCanvasElement.prototype.getContext = function (t, ...a) { return /webgl/.test(t) ? null : orig.call(this, t, ...a); };
+});
+await test("2D 版：選三個座位、排號加減、座位圖點區、坐站、網址還原、三語", async (page, ctx) => {
+  await noGl(ctx);
+  await page.goto(BASE + PAGE);
+  for (const [input, code, name] of [["D 20 70", "D-20-70", "D 區 20 排 70 號"], ["g-10-61", "G-10-61", "G 區 10 排 61 號"], ["地板 A2 5 12", "A2-5-12", "地板 A2 區 5 排 12 號"]]) {
+    await pickCode(page, input);
+    assert.equal(seatParam(page), code);
+    assert.equal((await page.textContent("#venueSeatName")).trim(), name);
+    assert.match(await page.textContent("#venueStats"), /籠子\s*≈ \d+ m/);
+  }
+  await pickCode(page, "D 15 1");
+  assert.match(await page.textContent("#venuePickMsg"), /找不到.*15–30/);
+  await page.click('[data-step="num"][data-d="1"]');
+  assert.equal(seatParam(page), "A2-5-13");
+  await page.click('.venue-map [data-block="H"]');
+  assert.match(seatParam(page), /^H-\d+-\d+$/);
+  await page.click('label:has(input[value="sit"])');
+  assert.equal(new URL(page.url()).searchParams.get("eye"), "sit");
+  // 分享連結重開：座位、姿勢、輸入框都還原
+  await page.goto(BASE + PAGE + "?seat=G-10-61&eye=sit");
+  assert.equal(await page.inputValue("#venueBlock"), "G");
+  assert.equal(await page.inputValue("#venueRow"), "10");
+  assert.equal(await page.inputValue("#venueNum"), "61");
+  assert.ok(await page.isChecked('input[name="venueEye"][value="sit"]'));
+  assert.equal(await page.getAttribute('.venue-map [data-block="G"]', "aria-pressed"), "true");
+  for (const [pre, re] of [["en/", /Block D, Row 20, Seat 70/], ["jp/", /Dブロック 20列 70番/]]) {
+    await page.goto(BASE + pre + PAGE + "?seat=D-20-70");
+    assert.match(await page.textContent("#venueSeatName"), re);
+  }
 });
 
 await test3d("三語：英文、日文頁的文案和連結", async page => {
