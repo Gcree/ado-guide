@@ -308,9 +308,23 @@ await test3d("影片載不到（沒網路）：照計時播放，主螢幕畫歌
   assert.equal(t0, true, "照計時繼續播");
 });
 
-await test3d("iPhone 備案：影片放在選歌卡裡、主螢幕畫歌詞", async page => {
+await test3d("iPhone：影片也播在 3D 舞台的主螢幕上，不另外放在面板", async page => {
   await page.route("https://www.youtube.com/iframe_api", r => r.fulfill({ contentType: "text/javascript", body: FAKE_YT }));
   await page.goto(BASE + PAGE + "?seat=D-20-70&song=unravel");
+  await ready3d(page);
+  await page.waitForFunction(() => !document.getElementById("venueSongPlay").disabled, null, { timeout: 5000 });
+  await page.click("#venueSongPlay");
+  await page.waitForFunction(() => window.__venuePage.video().ready, null, { timeout: 8000 });
+  assert.equal((await page.evaluate(() => window.__venuePage.video())).flat, false);
+  assert.equal((await state3d(page)).screen, "video");
+  assert.equal(await page.locator(".venue-css3d .fake-yt").count(), 1, "影片在 3D 主螢幕");
+  assert.equal(await page.isVisible("#venueSongVideo"), false, "面板裡沒有另一個影片");
+}, { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true,
+     userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1" });
+
+await test3d("備案（?screen=lyrics）：影片放在選歌卡裡、主螢幕畫歌詞", async page => {
+  await page.route("https://www.youtube.com/iframe_api", r => r.fulfill({ contentType: "text/javascript", body: FAKE_YT }));
+  await page.goto(BASE + PAGE + "?seat=D-20-70&song=unravel&screen=lyrics");
   await ready3d(page);
   await page.waitForFunction(() => !document.getElementById("venueSongPlay").disabled, null, { timeout: 5000 });
   await page.click("#venueSongPlay");

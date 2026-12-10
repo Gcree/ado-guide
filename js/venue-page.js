@@ -527,8 +527,8 @@
   var mmss = function (t) { t = Math.max(0, Math.floor(t)); return Math.floor(t / 60) + ":" + ("0" + (t % 60)).slice(-2); };
   // ── 影片：主螢幕用 CSS3D 挖洞放 YouTube（播放器好了就用影片的時間當時鐘）
   // iPhone／iPad 的 iframe 3D 變換不穩：影片改放在選歌卡裡（一般播放器），主螢幕畫歌詞＋手燈色；影片載不到也是畫歌詞，照頁面計時播
-  var IOS = /iP(hone|od|ad)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-  var flat = IOS || new URLSearchParams(location.search).get("screen") === "lyrics";
+  // 影片一律放在 3D 舞台的主螢幕（iPhone／iPad 也是，2026-12 實機看過）；?screen=lyrics 才放在選歌卡、主螢幕畫歌詞
+  var flat = new URLSearchParams(location.search).get("screen") === "lyrics";
   var vid = { kind: "", player: null, host: null, ready: false, rep: 0, repWall: 0, timer: 0, muteTimer: 0 };
   function songMsg(text, unmute) {
     var m = $("venueSongMsg");
@@ -623,7 +623,12 @@
       if (st !== 1) { try { vid.player.mute(); vid.player.playVideo(); } catch (e) {} songMsg(T.muted, true); }
     }, 1500);
   }
-  $("venueUnmute").addEventListener("click", function () { try { vid.player.unMute(); } catch (e) {} songMsg(""); });
+  // 開聲音：影片在舞台上沒有自己的控制列，靠這顆；iPhone 有時不讓網頁替影片開聲音，開不了就把提示留著
+  $("venueUnmute").addEventListener("click", function () {
+    try { vid.player.unMute(); } catch (e) {}
+    songMsg("");
+    setTimeout(function () { try { if (vid.player && vid.player.isMuted && vid.player.isMuted()) songMsg(T.muted, true); } catch (e) {} }, 700);
+  });
 
   // 時鐘：影片好了用影片的時間（getCurrentTime 更新得慢，兩次之間用經過的時間補）；不然用頁面自己的計時
   function songTime() {

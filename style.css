@@ -15938,7 +15938,7 @@ main.col.venue-main {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 8px;
-  max-height: min(62dvh, 600px);
+  max-height: min(48dvh, 520px);   /* 再高動作列會壓到左上座位卡，內容多就在面板裡捲 */
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: 10px max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
