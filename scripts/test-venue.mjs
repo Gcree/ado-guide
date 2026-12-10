@@ -209,15 +209,19 @@ await test3d("在 3D 裡點座位就選到那個座位", async page => {
   assert.notEqual(seatParam(page), before, "點座位要換座位");
 });
 
-await test3d("開演：場燈熄掉、光束和 LED 打開，火柱會噴；再按一次場燈亮回來", async page => {
+await test3d("開演：場燈熄掉、光束和 LED 打開、主螢幕旁的側螢幕跟著亮，火柱會噴；再按一次場燈亮回來", async page => {
   await page.goto(BASE + PAGE + "?seat=D-20-70");
   await ready3d(page);
   await settled(page);
+  const before = (await state3d(page)).sides;
+  assert.equal(before.length, 2, "主螢幕兩旁各一塊側螢幕");
+  assert.ok(before.every(v => v < 0.3), `開演前側螢幕跟主螢幕一樣是暗的：${before}`);
   assert.ok(await page.isVisible("#venueShow"), "3D 載好後要有開演按鈕");
   await page.click("#venueShow");
   assert.equal(await page.getAttribute("#venueShow", "aria-pressed"), "true");
   await page.waitForFunction(() => window.__venue3d.getState().house < 0.1, null, { timeout: 5000 });
   assert.equal((await state3d(page)).show, true);
+  await page.waitForFunction(() => window.__venue3d.getState().sides.every(v => v > 0.9), null, { timeout: 3000 });
   await page.evaluate(() => window.__venue3d.fire());
   await page.waitForFunction(() => window.__venue3d.getState().fire, null, { timeout: 3000 });
   await page.screenshot({ path: path.join(shots, "venue-desktop-show.png") });

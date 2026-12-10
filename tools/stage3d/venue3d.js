@@ -14,7 +14,7 @@ import {
 } from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { createUniforms, setPenUniforms, applyShowState } from "./fx/common.js";
-import { lipMaterial, parMaterial, wallMaterial } from "./fx/led.js";
+import { lipMaterial, parMaterial, wallMaterial, sideScreenMaterial } from "./fx/led.js";
 import { createFlames, applyFire } from "./fx/fire.js";
 import { createBeams } from "./fx/beams.js";
 import { crowdGeo, headMaterial, stickMaterial } from "./fx/penlights.js";
@@ -239,14 +239,17 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
   }
 
   // ── 螢幕：主螢幕先放靜態的手燈色畫面（P2 換成 MV），側螢幕是籠子特寫 ──
+  // 側螢幕（feed: cam）跟著主螢幕的顏色亮：這一句的手燈色、重拍、噴火（fx/led.js 的 sideScreenMaterial）
   let mainScreen = null;
+  const sideScreens = [];
   for (const sc of prod.screens || []) {
     const frame = new Mesh(new BoxGeometry(sc.w + 0.5, sc.h + 0.5, 0.4), new MeshLambertMaterial({ color: "#0b0e16" }));
     const pos = V3(sc.at);
     frame.position.set(pos.x, pos.y, pos.z - 0.25);
     scene.add(frame);
-    const tex = sc.feed === "penlight" ? penlightTexture(sc.w / sc.h) : camTexture(sc.w / sc.h);
-    const screen = new Mesh(new PlaneGeometry(sc.w, sc.h), new MeshBasicMaterial({ map: tex, toneMapped: false }));
+    const mat = sc.feed === "penlight" ? new MeshBasicMaterial({ map: penlightTexture(sc.w / sc.h), toneMapped: false }) : sideScreenMaterial(U, camMask(sc.w / sc.h));
+    if (sc.feed !== "penlight") sideScreens.push(mat);
+    const screen = new Mesh(new PlaneGeometry(sc.w, sc.h), mat);
     screen.position.copy(pos);
     scene.add(screen);
     if (sc.feed === "penlight" && !mainScreen) mainScreen = { sc, mesh: screen, pos, art: screen.material };
@@ -334,7 +337,9 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
       const k = bootAt < 0 ? 1 : Math.min(1, (now - bootAt) / 900);
       const lvl = showOn && !reduce && k < 1 ? (k < 0.35 ? (Math.floor(k * 26) % 2 ? 0.85 : 0.12) : 0.35 + 0.65 * (k - 0.35) / 0.65)
         : 0.22 + 0.78 * (1 - house);
-      mainScreen.art.color.setScalar(showOn && k >= 1 ? Math.max(lvl, 1 - house * 0.78) : lvl);
+      const on = showOn && k >= 1 ? Math.max(lvl, 1 - house * 0.78) : lvl;
+      mainScreen.art.color.setScalar(on);
+      sideScreens.forEach(m => { m.uniforms.uLvl.value = on; });
     }
     if (arriveAt >= 0) crowdCount(now);
     fx.visible = sticks.visible = showOn || house < 0.98;
@@ -810,6 +815,7 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
       return { mode, flying: !!fly || !!walk, crowd: headGeoC.instanceCount, compare: cmp && `${cmp.seat.block}-${cmp.seat.row}-${cmp.seat.num}`,
         split: cmp ? (splitVert() ? "v" : "h") : null, cam2: cmp ? cam2.position.toArray().map(v => +v.toFixed(2)) : null, seat: seat && `${seat.block}-${seat.row}-${seat.num}`, camera: camera.position.toArray().map(v => +v.toFixed(2)), fov: +camera.fov.toFixed(1), pixelRatio,
         show: showOn, house: +house.toFixed(2), fire: U.uFireK.value > 0, screen: screenMode,
+        sides: sideScreens.map(m => +m.uniforms.uLvl.value.toFixed(2)),
         dir: camera.getWorldDirection(new Vector3()).toArray().map(v => +v.toFixed(2)) };
     },
     // 演出：on 開演（場燈熄、燈光開）／散場；src(t 秒) 回傳這一幀的演出狀態（同沉浸模式 render() 的參數），沒有就空轉
@@ -962,21 +968,18 @@ function lyricsTexture(aspect) {
   return { material, draw };
 }
 
-// 側螢幕：籠子裡剪影的「直播鏡頭」特寫＋掃描線
-function camTexture(aspect) {
+// 側螢幕的籠子特寫（給 sideScreenMaterial 疊色用）：r 剪影、g 籠子欄杆、b 掃描線；底色由 shader 照手燈色畫
+function camMask(aspect) {
   const W = 256, H = Math.round(W / aspect);
   const [c, g] = canvas(W, H);
-  const bg = g.createRadialGradient(W / 2, H * 0.45, 10, W / 2, H * 0.45, H * 0.7);
-  bg.addColorStop(0, "#1d5a8c"); bg.addColorStop(1, "#05070d");
-  g.fillStyle = bg; g.fillRect(0, 0, W, H);
-  drawSilhouette(g, W / 2, H * 0.2, H * 0.75, "#03050a");
-  g.strokeStyle = "rgba(200,220,255,.5)"; g.lineWidth = 3;
+  g.fillStyle = "#000"; g.fillRect(0, 0, W, H);
+  g.globalCompositeOperation = "lighter";
+  drawSilhouette(g, W / 2, H * 0.2, H * 0.75, "#ff0000");
+  g.strokeStyle = "rgba(0,255,0,.6)"; g.lineWidth = 3;
   for (let i = 0; i <= 6; i++) { const x = W * (0.12 + i * 0.127); g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); }
-  g.fillStyle = "rgba(255,255,255,.06)";
+  g.fillStyle = "#0000ff";
   for (let y = 0; y < H; y += 4) g.fillRect(0, y, W, 1);
-  const tex = new CanvasTexture(c);
-  tex.colorSpace = SRGBColorSpace;
-  return tex;
+  return new CanvasTexture(c);       // 遮罩是資料不是顏色：不設 sRGB
 }
 
 function silhouetteTexture() {
