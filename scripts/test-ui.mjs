@@ -989,7 +989,7 @@ checkSync("攻略＆手燈小抄（guide/）：三語輸出、sitemap、hreflang
     assert.ok(iRules > 0 && iRules < iCheck && iCheck < iTry && iTry < iColors && iColors < iFaq, `${p.rel} 區塊順序應為 #rules → #check → #try → #colors → #faq`);
     assert.equal((h.match(/data-try-act="/g) || []).length, 6, `${p.rel} 動作試看應有 6 個動作`);
     assert.ok(h.includes('class="guide-pen" data-pen'), `${p.rel} 色票牆上方應有手燈試色`);
-    assert.equal((h.match(/<input type="checkbox" data-check="/g) || []).length, 8, `${p.rel} 出發檢查清單應有 8 項`);
+    assert.equal((h.match(/<input type="checkbox" data-check="/g) || []).length, 9, `${p.rel} 出發檢查清單應有 9 項（含連到 3D 場館頁的「看過座位和入口」）`);
     const rail = h.match(/<nav class="tour-rail" id="tourRail"[\s\S]*?<\/nav>/)[0];
     const railTop = [...rail.matchAll(/<li class="tour-rail-item"><a href="guide\/#([\w-]+)"/g)].map(m => m[1]);
     assert.deepEqual(railTop, ["rules", "check", "try", "colors", "faq"], `${p.rel} 本頁導覽順序應為 rules → check → try → colors → faq`);
@@ -1119,8 +1119,8 @@ await test("巡演專頁（tour/utattemita-2027/）：首頁橫幅導流、外�
   assert.match(await page.textContent("#tourH"), /歌ってみたツアー2027/);
   assert.equal(await page.locator(".tour-day").count(), 6, "各場歌單應列出 6 場");
   assert.equal(await page.locator(".tour-city").count(), 3, "6 場應依場館分成 3 組");
-  assert.equal(await page.getAttribute(".tour-venue-3d", "href"), "https://twconcertview.com/3d/ariake-arena-tokyo", "東京有明場次應提供外部 3D 視野參考連結");
-  assert.equal(await page.getAttribute(".tour-venue-3d", "target"), "_blank");
+  assert.equal(await page.getAttribute(".tour-venue-3d", "href"), "venue/ariake-arena/", "東京有明場次應連到站內的 3D 場館頁");
+  assert.equal(await page.getAttribute(".tour-venue-3d", "target"), null, "站內連結不開新分頁");
   assert.equal(await page.locator("#show-tokyo-2 .tour-day-label").textContent(), "Day 2", "同場館第二天應標 Day 2");
   assert.equal(await page.locator("#warmup .tour-shelf").count(), 4, "預熱應有 4 排分組書架");
   const shelfIds = await page.evaluate(() => [...document.querySelectorAll("#warmup .tour-shelf")].map(el => el.id));

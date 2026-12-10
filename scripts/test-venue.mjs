@@ -1,0 +1,255 @@
+// 3D 場館頁冒煙測試：用 Playwright 開建置好的網站（dist/），走一遍載入、選座位、網址還原、坐站、座位圖、2D 版、三語，並存手機版與桌機版截圖
+// 外部網路一律擋掉。WebGL 用 SwiftShader（軟體算圖），沒有顯卡的 CI 也跑得動
+// 用法：node scripts/build.mjs dist && node scripts/test-venue.mjs dist [截圖資料夾，預設系統暫存資料夾的 ado-venue-shots]
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import http from "node:http";
+import os from "node:os";
+import path from "node:path";
+import { chromium } from "playwright";
+
+const dir = path.resolve(process.argv[2] || "dist");
+const shots = path.resolve(process.argv[3] || process.env.VENUE_SHOTS || path.join(os.tmpdir(), "ado-venue-shots"));
+const PAGE = "venue/ariake-arena/";
+if (!fs.existsSync(path.join(dir, PAGE, "index.html"))) throw new Error(`${dir} 裡沒有 ${PAGE}，先跑 node scripts/build.mjs dist`);
+fs.mkdirSync(shots, { recursive: true });
+
+const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".ico": "image/x-icon", ".webmanifest": "application/manifest+json" };
+const server = http.createServer((req, res) => {
+  let p = path.join(dir, decodeURIComponent(new URL(req.url, "http://x").pathname));
+  if (!p.startsWith(dir)) { res.writeHead(403).end(); return; }
+  if (fs.existsSync(p) && fs.statSync(p).isDirectory()) p = path.join(p, "index.html");
+  if (!fs.existsSync(p)) { res.writeHead(404).end("not found"); return; }
+  res.writeHead(200, { "content-type": TYPES[path.extname(p)] || "application/octet-stream" });
+  fs.createReadStream(p).pipe(res);
+});
+await new Promise(r => server.listen(0, "127.0.0.1", r));
+const BASE = `http://127.0.0.1:${server.address().port}/`;
+
+const browser = await chromium.launch({
+  channel: process.env.BROWSER_CHANNEL || undefined,
+  args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"]
+});
+let failed = 0, passed = 0, skipped = 0;
+// 這台機器開不開得了 WebGL：開不了的話（例如沒有 SwiftShader 的 CI），只跑 2D 的項目，3D 的項目標「略過」，不擋發布
+const HAS_GL = await (async () => {
+  const p = await browser.newPage();
+  const ok = await p.evaluate(() => { const c = document.createElement("canvas"); return !!(c.getContext("webgl2") || c.getContext("webgl")); });
+  await p.close();
+  return ok;
+})();
+if (!HAS_GL) console.log("  ⚠ 這台機器開不了 WebGL，需要 3D 的項目會略過");
+async function test3d(name, fn, ctxOpts) {
+  if (!HAS_GL) { console.log(`  - ${name}（略過：沒有 WebGL）`); skipped++; return; }
+  return test(name, fn, ctxOpts);
+}
+async function test(name, fn, ctxOpts = {}) {
+  const ctx = await browser.newContext({ serviceWorkers: "block", viewport: { width: 1280, height: 860 }, ...ctxOpts });
+  await ctx.route("**/*", route => (route.request().url().startsWith(BASE) ? route.continue() : route.abort()));
+  const page = await ctx.newPage(), errors = [];
+  page.on("pageerror", e => errors.push(e.message));
+  try {
+    await fn(page, ctx);
+    assert.deepEqual(errors, [], "頁面不應該有 JavaScript 錯誤");
+    console.log(`  ✓ ${name}`); passed++;
+  } catch (e) {
+    console.log(`  ✗ ${name}\n    ${String(e.message).split("\n").join("\n    ")}`); failed++;
+  } finally { await ctx.close(); }
+}
+
+// 等 3D 載好；回傳 3D 的狀態
+const ready3d = page => page.waitForFunction(() => window.__venue3d, null, { timeout: 20000 });
+const state3d = page => page.evaluate(() => window.__venue3d.getState());
+// 等鏡頭飛完
+const settled = page => page.waitForFunction(() => window.__venue3d && !window.__venue3d.getState().flying, null, { timeout: 5000 });
+const pickCode = async (page, code) => {
+  await page.fill("#venueCode", code);
+  await page.press("#venueCode", "Enter");
+};
+const seatParam = page => new URL(page.url()).searchParams.get("seat");
+
+console.log("3D 場館頁");
+
+await test3d("載入：3D 畫出來、沒有座位時是俯瞰、準確度聲明在畫面上", async page => {
+  await page.goto(BASE + PAGE);
+  await ready3d(page);
+  const st = await state3d(page);
+  assert.equal(st.mode, "over");
+  assert.equal(st.seat, null);
+  assert.ok(await page.isVisible("#venueDisclaimer"), "準確度聲明要看得到");
+  assert.match(await page.textContent("#venueDisclaimer"), /預測/);
+  assert.ok(await page.isVisible(".venue-stage canvas"), "要有 3D 畫布");
+  // 畫布真的有畫東西（不是一片底色）：截圖畫布，再丟回頁面算平均亮度（WebGL 畫布不能直接讀像素）
+  const png = (await page.locator(".venue-stage canvas").screenshot()).toString("base64");
+  const lit = await page.evaluate(async b64 => {
+    const img = new Image();
+    img.src = "data:image/png;base64," + b64;
+    await img.decode();
+    const g = document.createElement("canvas");
+    g.width = 64; g.height = 64;
+    const x = g.getContext("2d");
+    x.drawImage(img, 0, 0, 64, 64);
+    const d = x.getImageData(0, 0, 64, 64).data;
+    let sum = 0;
+    for (let i = 0; i < d.length; i += 4) sum += d[i] + d[i + 1] + d[i + 2];
+    return sum / (64 * 64 * 3);
+  }, png);
+  assert.ok(lit > 8, `3D 畫面太暗，像是沒畫出來（平均亮度 ${lit.toFixed(1)}）`);
+});
+
+await test3d("選三個座位：看台、3F、地板；鏡頭飛過去、資訊卡和網址跟著換", async page => {
+  await page.goto(BASE + PAGE);
+  await ready3d(page);
+  const cases = [
+    ["D 20 70", "D-20-70", "D 區 20 排 70 號"],
+    ["g-10-61", "G-10-61", "G 區 10 排 61 號"],
+    ["地板 A2 5 12", "A2-5-12", "地板 A2 區 5 排 12 號"]
+  ];
+  for (const [input, code, name] of cases) {
+    await pickCode(page, input);
+    await settled(page);
+    assert.equal(seatParam(page), code, `網址要記住 ${code}`);
+    assert.equal((await page.textContent("#venueSeatName")).trim(), name);
+    const st = await state3d(page);
+    assert.equal(st.seat, code);
+    assert.equal(st.mode, "seat");
+    const stats = await page.textContent("#venueStats");
+    assert.match(stats, /到 Ado 的籠子\s*≈ \d+ m/);
+    assert.match(stats, /預測/, "票種要標預測");
+  }
+  // 最前面的地板比 3F 近很多
+  await pickCode(page, "A2 1 15");
+  await settled(page);
+  const near = +(await page.textContent("#venueStats")).match(/籠子\s*≈ (\d+)/)[1];
+  assert.ok(near < 15, `地板最前排中間離籠子應該很近（${near}m）`);
+  // 不存在的座位：提示這一排有哪些號碼，網址不變
+  await pickCode(page, "D 15 1");
+  assert.ok(await page.isVisible("#venuePickMsg"));
+  assert.match(await page.textContent("#venuePickMsg"), /找不到.*15–30/);
+  assert.equal(seatParam(page), "A2-1-15");
+});
+
+await test3d("排號加減、座位圖點區、坐站切換", async page => {
+  await page.goto(BASE + PAGE + "?seat=D-20-70");
+  await ready3d(page);
+  await page.click('[data-step="num"][data-d="1"]');
+  assert.equal(seatParam(page), "D-20-71");
+  await page.click('[data-step="row"][data-d="-1"]');
+  assert.equal(seatParam(page), "D-19-71");
+  await page.click('.venue-map [data-block="H"]');
+  await settled(page);
+  assert.match(seatParam(page), /^H-\d+-\d+$/, "點座位圖的 H 區要選到 H 區的座位");
+  assert.equal(await page.getAttribute('.venue-map [data-block="H"]', "aria-pressed"), "true");
+  const standEye = await page.textContent("#venueStats");
+  await page.click('label:has(input[value="sit"])');
+  assert.equal(new URL(page.url()).searchParams.get("eye"), "sit");
+  assert.notEqual(await page.textContent("#venueStats"), standEye, "坐下來視線高度要變");
+  // 俯瞰／座位視角切換
+  await page.click('[data-mode="over"]');
+  await settled(page);
+  assert.equal((await state3d(page)).mode, "over");
+  await page.click('[data-mode="seat"]');
+  await settled(page);
+  assert.equal((await state3d(page)).mode, "seat");
+});
+
+await test3d("網址還原：直接開分享連結就坐在那個位子、姿勢也還原", async page => {
+  await page.goto(BASE + PAGE + "?seat=G-10-61&eye=sit");
+  await ready3d(page);
+  const st = await state3d(page);
+  assert.equal(st.seat, "G-10-61");
+  assert.equal(st.mode, "seat");
+  assert.equal(await page.inputValue("#venueBlock"), "G");
+  assert.equal(await page.inputValue("#venueRow"), "10");
+  assert.equal(await page.inputValue("#venueNum"), "61");
+  assert.ok(await page.isChecked('input[name="venueEye"][value="sit"]'));
+  assert.ok(st.camera[1] > 11, "3F 的眼睛高度要在 11m 以上");
+});
+
+await test3d("在 3D 裡點座位就選到那個座位", async page => {
+  await page.goto(BASE + PAGE + "?seat=C-13-70");
+  await ready3d(page);
+  await settled(page);
+  // 座位視角正中間看著籠子；往下方點（前面幾排的座位）
+  const box = await page.locator(".venue-stage canvas").boundingBox();
+  const before = seatParam(page);
+  for (const fy of [0.92, 0.88, 0.84, 0.8]) {
+    await page.mouse.click(box.x + box.width * 0.5, box.y + box.height * fy);
+    await page.waitForTimeout(150);
+    if (seatParam(page) !== before) break;
+  }
+  assert.notEqual(seatParam(page), before, "點座位要換座位");
+});
+
+await test3d("減少動態效果：先給 2D，按「仍要開 3D」才載", async page => {
+  await page.goto(BASE + PAGE + "?seat=D-20-70");
+  assert.ok(await page.isVisible("#venueFallback"));
+  assert.ok(await page.isVisible("#venueOpen3d"));
+  assert.equal(await page.evaluate(() => !!window.__venue3d), false);
+  assert.match(await page.textContent("#venueStats"), /籠子/, "2D 版一樣算距離");
+  await page.click("#venueOpen3d");
+  await ready3d(page);
+  assert.equal((await state3d(page)).seat, "D-20-70");
+}, { reducedMotion: "reduce" });
+
+await test("沒有 WebGL：2D 版照樣能選座位、算距離", async (page, ctx) => {
+  await ctx.addInitScript(() => {
+    const orig = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (t, ...a) { return /webgl/.test(t) ? null : orig.call(this, t, ...a); };
+  });
+  await page.goto(BASE + PAGE);
+  assert.ok(await page.isVisible("#venueFallback"));
+  assert.equal(await page.isVisible("#venueOpen3d"), false);
+  await pickCode(page, "F 10 100");
+  assert.equal(seatParam(page), "F-10-100");
+  assert.match(await page.textContent("#venueStats"), /籠子\s*≈ \d+ m/);
+  assert.ok(await page.isVisible("#venueSide"), "側面視線圖要畫出來");
+});
+
+await test3d("三語：英文、日文頁的文案和連結", async page => {
+  for (const [pre, re] of [["en/", /Block D, Row 20, Seat 70/], ["jp/", /Dブロック 20列 70番/]]) {
+    await page.goto(BASE + pre + PAGE + "?seat=D-20-70");
+    await ready3d(page);
+    assert.match(await page.textContent("#venueSeatName"), re);
+    assert.equal(await page.getAttribute(".tour-crumb a:nth-of-type(2)", "href"), "tour/utattemita-2027/");
+  }
+});
+
+await test("巡演頁和新手須知連到場館頁", async page => {
+  await page.goto(BASE + "tour/utattemita-2027/");
+  const href = await page.getAttribute('.tour-venue-3d[href^="venue/"]', "href");
+  assert.equal(href, PAGE);
+  await page.goto(BASE + "guide/");
+  assert.equal(await page.getAttribute(".guide-check-link", "href"), PAGE);
+  await page.goto(BASE + "en/guide/");
+  await page.click(".guide-check-link");
+  assert.equal(new URL(page.url()).pathname, "/en/" + PAGE);
+});
+
+await test3d("截圖：手機版座位視角", async page => {
+  await page.goto(BASE + PAGE + "?seat=D-20-70");
+  await ready3d(page);
+  await settled(page);
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: path.join(shots, "venue-mobile-seat.png") });
+  await page.locator(".venue-panel").screenshot({ path: path.join(shots, "venue-mobile-panel.png") });
+  // 手機版版面不能橫向捲動
+  const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  assert.ok(over <= 1, `手機版橫向多出 ${over}px`);
+}, { viewport: { width: 375, height: 812 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+
+await test3d("截圖：桌機版俯瞰與座位視角", async page => {
+  await page.goto(BASE + PAGE);
+  await ready3d(page);
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: path.join(shots, "venue-desktop-over.png") });
+  await pickCode(page, "D 20 70");
+  await settled(page);
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: path.join(shots, "venue-desktop-seat.png") });
+});
+
+await browser.close();
+server.close();
+console.log(`\n${passed} 項通過、${failed} 項失敗${skipped ? `、${skipped} 項略過` : ""}；截圖在 ${shots}`);
+process.exit(failed ? 1 : 0);
