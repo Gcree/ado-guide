@@ -317,8 +317,14 @@
   });
 
   // ── 分享連結 ──
+  // 這區有分享頁（每區一張預覽圖）就複製那個網址：venue/<場館>/b/<區>/?seat=…，打開會轉回這頁同一個座位
+  function shareUrl() {
+    var blk = state.seat && state.seat.block;
+    if (!blk || (cfg.shareBlocks || []).indexOf(blk) < 0) return location.href;
+    return location.origin + location.pathname.replace(/[^/]*$/, "") + "b/" + blk.toLowerCase() + "/" + location.search + location.hash;
+  }
   $("venueCopy").addEventListener("click", function () {
-    var b = this, url = location.href;
+    var b = this, url = shareUrl();
     var done = function () { b.classList.add("is-done"); b.querySelector("span").textContent = T.copied; setTimeout(function () { b.classList.remove("is-done"); b.querySelector("span").textContent = T.copy; }, 1800); };
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(done, function () { prompt("", url); });
     else prompt("", url);

@@ -14983,6 +14983,70 @@ main.col.venue-main {
   margin: 14px 0 0;
 }
 
+/* 3D 場館列表（venue/）：一個場館一張卡 */
+.venue-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.venue-list-card {
+  display: grid;
+  gap: 4px;
+  height: 100%;
+  padding: 18px 18px 16px;
+  border-radius: var(--radius-card);
+  background: var(--card);
+  color: var(--text);
+  text-decoration: none;
+}
+
+.venue-list-city {
+  color: var(--faint);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.venue-list-name {
+  font-size: 20px;
+  line-height: 1.3;
+}
+
+.venue-list-meta {
+  color: var(--muted);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.venue-list-go {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  color: var(--primary);
+  font-weight: 700;
+}
+
+.venue-list-go svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+}
+
+.venue-list-card:hover .venue-list-go,
+.venue-list-card:focus-visible .venue-list-go {
+  text-decoration: underline;
+}
+
+.venue-list-note {
+  margin-top: 18px;
+}
+
 @media (max-width: 900px) {
   .venue-app {
     grid-template-columns: minmax(0, 1fr);

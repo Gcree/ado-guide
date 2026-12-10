@@ -150,7 +150,7 @@ npx playwright install chromium-headless-shell
 npm run build && npm run test:ui
 ```
 
-若修改了 3D 原始碼（`tools/stage3d/`），執行 `npm run stage3d:build` 重新打包 `assets/stage3d.js` 和 `assets/venue3d.js`（打包好的檔案要一起 commit）。3D 場館頁的冒煙測試：`npm run build && npm run test:venue`（截圖存在系統暫存資料夾的 `ado-venue-shots`）。
+若修改了 3D 原始碼（`tools/stage3d/`），執行 `npm run stage3d:build` 重新打包 `assets/stage3d.js` 和 `assets/venue3d.js`（打包好的檔案要一起 commit）。3D 場館頁的冒煙測試：`npm run build && npm run test:venue`（截圖存在系統暫存資料夾的 `ado-venue-shots`）。場館資料、舞台製作或 3D 改過之後，重跑 `npm run build && node scripts/venue-og.mjs dist` 更新每區的分享預覽圖（`assets/venue-og/<場館>/`，一起 commit；可以只跑某個場館：`node scripts/venue-og.mjs dist asue-arena-osaka`）。
 
 ### 部署、SEO 與改版流程
 

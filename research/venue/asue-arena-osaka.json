@@ -44,6 +44,24 @@
       "url": "https://ja.wikipedia.org/wiki/%E5%A4%A7%E9%98%AA%E5%B8%82%E4%B8%AD%E5%A4%AE%E4%BD%93%E8%82%B2%E9%A4%A8",
       "accessed": "2026-12-10",
       "usedFor": "半地下式、1996 年竣工；資訊框的固定席寫 5,938（內文 5,932，採官方 5,932）"
+    },
+    {
+      "id": "notice-retract",
+      "kind": "official",
+      "title": "メインアリーナ可動席の使用中止についてのお知らせ（2026.03.19）",
+      "publisher": "大阪スポーツみどり財団（八幡屋公園）",
+      "url": "https://www.yahataya-park.jp/osaka_arena/index.html",
+      "accessed": "2026-12-10",
+      "usedFor": "可動席全部暫停使用（安全確認與設備故障、當面の間）；2026-12-10 首頁的重要公告還在、公告一覽沒有恢復使用的公告"
+    },
+    {
+      "id": "floorguide",
+      "kind": "official",
+      "title": "フロアガイド",
+      "publisher": "大阪スポーツみどり財団（八幡屋公園）",
+      "url": "https://www.yahataya-park.jp/osaka_arena/guide/index.html",
+      "accessed": "2026-12-10",
+      "usedFor": "觀眾從地下 2 樓的正面玄關大廳進場（從斜坡往下、半地下），メインアリーナ在地下 3 樓；沒有入口編號"
     }
   ],
   "facts": [
@@ -96,13 +114,26 @@
       "value": "1F 每排深 0.85m、升 0.45m、第 1 排離地 2.4m；2F 每排深 0.83m、升 0.5m、第 10 排離地 7.5m",
       "source": "measured",
       "note": "深度從座位表量（1F 約 7.7m、2F 約 12.4m），高度是推估"
+    },
+    {
+      "key": "productions retract",
+      "value": "可動席 S–Z 全部收起",
+      "source": "notice-retract",
+      "note": "場館的座位資料（venues/）還是保留可動席，恢復使用時只要改製作的 retract"
+    },
+    {
+      "key": "gates",
+      "value": "沒有入口編號；觀眾從地下 2 樓正面玄關大廳進場",
+      "source": "floorguide",
+      "note": "正面入口在哪一側查不到，所以模型不放入口"
     }
   ],
   "checks": [],
   "open": [
     "各區、各排的實際座位數（官方座位表圖 A–Z 一張張讀）",
-    "入口編號和位置（官方沒有公開）",
     "1F A 區中間的 RB（貴賓席）配置",
-    "演唱會時舞台實際放哪一端、哪些可動席會收起來"
+    "演唱會時舞台實際放哪一端、哪些可動席會收起來",
+    "入口：正面玄關大廳面向哪一側、進場後從哪裡進看台（官方フロアガイド只有樓層）",
+    "可動席什麼時候恢復使用（官網公告）"
   ]
 }

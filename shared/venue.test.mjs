@@ -180,7 +180,7 @@ test("Asue アリーナ大阪：總數對上官方、資料檢查通過、同一
   assert.equal(sum(c.fixed), 5932);
   assert.equal(sum(c.retractable), 1390);
   const all = V.allSeats(OSAKA, PROD), find = code => all.find(s => V.seatCode(s) === code);
-  assert.ok(!all.some(s => ["Y", "Z", "X"].includes(s.block)), "舞台底下和兩側的可動席收起來");
+  assert.ok(!all.some(s => s.kind === "retractable"), "可動席暫停使用（官網 2026-03-19 公告），全部收起來");
   assert.equal(find("J-18-20").level, "2F");
   assert.equal(find("J-5-20").level, "1F");
   const tix = s => V.ticketsFor(PROD, s, OSAKA.id).map(t => t.id);
@@ -193,4 +193,13 @@ test("Asue アリーナ大阪：總數對上官方、資料檢查通過、同一
   const tg = V.targets(OSAKA, PROD);
   assert.ok(all.filter(s => s.kind === "floor").every(s => s.z > tg.cage[2] + 5));
   assert.deepEqual(V.walkPath(OSAKA, all, find("J-18-20")).slice(-1)[0].at, [find("J-18-20").x, find("J-18-20").y, find("J-18-20").z]);
+});
+
+test("blockSeat：每一區挑中間那一席", () => {
+  const all = V.allSeats(ARIAKE, PROD);
+  const d = V.blockSeat(all, "D");
+  assert.equal(d.block, "D");
+  const rows = all.filter(s => s.block === "D").map(s => s.row);
+  assert.ok(d.row > Math.min(...rows) && d.row < Math.max(...rows));
+  assert.equal(V.blockSeat(all, "沒有這區"), null);
 });

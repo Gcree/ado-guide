@@ -490,6 +490,40 @@ await test("第二個場館 Asue アリーナ大阪：同一個頁面樣板、�
   assert.ok(await page.locator('a[href*="venue/asue-arena-osaka/"]').count() >= 1);
 });
 
+await test("場館列表頁：每個場館一張卡、三種語言、場館頁連回列表", async page => {
+  for (const [dir, h] of [["", "3D 場館"], ["en/", "3D venues"], ["jp/", "3D会場"]]) {
+    await page.goto(BASE + dir + "venue/");
+    assert.equal((await page.textContent("h1")).trim(), h);
+    const hrefs = await page.$$eval(".venue-list-card", as => as.map(a => a.getAttribute("href")));
+    assert.deepEqual(hrefs, ["venue/ariake-arena/", "venue/asue-arena-osaka/"]);
+  }
+  await page.click('.venue-list-card[href="venue/asue-arena-osaka/"]');
+  await page.waitForURL(/asue-arena-osaka/);
+  assert.match(await page.getAttribute("#venueCode", "placeholder"), /^例：J 18 20、アリーナ A2 5 12$/);
+  await page.click('.venue-links a[href="venue/"]');
+  await page.waitForURL(/\/venue\/$/);
+});
+
+await test("每區分享頁：複製連結給這區的網址，預覽圖是這區看出去的畫面，打開轉回同一個座位", async (page, ctx) => {
+  await ctx.grantPermissions(["clipboard-read", "clipboard-write"], { origin: BASE });
+  await page.goto(BASE + "venue/asue-arena-osaka/?seat=J-18-20");
+  assert.match(await page.getAttribute('meta[property="og:image"]', "content"), /assets\/venue-og\/asue-arena-osaka\/index\.jpg\?v=/);
+  await page.click("#venueCopy");
+  const url = await page.evaluate(() => navigator.clipboard.readText());
+  assert.equal(url, BASE + "venue/asue-arena-osaka/b/j/?seat=J-18-20");
+  // 社群預覽爬蟲不跑 JS：直接讀 HTML 的 og:image
+  const html = await (await page.request.get(BASE + "en/venue/asue-arena-osaka/b/j/")).text();
+  assert.match(html, /<meta property="og:image" content="https:\/\/ado\.kuti\.cc\/assets\/venue-og\/asue-arena-osaka\/j\.jpg\?v=\w+">/);
+  assert.match(html, /<title>Block J at Asue Arena Osaka/);
+  assert.match(html, /noindex/);
+  await page.goto(url);
+  await page.waitForURL(BASE + "venue/asue-arena-osaka/?seat=J-18-20");
+  assert.match(await page.textContent("#venueSeatName"), /J 區 18 排 20 號/);
+  // 沒帶座位就坐這區中間
+  await page.goto(BASE + "venue/asue-arena-osaka/b/a2/");
+  await page.waitForURL(/\?seat=A2-/);
+});
+
 await test3d("減少動態效果：先給 2D，按「仍要開 3D」才載", async page => {
   await page.goto(BASE + PAGE + "?seat=D-20-70");
   assert.ok(await page.isVisible("#venueFallback"));

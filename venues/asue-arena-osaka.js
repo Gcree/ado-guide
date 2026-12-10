@@ -101,6 +101,7 @@
     city: { zh: "大阪", en: "Osaka", ja: "大阪" },
     updated: "2026-12-10",
     research: "research/venue/asue-arena-osaka.json",
+    example: "J 18 20",                                   // 選座位欄的範例座號
     disclaimer: "依官方設施資料（地板 77×46m、天井高中央 26m・周邊 19m、固定席 5,932、可動席 1,390）與公開座位表建模；各區、各排座位數官方沒有公布，是照座位表排出來再對上總數的推估，僅供參考。",
 
     // 官方只有總數：check 對總數，各區是推估

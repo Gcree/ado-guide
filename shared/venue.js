@@ -506,6 +506,14 @@
     return mask;
   }
 
+  // 一區的代表座位：離這區所有座位重心最近的那一席（分享預覽圖、每區分享頁用）
+  function blockSeat(seats, block) {
+    const ss = seats.filter(s => s.block === block);
+    if (!ss.length) return null;
+    const m = k => ss.reduce((a, s) => a + s[k], 0) / ss.length, cx = m("x"), cy = m("y"), cz = m("z");
+    return ss.reduce((best, s) => (Math.hypot(s.x - cx, s.y - cy, s.z - cz) < Math.hypot(best.x - cx, best.y - cy, best.z - cz) ? s : best));
+  }
+
   // 解析座位代號：看台「D-20-70」「d 20 70」；地板「A2-5-12」
   function parseAny(str) {
     const t = String(str || "").trim().toUpperCase();
@@ -516,6 +524,6 @@
 
   return {
     buildSeats, countSeats, validate, findSeat, parseSeat, parseAny, view, mapSvg, roofY, blocks,
-    toVenue, layout, buildFloorSeats, allSeats, targets, ticketsFor, gatesFor, walkPath, notesFor, rowRanges, seatCode, crowdHeight, nakedEye, occlusion
+    toVenue, layout, buildFloorSeats, allSeats, targets, ticketsFor, gatesFor, walkPath, notesFor, rowRanges, seatCode, blockSeat, crowdHeight, nakedEye, occlusion
   };
 });

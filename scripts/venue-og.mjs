@@ -1,0 +1,97 @@
+// 3D 場館頁的分享預覽圖：每個場館一張總覽（俯瞰）＋每一區一張（從那區中間的座位看出去），存成 assets/venue-og/<場館>/<區>.jpg
+// 建置時（scripts/build.mjs）有這些圖的區才產生每區分享頁 venue/<場館>/b/<區>/，og:image 指到這張圖，打開後轉到場館頁同一個座位
+// 圖上的字不分語言（場館日文名＋英文名、區名），三種語言共用一張
+// 用法：node scripts/build.mjs dist && node scripts/venue-og.mjs dist [場館 id …]
+//   場館資料、舞台製作、3D 有改的時候重跑；WebGL 用 SwiftShader（跟 test-venue 一樣），一區大約 2 秒
+import fs from "node:fs";
+import http from "node:http";
+import path from "node:path";
+import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
+import { chromium } from "playwright";
+
+const require = createRequire(import.meta.url);
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const V = require(path.join(root, "shared/venue.js"));
+const PRODUCTIONS = Object.fromEntries(fs.readdirSync(path.join(root, "productions")).filter(f => f.endsWith(".js")).map(f => { const p = require(path.join(root, "productions", f)); return [p.id, p]; }));
+const TOURS = require(path.join(root, "tours.js")).TOURS;
+
+const dir = path.resolve(process.argv[2] || "dist");
+const only = process.argv.slice(3);
+const W = 1200, H = 630;
+
+const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg" };
+const server = http.createServer((req, res) => {
+  let p = path.join(dir, decodeURIComponent(new URL(req.url, "http://x").pathname));
+  if (!p.startsWith(dir)) { res.writeHead(403).end(); return; }
+  if (fs.existsSync(p) && fs.statSync(p).isDirectory()) p = path.join(p, "index.html");
+  if (!fs.existsSync(p)) { res.writeHead(404).end("not found"); return; }
+  res.writeHead(200, { "content-type": TYPES[path.extname(p)] || "application/octet-stream" });
+  fs.createReadStream(p).pipe(res);
+});
+await new Promise(r => server.listen(0, "127.0.0.1", r));
+const BASE = `http://127.0.0.1:${server.address().port}/`;
+
+const browser = await chromium.launch({ args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
+const ctx = await browser.newContext({ serviceWorkers: "block", viewport: { width: 1400, height: 900 }, deviceScaleFactor: 1, reducedMotion: "no-preference" });
+await ctx.route("**/*", route => (route.request().url().startsWith(BASE) ? route.continue() : route.abort()));
+const page = await ctx.newPage();
+page.on("pageerror", e => console.log("  頁面錯誤：", e.message));
+
+// 在頁面裡：3D 畫面放大成 1200×630、觀眾一次到齊，截圖後疊上字
+async function shoot(url, lines) {
+  await page.goto(url);
+  await page.waitForFunction(() => window.__venue3d, null, { timeout: 30000 });
+  await page.evaluate(([w, h]) => {
+    const st = document.getElementById("venueStage");
+    Object.assign(st.style, { position: "fixed", left: "0", top: "0", width: w + "px", height: h + "px", zIndex: 9999, borderRadius: "0" });
+    window.__venue3d.setShow(true);
+  }, [W, H]);
+  await page.waitForFunction(() => !window.__venue3d.getState().flying, null, { timeout: 15000 });
+  await page.waitForTimeout(1800);   // 燈光、螢幕開機跑一下
+  const data = await page.evaluate(([w, h, lines]) => {
+    const shot = window.__venue3d.snapshot(w);
+    const c = document.createElement("canvas");
+    c.width = w; c.height = h;
+    const g = c.getContext("2d");
+    const k = Math.max(w / shot.width, h / shot.height);
+    g.drawImage(shot, (w - shot.width * k) / 2, (h - shot.height * k) / 2, shot.width * k, shot.height * k);
+    const grad = g.createLinearGradient(0, h * 0.45, 0, h);
+    grad.addColorStop(0, "rgba(2,3,8,0)"); grad.addColorStop(1, "rgba(2,3,8,.88)");
+    g.fillStyle = grad; g.fillRect(0, 0, w, h);
+    const font = 'system-ui, "Hiragino Sans", "Noto Sans JP", "PingFang TC", sans-serif';
+    g.fillStyle = "#fff"; g.textBaseline = "alphabetic";
+    g.font = `800 64px ${font}`; g.fillText(lines[0], 56, h - 118);
+    g.font = `600 30px ${font}`; g.globalAlpha = .86; g.fillText(lines[1], 56, h - 70);
+    g.font = `700 22px ${font}`; g.globalAlpha = .7; g.fillText(lines[2], 56, h - 34);
+    return c.toDataURL("image/jpeg", 0.82);
+  }, [W, H, lines]);
+  return Buffer.from(data.split(",")[1], "base64");
+}
+
+let n = 0;
+for (const f of fs.readdirSync(path.join(root, "venues")).filter(f => f.endsWith(".js"))) {
+  const venue = require(path.join(root, "venues", f));
+  if (only.length && !only.includes(venue.id)) continue;
+  const tour = TOURS.find(t => (t.shows || []).some(sh => sh.venue3d === venue.id));
+  const prod = tour && PRODUCTIONS[tour.production || tour.id];
+  if (!prod) continue;
+  const out = path.join(root, "assets/venue-og", venue.id);
+  fs.mkdirSync(out, { recursive: true });
+  for (const old of fs.readdirSync(out)) fs.unlinkSync(path.join(out, old));
+  const seats = V.allSeats(venue, prod);
+  const names = `${venue.name.ja} · ${venue.name.en}`, tag = "3D SEAT VIEW · ado.kuti.cc";
+  fs.writeFileSync(path.join(out, "index.jpg"), await shoot(`${BASE}venue/${venue.id}/`, [venue.name.ja, venue.name.en, tag]));
+  n++;
+  for (const b of [...new Set(seats.map(s => s.block))]) {
+    const s = V.blockSeat(seats, b), code = V.seatCode(s);
+    const label = s.kind === "floor" ? `ARENA ${b}` : `BLOCK ${b}`;
+    fs.writeFileSync(path.join(out, `${b.toLowerCase()}.jpg`), await shoot(`${BASE}venue/${venue.id}/?seat=${code}`, [label, names, `${code} · ${tag}`]));
+    n++;
+    process.stdout.write(".");
+  }
+  console.log(` ${venue.id}`);
+}
+console.log(`存了 ${n} 張到 assets/venue-og/`);
+await browser.close();
+server.close();
