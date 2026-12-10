@@ -644,7 +644,8 @@ await test("全螢幕版面（有明）：整頁就是場館，沒有主站頂�
   for (const href of ["./", "songs/", "guide/", "tour/utattemita-2027/", "venue/", "venue/#faq", "en/venue/ariake-arena/", "jp/venue/ariake-arena/"])
     assert.ok(await page.locator(`#vfMenu a[href="${href}"]`).count() > 0, `選單少了 ${href}`);
   await page.keyboard.press("Escape");
-  assert.equal(await page.isVisible("#vfMenu"), false);
+  await page.waitForSelector("#vfMenu", { state: "hidden" });   // 滑出去的動畫結束才算關掉
+  assert.equal(await page.getAttribute("#vfMenu", "aria-hidden"), "true");
   // 切換場館：列出其他場館
   await page.click("#vfVenuesBtn");
   assert.ok(await page.locator('#vfVenues a[href="venue/asue-arena-osaka/"]').isVisible());

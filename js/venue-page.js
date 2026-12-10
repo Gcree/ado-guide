@@ -769,8 +769,12 @@
       });
     });
     document.addEventListener("click", function (e) { if (!e.target.closest(".vf-pop")) closePops(); });
+    // 選單用 class 滑進滑出、關著時 inert（不用 hidden：iPhone Safari 從 display:none 打開會只畫底色不畫字）
     function setMenu(open) {
-      menu.hidden = scrim.hidden = !open;
+      menu.classList.toggle("is-open", open);
+      menu.inert = !open;
+      menu.setAttribute("aria-hidden", String(!open));
+      scrim.hidden = !open;
       menuBtn.setAttribute("aria-expanded", String(open));
       if (open) { closePops(); $("vfMenuClose").focus(); } else menuBtn.focus();
     }
@@ -779,7 +783,7 @@
     scrim.addEventListener("click", function () { setMenu(false); });
     document.addEventListener("keydown", function (e) {
       if (e.key !== "Escape") return;
-      if (!menu.hidden) setMenu(false); else closePops();
+      if (menu.classList.contains("is-open")) setMenu(false); else closePops();
     });
 
     // 底部面板：收起整塊、詳細（桌面預設展開）、分頁

@@ -2106,7 +2106,7 @@ function renderLang(L) {
   <button type="button" class="vf-pill vf-showui" id="vfShowBtn" hidden>${ICO.hide}<span>${esc(UI.showUi)}</span></button>
 
   <div class="vf-scrim" id="vfScrim" hidden></div>
-  <nav class="vf-menu" id="vfMenu" aria-label="${esc(UI.menu)}" hidden>
+  <nav class="vf-menu" id="vfMenu" aria-label="${esc(UI.menu)}" aria-hidden="true" inert>
     <div class="vf-menu-head">
       <a class="vf-brand" href="./">${esc(L.name)}</a>
       <button type="button" class="vf-round" id="vfMenuClose" aria-label="${esc(UI.close)}">${ICO.close}</button>

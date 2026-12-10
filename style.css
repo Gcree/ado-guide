@@ -15450,11 +15450,11 @@ main.col.venue-main {
 .venue-reviews-foot {
   margin: 8px 0 0;
 }
-
 /* ── 3D 場館：全螢幕版面（body.venue-full，scripts/build.mjs 的 VENUE_FULL）──
-   整頁就是場館畫面：左上座位圖＋座位、右上選單＋調整＋視角、底下座位面板（手機）／右下浮動面板（桌面）。
-   顏色、圓角、間距都在下面這組變數，改這裡整個版面一起變。 */
+   整頁就是場館畫面：左上座位圖＋座位、右上選單＋調整＋視角、底下座位面板（手機）／右下浮動面板（平板、桌面）。
+   顏色、圓角、間距、字級、按鈕高度都在下面這組變數：整體要放大縮小改這裡就好（各尺寸的斷點在最後面）。 */
 .venue-full {
+  /* 顏色 */
   --vf-bg: rgba(10, 13, 22, .8);
   --vf-bg-solid: #0b0f19;
   --vf-bg-hi: rgba(255, 255, 255, .08);
@@ -15463,12 +15463,21 @@ main.col.venue-main {
   --vf-faint: #9aa6b8;
   --vf-accent: #38c6ff;
   --vf-accent-ink: #03131c;
-  --vf-r: 16px;
-  --vf-r-sm: 12px;
-  --vf-gap: 10px;
-  --vf-edge: 12px;
   --vf-blur: blur(14px) saturate(1.2);
-  --vf-pill-h: 40px;
+  /* 尺寸（手機預設；平板、桌面在最後面放大一點） */
+  --vf-fs: 13px;          /* 一般字 */
+  --vf-fs-sm: 11.5px;     /* 小標、說明 */
+  --vf-fs-num: 18px;      /* 加減中間的大數字 */
+  --vf-pill-h: 34px;      /* 膠囊按鈕高 */
+  --vf-round: 38px;       /* 圓形按鈕 */
+  --vf-ico: 16px;         /* 圖示 */
+  --vf-r: 14px;
+  --vf-r-sm: 10px;
+  --vf-gap: 6px;
+  --vf-edge: 10px;        /* 離畫面邊緣 */
+  --vf-card-w: min(46vw, 184px);
+  --vf-map-h: 22vh;
+  --vf-panel-w: 360px;
   margin: 0;
   overflow: hidden;
   background: #05070d;
@@ -15484,7 +15493,7 @@ main.col.venue-main {
   position: fixed;
   inset: 0;
   height: 100dvh;
-  font-size: 14px;
+  font-size: var(--vf-fs);
   -webkit-tap-highlight-color: transparent;
 }
 
@@ -15496,7 +15505,6 @@ main.col.venue-main {
   border-radius: 0;
 }
 
-.venue-full .venue-app.is-2d .vf-stage,
 .venue-full .vf.is-2d .vf-stage {
   height: auto;
 }
@@ -15541,20 +15549,21 @@ main.col.venue-main {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 5px;
   min-height: var(--vf-pill-h);
-  padding: 0 14px;
+  padding: 0 12px;
   border-radius: 999px;
   font: inherit;
-  font-size: 14px;
+  font-size: var(--vf-fs);
   font-weight: 700;
   white-space: nowrap;
   cursor: pointer;
 }
 
 .vf-round {
-  width: 44px;
-  height: 44px;
+  width: var(--vf-round);
+  height: var(--vf-round);
+  min-height: 0;
   padding: 0;
 }
 
@@ -15570,8 +15579,8 @@ main.col.venue-main {
 .vf-mode svg,
 .vf-more svg {
   flex: none;
-  width: 18px;
-  height: 18px;
+  width: var(--vf-ico);
+  height: var(--vf-ico);
   fill: none;
   stroke: currentColor;
   stroke-width: 2;
@@ -15602,8 +15611,8 @@ main.col.venue-main {
 }
 
 .vf-plus {
-  margin-left: 4px;
-  font-size: 18px;
+  margin-left: 2px;
+  font-size: 1.25em;
   font-weight: 400;
   line-height: 1;
 }
@@ -15623,8 +15632,8 @@ main.col.venue-main {
   left: max(var(--vf-edge), env(safe-area-inset-left));
   display: grid;
   justify-items: start;
-  gap: 8px;
-  width: min(52vw, 210px);
+  gap: var(--vf-gap);
+  width: var(--vf-card-w);
 }
 
 .vf-card {
@@ -15637,45 +15646,53 @@ main.col.venue-main {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 5px;
   margin: 0;
-  padding: 8px 10px;
+  padding: 6px 8px;
   border-bottom: 1px solid var(--vf-line);
-  font-size: 15px;
+  font-size: calc(var(--vf-fs) + 1px);
   font-weight: 800;
   letter-spacing: .02em;
+  white-space: nowrap;
+}
+
+.vf-venue span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .vf-venue .venue-tag {
+  flex: none;
   margin: 0;
+  font-size: 10px;
 }
 
 .venue-full .vf-map {
   margin: 0;
-  padding: 6px 8px;
+  padding: 4px 6px;
 }
 
 .venue-full .vf-map svg {
   display: block;
   width: 100%;
   height: auto;
-  max-height: 26vh;
+  max-height: var(--vf-map-h);
 }
 
 .vf-seatbtn {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 6px;
   width: 100%;
-  min-height: 44px;
-  padding: 8px 12px;
+  min-height: var(--vf-round);
+  padding: 6px 10px;
   border: 0;
   border-top: 1px solid var(--vf-line);
   background: transparent;
   color: var(--vf-text);
   font: inherit;
-  font-size: 14px;
+  font-size: var(--vf-fs);
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   line-height: 1.3;
@@ -15684,6 +15701,8 @@ main.col.venue-main {
 }
 
 .vf-seatbtn svg {
+  width: 14px;
+  height: 14px;
   color: var(--vf-faint);
 }
 
@@ -15691,8 +15710,10 @@ main.col.venue-main {
 .vf-pop {
   position: absolute;
   z-index: 5;
-  width: min(calc(100vw - 2 * var(--vf-edge)), 320px);
-  padding: 14px;
+  width: min(calc(100vw - 2 * var(--vf-edge)), 300px);
+  max-height: calc(100dvh - 2 * var(--vf-edge));
+  overflow-y: auto;
+  padding: 12px;
   border-radius: var(--vf-r);
   background: rgba(10, 13, 22, .94);
   box-shadow: 0 12px 40px rgba(0, 0, 0, .45);
@@ -15709,30 +15730,45 @@ main.col.venue-main {
 
 /* 調整框放在視角按鈕下面，打開時視角照樣能切 */
 .vf-tr .vf-pop {
-  top: calc(100% + 8px);
+  top: calc(100% + var(--vf-gap));
   right: 0;
+  max-height: calc(100dvh - 100% - 3 * var(--vf-edge));
 }
 
 .vf-pop h2 {
-  margin: 0 0 10px;
-  font-size: 16px;
+  margin: 0 0 8px;
+  font-size: calc(var(--vf-fs) + 2px);
 }
 
 .vf-pick .venue-field {
-  margin-top: 10px;
+  margin-top: 8px;
 }
 
 .venue-full .venue-code input,
 .venue-full .venue-field select,
 .venue-full .venue-cmp-row input,
 .venue-full .venue-eye .venue-height input {
+  height: var(--vf-pill-h);
   border-color: var(--vf-line);
   background: rgba(0, 0, 0, .35);
   color: var(--vf-text);
+  font-size: 16px;   /* 小於 16px 的輸入框 iPhone 會自己放大畫面 */
 }
 
 .venue-full .venue-code .vf-go {
-  height: 40px;
+  height: var(--vf-pill-h);
+}
+
+.venue-full .venue-eye label span {
+  padding: 5px 12px;
+  font-size: var(--vf-fs);
+}
+
+.venue-full .venue-eye legend,
+.venue-full .venue-eye p,
+.venue-full .venue-eye .venue-height,
+.venue-full .venue-field {
+  font-size: var(--vf-fs-sm);
 }
 
 .vf-venues ul,
@@ -15748,7 +15784,7 @@ main.col.venue-main {
 .vf-menu li a {
   display: grid;
   gap: 2px;
-  padding: 10px 12px;
+  padding: 8px 10px;
   border-radius: var(--vf-r-sm);
   color: var(--vf-text);
   text-decoration: none;
@@ -15763,20 +15799,21 @@ main.col.venue-main {
 .vf-venues a[aria-current] b::after {
   content: " ●";
   color: var(--vf-accent);
-  font-size: 10px;
+  font-size: 9px;
   vertical-align: 2px;
 }
 
 .vf-venues small,
 .vf-menu li small {
   color: var(--vf-faint);
-  font-size: 12.5px;
+  font-size: var(--vf-fs-sm);
+  font-weight: 400;
 }
 
 .vf-pop-more {
   display: block;
-  margin-top: 6px;
-  padding: 8px 12px;
+  margin-top: 4px;
+  padding: 8px 10px;
   color: var(--vf-accent);
   font-weight: 700;
   text-decoration: none;
@@ -15789,30 +15826,36 @@ main.col.venue-main {
   right: max(var(--vf-edge), env(safe-area-inset-right));
   display: grid;
   justify-items: end;
-  gap: 8px;
+  gap: var(--vf-gap);
 }
 
 .vf-modes {
   display: grid;
   gap: 2px;
-  padding: 4px;
+  padding: 3px;
   border-radius: var(--vf-r);
 }
 
 .vf-mode {
   display: flex;
   align-items: center;
-  gap: 6px;
-  min-height: 36px;
-  padding: 0 10px;
+  gap: 5px;
+  min-height: 30px;
+  padding: 0 9px;
   border: 0;
   border-radius: var(--vf-r-sm);
   background: transparent;
   color: var(--vf-faint);
   font: inherit;
-  font-size: 13px;
+  font-size: var(--vf-fs-sm);
   font-weight: 700;
+  white-space: nowrap;
   cursor: pointer;
+}
+
+.vf-mode svg {
+  width: 14px;
+  height: 14px;
 }
 
 .vf-mode[aria-pressed="true"] {
@@ -15837,9 +15880,9 @@ main.col.venue-main {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
-  margin-top: 12px;
-  padding-top: 12px;
+  gap: var(--vf-gap);
+  margin-top: 10px;
+  padding-top: 10px;
   border-top: 1px solid var(--vf-line);
 }
 
@@ -15851,14 +15894,16 @@ main.col.venue-main {
   color: var(--vf-faint);
 }
 
-/* 提示（桌面放上方中間；手機空間不夠就不放） */
+/* 提示（只在寬畫面放上方中間） */
 .venue-full .vf-hint {
   position: absolute;
   top: max(var(--vf-edge), env(safe-area-inset-top));
   left: 50%;
-  max-width: min(46vw, 520px);
-  padding: 8px 14px;
+  display: none;
+  max-width: min(40vw, 480px);
+  padding: 6px 12px;
   border-radius: 999px;
+  font-size: var(--vf-fs-sm);
   transform: translateX(-50%);
   text-align: center;
   pointer-events: none;
@@ -15871,13 +15916,13 @@ main.col.venue-main {
   right: 0;
   bottom: 0;
   display: grid;
-  gap: 8px;
+  gap: var(--vf-gap);
 }
 
 .vf-actions {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--vf-gap);
   padding: 0 max(var(--vf-edge), env(safe-area-inset-right)) 0 max(var(--vf-edge), env(safe-area-inset-left));
 }
 
@@ -15892,13 +15937,13 @@ main.col.venue-main {
 .vf-sheet {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 10px;
-  max-height: min(70dvh, 640px);
+  gap: 8px;
+  max-height: min(62dvh, 600px);
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 12px max(14px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+  padding: 10px max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
   border-width: 1px 0 0;
-  border-radius: 22px 22px 0 0;
+  border-radius: 18px 18px 0 0;
   background: rgba(10, 13, 22, .92);
 }
 
@@ -15915,7 +15960,7 @@ main.col.venue-main {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--vf-gap);
 }
 
 .vf-tabs {
@@ -15927,15 +15972,16 @@ main.col.venue-main {
 }
 
 .vf-tabs button {
-  min-height: 32px;
-  padding: 0 12px;
+  min-height: 28px;
+  padding: 0 11px;
   border: 0;
   border-radius: 999px;
   background: transparent;
   color: var(--vf-faint);
   font: inherit;
-  font-size: 13px;
+  font-size: var(--vf-fs-sm);
   font-weight: 700;
+  white-space: nowrap;
   cursor: pointer;
 }
 
@@ -15952,21 +15998,21 @@ main.col.venue-main {
 .vf-more {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  min-height: 32px;
-  padding: 0 6px 0 10px;
+  gap: 3px;
+  min-height: 28px;
+  padding: 0 4px 0 8px;
   border: 0;
   background: transparent;
   color: var(--vf-faint);
   font: inherit;
-  font-size: 13px;
+  font-size: var(--vf-fs-sm);
   font-weight: 700;
   cursor: pointer;
 }
 
 .vf-more svg {
-  width: 16px;
-  height: 16px;
+  width: 14px;
+  height: 14px;
 }
 
 .vf-more[aria-expanded="false"] > .vf-chev {
@@ -15982,15 +16028,34 @@ main.col.venue-main {
 }
 
 /* 座位數字：精簡時橫向一張一張滑，詳細時是清單 */
+.venue-full .venue-info {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .venue-full .venue-info.is-empty .venue-stats,
 .venue-full .venue-info.is-empty .venue-side-fig,
 .venue-full .venue-info.is-empty .vf-share {
   display: none;
 }
 
+.venue-full .venue-stats > div {
+  padding: 6px 0;
+  border-color: var(--vf-line);
+}
+
+.venue-full .venue-stats dt {
+  color: var(--vf-faint);
+  font-size: var(--vf-fs-sm);
+}
+
+.venue-full .venue-stats dd {
+  font-size: var(--vf-fs);
+}
+
 .vf-sheet:not(.is-more) .venue-stats {
   display: flex;
-  gap: 8px;
+  gap: var(--vf-gap);
   margin: 0 -2px;
   padding: 0 2px 2px;
   overflow-x: auto;
@@ -16005,22 +16070,21 @@ main.col.venue-main {
   flex: none;
   display: grid;
   grid-template-columns: none;
-  gap: 2px;
-  min-width: 104px;
-  max-width: 190px;
-  padding: 8px 12px;
+  gap: 1px;
+  min-width: 92px;
+  max-width: 170px;
+  padding: 6px 10px;
   border: 1px solid var(--vf-line);
   border-radius: var(--vf-r-sm);
   background: rgba(255, 255, 255, .04);
 }
 
 .vf-sheet:not(.is-more) .venue-stats dt {
-  font-size: 11.5px;
+  font-size: 10.5px;
 }
 
 .vf-sheet:not(.is-more) .venue-stats dd {
   overflow: hidden;
-  font-size: 14px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -16031,27 +16095,25 @@ main.col.venue-main {
   display: none;
 }
 
-.venue-full .venue-stats dt {
-  color: var(--vf-faint);
-}
-
-.venue-full .venue-stats > div {
-  border-color: var(--vf-line);
-}
-
-/* 排、號、倍數的加減 */
+/* 排、號、倍數的加減（詳細展開時放最上面，清單很長，不要把它推到看不到） */
 .vf-steps {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-  margin-top: 10px;
+  gap: var(--vf-gap);
+  margin-top: 8px;
+}
+
+.vf-sheet.is-more .vf-steps {
+  order: -1;
+  margin: 0 0 4px;
 }
 
 .vf-step-box {
   display: grid;
   justify-items: center;
-  gap: 2px;
-  padding: 6px 2px 4px;
+  gap: 0;
+  min-width: 0;
+  padding: 4px 2px 2px;
   border: 1px solid var(--vf-line);
   border-radius: var(--vf-r);
   background: rgba(255, 255, 255, .04);
@@ -16059,25 +16121,27 @@ main.col.venue-main {
 
 .vf-step-box label {
   color: var(--vf-faint);
-  font-size: 12.5px;
+  font-size: var(--vf-fs-sm);
 }
 
 .vf-stepper {
   display: flex;
   align-items: center;
   width: 100%;
+  min-width: 0;
 }
 
 .vf-stepper button {
   flex: none;
-  width: 32px;
-  height: 40px;
+  width: 28px;
+  height: 34px;
+  padding: 0;
   border: 0;
-  border-radius: 10px;
+  border-radius: 8px;
   background: transparent;
   color: var(--vf-text);
   font: inherit;
-  font-size: 22px;
+  font-size: 18px;
   line-height: 1;
   cursor: pointer;
 }
@@ -16091,44 +16155,39 @@ main.col.venue-main {
   cursor: default;
 }
 
+/* 數字欄：width 0＋flex 1，iPhone 的數字輸入框才不會撐出盒子 */
 .vf-stepper input,
 .vf-stepper output {
-  flex: 1;
+  flex: 1 1 0;
+  width: 0;
   min-width: 0;
-  height: 40px;
+  height: 34px;
   padding: 0;
   border: 0;
+  border-radius: 0;
   background: transparent;
   color: var(--vf-text);
   font: inherit;
-  font-size: 22px;
+  font-size: var(--vf-fs-num);
   font-weight: 800;
   font-variant-numeric: tabular-nums;
-  line-height: 40px;
+  line-height: 34px;
   text-align: center;
+  -webkit-appearance: none;
   -moz-appearance: textfield;
+  appearance: textfield;
 }
 
 .vf-stepper input::-webkit-inner-spin-button,
 .vf-stepper input::-webkit-outer-spin-button {
   -webkit-appearance: none;
-}
-
-/* 詳細展開時：加減放最上面（清單很長，不要把它推到看不到） */
-.venue-full .venue-info {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-}
-
-.vf-sheet.is-more .vf-steps {
-  order: -1;
-  margin: 0 0 6px;
+  margin: 0;
 }
 
 .vf-extra {
   display: grid;
-  gap: 12px;
-  margin-top: 12px;
+  gap: 10px;
+  margin-top: 10px;
 }
 
 .vf-extra .venue-side-fig,
@@ -16143,19 +16202,20 @@ main.col.venue-main {
 }
 
 .venue-full .venue-reviews {
-  padding-top: 12px;
+  padding-top: 10px;
   border-top-color: var(--vf-line);
 }
 
 .vf-share {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--vf-gap);
 }
 
 .venue-full .venue-disclaimer {
   background: rgba(255, 255, 255, .05);
   color: var(--vf-faint);
+  font-size: var(--vf-fs-sm);
 }
 
 .venue-full .venue-notes,
@@ -16168,16 +16228,21 @@ main.col.venue-main {
 .venue-full .venue-side-fig figcaption,
 .venue-full .venue-cmp label {
   color: var(--vf-faint);
+  font-size: var(--vf-fs-sm);
 }
 
 .venue-full .venue-song-ctl .vf-go {
-  min-width: 96px;
+  min-width: 88px;
 }
 
 .venue-full .venue-cmp {
   margin: 0;
   padding: 0;
   border: 0;
+}
+
+.venue-full .venue-cmp-table {
+  font-size: var(--vf-fs-sm);
 }
 
 .venue-full .venue-cmp-table th,
@@ -16189,16 +16254,18 @@ main.col.venue-main {
   color: var(--vf-accent);
 }
 
-/* 3D 畫面裡的字幕放在底部面板上面 */
+/* 3D 畫面裡的字幕：手機放上面（底下是面板），寬畫面放下面中間 */
 .venue-full .venue-caption {
   bottom: auto;
-  top: calc(max(var(--vf-edge), env(safe-area-inset-top)) + 8px);
+  top: calc(max(var(--vf-edge), env(safe-area-inset-top)) + 6px);
   max-width: calc(100% - 2 * var(--vf-edge));
+  font-size: var(--vf-fs);
 }
 
 .venue-full .venue-loading,
 .venue-full .venue-fallback {
   color: var(--vf-faint);
+  font-size: var(--vf-fs);
 }
 
 /* 隱藏介面後只剩一顆按鈕 */
@@ -16212,7 +16279,9 @@ main.col.venue-main {
   display: none;
 }
 
-/* 右側選單（連到網站其他頁） */
+/* 右側選單（連到網站其他頁）
+   一直畫在畫面外、用 transform 滑進來，不用 display:none 切換：
+   iPhone Safari 在 WebGL 畫面上把捲動區從 display:none 打開時，會只畫底色、不畫字 */
 .vf-scrim {
   position: absolute;
   inset: 0;
@@ -16220,8 +16289,7 @@ main.col.venue-main {
   background: rgba(0, 0, 0, .45);
 }
 
-.vf-scrim[hidden],
-.vf-menu[hidden] {
+.vf-scrim[hidden] {
   display: none;
 }
 
@@ -16232,60 +16300,73 @@ main.col.venue-main {
   bottom: 0;
   z-index: 10;
   display: block;
-  width: min(86vw, 340px);
+  width: min(84vw, 320px);
   overflow-y: auto;
-  padding: max(14px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) 14px;
+  overscroll-behavior: contain;
+  padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) 12px;
   border-left: 1px solid var(--vf-line);
   background: var(--vf-bg-solid);
   color: var(--vf-text);
+  transform: translate3d(105%, 0, 0);
+  visibility: hidden;
+  will-change: transform;
+  transition: transform .26s cubic-bezier(.2, .8, .2, 1), visibility 0s linear .26s;
+}
+
+.vf-menu.is-open {
+  transform: translate3d(0, 0, 0);
+  visibility: visible;
+  transition: transform .26s cubic-bezier(.2, .8, .2, 1), visibility 0s;
 }
 
 .vf-menu-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 8px;
+  gap: var(--vf-gap);
+  margin-bottom: 6px;
 }
 
 .vf-brand {
   color: var(--vf-text);
-  font-size: 16px;
+  font-size: calc(var(--vf-fs) + 2px);
   font-weight: 800;
   text-decoration: none;
 }
 
 .vf-menu h2 {
-  margin: 18px 12px 6px;
+  margin: 14px 10px 4px;
   color: var(--vf-faint);
-  font-size: 12px;
+  font-size: var(--vf-fs-sm);
   font-weight: 700;
   letter-spacing: .06em;
 }
 
 .vf-menu li a {
+  font-size: var(--vf-fs);
   font-weight: 700;
 }
 
 .vf-menu .venue-countdown {
-  margin: 4px 0 0;
+  margin: 2px 0 0;
   background: var(--vf-bg-hi);
   color: var(--vf-text);
+  font-size: var(--vf-fs-sm);
 }
 
 .vf-langs {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
-  margin: 0 12px;
+  gap: var(--vf-gap);
+  margin: 0 10px;
 }
 
 .vf-langs a {
-  padding: 6px 12px;
+  padding: 5px 11px;
   border: 1px solid var(--vf-line);
   border-radius: 999px;
   color: var(--vf-text);
-  font-size: 13px;
+  font-size: var(--vf-fs-sm);
   font-weight: 700;
   text-decoration: none;
 }
@@ -16296,44 +16377,100 @@ main.col.venue-main {
   color: #0b0f19;
 }
 
-/* 手機：提示不放；座位卡小一點 */
-@media (max-width: 899px) {
-  .venue-full .vf-hint {
-    display: none;
-  }
-
-  .vf-actions .vf-pill {
-    min-height: 36px;
-    padding: 0 12px;
-    font-size: 13px;
+@media (prefers-reduced-motion: reduce) {
+  .vf-menu,
+  .vf-menu.is-open,
+  .vf-chev {
+    transition: none;
   }
 }
 
-@media (max-width: 380px) {
-  .vf-actions #vfHideBtn span {
-    display: none;
-  }
-}
+/* ── 各種尺寸 ── */
 
-/* 桌面：座位面板浮在右下，跟左上座位卡、右上按鈕一樣是浮動卡片 */
-@media (min-width: 900px) {
+/* 很窄的手機（iPhone SE、折疊機外螢幕）：膠囊只留圖示、字再小一點 */
+@media (max-width: 360px) {
   .venue-full {
-    --vf-edge: 16px;
+    --vf-fs: 12.5px;
+    --vf-fs-num: 16px;
+    --vf-edge: 8px;
+    --vf-card-w: 48vw;
   }
 
-  .vf-tl {
-    width: 270px;
+  /* 字只是看不到，按鈕名稱還在（讀螢幕軟體照樣念得出來） */
+  .vf-actions #vfHideBtn span,
+  #vfAdjustBtn span:not(.vf-plus),
+  .vf-mode span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
   }
 
-  .venue-full .vf-map svg {
-    max-height: 34vh;
+  .vf-tabs button {
+    padding: 0 8px;
+  }
+}
+
+/* 手機橫拿、矮的視窗：座位圖收起來，面板改成浮在左下，右上視角排成一列 */
+@media (max-height: 520px) and (orientation: landscape) {
+  .venue-full {
+    --vf-map-h: 0px;
+    --vf-card-w: 200px;
+  }
+
+  .venue-full .vf-map {
+    display: none;
+  }
+
+  .vf-modes {
+    grid-auto-flow: column;
+  }
+
+  .vf-bottom {
+    left: max(var(--vf-edge), env(safe-area-inset-left));
+    right: auto;
+    bottom: max(var(--vf-edge), env(safe-area-inset-bottom));
+    width: min(var(--vf-panel-w), 48vw);
+  }
+
+  .vf-actions {
+    padding: 0;
+  }
+
+  .vf-sheet {
+    max-height: calc(100dvh - 150px);
+    padding: 10px;
+    border-width: 1px;
+    border-radius: var(--vf-r);
+  }
+
+  .vf.is-sheet-off .vf-actions {
+    padding-bottom: 0;
+  }
+
+  .venue-full .venue-caption {
+    top: auto;
+    bottom: max(var(--vf-edge), env(safe-area-inset-bottom));
+    left: calc(50% + min(var(--vf-panel-w), 48vw) / 2);
+    max-width: calc(52vw - 3 * var(--vf-edge));
+  }
+}
+
+/* 平板以上：面板浮在右下，跟左上座位卡一樣是浮動卡片 */
+@media (min-width: 640px) and (min-height: 521px) {
+  .venue-full {
+    --vf-edge: 14px;
+    --vf-card-w: 230px;
+    --vf-map-h: 30vh;
   }
 
   .vf-bottom {
     left: auto;
-    right: var(--vf-edge);
-    bottom: var(--vf-edge);
-    width: 380px;
+    right: max(var(--vf-edge), env(safe-area-inset-right));
+    bottom: max(var(--vf-edge), env(safe-area-inset-bottom));
+    width: var(--vf-panel-w);
   }
 
   .vf-actions {
@@ -16345,9 +16482,13 @@ main.col.venue-main {
     margin-right: 0;
   }
 
+  .vf.is-sheet-off .vf-actions {
+    padding-bottom: 0;
+  }
+
   .vf-sheet {
-    max-height: calc(100dvh - 330px);
-    padding: 14px;
+    max-height: calc(100dvh - 300px);
+    padding: 12px;
     border-width: 1px;
     border-radius: var(--vf-r);
   }
@@ -16358,8 +16499,35 @@ main.col.venue-main {
 
   .venue-full .venue-caption {
     top: auto;
-    bottom: calc(var(--vf-edge) + 8px);
-    left: calc(50% - 200px);
-    max-width: calc(100% - 760px);
+    bottom: calc(var(--vf-edge) + 6px);
+    left: calc((100% - var(--vf-panel-w) - var(--vf-edge)) / 2);
+    max-width: calc(100% - var(--vf-panel-w) - 3 * var(--vf-edge));
+  }
+}
+
+/* 桌面：提示放上方中間，尺寸回到一般 */
+@media (min-width: 1000px) and (min-height: 600px) {
+  .venue-full {
+    --vf-fs: 13.5px;
+    --vf-fs-sm: 12px;
+    --vf-fs-num: 19px;
+    --vf-pill-h: 36px;
+    --vf-round: 40px;
+    --vf-edge: 16px;
+    --vf-card-w: 250px;
+    --vf-map-h: 34vh;
+    --vf-panel-w: 370px;
+  }
+
+  .venue-full .vf-hint {
+    display: block;
+  }
+}
+
+/* 大螢幕：座位圖再大一點 */
+@media (min-width: 1600px) and (min-height: 900px) {
+  .venue-full {
+    --vf-card-w: 290px;
+    --vf-panel-w: 400px;
   }
 }
