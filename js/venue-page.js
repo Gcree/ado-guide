@@ -462,6 +462,7 @@
     import(new URL(cfg.asset, document.baseURI).href).then(function (m) {
       v3d = m.createVenue3D(stage, {
         venue: venue, prod: prod, seats: seats, targets: tg, reduce: reduce,
+        screens: V.screens(venue, prod), area: V.area(venue, prod),
         heights: seats.map(V.crowdHeight),
         mobile: matchMedia("(pointer: coarse)").matches,
         onPick: function (s) { choose(s, { fly: true }); },

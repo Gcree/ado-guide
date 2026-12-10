@@ -27,15 +27,19 @@ const HFOV_MIN = 28;      // 最多放大到「認真盯著看」，不做望遠
 const OVER_POS = new Vector3(46, 52, 78);
 const OVER_TARGET = new Vector3(0, 4, -6);
 
-export function createVenue3D(container, { venue, prod, seats, targets, heights, reduce = false, mobile = false, arrive = true, onPick, onZoom } = {}) {
+export function createVenue3D(container, { venue, prod, seats, targets, heights, screens, area, reduce = false, mobile = false, arrive = true, onPick, onZoom } = {}) {
   const lay = (prod.venues && prod.venues[venue.id]) || {};
   const behind = new Set(lay.behind || []);
   const zStage = z => -venue.floor.d / 2 + z;                 // 舞台框 → 場館座標
   // 展覽館只用一部分：隔間牆在哪（場館座標 z），俯瞰的鏡頭放在牆前面、看整個用到的範圍
   const partition = ((prod.venues || {})[venue.id] || {}).partition;
   const partZ = partition != null ? zStage(partition) : null;
-  const overPos = partZ == null ? OVER_POS : new Vector3(venue.shell.walls.x * 0.85, partition * 0.42, partZ - 6);
-  const overTarget = partZ == null ? OVER_TARGET : new Vector3(0, 2, zStage(partition * 0.3));
+  //   從牆後面斜上方看進來（牆只有朝舞台那面看得到）：後段的地板和兩側看台也拍得到
+  const overPos = partZ == null ? OVER_POS : new Vector3(venue.shell.walls.x * 0.9, partition * 0.55, partZ + partition * 0.32);
+  const overTarget = partZ == null ? OVER_TARGET : new Vector3(0, 0, zStage(partition * 0.48));
+  // 觀眾最後面（場館座標 z）：展覽館是隔間牆
+  const zBack = area ? area.z1 : venue.floor.d / 2;
+  const scr = screens || prod.screens || [];
   const V3 = (p, dy = 0) => new Vector3(p[0], p[1] + dy, zStage(p[2]));
 
   // ── 渲染器 ──
@@ -80,7 +84,8 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
   // ── 外牆＋內凹屋頂（中間最低）：屋頂畫成桁架格線，看得出形狀又不擋光 ──
   const wx = venue.shell.walls.x, wz = venue.shell.walls.z, roof = venue.shell.roof;
   const roofY = (x, z) => roof.y0 + roof.k * (x * x + z * z);
-  const wallH = roofY(wx, wz) + 1;
+  // 牆要高過屋頂最高的地方：屋頂內凹（有明）最高在角落、圓頂（大阪）最高在中間；牆頂那一面不然會變成一片低天花板
+  const wallH = Math.max(roofY(wx, wz), roofY(0, 0), roofY(wx, 0), roofY(0, wz)) + 1;
   const walls = new Mesh(new BoxGeometry(wx * 2, wallH, wz * 2), new MeshLambertMaterial({ color: "#0f1422", side: BackSide }));
   walls.position.y = wallH / 2 - 0.05;
   scene.add(walls);
@@ -111,9 +116,11 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
       m.position.set(0, (top + dw.y) / 2, z);
       scene.add(m);
     }
+    // 隔間牆只畫朝舞台那一面：場內看是一道牆，俯瞰時鏡頭在牆後面也看得進來
     if (partZ != null) {
-      const top = roofY(0, partZ), m = new Mesh(new BoxGeometry(wx * 2, top, 0.4), wallMat);
-      m.position.set(0, top / 2, partZ + 0.2);
+      const top = roofY(0, partZ), m = new Mesh(new PlaneGeometry(wx * 2, top), wallMat);
+      m.rotation.y = Math.PI;
+      m.position.set(0, top / 2, partZ);
       scene.add(m);
     }
   }
@@ -242,7 +249,7 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
   // 側螢幕（feed: cam）跟著主螢幕的顏色亮：這一句的手燈色、重拍、噴火（fx/led.js 的 sideScreenMaterial）
   let mainScreen = null;
   const sideScreens = [];
-  for (const sc of prod.screens || []) {
+  for (const sc of scr) {
     const frame = new Mesh(new BoxGeometry(sc.w + 0.5, sc.h + 0.5, 0.4), new MeshLambertMaterial({ color: "#0b0e16" }));
     const pos = V3(sc.at);
     frame.position.set(pos.x, pos.y, pos.z - 0.25);
@@ -282,12 +289,16 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
   if (mainScreen) U.uCen.value = [mainScreen.pos.x, mainScreen.pos.y];
   const wallMat = wallMaterial(U);
   const PANELS = [[2, 1.5, 0], [2.8, 4, 0.6], [1.4, 0.6, 0.3]];   // [寬, 高出螢幕頂多少, 往後退多少]
+  // 看台貼著舞台的小場館（大阪）：插進看台的那幾塊不放
+  const hitsStand = (x0, x1, z0, z1, y1) => seats.some(s => s.kind !== "floor" && s.y < y1 && s.x > x0 - 0.4 && s.x < x1 + 0.4 && s.z > z0 - 0.4 && s.z < z1 + 0.4);
   for (const side of [-1, 1]) {
     let x = mainW / 2 + 0.8;
     for (const [w, up, back] of PANELS) {
+      const px = side * (x + w / 2), pz = mainZ - 0.4 - back;
+      if (hitsStand(px - w / 2, px + w / 2, pz - 0.2, pz + 0.2, mainTop + up)) break;
       const m = new Mesh(new PlaneGeometry(1, 1), wallMat);
       m.scale.set(w, mainTop + up - st.h, 1);
-      m.position.set(side * (x + w / 2), (st.h + mainTop + up) / 2, mainZ - 0.4 - back);
+      m.position.set(px, (st.h + mainTop + up) / 2, pz);
       fx.add(m);
       x += w + 0.4;
     }
@@ -309,7 +320,10 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
     if (kind === "truss") b.position.set(x * (st.w / 2), TRUSS_Y, zStage(st.setback + 3));
     else if (kind === "mh") b.position.set(x * (st.w / 2 - 2), st.h + 0.3, zStage(st.setback + st.d * 0.35));
     else if (kind === "up") b.position.set(x * (st.w / 2 - 1), st.h + 0.1, front - 0.3);
-    else b.position.set((i ? 1 : -1) * 30, 20, hd + 4);
+    else {
+      const fz = Math.min(zBack - 6, wz - 4), fx = (i ? 1 : -1) * Math.min(30, wx - 8);
+      b.position.set(fx, Math.min(20, roofY(fx, fz) - 2), fz);
+    }
   });
   BEAMS.placeLenses();
   let fireAt = -99, lastT = 0, house = 1, houseTo = 1, showOn = false, showSrc = null, bootAt = -1;
@@ -571,7 +585,7 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
     showAdo(false);
     fwdYaw = 0;
     hfov = HFOV_ADO;
-    const look = seat ? new Vector3(seat.x, seat.y + 1, seat.z) : new Vector3(0, 6, hd);
+    const look = seat ? new Vector3(seat.x, seat.y + 1, seat.z) : new Vector3(0, 6, zBack);
     const finish = () => { camera.position.copy(adoEye); aimAt(look); clampLook(); applySeatCam(); setFov(); };
     if (opts.fly) startFly(adoEye, look, finish);
     else finish();
@@ -646,8 +660,8 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
     setFov();
     let pos = overPos.clone(), target = overTarget.clone();
     if (seat) {
-      // 從座位往後上方拉開，看得到座位和舞台
-      const s = new Vector3(seat.x, seat.y, seat.z), away = s.clone().setY(0).normalize();
+      // 從座位往後上方拉開（背對籠子的方向），看得到座位和舞台：地板前排不會拉到舞台後面去
+      const s = new Vector3(seat.x, seat.y, seat.z), away = new Vector3(seat.x - cageTarget.x, 0, seat.z - cageTarget.z).normalize();
       pos = s.clone().add(away.multiplyScalar(22)).add(new Vector3(0, 24, 0));
       target = s.clone().lerp(cageTarget, 0.45);
     }

@@ -314,8 +314,20 @@
   }
 
   // 從座位看的目標：籠子裡 Ado 的胸口高度、主螢幕中心
+  // 這個製作在這個場館的螢幕：製作的 screens，場館配置的 screens 可以逐塊蓋掉（{ left: { at: [x, y, z] } }，舞台框座標）
+  //   小場館的看台貼著舞台時用：側螢幕照預設位置會插進看台
+  function screens(venue, prod) {
+    const over = (prod && layout(venue, prod).screens) || {};
+    return ((prod && prod.screens) || []).map(sc => ({ ...sc, ...(over[sc.id] || {}) }));
+  }
+
+  // 一個盒子（場館座標 x0–x1、z0–z1、高度 y1 以下）裡有沒有看台座位：舞台設備不能插進看台
+  function standSeatsIn(seats, x0, x1, z0, z1, y1, pad = 0.4) {
+    return seats.filter(s => s.kind !== "floor" && s.y < y1 && s.x > x0 - pad && s.x < x1 + pad && s.z > z0 - pad && s.z < z1 + pad);
+  }
+
   function targets(venue, prod) {
-    const c = prod.cage, main = (prod.screens || []).find(s => s.id === "main");
+    const c = prod.cage, main = screens(venue, prod).find(s => s.id === "main");
     return {
       cage: toVenue(venue, [c.at[0], c.at[1] + 1.3, c.at[2]]),
       screen: main ? toVenue(venue, main.at) : null
@@ -535,6 +547,6 @@
 
   return {
     buildSeats, countSeats, validate, findSeat, parseSeat, parseAny, view, mapSvg, roofY, blocks,
-    toVenue, layout, buildFloorSeats, allSeats, targets, ticketsFor, gatesFor, walkPath, notesFor, rowRanges, seatCode, blockSeat, area, crowdHeight, nakedEye, occlusion
+    toVenue, layout, buildFloorSeats, allSeats, targets, ticketsFor, gatesFor, walkPath, notesFor, rowRanges, seatCode, blockSeat, area, crowdHeight, nakedEye, occlusion, screens, standSeatsIn
   };
 });
