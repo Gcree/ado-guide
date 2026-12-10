@@ -1,0 +1,56 @@
+// 「Adoの歌ってみたツアー2027」的舞台製作：舞台、籠子、螢幕、地板座位、票種分區。3D 場館頁（venue/<場館>/）讀這份。
+// 場館本身（看台、座位、入口）在 venues/<id>.js；同一個巡演的舞台搬到別的場館時，只要在 venues 底下加那個場館的設定。
+//
+// 全部是推測（status: "predicted"）：官方沒公布舞台配置、籠子尺寸、地板分區和票種位置。
+// 依據寫在 research/production/utattemita-2027.json；有人貼出實際座位圖或票面，再改成 "confirmed" 並寫上來源。
+//
+// 座標（舞台框）：原點在「舞台那端地板邊緣」的正中間，+z 往觀眾那邊，+x 是面向舞台時的右手邊，+y 往上，單位公尺。
+//   換成場館座標：z_場館 = -地板深/2 + z（shared/venue.js 的 toVenue 會換）
+(function (root, factory) {
+  if (typeof module === "object" && module.exports) module.exports = factory();
+  else (root.ADO_PRODUCTIONS = root.ADO_PRODUCTIONS || {})["utattemita-2027"] = factory();
+})(typeof globalThis !== "undefined" ? globalThis : this, function () {
+  return {
+    id: "utattemita-2027",
+    name: { zh: "Adoの歌ってみたツアー2027", en: "Ado's Utattemita Tour 2027", ja: "Adoの歌ってみたツアー2027" },
+    status: "predicted",
+    research: "research/production/utattemita-2027.json",
+
+    // end stage：舞台靠一端，深 14m（地板邊緣往內退 1.5m 開始），高 1.5m
+    stage: { kind: "end", w: 34, d: 14, h: 1.5, setback: 1.5 },
+
+    // 籠子（docs/venue3d-plan.md 3.2 的參數）。形狀沒有可靠資料，之後照官方 Live 截圖調
+    cage: { w: 3.2, d: 3.2, h: 3.6, bars: 18, bar: 0.05, roof: "flat", at: [0, 1.5, 9.5] },
+
+    // 螢幕：at 是螢幕中心。主螢幕 P1 先放靜態的手燈色畫面，P2 改放 MV／Live 影片
+    screens: [
+      { id: "main", w: 20, h: 11.25, at: [0, 7, 1], feed: "penlight" },
+      { id: "left", w: 6, h: 10.7, at: [-21, 7, 3], feed: "cam" },
+      { id: "right", w: 6, h: 10.7, at: [21, 7, 3], feed: "cam" }
+    ],
+
+    // 每個場館的配置
+    venues: {
+      "ariake-arena": {
+        // 官方 end stage 配置範例（約 13,000 人、地板約 4,000 席）＝ 2F 可動席全收、地板排滿；照這個推測
+        retract: { A: 0, B: 0, C: 0, D: 0 },
+        // 舞台後方的區：可能不賣，或改成注釈付き席（公告裡沒有注釈付き席）
+        behind: ["A", "E"],
+        // 地板座位：區名是「排的字母＋列的數字」（A1 在最前排、面向舞台最左邊），每區 13 排
+        //   rows 區的字母（從舞台往後）、cols 每列每排幾席（從左到右）、z0 第一排離舞台框原點多遠
+        floor: {
+          rows: ["A", "B", "C", "D"], cols: [24, 30, 24], rowsPer: 13,
+          z0: 18, dd: 0.9, pitch: 0.5, colAisle: 2.5, crossAisle: 2
+        }
+      }
+    },
+
+    // 票種（官方公告 2026-10-19）→ 可能的位置。zones：stand 是看台的區、floor 是地板區的字母
+    // 各票種都有「着席指定席」（全程坐著）的版本，位置一樣不知道
+    tickets: [
+      { id: "VIP", name: { zh: "VIP 席", en: "VIP", ja: "VIP席" }, price: 20000, floor: ["A"], status: "predicted" },
+      { id: "S", name: { zh: "S 席", en: "S", ja: "S席" }, price: 15000, floor: ["B", "C", "D"], stand: ["B", "C", "D"], status: "predicted" },
+      { id: "A", name: { zh: "A 席", en: "A", ja: "A席" }, price: 10000, stand: ["F", "G", "H"], status: "predicted" }
+    ]
+  };
+});

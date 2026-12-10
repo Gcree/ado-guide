@@ -455,6 +455,42 @@ for (const f of fs.existsSync(venueDir) ? fs.readdirSync(venueDir).filter(f => f
   for (const e of VENUE.validate(v)) error(`venues/${f}：${e}`);
 }
 
+// 8c. 舞台製作（productions/<id>.js）：每個有配置的場館都要存在；地板座位要在地板上、離舞台前緣 2m 以上、不重複；
+//     票種指到的區要存在；狀態只能是 predicted／confirmed；場次的 venue3d 要指到有的場館
+const prodDir = path.join(root, "productions");
+const venueIds = new Set(fs.existsSync(venueDir) ? fs.readdirSync(venueDir).filter(f => f.endsWith(".js")).map(f => f.replace(/\.js$/, "")) : []);
+for (const f of fs.existsSync(prodDir) ? fs.readdirSync(prodDir).filter(f => f.endsWith(".js")).sort() : []) {
+  const p = require(path.join(prodDir, f));
+  const where = `productions/${f}`;
+  if (p.id !== f.replace(/\.js$/, "")) error(`${where}：id 是 ${p.id}，要跟檔名一樣`);
+  if (!["predicted", "confirmed"].includes(p.status)) error(`${where}：status 只能是 predicted 或 confirmed`);
+  if (!p.research || !fs.existsSync(path.join(root, p.research))) error(`${where}：找不到出處檔 ${p.research}`);
+  for (const vid of Object.keys(p.venues || {})) {
+    if (!venueIds.has(vid)) { error(`${where}：venues 裡的 ${vid} 沒有 venues/${vid}.js`); continue; }
+    const v = require(path.join(venueDir, `${vid}.js`));
+    const floor = VENUE.buildFloorSeats(v, p);
+    const front = -v.floor.d / 2 + p.stage.setback + p.stage.d;
+    const seen = new Set();
+    for (const s of floor) {
+      const code = VENUE.seatCode(s);
+      if (seen.has(code)) error(`${where}：${vid} 地板 ${code} 重複`);
+      seen.add(code);
+      if (s.z < front + 2) error(`${where}：${vid} 地板 ${code} 離舞台前緣不到 2m`);
+      if (Math.abs(s.x) > v.floor.w / 2 - 0.5 || Math.abs(s.z) > v.floor.d / 2 - 0.5) error(`${where}：${vid} 地板 ${code} 超出地板`);
+    }
+    const standIds = new Set(v.blocks.map(b => b.id)), floorLetters = new Set((p.venues[vid].floor || {}).rows || []);
+    for (const t of p.tickets || []) {
+      for (const b of t.stand || []) if (!standIds.has(b)) error(`${where}：票種 ${t.id} 的看台區 ${b} 在 ${vid} 不存在`);
+      for (const b of t.floor || []) if (!floorLetters.has(b)) error(`${where}：票種 ${t.id} 的地板區 ${b} 在 ${vid} 不存在`);
+      if (!["predicted", "confirmed"].includes(t.status)) error(`${where}：票種 ${t.id} 的 status 只能是 predicted 或 confirmed`);
+    }
+    for (const b of p.venues[vid].behind || []) if (!standIds.has(b)) error(`${where}：behind 的 ${b} 在 ${vid} 不存在`);
+  }
+}
+for (const t of (require(path.join(root, "tours.js")).TOURS || [])) {
+  for (const sh of t.shows || []) if (sh.venue3d && !venueIds.has(sh.venue3d)) error(`tours.js：${t.id} ${sh.id} 的 venue3d 指到不存在的場館 ${sh.venue3d}`);
+}
+
 // 9. WARN 提醒（不使檢查失敗）
 if (emptyLyricsHold.length) warn(`整理中（hold）且沒有逐行歌詞的歌曲 (${emptyLyricsHold.length} 首): ${emptyLyricsHold.join(", ")}`);
 if (emptyLyricsUpcoming.length) warn(`預留曲目（upcoming）尚無 MV 與逐行歌詞 (${emptyLyricsUpcoming.length} 首): ${emptyLyricsUpcoming.join(", ")}`);

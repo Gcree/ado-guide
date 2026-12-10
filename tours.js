@@ -185,6 +185,7 @@
       //   songs  照曲順寫歌曲 ID；本站還沒收錄的歌寫成 { ja: "曲名" }
       //   encore 安可曲（寫法同 songs，沒有就留空）
       //   source 來源 { name: "…", url: "…" }（有可靠來源才填歌單，見 CLAUDE.md）
+      //   venue3d 這個場館有 3D 場館頁（venues/<id>.js）就填 id，巡演頁和場館頁會互相連結；舞台製作用 productions/<巡演 id>.js
       shows: [
         {
           id: "tokyo-1",
@@ -194,6 +195,7 @@
           city: { zh: "東京", en: "Tokyo", ja: "東京" },
           day: { zh: "日", en: "Sun", ja: "日" },
           venue: { zh: "有明アリーナ", en: "Ariake Arena", ja: "有明アリーナ" },
+          venue3d: "ariake-arena",
           addressLocality: "Tokyo",
           addressCountry: "JP",
           note: { zh: "歌い手 10 週年紀念日・首場", en: "10th Anniversary Opening Night", ja: "歌い手10周年記念日・初日" },
@@ -209,6 +211,7 @@
           city: { zh: "東京", en: "Tokyo", ja: "東京" },
           day: { zh: "一・祝", en: "Mon", ja: "月・祝" },
           venue: { zh: "有明アリーナ", en: "Ariake Arena", ja: "有明アリーナ" },
+          venue3d: "ariake-arena",
           addressLocality: "Tokyo",
           addressCountry: "JP",
           songs: [],

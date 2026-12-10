@@ -8,6 +8,7 @@ const require = createRequire(import.meta.url);
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const V = require(path.join(root, "shared/venue.js"));
 const ARIAKE = require(path.join(root, "venues/ariake-arena.js"));
+const PROD = require(path.join(root, "productions/utattemita-2027.js"));
 const seats = V.buildSeats(ARIAKE);
 
 test("有明：各區座位數等於官方數字", () => {
@@ -75,4 +76,39 @@ test("迷你座位圖：每區一個可點的群組", () => {
   assert.ok(svg.indexOf('data-block="A"') > svg.indexOf('data-block="E"'), "2F 畫在 3F 上面");
   const only2F = V.mapSvg(ARIAKE, { levels: ["2F"] });
   assert.doesNotMatch(only2F, /data-block="E"/);
+});
+
+test("舞台製作：地板座位、舞台、目標", () => {
+  const floor = V.buildFloorSeats(ARIAKE, PROD);
+  assert.equal(floor.length, 4 * 13 * (24 + 30 + 24), "地板約 4,000 席（官方 end stage 範例）");
+  const a1 = V.findSeat(floor, "A1", 1, 1), d3 = V.findSeat(floor, "D3", 13, 24);
+  assert.ok(a1.x < 0 && a1.z < 0, "A1 在舞台那端、面向舞台的左邊");
+  assert.ok(d3.x > 0 && d3.z > a1.z, "D3 在後面右邊");
+  const stageFront = -ARIAKE.floor.d / 2 + PROD.stage.setback + PROD.stage.d;
+  for (const s of floor) {
+    assert.ok(s.z > stageFront + 2, `${V.seatCode(s)} 離舞台前緣不到 2m`);
+    assert.ok(Math.abs(s.x) < ARIAKE.floor.w / 2 - 1 && Math.abs(s.z) < ARIAKE.floor.d / 2 - 1, `${V.seatCode(s)} 超出地板`);
+  }
+  const all = V.allSeats(ARIAKE, PROD);
+  assert.equal(all.filter(s => s.kind === "retractable").length, 0, "end stage 範例：可動席全收");
+  const t = V.targets(ARIAKE, PROD);
+  assert.ok(t.cage[2] < stageFront && t.cage[2] > -ARIAKE.floor.d / 2, "籠子在舞台上");
+  assert.ok(V.view(V.findSeat(floor, "A2", 1, 15), t.cage, 1.55).dist < 12, "最前排中間離籠子很近");
+});
+
+test("找座位：地板代號、票種、入口、整排座號", () => {
+  assert.deepEqual(V.parseAny("a2-5-12"), { block: "A2", row: 5, num: 12 });
+  assert.deepEqual(V.parseAny("D 20 70"), { block: "D", row: 20, num: 70 });
+  assert.deepEqual(V.parseAny("A15-8"), { block: "A", row: 15, num: 8 });
+  assert.equal(V.parseAny("hello"), null);
+  const all = V.allSeats(ARIAKE, PROD);
+  const ids = s => V.ticketsFor(PROD, s).map(t => t.id);
+  assert.deepEqual(ids(V.findSeat(all, "A2", 1, 1)), ["VIP"]);
+  assert.deepEqual(ids(V.findSeat(all, "D", 20, 70)), ["S"]);
+  assert.deepEqual(ids(V.findSeat(all, "G", 10, 61)), ["A"]);
+  assert.equal(V.gatesFor(ARIAKE, V.findSeat(all, "D", 20, 70)).ids.length, 1);
+  assert.deepEqual(V.gatesFor(ARIAKE, V.findSeat(all, "H", 10, 100)).ids, ["31–33"]);
+  assert.deepEqual(V.gatesFor(ARIAKE, V.findSeat(all, "B1", 1, 1)).ids, ["5", "6"]);
+  assert.deepEqual(V.rowRanges(all, "B", 15), [[15, 30], [47, 58], [83, 94], [111, 126]]);
+  assert.equal(V.seatCode(V.findSeat(all, "C1", 2, 3)), "C1-2-3");
 });

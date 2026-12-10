@@ -1,0 +1,17 @@
+{
+  "id": "utattemita-2027",
+  "updated": "2026-12-10",
+  "status": "predicted",
+  "summary": "官方沒有公布舞台配置、籠子尺寸、地板分區與票種位置。productions/utattemita-2027.js 的數字全部是推測，依據如下。",
+  "sources": [
+    { "id": "umj-2026-10-19", "url": "https://www.universal-music.co.jp/ado/news/2026-10-19/", "what": "場次、票種與價格（VIP／S／S着席指定／ファミリー着席指定／A／A着席指定／車椅子）" },
+    { "id": "ariake-layout", "url": "https://ariake-arena.tokyo/wp-content/themes/ariake-arena/assets/images/page/main-arena_layout.pdf", "what": "官方 end stage 配置範例：約 13,000 人、舞台約 500㎡、地板約 4,000 席" }
+  ],
+  "guesses": [
+    { "field": "venues.ariake-arena.retract", "value": "2F 可動席全收", "why": "官方 end stage 範例的人數（約 13,000）= 固定席扣掉舞台後方的 A、E 區（約 8,900）＋地板約 4,000，對得上可動席全收" },
+    { "field": "venues.ariake-arena.floor", "value": "4 × 3 區、每區 13 排、共 4,056 席", "why": "對上官方範例的地板約 4,000 席；區名（A1–D3）照日本 arena 演唱會常見的寫法，實際票面可能不同" },
+    { "field": "stage", "value": "寬 34m、深 14m、高 1.5m", "why": "官方範例舞台約 500㎡（34 × 14 ≈ 476）" },
+    { "field": "cage", "value": "3.2 × 3.2 × 3.6m、18 根欄杆", "why": "docs/venue3d-plan.md 3.2 的暫定參數，形狀等官方 Live 截圖再調" },
+    { "field": "tickets", "value": "VIP＝地板前段、S＝地板其餘與 2F、A＝3F G 與 4F", "why": "依票價高低與離舞台的距離推測，沒有任何官方資料" }
+  ]
+}

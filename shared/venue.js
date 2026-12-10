@@ -205,7 +205,7 @@
     const order = blocks(venue).filter(b => !opts.levels || opts.levels.includes(b.level)).sort((a, b) => b.level.localeCompare(a.level));
     for (const block of order) {
       const own = seats.filter(s => s.block === block.id);
-      parts.push(`<g class="vm-block" data-block="${block.id}" data-level="${block.level}" tabindex="0" role="button" aria-label="${block.label.zh}">`);
+      parts.push(`<g class="vm-block" data-block="${block.id}" data-level="${block.level}" tabindex="0" role="button" aria-label="${block.label[opts.lang || "zh"]}">`);
       for (const kind of ["retractable", "fixed"]) {
         const ss = own.filter(s => s.kind === kind);
         if (!ss.length) continue;
@@ -250,5 +250,106 @@
     return parts.join("\n");
   }
 
-  return { buildSeats, countSeats, validate, findSeat, parseSeat, view, mapSvg, roofY, blocks };
+  // ── 舞台製作（productions/<id>.js）：舞台框 → 場館座標、地板座位、看的目標、票種 ──
+  // 舞台框的原點在「舞台那端地板邊緣」正中間，+z 往觀眾那邊
+  function toVenue(venue, p) {
+    return [p[0], p[1], r2(-venue.floor.d / 2 + p[2])];
+  }
+
+  // 這個製作在這個場館的配置（retract、behind、floor）
+  function layout(venue, prod) {
+    return (prod.venues && prod.venues[venue.id]) || {};
+  }
+
+  // 地板座位：區名＝字母（從舞台往後）＋數字（面向舞台從左到右），區內排從 1 開始、號碼從左邊開始
+  function buildFloorSeats(venue, prod) {
+    const f = layout(venue, prod).floor;
+    if (!f) return [];
+    const out = [];
+    const widths = f.cols.map(n => (n - 1) * f.pitch);
+    const total = widths.reduce((a, b) => a + b, 0) + f.colAisle * (f.cols.length - 1);
+    const blockDepth = (f.rowsPer - 1) * f.dd;
+    f.rows.forEach((letter, ri) => {
+      const zStart = f.z0 + ri * (blockDepth + f.dd + f.crossAisle);
+      let x0 = -total / 2;
+      f.cols.forEach((n, ci) => {
+        const block = `${letter}${ci + 1}`;
+        for (let row = 1; row <= f.rowsPer; row++) {
+          const z = -venue.floor.d / 2 + zStart + (row - 1) * f.dd;
+          for (let num = 1; num <= n; num++) {
+            out.push({ block, level: "1F", kind: "floor", row, num, x: r2(x0 + (num - 1) * f.pitch), y: 0, z: r2(z), yaw: r2(Math.PI) });
+          }
+        }
+        x0 += widths[ci] + f.colAisle;
+      });
+    });
+    return out;
+  }
+
+  // 整場的座位：看台（照配置收起可動席）＋地板
+  function allSeats(venue, prod) {
+    const lay = prod ? layout(venue, prod) : {};
+    return [...buildSeats(venue, { retract: lay.retract }), ...(prod ? buildFloorSeats(venue, prod) : [])];
+  }
+
+  // 從座位看的目標：籠子裡 Ado 的胸口高度、主螢幕中心
+  function targets(venue, prod) {
+    const c = prod.cage, main = (prod.screens || []).find(s => s.id === "main");
+    return {
+      cage: toVenue(venue, [c.at[0], c.at[1] + 1.3, c.at[2]]),
+      screen: main ? toVenue(venue, main.at) : null
+    };
+  }
+
+  // 這個座位可能是哪種票（預測）
+  function ticketsFor(prod, seat) {
+    return (prod.tickets || []).filter(t => seat.kind === "floor"
+      ? (t.floor || []).includes(seat.block[0])
+      : (t.stand || []).includes(seat.block));
+  }
+
+  // 最近的入口：2F 有位置的入口取最近的；3F、4F、地板照樓層（和區）列出入口範圍
+  function gatesFor(venue, seat) {
+    const gs = venue.gates || [];
+    const level = seat.kind === "floor" ? "1F" : seat.level;
+    const placed = gs.filter(g => g.level === level && g.at);
+    if (placed.length) {
+      const best = placed.map(g => ({ g, d: Math.hypot(g.at[0] - seat.x, g.at[1] - seat.z) })).sort((a, b) => a.d - b.d)[0];
+      return { ids: [best.g.id], approx: !!best.g.approx };
+    }
+    const ids = [];
+    for (const g of gs.filter(g => g.level === level && (!g.block || g.block === seat.block))) {
+      if (g.range) ids.push(`${g.range[0]}–${g.range[1]}`);
+      else ids.push(g.id);
+    }
+    return { ids, approx: false };
+  }
+
+  // 一排有哪些座號（連續的併成一段）：[[1, 30], [47, 58]]
+  function rowRanges(seats, block, row) {
+    const nums = seats.filter(s => s.block === block && s.row === +row).map(s => s.num).sort((a, b) => a - b);
+    const out = [];
+    for (const n of nums) {
+      const last = out[out.length - 1];
+      if (last && n === last[1] + 1) last[1] = n;
+      else out.push([n, n]);
+    }
+    return out;
+  }
+
+  // 座位代號：「D-20-70」「A2-5-12」（網址、分享都用這個）
+  const seatCode = s => `${s.block}-${s.row}-${s.num}`;
+
+  // 解析座位代號：看台「D-20-70」「d 20 70」；地板「A2-5-12」
+  function parseAny(str) {
+    const t = String(str || "").trim().toUpperCase();
+    const fl = t.match(/^([A-Z]\d)\s*[-\s]\s*(\d{1,2})\s*[-\s]\s*(\d{1,3})$/);
+    if (fl) return { block: fl[1], row: +fl[2], num: +fl[3] };
+    return parseSeat(t);
+  }
+
+  return {
+    buildSeats, countSeats, validate, findSeat, parseSeat, parseAny, view, mapSvg, roofY, blocks,
+    toVenue, layout, buildFloorSeats, allSeats, targets, ticketsFor, gatesFor, rowRanges, seatCode
+  };
 });

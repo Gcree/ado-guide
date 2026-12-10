@@ -1,0 +1,545 @@
+// 3D 場館頁（venue/<id>/）的 3D 場景：看台、地板、屋頂、end stage、籠子、螢幕；選位、鏡頭飛行、坐站視線高度
+// 打包：cd tools/stage3d && npm run build → assets/venue3d.js（頁面腳本 js/venue-page.js 有 WebGL 才 import）
+// 座位資料、距離角度都由頁面用 shared/venue.js 算好傳進來，這裡只畫和操作鏡頭。規劃見 docs/venue3d-plan.md 3.3、3.4
+//
+// 鏡頭兩種：
+//   座位（seat）：眼睛釘在座位上，拖曳轉頭（以座位正前方為準水平 ±150°、上下 ±60°），滾輪／雙指只改視角（肉眼的範圍，不做望遠鏡）
+//   俯瞰（over）：繞場館轉（OrbitControls），點座位飛過去
+// 飛行：沿著場館中間上方的曲線，先拉高再降下來（不直線穿牆）；減少動態效果時直接切換
+import {
+  WebGLRenderer, Scene, PerspectiveCamera, Color, Fog, Mesh, Group, InstancedMesh, Object3D, Vector3, Vector2, Raycaster,
+  BoxGeometry, PlaneGeometry, CylinderGeometry, ConeGeometry, BufferGeometry, Float32BufferAttribute, Shape, ShapeGeometry,
+  MeshLambertMaterial, MeshBasicMaterial, LineBasicMaterial, LineSegments, SpriteMaterial, Sprite,
+  HemisphereLight, DirectionalLight, CanvasTexture, SRGBColorSpace, AdditiveBlending, DoubleSide, BackSide, MathUtils
+} from "three";
+import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+
+const PEN = ["#5d9dfe", "#5fd4ff", "#f2efe8", "#ff4a5a", "#ff7ab8", "#a374ff", "#ffd84a", "#4ee08a"];
+const ADO_BLUE = "#02b4f5";
+const LEVEL_COLOR = { "1F": "#59647d", "2F": "#3f5f9e", "3F": "#4b4f93", "4F": "#5a4a8c" };
+const PICKED = new Color("#f59e0b");
+const HFOV = 70;          // 座位視角預設的水平視角（約人眼舒服看的範圍）
+const HFOV_MIN = 28;      // 最多放大到「認真盯著看」，不做望遠鏡（Ado 的演唱會禁止帶望遠鏡）
+const OVER_POS = new Vector3(46, 52, 78);
+const OVER_TARGET = new Vector3(0, 4, -6);
+
+export function createVenue3D(container, { venue, prod, seats, targets, reduce = false, mobile = false, onPick } = {}) {
+  const lay = (prod.venues && prod.venues[venue.id]) || {};
+  const behind = new Set(lay.behind || []);
+  const zStage = z => -venue.floor.d / 2 + z;                 // 舞台框 → 場館座標
+  const V3 = (p, dy = 0) => new Vector3(p[0], p[1] + dy, zStage(p[2]));
+
+  // ── 渲染器 ──
+  const renderer = new WebGLRenderer({ antialias: !mobile, powerPreference: "high-performance" });
+  let pixelRatio = Math.min(devicePixelRatio || 1, mobile ? 1.5 : 2);
+  renderer.setPixelRatio(pixelRatio);
+  renderer.outputColorSpace = SRGBColorSpace;
+  renderer.domElement.setAttribute("aria-hidden", "true");
+  renderer.domElement.tabIndex = -1;
+  container.prepend(renderer.domElement);
+
+  const scene = new Scene();
+  scene.background = new Color("#070a12");
+  scene.fog = new Fog("#070a12", 90, 220);
+  const camera = new PerspectiveCamera(50, 1, 0.1, 500);
+  camera.position.copy(OVER_POS);
+  camera.lookAt(OVER_TARGET);
+
+  scene.add(new HemisphereLight("#a9b8e6", "#1a1d2b", 1.6));
+  const key = new DirectionalLight("#ffffff", 1.4);
+  key.position.set(-30, 60, 40);
+  scene.add(key);
+  const stageLight = new DirectionalLight("#7cc8ff", 1.2);
+  stageLight.position.set(0, 20, -40);
+  scene.add(stageLight);
+
+  // ── 地板：官方 76 × 54m，四角切角 ──
+  const f = venue.floor, hw = f.w / 2, hd = f.d / 2, ch = f.chamfer;
+  const floorShape = new Shape();
+  [[-hw + ch, -hd], [hw - ch, -hd], [hw, -hd + ch], [hw, hd - ch], [hw - ch, hd], [-hw + ch, hd], [-hw, hd - ch], [-hw, -hd + ch]]
+    .forEach(([x, z], i) => (i ? floorShape.lineTo(x, -z) : floorShape.moveTo(x, -z)));
+  const floor = new Mesh(new ShapeGeometry(floorShape), new MeshLambertMaterial({ color: "#20263a" }));
+  floor.rotation.x = -Math.PI / 2;
+  scene.add(floor);
+  const ground = new Mesh(new PlaneGeometry(venue.shell.walls.x * 2, venue.shell.walls.z * 2), new MeshLambertMaterial({ color: "#0d111c" }));
+  ground.rotation.x = -Math.PI / 2;
+  ground.position.y = -0.02;
+  scene.add(ground);
+
+  // ── 外牆＋內凹屋頂（中間最低）：屋頂畫成桁架格線，看得出形狀又不擋光 ──
+  const wx = venue.shell.walls.x, wz = venue.shell.walls.z, roof = venue.shell.roof;
+  const roofY = (x, z) => roof.y0 + roof.k * (x * x + z * z);
+  const wallH = roofY(wx, wz) + 1;
+  const walls = new Mesh(new BoxGeometry(wx * 2, wallH, wz * 2), new MeshLambertMaterial({ color: "#0f1422", side: BackSide }));
+  walls.position.y = wallH / 2 - 0.05;
+  scene.add(walls);
+  {
+    const pts = [], step = 4;
+    for (let x = -wx; x <= wx + 0.01; x += step) for (let z = -wz; z < wz; z += step) pts.push(x, roofY(x, z), z, x, roofY(x, z + step), z + step);
+    for (let z = -wz; z <= wz + 0.01; z += step) for (let x = -wx; x < wx; x += step) pts.push(x, roofY(x, z), z, x + step, roofY(x + step, z), z);
+    const g = new BufferGeometry();
+    g.setAttribute("position", new Float32BufferAttribute(pts, 3));
+    scene.add(new LineSegments(g, new LineBasicMaterial({ color: "#2a3552", transparent: true, opacity: 0.55 })));
+    const roofGeo = new PlaneGeometry(wx * 2, wz * 2, 24, 24);
+    roofGeo.rotateX(Math.PI / 2);
+    const p = roofGeo.attributes.position;
+    for (let i = 0; i < p.count; i++) p.setY(i, roofY(p.getX(i), p.getZ(i)) + 0.3);
+    roofGeo.computeVertexNormals();
+    // 屋頂只畫朝下那一面：在場內往上看是一片屋頂，俯瞰時從上面看穿進去
+    scene.add(new Mesh(roofGeo, new MeshBasicMaterial({ color: "#0a0e18" })));
+  }
+
+  // ── 看台：每一排一塊踏階（從座位資料算：同區同排同方向的座位連成一條），座位是小方塊 ──
+  const dummy = new Object3D();
+  {
+    const rows = new Map();
+    for (const s of seats) {
+      if (s.kind === "floor") continue;
+      const k = `${s.block}|${s.row}|${s.yaw.toFixed(2)}`;
+      if (!rows.has(k)) rows.set(k, []);
+      rows.get(k).push(s);
+    }
+    const treads = new InstancedMesh(new BoxGeometry(1, 1, 1), new MeshLambertMaterial({ color: "#262d42" }), rows.size);
+    let i = 0;
+    for (const list of rows.values()) {
+      const yaw = list[0].yaw, ax = Math.cos(yaw), az = -Math.sin(yaw);
+      let t0 = Infinity, t1 = -Infinity, sx = 0, sz = 0;
+      for (const s of list) { const t = s.x * ax + s.z * az; t0 = Math.min(t0, t); t1 = Math.max(t1, t); sx += s.x; sz += s.z; }
+      const cx = sx / list.length, cz = sz / list.length, tc = cx * ax + cz * az, mid = (t0 + t1) / 2;
+      const depth = 0.95, h = 2.2, y = list[0].y;
+      dummy.position.set(cx + ax * (mid - tc) - Math.sin(yaw) * 0.1, y - h / 2, cz + az * (mid - tc) - Math.cos(yaw) * 0.1);
+      dummy.rotation.set(0, yaw, 0);
+      dummy.scale.set(t1 - t0 + 0.7, h, depth);
+      dummy.updateMatrix();
+      treads.setMatrixAt(i++, dummy.matrix);
+    }
+    scene.add(treads);
+  }
+  // 座位：椅面＋椅背做成一個稍高的方塊，往後退一點；顏色分樓層，舞台後方的區暗一點
+  const seatGeo = new BoxGeometry(0.42, 0.5, 0.36);
+  seatGeo.translate(0, 0.25, 0.12);
+  const seatMesh = new InstancedMesh(seatGeo, new MeshLambertMaterial({ color: "#ffffff" }), seats.length);
+  const baseColor = [];
+  seats.forEach((s, i) => {
+    dummy.position.set(s.x, s.y, s.z);
+    dummy.rotation.set(0, s.yaw, 0);
+    dummy.scale.set(1, 1, 1);
+    dummy.updateMatrix();
+    seatMesh.setMatrixAt(i, dummy.matrix);
+    const c = new Color(LEVEL_COLOR[s.kind === "floor" ? "1F" : s.level] || "#556");
+    if (behind.has(s.block)) c.multiplyScalar(0.45);
+    baseColor.push(c);
+    seatMesh.setColorAt(i, c);
+  });
+  scene.add(seatMesh);
+
+  // 區名：浮在每區上方，俯瞰時才顯示
+  const labels = new Group();
+  scene.add(labels);
+  {
+    const groups = new Map();
+    for (const s of seats) {
+      if (!groups.has(s.block)) groups.set(s.block, { n: 0, x: 0, y: 0, z: 0, floor: s.kind === "floor" });
+      const g = groups.get(s.block);
+      g.n++; g.x += s.x; g.y = Math.max(g.y, s.y); g.z += s.z;
+    }
+    for (const [id, g] of groups) {
+      const sp = textSprite(id, g.floor ? 2.6 : 4);
+      sp.position.set(g.x / g.n, g.y + (g.floor ? 3 : 5), g.z / g.n);
+      labels.add(sp);
+    }
+  }
+
+  // ── 舞台 ──
+  const st = prod.stage;
+  const stage = new Group();
+  scene.add(stage);
+  const deck = new Mesh(new BoxGeometry(st.w, st.h, st.d), new MeshLambertMaterial({ color: "#1b2030" }));
+  deck.position.set(0, st.h / 2, zStage(st.setback + st.d / 2));
+  stage.add(deck);
+  // 舞台前緣的 LED 燈條
+  const lip = new Mesh(new BoxGeometry(st.w, 0.12, 0.05), new MeshBasicMaterial({ color: ADO_BLUE }));
+  lip.position.set(0, st.h - 0.08, zStage(st.setback + st.d) + 0.03);
+  stage.add(lip);
+
+  // 籠子（參數見 productions/；形狀之後照官方 Live 截圖調）：欄杆平均分在四邊，上下各一圈框
+  const cg = prod.cage, cagePos = V3(cg.at);
+  const cage = new Group();
+  cage.position.copy(cagePos);
+  stage.add(cage);
+  const metal = new MeshLambertMaterial({ color: "#c9d3e6", emissive: "#2a3550" });
+  {
+    const per = 2 * (cg.w + cg.d), n = cg.bars, barGeo = new CylinderGeometry(cg.bar, cg.bar, cg.h, 6);
+    for (let i = 0; i < n; i++) {
+      let t = (i / n) * per, x, z;
+      if (t < cg.w) { x = -cg.w / 2 + t; z = -cg.d / 2; }
+      else if ((t -= cg.w) < cg.d) { x = cg.w / 2; z = -cg.d / 2 + t; }
+      else if ((t -= cg.d) < cg.w) { x = cg.w / 2 - t; z = cg.d / 2; }
+      else { t -= cg.w; x = -cg.w / 2; z = cg.d / 2 - t; }
+      const bar = new Mesh(barGeo, metal);
+      bar.position.set(x, cg.h / 2, z);
+      cage.add(bar);
+    }
+    for (const y of [0.04, cg.h]) {
+      for (const [w, d, x, z] of [[cg.w, 0.08, 0, -cg.d / 2], [cg.w, 0.08, 0, cg.d / 2], [0.08, cg.d, -cg.w / 2, 0], [0.08, cg.d, cg.w / 2, 0]]) {
+        const beam = new Mesh(new BoxGeometry(w, 0.08, d), metal);
+        beam.position.set(x, y, z);
+        cage.add(beam);
+      }
+    }
+    if (cg.roof === "flat") {
+      const top = new Mesh(new PlaneGeometry(cg.w, cg.d), new MeshBasicMaterial({ color: "#101522", transparent: true, opacity: 0.6, side: DoubleSide }));
+      top.rotation.x = -Math.PI / 2;
+      top.position.y = cg.h;
+      cage.add(top);
+    }
+    // 籠子裡的 Ado：背光的剪影（她不露臉，現場也是這個樣子），永遠轉向鏡頭
+    const ado = new Sprite(new SpriteMaterial({ map: silhouetteTexture(), transparent: true, depthWrite: false }));
+    ado.scale.set(1.25, 2.1, 1);
+    ado.position.set(0, 1.05, 0);
+    cage.add(ado);
+    // 頭頂打下來的光錐
+    const cone = new Mesh(new ConeGeometry(cg.w * 0.75, 12, 24, 1, true), new MeshBasicMaterial({ color: "#7cc8ff", transparent: true, opacity: 0.08, blending: AdditiveBlending, depthWrite: false, side: DoubleSide }));
+    cone.position.set(0, 6, 0);
+    cage.add(cone);
+  }
+
+  // ── 螢幕：主螢幕先放靜態的手燈色畫面（P2 換成 MV），側螢幕是籠子特寫 ──
+  for (const sc of prod.screens || []) {
+    const frame = new Mesh(new BoxGeometry(sc.w + 0.5, sc.h + 0.5, 0.4), new MeshLambertMaterial({ color: "#0b0e16" }));
+    const pos = V3(sc.at);
+    frame.position.set(pos.x, pos.y, pos.z - 0.25);
+    scene.add(frame);
+    const tex = sc.feed === "penlight" ? penlightTexture(sc.w / sc.h) : camTexture(sc.w / sc.h);
+    const screen = new Mesh(new PlaneGeometry(sc.w, sc.h), new MeshBasicMaterial({ map: tex, toneMapped: false }));
+    screen.position.copy(pos);
+    scene.add(screen);
+    // 腳架
+    const leg = new Mesh(new BoxGeometry(0.4, pos.y - sc.h / 2, 0.4), new MeshLambertMaterial({ color: "#111520" }));
+    leg.position.set(pos.x, (pos.y - sc.h / 2) / 2, pos.z - 0.3);
+    scene.add(leg);
+  }
+
+  // ── 選到的座位：俯瞰時一根光柱標出來 ──
+  const pin = new Group();
+  const beam = new Mesh(new CylinderGeometry(0.25, 0.25, 30, 12, 1, true), new MeshBasicMaterial({ color: "#f59e0b", transparent: true, opacity: 0.35, blending: AdditiveBlending, depthWrite: false }));
+  beam.position.y = 15;
+  pin.add(beam);
+  const ring = new Mesh(new CylinderGeometry(0.9, 0.9, 0.06, 24), new MeshBasicMaterial({ color: "#f59e0b" }));
+  ring.position.y = 0.05;
+  pin.add(ring);
+  pin.visible = false;
+  scene.add(pin);
+
+  // ── 鏡頭 ──
+  const orbit = new OrbitControls(camera, renderer.domElement);
+  orbit.target.copy(OVER_TARGET);
+  orbit.enableDamping = true;
+  orbit.dampingFactor = 0.08;
+  orbit.minDistance = 12;
+  orbit.maxDistance = 170;
+  orbit.maxPolarAngle = Math.PI / 2 - 0.04;
+  orbit.update();
+
+  let mode = "over", seat = null, seatIdx = -1, eyeH = 1.55;
+  let yaw = 0, pitch = 0, hfov = HFOV, fwdYaw = 0;   // 座位視角：yaw/pitch 是看的方向（弧度，three.js 的轉法）
+  let fly = null;
+  const eyePos = () => new Vector3(seat.x, seat.y + eyeH, seat.z);
+  const cageTarget = new Vector3(...targets.cage);
+
+  function setFov() {
+    const aspect = camera.aspect || 1;
+    const h = mode === "seat" ? hfov : 62;
+    camera.fov = Math.min(80, MathUtils.radToDeg(2 * Math.atan(Math.tan(MathUtils.degToRad(h) / 2) / aspect)));
+    camera.updateProjectionMatrix();
+  }
+  function lookDir() {
+    return new Vector3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
+  }
+  function aimAt(p) {
+    const d = p.clone().sub(camera.position);
+    yaw = Math.atan2(d.x, d.z);
+    pitch = Math.atan2(d.y, Math.hypot(d.x, d.z));
+  }
+  const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
+  function clampLook() {
+    const rel = wrap(yaw - fwdYaw), lim = MathUtils.degToRad(150);
+    yaw = fwdYaw + MathUtils.clamp(rel, -lim, lim);
+    pitch = MathUtils.clamp(pitch, -MathUtils.degToRad(60), MathUtils.degToRad(60));
+  }
+  function applySeatCam() {
+    camera.position.copy(eyePos());
+    camera.lookAt(camera.position.clone().add(lookDir()));
+  }
+
+  function startFly(toPos, toLook, done) {
+    const fromPos = camera.position.clone();
+    const fromLook = camera.position.clone().add(camera.getWorldDirection(new Vector3()).multiplyScalar(20));
+    if (reduce) { camera.position.copy(toPos); camera.lookAt(toLook); done(); return; }
+    const mid = fromPos.clone().lerp(toPos, 0.5);
+    const ctrl = new Vector3(mid.x * 0.5, Math.max(fromPos.y, toPos.y) + Math.min(30, fromPos.distanceTo(toPos) * 0.35), mid.z * 0.5);
+    fly = { t0: performance.now(), dur: 1200, fromPos, toPos, fromLook, toLook, ctrl, done };
+  }
+  function stepFly(now) {
+    const k = Math.min(1, (now - fly.t0) / fly.dur), e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+    const a = fly.fromPos.clone().lerp(fly.ctrl, e), b = fly.ctrl.clone().lerp(fly.toPos, e);
+    camera.position.copy(a.lerp(b, e));
+    camera.lookAt(fly.fromLook.clone().lerp(fly.toLook, e));
+    if (k >= 1) { const d = fly.done; fly = null; d(); }
+  }
+
+  function enterSeat(opts = {}) {
+    mode = "seat";
+    orbit.enabled = false;
+    labels.visible = false;
+    pin.visible = false;
+    fwdYaw = seat.yaw;
+    const to = eyePos();
+    const finish = () => { camera.position.copy(to); aimAt(cageTarget); clampLook(); applySeatCam(); setFov(); };
+    hfov = HFOV;
+    if (opts.fly) startFly(to, cageTarget, finish);
+    else finish();
+  }
+  function enterOver(opts = {}) {
+    mode = "over";
+    labels.visible = true;
+    pin.visible = !!seat;
+    setFov();
+    let pos = OVER_POS.clone(), target = OVER_TARGET.clone();
+    if (seat) {
+      // 從座位往後上方拉開，看得到座位和舞台
+      const s = new Vector3(seat.x, seat.y, seat.z), away = s.clone().setY(0).normalize();
+      pos = s.clone().add(away.multiplyScalar(22)).add(new Vector3(0, 24, 0));
+      target = s.clone().lerp(cageTarget, 0.45);
+    }
+    const finish = () => { camera.position.copy(pos); orbit.target.copy(target); orbit.enabled = true; orbit.update(); };
+    if (opts.fly) { orbit.enabled = false; startFly(pos, target, finish); }
+    else finish();
+  }
+
+  function highlight(i) {
+    if (seatIdx >= 0) seatMesh.setColorAt(seatIdx, baseColor[seatIdx]);
+    seatIdx = i;
+    if (i >= 0) seatMesh.setColorAt(i, PICKED);
+    seatMesh.instanceColor.needsUpdate = true;
+  }
+
+  // ── 操作：座位視角的拖曳、縮放；點座位 ──
+  const el = renderer.domElement;
+  const pointers = new Map();
+  let downAt = null, pinch0 = 0, hfov0 = HFOV;
+  el.addEventListener("pointerdown", e => {
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    downAt = { x: e.clientX, y: e.clientY, t: performance.now(), moved: false };
+    if (pointers.size === 2) { const [a, b] = [...pointers.values()]; pinch0 = Math.hypot(a.x - b.x, a.y - b.y); hfov0 = hfov; }
+    if (mode === "seat") el.setPointerCapture(e.pointerId);
+  });
+  el.addEventListener("pointermove", e => {
+    const p = pointers.get(e.pointerId);
+    if (!p) return;
+    const dx = e.clientX - p.x, dy = e.clientY - p.y;
+    p.x = e.clientX; p.y = e.clientY;
+    if (downAt && Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) > 6) downAt.moved = true;
+    if (mode !== "seat" || fly) return;
+    if (pointers.size === 2) {
+      const [a, b] = [...pointers.values()], d = Math.hypot(a.x - b.x, a.y - b.y);
+      if (pinch0 > 0) { hfov = MathUtils.clamp(hfov0 * pinch0 / d, HFOV_MIN, HFOV); setFov(); }
+      return;
+    }
+    const k = MathUtils.degToRad(camera.fov) / el.clientHeight;
+    yaw += dx * k; pitch += dy * k;
+    clampLook();
+    applySeatCam();
+  });
+  const up = e => {
+    pointers.delete(e.pointerId);
+    if (pointers.size < 2) pinch0 = 0;
+    if (downAt && !downAt.moved && performance.now() - downAt.t < 500 && e.type === "pointerup") pick(e);
+    if (!pointers.size) downAt = null;
+  };
+  el.addEventListener("pointerup", up);
+  el.addEventListener("pointercancel", up);
+  el.addEventListener("wheel", e => {
+    if (mode !== "seat") return;
+    e.preventDefault();
+    hfov = MathUtils.clamp(hfov * Math.exp(e.deltaY * 0.0015), HFOV_MIN, HFOV);
+    setFov();
+  }, { passive: false });
+
+  const ray = new Raycaster(), ndc = new Vector2();
+  function pick(e) {
+    const r = el.getBoundingClientRect();
+    ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+    ray.setFromCamera(ndc, camera);
+    const hit = ray.intersectObject(seatMesh, false)[0];
+    if (hit && hit.instanceId != null && onPick) onPick(seats[hit.instanceId]);
+  }
+
+  // ── 尺寸、畫面迴圈（看不到時暫停；太慢就降解析度） ──
+  function resize() {
+    const w = container.clientWidth, h = container.clientHeight;
+    if (!w || !h) return;
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    setFov();
+  }
+  const ro = new ResizeObserver(resize);
+  ro.observe(container);
+  resize();
+
+  let visible = true, raf = 0, frames = 0, tAcc = 0, last = performance.now();
+  const io = new IntersectionObserver(es => { visible = es[0].isIntersecting; if (visible && !raf) loop(); });
+  io.observe(container);
+  function loop() {
+    raf = 0;
+    if (!visible || document.hidden) return;
+    const now = performance.now();
+    if (fly) stepFly(now);
+    else if (mode === "over") orbit.update();
+    renderer.render(scene, camera);
+    // 動態解析度：平均一幀超過 22ms（約 45fps 以下）就降一點
+    tAcc += now - last; last = now;
+    if (++frames === 90) {
+      if (tAcc / frames > 22 && pixelRatio > 1) { pixelRatio = Math.max(1, pixelRatio - 0.25); renderer.setPixelRatio(pixelRatio); resize(); }
+      frames = 0; tAcc = 0;
+    }
+    raf = requestAnimationFrame(loop);
+  }
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && !raf) { last = performance.now(); loop(); } });
+  loop();
+
+  return {
+    setSeat(s, eye, opts = {}) {
+      seat = s;
+      eyeH = eye;
+      highlight(seats.indexOf(s));
+      pin.position.set(s.x, s.y, s.z);
+      enterSeat({ fly: !!opts.fly });
+    },
+    setEye(eye) {
+      eyeH = eye;
+      if (mode === "seat" && seat && !fly) { const d = lookDir(); camera.position.copy(eyePos()); aimAt(camera.position.clone().add(d)); applySeatCam(); }
+    },
+    setMode(m, opts = {}) {
+      if (m === "seat" && seat) enterSeat(opts);
+      else if (m === "over") enterOver(opts);
+    },
+    getState() {
+      return { mode, flying: !!fly, seat: seat && `${seat.block}-${seat.row}-${seat.num}`, camera: camera.position.toArray().map(v => +v.toFixed(2)), fov: +camera.fov.toFixed(1), pixelRatio };
+    },
+    resize,
+    dispose() { cancelAnimationFrame(raf); ro.disconnect(); io.disconnect(); orbit.dispose(); renderer.dispose(); el.remove(); }
+  };
+}
+
+// ── 畫布貼圖 ──
+function canvas(w, h) {
+  const c = document.createElement("canvas");
+  c.width = w; c.height = h;
+  return [c, c.getContext("2d")];
+}
+
+function textSprite(text, size) {
+  const [c, g] = canvas(128, 128);
+  g.fillStyle = "rgba(5,7,13,.72)";
+  g.beginPath(); g.arc(64, 64, 56, 0, Math.PI * 2); g.fill();
+  g.fillStyle = "#f8fafc";
+  g.font = `700 ${text.length > 1 ? 50 : 64}px system-ui, sans-serif`;
+  g.textAlign = "center"; g.textBaseline = "middle";
+  g.fillText(text, 64, 68);
+  const tex = new CanvasTexture(c);
+  tex.colorSpace = SRGBColorSpace;
+  const sp = new Sprite(new SpriteMaterial({ map: tex, depthTest: false, transparent: true }));
+  sp.scale.set(size, size, 1);
+  sp.renderOrder = 10;
+  return sp;
+}
+
+// 主螢幕的靜態畫面：深色底、散景的手燈光點（站上的手燈色）、中間一條 Ado 藍的光帶
+function penlightTexture(aspect) {
+  const W = 1024, H = Math.round(W / aspect);
+  const [c, g] = canvas(W, H);
+  const bg = g.createLinearGradient(0, 0, 0, H);
+  bg.addColorStop(0, "#04060c"); bg.addColorStop(1, "#0b1830");
+  g.fillStyle = bg; g.fillRect(0, 0, W, H);
+  let seed = 7;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  g.globalCompositeOperation = "lighter";
+  for (let i = 0; i < 240; i++) {
+    const x = rnd() * W, y = H * (0.45 + rnd() * 0.6), r = 4 + rnd() * rnd() * 26, col = PEN[Math.floor(rnd() * PEN.length)];
+    const gr = g.createRadialGradient(x, y, 0, x, y, r);
+    gr.addColorStop(0, col); gr.addColorStop(1, "transparent");
+    g.globalAlpha = 0.35 + rnd() * 0.5;
+    g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+  }
+  g.globalAlpha = 1;
+  const band = g.createLinearGradient(0, H * 0.3, 0, H * 0.5);
+  band.addColorStop(0, "transparent"); band.addColorStop(0.5, "rgba(2,180,245,.55)"); band.addColorStop(1, "transparent");
+  g.fillStyle = band; g.fillRect(0, H * 0.3, W, H * 0.2);
+  g.globalCompositeOperation = "source-over";
+  g.fillStyle = "#f8fafc";
+  g.textAlign = "center"; g.textBaseline = "middle";
+  g.font = `800 ${Math.round(H * 0.14)}px system-ui, sans-serif`;
+  g.fillText("Ado", W / 2, H * 0.36);
+  g.font = `600 ${Math.round(H * 0.05)}px system-ui, sans-serif`;
+  g.fillStyle = "rgba(248,250,252,.8)";
+  g.fillText("UTATTEMITA TOUR 2027", W / 2, H * 0.47);
+  const tex = new CanvasTexture(c);
+  tex.colorSpace = SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
+
+// 側螢幕：籠子裡剪影的「直播鏡頭」特寫＋掃描線
+function camTexture(aspect) {
+  const W = 256, H = Math.round(W / aspect);
+  const [c, g] = canvas(W, H);
+  const bg = g.createRadialGradient(W / 2, H * 0.45, 10, W / 2, H * 0.45, H * 0.7);
+  bg.addColorStop(0, "#1d5a8c"); bg.addColorStop(1, "#05070d");
+  g.fillStyle = bg; g.fillRect(0, 0, W, H);
+  drawSilhouette(g, W / 2, H * 0.2, H * 0.75, "#03050a");
+  g.strokeStyle = "rgba(200,220,255,.5)"; g.lineWidth = 3;
+  for (let i = 0; i <= 6; i++) { const x = W * (0.12 + i * 0.127); g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); }
+  g.fillStyle = "rgba(255,255,255,.06)";
+  for (let y = 0; y < H; y += 4) g.fillRect(0, y, W, 1);
+  const tex = new CanvasTexture(c);
+  tex.colorSpace = SRGBColorSpace;
+  return tex;
+}
+
+function silhouetteTexture() {
+  const [c, g] = canvas(128, 216);
+  const glow = g.createRadialGradient(64, 80, 6, 64, 90, 110);
+  glow.addColorStop(0, "rgba(124,200,255,.75)"); glow.addColorStop(1, "rgba(124,200,255,0)");
+  g.fillStyle = glow; g.fillRect(0, 0, 128, 216);
+  drawSilhouette(g, 64, 10, 200, "#020308");
+  const tex = new CanvasTexture(c);
+  tex.colorSpace = SRGBColorSpace;
+  return tex;
+}
+
+// 人形剪影：頭、長髮、一手舉麥克風、長外套下擺
+function drawSilhouette(g, cx, top, h, color) {
+  const u = h / 100;
+  g.fillStyle = color;
+  g.beginPath(); g.ellipse(cx, top + 9 * u, 6.5 * u, 8 * u, 0, 0, Math.PI * 2); g.fill();
+  g.beginPath();
+  g.moveTo(cx - 7 * u, top + 8 * u);
+  g.quadraticCurveTo(cx - 10 * u, top + 26 * u, cx - 8 * u, top + 30 * u);
+  g.lineTo(cx + 8 * u, top + 30 * u);
+  g.quadraticCurveTo(cx + 10 * u, top + 26 * u, cx + 7 * u, top + 8 * u);
+  g.fill();
+  g.beginPath();
+  g.moveTo(cx - 12 * u, top + 22 * u);
+  g.lineTo(cx + 12 * u, top + 22 * u);
+  g.lineTo(cx + 9 * u, top + 52 * u);
+  g.lineTo(cx + 19 * u, top + 98 * u);
+  g.lineTo(cx - 19 * u, top + 98 * u);
+  g.lineTo(cx - 9 * u, top + 52 * u);
+  g.closePath(); g.fill();
+  g.lineWidth = 5 * u; g.lineCap = "round"; g.strokeStyle = color;
+  g.beginPath(); g.moveTo(cx - 11 * u, top + 24 * u); g.lineTo(cx - 15 * u, top + 42 * u); g.lineTo(cx - 13 * u, top + 58 * u); g.stroke();
+  g.beginPath(); g.moveTo(cx + 11 * u, top + 24 * u); g.lineTo(cx + 15 * u, top + 34 * u); g.lineTo(cx + 7 * u, top + 15 * u); g.stroke();
+  g.lineWidth = 3 * u;
+  g.beginPath(); g.moveTo(cx + 7 * u, top + 15 * u); g.lineTo(cx + 4 * u, top + 11 * u); g.stroke();
+}

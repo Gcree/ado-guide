@@ -268,6 +268,21 @@ const [cssOut, songsOut, appOut, karaokeSrcOut] = await Promise.all([
 
 // 新手須知／巡演頁不載主站腳本，全站微互動（js/micro.js）壓縮後直接內嵌
 const microInline = (await minifyJs(read("js/micro.js"))).replace(/<\/script/gi, "<\\/script");
+
+// 3D 場館頁（venue/<id>/，規劃見 docs/venue3d-plan.md）：場館（venues/）＋舞台製作（productions/）＋文案（shared/venue-copy.js）
+// 頁面腳本（js/venue-page.js）連同場館計算和資料壓縮後內嵌，沒有 3D 也能用；3D 是 assets/venue3d.js（原始碼在 tools/stage3d/venue3d/），有 WebGL 才載
+const VENUE = require(path.join(root, "shared/venue.js"));
+const VENUE_COPY = require(path.join(root, "shared/venue-copy.js"));
+const jsIn = dir => (fs.existsSync(path.join(root, dir)) ? fs.readdirSync(path.join(root, dir)).filter(f => f.endsWith(".js")).sort().map(f => `${dir}/${f}`) : []);
+const VENUE_SRC = jsIn("venues"), PROD_SRC = jsIn("productions");
+const VENUES = VENUE_SRC.map(f => require(path.join(root, f)));
+const PRODUCTIONS = Object.fromEntries(PROD_SRC.map(f => require(path.join(root, f))).map(p => [p.id, p]));
+const venue3dPath = path.join(root, "assets/venue3d.js");
+const VENUE3DV = fs.existsSync(venue3dPath) ? hash(fs.readFileSync(venue3dPath)) : "";
+const venueInline = (await minifyJs(["shared/venue.js", ...VENUE_SRC, ...PROD_SRC, "js/venue-page.js"].map(read).join("\n;\n"))).replace(/<\/script/gi, "<\\/script");
+// 場館用哪一個舞台製作：場次有 venue3d 指到這個場館的巡演（主打巡演優先）
+const venueTour = v => [...TOURS].sort((a, b) => (b.active ? 1 : 0) - (a.active ? 1 : 0)).find(t => (t.shows || []).some(sh => sh.venue3d === v.id));
+
 let src = read("index.html");
 src = mustReplace(src, /<span class="build">[^<]*<\/span>/, () => `<span class="build">${VERSION} · <time datetime="${UPDATED}">${UPDATED}</time></span>`, "index.html span.build");
 src = mustReplace(src, /style\.css\?v=[^"]*/, () => `style.css?v=${hash(cssOut)}`, "index.html style.css?v=");
@@ -1712,6 +1727,167 @@ function renderLang(L) {
   }
   homeHtml = mustReplace(homeHtml, '<section class="tour-cd-sec" id="tourBanner" hidden></section>', () => homeCdHtml, "home #tourBanner");
   write(`${L.dir}index.html`, homeHtml);
+
+  // ── 3D 場館頁（venue/<id>/）：獨立靜態頁，不載主站腳本；頁面腳本和資料內嵌，3D 另外載 ──
+  //    版面：麵包屑 → 標題 → 左邊 3D（底下固定準確度聲明）、右邊選座位＋資訊卡＋迷你座位圖＋側面視線圖 → 在這裡的場次 → 常見問題
+  for (const venue of VENUES) {
+    const tour = venueTour(venue);
+    const prod = tour && PRODUCTIONS[tour.production || tour.id];
+    const VC = VENUE_COPY[L.code];
+    if (!prod || !VC) continue;
+    const rest = `venue/${venue.id}/`;
+    const url = home + rest;
+    if (L.code === "zh") urls.push(rest);
+    const vf = (str, ...a) => String(str).replace(/\{(\d)\}/g, (m, i) => a[+i]);
+    const vName = venue.name[L.code], vCity = venue.city[L.code];
+    const title = vf(VC.title, vName), desc = vf(VC.desc, vName, vCity);
+    const tc = tour.copy[L.code];
+    const tourRest = `tour/${tour.id}/`;
+    const shows = (tour.shows || []).filter(sh => sh.venue3d === venue.id);
+
+    // 迷你座位圖：看台照這個配置（可動席收起來的不畫）＋地板區＋舞台＋目前座位的點
+    const seats = VENUE.allSeats(venue, prod);
+    const S = 4, MW = venue.shell.walls.x + 4, MD = venue.shell.walls.z + 4;
+    const mx = x => +((x + MW) * S).toFixed(1), mz = z => +((z + MD) * S).toFixed(1);
+    const floorGroups = [...new Set(seats.filter(s => s.kind === "floor").map(s => s.block))].map(b => {
+      const ss = seats.filter(s => s.block === b);
+      const x0 = Math.min(...ss.map(s => s.x)) - .3, x1 = Math.max(...ss.map(s => s.x)) + .3;
+      const z0 = Math.min(...ss.map(s => s.z)) - .45, z1 = Math.max(...ss.map(s => s.z)) + .45;
+      return `<g class="vm-block vm-floorblock" data-block="${b}" data-level="1F" tabindex="0" role="button" aria-label="${esc(`${VC.floor} ${b}`)}"><rect class="vm-floor-seats" x="${mx(x0)}" y="${mz(z0)}" width="${((x1 - x0) * S).toFixed(1)}" height="${((z1 - z0) * S).toFixed(1)}" rx="3"/><text class="vm-label" x="${mx((x0 + x1) / 2)}" y="${mz((z0 + z1) / 2)}" text-anchor="middle" dominant-baseline="central">${b}</text></g>`;
+    }).join("");
+    const st = prod.stage, sz0 = -venue.floor.d / 2 + st.setback;
+    const stageSvg = `<rect class="vm-stage" x="${mx(-st.w / 2)}" y="${mz(sz0)}" width="${st.w * S}" height="${st.d * S}" rx="4"/><text class="vm-stage-label" x="${mx(0)}" y="${mz(sz0 + st.d / 2)}" text-anchor="middle" dominant-baseline="central">${esc(VC.stageMark)}</text>`;
+    const markSvg = `<g id="vmMark" class="vm-mark" style="display:none"><circle r="9"/><circle r="4"/></g>`;
+    let mapHtml = VENUE.mapSvg(venue, { seats, scale: S, lang: L.code, label: vf(VC.mapAlt, vName), extra: stageSvg + floorGroups + markSvg });
+    mapHtml = mapHtml.replace('role="img"', `role="group" data-scale="${S}"`);
+    // 舞台後方的區（可能不賣）在圖上淡一點
+    for (const b of (VENUE.layout(venue, prod).behind || [])) mapHtml = mapHtml.replace(`class="vm-block" data-block="${b}"`, `class="vm-block is-behind" data-block="${b}"`);
+
+    const arrowV = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 6l6 6-6 6"/></svg>`;
+    const fmtShow = sh => L.code === "en" ? `${sh.date.replace(/-/g, ".")} (${sh.day.en}) · START ${sh.start}` : `${sh.date.replace(/-/g, ".")}（${sh.day[L.code]}）START ${sh.start}`;
+    const showsHtml = shows.length ? `<section class="venue-shows" aria-labelledby="venueShowsH">
+        <h2 id="venueShowsH">${esc(VC.shows)}</h2>
+        <ul class="venue-show-list">${shows.map(sh => `<li><a class="venue-show" href="${tourRest}#show-${esc(sh.id)}"><span class="venue-show-date">${esc(fmtShow(sh))}</span><span class="venue-show-name">${esc(tc.name)}${sh.note && sh.note[L.code] ? `<small>${esc(sh.note[L.code])}</small>` : ""}</span>${arrowV}</a></li>`).join("")}</ul>
+        <p class="venue-links"><a class="tint-link" href="${tourRest}">${esc(VC.toTour)}${arrowV}</a><a class="tint-link" href="guide/#check">${esc(VC.toCheck)}${arrowV}</a></p>
+      </section>` : "";
+    const faqHtml = `<section class="faq venue-faq" aria-labelledby="venueFaqH">
+        <h2 id="venueFaqH">${esc(VC.faqTitle)}</h2>
+        <div class="faq-list">${VC.faqs.map(f => `<details class="faq-item"><summary>${esc(f.q)}</summary><p>${esc(f.a)}</p></details>`).join("")}</div>
+      </section>`;
+    const stepBtn = (which, d, lbl) => `<button type="button" class="venue-step" data-step="${which}" data-d="${d}" aria-label="${esc(`${lbl}：${d < 0 ? VC.minus : VC.plus}`)}">${d < 0 ? "−" : "+"}</button>`;
+    const RUNTIME_KEYS = ["floor", "seatStand", "seatFloor", "notFound", "rowHint", "rowRange", "toCage", "toScreen", "dir", "ahead", "right", "left", "down", "up", "eyeH", "eyeVal", "ticket", "gate", "gateVal", "predicted", "approx", "behind", "floorNote", "noTicket", "copy", "copied", "noGl", "reduced", "hint", "hintOver", "sideAlt"];
+    const cfg = {
+      venue: venue.id, prod: prod.id, lang: L.code,
+      asset: `${L.dir ? "../" : ""}assets/venue3d.js${VENUE3DV ? `?v=${VENUE3DV}` : ""}`,
+      t: Object.fromEntries(RUNTIME_KEYS.map(k => [k, VC[k]]))
+    };
+
+    const venueMain = `<main class="col venue-main" id="main">
+      <nav class="tour-crumb" aria-label="Breadcrumb">
+        <a href="./">${esc(L.name)}</a><span aria-hidden="true">/</span>
+        <a href="${tourRest}">${esc(tc.shortName)}</a><span aria-hidden="true">/</span>
+        <span aria-current="page">${esc(VC.nav)}</span>
+      </nav>
+      <header class="venue-head">
+        <span class="tour-badge">${esc(VC.badge)}</span>
+        <h1>${esc(vf(VC.h1, vName))}</h1>
+        <p class="venue-lead">${esc(VC.lead)}</p>
+      </header>
+
+      <div class="venue-app">
+        <section class="venue-view" aria-label="${esc(VC.nav)}">
+          <div class="venue-stage" id="venueStage">
+            <div class="venue-hud">
+              <div class="venue-modes" role="group" aria-label="${esc(VC.mSeat)} / ${esc(VC.mOver)}">
+                <button type="button" class="chip sm" data-mode="seat" aria-pressed="false">${esc(VC.mSeat)}</button>
+                <button type="button" class="chip sm" data-mode="over" aria-pressed="true">${esc(VC.mOver)}</button>
+              </div>
+              <p class="venue-hint" id="venueHint">${esc(VC.hintOver)}</p>
+            </div>
+            <p class="venue-loading" id="venueLoading">${esc(VC.loading)}</p>
+            <div class="venue-fallback" id="venueFallback" hidden>
+              <p id="venueFallbackMsg">${esc(VC.noGl)}</p>
+              <button type="button" class="chip sm" id="venueOpen3d" hidden>${esc(VC.open3d)}</button>
+            </div>
+            <noscript><p class="venue-fallback">${esc(VC.noGl)}</p></noscript>
+          </div>
+          <p class="venue-disclaimer" id="venueDisclaimer"><strong>${esc(VC.predicted)}</strong>${esc(VC.disclaimer)}</p>
+        </section>
+
+        <aside class="venue-panel">
+          <form class="venue-card venue-pick" id="venuePick" autocomplete="off">
+            <h2>${esc(VC.pick)}</h2>
+            <div class="venue-code">
+              <label class="sr-only" for="venueCode">${esc(VC.code)}</label>
+              <input id="venueCode" type="text" inputmode="text" enterkeyhint="go" spellcheck="false" placeholder="${esc(VC.codePh)}">
+              <button type="submit" class="btn primary">${esc(VC.go)}</button>
+            </div>
+            <div class="venue-fields">
+              <label class="venue-field"><span>${esc(VC.block)}</span><select id="venueBlock"></select></label>
+              <div class="venue-field"><label for="venueRow">${esc(VC.row)}</label><span class="venue-stepper">${stepBtn("row", -1, VC.row)}<input id="venueRow" type="number" inputmode="numeric" min="1" max="99">${stepBtn("row", 1, VC.row)}</span></div>
+              <div class="venue-field"><label for="venueNum">${esc(VC.num)}</label><span class="venue-stepper">${stepBtn("num", -1, VC.num)}<input id="venueNum" type="number" inputmode="numeric" min="1" max="999">${stepBtn("num", 1, VC.num)}</span></div>
+            </div>
+            <p class="venue-msg" id="venuePickMsg" role="alert" hidden></p>
+          </form>
+
+          <section class="venue-card venue-info is-empty" id="venueInfo" aria-live="polite" aria-labelledby="venueSeatName">
+            <h2 id="venueSeatName">${esc(VC.pick)}</h2>
+            <dl class="venue-stats" id="venueStats"></dl>
+            <ul class="venue-notes" id="venueNotes" hidden></ul>
+            <fieldset class="venue-eye">
+              <legend>${esc(VC.eyeLabel)}</legend>
+              <label><input type="radio" name="venueEye" value="stand" checked><span>${esc(VC.stand)}</span></label>
+              <label><input type="radio" name="venueEye" value="sit"><span>${esc(VC.sit)}</span></label>
+              <p>${esc(VC.sitNote)}</p>
+            </fieldset>
+            <figure class="venue-side-fig">
+              <svg class="venue-side" id="venueSide" role="img" viewBox="0 0 320 150" aria-label="${esc(VC.side)}"></svg>
+              <figcaption>${esc(VC.side)}</figcaption>
+            </figure>
+            <button type="button" class="chip sm venue-copy" id="venueCopy"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg><span>${esc(VC.copy)}</span></button>
+          </section>
+
+          <figure class="venue-card venue-map-wrap">
+            ${mapHtml}
+            <figcaption>${esc(VC.map)}</figcaption>
+          </figure>
+        </aside>
+      </div>
+
+      ${showsHtml}
+      ${faqHtml}
+      <script type="application/json" id="venueCfg">${json(cfg)}</script>
+    </main>`;
+
+    const venueLd = {
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "WebPage", "@id": `${url}#webpage`, "url": url, "name": title, "description": desc, "inLanguage": L.html,
+          "isPartOf": { "@type": "WebSite", "@id": `${home}#website` },
+          "about": { "@type": "StadiumOrArena", "name": venue.name.ja, "alternateName": [venue.name.en, venue.name.zh], "address": { "@type": "PostalAddress", "addressLocality": "Tokyo", "addressCountry": "JP" } },
+          "dateModified": venue.updated || UPDATED,
+          "breadcrumb": { "@id": `${url}#breadcrumb` }
+        },
+        {
+          "@type": "BreadcrumbList", "@id": `${url}#breadcrumb`,
+          "itemListElement": [
+            { "@type": "ListItem", "position": 1, "name": L.name, "item": home },
+            { "@type": "ListItem", "position": 2, "name": tc.shortName, "item": home + tourRest },
+            { "@type": "ListItem", "position": 3, "name": VC.nav, "item": url }
+          ]
+        },
+        { "@type": "FAQPage", "@id": `${url}#faq`, "mainEntity": VC.faqs.map(f => ({ "@type": "Question", "name": f.q, "acceptedAnswer": { "@type": "Answer", "text": f.a } })) }
+      ]
+    };
+    let venueHtml = page(tpl, L, T, { rest, base: "../../", title, desc, ld: venueLd });
+    venueHtml = mustReplace(venueHtml, "<body>", '<body class="on-tour on-venue">', "venue <body>");
+    venueHtml = mustReplace(venueHtml, /<canvas id="fx"[\s\S]*?<div class="shell">/, '<div class="shell">', "venue strip canvases");
+    venueHtml = mustReplace(venueHtml, /<main class="col" id="main">[\s\S]*?<\/main>/, () => venueMain, "venue <main>");
+    venueHtml = venueHtml.replace(/<button type="button" id="(?:logBtn|feedbackBtn|pwaInstallBtn)"[^>]*>[^<]*<\/button>\s*/g, "");
+    venueHtml = mustReplace(venueHtml, /<div class="toast" id="toast"[\s\S]*?<\/body>/, () => `${tourInlineScript}\n<script>${venueInline}</script>\n</body>`, "venue strip dialogs & app scripts");
+    write(`${L.dir}${rest}index.html`, venueHtml);
+  }
 
   // ── 演唱會新手攻略＆手燈色票小抄（guide/）：跟巡演頁一樣是獨立靜態頁，不載主站大型腳本 ──
   //    找歌、篩選交給首頁；這頁只做：主標（目錄＋去首頁挑歌、巡演預習兩顆按鈕）→ ① 現場規定（禁令排最前）→ ② 全曲手燈顏色表 → ③ 常見問題
