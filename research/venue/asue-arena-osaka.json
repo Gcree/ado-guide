@@ -1,6 +1,6 @@
 {
   "id": "asue-arena-osaka",
-  "updated": "2026-12-10",
+  "updated": "2026-12-11",
   "note": "venues/asue-arena-osaka.js 每個數字的出處。official＝場館官方；chart＝公開座位表（不可轉載，只拿來讀區名、排號與座號範圍）；secondary＝第三方整理；measured＝從座位表量；estimate＝推估。",
   "sources": [
     {
@@ -18,8 +18,8 @@
       "title": "メインアリーナ座席表",
       "publisher": "大阪スポーツみどり財団（八幡屋公園）",
       "url": "https://www.yahataya-park.jp/osaka_arena/main/index.html",
-      "accessed": "2026-12-10",
-      "usedFor": "區名用 A–Z 字母（座位表是一張張圖，只確認了命名方式）"
+      "accessed": "2026-12-11",
+      "usedFor": "各區一張圖（main_arena_a.gif … main_arena_z.gif、main_arena_rb.gif）：每區席數（A 536、B／H／K／R 625、C／G／L 177、Q 148、D／F／M／P 204、E／N 306、J 723、RB 66；可動席 S 156、T／V／X／Z 160、U 152、W 240、Y 202，加起來剛好 5,932＋1,390）、每排從幾號到幾號、2F 每段從第幾排到第幾排、號碼方向。圖本身不可轉載，網站不放，只讀數字"
     },
     {
       "id": "livewalker",
@@ -156,12 +156,45 @@
       "value": "地板 4 × 7 區（A1–D7）、每區 13 排、每排 82 席（座寬 0.48m），四角照地板範圍裁掉，共 4,182 席",
       "source": "mama-premama, chipisblog",
       "note": "粉絲整理的列數（53–60）、番號（80–90）推回去；地板加固定席共約 10,100 席，扣掉舞台後方 M／N／P 約 9,200，官方最大 10,000 人"
+    },
+    {
+      "key": "official.fixed",
+      "value": "A 536、B 625、C 177、D 204、E 306、F 204、G 177、H 625、J 723、K 625、L 177、M 204、N 306、P 204、Q 148、R 625、RB 66（合計 5,932）",
+      "source": "seatmap"
+    },
+    {
+      "key": "official.retractable",
+      "value": "S 156、T 160、U 152、V 160、W 240、X 160、Y 202、Z 160（合計 1,390）",
+      "source": "seatmap"
+    },
+    {
+      "key": "blocks.rows",
+      "value": "E、N：3 段 × 1F 9 排（第 1 排 10 席、2–5 排 11、6–9 排 12）；D、F、M、P：同樣排法 2 段；A、J：2F 中間段 10–24 排、兩側 14–24 排，J 的 1F 3 段 × 11，A 的 1F 只有兩側各 6 席、中間是 RB；B、R、K、H：1F 3 段 × 11，2F 靠 A／J 那段 10–23 排、往角落變淺（10–21、10–18）；角落：直的一段 11 席 × 9 排＋2F 10–13 排 29 席，加一段扇形（Q 直的那段前 3 排沒有座位）",
+      "source": "seatmap"
+    },
+    {
+      "key": "blocks.numbering",
+      "value": "沿著看台從 E 經 A 繞一圈時號碼往下數：A 區 36 號在 B 那側、1 號在 R 那側；J 區 1 號在 H 那側",
+      "source": "seatmap"
+    },
+    {
+      "key": "RB",
+      "value": "A 區 1F 正中間，7 排、號碼一排接一排（1–10…51–60，第 7 排 61–66 中間是輪椅席），每排 8＋2 席",
+      "source": "seatmap"
+    },
+    {
+      "key": "retractable.rows",
+      "value": "可動席都是 8 排：S 2 段（前 2 排每段 9 席，其他 10）、W 3 段 × 10、T／V／X／Z 2 段 × 10、U 2 段（前排 8 席往後到 11 席）、Y 3 段（前排 7 席往後到 9–10 席）",
+      "source": "seatmap"
+    },
+    {
+      "key": "geometry.estimate",
+      "value": "看台前緣的曲線、排深、高度、每段在前緣上的位置是推估（照每段的寬度比例分配）；扇形的角落用一段直線排",
+      "source": "estimate"
     }
   ],
   "checks": [],
   "open": [
-    "各區、各排的實際座位數（官方座位表圖 A–Z 一張張讀）",
-    "1F A 區中間的 RB（貴賓席）配置",
     "演唱會時舞台實際放哪一端、哪些可動席會收起來",
     "入口：正面玄關大廳面向哪一側、進場後從哪裡進看台（官方フロアガイド只有樓層）",
     "可動席什麼時候恢復使用（官網公告）"

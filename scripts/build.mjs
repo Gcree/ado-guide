@@ -1767,14 +1767,20 @@ function renderLang(L) {
       const z0 = Math.min(...ss.map(s => s.z)) - .45, z1 = Math.max(...ss.map(s => s.z)) + .45;
       return `<g class="vm-block vm-floorblock" data-block="${b}" data-level="1F" tabindex="0" role="button" aria-label="${esc(`${VC.floor} ${b}`)}"><rect class="vm-floor-seats" x="${mx(x0)}" y="${mz(z0)}" width="${((x1 - x0) * S).toFixed(1)}" height="${((z1 - z0) * S).toFixed(1)}" rx="3"/><text class="vm-label" x="${mx((x0 + x1) / 2)}" y="${mz((z0 + z1) / 2)}" text-anchor="middle" dominant-baseline="central">${b}</text></g>`;
     }).join("");
-    const st = prod.stage, sz0 = -venue.floor.d / 2 + st.setback;
+    const st = prod.stage, sz0 = VENUE.origin(venue, prod) + st.setback;
     const stageSvg = `<rect class="vm-stage" x="${mx(-st.w / 2)}" y="${mz(sz0)}" width="${st.w * S}" height="${st.d * S}" rx="4"/><text class="vm-stage-label" x="${mx(0)}" y="${mz(sz0 + st.d / 2)}" text-anchor="middle" dominant-baseline="central">${esc(VC.stageMark)}</text>`;
     const markSvg = `<g id="vmMark" class="vm-mark" style="display:none"><circle r="9"/><circle r="4"/></g>`;
     // 展覽館只用一部分（製作有 partition）：畫出隔間牆，圖裁到牆為止
     const ar = VENUE.area(venue, prod);
-    const wallSvg = ar.wall != null ? `<line class="vm-partition" x1="${mx(-venue.shell.walls.x)}" y1="${mz(ar.wall)}" x2="${mx(venue.shell.walls.x)}" y2="${mz(ar.wall)}"/>` : "";
-    let mapHtml = VENUE.mapSvg(VENUE.venueFor(venue, prod), { seats, scale: S, lang: L.code, label: vf(VC.mapAlt, vName), extra: wallSvg + stageSvg + floorGroups + markSvg });
-    if (ar.wall != null) mapHtml = mapHtml.replace(/viewBox="0 0 ([\d.]+) [\d.]+"/, (m, w) => `viewBox="0 0 ${w} ${mz(ar.wall + 2)}"`);
+    //   舞台不靠牆（front）：舞台後面是後台，畫一條幕、圖從幕前面開始
+    const backstage = ar.z0 > -venue.floor.d / 2 + 0.5;
+    const hline = z => `<line class="vm-partition" x1="${mx(-venue.shell.walls.x)}" y1="${mz(z)}" x2="${mx(venue.shell.walls.x)}" y2="${mz(z)}"/>`;
+    const wallSvg = (ar.wall != null ? hline(ar.wall) : "") + (backstage ? hline(ar.z0) : "");
+    let mapHtml = VENUE.mapSvg(venue, { seats, scale: S, lang: L.code, label: vf(VC.mapAlt, vName), extra: wallSvg + stageSvg + floorGroups + markSvg });
+    if (ar.wall != null || backstage) mapHtml = mapHtml.replace(/viewBox="0 0 ([\d.]+) ([\d.]+)"/, (m, w, h) => {
+      const y0 = backstage ? mz(ar.z0 - 2) : 0, y1 = ar.wall != null ? mz(ar.wall + 2) : +h;
+      return `viewBox="0 ${y0} ${w} ${+(y1 - y0).toFixed(1)}"`;
+    });
     mapHtml = mapHtml.replace('role="img"', `role="group" data-scale="${S}"`);
     // 舞台後方的區（可能不賣）在圖上淡一點
     for (const b of (VENUE.layout(venue, prod).behind || [])) mapHtml = mapHtml.replace(`class="vm-block" data-block="${b}"`, `class="vm-block is-behind" data-block="${b}"`);
@@ -1861,7 +1867,7 @@ ${fullMain.replace("<!-- vf:langs -->", langs)}
     //   GitHub Pages 是靜態的，og:image 沒辦法照 ?seat= 換，所以每區一個網址；不進 sitemap、noindex，canonical 指回場館頁
     for (const b of cfg.shareBlocks) {
       const bRest = `${rest}b/${b.toLowerCase()}/`, bUrl = SITE + L.dir + bRest;
-      const blk = VENUE.venueFor(venue, prod).blocks.find(x => x.id === b);
+      const blk = venue.blocks.find(x => x.id === b);
       const label = blk ? blk.label[L.code] : `${VC.floor} ${b}`;
       const bTitle = vf(VC.blockTitle, label, vName), code = VENUE.seatCode(VENUE.blockSeat(seats, b));
       const img = venueOg(venue.id, b.toLowerCase());

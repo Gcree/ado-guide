@@ -177,7 +177,7 @@
 
   // 解析「D-20-70」「D 20 70」「d20-70」
   function parseSeat(str) {
-    const m = String(str || "").trim().toUpperCase().match(/^([A-Z])\s*[-\s]?\s*(\d{1,2})\s*[-\s]\s*(\d{1,3})$/);
+    const m = String(str || "").trim().toUpperCase().match(/^([A-Z]{1,2})\s*[-\s]?\s*(\d{1,2})\s*[-\s]\s*(\d{1,3})$/);   // 區名 1–2 個字母（大阪 RB）
     return m ? { block: m[1], row: +m[2], num: +m[3] } : null;
   }
 
@@ -265,8 +265,12 @@
 
   // ── 舞台製作（productions/<id>.js）：舞台框 → 場館座標、地板座位、看的目標、票種 ──
   // 舞台框的原點在「舞台那端地板邊緣」正中間，+z 往觀眾那邊
-  function toVenue(venue, p) {
-    return [p[0], p[1], r2(-venue.floor.d / 2 + p[2])];
+  //   舞台不靠牆時（展覽館：舞台後面當後台），場館配置寫 front：舞台框原點離舞台那端地板邊緣幾公尺
+  function origin(venue, prod) {
+    return r2(-venue.floor.d / 2 + ((prod && layout(venue, prod).front) || 0));
+  }
+  function toVenue(venue, p, prod) {
+    return [p[0], p[1], r2(origin(venue, prod) + p[2])];
   }
 
   // 這個製作在這個場館的配置（retract、behind、floor、partition）
@@ -275,11 +279,11 @@
   }
 
   // 這個製作用到的場內範圍（場館座標的 z）：展覽館只用一部分時，製作寫 partition（舞台框的 z，隔間牆的位置）
-  //   回傳 { z0, z1, wall }：z0 舞台那端、z1 觀眾最後面；wall 有隔間牆時是牆的 z，沒有是 null
+  //   回傳 { z0, z1, wall }：z0 舞台框原點（舞台那端；有 front 時舞台後面是後台）、z1 觀眾最後面；wall 有隔間牆時是牆的 z，沒有是 null
   function area(venue, prod) {
-    const hd = venue.floor.d / 2, part = prod ? layout(venue, prod).partition : null;
-    const wall = part != null ? r2(-hd + part) : null;
-    return { z0: -hd, z1: wall != null ? wall : hd, wall };
+    const hd = venue.floor.d / 2, part = prod ? layout(venue, prod).partition : null, z0 = origin(venue, prod);
+    const wall = part != null ? r2(z0 + part) : null;
+    return { z0, z1: wall != null ? wall : hd, wall };
   }
 
   // 地板座位：區名＝字母（從舞台往後）＋數字（面向舞台從左到右），區內排從 1 開始、號碼從左邊開始
@@ -288,7 +292,7 @@
     const f = layout(venue, prod).floor;
     if (!f) return [];
     const out = [];
-    const hw = venue.floor.w / 2, hd = venue.floor.d / 2, ch = venue.floor.chamfer || 0, m = f.fit || 0;
+    const hw = venue.floor.w / 2, hd = venue.floor.d / 2, ch = venue.floor.chamfer || 0, m = f.fit || 0, z00 = origin(venue, prod);
     const inside = (x, z) => !m || (Math.abs(x) <= hw - m + 1e-6 && Math.abs(z) <= hd - m + 1e-6 && Math.abs(x) + Math.abs(z) <= hw + hd - ch - m * Math.SQRT2 + 1e-6);
     const widths = f.cols.map(n => (n - 1) * f.pitch);
     const total = widths.reduce((a, b) => a + b, 0) + f.colAisle * (f.cols.length - 1);
@@ -299,7 +303,7 @@
       f.cols.forEach((n, ci) => {
         const block = `${letter}${ci + 1}`;
         for (let row = 1; row <= f.rowsPer; row++) {
-          const z = -venue.floor.d / 2 + zStart + (row - 1) * f.dd;
+          const z = z00 + zStart + (row - 1) * f.dd;
           for (let num = 1; num <= n; num++) {
             if (!inside(x0 + (num - 1) * f.pitch, z)) continue;
             out.push({ block, level: "1F", kind: "floor", row, num, x: r2(x0 + (num - 1) * f.pitch), y: 0, z: r2(z), yaw: r2(Math.PI) });
@@ -311,19 +315,10 @@
     return out;
   }
 
-  // 這個製作在這個場館用的看台：展覽館的可動階段席可以搬，製作可以自己擺（layout.stands，寫法跟場館的 blocks 一樣、場館座標）；
-  //   有 stands 時，場館資料裡只有可動席的區（官方平面圖的擺法）都不用，換成製作的
-  function venueFor(venue, prod) {
-    const st = prod && layout(venue, prod).stands;
-    if (!st) return venue;
-    const onlyRetract = b => !b.like && b.parts.every(p => p.kind === "retractable");
-    return { ...venue, blocks: [...venue.blocks.filter(b => !onlyRetract(b)), ...st] };
-  }
-
   // 整場的座位：看台（照配置收起可動席）＋地板
   function allSeats(venue, prod) {
     const lay = prod ? layout(venue, prod) : {};
-    return [...buildSeats(venueFor(venue, prod), { retract: lay.retract }), ...(prod ? buildFloorSeats(venue, prod) : [])];
+    return [...buildSeats(venue, { retract: lay.retract }), ...(prod ? buildFloorSeats(venue, prod) : [])];
   }
 
   // 從座位看的目標：籠子裡 Ado 的胸口高度、主螢幕中心
@@ -342,8 +337,8 @@
   function targets(venue, prod) {
     const c = prod.cage, main = screens(venue, prod).find(s => s.id === "main");
     return {
-      cage: toVenue(venue, [c.at[0], c.at[1] + 1.3, c.at[2]]),
-      screen: main ? toVenue(venue, main.at) : null
+      cage: toVenue(venue, [c.at[0], c.at[1] + 1.3, c.at[2]], prod),
+      screen: main ? toVenue(venue, main.at, prod) : null
     };
   }
 
@@ -560,6 +555,6 @@
 
   return {
     buildSeats, countSeats, validate, findSeat, parseSeat, parseAny, view, mapSvg, roofY, blocks,
-    toVenue, layout, buildFloorSeats, allSeats, targets, ticketsFor, gatesFor, walkPath, notesFor, rowRanges, seatCode, blockSeat, area, crowdHeight, nakedEye, occlusion, screens, standSeatsIn, venueFor
+    toVenue, layout, buildFloorSeats, allSeats, targets, ticketsFor, gatesFor, walkPath, notesFor, rowRanges, seatCode, blockSeat, area, crowdHeight, nakedEye, occlusion, screens, standSeatsIn, origin
   };
 });

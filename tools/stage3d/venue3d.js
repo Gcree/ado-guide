@@ -30,15 +30,19 @@ const OVER_TARGET = new Vector3(0, 4, -6);
 export function createVenue3D(container, { venue, prod, seats, targets, heights, screens, area, reduce = false, mobile = false, arrive = true, onPick, onZoom } = {}) {
   const lay = (prod.venues && prod.venues[venue.id]) || {};
   const behind = new Set(lay.behind || []);
-  const zStage = z => -venue.floor.d / 2 + z;                 // 舞台框 → 場館座標
-  // 展覽館只用一部分：隔間牆在哪（場館座標 z），俯瞰的鏡頭放在牆前面、看整個用到的範圍
+  // 舞台框 → 場館座標：舞台不靠牆（製作的 front）時原點往裡面移，舞台後面是後台
+  const z0 = area ? area.z0 : -venue.floor.d / 2, backstage = z0 > -venue.floor.d / 2 + 0.5;
+  const zStage = z => z0 + z;
+  // 展覽館只用一部分：隔間牆在哪（場館座標 z）
   const partition = ((prod.venues || {})[venue.id] || {}).partition;
   const partZ = partition != null ? zStage(partition) : null;
-  //   從牆後面斜上方看進來（牆只有朝舞台那面看得到）：後段的地板和兩側看台也拍得到
-  const overPos = partZ == null ? OVER_POS : new Vector3(venue.shell.walls.x * 0.9, partition * 0.42, partZ - partition * 0.05);
-  const overTarget = partZ == null ? OVER_TARGET : new Vector3(0, 0, zStage(partition * 0.45));
   // 觀眾最後面（場館座標 z）：展覽館是隔間牆
   const zBack = area ? area.z1 : venue.floor.d / 2;
+  // 俯瞰：一般場館用固定位置（有明、大阪）；展覽館只用一段（隔間牆、後台幕）時照用到的長度，
+  //   從後面斜上方看進來（牆、幕只有朝觀眾那面看得到）：後段的地板和兩側看台也拍得到
+  const used = zBack - z0, part = partZ != null || backstage;
+  const overPos = !part ? OVER_POS : new Vector3(venue.shell.walls.x * 0.9, used * 0.42, zBack - used * 0.05);
+  const overTarget = !part ? OVER_TARGET : new Vector3(0, 0, z0 + used * 0.45);
   const scr = screens || prod.screens || [];
   const V3 = (p, dy = 0) => new Vector3(p[0], p[1] + dy, zStage(p[2]));
 
@@ -112,8 +116,15 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
     const dw = venue.shell.dropWalls;
     if (dw) for (const z of dw.z) {
       if (partZ != null && z >= partZ - 0.5) continue;
+      if (backstage && z <= z0 + 0.5) continue;
       const top = roofY(0, z), m = new Mesh(new BoxGeometry(wx * 2, top - dw.y, 0.4), dropMat);
       m.position.set(0, (top + dw.y) / 2, z);
+      scene.add(m);
+    }
+    // 後台幕：舞台不靠牆時，舞台後面整面黑幕（只畫朝觀眾那面）；舞台後方的垂壁不畫
+    if (backstage) {
+      const top = roofY(0, z0), m = new Mesh(new PlaneGeometry(wx * 2, top), new MeshLambertMaterial({ color: "#05070c" }));
+      m.position.set(0, top / 2, z0);
       scene.add(m);
     }
     // 隔間牆只畫朝舞台那一面：場內看是一道牆，俯瞰時鏡頭在牆後面也看得進來

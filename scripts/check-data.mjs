@@ -489,7 +489,7 @@ for (const f of fs.existsSync(prodDir) ? fs.readdirSync(prodDir).filter(f => f.e
     if (!venueIds.has(vid)) { error(`${where}：venues 裡的 ${vid} 沒有 venues/${vid}.js`); continue; }
     const v = require(path.join(venueDir, `${vid}.js`));
     const floor = VENUE.buildFloorSeats(v, p);
-    const front = -v.floor.d / 2 + p.stage.setback + p.stage.d;
+    const front = VENUE.origin(v, p) + p.stage.setback + p.stage.d;
     const seen = new Set();
     for (const s of floor) {
       const code = VENUE.seatCode(s);
@@ -498,7 +498,7 @@ for (const f of fs.existsSync(prodDir) ? fs.readdirSync(prodDir).filter(f => f.e
       if (s.z < front + 2) error(`${where}：${vid} 地板 ${code} 離舞台前緣不到 2m`);
       if (Math.abs(s.x) > v.floor.w / 2 - 0.5 || Math.abs(s.z) > v.floor.d / 2 - 0.5) error(`${where}：${vid} 地板 ${code} 超出地板`);
     }
-    const standIds = new Set(VENUE.venueFor(v, p).blocks.map(b => b.id)), floorLetters = new Set((p.venues[vid].floor || {}).rows || []);
+    const standIds = new Set(v.blocks.map(b => b.id)), floorLetters = new Set((p.venues[vid].floor || {}).rows || []);
     const over = p.venues[vid].tickets || {};
     for (const id of Object.keys(over)) if (!(p.tickets || []).some(t => t.id === id)) error(`${where}：${vid} 的 tickets 有不存在的票種 ${id}`);
     for (const t0 of p.tickets || []) {
@@ -513,19 +513,8 @@ for (const f of fs.existsSync(prodDir) ? fs.readdirSync(prodDir).filter(f => f.e
       if (!["predicted", "confirmed"].includes(t.status)) error(`${where}：票種 ${t.id} 的 status 只能是 predicted 或 confirmed`);
     }
     for (const b of p.venues[vid].behind || []) if (!standIds.has(b)) error(`${where}：behind 的 ${b} 在 ${vid} 不存在`);
-    // 製作自己擺的可動階段席（stands）：只能是可動席、總數不能超過場館有的；不能跟地板座位疊在一起
-    const stands = p.venues[vid].stands;
-    if (stands) {
-      const ss = VENUE.buildSeats({ ...v, blocks: stands });
-      if (ss.some(s => s.kind !== "retractable")) error(`${where}：${vid} 的 stands 只能放可動席（kind: "retractable"）`);
-      const cap = (v.official || {}).totalRetractable || 0;
-      if (ss.length > cap) error(`${where}：${vid} 的 stands 有 ${ss.length} 席，比場館的可動席 ${cap} 席多`);
-      const near = ss.filter(a => floor.some(b => Math.abs(a.x - b.x) < 1.2 && Math.abs(a.z - b.z) < 1.2));
-      if (near.length) error(`${where}：${vid} 的 stands ${near.slice(0, 3).map(VENUE.seatCode).join("、")} 跟地板座位疊在一起`);
-      for (const s of ss) if (Math.abs(s.x) > v.shell.walls.x - 0.5 || Math.abs(s.z) > v.shell.walls.z - 0.5) { error(`${where}：${vid} 的 stands ${VENUE.seatCode(s)} 在牆外`); break; }
-    }
     // 舞台和螢幕不能插進看台（小場館的看台貼著舞台；螢幕可以在場館配置 screens 裡逐塊改位置）
-    const all = VENUE.allSeats(v, p), zs = z => -v.floor.d / 2 + z, st = p.stage;
+    const all = VENUE.allSeats(v, p), zs = z => VENUE.origin(v, p) + z, st = p.stage;
     const hit = VENUE.standSeatsIn(all, -st.w / 2, st.w / 2, zs(st.setback), zs(st.setback + st.d), st.h + 0.5, 0);
     if (hit.length) error(`${where}：${vid} 舞台壓到看台座位 ${hit.slice(0, 3).map(VENUE.seatCode).join("、")}`);
     for (const sc of VENUE.screens(v, p)) {

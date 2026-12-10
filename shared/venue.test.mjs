@@ -179,7 +179,19 @@ test("Asue アリーナ大阪：總數對上官方、資料檢查通過、同一
   const c = V.countSeats(V.buildSeats(OSAKA)), sum = o => Object.values(o).reduce((a, b) => a + b, 0);
   assert.equal(sum(c.fixed), 5932);
   assert.equal(sum(c.retractable), 1390);
+  // 官方座位表每區的席數
+  assert.deepEqual(c.fixed, OSAKA.official.fixed);
+  assert.deepEqual(c.retractable, OSAKA.official.retractable);
+  assert.equal(c.fixed.RB, 66);
   const all = V.allSeats(OSAKA, PROD), find = code => all.find(s => V.seatCode(s) === code);
+  assert.deepEqual(V.parseAny("rb 7 65"), { block: "RB", row: 7, num: 65 });
+  assert.ok(find("RB-7-65") && find("RB-1-1") && !find("RB-7-60"), "RB 號碼一排接一排（第 7 排 61–66）");
+  // 號碼方向照座位表：A 區 1 號在 N（舞台）那側、36 號在 E 那側；J 區相反（從 E 往 N 數）
+  assert.ok(find("A-14-1").z < find("A-14-36").z);
+  assert.ok(find("J-14-1").z > find("J-14-36").z);
+  // 2F 只在長邊和四個角；D、E 這種兩端的區只有 1F
+  assert.ok(!all.some(s => ["D", "E", "F", "M", "N", "P"].includes(s.block) && s.level === "2F"));
+  assert.ok(find("B-23-1") && !find("B-23-36") && find("R-23-36") && !find("R-23-1"), "2F 最深的那段靠 A／J");
   assert.ok(!all.some(s => s.kind === "retractable"), "可動席暫停使用（官網 2026-03-19 公告），全部收起來");
   assert.equal(find("J-18-20").level, "2F");
   assert.equal(find("J-5-20").level, "1F");
@@ -204,31 +216,30 @@ test("blockSeat：每一區挑中間那一席", () => {
   assert.equal(V.blockSeat(all, "沒有這區"), null);
 });
 
-test("ポートメッセなごや（平地場館）：可動階段席總數對上官方、用 D＋C＋B 三廳、製作自己擺ブリージア、地板 A–H × 1–11、從隔間牆前面進場", () => {
+test("ポートメッセなごや（平地場館）：ブリージア照官方平面圖（17 排、共 5,848 席）、整館使用、舞台不靠牆、地板 A–H × 1–11", () => {
   const NGY = require(path.join(root, "venues/port-messe-nagoya.js"));
   assert.deepEqual(V.validate(NGY), []);
   const c = V.countSeats(V.buildSeats(NGY)), sum = o => Object.values(o || {}).reduce((a, b) => a + b, 0);
   assert.equal(sum(c.fixed), 0);
   assert.equal(sum(c.retractable), 5848);
+  assert.deepEqual(c.retractable, { BE1: 612, BE2: 612, BE3: 884, BW1: 612, BW2: 612, BW3: 884, BN1: 1632 });
   const ar = V.area(NGY, PROD);
-  assert.deepEqual(ar, { z0: -105, z1: 35, wall: 35 });
-  assert.deepEqual(V.area(ARIAKE, PROD), { z0: -38, z1: 38, wall: null }, "沒有隔間牆的場館用整個地板");
+  assert.deepEqual(ar, { z0: -28, z1: 105, wall: null }, "舞台框原點離東牆 77m、沒有隔間牆");
+  assert.deepEqual(V.area(ARIAKE, PROD), { z0: -38, z1: 38, wall: null }, "沒有 front 的場館舞台靠牆");
   const all = V.allSeats(NGY, PROD), find = code => all.find(s => V.seatCode(s) === code);
-  assert.ok(all.every(s => s.z < ar.wall), "所有座位都在隔間牆前面");
-  const stands = all.filter(s => s.kind !== "floor");
-  assert.deepEqual([...new Set(stands.map(s => s.block))].sort(), ["BE1", "BE2", "BE3", "BN1", "BW1", "BW2", "BW3"], "官方平面圖的擺法（G–T）不用，換成製作的");
-  assert.ok(stands.length <= 5848, "ブリージア不超過場館的可動階段席");
+  assert.ok(all.every(s => s.z > ar.z0), "所有座位都在舞台這邊（後台沒有座位）");
   assert.equal(new Set(all.map(V.seatCode)).size, all.length, "座號不重複（地板 E1 跟ブリージア BE1 分開）");
   assert.deepEqual(V.parseAny("be1 12 20"), { block: "BE1", row: 12, num: 20 });
   assert.deepEqual(V.parseAny("A10-5-12"), { block: "A10", row: 5, num: 12 });
-  assert.ok(find("A11-5-5") && find("H11-10-9"), "地板 A–H × 1–11");
+  assert.ok(find("A11-5-5") && find("H11-11-9"), "地板 A–H × 1–11");
+  assert.ok(Math.max(...all.filter(s => s.kind === "floor").map(s => s.z)) < Math.min(...all.filter(s => s.block === "BN1").map(s => s.z)) - 2, "地板排到 N1 前面");
+  const t = V.targets(NGY, PROD);
+  assert.ok(t.cage[2] > ar.z0 && t.cage[2] < ar.z0 + PROD.stage.setback + PROD.stage.d, "籠子在移過的舞台上");
   const tix = s => V.ticketsFor(PROD, s, NGY.id).map(t => t.id);
   assert.deepEqual(tix(find("A5-1-5")), ["VIP"]);
-  assert.deepEqual(tix(find("C5-1-5")), ["S"]);
   assert.deepEqual(tix(find("E5-1-5")), ["S"]);
   assert.deepEqual(tix(find("G5-1-5")), ["A"]);
   assert.deepEqual(tix(find("BW2-8-20")), ["A"]);
-  const fl = find("H5-10-5"), path0 = V.walkPath(NGY, all, fl, { back: ar.wall });
-  assert.ok(path0[0].at[2] < ar.wall, `進場點在牆前面：${path0[0].at}`);
+  const fl = find("H5-11-5"), path0 = V.walkPath(NGY, all, fl);
   assert.deepEqual(path0.slice(-1)[0].at, [fl.x, fl.y, fl.z]);
 });

@@ -19,7 +19,7 @@
   (lay.behind || []).forEach(function (b) { behindSet[b] = true; });
   var adoBase = [tg.cage[0], tg.cage[1] - 1.3, tg.cage[2]];
   // 聲音延遲：喇叭假設吊在舞台前緣左右兩側、離地 12m（典型 end stage 的配置），聲速 343m/s，取近的那組
-  var PA = [-1, 1].map(function (k) { return V.toVenue(venue, [k * (prod.stage.w / 2 + 1), 12, prod.stage.setback + prod.stage.d]); });
+  var PA = [-1, 1].map(function (k) { return V.toVenue(venue, [k * (prod.stage.w / 2 + 1), 12, prod.stage.setback + prod.stage.d], prod); });
   function soundDelay(s, eye) {
     var e = [s.x, s.y + eye, s.z];
     return Math.min.apply(null, PA.map(function (p) { return Math.hypot(p[0] - e[0], p[1] - e[1], p[2] - e[2]); })) / 343;
@@ -392,7 +392,7 @@
   var cardBtn = $("venueCardBtn"), CARD = window.ADO_CARD;
   var mapPts = [];
   seats.forEach(function (p) { if ((lay.behind || []).indexOf(p.block) < 0) mapPts.push(p.x, p.z); });
-  var st0 = V.toVenue(venue, [-prod.stage.w / 2, 0, prod.stage.setback]), st1 = V.toVenue(venue, [prod.stage.w / 2, 0, prod.stage.setback + prod.stage.d]);
+  var st0 = V.toVenue(venue, [-prod.stage.w / 2, 0, prod.stage.setback], prod), st1 = V.toVenue(venue, [prod.stage.w / 2, 0, prod.stage.setback + prod.stage.d], prod);
   cardBtn.hidden = !CARD;
   cardBtn.addEventListener("click", function () {
     var s = state.seat;
