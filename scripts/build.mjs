@@ -77,7 +77,7 @@ const {
 } = require(renderModPath);
 const LYRICS = require(path.join(root, "song-lyrics.js"));
 const LYRICS_LIVE = require(path.join(root, "song-lyrics-live.js"));
-const { SONGS, UT, PEN, SERIES, PRACTICE = {} } = require(path.join(root, "songs.js"));
+const { SONGS, UT, PEN, BEAT = {}, CLIMAX = {}, SERIES, PRACTICE = {} } = require(path.join(root, "songs.js"));
 const { TOURS = [] } = fs.existsSync(path.join(root, "tours.js")) ? require(path.join(root, "tours.js")) : {};
 // 演唱會新手攻略＆全曲手燈顏色總表（guide/）的三語文案；歌單與顏色由下面從 SONGS 算
 const { GUIDE } = require(path.join(root, "guide-data.js"));
@@ -279,7 +279,7 @@ const VENUES = VENUE_SRC.map(f => require(path.join(root, f)));
 const PRODUCTIONS = Object.fromEntries(PROD_SRC.map(f => require(path.join(root, f))).map(p => [p.id, p]));
 const venue3dPath = path.join(root, "assets/venue3d.js");
 const VENUE3DV = fs.existsSync(venue3dPath) ? hash(fs.readFileSync(venue3dPath)) : "";
-const venueInline = (await minifyJs(["shared/venue.js", ...VENUE_SRC, ...PROD_SRC, "js/venue-page.js"].map(read).join("\n;\n"))).replace(/<\/script/gi, "<\\/script");
+const venueInline = (await minifyJs(["shared/venue.js", "shared/show.js", ...VENUE_SRC, ...PROD_SRC, "js/venue-page.js"].map(read).join("\n;\n"))).replace(/<\/script/gi, "<\\/script");
 // 場館用哪一個舞台製作：場次有 venue3d 指到這個場館的巡演（主打巡演優先）
 const venueTour = v => [...TOURS].sort((a, b) => (b.active ? 1 : 0) - (a.active ? 1 : 0)).find(t => (t.shows || []).some(sh => sh.venue3d === v.id));
 
@@ -1778,9 +1778,23 @@ function renderLang(L) {
         <div class="faq-list">${VC.faqs.map(f => `<details class="faq-item"><summary>${esc(f.q)}</summary><p>${esc(f.a)}</p></details>`).join("")}</div>
       </section>`;
     const stepBtn = (which, d, lbl) => `<button type="button" class="venue-step" data-step="${which}" data-d="${d}" aria-label="${esc(`${lbl}：${d < 0 ? VC.minus : VC.plus}`)}">${d < 0 ? "−" : "+"}</button>`;
-    const RUNTIME_KEYS = ["floor", "seatStand", "seatFloor", "notFound", "rowHint", "rowRange", "toCage", "toScreen", "dir", "ahead", "right", "left", "down", "up", "eyeH", "eyeVal", "ticket", "gate", "gateVal", "predicted", "approx", "behind", "floorNote", "noTicket", "copy", "copied", "noGl", "reduced", "hint", "hintOver", "sideAlt"];
+    const RUNTIME_KEYS = ["play", "pause", "cues", "songNone", "floor", "seatStand", "seatFloor", "notFound", "rowHint", "rowRange", "toCage", "toScreen", "dir", "ahead", "right", "left", "down", "up", "eyeH", "eyeVal", "ticket", "gate", "gateVal", "predicted", "approx", "behind", "floorNote", "noTicket", "copy", "copied", "noGl", "reduced", "hint", "hintOver", "sideAlt"];
+    // 演出用的歌：這個巡演的預熱歌單（有逐句歌詞的），每首帶手燈色、拍點、副歌高潮；歌詞檔（lyrics/<id>.json）選了才載
+    // 手燈色是預測（PEN 開頭 ?）的歌照網站規則當成沒指定（藍色）
+    const lenSec = x => { const m = String(x || "").match(/^(\d+):(\d\d)$/); return m ? +m[1] * 60 + +m[2] : 0; };
+    const seenSong = new Set();
+    const songGroups = (tour.groups || []).map(g => ({
+      name: (g.short && (g.short[L.code] || g.short.zh)) || g.id,
+      songs: (g.songs || []).map(id => SONG_BY_ID.get(id)).filter(x => x && !seenSong.has(x.id) && lyIndex[x.id] != null && x.yt && seenSong.add(x.id)).map(x => {
+        const np = namePart(x, L.code), b = LYRICS.find(y => y.id === x.id);
+        return {
+          id: x.id, name: np ? `${x.ja}（${np}）` : x.ja, yt: x.yt, pen: penOf(x).cols, beat: BEAT[x.id] || null, climax: CLIMAX[x.id] ?? null,
+          ballad: (x.acts || []).length === 1 && x.acts[0] === "listen", hold: !!x.hold, dur: (b && +b.duration) || lenSec(x.len), v: mvHashes[x.id]
+        };
+      })
+    })).filter(g => g.songs.length);
     const cfg = {
-      venue: venue.id, prod: prod.id, lang: L.code,
+      venue: venue.id, prod: prod.id, lang: L.code, songs: songGroups, lyrics: `${L.dir ? "../" : ""}lyrics/`,
       asset: `${L.dir ? "../" : ""}assets/venue3d.js${VENUE3DV ? `?v=${VENUE3DV}` : ""}`,
       t: Object.fromEntries(RUNTIME_KEYS.map(k => [k, VC[k]]))
     };
@@ -1808,6 +1822,7 @@ function renderLang(L) {
               <button type="button" class="chip sm venue-show-btn" id="venueShow" aria-pressed="false" title="${esc(VC.showLabel)}" hidden><span aria-hidden="true">✦</span> ${esc(VC.show)}</button>
               <p class="venue-hint" id="venueHint">${esc(VC.hintOver)}</p>
             </div>
+            <p class="venue-caption" id="venueCaption" hidden><span class="venue-cue" id="venueCue"></span><span class="venue-line" id="venueLine" lang="ja"></span></p>
             <p class="venue-loading" id="venueLoading">${esc(VC.loading)}</p>
             <div class="venue-fallback" id="venueFallback" hidden>
               <p id="venueFallbackMsg">${esc(VC.noGl)}</p>
@@ -1833,6 +1848,18 @@ function renderLang(L) {
             </div>
             <p class="venue-msg" id="venuePickMsg" role="alert" hidden></p>
           </form>
+
+          <section class="venue-card venue-song" id="venueSong" aria-labelledby="venueSongH" hidden>
+            <h2 id="venueSongH">${esc(VC.songTitle)}</h2>
+            <p class="venue-song-lead">${esc(VC.songLead)}</p>
+            <label class="venue-field"><span>${esc(VC.song)}</span><select id="venueSongSel"><option value="">${esc(VC.songNone)}</option>${songGroups.map(g => `<optgroup label="${esc(g.name)}">${g.songs.map(x => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join("")}</optgroup>`).join("")}</select></label>
+            <div class="venue-song-ctl">
+              <button type="button" class="btn primary" id="venueSongPlay" disabled>${esc(VC.play)}</button>
+              <button type="button" class="chip sm" id="venueSongClimax" disabled>${esc(VC.toClimax)}</button>
+              <span class="venue-song-time" id="venueSongTime" aria-hidden="true">0:00</span>
+            </div>
+            <p class="venue-song-note">${esc(VC.songNote)}</p>
+          </section>
 
           <section class="venue-card venue-info is-empty" id="venueInfo" aria-live="polite" aria-labelledby="venueSeatName">
             <h2 id="venueSeatName">${esc(VC.pick)}</h2>

@@ -17,6 +17,7 @@ import { createUniforms, setPenUniforms, applyShowState } from "./fx/common.js";
 import { lipMaterial, parMaterial, wallMaterial } from "./fx/led.js";
 import { createFlames, applyFire } from "./fx/fire.js";
 import { createBeams } from "./fx/beams.js";
+import { crowdGeo, headMaterial, stickMaterial } from "./fx/penlights.js";
 
 const PEN = ["#5d9dfe", "#5fd4ff", "#f2efe8", "#ff4a5a", "#ff7ab8", "#a374ff", "#ffd84a", "#4ee08a"];
 const LEVEL_COLOR = { "1F": "#59647d", "2F": "#3f5f9e", "3F": "#4b4f93", "4F": "#5a4a8c" };
@@ -26,7 +27,7 @@ const HFOV_MIN = 28;      // 最多放大到「認真盯著看」，不做望遠
 const OVER_POS = new Vector3(46, 52, 78);
 const OVER_TARGET = new Vector3(0, 4, -6);
 
-export function createVenue3D(container, { venue, prod, seats, targets, reduce = false, mobile = false, onPick } = {}) {
+export function createVenue3D(container, { venue, prod, seats, targets, heights, reduce = false, mobile = false, onPick } = {}) {
   const lay = (prod.venues && prod.venues[venue.id]) || {};
   const behind = new Set(lay.behind || []);
   const zStage = z => -venue.floor.d / 2 + z;                 // 舞台框 → 場館座標
@@ -286,7 +287,7 @@ export function createVenue3D(container, { venue, prod, seats, targets, reduce =
   BEAMS.placeLenses();
   let fireAt = -99, lastT = 0, house = 1, houseTo = 1, showOn = false, showSrc = null;
   function setPen(cols) {
-    const c = setPenUniforms(U, cols);
+    const c = setPenUniforms(U, cols && cols.length ? cols : ["#02b4f5", "#f8fafc"]);
     lipMat.uniforms.uMono.value = new Set(c.map(x => x.toLowerCase())).size < 2 ? 1 : 0;
     BEAMS.setColors(c);
   }
@@ -300,13 +301,16 @@ export function createVenue3D(container, { venue, prod, seats, targets, reduce =
   function updateShow(now, dt) {
     house += (houseTo - house) * Math.min(1, dt * (reduce ? 60 : 2.5));
     hemi.intensity = 0.18 + 1.42 * house;
+    U.uHouse.value = house;
     key.intensity = 1.4 * house;
     scene.background.copy(SHOW_BG).lerp(HOUSE_BG, house);
     scene.fog.color.copy(scene.background);
-    fx.visible = showOn || house < 0.98;
+    fx.visible = sticks.visible = showOn || house < 0.98;
     if (!fx.visible) return;
     const t = now / 1000, s = (showSrc && showSrc(t)) || idleShow(t);
     applyShowState(U, s);
+    if (s.fire) fireAt = s.t;
+    if (fireAt > s.t + 0.5) fireAt = -99;                       // 倒帶到噴火之前：火柱收掉
     lastT = s.t;
     const life = s.t - fireAt, flameOn = applyFire(U, life);
     flames.forEach(m => { m.visible = flameOn; });
@@ -315,6 +319,44 @@ export function createVenue3D(container, { venue, prod, seats, targets, reduce =
       follow: (b, st2, out) => out.set(cagePos.x + Math.sin(st2.t * 0.21 + b.userData.ph) * 2, cagePos.y + 1.6, cagePos.z + Math.sin(st2.t * 0.17 + b.userData.ph) * 0.8)
     });
   }
+
+  // ── 觀眾：每個有賣的座位一個人（舞台後方的區不賣，空著）；你自己的座位空著 ──
+  // 人偶是轉向鏡頭的頭肩剪影＋一支手燈（fx/penlights.js），身高照 heights（shared/venue.js 的 crowdHeight，遮擋計算用同一群人）
+  // 手機最多 6,000 人：你附近 14 公尺內全部畫，其他平均抽
+  const people = [];
+  seats.forEach((s, i) => { if (!behind.has(s.block)) people.push(i); });
+  const CAP = mobile ? 6000 : people.length;
+  const crowdN = Math.min(CAP, people.length);
+  const headGeoC = crowdGeo({ aBase: 3, aSeed: 4, aMeta: 2 }, crowdN), stickGeoC = crowdGeo({ aBase: 3, aSeed: 4, aMeta: 2 }, crowdN);
+  const heads = new Mesh(headGeoC, headMaterial(U, { billboard: true, base: [0.03, 0.035, 0.05], lit: [0.2, 0.22, 0.3] }));
+  const sticks = new Mesh(stickGeoC, stickMaterial(U, { billboard: true, near: [1.2, 3.5] }));
+  heads.frustumCulled = sticks.frustumCulled = false;
+  sticks.renderOrder = 2;
+  sticks.visible = false;
+  scene.add(heads, sticks);
+  const rnd01 = i => { let h = Math.imul(i ^ 0x9e3779b9, 0x85ebca6b); h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35); h ^= h >>> 16; return (h >>> 0) / 4294967296; };
+  function fillCrowd(me) {
+    const hb = headGeoC.attributes.aBase.array, hs = headGeoC.attributes.aSeed.array, hm = headGeoC.attributes.aMeta.array;
+    const sb = stickGeoC.attributes.aBase.array, ss = stickGeoC.attributes.aSeed.array, sm = stickGeoC.attributes.aMeta.array;
+    const keep = people.length - (me ? 1 : 0) <= CAP ? null : (i => {
+      const s = seats[i];
+      return (me && Math.hypot(s.x - me.x, s.z - me.z) < 14) || rnd01(i) < (CAP - 600) / people.length;
+    });
+    let n = 0;
+    for (const i of people) {
+      if (n >= crowdN) break;
+      const s = seats[i];
+      if (s === me || (keep && !keep(i))) continue;
+      const h = heights ? heights[i] : 1.65, size = h / 1.65;
+      const ph = rnd01(i * 3 + 1), lit = rnd01(i * 3 + 2), order = s.row + s.num;
+      hb.set([s.x, s.y, s.z], n * 3); hs.set([ph, order, lit, size], n * 4); hm.set([s.yaw, h], n * 2);
+      sb.set([s.x, s.y, s.z], n * 3); ss.set([ph, order, lit, 0.7 + lit * 0.2], n * 4); sm.set([s.yaw, h], n * 2);
+      n++;
+    }
+    headGeoC.instanceCount = stickGeoC.instanceCount = n;
+    [headGeoC, stickGeoC].forEach(g => ["aBase", "aSeed", "aMeta"].forEach(k => { g.attributes[k].needsUpdate = true; }));
+  }
+  fillCrowd(null);
 
   // ── 選到的座位：俯瞰時一根光柱標出來 ──
   const pin = new Group();
@@ -509,12 +551,15 @@ export function createVenue3D(container, { venue, prod, seats, targets, reduce =
     setSeat(s, eye, opts = {}) {
       seat = s;
       eyeH = eye;
+      U.uStand.value = eye > 1.3 ? 1 : 0;
       highlight(seats.indexOf(s));
+      fillCrowd(s);
       pin.position.set(s.x, s.y, s.z);
       enterSeat({ fly: !!opts.fly });
     },
     setEye(eye) {
       eyeH = eye;
+      U.uStand.value = eye > 1.3 ? 1 : 0;
       if (mode === "seat" && seat && !fly) { const d = lookDir(); camera.position.copy(eyePos()); aimAt(camera.position.clone().add(d)); applySeatCam(); }
     },
     setMode(m, opts = {}) {

@@ -199,6 +199,29 @@ await test3d("開演：場燈熄掉、光束和 LED 打開，火柱會噴；再�
   await page.waitForFunction(() => window.__venue3d.getState().house > 0.9, null, { timeout: 5000 });
 });
 
+await test3d("跟著一首歌：選歌、播放會開演、字幕跟著句子、跳到副歌高潮噴火柱、網址記住歌", async page => {
+  await page.goto(BASE + PAGE + "?seat=D-20-70");
+  await ready3d(page);
+  assert.ok(await page.isVisible("#venueSong"), "3D 載好後要有選歌卡");
+  const n = await page.locator("#venueSongSel option").count();
+  assert.ok(n > 10, `預熱歌單應該有十幾首，只有 ${n - 1} 首`);
+  await page.selectOption("#venueSongSel", "unravel");
+  assert.equal(new URL(page.url()).searchParams.get("song"), "unravel");
+  await page.waitForFunction(() => !document.getElementById("venueSongPlay").disabled, null, { timeout: 5000 });
+  await page.click("#venueSongPlay");
+  await page.waitForFunction(() => window.__venue3d.getState().show, null, { timeout: 3000 });
+  await page.evaluate(() => window.__venuePage.seekSong(20));
+  await page.waitForFunction(() => !document.getElementById("venueCaption").hidden && document.getElementById("venueLine").textContent.length > 0, null, { timeout: 3000 });
+  await page.click("#venueSongClimax");
+  await page.waitForFunction(() => window.__venue3d.getState().fire, null, { timeout: 8000 });
+  await page.click("#venueSongPlay");
+  assert.equal(await page.evaluate(() => window.__venuePage.song.playing), false, "再按一次暫停");
+  // 重新整理：歌記在網址裡
+  await page.reload();
+  await ready3d(page);
+  assert.equal(await page.inputValue("#venueSongSel"), "unravel");
+});
+
 await test3d("減少動態效果：先給 2D，按「仍要開 3D」才載", async page => {
   await page.goto(BASE + PAGE + "?seat=D-20-70");
   assert.ok(await page.isVisible("#venueFallback"));

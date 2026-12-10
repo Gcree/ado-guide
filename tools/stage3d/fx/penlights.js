@@ -32,11 +32,13 @@ const BILL = /* glsl */`
   attribute vec2 aMeta;
   vec3 billR(vec3 p) { vec3 to = cameraPosition - p; vec2 h = normalize(vec2(to.z, -to.x) + 1e-5); return vec3(h.x, 0.0, h.y); }
   vec3 faceF() { return vec3(sin(aMeta.x), 0.0, cos(aMeta.x)); }
-  float headTop() { return mix(1.27, aMeta.y, uStand); }
+  float headTop() { return aMeta.y * mix(.74, 1.0, uStand); }   // 坐著頭頂約是身高的 74%
 `;
 
-// 剪影：頭＋肩；頭頂和肩膀上緣被自己手燈的顏色勾一條邊。base 是剪影的顏色（場館頁開著場燈，亮一點）
-export function headMaterial(U, { billboard = false, base = [.012, .014, .022] } = {}) {
+// 剪影：頭＋肩；頭頂和肩膀上緣被自己手燈的顏色勾一條邊。base 是剪影的顏色；lit 是場燈亮著時的顏色（場館頁，跟著 uHouse 變）
+export function headMaterial(U, { billboard = false, base = [.012, .014, .022], lit = null } = {}) {
+  const v3 = c => `vec3(${c.map(v => v.toFixed(3)).join(", ")})`;
+  const baseCol = lit ? `mix(${v3(base)}, ${v3(lit)} * (.75 + .25 * vP.y), uHouse)` : v3(base);
   const place = billboard ? /* glsl */`
         vec2 o = vec2(position.x * .62, position.y * .78 + .39) * aSeed.w;
         vec3 b = aBase + vec3(0.0, headTop() - .69 * aSeed.w, 0.0);
@@ -60,7 +62,7 @@ export function headMaterial(U, { billboard = false, base = [.012, .014, .022] }
       }`,
     fragmentShader: /* glsl */`
       varying vec2 vP; varying float vD; varying vec3 vCol;
-      uniform float uRaise, uHit, uBright;
+      uniform float uRaise, uHit, uBright, uHouse;
       ${FOG}
       float sdE(vec2 p, vec2 r) { return (length(p / r) - 1.0) * min(r.x, r.y); }
       void main() {
@@ -70,7 +72,7 @@ export function headMaterial(U, { billboard = false, base = [.012, .014, .022] }
         if (d > 0.0) discard;
         float rim = smoothstep(-.03, 0.0, d) * smoothstep(.5, .7, vP.y);
         vec3 lit = vCol * rim * (.16 + uRaise * .3 + uHit * .1) * uBright * fogK(vD);
-        gl_FragColor = vec4(vec3(${base.map(v => v.toFixed(3)).join(", ")}) + lit, 1.0);
+        gl_FragColor = vec4(${baseCol} + lit, 1.0);
       }`
   });
 }
@@ -82,7 +84,9 @@ export function stickMaterial(U, { billboard = false, near = [9, 16] } = {}) {
         vec3 R = billR(aBase), F = faceF(), S = vec3(F.z, 0.0, -F.x);
         vec3 b = aBase + vec3(0.0, headTop() - .05 + (aSeed.z - .5) * .2, 0.0) + S * side * .2;
         vec3 axis = R * sin(r) + vec3(0.0, cos(a) * cos(r), 0.0) + F * sin(a);
-        vec3 w = b + R * (m.x * aSeed.w) + axis * (m.y * aSeed.w) - S * side * open * .07 * aSeed.w;
+        // 遠的手燈放大（不然小於一個像素會閃、會消失），亮度照比例調低：遠看是一顆顆光點
+        float grow = max(1.0, distance(cameraPosition, aBase) / 16.0);
+        vec3 w = b + (R * (m.x * aSeed.w) + axis * (m.y * aSeed.w)) * grow - S * side * open * .07 * aSeed.w;
         w.y += uRaise * (.3 + aSeed.z * .25) * uStand + uClap * (.1 + open * .02) + bounce(aSeed.x);`
     : /* glsl */`
         vec3 axis = vec3(sin(r), cos(a) * cos(r), -sin(a));
@@ -113,7 +117,7 @@ export function stickMaterial(U, { billboard = false, near = [9, 16] } = {}) {
         float d = -mv.z;
         gl_Position = projectionMatrix * mv;
         vCol = palAt(uColIdx + aSeed.y);
-        vA = mix(.3, 1.0, fogK(d)) * mix(.35, 1.0, smoothstep(${near[0].toFixed(1)}, ${near[1].toFixed(1)}, d)) * (.55 + aSeed.z * .45) * uBright * (1.0 + pow(uClapPulse, 6.0) * uClap * .7);
+        vA = ${billboard ? "inversesqrt(grow) * 1.3 *" : ""} mix(.3, 1.0, fogK(d)) * mix(.35, 1.0, smoothstep(${near[0].toFixed(1)}, ${near[1].toFixed(1)}, d)) * (.55 + aSeed.z * .45) * uBright * (1.0 + pow(uClapPulse, 6.0) * uClap * .7);
       }`,
     fragmentShader: /* glsl */`
       varying vec2 vM; varying vec3 vCol; varying float vA;

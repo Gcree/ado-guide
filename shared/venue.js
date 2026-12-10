@@ -340,6 +340,17 @@
   // 座位代號：「D-20-70」「A2-5-12」（網址、分享都用這個）
   const seatCode = s => `${s.block}-${s.row}-${s.num}`;
 
+  // 坐在這個座位的觀眾身高（公尺）：日本 20–40 多歲成人，男女各半；男 171.5 ± 5.8、女 158.3 ± 5.4 公分
+  // （厚生勞動省「國民健康・營養調查」的概略值）。照座位代號算，同一個座位每次都是同一個人：3D 人偶和遮擋計算用的是同一群人
+  function crowdHeight(seat) {
+    const code = seatCode(seat);
+    let h = 2166136261;
+    for (let i = 0; i < code.length; i++) { h ^= code.charCodeAt(i); h = Math.imul(h, 16777619); }
+    const u = () => { h ^= h >>> 15; h = Math.imul(h, 0x2c1b3c6d); h ^= h >>> 12; h = Math.imul(h, 0x297a2d39); h ^= h >>> 15; return ((h >>> 0) + 0.5) / 4294967296; };
+    const male = u() < 0.5, z = Math.sqrt(-2 * Math.log(u())) * Math.cos(2 * Math.PI * u());
+    return r2(male ? 1.715 + z * 0.058 : 1.583 + z * 0.054);
+  }
+
   // 解析座位代號：看台「D-20-70」「d 20 70」；地板「A2-5-12」
   function parseAny(str) {
     const t = String(str || "").trim().toUpperCase();
@@ -350,6 +361,6 @@
 
   return {
     buildSeats, countSeats, validate, findSeat, parseSeat, parseAny, view, mapSvg, roofY, blocks,
-    toVenue, layout, buildFloorSeats, allSeats, targets, ticketsFor, gatesFor, rowRanges, seatCode
+    toVenue, layout, buildFloorSeats, allSeats, targets, ticketsFor, gatesFor, rowRanges, seatCode, crowdHeight
   };
 });

@@ -15039,3 +15039,86 @@ main.col.venue-main {
     text-underline-offset: 3px;
   }
 }
+
+/* 3D 場館頁：跟著一首歌看演出 */
+.venue-song-lead,
+.venue-song-note {
+  margin: 0 0 12px;
+  color: var(--faint);
+  font-size: 13.5px;
+  line-height: 1.6;
+}
+
+.venue-song-note {
+  margin: 10px 0 0;
+  font-size: 12.5px;
+}
+
+.venue-song-ctl {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.venue-song-ctl .btn {
+  height: 40px;
+  min-width: 96px;
+}
+
+.venue-song-time {
+  margin-left: auto;
+  color: var(--faint);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.venue-caption {
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  bottom: 14px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: calc(100% - 24px);
+  margin: 0;
+  padding: 8px 14px;
+  border-radius: 12px;
+  background: rgba(5, 7, 13, .66);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  color: #f8fafc;
+  font-size: 15px;
+  line-height: 1.4;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.venue-caption[hidden],
+.venue-cue[hidden] {
+  display: none;
+}
+
+.venue-cue {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #02b4f5;
+  color: #020617;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.venue-cue[data-cue="sing"] { background: #ffd84a; }
+.venue-cue[data-cue="clap"],
+.venue-cue[data-cue="offbeat"] { background: #ff7ab8; }
+.venue-cue[data-cue="jump"] { background: #4ee08a; }
+.venue-cue[data-cue="listen"] { background: #cbd5e1; }
+
+.venue-line {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

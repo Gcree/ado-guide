@@ -18,8 +18,8 @@ export function createUniforms() {
     uClap: { value: 0 }, uClapPulse: { value: 0 }, uJump: { value: 0 },
     // 火柱：uFireT 噴火後經過幾秒（沒噴是負的），uFireK 火光照亮場館的程度 0–1
     uFireT: { value: -99 }, uFireK: { value: 0 }, uCen: { value: [0, 0] },
-    // 觀眾站著（1）或坐著（0）：只有場館頁用
-    uStand: { value: 1 }
+    // 只有場館頁用：觀眾站著（1）或坐著（0）、場燈亮的程度（1 亮、0 熄）
+    uStand: { value: 1 }, uHouse: { value: 0 }
   };
 }
 
