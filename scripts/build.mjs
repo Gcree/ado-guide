@@ -1769,7 +1769,11 @@ function renderLang(L) {
     const st = prod.stage, sz0 = -venue.floor.d / 2 + st.setback;
     const stageSvg = `<rect class="vm-stage" x="${mx(-st.w / 2)}" y="${mz(sz0)}" width="${st.w * S}" height="${st.d * S}" rx="4"/><text class="vm-stage-label" x="${mx(0)}" y="${mz(sz0 + st.d / 2)}" text-anchor="middle" dominant-baseline="central">${esc(VC.stageMark)}</text>`;
     const markSvg = `<g id="vmMark" class="vm-mark" style="display:none"><circle r="9"/><circle r="4"/></g>`;
-    let mapHtml = VENUE.mapSvg(venue, { seats, scale: S, lang: L.code, label: vf(VC.mapAlt, vName), extra: stageSvg + floorGroups + markSvg });
+    // 展覽館只用一部分（製作有 partition）：畫出隔間牆，圖裁到牆為止
+    const ar = VENUE.area(venue, prod);
+    const wallSvg = ar.wall != null ? `<line class="vm-partition" x1="${mx(-venue.shell.walls.x)}" y1="${mz(ar.wall)}" x2="${mx(venue.shell.walls.x)}" y2="${mz(ar.wall)}"/>` : "";
+    let mapHtml = VENUE.mapSvg(venue, { seats, scale: S, lang: L.code, label: vf(VC.mapAlt, vName), extra: wallSvg + stageSvg + floorGroups + markSvg });
+    if (ar.wall != null) mapHtml = mapHtml.replace(/viewBox="0 0 ([\d.]+) [\d.]+"/, (m, w) => `viewBox="0 0 ${w} ${mz(ar.wall + 2)}"`);
     mapHtml = mapHtml.replace('role="img"', `role="group" data-scale="${S}"`);
     // 舞台後方的區（可能不賣）在圖上淡一點
     for (const b of (VENUE.layout(venue, prod).behind || [])) mapHtml = mapHtml.replace(`class="vm-block" data-block="${b}"`, `class="vm-block is-behind" data-block="${b}"`);
@@ -1914,7 +1918,7 @@ function renderLang(L) {
             <form class="venue-cmp" id="venueCmp" autocomplete="off">
               <label for="venueVs">${esc(VC.cmpTitle)}</label>
               <div class="venue-cmp-row">
-                <input id="venueVs" type="text" inputmode="text" enterkeyhint="go" placeholder="${esc(VC.cmpPh)}">
+                <input id="venueVs" type="text" inputmode="text" enterkeyhint="go" placeholder="${esc(venue.example ? VC.cmpPh.replace(/[A-Z] ?\d+ \d+/, venue.example) : VC.cmpPh)}">
                 <button type="submit" class="chip sm">${esc(VC.cmpGo)}</button>
                 <button type="button" class="chip sm" id="venueVsClear" hidden>${esc(VC.cmpClear)}</button>
               </div>

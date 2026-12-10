@@ -1,6 +1,6 @@
 # 3D 場館模式規劃：先做有明アリーナ
 
-> 狀態：P0–P3 完成；P4 的 Asue アリーナ大阪完成，其他場館（名古屋、台北、Zepp）是之後的事（2026-12-10）。頁面在 `/venue/ariake-arena/`、`/venue/asue-arena-osaka/`；做的時候遇到、這份沒寫到的問題記在 `docs/venue3d-open-questions.md`。
+> 狀態：P0–P3 完成；P4 的 Asue アリーナ大阪、Port Messe 名古屋完成，台北、Zepp 是之後的事（2026-12-10）。頁面在 `/venue/`（列表）、`/venue/ariake-arena/`、`/venue/asue-arena-osaka/`、`/venue/port-messe-nagoya/`；做的時候遇到、這份沒寫到的問題記在 `docs/venue3d-open-questions.md`。
 > 目標日：Ado「歌ってみたツアー2027」首場 2027-01-10（日）17:00 有明アリーナ，距今 31 天。
 
 ---
@@ -334,7 +334,12 @@ export default {
   - [x] 場館列表頁 `/venue/`（3.1）：兩個以上場館才產生，每個場館一張卡，場館頁連回列表
   - [x] 可動席：場館官網 2026-03-19 公告可動席暫停使用，舞台製作把 S–Z 全收（open questions #22）
   - [x] 入口：官方只公開「地下 2 樓正面玄關大廳」，沒有入口編號和方位，模型不放入口、資訊卡不顯示入口（open questions #22）
-- [ ] 之後：Port Messe 名古屋（展覽館，地板全平、沒有看台，測「平地場館」）、台北大巨蛋、Zepp（站區＋2 樓座位）
+- [x] Port Messe 名古屋（展覽館，地板全平、沒有看台，測「平地場館」）
+  - [x] `venues/port-messe-nagoya.js`：新第1展示館 210×96m、平屋頂 20m、各廳之間 13m 垂壁；官方平面圖上的可動階段席 12 組（總數 5,848 對上官方，每組排數、區名 G–T 是推估）；出處 `research/venue/port-messe-nagoya.json`
+  - [x] 舞台製作搬過去：舞台在展示ホールD 東牆、用 D＋C 兩廳（`partition: 105`，隔間牆）、C 兩側的 N／R 當側面看台、地板 5 排 × 10 區（A1–E10）；票種逐場館蓋掉
+  - [x] 共用程式補上：製作可以只用場館的一部分（`partition`：3D 畫隔間牆、俯瞰鏡頭放牆前面、座位圖裁到牆、從牆前面進場）、垂壁（`shell.dropWalls`）、地板區名兩位數（A10）、沒有固定席的場館
+  - [x] `tours.js` 愛知兩場加 `venue3d`；單元與冒煙測試；分享預覽圖
+- [ ] 之後：台北大巨蛋、Zepp（站區＋2 樓座位）——目前巡演沒有這兩個場館的場次，見 open questions #23
 
 ---
 

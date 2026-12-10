@@ -268,9 +268,17 @@
     return [p[0], p[1], r2(-venue.floor.d / 2 + p[2])];
   }
 
-  // 這個製作在這個場館的配置（retract、behind、floor）
+  // 這個製作在這個場館的配置（retract、behind、floor、partition）
   function layout(venue, prod) {
     return (prod.venues && prod.venues[venue.id]) || {};
+  }
+
+  // 這個製作用到的場內範圍（場館座標的 z）：展覽館只用一部分時，製作寫 partition（舞台框的 z，隔間牆的位置）
+  //   回傳 { z0, z1, wall }：z0 舞台那端、z1 觀眾最後面；wall 有隔間牆時是牆的 z，沒有是 null
+  function area(venue, prod) {
+    const hd = venue.floor.d / 2, part = prod ? layout(venue, prod).partition : null;
+    const wall = part != null ? r2(-hd + part) : null;
+    return { z0: -hd, z1: wall != null ? wall : hd, wall };
   }
 
   // 地板座位：區名＝字母（從舞台往後）＋數字（面向舞台從左到右），區內排從 1 開始、號碼從左邊開始
@@ -355,7 +363,8 @@
   //   aisle  沿著最近的走道（這一排連續座位的頭或尾）上下到你那一排
   //   seat   沿著那一排走到座位
   // 全部是推估：入口的實際位置、通道和走道只照座位資料推，不是官方動線
-  function walkPath(venue, seats, seat) {
+  //   opts.back：地板從哪裡進場（場館座標 z），展覽館有隔間牆時是牆前面；預設地板最後面
+  function walkPath(venue, seats, seat, opts = {}) {
     const fx = Math.sin(seat.yaw), fz = Math.cos(seat.yaw);           // 面向場內
     const same = seats.filter(p => p.block === seat.block);
     const P = (p, y) => [r2(p[0]), r2(y), r2(p[1])];
@@ -389,9 +398,10 @@
     const inside = p => [Math.max(-W.x + 1.5, Math.min(W.x - 1.5, p[0])), Math.max(-W.z + 1.5, Math.min(W.z - 1.5, p[1]))];
     const pts = [];
     if (seat.kind === "floor") {
-      const hd = venue.floor.d / 2;                                     // 地板：從後方（離舞台最遠那端）進場
-      pts.push({ at: P([0, hd + 1], 0), leg: "hall" });
-      pts.push({ at: P([ax, hd - 0.5], 0), leg: "entry" });
+      const hd = opts.back != null ? opts.back : venue.floor.d / 2;     // 地板：從後方（離舞台最遠那端）進場
+      const wall = opts.back != null;                                   // 隔間牆前面進場：在牆裡面一點
+      pts.push({ at: P([0, wall ? hd - 1 : hd + 1], 0), leg: "hall" });
+      pts.push({ at: P([ax, wall ? hd - 2.5 : hd - 0.5], 0), leg: "entry" });
       pts.push({ at: P([ax, az], 0), leg: "aisle" });
     } else {
       const ly = ((venue.levels || {})[seat.level] || { y: seat.y }).y;
@@ -517,13 +527,13 @@
   // 解析座位代號：看台「D-20-70」「d 20 70」；地板「A2-5-12」
   function parseAny(str) {
     const t = String(str || "").trim().toUpperCase();
-    const fl = t.match(/^([A-Z]\d)\s*[-\s]\s*(\d{1,2})\s*[-\s]\s*(\d{1,3})$/);
+    const fl = t.match(/^([A-Z]\d{1,2})\s*[-\s]\s*(\d{1,2})\s*[-\s]\s*(\d{1,3})$/);
     if (fl) return { block: fl[1], row: +fl[2], num: +fl[3] };
     return parseSeat(t);
   }
 
   return {
     buildSeats, countSeats, validate, findSeat, parseSeat, parseAny, view, mapSvg, roofY, blocks,
-    toVenue, layout, buildFloorSeats, allSeats, targets, ticketsFor, gatesFor, walkPath, notesFor, rowRanges, seatCode, blockSeat, crowdHeight, nakedEye, occlusion
+    toVenue, layout, buildFloorSeats, allSeats, targets, ticketsFor, gatesFor, walkPath, notesFor, rowRanges, seatCode, blockSeat, area, crowdHeight, nakedEye, occlusion
   };
 });

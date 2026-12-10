@@ -1,0 +1,81 @@
+{
+  "id": "port-messe-nagoya",
+  "updated": "2026-12-10",
+  "note": "venues/port-messe-nagoya.js 每個數字的出處。official＝場館官方；secondary＝第三方整理、粉絲心得；measured＝從官方平面圖量；estimate＝推估。",
+  "sources": [
+    {
+      "id": "pamphlet",
+      "kind": "official",
+      "title": "ポートメッセなごや 新第1展示館・コンベンション施設（パンフレット，2021年4月現在）",
+      "publisher": "名古屋市国際展示場",
+      "url": "https://portmesse.com/wp-content/uploads/newtenjikan_pamphlet.pdf",
+      "accessed": "2026-12-10",
+      "usedFor": "2022 年 10 月開館；全面 20,160㎡（210m×96m）、ホールA・D 6,720㎡（70m×96m）、B・C 3,360㎡（35m×96m）；天井高 20m（トラス下）・13m（垂壁部分）；可動階段席 5,848 席；各ホール出入口（コンコース側）；1F 平面圖「可動階段席を配置した場合」"
+    },
+    {
+      "id": "city",
+      "kind": "official",
+      "title": "名古屋市国際展示場（ポートメッセなごや）について",
+      "publisher": "名古屋市",
+      "url": "https://www.city.nagoya.jp/jigyou/sangyou/1026688/1026764/1026765/1026767.html",
+      "accessed": "2026-12-10",
+      "usedFor": "展示面積擴充、舊第1展示館改成多目的ホール（確認 tours.js 寫的「第1展示館」是新館）"
+    },
+    {
+      "id": "oshikatu",
+      "kind": "secondary",
+      "title": "ポートメッセなごや 座席の見え方",
+      "url": "https://oshikatu-life.com/port-messe-nagoya-seat-view/",
+      "accessed": "2026-12-10",
+      "usedFor": "演唱會是平的アリーナ席＋仮設スタンド；舞台位置每場不同；容量約 10,000；粉絲心得的區名像 C9、B6（字母＋數字）、「5、6 區基本上是中間」；有只用展示ホールA 的公演"
+    }
+  ],
+  "facts": [
+    {
+      "key": "floor",
+      "value": "210m × 96m",
+      "source": "pamphlet"
+    },
+    {
+      "key": "halls",
+      "value": "D 70m、C 35m、B 35m、A 70m（可動間仕切壁分 4 廳）",
+      "source": "pamphlet",
+      "note": "模型 -z 是 D 那端"
+    },
+    {
+      "key": "shell.roof",
+      "value": "天井高 20m（トラス下）",
+      "source": "pamphlet",
+      "note": "當平屋頂"
+    },
+    {
+      "key": "shell.dropWalls",
+      "value": "垂壁下緣 13m，在各廳之間",
+      "source": "pamphlet",
+      "note": "垂壁位置照廳的分界放"
+    },
+    {
+      "key": "official.totalRetractable",
+      "value": "可動階段席 5,848 席",
+      "source": "pamphlet"
+    },
+    {
+      "key": "blocks",
+      "value": "可動階段席位置：A 西端 6 組、A・B・C 南北兩側各 1 組",
+      "source": "measured",
+      "note": "從パンフレット 1F 平面圖量；每組 15 排、每排座位數和區名 G–T 是推估，總數對上 5,848"
+    },
+    {
+      "key": "production",
+      "value": "舞台在 D 東牆、用 D＋C＋B、側面看台 N／P／R／S",
+      "source": "estimate",
+      "note": "這次巡演的配置沒有公開；粉絲心得說每場不同"
+    }
+  ],
+  "checks": [],
+  "open": [
+    "主辦實際用幾廳、舞台放哪一端",
+    "演唱會的仮設スタンド是不是就是可動階段席、放在哪裡、區名",
+    "入口：各ホール出入口在南邊コンコース側，沒有編號；觀眾從 2F 歩行者デッキ還是 1F 進場"
+  ]
+}

@@ -32,6 +32,11 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
   const lay = (prod.venues && prod.venues[venue.id]) || {};
   const behind = new Set(lay.behind || []);
   const zStage = z => -venue.floor.d / 2 + z;                 // 舞台框 → 場館座標
+  // 展覽館只用一部分：隔間牆在哪（場館座標 z），俯瞰的鏡頭放在牆前面、看整個用到的範圍
+  const partition = ((prod.venues || {})[venue.id] || {}).partition;
+  const partZ = partition != null ? zStage(partition) : null;
+  const overPos = partZ == null ? OVER_POS : new Vector3(venue.shell.walls.x * 0.85, partition * 0.42, partZ - 6);
+  const overTarget = partZ == null ? OVER_TARGET : new Vector3(0, 2, zStage(partition * 0.3));
   const V3 = (p, dy = 0) => new Vector3(p[0], p[1] + dy, zStage(p[2]));
 
   // ── 渲染器 ──
@@ -48,8 +53,8 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
   scene.background = new Color("#070a12");
   scene.fog = new Fog("#070a12", 90, 220);
   const camera = new PerspectiveCamera(50, 1, 0.1, 500);
-  camera.position.copy(OVER_POS);
-  camera.lookAt(OVER_TARGET);
+  camera.position.copy(overPos);
+  camera.lookAt(overTarget);
 
   const hemi = new HemisphereLight("#a9b8e6", "#1a1d2b", 1.6);
   scene.add(hemi);
@@ -94,6 +99,24 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
     roofGeo.computeVertexNormals();
     // 屋頂只畫朝下那一面：在場內往上看是一片屋頂，俯瞰時從上面看穿進去
     scene.add(new Mesh(roofGeo, new MeshBasicMaterial({ color: "#0a0e18" })));
+  }
+  // ── 展覽館：展示廳之間從天花板垂下來的垂壁（venue.shell.dropWalls），和這個製作的隔間牆（layout.partition）──
+  {
+    const wallMat = new MeshLambertMaterial({ color: "#121829" });
+    // 垂壁半透明：俯瞰時（鏡頭在屋頂上面）才不會像一道牆把地板切開
+    const dropMat = new MeshLambertMaterial({ color: "#1a2238", transparent: true, opacity: 0.45, depthWrite: false });
+    const dw = venue.shell.dropWalls;
+    if (dw) for (const z of dw.z) {
+      if (partZ != null && z >= partZ - 0.5) continue;
+      const top = roofY(0, z), m = new Mesh(new BoxGeometry(wx * 2, top - dw.y, 0.4), dropMat);
+      m.position.set(0, (top + dw.y) / 2, z);
+      scene.add(m);
+    }
+    if (partZ != null) {
+      const top = roofY(0, partZ), m = new Mesh(new BoxGeometry(wx * 2, top, 0.4), wallMat);
+      m.position.set(0, top / 2, partZ + 0.2);
+      scene.add(m);
+    }
   }
 
   // ── 看台：每一排一塊踏階（從座位資料算：同區同排同方向的座位連成一條），座位是小方塊 ──
@@ -452,7 +475,7 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
 
   // ── 鏡頭 ──
   const orbit = new OrbitControls(camera, renderer.domElement);
-  orbit.target.copy(OVER_TARGET);
+  orbit.target.copy(overTarget);
   orbit.enableDamping = true;
   orbit.dampingFactor = 0.08;
   orbit.minDistance = 12;
@@ -596,7 +619,7 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
     labels.visible = true;
     pin.visible = !!seat;
     setFov();
-    let pos = OVER_POS.clone(), target = OVER_TARGET.clone();
+    let pos = overPos.clone(), target = overTarget.clone();
     if (seat) {
       // 從座位往後上方拉開，看得到座位和舞台
       const s = new Vector3(seat.x, seat.y, seat.z), away = s.clone().setY(0).normalize();

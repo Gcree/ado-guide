@@ -490,12 +490,30 @@ await test("第二個場館 Asue アリーナ大阪：同一個頁面樣板、�
   assert.ok(await page.locator('a[href*="venue/asue-arena-osaka/"]').count() >= 1);
 });
 
+await test("平地場館 Port Messe 名古屋：側面看台座位、地板兩位數區名、座位圖裁到隔間牆", async page => {
+  await page.goto(BASE + "venue/port-messe-nagoya/?seat=N-8-20");
+  assert.match(await page.textContent("h1"), /Port Messe/);
+  assert.match(await page.textContent("#venueSeatName"), /N 區 8 排 20 號/);
+  assert.match(await page.textContent("#venueStats"), /A 席/);
+  assert.match(await page.textContent("#venueCountdown"), /2\/27/);
+  assert.deepEqual(await page.$$eval("#venueBlock optgroup", gs => gs.map(g => g.label)), ["地板", "1F"]);
+  assert.ok(await page.locator(".venue-map .vm-partition").count() === 1, "座位圖有隔間牆");
+  await page.fill("#venueCode", "A10 5 8");
+  await page.press("#venueCode", "Enter");
+  await page.waitForFunction(() => /A10 區 5 排 8 號/.test(document.getElementById("venueSeatName").textContent));
+  if (HAS_GL) {
+    await ready3d(page);
+    await settled(page);
+    assert.equal((await state3d(page)).seat, "A10-5-8");
+  }
+});
+
 await test("場館列表頁：每個場館一張卡、三種語言、場館頁連回列表", async page => {
   for (const [dir, h] of [["", "3D 場館"], ["en/", "3D venues"], ["jp/", "3D会場"]]) {
     await page.goto(BASE + dir + "venue/");
     assert.equal((await page.textContent("h1")).trim(), h);
     const hrefs = await page.$$eval(".venue-list-card", as => as.map(a => a.getAttribute("href")));
-    assert.deepEqual(hrefs, ["venue/ariake-arena/", "venue/asue-arena-osaka/"]);
+    assert.deepEqual(hrefs, ["venue/ariake-arena/", "venue/asue-arena-osaka/", "venue/port-messe-nagoya/"]);
   }
   await page.click('.venue-list-card[href="venue/asue-arena-osaka/"]');
   await page.waitForURL(/asue-arena-osaka/);

@@ -302,7 +302,8 @@
   // 從入口走到座位（2.6）：路線照 shared/venue.js 的 walkPath 推估
   $("venueStats").addEventListener("click", function (e) {
     if (!e.target.closest("[data-walk]") || !v3d || !state.seat) return;
-    var pts = V.walkPath(venue, seats, state.seat), g = pts[0].gate;
+    var ar = V.area(venue, prod);
+    var pts = V.walkPath(venue, seats, state.seat, ar.wall != null ? { back: ar.wall } : {}), g = pts[0].gate;
     setMode("seat");
     $("venueHint").textContent = g ? fmt(T.walkingGate, g) : T.walking;
     stage.scrollIntoView({ block: "nearest", behavior: reduce ? "auto" : "smooth" });

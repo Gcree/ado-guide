@@ -14919,6 +14919,7 @@ main.col.venue-main {
 .venue-map .vm-label { fill: var(--text); font-size: 15px; font-weight: 700; pointer-events: none; }
 .venue-map .vm-floorblock .vm-label { font-size: 12px; }
 .venue-map .vm-stage { fill: color-mix(in srgb, var(--primary) 22%, transparent); stroke: var(--primary); stroke-width: 1.5; }
+.venue-map .vm-partition { stroke: var(--muted); stroke-width: 3; stroke-dasharray: 8 6; }
 .venue-map .vm-stage-label { fill: var(--primary); font-size: 14px; font-weight: 700; }
 .venue-map .vm-mark circle:first-child { fill: none; stroke: #f59e0b; stroke-width: 3; }
 .venue-map .vm-mark circle:last-child { fill: #f59e0b; }
