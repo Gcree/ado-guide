@@ -443,6 +443,18 @@ if (fs.existsSync(karaokeCachePath)) {
   }
 }
 
+// 8b. 3D 場館資料（venues/<id>.js）：各區座位數要等於官方數字、座位不重複不重疊、不在地板上、不穿牆穿屋頂；出處檔要在
+const VENUE = require(path.join(root, "shared/venue.js"));
+const venueDir = path.join(root, "venues");
+for (const f of fs.existsSync(venueDir) ? fs.readdirSync(venueDir).filter(f => f.endsWith(".js")).sort() : []) {
+  const v = require(path.join(venueDir, f));
+  const id = f.replace(/\.js$/, "");
+  if (v.id !== id) error(`venues/${f}：id 是 ${v.id}，要跟檔名 ${id} 一樣`);
+  if (!v.name || !v.name.zh || !v.name.en || !v.name.ja) error(`venues/${f}：name 要有 zh、en、ja`);
+  if (!v.research || !fs.existsSync(path.join(root, v.research))) error(`venues/${f}：找不到出處檔 ${v.research}`);
+  for (const e of VENUE.validate(v)) error(`venues/${f}：${e}`);
+}
+
 // 9. WARN 提醒（不使檢查失敗）
 if (emptyLyricsHold.length) warn(`整理中（hold）且沒有逐行歌詞的歌曲 (${emptyLyricsHold.length} 首): ${emptyLyricsHold.join(", ")}`);
 if (emptyLyricsUpcoming.length) warn(`預留曲目（upcoming）尚無 MV 與逐行歌詞 (${emptyLyricsUpcoming.length} 首): ${emptyLyricsUpcoming.join(", ")}`);

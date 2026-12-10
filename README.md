@@ -84,6 +84,8 @@ song-lyrics.js              ← MV 版逐行同步歌詞、繁中翻譯與應援
 song-lyrics-live.js         ← 現場版（Live）逐行同步歌詞與應援標記（免建置本機預覽用）
 guide-data.js               ← 「演唱會新手須知＆全曲手燈顏色」（/guide/）三語文案資料
 tours.js                    ← 巡演預習專頁（/tour/<id>/）日程、預熱分組與各場歌單資料
+venues/                     ← 3D 場館頁的場館資料（一個場館一份，格式見 venues/ariake-arena.js 開頭；出處在 research/venue/）
+shared/venue.js             ← 從場館資料算座位位置、對帳官方座位數、距離角度與迷你座位圖（建置期、檢查與瀏覽器共用）
 karaoke-sources.js          ← 卡拉 OK 逐字時間來源與對齊邏輯
 karaoke-cache.json          ← 靜態卡拉 OK 逐字時間快取（建置時拆分為 dist/karaoke/<id>.json）
 i18n.js                     ← 英文、日文介面與資料翻譯字典（建置時拆分為 dist/i18n/en.js、ja.js）

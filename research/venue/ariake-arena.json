@@ -1,0 +1,81 @@
+{
+  "id": "ariake-arena",
+  "updated": "2026-12-10",
+  "note": "venues/ariake-arena.js 每個數字的出處。official＝場館官方；chart＝公開座位表（不可轉載，只拿來讀排號與座號範圍）；secondary＝第三方整理；measured＝從官方平面圖量；estimate＝推估。",
+  "sources": [
+    {
+      "id": "riyoannai",
+      "kind": "official",
+      "title": "有明アリーナ 施設利用に関するご案内（2024年5月現在）",
+      "publisher": "株式会社 東京有明アリーナ",
+      "url": "https://ariake-arena.tokyo/wp-content/themes/ariake-arena/assets/images/page/riyoannai.pdf",
+      "accessed": "2026-12-10",
+      "usedFor": "主場館尺寸與高度（p.4）、各區固定席／可動席數（p.8, 11, 12）、各層平面圖（p.6–12）"
+    },
+    {
+      "id": "layout",
+      "kind": "official",
+      "title": "メインアリーナ レイアウトパターン",
+      "publisher": "株式会社 東京有明アリーナ",
+      "url": "https://ariake-arena.tokyo/wp-content/themes/ariake-arena/assets/images/page/main-arena_layout.pdf",
+      "accessed": "2026-12-10",
+      "usedFor": "演唱會配置範例：end stage 舞台 500㎡、地板約 4,000 席、約 13,000 人；舞台在 A／E 那端"
+    },
+    {
+      "id": "floor",
+      "kind": "official",
+      "title": "フロアガイド",
+      "url": "https://ariake-arena.tokyo/floor/",
+      "accessed": "2026-12-10",
+      "usedFor": "樓層構成（1F 地板、2–4F 看台）、2F 北側主入口"
+    },
+    {
+      "id": "livewalker",
+      "kind": "chart",
+      "title": "有明アリーナ メインアリーナ座席表（ライブウォーカー、2021-10-01 版）",
+      "url": "https://zaseki.music-mdata.com/detail/25721/1",
+      "accessed": "2026-12-10",
+      "usedFor": "各區排號範圍、座號範圍、每段起訖座號、編號方向、出入口位置。圖本身無断転載・再配布禁止，網站不放這張圖"
+    },
+    {
+      "id": "guidebridge",
+      "kind": "secondary",
+      "title": "有明アリーナ 座席表と見え方",
+      "url": "https://guidebridge.jp/ariake-arena-seat-view-guide/",
+      "accessed": "2026-12-10",
+      "usedFor": "各區位置、入口編號（2F 1–4・7–10、1F 5–6、3F 11–27、4F 28–33）"
+    },
+    {
+      "id": "lignea",
+      "kind": "secondary",
+      "title": "有明アリーナの座席を3Dでチェック",
+      "url": "https://lignea.co.jp/ariake-arena-seat/",
+      "accessed": "2026-12-10",
+      "usedFor": "編號方向、各區排號；舞台到各區距離的估計（只拿來抽查我們的結果）"
+    }
+  ],
+  "facts": [
+    { "key": "floor", "value": "約 4,100㎡，長邊約 76m × 短邊約 54m", "source": "riyoannai", "page": 4 },
+    { "key": "shell.roof.y0", "value": "高さ 約 23m", "source": "riyoannai", "page": 4, "note": "官方只有一個高度；屋頂往外升高的曲率是推估" },
+    { "key": "official.fixed", "value": "2F A 88、B 1,184、C 88、D 1,374；3F E 2,236、G 2,172；4F H 2,045、F 2,045；合計 11,232", "source": "riyoannai", "page": "8, 11, 12" },
+    { "key": "official.retractable", "value": "2F A 504、B 960、C 504、D 960（全 12 段展開）；合計 2,928", "source": "riyoannai", "page": 8 },
+    { "key": "official.accessible", "value": "輪椅席／附加設施席另計：2F 229、3F 32、4F 8；不算在上面的座位數裡，模型沒有放", "source": "riyoannai" },
+    { "key": "orientation", "value": "A／E 在同一個短邊，C／G 在對面；D／H 同一長邊，B／F 同一長邊。演唱會 end stage 搭在 A／E 那端；2F 北側是主入口，所以舞台那端是北", "source": "riyoannai, layout, livewalker" },
+    { "key": "blocks.A", "value": "13–14 排，座號 1–84，一般座位 8–21、35–50、64–77（2 排 × 44 = 88，跟官方一致）", "source": "livewalker" },
+    { "key": "blocks.B/D", "value": "1–12 排可動席；13–14 排在地板邊；15（16）–23 排主看台；D 區另有 24–26 排（31–62、79–110 號）；九段起號 1、15、31、47、63、79、95、111、127", "source": "livewalker" },
+    { "key": "blocks.E/G", "value": "1–5 排、橫走道、6（7）–22 排；座號 1–122；出入口 22、23、24（G 側 13、14、15）", "source": "livewalker" },
+    { "key": "blocks.F/H", "value": "下段 1–3 排、上段 5（6）–14 排；座號 1–191；一角是 1–30 的斜段、另一角是 183–191 的小斜段；F、H 點對稱", "source": "livewalker, riyoannai p.12" },
+    { "key": "numbering", "value": "B、F 從舞台那端 1 號；D、H 從正面那端 1 號；A、E 從 D 側 1 號；C、G 從 B 側 1 號（面向舞台時左邊）", "source": "livewalker, lignea" },
+    { "key": "positions", "value": "從 riyoannai p.8、11、12 的平面圖量（約 10.5 px/m，3.2 倍渲染）：2F 長邊主看台前緣離中線約 31m、D 區後排約 41.8m；2F 可動席 16.1–26.6m；3F E 前段 38.6–43m、後段 46.2–60m；4F F 下段 42.1–44.8m、上段 47.2–54.9m；4F 斜角 x −51～−36、z −58～−43", "source": "riyoannai", "kind": "measured" },
+    { "key": "heights", "value": "2F 看台地板 5.5m、3F 11.0m、4F 15.4m；每排升高 0.41（2F）／0.5（3F、4F）；4F 上段起點 18.6m", "kind": "estimate", "note": "參考站的資料註記說樓層高度引自竹中工務店 2016-07 剖面圖，我們還沒看到原始文件；先當推估" }
+  ],
+  "checks": [
+    { "what": "舞台前緣中心（0, 1.5, −22.5）到各區的距離，跟 lignea 的估計比", "result": "2F B/D 可動席 7–12 排 22–51m（lignea 22–50）；2F C 61–66（55–65）；3F G 1–5 排 62–73（65–75）、6–22 排 70–92（75–90）；4F 舞台側角 50–61（45–60）、正面側角 81–93（75–95）", "date": "2026-12-10" }
+  ],
+  "open": [
+    "竹中工務店剖面圖或場館的 3D 掃描資料：確認每排的深度、高度、屋頂曲率",
+    "各排實際座號分佈：B／D 15 排、E 22 排、F／H 斜角的排數是為了對上官方座位數排的",
+    "3F、4F 入口（GATE 11–33）的實際位置",
+    "輪椅席／附加設施席的位置（目前沒放進模型）"
+  ]
+}
