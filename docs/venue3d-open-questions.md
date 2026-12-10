@@ -49,6 +49,8 @@
 - iPhone／iPad 一律走備案（影片在選歌卡、主螢幕畫歌詞），不試 CSS3D：計劃書寫 iOS Safari 的 iframe 3D 變換不穩，手邊沒有實機可以驗證。**建議**：之後有 iPhone 實測再決定要不要開放。
   - 2026-12-10 改了：使用者在 iPhone 上看到影片跑到面板下面另一塊，要求播在舞台主螢幕。iPhone／iPad 也改成 CSS3D 放在主螢幕；選歌卡裡的播放器只剩 `?screen=lyrics` 這個備案用。要再到 iPhone 實機確認影片位置對得上、拖曳轉視角時不會抖。
   - 影片在舞台上沒有播放器自己的控制列，開聲音靠選歌卡的「開聲音」；iPhone 不讓網頁替影片開聲音時，提示會留著。
+  - 2026-12-10 再改：iPhone 實機從 F 區 9 排 96 號（側邊看台）往中間看，主螢幕整塊黑掉。原因推測是 Safari 對 `CSS3DRenderer` 的寫法（`perspective`＋`preserve-3d` 巢狀圖層、影片元素縮到 1/64）在斜角度不畫 iframe（電腦 Chromium 看得到，重現不出來）。改成不用 `CSS3DRenderer`：影片元素直接放在 canvas 下面的一層，每一幀把「元素像素 → 螢幕公尺 → 世界 → 鏡頭 → 投影 → 畫面像素」合成一個 `matrix3d`，四個角對到主螢幕四角投影的位置。看起來跟 CSS3D 一樣有透視、會被籠子和人頭擋，只是瀏覽器只要處理一層變換。鏡頭跑到螢幕背面時不放影片、主螢幕換回手燈色畫面（不會留一塊黑洞）。**要你確認**：iPhone 實機再從 F 區 9 排 96 號看一次；還是黑的話，下一步是斜角度太大時改用 `?screen=lyrics` 那種主螢幕畫歌詞、影片放選歌卡的備案。
+  - 查過的其他做法：YouTube iframe 跨網域，不能當 WebGL 貼圖（`VideoTexture` 要自己架的影片檔）；Chrome 的 HTML-in-Canvas（`drawElementImage`／`texElementImage2D`）還在實驗階段、iPhone 不支援；Babylon.js 的 CSS3D 移植和 drei `<Html transform occlude>` 跟 three.js 的 CSS3D 是同一招。來源：three.js 論壇〈How do I use youtube iframe with WebGLRenderer〉、〈Youtube video using CSS3DRenderer goes black intermittently〉，Chrome for Developers〈HTML-in-Canvas origin trial〉。
 - 影片元素 `pointer-events: none`：在 3D 裡拖曳、點座位不會被影片吃掉，影片的播放控制改用選歌卡的按鈕。
 - 用 `www.youtube.com/iframe_api`，跟歌曲頁一樣，沒有另外用 youtube-nocookie。
 - 播放器第一次載入要幾秒，按播放後演出先照頁面計時開始跑，播放器好了再跳到同一秒，不讓人乾等。

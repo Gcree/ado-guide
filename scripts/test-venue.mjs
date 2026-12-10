@@ -289,7 +289,7 @@ const magenta = async (page, sel) => {
   }, png);
 };
 
-await test3d("影片放在 3D 舞台主螢幕框裡（CSS3D 挖洞、照位置有透視）、用影片的時間當時鐘、換歌拿掉影片", async page => {
+await test3d("影片放在 3D 舞台主螢幕框裡（挖洞、照位置有透視）、用影片的時間當時鐘、換歌拿掉影片", async page => {
   await page.route("https://www.youtube.com/iframe_api", r => r.fulfill({ contentType: "text/javascript", body: FAKE_YT }));
   await page.goto(BASE + PAGE + "?seat=A2-1-15&song=unravel");
   await ready3d(page);
@@ -311,6 +311,27 @@ await test3d("影片放在 3D 舞台主螢幕框裡（CSS3D 挖洞、照位置�
   await page.click("#venueSongClear");
   assert.equal((await state3d(page)).screen, "art");
   assert.equal(await page.locator(".fake-yt").count(), 0);
+});
+
+await test3d("側邊座位（F 區 9 排 96 號）從側面看主螢幕：影片一層透視變換貼在框裡，不靠 CSS3D 巢狀圖層（iPhone 會整塊不畫）", async page => {
+  await page.route("https://www.youtube.com/iframe_api", r => r.fulfill({ contentType: "text/javascript", body: FAKE_YT }));
+  await page.goto(BASE + PAGE + "?seat=F-9-96&song=unravel&src=mv");
+  await ready3d(page);
+  await settled(page);
+  await page.waitForFunction(() => !document.getElementById("venueSongPlay").disabled, null, { timeout: 5000 });
+  await page.click("#venueSongPlay");
+  await page.waitForFunction(() => window.__venuePage.video().ready, null, { timeout: 8000 });
+  await page.waitForTimeout(400);
+  const v = await page.evaluate(() => {
+    const layer = document.querySelector(".venue-css3d"), host = layer.firstElementChild, cs = getComputedStyle(host);
+    return { direct: !!host.querySelector(".fake-yt"), tf: cs.transform, vis: cs.visibility, nested: layer.querySelectorAll("[style*='preserve-3d'], [style*='perspective']").length };
+  });
+  assert.ok(v.direct, "影片元素直接放在影片層裡");
+  assert.match(v.tf, /^matrix3d\(/, "用一個 matrix3d 透視變換");
+  assert.equal(v.vis, "visible");
+  assert.equal(v.nested, 0, "沒有 perspective／preserve-3d 巢狀圖層");
+  const k = await magenta(page, ".venue-stage");
+  assert.ok(k > 0.01, `側面也要看得到影片（洋紅色只占 ${(k * 100).toFixed(2)}%）`);
 });
 
 await test3d("影片載不到（沒網路）：照計時播放，主螢幕畫歌詞和手燈色", async page => {

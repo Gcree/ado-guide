@@ -10,10 +10,9 @@ import {
   WebGLRenderer, Scene, PerspectiveCamera, Color, Fog, Mesh, Group, InstancedMesh, Object3D, Vector3, Vector2, Raycaster,
   BoxGeometry, PlaneGeometry, CylinderGeometry, ConeGeometry, BufferGeometry, Float32BufferAttribute, Shape, ShapeGeometry,
   MeshLambertMaterial, MeshBasicMaterial, LineBasicMaterial, LineSegments, SpriteMaterial, Sprite,
-  HemisphereLight, DirectionalLight, CanvasTexture, SRGBColorSpace, AdditiveBlending, NoBlending, DoubleSide, BackSide, MathUtils
+  HemisphereLight, DirectionalLight, CanvasTexture, SRGBColorSpace, AdditiveBlending, NoBlending, DoubleSide, BackSide, MathUtils, Matrix4
 } from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
-import { CSS3DRenderer, CSS3DObject } from "three/examples/jsm/renderers/CSS3DRenderer.js";
 import { createUniforms, setPenUniforms, applyShowState } from "./fx/common.js";
 import { lipMaterial, parMaterial, wallMaterial } from "./fx/led.js";
 import { createFlames, applyFire } from "./fx/fire.js";
@@ -353,48 +352,64 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
     });
   }
 
-  // ── 主螢幕的三種畫面：art 靜態手燈色畫面、video 挖洞放 YouTube（CSS3D）、lyrics 程式畫的歌詞＋手燈色（iOS、影片載不到時） ──
+  // ── 主螢幕的三種畫面：art 靜態手燈色畫面、video 挖洞放 YouTube、lyrics 程式畫的歌詞＋手燈色（?screen=lyrics、影片載不到時） ──
   // 挖洞：螢幕用「寫入透明」的材質畫（顏色、alpha 都寫 0，不混色），前面的籠子、人頭照常寫深度和顏色，會正確擋住影片
-  const VIDEO_PX = 1280;                                       // 影片元素的 CSS 寬度（再用 scale 縮到螢幕的公尺數）
+  // 影片元素放在 canvas 下面，每一幀算一個透視變換（matrix3d）把它的四個角對到主螢幕四個角投影到畫面上的位置：
+  // 跟 three.js 的 CSS3DRenderer 看起來一樣（照座位角度有透視），但只有一層、用畫面像素，不靠 perspective＋preserve-3d 的巢狀圖層和
+  // 很小的縮放——iPhone Safari 在那種寫法下從側面看會整塊不畫（2026-12 實機：F 區 9 排 96 號主螢幕全黑）
+  const VIDEO_PX = 1280;                                       // 影片元素的 CSS 寬度
   const holeMat = new MeshBasicMaterial({ color: 0x000000, transparent: false, opacity: 0, blending: NoBlending, fog: false });
-  let screenMode = "art", cssRenderer = null, cssScene = null, cssObj = null, lyricTex = null;
-  function ensureCss() {
-    if (cssRenderer) return;
-    cssRenderer = new CSS3DRenderer();
-    const ce = cssRenderer.domElement;
-    ce.className = "venue-css3d";
-    ce.setAttribute("aria-hidden", "true");
-    Object.assign(ce.style, { position: "absolute", inset: "0", pointerEvents: "none", overflow: "hidden" });
-    container.insertBefore(ce, renderer.domElement);
-    cssScene = new Scene();
-    resize();
+  let screenMode = "art", vLayer = null, vEl = null, vH = 0, lyricTex = null;
+  const mE = new Matrix4(), mM = new Matrix4(), mVp = new Matrix4(), mInv = new Matrix4(), camLocal = new Vector3();
+  function ensureLayer() {
+    if (vLayer) return;
+    vLayer = document.createElement("div");
+    vLayer.className = "venue-css3d";
+    vLayer.setAttribute("aria-hidden", "true");
+    Object.assign(vLayer.style, { position: "absolute", inset: "0", pointerEvents: "none", overflow: "hidden" });
+    container.insertBefore(vLayer, renderer.domElement);
   }
   function setScreen(mode, opts = {}) {
     if (!mainScreen) return;
-    const { sc, mesh, pos } = mainScreen;
-    if (cssObj) { cssScene.remove(cssObj); cssObj = null; }
+    const { sc, mesh } = mainScreen;
+    if (vEl) { vEl.remove(); vEl = null; }
     screenMode = mode;
     if (mode === "video" && opts.el) {
-      ensureCss();
+      ensureLayer();
       const el = opts.el;
-      el.style.width = VIDEO_PX + "px";
-      el.style.height = Math.round(VIDEO_PX * sc.h / sc.w) + "px";
-      el.style.background = "#000";
-      el.style.backfaceVisibility = "hidden";
-      cssObj = new CSS3DObject(el);
-      cssObj.position.copy(pos);
-      cssObj.scale.setScalar(sc.w / VIDEO_PX);
-      cssScene.add(cssObj);
+      vH = Math.round(VIDEO_PX * sc.h / sc.w);
+      Object.assign(el.style, { position: "absolute", left: "0", top: "0", width: VIDEO_PX + "px", height: vH + "px", background: "#000", transformOrigin: "0 0", visibility: "hidden" });
+      vLayer.appendChild(el);
+      vEl = el;
       mesh.material = holeMat;
-      cssRenderer.domElement.hidden = false;
+      vLayer.hidden = false;
     } else {
-      if (cssRenderer) cssRenderer.domElement.hidden = true;
+      if (vLayer) vLayer.hidden = true;
       if (mode === "lyrics") {
         if (!lyricTex) lyricTex = lyricsTexture(sc.w / sc.h);
         lyricTex.draw(opts);
         mesh.material = lyricTex.material;
       } else mesh.material = mainScreen.art;
     }
+  }
+  // 每一幀把影片元素貼到主螢幕：元素像素 → 螢幕上的公尺 → 世界 → 鏡頭 → 投影 → 畫面像素，合成一個 4×4 給 matrix3d
+  // 第三列換成 (0,0,1,0)：深度用不到（只畫平面），留著讓矩陣可逆（不可逆的變換瀏覽器不畫）；鏡頭在螢幕背面時不放影片、換回手燈色畫面
+  function placeVideo() {
+    const { sc, mesh } = mainScreen;
+    const w = container.clientWidth, h = container.clientHeight;
+    mesh.updateMatrixWorld();
+    camera.updateMatrixWorld();
+    camLocal.setFromMatrixPosition(camera.matrixWorld).applyMatrix4(mInv.copy(mesh.matrixWorld).invert());
+    const front = camLocal.z > 0.05;
+    mesh.material = front ? holeMat : mainScreen.art;
+    if (!front || !w || !h) { vEl.style.visibility = "hidden"; return; }
+    mE.set(sc.w / VIDEO_PX, 0, 0, -sc.w / 2, 0, -sc.h / vH, 0, sc.h / 2, 0, 0, 1, 0, 0, 0, 0, 1);
+    mVp.set(w / 2, 0, 0, w / 2, 0, -h / 2, 0, h / 2, 0, 0, 1, 0, 0, 0, 0, 1);
+    mM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).multiply(mesh.matrixWorld).multiply(mE).premultiply(mVp);
+    const e = mM.elements;                                     // 直行優先（column-major），跟 CSS matrix3d 一樣
+    e[2] = 0; e[6] = 0; e[10] = 1; e[14] = 0;
+    vEl.style.transform = "matrix3d(" + e.map(v => +v.toPrecision(9)).join(",") + ")";
+    vEl.style.visibility = "visible";
   }
   // lyrics 模式：換句時更新畫面（{ line 日文歌詞, cue 動作標籤, pen 手燈色 }）
   function setScreenText(opts) { if (screenMode === "lyrics" && lyricTex) lyricTex.draw(opts); }
@@ -729,7 +744,6 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
     const w = container.clientWidth, h = container.clientHeight;
     if (!w || !h) return;
     renderer.setSize(w, h, false);
-    if (cssRenderer) cssRenderer.setSize(w, h);
     camera.aspect = w / h;
     setFov();
   }
@@ -749,16 +763,16 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
     else if (walk) stepWalk(now);
     else if (mode === "over") orbit.update();
     if (cmp) {
-      // 並排時不放 CSS3D 影片（只對得上一個鏡頭），主螢幕換回手燈色畫面
+      // 並排時不放影片（只對得上一個鏡頭），主螢幕換回手燈色畫面
       const swap = screenMode === "video" && mainScreen;
       if (swap) mainScreen.mesh.material = mainScreen.art;
-      if (cssRenderer) cssRenderer.domElement.style.visibility = "hidden";
+      if (vLayer) vLayer.style.visibility = "hidden";
       renderSplit();
       if (swap) mainScreen.mesh.material = holeMat;
     } else {
-      if (cssRenderer) cssRenderer.domElement.style.visibility = "";
+      if (vLayer) vLayer.style.visibility = "";
+      if (vEl) placeVideo();
       renderer.render(scene, camera);
-      if (cssObj) cssRenderer.render(cssScene, camera);
     }
     // 動態解析度：平均一幀超過 22ms（約 45fps 以下）就降一點
     tAcc += now - last; last = now;
@@ -849,7 +863,7 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
     setScreenText,
     fire() { fireAt = lastT; },
     resize,
-    dispose() { cancelAnimationFrame(raf); ro.disconnect(); io.disconnect(); orbit.dispose(); renderer.dispose(); el.remove(); if (cssRenderer) cssRenderer.domElement.remove(); }
+    dispose() { cancelAnimationFrame(raf); ro.disconnect(); io.disconnect(); orbit.dispose(); renderer.dispose(); el.remove(); if (vLayer) vLayer.remove(); }
   };
 }
 
