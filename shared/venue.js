@@ -217,6 +217,7 @@
     const order = blocks(venue).filter(b => !opts.levels || opts.levels.includes(b.level)).sort((a, b) => b.level.localeCompare(a.level));
     for (const block of order) {
       const own = seats.filter(s => s.block === block.id);
+      if (!own.length) continue;                                   // 這個配置沒用到的區（例如收起來的可動席）不畫
       parts.push(`<g class="vm-block" data-block="${block.id}" data-level="${block.level}" tabindex="0" role="button" aria-label="${block.label[opts.lang || "zh"]}">`);
       for (const kind of ["retractable", "fixed"]) {
         const ss = own.filter(s => s.kind === kind);
@@ -240,8 +241,8 @@
           parts.push(`<polygon class="vm-${kind}" points="${pts([P(a0, o0), P(a1, o0), P(a1, o1), P(a0, o1)])}"/>`);
         }
       }
-      // 區名放在固定席的中心（被上層蓋住的區用資料裡的 mapLabel）
-      const fx = own.filter(s => s.kind === "fixed");
+      // 區名放在固定席的中心（只有可動席的區用全部座位；被上層蓋住的區用資料裡的 mapLabel）
+      const fixed = own.filter(s => s.kind === "fixed"), fx = fixed.length ? fixed : own;
       const [cx, cz] = block.mapLabel || [fx.reduce((a, s) => a + s.x, 0) / fx.length, fx.reduce((a, s) => a + s.z, 0) / fx.length];
       parts.push(`<text class="vm-label" x="${X(cx)}" y="${Y(cz)}" text-anchor="middle" dominant-baseline="central">${block.id}</text>`);
       parts.push(`</g>`);

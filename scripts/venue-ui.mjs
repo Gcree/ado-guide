@@ -1,0 +1,324 @@
+// 3D 場館頁的介面元件（build 時產生 HTML；scripts/build.mjs 準備資料後呼叫 venuePage()）
+//
+// 每個場館頁都用同一套全螢幕版面：場館畫面佔滿整頁，左上座位卡、右上選單＋調整＋視角、底下操控列＋面板。
+// 元件只管「長什麼樣子」，資料（座位圖、歌單、場次、文案）都從 ctx 傳進來；行為在 js/venue-page.js（照 id 找元素），
+// 樣式在 style.css 的「3D 場館：全螢幕版面」那段（.vf-*，尺寸、顏色都是 --vf-* 變數）。說明見 docs/venue-ui.md。
+//
+// 要調整某一塊：改下面對應的函式就好，三種語言、每個場館一起換。新增元件時：
+//   - 元素 id 沿用 venue-* / vf-*，js/venue-page.js 和 scripts/test-venue.mjs 照 id 找
+//   - 文字一律從 ctx.VC（shared/venue-copy.js）拿，介面字在 ctx.UI（VC.ui）
+import { createRequire } from "node:module";
+
+const require = createRequire(import.meta.url);
+const { esc } = require("../shared/render.js");
+
+// ── 圖示（24×24、線條；顏色、粗細在 CSS 的 .vf svg） ──
+export const ICO = {
+  menu: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>`,
+  close: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>`,
+  edit: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4"/></svg>`,
+  swap: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h14l-4-4M20 16H6l4 4"/></svg>`,
+  tune: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>`,
+  chev: `<svg class="vf-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>`,
+  up: `<svg class="vf-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg>`,
+  seat: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v8h10V4M5 12h14v3H5zM7 15v5M17 15v5"/></svg>`,
+  over: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4l8 4-8 4-8-4zM4 12l8 4 8-4M4 16l8 4 8-4"/></svg>`,
+  ado: `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7" r="3"/><path d="M6 20c0-3.6 2.7-6 6-6s6 2.4 6 6"/></svg>`,
+  link: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>`,
+  camera: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h3l2-2.5h6L17 7h3v12H4z"/><circle cx="12" cy="13" r="3.6"/></svg>`,
+  search: `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg>`,
+  x: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg>`,
+  play: `<svg class="ico-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10-6.5z"/></svg><svg class="ico-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 5.5v13M15.5 5.5v13"/></svg>`,
+  climax: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6l7 6-7 6zM13 6l7 6-7 6z"/></svg>`,
+  note: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></svg>`
+};
+
+// 文案裡的按鈕字（例如「▶ 播放」）拿掉前面的符號：圖示另外畫
+const bare = s => String(s).replace(/^[^\p{L}\p{N}]+/u, "");
+
+// ── 基本按鈕 ──
+// 圓形圖示鈕（選單、收合…）：只有圖示，名字放 aria-label
+export const round = (id, label, ico, attrs = "") => `<button type="button" class="vf-round" id="${id}" aria-label="${esc(label)}"${attrs}>${ico}</button>`;
+// 膠囊鈕：圖示＋字
+export const pill = (id, ico, text, attrs = "", cls = "") => `<button type="button" class="vf-pill${cls ? " " + cls : ""}"${id ? ` id="${id}"` : ""}${attrs}>${ico}<span>${esc(text)}</span></button>`;
+// 區塊收合鈕：展開時 aria-expanded=true，data-on／data-off 是兩種狀態的名字（js/venue-page.js 的 label() 換）
+export const collapse = (id, cls, onLabel, offLabel, ico, attrs = "") =>
+  `<button type="button" class="${cls}" id="${id}"${attrs} aria-expanded="true" aria-label="${esc(onLabel)}" title="${esc(onLabel)}" data-on="${esc(onLabel)}" data-off="${esc(offLabel)}">${ico}</button>`;
+// 加減框（排、號、倍數）：which 是 row／num／zoom
+export function stepBox(c, id, lbl, which, inputHtml) {
+  const zoom = which === "zoom";
+  const btn = d => `<button type="button" data-${zoom ? "zoom" : "step"}="${zoom ? d : which}"${zoom ? "" : ` data-d="${d}"`} aria-label="${esc(`${lbl}：${d < 0 ? c.VC.minus : c.VC.plus}`)}">${d < 0 ? "−" : "+"}</button>`;
+  return `<div class="vf-step-box"><label for="${id}">${esc(lbl)}</label><span class="vf-stepper">${btn(-1)}${inputHtml}${btn(1)}</span></div>`;
+}
+const modeBtn = (m, label, ico, on) => `<button type="button" class="vf-mode" data-mode="${m}" aria-pressed="${on}">${ico}<span>${esc(label)}</span></button>`;
+const codePh = (c, ph, re) => c.venue.example ? ph.replace(re, c.venue.example) : ph;
+
+// ── 3D 畫面：載入中、開不了 3D 的提示（3D 的 canvas 由 js/venue-page.js 放進來） ──
+export function stage(c) {
+  const { VC } = c;
+  return `<div class="venue-stage vf-stage" id="venueStage">
+    <div class="venue-cmp-labels" id="venueCmpLabels" hidden aria-hidden="true"><span></span><span></span></div>
+    <p class="venue-loading" id="venueLoading">${esc(VC.loading)}</p>
+    <div class="venue-fallback" id="venueFallback" hidden>
+      <p id="venueFallbackMsg">${esc(VC.noGl)}</p>
+      <button type="button" class="vf-pill" id="venueOpen3d" hidden>${esc(VC.open3d)}</button>
+    </div>
+    <noscript><p class="venue-fallback">${esc(VC.noGl)}</p></noscript>
+  </div>`;
+}
+
+// ── 左上：座位卡（場館名＋收合、迷你座位圖、目前座位）＋選座位彈出框＋切換場館 ──
+export function seatCard(c) {
+  const { VC, UI, vName, venue, L } = c;
+  // 座位卡很窄：場館有短名（venue.short）就用短名，完整名稱放 title
+  const short = venue.short && venue.short[L.code];
+  return `<section class="vf-card vf-seatcard" aria-label="${esc(VC.map)}">
+        <div class="vf-venue"><span${short ? ` title="${esc(vName)}"` : ""}>${esc(short || vName)}</span><span class="venue-tag">${esc(VC.predicted)}</span>${collapse("vfTlBtn", "vf-mini", UI.minTl, UI.maxTl, ICO.up)}</div>
+        <figure class="venue-map-wrap vf-map">
+          ${c.mapHtml}
+          <figcaption class="sr-only">${esc(VC.map)}</figcaption>
+        </figure>
+        <button type="button" class="vf-seatbtn" id="vfSeatBtn" aria-expanded="false" aria-controls="venuePick" title="${esc(UI.editSeat)}"><span id="venueSeatName">${esc(VC.pick)}</span>${ICO.edit}</button>
+      </section>`;
+}
+
+export function seatPicker(c) {
+  const { VC } = c;
+  return `<form class="vf-pop vf-pick" id="venuePick" autocomplete="off" hidden>
+        <h2>${esc(VC.pick)}</h2>
+        <div class="venue-code">
+          <label class="sr-only" for="venueCode">${esc(VC.code)}</label>
+          <input id="venueCode" type="text" inputmode="text" enterkeyhint="go" spellcheck="false" placeholder="${esc(codePh(c, VC.codePh, "D 20 70"))}">
+          <button type="submit" class="vf-go">${esc(VC.go)}</button>
+        </div>
+        <label class="venue-field"><span>${esc(VC.block)}</span><select id="venueBlock"></select></label>
+        <p class="venue-msg" id="venuePickMsg" role="alert" hidden></p>
+      </form>`;
+}
+
+// 切換場館：兩個以上場館才有
+export function venueSwitch(c) {
+  const { UI, L, venue, venues } = c;
+  if (venues.length < 2) return "";
+  return `${pill("vfVenuesBtn", ICO.swap, UI.switchVenue, ` aria-expanded="false" aria-controls="vfVenues"`)}
+      <div class="vf-pop vf-venues" id="vfVenues" hidden>
+        <ul>${venues.map(v => `<li><a href="venue/${v.id}/"${v.id === venue.id ? ' aria-current="page"' : ""}><b>${esc(v.name[L.code])}</b><small>${esc(v.city[L.code])}</small></a></li>`).join("")}</ul>
+        <a class="vf-pop-more" href="venue/">${esc(UI.venues)}</a>
+      </div>`;
+}
+
+export function topLeft(c) {
+  return `<div class="vf-tl">
+      ${seatCard(c)}
+      ${seatPicker(c)}
+      ${venueSwitch(c)}
+    </div>`;
+}
+
+// ── 右上：選單鈕、收合鈕、調整（視線高度、身高、拍點聲）、視角切換 ──
+export function adjust(c) {
+  const { VC, UI } = c;
+  return `${pill("vfAdjustBtn", ICO.tune, UI.adjust, ` aria-expanded="false" aria-controls="vfAdjust"`).replace("</button>", `<span class="vf-plus" aria-hidden="true">+</span></button>`)}
+      <div class="vf-pop vf-adjust" id="vfAdjust" hidden>
+        <fieldset class="venue-eye">
+          <legend>${esc(VC.eyeLabel)}</legend>
+          <label><input type="radio" name="venueEye" value="stand" checked><span>${esc(VC.stand)}</span></label>
+          <label><input type="radio" name="venueEye" value="sit"><span>${esc(VC.sit)}</span></label>
+          <p>${esc(VC.sitNote)}</p>
+          <label class="venue-height"><span>${esc(VC.myHeight)}</span><input id="venueHeight" type="number" inputmode="numeric" min="120" max="210" step="1" placeholder="${esc(VC.heightPh)}"><span>${esc(VC.cm)}</span></label>
+        </fieldset>
+        <div class="vf-adjust-row">
+          <button type="button" class="vf-pill" id="venueClick" aria-pressed="false">${esc(VC.click)}</button>
+          <span class="venue-click-note" id="venueClickNote" aria-live="polite"></span>
+        </div>
+      </div>`;
+}
+
+export function viewModes(c) {
+  const { VC, UI } = c;
+  return `<div class="vf-modes venue-modes" role="group" aria-label="${esc(UI.view)}">
+        ${modeBtn("seat", VC.mSeat, ICO.seat, false)}${modeBtn("over", VC.mOver, ICO.over, true)}${modeBtn("ado", VC.mAdo, ICO.ado, false)}
+      </div>`;
+}
+
+export function topRight(c) {
+  const { UI } = c;
+  return `<div class="vf-tr">
+      ${round("vfMenuBtn", UI.menu, ICO.menu, ` aria-expanded="false" aria-controls="vfMenu"`)}
+      ${collapse("vfTrBtn", "vf-round", UI.minTr, UI.maxTr, ICO.up)}
+      ${adjust(c)}
+      ${viewModes(c)}
+    </div>`;
+}
+
+// ── 應援字幕：一排；換句往上捲、太長左右跑馬（手機在操控列上方，桌面大字置中） ──
+export const caption = () => `<p class="venue-caption" id="venueCaption" hidden><span class="venue-cue" id="venueCue" hidden></span><span class="venue-ticker"><span class="venue-ticker-in" id="venueTicker"><span class="venue-line" id="venueLine" lang="ja"></span><span class="venue-ly-sub" id="venueLySub" hidden></span></span></span></p>`;
+
+// ── 底下操控列：迷你播放、現在的歌、開演、面板收合 ──
+export function actionBar(c) {
+  const { VC, UI } = c;
+  return `<div class="vf-actions">
+        <button type="button" class="vf-round vf-miniplay" id="vfMiniPlay" aria-pressed="false" aria-label="${esc(bare(VC.play))}" hidden>${ICO.play}</button>
+        <button type="button" class="vf-pill vf-now" id="vfNowBtn" title="${esc(UI.openSong)}" hidden>${ICO.note}<span id="vfNowName"></span></button>
+        <button type="button" class="vf-pill venue-show-btn" id="venueShow" aria-pressed="false" title="${esc(VC.showLabel)}" hidden><span aria-hidden="true">✦</span> ${esc(VC.show)}</button>
+        ${collapse("vfSheetBtn", "vf-round", UI.minSheet, UI.maxSheet, ICO.chev, ` aria-controls="vfSheet"`)}
+      </div>`;
+}
+
+// ── 面板：分頁（座位、歌曲設定、比較）＋精簡／更多 ──
+const TABS = [["seat", "vfTabSeat", "tabSeat"], ["song", "vfTabSong", "tabSong"], ["cmp", "vfTabCmp", "tabCmp"]];
+
+export function seatTab(c) {
+  const { VC, UI } = c;
+  return `<section class="venue-info is-empty" id="venueInfo" aria-live="polite" aria-labelledby="venueSeatName">
+            <dl class="venue-stats" id="venueStats"></dl>
+            <div class="vf-steps">
+              ${stepBox(c, "venueRow", VC.row, "row", `<input id="venueRow" type="number" inputmode="numeric" min="1" max="99">`)}
+              ${stepBox(c, "venueNum", VC.num, "num", `<input id="venueNum" type="number" inputmode="numeric" min="1" max="999">`)}
+              ${stepBox(c, "vfZoom", UI.zoom, "zoom", `<output id="vfZoom" for="venueStage">1.0x</output>`)}
+            </div>
+            <div class="vf-extra">
+              <ul class="venue-notes" id="venueNotes" hidden></ul>
+              <figure class="venue-side-fig">
+                <svg class="venue-side" id="venueSide" role="img" viewBox="0 0 320 150" aria-label="${esc(VC.side)}"></svg>
+                <figcaption>${esc(VC.side)}</figcaption>
+              </figure>
+              <section class="venue-reviews" id="venueReviews" aria-labelledby="venueReviewsH" hidden>
+                <h3 id="venueReviewsH">${esc(VC.reviews)}</h3>
+                <ul id="venueReviewList"></ul>
+                <p class="venue-reviews-empty" id="venueReviewEmpty">${esc(VC.reviewsNone)}</p>
+                <p class="venue-reviews-foot">${esc(VC.reviewsNote)} <a id="venueReviewLink" href="${esc(c.reportForm)}" target="_blank" rel="noopener">${esc(VC.reviewsWrite)}</a></p>
+              </section>
+              <div class="vf-share">
+                ${pill("venueCopy", ICO.link, VC.copy, "", "venue-copy")}
+                ${pill("venueCardBtn", ICO.camera, VC.card, " hidden", "venue-copy")}
+              </div>
+              <p class="venue-disclaimer" id="venueDisclaimer"><strong>${esc(VC.predicted)}</strong>${esc(VC.disclaimer)}</p>
+            </div>
+          </section>`;
+}
+
+export function songTab(c) {
+  const { VC, UI } = c;
+  return `<section class="venue-song" id="venueSong" aria-labelledby="venueSongH" hidden>
+            <h2 class="sr-only" id="venueSongH">${esc(VC.songTitle)}</h2>
+            <div class="vf-songpick">
+              <label class="sr-only" for="venueSongQ">${esc(UI.songSearchLbl)}</label>
+              <div class="vf-search">${ICO.search}<input id="venueSongQ" type="search" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="venueSongList" autocomplete="off" spellcheck="false" enterkeyhint="search" placeholder="${esc(UI.songSearch)}"></div>
+              <ul class="vf-songlist" id="venueSongList" role="listbox" aria-label="${esc(VC.song)}" hidden></ul>
+            </div>
+            <div class="vf-songnow" id="venueSongNow" hidden>
+              <div class="vf-songnow-head">
+                <p class="vf-songnow-name"><b id="venueSongNowJa" lang="ja"></b><small id="venueSongNowSub"></small></p>
+                <button type="button" class="vf-mini" id="venueSongClear" aria-label="${esc(UI.songClear)}" title="${esc(UI.songClear)}">${ICO.x}</button>
+              </div>
+              <div class="vf-src" id="venueSongSrc" role="group" aria-label="${esc(UI.src)}" hidden>
+                <button type="button" data-src="live" aria-pressed="true">${esc(UI.srcLive)}<small id="venueSongConcert"></small></button>
+                <button type="button" data-src="mv" aria-pressed="false">${esc(UI.srcMv)}</button>
+              </div>
+              <div class="vf-player">
+                <button type="button" class="vf-go vf-playbtn" id="venueSongPlay" aria-pressed="false" disabled>${ICO.play}<span data-label>${esc(bare(VC.play))}</span></button>
+                <input class="vf-seek" id="venueSongSeek" type="range" min="0" max="1" step="0.1" value="0" aria-label="${esc(UI.seek)}" disabled>
+                <span class="vf-time"><span id="venueSongTime">0:00</span> / <span id="venueSongDur">0:00</span></span>
+                <button type="button" class="vf-pill" id="venueSongClimax" title="${esc(VC.toClimax)}" disabled>${ICO.climax}<span>${esc(UI.climax)}</span></button>
+              </div>
+              <p class="venue-song-msg" id="venueSongMsg" role="status" hidden><span></span> <button type="button" class="vf-pill" id="venueUnmute" hidden>${esc(VC.unmute)}</button></p>
+            </div>
+            <div class="vf-extra">
+              <p class="venue-song-lead">${esc(VC.songLead)}</p>
+              <p class="venue-song-note">${esc(VC.songNote)}</p>
+            </div>
+          </section>`;
+}
+
+export function compareTab(c) {
+  const { VC } = c;
+  return `<form class="venue-cmp" id="venueCmp" autocomplete="off">
+            <label for="venueVs">${esc(VC.cmpTitle)}</label>
+            <div class="venue-cmp-row">
+              <input id="venueVs" type="text" inputmode="text" enterkeyhint="go" placeholder="${esc(codePh(c, VC.cmpPh, /[A-Z] ?\d+ \d+/))}">
+              <button type="submit" class="vf-go">${esc(VC.cmpGo)}</button>
+              <button type="button" class="vf-pill" id="venueVsClear" hidden>${esc(VC.cmpClear)}</button>
+            </div>
+            <p class="venue-cmp-msg" id="venueVsMsg" role="status" hidden></p>
+            <div class="venue-cmp-scroll"><table class="venue-cmp-table" id="venueCmpTable" hidden></table></div>
+          </form>`;
+}
+
+export function sheet(c) {
+  const { UI } = c;
+  const body = { seat: seatTab(c), song: songTab(c), cmp: compareTab(c) };
+  return `<section class="vf-sheet" id="vfSheet" aria-label="${esc(UI.tabSeat)}">
+        <div class="vf-sheet-head">
+          <div class="vf-tabs" role="tablist">
+            ${TABS.map(([k, id, lbl], i) => `<button type="button" role="tab" id="${id}Btn" data-tab="${k}" aria-selected="${!i}" aria-controls="${id}"${i ? ' tabindex="-1"' : ""}>${esc(UI[lbl])}</button>`).join("\n            ")}
+          </div>
+          <button type="button" class="vf-more" id="vfMoreBtn" aria-expanded="false" data-on="${esc(UI.less)}" data-off="${esc(UI.more)}"><span>${esc(UI.more)}</span>${ICO.chev}</button>
+        </div>
+${TABS.map(([k, id], i) => `
+        <div class="vf-panel" id="${id}" role="tabpanel" aria-labelledby="${id}Btn"${i ? " hidden" : ""}>
+          ${body[k]}
+        </div>`).join("\n")}
+      </section>`;
+}
+
+export function bottom(c) {
+  return `<div class="vf-bottom">
+      ${caption()}
+      ${actionBar(c)}
+      ${sheet(c)}
+    </div>`;
+}
+
+// ── 右側選單：這個場館的場次、巡演、清單、網站各頁、語言（語言連結由 build 從模板頂欄抓，換掉 <!-- vf:langs -->） ──
+export function menu(c) {
+  const { UI, VC, L, shows, tc, tourRest, venues } = c;
+  return `<div class="vf-scrim" id="vfScrim" hidden></div>
+  <nav class="vf-menu" id="vfMenu" aria-label="${esc(UI.menu)}" aria-hidden="true" inert>
+    <div class="vf-menu-head">
+      <a class="vf-brand" href="./">${esc(L.name)}</a>
+      ${round("vfMenuClose", UI.close, ICO.close)}
+    </div>
+    <p class="venue-countdown" id="venueCountdown" aria-live="off" hidden></p>
+    <h2>${esc(UI.thisVenue)}</h2>
+    <ul>
+      ${shows.map(sh => `<li><a href="${tourRest}#show-${esc(sh.id)}"><b>${esc(c.fmtShow(sh))}</b><small>${esc(tc.name)}${sh.note && sh.note[L.code] ? `・${esc(sh.note[L.code])}` : ""}</small></a></li>`).join("")}
+      <li><a href="${tourRest}">${esc(VC.toTour)}</a></li>
+      <li><a href="guide/#check">${esc(VC.toCheck)}</a></li>
+      <li><a href="venue/#faq">${esc(UI.faq)}</a></li>
+      ${venues.length > 1 ? `<li><a href="venue/">${esc(UI.venues)}</a></li>` : ""}
+    </ul>
+    <h2>${esc(UI.pages)}</h2>
+    <ul>
+      <li><a href="./">${esc(UI.home)}</a></li>
+      <li><a href="songs/">${esc(UI.songs)}</a></li>
+      <li><a href="guide/">${esc(UI.guide)}</a></li>
+      <li><a href="${tourRest}">${esc(tc.shortName)}</a></li>
+    </ul>
+    <h2>${esc(UI.lang)}</h2>
+    <p class="vf-langs"><!-- vf:langs --></p>
+  </nav>`;
+}
+
+// ── 整頁 <main>：上面幾塊組起來，最後放頁面腳本要的設定（cfgJson 是已經轉好的 JSON） ──
+// ctx：{ L, VC, venue, vName, mapHtml, venues（有 3D 頁的場館）, shows, tc, tourRest, fmtShow, reportForm, cfgJson }
+export function venuePage(ctx) {
+  const c = { ...ctx, UI: ctx.VC.ui };
+  return `<main class="vf venue-app" id="main">
+  <h1 class="sr-only">${esc(c.h1)}</h1>
+  ${stage(c)}
+
+  <div class="vf-ui" id="vfUi">
+    ${topLeft(c)}
+
+    ${topRight(c)}
+
+    <p class="venue-hint vf-hint" id="venueHint">${esc(c.VC.hintOver)}</p>
+
+    ${bottom(c)}
+  </div>
+
+  ${menu(c)}
+  <script type="application/json" id="venueCfg">${c.cfgJson}</script>
+</main>`;
+}

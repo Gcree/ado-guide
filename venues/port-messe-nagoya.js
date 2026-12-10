@@ -43,6 +43,7 @@
   return {
     id: "port-messe-nagoya",
     name: { zh: "Port Messe 名古屋 第1展示館", en: "Port Messe Nagoya Hall 1", ja: "ポートメッセなごや 第1展示館" },
+    short: { zh: "Port Messe 名古屋", en: "Port Messe Nagoya", ja: "ポートメッセなごや" },   // 3D 頁左上座位卡用（窄）
     city: { zh: "名古屋", en: "Nagoya", ja: "名古屋" },
     updated: "2026-12-10",
     research: "research/venue/port-messe-nagoya.json",

@@ -14430,7 +14430,8 @@ a.tour-wish-card:hover {
   }
 }
 
-/* ── 3D 場館頁（venue/<id>/）：左邊 3D、右邊選座位＋資訊卡＋座位圖；3D 開不了時（.is-2d）只留提示，座位圖照樣用 ── */
+/* ── 3D 場館頁（venue/<id>/）的內容樣式：座位圖、資訊、側面視線、心得、比較表…（場館列表頁也用一部分）。
+   版面（浮動卡片、按鈕、面板）在後面「3D 場館：全螢幕版面」那段；HTML 元件在 scripts/venue-ui.mjs ── */
 main.col.venue-main {
   grid-template-columns: minmax(0, 1fr);
   max-width: 1320px;
@@ -14474,13 +14475,6 @@ main.col.venue-main {
   align-items: start;
 }
 
-.venue-view {
-  position: sticky;
-  top: 72px;
-  display: grid;
-  gap: 10px;
-  min-width: 0;
-}
 
 .venue-stage {
   position: relative;
@@ -14503,19 +14497,6 @@ main.col.venue-main {
   outline: none;
 }
 
-.venue-hud {
-  position: absolute;
-  z-index: 2;
-  left: 12px;
-  right: 12px;
-  top: 12px;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  pointer-events: none;
-}
 
 .venue-modes {
   display: inline-flex;
@@ -14595,9 +14576,6 @@ main.col.venue-main {
   min-height: 0;
 }
 
-.venue-app.is-2d .venue-hud {
-  display: none;
-}
 
 .venue-app.is-2d .venue-fallback {
   position: static;
@@ -14630,25 +14608,8 @@ main.col.venue-main {
   margin: 0 0 0 6px;
 }
 
-.venue-panel {
-  display: grid;
-  gap: 14px;
-  min-width: 0;
-}
 
-.venue-card {
-  margin: 0;
-  padding: 16px;
-  border-radius: var(--radius-card);
-  background: var(--card);
-  border: 1px solid color-mix(in srgb, var(--line) 60%, transparent);
-}
 
-.venue-card h2 {
-  margin: 0 0 12px;
-  font-size: 17px;
-  font-weight: 700;
-}
 
 .venue-code {
   display: flex;
@@ -14656,8 +14617,7 @@ main.col.venue-main {
 }
 
 .venue-code input,
-.venue-field select,
-.venue-stepper input {
+.venue-field select {
   min-width: 0;
   height: 40px;
   padding: 0 12px;
@@ -14678,12 +14638,6 @@ main.col.venue-main {
   height: 40px;
 }
 
-.venue-fields {
-  display: grid;
-  grid-template-columns: 1fr 1fr 1fr;
-  gap: 8px;
-  margin-top: 12px;
-}
 
 .venue-field {
   display: grid;
@@ -14698,45 +14652,11 @@ main.col.venue-main {
   padding: 0 6px;
 }
 
-.venue-stepper {
-  display: flex;
-  align-items: stretch;
-  min-width: 0;
-}
 
-.venue-stepper input {
-  width: 100%;
-  padding: 0 2px;
-  border-radius: 0;
-  text-align: center;
-  font-variant-numeric: tabular-nums;
-  -moz-appearance: textfield;
-}
 
-.venue-stepper input::-webkit-inner-spin-button,
-.venue-stepper input::-webkit-outer-spin-button {
-  -webkit-appearance: none;
-}
 
-.venue-step {
-  flex: none;
-  width: 28px;
-  border: 1px solid var(--line);
-  background: var(--fill);
-  color: var(--text);
-  font-size: 16px;
-  cursor: pointer;
-}
 
-.venue-step:first-child {
-  border-radius: 10px 0 0 10px;
-  border-right: 0;
-}
 
-.venue-step:last-child {
-  border-radius: 0 10px 10px 0;
-  border-left: 0;
-}
 
 .venue-msg {
   margin: 10px 0 0;
@@ -14905,16 +14825,20 @@ main.col.venue-main {
 
 .venue-map .vm-floor { fill: color-mix(in srgb, var(--fill) 70%, transparent); }
 .venue-map .vm-fixed,
+.venue-map .vm-retractable,
 .venue-map .vm-floor-seats { fill: color-mix(in srgb, var(--faint) 40%, transparent); stroke: var(--ground); stroke-width: 1; transition: fill .15s; }
 .venue-map .vm-block { cursor: pointer; outline: none; }
 .venue-map .vm-block[data-level="3F"] .vm-fixed { fill: color-mix(in srgb, var(--faint) 28%, transparent); }
 .venue-map .vm-block[data-level="4F"] .vm-fixed { fill: color-mix(in srgb, var(--faint) 18%, transparent); }
 .venue-map .vm-block.is-behind { opacity: .45; }
 .venue-map .vm-block:hover .vm-fixed,
+.venue-map .vm-block:hover .vm-retractable,
 .venue-map .vm-block:hover .vm-floor-seats,
 .venue-map .vm-block:focus-visible .vm-fixed,
+.venue-map .vm-block:focus-visible .vm-retractable,
 .venue-map .vm-block:focus-visible .vm-floor-seats { fill: color-mix(in srgb, var(--primary) 45%, transparent); }
 .venue-map .vm-block.is-on .vm-fixed,
+.venue-map .vm-block.is-on .vm-retractable,
 .venue-map .vm-block.is-on .vm-floor-seats { fill: var(--primary); }
 .venue-map .vm-label { fill: var(--text); font-size: 15px; font-weight: 700; pointer-events: none; }
 .venue-map .vm-floorblock .vm-label { font-size: 12px; }
@@ -14924,65 +14848,17 @@ main.col.venue-main {
 .venue-map .vm-mark circle:first-child { fill: none; stroke: #f59e0b; stroke-width: 3; }
 .venue-map .vm-mark circle:last-child { fill: #f59e0b; }
 
-.venue-shows h2,
 .venue-faq h2 {
   margin: 0 0 12px;
   font-size: clamp(20px, 2.4vw, 26px);
 }
 
-.venue-show-list {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-  gap: 10px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
 
-.venue-show {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 14px 16px;
-  border-radius: var(--radius-card);
-  background: var(--card);
-  color: var(--text);
-  text-decoration: none;
-}
 
-.venue-show-date {
-  flex: none;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
 
-.venue-show-name {
-  flex: 1;
-  display: grid;
-  min-width: 0;
-  color: var(--muted);
-  font-size: 14px;
-}
 
-.venue-show-name small {
-  color: var(--faint);
-}
 
-.venue-show svg,
-.venue-links svg {
-  width: 18px;
-  height: 18px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
-}
 
-.venue-links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 20px;
-  margin: 14px 0 0;
-}
 
 /* 3D 場館列表（venue/）：一個場館一張卡 */
 .venue-list {
@@ -15053,27 +14929,10 @@ main.col.venue-main {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .venue-view {
-    position: static;
-  }
 
   .venue-stage {
     height: min(62vh, 560px);
     min-height: 300px;
-  }
-}
-
-@media (max-width: 420px) {
-  .venue-fields {
-    grid-template-columns: 1fr 1fr;
-  }
-
-  .venue-fields .venue-field:first-child {
-    grid-column: 1 / -1;
-  }
-
-  .venue-show {
-    flex-wrap: wrap;
   }
 }
 
@@ -15119,25 +14978,8 @@ main.col.venue-main {
   font-size: 12.5px;
 }
 
-.venue-song-ctl {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  margin-top: 10px;
-}
 
-.venue-song-ctl .btn {
-  height: 40px;
-  min-width: 96px;
-}
 
-.venue-song-time {
-  margin-left: auto;
-  color: var(--faint);
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
-}
 
 /* 應援字幕：一排。動作標籤＋現在這句（＋翻譯），換句時往上捲進來；太長就左右跑馬 */
 .venue-caption {
@@ -15480,7 +15322,7 @@ main.col.venue-main {
 .venue-reviews-foot {
   margin: 8px 0 0;
 }
-/* ── 3D 場館：全螢幕版面（body.venue-full，scripts/build.mjs 的 VENUE_FULL）──
+/* ── 3D 場館：全螢幕版面（body.venue-full；每個場館都用，HTML 元件在 scripts/venue-ui.mjs）──
    整頁就是場館畫面：左上座位圖＋座位、右上選單＋調整＋視角、底下座位面板（手機）／右下浮動面板（平板、桌面）。
    顏色、圓角、間距、字級、按鈕高度都在下面這組變數：整體要放大縮小改這裡就好（各尺寸的斷點在最後面）。 */
 .venue-full {
@@ -15679,17 +15521,24 @@ main.col.venue-main {
   justify-content: center;
   gap: 5px;
   margin: 0;
-  padding: 6px 32px;
+  padding: 6px 4px 6px 10px;
   border-bottom: 1px solid var(--vf-line);
   font-size: calc(var(--vf-fs) + 1px);
   font-weight: 800;
   letter-spacing: .02em;
-  white-space: nowrap;
+  line-height: 1.25;
 }
 
+/* 場館名太長（Asue 競技場大阪、Port Messe 名古屋）就換行；英文「Predicted」標籤比較寬，手機上最多三行 */
 .vf-venue span:first-child {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: -webkit-box;
   overflow: hidden;
-  text-overflow: ellipsis;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  text-align: center;
+  text-wrap: balance;
 }
 
 .vf-venue .venue-tag {
@@ -16041,10 +15890,7 @@ main.col.venue-main {
 }
 
 .vf-venue .vf-mini {
-  position: absolute;
-  top: 50%;
-  right: 4px;
-  transform: translateY(-50%);
+  flex: none;
 }
 
 .vf-tl.is-min .vf-map,
@@ -16347,7 +16193,6 @@ main.col.venue-main {
 .venue-full .venue-notes,
 .venue-full .venue-song-lead,
 .venue-full .venue-song-note,
-.venue-full .venue-song-time,
 .venue-full .venue-review-meta,
 .venue-full .venue-reviews-empty,
 .venue-full .venue-reviews-foot,
@@ -16895,6 +16740,11 @@ main.col.venue-main {
 
   .venue-full .vf-hint {
     display: block;
+  }
+
+  /* 面板最高到右上視角按鈕的下面（右上那一排約 252px 高），操控列才不會蓋到「Ado 視角」 */
+  .vf-sheet {
+    max-height: calc(100dvh - 330px);
   }
 }
 

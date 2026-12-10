@@ -603,6 +603,9 @@ await test("平地場館 Port Messe 名古屋：側面看台座位、地板兩�
   assert.match(await page.textContent("#venueCountdown"), /2\/27/);
   assert.deepEqual(await page.$$eval("#venueBlock optgroup", gs => gs.map(g => g.label)), ["地板", "1F"]);
   assert.ok(await page.locator(".venue-map .vm-partition").count() === 1, "座位圖有隔間牆");
+  // 座位圖：這個配置沒用到的區不畫（不會有一堆區名疊在左上角）；只有可動席的側面看台也有區名
+  assert.equal(await page.locator('.venue-map .vm-label').evaluateAll(ts => ts.filter(t => !(+t.getAttribute("x") > 0)).length), 0, "區名都有位置");
+  assert.equal(await page.locator('.venue-map .vm-block[data-block="R"] .vm-label').count(), 1);
   await page.fill("#venueCode", "A10 5 8");
   await page.press("#venueCode", "Enter");
   await page.waitForFunction(() => /A10 區 5 排 8 號/.test(document.getElementById("venueSeatName").textContent));
@@ -623,7 +626,8 @@ await test("場館列表頁：每個場館一張卡、三種語言、場館頁�
   await page.click('.venue-list-card[href="venue/asue-arena-osaka/"]');
   await page.waitForURL(/asue-arena-osaka/);
   assert.match(await page.getAttribute("#venueCode", "placeholder"), /^例：J 18 20、アリーナ A2 5 12$/);
-  await page.click('.venue-links a[href="venue/"]');
+  await page.click("#vfMenuBtn");
+  await page.click('#vfMenu a[href="venue/"]');
   await page.waitForURL(/\/venue\/$/);
 });
 
@@ -754,9 +758,12 @@ await test("全螢幕版面（有明）：整頁就是場館，沒有主站頂�
   // 排號加減在面板上
   await page.click('.vf-steps [data-step="row"][data-d="1"]');
   await page.waitForFunction(() => /seat=D-21-/.test(location.search));
-  // 其他場館還是舊版面
-  await page.goto(BASE + "venue/asue-arena-osaka/");
-  assert.equal(await page.locator("#vfUi").count(), 0);
+  // 每個場館都是同一套全螢幕版面（scripts/venue-ui.mjs）
+  for (const v of ["asue-arena-osaka", "port-messe-nagoya"]) {
+    await page.goto(BASE + `venue/${v}/`);
+    assert.equal(await page.locator("#vfUi").count(), 1, `${v} 要是全螢幕版面`);
+    assert.equal(await page.locator(".venue-main, .venue-faq").count(), 0, `${v} 不能還有舊版面`);
+  }
   // 常見問題搬到列表頁
   await page.goto(BASE + "venue/#faq");
   assert.ok(await page.locator("#faq .faq-item").count() >= 3);

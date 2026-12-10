@@ -90,6 +90,7 @@ productions/                ← 3D 場館頁的舞台製作：舞台、籠子、
 shared/venue-copy.js        ← 3D 場館頁（venue/<id>/）的三語文案
 shared/show.js              ← 3D 場館頁的演出時鐘：歌曲逐句應援 → 觀眾動作、手燈色、火柱（規則同沉浸模式）
 js/venue-page.js            ← 3D 場館頁的頁面腳本：選座位、資訊卡、座位圖、網址記座位、載入 3D（建置時內嵌）
+scripts/venue-ui.mjs        ← 3D 場館頁的介面元件（每個場館同一套全螢幕版面；說明見 docs/venue-ui.md）
 karaoke-sources.js          ← 卡拉 OK 逐字時間來源與對齊邏輯
 karaoke-cache.json          ← 靜態卡拉 OK 逐字時間快取（建置時拆分為 dist/karaoke/<id>.json）
 i18n.js                     ← 英文、日文介面與資料翻譯字典（建置時拆分為 dist/i18n/en.js、ja.js）

@@ -44,7 +44,7 @@
   var fmt = function (s) { var a = arguments; return String(s).replace(/\{(\d)\}/g, function (m, i) { return a[+i + 1]; }); };
   var state = { seat: null, eye: "stand", mode: "over", show: false, song: null, height: 0 };
   var v3d = null;
-  // 全螢幕版面（vf-*）的開關；舊版面沒有這些元素時是空的，呼叫都不做事
+  // 版面（vf-*，scripts/venue-ui.mjs）的開關：下面的控制器載好前先是空的，呼叫都不做事
   var vf = { closePops: function () {}, openPick: function () { codeIn.focus(); }, zoom: function () {}, immerse: function () {} };
 
   // ── 區的清單：地板、各層看台（一區跨兩層的寫成「1F・2F」）──
@@ -527,7 +527,7 @@
   var songById = {}, songList = [];
   (cfg.songs || []).forEach(function (g) { g.songs.forEach(function (x) { x.group = g.name; songById[x.id] = x; songList.push(x); }); });
   var song = { data: null, show: null, src: "mv", playing: false, t0: 0, at: 0, lastWall: 0, line: -2, cue: "", tick: -1 };
-  var songSel = $("venueSongSel"), playBtn = $("venueSongPlay"), climaxBtn = $("venueSongClimax");
+  var playBtn = $("venueSongPlay"), climaxBtn = $("venueSongClimax");
   var miniPlay = $("vfMiniPlay"), seekIn = $("venueSongSeek");
   var mmss = function (t) { t = Math.max(0, Math.floor(t)); return Math.floor(t / 60) + ":" + ("0" + (t % 60)).slice(-2); };
   var vid = { kind: "", player: null, host: null, ready: false, rep: 0, repWall: 0, timer: 0, muteTimer: 0 };
@@ -660,8 +660,7 @@
       b.setAttribute("aria-pressed", String(song.playing));
       var span = b.querySelector("[data-label]");
       if (span) span.textContent = bare;
-      else if (b === miniPlay) { b.setAttribute("aria-label", bare); b.title = bare; }
-      else b.textContent = label;
+      else { b.setAttribute("aria-label", bare); b.title = bare; }
     });
     paintScreen();
   }
@@ -775,7 +774,6 @@
   // 選了哪首：選歌卡上的歌名、現場／MV、底下迷你播放列
   function paintSongNow() {
     var x = song.data, now = $("venueSongNow");
-    if (songSel) songSel.value = x ? x.id : "";
     if (miniPlay) miniPlay.hidden = !x;
     if ($("vfNowBtn")) { $("vfNowBtn").hidden = !x; $("vfNowName").textContent = x ? x.ja : ""; }
     if (!now) return;
@@ -820,7 +818,6 @@
         paintDur();
       });
   }
-  if (songSel) songSel.addEventListener("change", function () { selectSong(songSel.value); });
   playBtn.addEventListener("click", function () { if (song.playing) pauseSong(); else playSong(); });
   if (miniPlay) miniPlay.addEventListener("click", function () { if (song.playing) pauseSong(); else playSong(); });
   climaxBtn.addEventListener("click", function () {
@@ -837,7 +834,7 @@
       selectSong(song.data.id);
     });
   });
-  // ── 選歌（全螢幕版面）：打字搜尋歌名（日、中、英、羅馬拼音、別名，片假名平假名都算），方向鍵選、Enter 確定 ──
+  // ── 選歌：打字搜尋歌名（日、中、英、羅馬拼音、別名，片假名平假名都算），方向鍵選、Enter 確定 ──
   var songPick = (function () {
     var qIn = $("venueSongQ"), list = $("venueSongList");
     if (!qIn || !list) return null;
@@ -909,7 +906,7 @@
   paintSongNow();
 
   // ── 開頁：網址裡的座位、姿勢 ──
-  // ── 全螢幕版面：浮動按鈕、彈出框、右側選單、底部面板（分頁、詳細、收起）、隱藏介面、倍數 ──
+  // ── 版面控制：浮動按鈕、彈出框、右側選單、底部面板（分頁、詳細、收起）、各區塊收合、倍數 ──
   (function () {
     var ui = $("vfUi");
     if (!ui) return;
