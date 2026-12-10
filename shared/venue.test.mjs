@@ -204,26 +204,31 @@ test("blockSeat：每一區挑中間那一席", () => {
   assert.equal(V.blockSeat(all, "沒有這區"), null);
 });
 
-test("ポートメッセなごや（平地場館）：可動階段席總數對上官方、只用 D＋C 兩廳、地板區名兩位數、從隔間牆前面進場", () => {
+test("ポートメッセなごや（平地場館）：可動階段席總數對上官方、用 D＋C＋B 三廳、製作自己擺ブリージア、地板 A–H × 1–11、從隔間牆前面進場", () => {
   const NGY = require(path.join(root, "venues/port-messe-nagoya.js"));
   assert.deepEqual(V.validate(NGY), []);
   const c = V.countSeats(V.buildSeats(NGY)), sum = o => Object.values(o || {}).reduce((a, b) => a + b, 0);
   assert.equal(sum(c.fixed), 0);
   assert.equal(sum(c.retractable), 5848);
   const ar = V.area(NGY, PROD);
-  assert.deepEqual(ar, { z0: -105, z1: 0, wall: 0 });
+  assert.deepEqual(ar, { z0: -105, z1: 35, wall: 35 });
   assert.deepEqual(V.area(ARIAKE, PROD), { z0: -38, z1: 38, wall: null }, "沒有隔間牆的場館用整個地板");
   const all = V.allSeats(NGY, PROD), find = code => all.find(s => V.seatCode(s) === code);
   assert.ok(all.every(s => s.z < ar.wall), "所有座位都在隔間牆前面");
-  assert.deepEqual([...new Set(all.filter(s => s.kind !== "floor").map(s => s.block))].sort(), ["N", "R"]);
+  const stands = all.filter(s => s.kind !== "floor");
+  assert.deepEqual([...new Set(stands.map(s => s.block))].sort(), ["BE1", "BE2", "BE3", "BN1", "BW1", "BW2", "BW3"], "官方平面圖的擺法（G–T）不用，換成製作的");
+  assert.ok(stands.length <= 5848, "ブリージア不超過場館的可動階段席");
+  assert.equal(new Set(all.map(V.seatCode)).size, all.length, "座號不重複（地板 E1 跟ブリージア BE1 分開）");
+  assert.deepEqual(V.parseAny("be1 12 20"), { block: "BE1", row: 12, num: 20 });
   assert.deepEqual(V.parseAny("A10-5-12"), { block: "A10", row: 5, num: 12 });
-  assert.ok(find("A10-5-5"), "地板一排 10 區");
+  assert.ok(find("A11-5-5") && find("H11-10-9"), "地板 A–H × 1–11");
   const tix = s => V.ticketsFor(PROD, s, NGY.id).map(t => t.id);
   assert.deepEqual(tix(find("A5-1-5")), ["VIP"]);
   assert.deepEqual(tix(find("C5-1-5")), ["S"]);
-  assert.deepEqual(tix(find("E5-1-5")), ["A"]);
-  assert.deepEqual(tix(find("N-8-20")), ["A"]);
-  const fl = find("E5-15-5"), path0 = V.walkPath(NGY, all, fl, { back: ar.wall });
+  assert.deepEqual(tix(find("E5-1-5")), ["S"]);
+  assert.deepEqual(tix(find("G5-1-5")), ["A"]);
+  assert.deepEqual(tix(find("BW2-8-20")), ["A"]);
+  const fl = find("H5-10-5"), path0 = V.walkPath(NGY, all, fl, { back: ar.wall });
   assert.ok(path0[0].at[2] < ar.wall, `進場點在牆前面：${path0[0].at}`);
   assert.deepEqual(path0.slice(-1)[0].at, [fl.x, fl.y, fl.z]);
 });

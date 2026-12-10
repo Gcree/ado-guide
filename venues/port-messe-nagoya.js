@@ -47,7 +47,7 @@
     city: { zh: "名古屋", en: "Nagoya", ja: "名古屋" },
     updated: "2026-12-10",
     research: "research/venue/port-messe-nagoya.json",
-    example: "N 8 20",                                    // 選座位欄的範例座號
+    example: "BW2 8 20",                                  // 選座位欄的範例座號
     disclaimer: "依官方設施資料（展示面積 210×96m、天井高 20m・垂壁 13m、可動階段席 5,848 席）建模；可動階段席的位置照官方平面圖量，每組排數、座位數與區名是推估，僅供參考。",
 
     // 沒有固定席；可動階段席只有總數

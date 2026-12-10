@@ -62,6 +62,30 @@
       "url": "https://www.yahataya-park.jp/osaka_arena/guide/index.html",
       "accessed": "2026-12-10",
       "usedFor": "觀眾從地下 2 樓的正面玄關大廳進場（從斜坡往下、半地下），メインアリーナ在地下 3 樓；沒有入口編號"
+    },
+    {
+      "id": "mama-premama",
+      "kind": "secondary",
+      "title": "【Asueアリーナ大阪ライブ】キャパ・座席表・見え方",
+      "url": "https://mama-premama.com/asuearena-capacity/",
+      "accessed": "2026-12-10",
+      "usedFor": "アリーナ 縦 60 列前後・横 80〜90 番、縦 4 ブロック・横 7〜8 ブロック；有「アリーナ 35 列 84 番」的票；可動席演唱會多半不用；2F スタンド 1–9 列、3F 10–24 列（場館叫法不同，模型是 1F／2F）；ステージ多在 E 側（有時 N 側）"
+    },
+    {
+      "id": "chipisblog",
+      "kind": "secondary",
+      "title": "Asueアリーナ大阪ライブ座席表と見え方まとめ",
+      "url": "https://chipisblog.com/asuearena-zaseki/",
+      "accessed": "2026-12-10",
+      "usedFor": "アリーナ最後列 53 列くらい（2024）、1 ブロック 15 列くらい；ステージが P〜M ブロック側、可動席は撤去"
+    },
+    {
+      "id": "stage-seats",
+      "kind": "secondary",
+      "title": "Asueアリーナ大阪の座席と見え方",
+      "url": "https://stage-seats.jp/asuearina/",
+      "accessed": "2026-12-10",
+      "usedFor": "也寫到 2026-03-19 起可動席「当面すべて使用中止」"
     }
   ],
   "facts": [
@@ -126,6 +150,12 @@
       "value": "沒有入口編號；觀眾從地下 2 樓正面玄關大廳進場",
       "source": "floorguide",
       "note": "正面入口在哪一側查不到，所以模型不放入口"
+    },
+    {
+      "key": "productions floor",
+      "value": "地板 4 × 7 區（A1–D7）、每區 13 排、每排 82 席（座寬 0.48m），四角照地板範圍裁掉，共 4,182 席",
+      "source": "mama-premama, chipisblog",
+      "note": "粉絲整理的列數（53–60）、番號（80–90）推回去；地板加固定席共約 10,100 席，扣掉舞台後方 M／N／P 約 9,200，官方最大 10,000 人"
     }
   ],
   "checks": [],

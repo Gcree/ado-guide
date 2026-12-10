@@ -283,10 +283,13 @@
   }
 
   // 地板座位：區名＝字母（從舞台往後）＋數字（面向舞台從左到右），區內排從 1 開始、號碼從左邊開始
+  //   f.fit：地板四角是圓的（看台前緣），超出地板範圍（往內縮 f.fit 公尺）的座位不排：後排角落的區會短一點
   function buildFloorSeats(venue, prod) {
     const f = layout(venue, prod).floor;
     if (!f) return [];
     const out = [];
+    const hw = venue.floor.w / 2, hd = venue.floor.d / 2, ch = venue.floor.chamfer || 0, m = f.fit || 0;
+    const inside = (x, z) => !m || (Math.abs(x) <= hw - m + 1e-6 && Math.abs(z) <= hd - m + 1e-6 && Math.abs(x) + Math.abs(z) <= hw + hd - ch - m * Math.SQRT2 + 1e-6);
     const widths = f.cols.map(n => (n - 1) * f.pitch);
     const total = widths.reduce((a, b) => a + b, 0) + f.colAisle * (f.cols.length - 1);
     const blockDepth = (f.rowsPer - 1) * f.dd;
@@ -298,6 +301,7 @@
         for (let row = 1; row <= f.rowsPer; row++) {
           const z = -venue.floor.d / 2 + zStart + (row - 1) * f.dd;
           for (let num = 1; num <= n; num++) {
+            if (!inside(x0 + (num - 1) * f.pitch, z)) continue;
             out.push({ block, level: "1F", kind: "floor", row, num, x: r2(x0 + (num - 1) * f.pitch), y: 0, z: r2(z), yaw: r2(Math.PI) });
           }
         }
@@ -307,10 +311,19 @@
     return out;
   }
 
+  // 這個製作在這個場館用的看台：展覽館的可動階段席可以搬，製作可以自己擺（layout.stands，寫法跟場館的 blocks 一樣、場館座標）；
+  //   有 stands 時，場館資料裡只有可動席的區（官方平面圖的擺法）都不用，換成製作的
+  function venueFor(venue, prod) {
+    const st = prod && layout(venue, prod).stands;
+    if (!st) return venue;
+    const onlyRetract = b => !b.like && b.parts.every(p => p.kind === "retractable");
+    return { ...venue, blocks: [...venue.blocks.filter(b => !onlyRetract(b)), ...st] };
+  }
+
   // 整場的座位：看台（照配置收起可動席）＋地板
   function allSeats(venue, prod) {
     const lay = prod ? layout(venue, prod) : {};
-    return [...buildSeats(venue, { retract: lay.retract }), ...(prod ? buildFloorSeats(venue, prod) : [])];
+    return [...buildSeats(venueFor(venue, prod), { retract: lay.retract }), ...(prod ? buildFloorSeats(venue, prod) : [])];
   }
 
   // 從座位看的目標：籠子裡 Ado 的胸口高度、主螢幕中心
@@ -537,16 +550,16 @@
     return ss.reduce((best, s) => (Math.hypot(s.x - cx, s.y - cy, s.z - cz) < Math.hypot(best.x - cx, best.y - cy, best.z - cz) ? s : best));
   }
 
-  // 解析座位代號：看台「D-20-70」「d 20 70」；地板「A2-5-12」
+  // 解析座位代號：看台「D-20-70」「d 20 70」；地板「A2-5-12」；名古屋ブリージア「BE1-12-20」（兩個字母，跟地板 E1 分開）
   function parseAny(str) {
     const t = String(str || "").trim().toUpperCase();
-    const fl = t.match(/^([A-Z]\d{1,2})\s*[-\s]\s*(\d{1,2})\s*[-\s]\s*(\d{1,3})$/);
+    const fl = t.match(/^([A-Z]{1,2}\d{1,2})\s*[-\s]\s*(\d{1,2})\s*[-\s]\s*(\d{1,3})$/);
     if (fl) return { block: fl[1], row: +fl[2], num: +fl[3] };
     return parseSeat(t);
   }
 
   return {
     buildSeats, countSeats, validate, findSeat, parseSeat, parseAny, view, mapSvg, roofY, blocks,
-    toVenue, layout, buildFloorSeats, allSeats, targets, ticketsFor, gatesFor, walkPath, notesFor, rowRanges, seatCode, blockSeat, area, crowdHeight, nakedEye, occlusion, screens, standSeatsIn
+    toVenue, layout, buildFloorSeats, allSeats, targets, ticketsFor, gatesFor, walkPath, notesFor, rowRanges, seatCode, blockSeat, area, crowdHeight, nakedEye, occlusion, screens, standSeatsIn, venueFor
   };
 });

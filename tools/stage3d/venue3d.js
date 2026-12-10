@@ -35,8 +35,8 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
   const partition = ((prod.venues || {})[venue.id] || {}).partition;
   const partZ = partition != null ? zStage(partition) : null;
   //   從牆後面斜上方看進來（牆只有朝舞台那面看得到）：後段的地板和兩側看台也拍得到
-  const overPos = partZ == null ? OVER_POS : new Vector3(venue.shell.walls.x * 0.9, partition * 0.55, partZ + partition * 0.32);
-  const overTarget = partZ == null ? OVER_TARGET : new Vector3(0, 0, zStage(partition * 0.48));
+  const overPos = partZ == null ? OVER_POS : new Vector3(venue.shell.walls.x * 0.9, partition * 0.42, partZ - partition * 0.05);
+  const overTarget = partZ == null ? OVER_TARGET : new Vector3(0, 0, zStage(partition * 0.45));
   // 觀眾最後面（場館座標 z）：展覽館是隔間牆
   const zBack = area ? area.z1 : venue.floor.d / 2;
   const scr = screens || prod.screens || [];

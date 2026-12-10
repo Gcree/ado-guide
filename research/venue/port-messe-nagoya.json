@@ -28,6 +28,46 @@
       "url": "https://oshikatu-life.com/port-messe-nagoya-seat-view/",
       "accessed": "2026-12-10",
       "usedFor": "演唱會是平的アリーナ席＋仮設スタンド；舞台位置每場不同；容量約 10,000；粉絲心得的區名像 C9、B6（字母＋數字）、「5、6 區基本上是中間」；有只用展示ホールA 的公演"
+    },
+    {
+      "id": "yokubaringo",
+      "kind": "secondary",
+      "title": "【ポートメッセなごや】キャパ・座席・ライブの見え方",
+      "url": "https://yokubaringo.com/port-messe-nagoya-seat/",
+      "accessed": "2026-12-10",
+      "usedFor": "ライブ最大約 15,000 席（アリーナ 9,200・ブリージア約 5,800）；ブリージア E1 16 列、E2 4 列 32 番（LE SSERAFIM 2024-07-06）"
+    },
+    {
+      "id": "puuuyon",
+      "kind": "secondary",
+      "title": "ポートメッセなごや第1展示館の座席の見え方やキャパ",
+      "url": "https://puuuyon.com/portmesse_zaseki/",
+      "accessed": "2026-12-10",
+      "usedFor": "アリーナ A〜H ブロックが多い（K、L まであるライブも）、1 ブロック 10 列が多い；ブリージア N 17 列、N1、W3 4 列 21 番（ENHYPEN 2024-08）"
+    },
+    {
+      "id": "chipisblog",
+      "kind": "secondary",
+      "title": "ポートメッセなごや第1展示館ライブ座席表と見え方まとめ",
+      "url": "https://chipisblog.com/portmesse-zaseki/",
+      "accessed": "2026-12-10",
+      "usedFor": "ブリージア W1〜3（上手）・E1〜3（下手）・N1（アリーナ後方）、最大 7 ブロック"
+    },
+    {
+      "id": "curious103",
+      "kind": "secondary",
+      "title": "ポートメッセなごや第1展示館｜座席表＆ブリージア席の見え方",
+      "url": "https://curious103.com/portmesse/",
+      "accessed": "2026-12-10",
+      "usedFor": "ファン予想「A〜H ブロ、1〜11 ブロまで」「横 8 番・縦 10 列くらい」；アリーナ F10 9 列"
+    },
+    {
+      "id": "btslove7",
+      "kind": "secondary",
+      "title": "ポートメッセなごや第１展示館の座席や見え方",
+      "url": "https://btslove7.com/2023/10/24/portmessenagoya-seat/",
+      "accessed": "2026-12-10",
+      "usedFor": "ブリージア W3 是正側面（ステージに対して真横）"
     }
   ],
   "facts": [
@@ -67,15 +107,15 @@
     },
     {
       "key": "production",
-      "value": "舞台在 D 東牆、用 D＋C＋B、側面看台 N／P／R／S",
-      "source": "estimate",
-      "note": "這次巡演的配置沒有公開；粉絲心得說每場不同"
+      "value": "舞台在 D 東牆、用 D＋C＋B（隔間牆在 B／A 之間）；地板 A–H × 1–11、每區 10 排 × 9 席（7,920 席）；ブリージア W1–3／E1–3 在地板兩側、N1 在地板後方（製作自己擺，5,744 席）",
+      "source": "yokubaringo, puuuyon, chipisblog, curious103",
+      "note": "演唱會一般約 15,000 席（アリーナ 9,200、ブリージア 5,800，粉絲整理）；區名照粉絲心得；用幾廳官方沒寫，排完剛好落在 B 裡；代號加 B（BE1）跟地板 E1 分開"
     }
   ],
   "checks": [],
   "open": [
     "主辦實際用幾廳、舞台放哪一端",
-    "演唱會的仮設スタンド是不是就是可動階段席、放在哪裡、區名",
-    "入口：各ホール出入口在南邊コンコース側，沒有編號；觀眾從 2F 歩行者デッキ還是 1F 進場"
+    "入口：各ホール出入口在南邊コンコース側，沒有編號；觀眾從 2F 歩行者デッキ還是 1F 進場",
+    "ブリージア每區的排數、每排席數（粉絲心得只有零星的列、番號）；W／E 的 1–3 號是從舞台那端數還是從後面數"
   ]
 }

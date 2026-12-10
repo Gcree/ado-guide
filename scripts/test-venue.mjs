@@ -595,17 +595,19 @@ await test("第二個場館 Asue アリーナ大阪：同一個頁面樣板、�
   assert.ok(await page.locator('a[href*="venue/asue-arena-osaka/"]').count() >= 1);
 });
 
-await test("平地場館 Port Messe 名古屋：側面看台座位、地板兩位數區名、座位圖裁到隔間牆", async page => {
-  await page.goto(BASE + "venue/port-messe-nagoya/?seat=N-8-20");
+await test("平地場館 Port Messe 名古屋：ブリージア座位（製作自己擺的可動階段席）、地板兩位數區名、座位圖裁到隔間牆", async page => {
+  await page.goto(BASE + "venue/port-messe-nagoya/?seat=BW2-8-20");
   assert.match(await page.textContent("h1"), /Port Messe/);
-  assert.match(await page.textContent("#venueSeatName"), /N 區 8 排 20 號/);
+  assert.match(await page.textContent("#venueSeatName"), /BW2 區 8 排 20 號/);
   assert.match(await page.textContent("#venueStats"), /A 席/);
   assert.match(await page.textContent("#venueCountdown"), /2\/27/);
   assert.deepEqual(await page.$$eval("#venueBlock optgroup", gs => gs.map(g => g.label)), ["地板", "1F"]);
   assert.ok(await page.locator(".venue-map .vm-partition").count() === 1, "座位圖有隔間牆");
   // 座位圖：這個配置沒用到的區不畫（不會有一堆區名疊在左上角）；只有可動席的側面看台也有區名
   assert.equal(await page.locator('.venue-map .vm-label').evaluateAll(ts => ts.filter(t => !(+t.getAttribute("x") > 0)).length), 0, "區名都有位置");
-  assert.equal(await page.locator('.venue-map .vm-block[data-block="R"] .vm-label').count(), 1);
+  // ブリージア：兩側 W1–3、E1–3＋後方 N1，官方平面圖的擺法（G–T）不畫
+  assert.deepEqual((await page.$$eval(".venue-map .vm-block:not(.vm-floorblock)", gs => gs.map(g => g.dataset.block))).sort(), ["BE1", "BE2", "BE3", "BN1", "BW1", "BW2", "BW3"]);
+  assert.ok(await page.locator('.venue-map .vm-floorblock[data-block="H11"]').count() === 1, "地板排到 H11");
   await page.fill("#venueCode", "A10 5 8");
   await page.press("#venueCode", "Enter");
   await page.waitForFunction(() => /A10 區 5 排 8 號/.test(document.getElementById("venueSeatName").textContent));
