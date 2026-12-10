@@ -86,15 +86,18 @@ guide-data.js               ← 「演唱會新手須知＆全曲手燈顏色」
 tours.js                    ← 巡演預習專頁（/tour/<id>/）日程、預熱分組與各場歌單資料
 venues/                     ← 3D 場館頁的場館資料（一個場館一份，格式見 venues/ariake-arena.js 開頭；出處在 research/venue/）
 shared/venue.js             ← 從場館資料算座位位置、對帳官方座位數、距離角度與迷你座位圖（建置期、檢查與瀏覽器共用）
+productions/                ← 3D 場館頁的舞台製作：舞台、籠子、螢幕、地板分區、票種（一個巡演一份，全部標預測；依據在 research/production/）
+shared/venue-copy.js        ← 3D 場館頁（venue/<id>/）的三語文案
+js/venue-page.js            ← 3D 場館頁的頁面腳本：選座位、資訊卡、座位圖、網址記座位、載入 3D（建置時內嵌）
 karaoke-sources.js          ← 卡拉 OK 逐字時間來源與對齊邏輯
 karaoke-cache.json          ← 靜態卡拉 OK 逐字時間快取（建置時拆分為 dist/karaoke/<id>.json）
 i18n.js                     ← 英文、日文介面與資料翻譯字典（建置時拆分為 dist/i18n/en.js、ja.js）
 manifest.webmanifest        ← PWA 設定檔（建置時另產 en/ 與 jp/ 版本）
 sw.js                       ← Service Worker 離線快取（原子快取核心與依單曲雜湊復用歌詞）
-assets/                     ← 網站圖示、分享預覽圖 og.jpg、3D 場館腳本 stage3d.js 與社群圖示
+assets/                     ← 網站圖示、分享預覽圖 og.jpg、3D 腳本 stage3d.js（沉浸模式）與 venue3d.js（3D 場館頁）、社群圖示
 scripts/                    ← 建置、資料驗證、卡拉 OK 測試、Playwright UI／無障礙測試與 lastmod 計算腳本
 tools/romaji/               ← 英文版歌詞羅馬拼音產生器（kuromoji）與讀音覆寫表 overrides.json
-tools/stage3d/              ← 3D 沉浸模式場館原始碼與建置設定
+tools/stage3d/              ← 3D 原始碼與建置設定：venue.js（沉浸模式 → assets/stage3d.js）、venue3d.js（3D 場館頁 → assets/venue3d.js）
 docs/                       ← 網站架構圖（architecture.md）與沉浸模式設計說明（immersive-mode.md）
 CHANGELOG.md                ← 更新日誌（頁尾「更新日誌」直接讀取，建置時自動擷取最新版本號）
 .github/workflows/pages.yml ← push / PR 到 main 時執行驗證並部署 dist/ 到 GitHub Pages
@@ -146,7 +149,7 @@ npx playwright install chromium-headless-shell
 npm run build && npm run test:ui
 ```
 
-若修改了 3D 沉浸模式場館原始碼（`tools/stage3d/`），可執行 `npm run stage3d:build` 重新打包 `assets/stage3d.js`。
+若修改了 3D 原始碼（`tools/stage3d/`），執行 `npm run stage3d:build` 重新打包 `assets/stage3d.js` 和 `assets/venue3d.js`（打包好的檔案要一起 commit）。3D 場館頁的冒煙測試：`npm run build && npm run test:venue`（截圖存在系統暫存資料夾的 `ado-venue-shots`）。
 
 ### 部署、SEO 與改版流程
 
