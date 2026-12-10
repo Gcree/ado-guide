@@ -16898,6 +16898,82 @@ main.col.venue-main {
   }
 }
 
+/* 桌面：應援字幕跟沉浸模式差不多——大字、沒有外框、在畫面下方置中；動作標籤在上、翻譯在下
+   寬度左右對稱讓開右下的面板（面板收起來時放寬、往上移到操控列上方）；畫面不夠寬時改成在面板左邊那塊置中 */
+@media (min-width: 1000px) and (min-height: 600px) {
+  .venue-full .venue-caption {
+    position: fixed;
+    left: 50%;
+    bottom: max(calc(var(--vf-edge) + 6px), env(safe-area-inset-bottom));
+    width: min(1000px, calc(100vw - 2 * (var(--vf-panel-w) + 2 * var(--vf-edge))));
+    flex-direction: column;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    font-size: clamp(26px, 2.6vw, 44px);
+    line-height: 1.3;
+    text-align: center;
+    transform: translateX(-50%);
+  }
+
+  .vf.is-sheet-off .venue-caption {
+    bottom: calc(var(--vf-edge) + var(--vf-round) + 14px);
+    width: min(1100px, calc(100vw - 4 * var(--vf-edge)));
+  }
+
+  .venue-full .venue-cue {
+    padding: 3px 10px;
+    font-size: 13px;
+  }
+
+  /* 只裁左右（跑馬用），上下讓字的光暈露出來，不會被裁成一塊方框；太長在跑馬時左右淡出 */
+  .venue-full .venue-ticker {
+    flex: none;
+    width: 100%;
+    margin-block: -24px;
+    padding-block: 24px;      /* 盒子含光暈：跑馬淡出的遮罩才不會把光暈上下裁掉 */
+    overflow-x: clip;
+    overflow-y: visible;
+  }
+
+  .venue-full .venue-ticker:has(.is-long) {
+    mask-image: linear-gradient(to right, transparent, #000 4%, #000 96%, transparent);
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 4%, #000 96%, transparent);
+  }
+
+  .venue-full .venue-ticker-in {
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .venue-full .venue-line {
+    color: #fff;
+    letter-spacing: -.01em;
+    text-shadow: 0 1px 14px rgba(0, 0, 0, .85), 0 0 22px var(--venue-pen, transparent), 0 0 44px var(--venue-pen, transparent);
+  }
+
+  .venue-full .venue-ly-sub {
+    color: rgba(244, 246, 251, .78);
+    font-size: clamp(14px, 1.25vw, 19px);
+    font-weight: 500;
+    text-shadow: 0 1px 10px rgba(0, 0, 0, .9);
+  }
+}
+
+@media (min-width: 1000px) and (max-width: 1399px) and (min-height: 600px) {
+  .venue-full .vf:not(.is-sheet-off) .venue-caption {
+    left: var(--vf-edge);
+    width: calc(100vw - var(--vf-panel-w) - 4 * var(--vf-edge));
+    transform: none;
+  }
+}
+
 /* 大螢幕：座位圖再大一點 */
 @media (min-width: 1600px) and (min-height: 900px) {
   .venue-full {

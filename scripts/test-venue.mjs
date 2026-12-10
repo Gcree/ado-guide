@@ -250,6 +250,16 @@ await test3d("跟著一首歌：選歌、播放會開演、字幕跟著句子、
   await page.waitForFunction(() => window.__venue3d.getState().show, null, { timeout: 3000 });
   await page.evaluate(() => window.__venuePage.seekSong(20));
   await page.waitForFunction(() => !document.getElementById("venueCaption").hidden && document.getElementById("venueLine").textContent.length > 0, null, { timeout: 3000 });
+  // 桌面：字幕像沉浸模式——大字、沒有外框、不壓到右下的面板
+  const cap = await page.evaluate(() => {
+    const c = document.getElementById("venueCaption"), cs = getComputedStyle(c), r = c.getBoundingClientRect();
+    const sh = document.getElementById("vfSheet") || document.querySelector(".vf-sheet"), sr = sh.getBoundingClientRect();
+    return { border: cs.borderTopWidth, bg: cs.backgroundColor, fs: parseFloat(getComputedStyle(document.getElementById("venueLine")).fontSize), right: r.right, sheetLeft: sr.left };
+  });
+  assert.equal(cap.border, "0px", "沒有外框");
+  assert.equal(cap.bg, "rgba(0, 0, 0, 0)", "沒有底色");
+  assert.ok(cap.fs >= 24, `字要大：${cap.fs}px`);
+  assert.ok(cap.right <= cap.sheetLeft, `不能壓到面板：${JSON.stringify(cap)}`);
   await page.click("#venueSongClimax");
   await page.waitForFunction(() => window.__venue3d.getState().fire, null, { timeout: 8000 });
   await page.click("#venueSongPlay");
