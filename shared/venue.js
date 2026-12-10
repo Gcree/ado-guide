@@ -391,6 +391,15 @@
     return pts;
   }
 
+  // 座位心得（2.9）：同一區的心得，有寫排的範圍就要涵蓋你那一排；你的語言排前面、近的排前面
+  function notesFor(notes, seat, lang) {
+    return (notes || [])
+      .filter(n => n.block === seat.block && (!n.rows || (seat.row >= n.rows[0] && seat.row <= n.rows[1])))
+      .map((n, i) => ({ n, i, d: n.rows ? Math.abs(seat.row - (n.rows[0] + n.rows[1]) / 2) : 99 }))
+      .sort((a, b) => (a.n.lang === lang ? 0 : 1) - (b.n.lang === lang ? 0 : 1) || a.d - b.d || a.i - b.i)
+      .map(x => x.n);
+  }
+
   // 一排有哪些座號（連續的併成一段）：[[1, 30], [47, 58]]
   function rowRanges(seats, block, row) {
     const nums = seats.filter(s => s.block === block && s.row === +row).map(s => s.num).sort((a, b) => a - b);
@@ -484,6 +493,6 @@
 
   return {
     buildSeats, countSeats, validate, findSeat, parseSeat, parseAny, view, mapSvg, roofY, blocks,
-    toVenue, layout, buildFloorSeats, allSeats, targets, ticketsFor, gatesFor, walkPath, rowRanges, seatCode, crowdHeight, nakedEye, occlusion
+    toVenue, layout, buildFloorSeats, allSeats, targets, ticketsFor, gatesFor, walkPath, notesFor, rowRanges, seatCode, crowdHeight, nakedEye, occlusion
   };
 });

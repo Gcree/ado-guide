@@ -158,3 +158,17 @@ test("從入口走到座位：路線從入口或通道出發、停在座位上�
     assert.ok(Math.hypot(a[0] - s.x, a[2] - s.z) < 14, `${V.seatCode(s)} 從走道到座位不超過 14m`);
   }
 });
+
+test("座位心得：同一區、排的範圍涵蓋你那排、你的語言和近的排在前面", () => {
+  const seat = { block: "D", row: 20, num: 70 };
+  const notes = [
+    { block: "D", rows: [1, 5], lang: "zh", text: "前面" },
+    { block: "D", lang: "ja", text: "整區・日文" },
+    { block: "D", rows: [18, 22], lang: "zh", text: "附近" },
+    { block: "D", lang: "zh", text: "整區" },
+    { block: "H", lang: "zh", text: "別區" }
+  ];
+  assert.deepEqual(V.notesFor(notes, seat, "zh").map(n => n.text), ["附近", "整區", "整區・日文"]);
+  assert.deepEqual(V.notesFor(notes, seat, "ja").map(n => n.text), ["整區・日文", "附近", "整區"]);
+  assert.deepEqual(V.notesFor([], seat, "zh"), []);
+});

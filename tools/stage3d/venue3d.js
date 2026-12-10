@@ -404,7 +404,7 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
     } else arriveAt = -1;
     headGeoC.instanceCount = stickGeoC.instanceCount = n;
   }
-  function fillCrowd(me) {
+  function fillCrowd(me, me2) {
     const hb = headGeoC.attributes.aBase.array, hs = headGeoC.attributes.aSeed.array, hm = headGeoC.attributes.aMeta.array;
     const sb = stickGeoC.attributes.aBase.array, ss = stickGeoC.attributes.aSeed.array, sm = stickGeoC.attributes.aMeta.array;
     const keep = people.length - (me ? 1 : 0) <= CAP ? null : (i => {
@@ -415,7 +415,7 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
     for (const i of people) {
       if (n >= crowdN) break;
       const s = seats[i];
-      if (s === me || (keep && !keep(i))) continue;
+      if (s === me || s === me2 || (keep && !keep(i))) continue;
       const h = heights ? heights[i] : 1.65, size = h / 1.65;
       const ph = rnd01(i * 3 + 1), lit = rnd01(i * 3 + 2), order = s.row + s.num;
       hb.set([s.x, s.y, s.z], n * 3); hs.set([ph, order, lit, size], n * 4); hm.set([s.yaw, h], n * 2);
@@ -439,6 +439,16 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
   pin.add(ring);
   pin.visible = false;
   scene.add(pin);
+
+  // ── 兩個座位並排（2.8）：同一個畫布切兩半，左（上）是你操作的鏡頭，右（下）是比較的座位、看著籠子 ──
+  let cmp = null;
+  const cam2 = new PerspectiveCamera(50, 1, 0.1, 500);
+  const pin2 = pin.clone(true);
+  pin2.traverse(o => { if (o.material) { o.material = o.material.clone(); o.material.color.set("#5fd4ff"); } });
+  pin2.traverse(o => o.layers.set(1));                                 // B 的光柱只給 A 的鏡頭看（B 自己就站在光柱裡）
+  camera.layers.enable(1);
+  scene.add(pin2);
+  const splitVert = () => container.clientHeight > container.clientWidth * 1.05;   // 直的畫面上下切
 
   // ── 鏡頭 ──
   const orbit = new OrbitControls(camera, renderer.domElement);
@@ -628,7 +638,7 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
       if (pinch0 > 0) { hfov = MathUtils.clamp(hfov0 * pinch0 / d, HFOV_MIN, hfovMax()); setFov(); }
       return;
     }
-    const k = MathUtils.degToRad(camera.fov) / el.clientHeight;
+    const k = MathUtils.degToRad(camera.fov) / (cmp && splitVert() ? el.clientHeight / 2 : el.clientHeight);
     yaw += dx * k; pitch += dy * k;
     clampLook();
     applySeatCam();
@@ -651,13 +661,42 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
   const ray = new Raycaster(), ndc = new Vector2();
   function pick(e) {
     const r = el.getBoundingClientRect();
-    ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+    let px = (e.clientX - r.left) / r.width, py = (e.clientY - r.top) / r.height;
+    if (cmp) {                                                          // 並排：只有自己那一半可以點
+      if (splitVert()) { if (py > 0.5) return; py *= 2; } else { if (px > 0.5) return; px *= 2; }
+    }
+    ndc.set(px * 2 - 1, -py * 2 + 1);
     ray.setFromCamera(ndc, camera);
     const hit = ray.intersectObject(seatMesh, false)[0];
     if (hit && hit.instanceId != null && onPick) onPick(seats[hit.instanceId]);
   }
 
   // ── 尺寸、畫面迴圈（看不到時暫停；太慢就降解析度） ──
+  // 兩半各自的位置（CSS px，左下角是原點）
+  function halves() {
+    const w = container.clientWidth, h = container.clientHeight;
+    return splitVert() ? { a: [0, h / 2, w, h / 2], b: [0, 0, w, h / 2] } : { a: [0, 0, w / 2, h], b: [w / 2, 0, w / 2, h] };
+  }
+  function renderSplit() {
+    const { a, b } = halves();
+    renderer.setScissorTest(true);
+    camera.aspect = a[2] / a[3];
+    setFov();
+    renderer.setViewport(...a); renderer.setScissor(...a);
+    renderer.render(scene, camera);
+    cam2.aspect = b[2] / b[3];
+    cam2.fov = MathUtils.radToDeg(2 * Math.atan(Math.tan(MathUtils.degToRad(HFOV) / 2) / cam2.aspect));
+    cam2.updateProjectionMatrix();
+    renderer.setViewport(...b); renderer.setScissor(...b);
+    renderer.render(scene, cam2);
+    renderer.setScissorTest(false);
+    renderer.setViewport(0, 0, container.clientWidth, container.clientHeight);
+  }
+  function placeCam2() {
+    if (!cmp) return;
+    cam2.position.set(cmp.seat.x, cmp.seat.y + eyeH, cmp.seat.z);
+    cam2.lookAt(cageTarget);
+  }
   function resize() {
     const w = container.clientWidth, h = container.clientHeight;
     if (!w || !h) return;
@@ -681,8 +720,18 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
     if (fly) stepFly(now);
     else if (walk) stepWalk(now);
     else if (mode === "over") orbit.update();
-    renderer.render(scene, camera);
-    if (cssObj) cssRenderer.render(cssScene, camera);
+    if (cmp) {
+      // 並排時不放 CSS3D 影片（只對得上一個鏡頭），主螢幕換回手燈色畫面
+      const swap = screenMode === "video" && mainScreen;
+      if (swap) mainScreen.mesh.material = mainScreen.art;
+      if (cssRenderer) cssRenderer.domElement.style.visibility = "hidden";
+      renderSplit();
+      if (swap) mainScreen.mesh.material = holeMat;
+    } else {
+      if (cssRenderer) cssRenderer.domElement.style.visibility = "";
+      renderer.render(scene, camera);
+      if (cssObj) cssRenderer.render(cssScene, camera);
+    }
     // 動態解析度：平均一幀超過 22ms（約 45fps 以下）就降一點
     tAcc += now - last; last = now;
     if (++frames === 90) {
@@ -700,12 +749,13 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
       eyeH = eye;
       U.uStand.value = (opts.stand ?? eye > 1.3) ? 1 : 0;
       highlight(seats.indexOf(s));
-      fillCrowd(s);
+      fillCrowd(s, cmp && cmp.seat);
       pin.position.set(s.x, s.y, s.z);
       enterSeat({ fly: !!opts.fly });
     },
     setEye(eye, stand = eye > 1.3) {
       eyeH = eye;
+      placeCam2();
       U.uStand.value = stand ? 1 : 0;
       if (mode === "seat" && seat && !fly) { const d = lookDir(); camera.position.copy(eyePos()); aimAt(camera.position.clone().add(d)); applySeatCam(); }
     },
@@ -715,7 +765,8 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
       else if (m === "ado") enterAdo(opts);
     },
     getState() {
-      return { mode, flying: !!fly || !!walk, crowd: headGeoC.instanceCount, seat: seat && `${seat.block}-${seat.row}-${seat.num}`, camera: camera.position.toArray().map(v => +v.toFixed(2)), fov: +camera.fov.toFixed(1), pixelRatio,
+      return { mode, flying: !!fly || !!walk, crowd: headGeoC.instanceCount, compare: cmp && `${cmp.seat.block}-${cmp.seat.row}-${cmp.seat.num}`,
+        split: cmp ? (splitVert() ? "v" : "h") : null, cam2: cmp ? cam2.position.toArray().map(v => +v.toFixed(2)) : null, seat: seat && `${seat.block}-${seat.row}-${seat.num}`, camera: camera.position.toArray().map(v => +v.toFixed(2)), fov: +camera.fov.toFixed(1), pixelRatio,
         show: showOn, house: +house.toFixed(2), fire: U.uFireK.value > 0, screen: screenMode,
         dir: camera.getWorldDirection(new Vector3()).toArray().map(v => +v.toFixed(2)) };
     },
@@ -725,10 +776,19 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
       showOn = !!on; houseTo = on ? 0 : 1;
       if (src !== undefined) showSrc = src;
     },
+    // 跟另一個座位並排比較；s 為 null 取消
+    setCompare(s) {
+      cmp = s ? { seat: s } : null;
+      pin2.visible = !!s;
+      if (s) { pin2.position.set(s.x, s.y, s.z); placeCam2(); }
+      fillCrowd(seat, s);
+      if (!s) resize();
+    },
     // 現在畫面的截圖（分享卡用）：放影片時主螢幕是挖空的，截圖時先換回手燈色畫面
     snapshot(maxW = 1200) {
       const swap = screenMode === "video" && mainScreen;
       if (swap) mainScreen.mesh.material = mainScreen.art;
+      if (cmp) { camera.aspect = container.clientWidth / container.clientHeight; setFov(); }   // 並排時截自己那個鏡頭的全畫面
       renderer.render(scene, camera);
       const src = renderer.domElement, k = Math.min(1, maxW / src.width);
       const out = document.createElement("canvas");

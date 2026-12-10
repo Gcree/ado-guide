@@ -269,6 +269,8 @@ const [cssOut, songsOut, appOut, karaokeSrcOut] = await Promise.all([
 // 新手須知／巡演頁不載主站腳本，全站微互動（js/micro.js）壓縮後直接內嵌
 const microInline = (await minifyJs(read("js/micro.js"))).replace(/<\/script/gi, "<\\/script");
 
+// 回報表單（跟 app.js 的 REPORT.form 同一份）：3D 場館頁的座位心得投稿也走這裡
+const REPORT_FORM = "https://docs.google.com/forms/d/e/1FAIpQLSd7f7-x0jHfDrObA4cD7D6HiAyZ2CN2BOiP1gTIffZYKW3XPg/viewform";
 // 3D 場館頁（venue/<id>/，規劃見 docs/venue3d-plan.md）：場館（venues/）＋舞台製作（productions/）＋文案（shared/venue-copy.js）
 // 頁面腳本（js/venue-page.js）連同場館計算和資料壓縮後內嵌，沒有 3D 也能用；3D 是 assets/venue3d.js（原始碼在 tools/stage3d/venue3d/），有 WebGL 才載
 const VENUE = require(path.join(root, "shared/venue.js"));
@@ -1778,7 +1780,7 @@ function renderLang(L) {
         <div class="faq-list">${VC.faqs.map(f => `<details class="faq-item"><summary>${esc(f.q)}</summary><p>${esc(f.a)}</p></details>`).join("")}</div>
       </section>`;
     const stepBtn = (which, d, lbl) => `<button type="button" class="venue-step" data-step="${which}" data-d="${d}" aria-label="${esc(`${lbl}：${d < 0 ? VC.minus : VC.plus}`)}">${d < 0 ? "−" : "+"}</button>`;
-    const RUNTIME_KEYS = ["card", "cardDone", "cardAdo", "cardNote", "walk", "walking", "walkingGate", "countdown", "liveNow", "hintAdo", "delay", "delayVal", "delayNote", "clickNote", "adoSize", "adoSizeVal", "blocked", "blockedVal", "blockedNote", "screenFirst", "lookScreen", "lookCage", "play", "pause", "cues", "songNone", "videoLoading", "videoFail", "muted", "floor", "seatStand", "seatFloor", "notFound", "rowHint", "rowRange", "toCage", "toScreen", "dir", "ahead", "right", "left", "down", "up", "eyeH", "eyeVal", "ticket", "gate", "gateVal", "predicted", "approx", "behind", "floorNote", "noTicket", "copy", "copied", "noGl", "reduced", "hint", "hintOver", "sideAlt"];
+    const RUNTIME_KEYS = ["reviewTag", "card", "cardDone", "cardAdo", "cardNote", "walk", "walking", "walkingGate", "countdown", "liveNow", "hintAdo", "delay", "delayVal", "delayNote", "clickNote", "adoSize", "adoSizeVal", "blocked", "blockedVal", "blockedNote", "screenFirst", "lookScreen", "lookCage", "play", "pause", "cues", "songNone", "videoLoading", "videoFail", "muted", "floor", "seatStand", "seatFloor", "notFound", "rowHint", "rowRange", "toCage", "toScreen", "dir", "ahead", "right", "left", "down", "up", "eyeH", "eyeVal", "ticket", "gate", "gateVal", "predicted", "approx", "behind", "floorNote", "noTicket", "copy", "copied", "noGl", "reduced", "hint", "hintOver", "sideAlt"];
     // 演出用的歌：這個巡演的預熱歌單（有逐句歌詞的），每首帶手燈色、拍點、副歌高潮；歌詞檔（lyrics/<id>.json）選了才載
     // 手燈色是預測（PEN 開頭 ?）的歌照網站規則當成沒指定（藍色）
     const lenSec = x => { const m = String(x || "").match(/^(\d+):(\d\d)$/); return m ? +m[1] * 60 + +m[2] : 0; };
@@ -1795,6 +1797,9 @@ function renderLang(L) {
     })).filter(g => g.songs.length);
     const cfg = {
       brand: L.name, tourName: tc.shortName, venueName: vName,
+      // 座位心得（venues/notes/<id>.json，人工審核後才放）和投稿表單（同 app.js 的回報表單：歌曲欄放「座位心得＋座號」）
+      notes: (() => { const f = path.join(root, "venues/notes", `${venue.id}.json`); return fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, "utf8")) : []; })(),
+      form: { url: REPORT_FORM, entry: "1258710218" },
       venue: venue.id, prod: prod.id, lang: L.code, songs: songGroups, lyrics: `${L.dir ? "../" : ""}lyrics/`,
       // 這個場館的場次（開演倒數、開演時間到了自動熄燈）；時間是日本時間
       shows: shows.map(sh => {
@@ -1822,6 +1827,7 @@ function renderLang(L) {
       <div class="venue-app">
         <section class="venue-view" aria-label="${esc(VC.nav)}">
           <div class="venue-stage" id="venueStage">
+            <div class="venue-cmp-labels" id="venueCmpLabels" hidden aria-hidden="true"><span></span><span></span></div>
             <div class="venue-hud">
               <div class="venue-modes" role="group" aria-label="${esc(VC.mSeat)} / ${esc(VC.mOver)}">
                 <button type="button" class="chip sm" data-mode="seat" aria-pressed="false">${esc(VC.mSeat)}</button>
@@ -1891,6 +1897,22 @@ function renderLang(L) {
               <svg class="venue-side" id="venueSide" role="img" viewBox="0 0 320 150" aria-label="${esc(VC.side)}"></svg>
               <figcaption>${esc(VC.side)}</figcaption>
             </figure>
+            <section class="venue-reviews" id="venueReviews" aria-labelledby="venueReviewsH" hidden>
+              <h3 id="venueReviewsH">${esc(VC.reviews)}</h3>
+              <ul id="venueReviewList"></ul>
+              <p class="venue-reviews-empty" id="venueReviewEmpty">${esc(VC.reviewsNone)}</p>
+              <p class="venue-reviews-foot">${esc(VC.reviewsNote)} <a id="venueReviewLink" href="${esc(REPORT_FORM)}" target="_blank" rel="noopener">${esc(VC.reviewsWrite)}</a></p>
+            </section>
+            <form class="venue-cmp" id="venueCmp" autocomplete="off">
+              <label for="venueVs">${esc(VC.cmpTitle)}</label>
+              <div class="venue-cmp-row">
+                <input id="venueVs" type="text" inputmode="text" enterkeyhint="go" placeholder="${esc(VC.cmpPh)}">
+                <button type="submit" class="chip sm">${esc(VC.cmpGo)}</button>
+                <button type="button" class="chip sm" id="venueVsClear" hidden>${esc(VC.cmpClear)}</button>
+              </div>
+              <p class="venue-cmp-msg" id="venueVsMsg" role="status" hidden></p>
+              <div class="venue-cmp-scroll"><table class="venue-cmp-table" id="venueCmpTable" hidden></table></div>
+            </form>
             <button type="button" class="chip sm venue-copy" id="venueCopy"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg><span>${esc(VC.copy)}</span></button>
             <button type="button" class="chip sm venue-copy" id="venueCardBtn" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h3l2-2.5h6L17 7h3v12H4z"/><circle cx="12" cy="13" r="3.6"/></svg><span>${esc(VC.card)}</span></button>
           </section>

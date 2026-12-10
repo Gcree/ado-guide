@@ -429,6 +429,45 @@ await test("存成圖片：座位卡下載成 1080×1350 PNG、檔名帶座位�
   await page.waitForFunction(() => /✓/.test(document.getElementById("venueCardBtn").textContent));
 }, { acceptDownloads: true });
 
+await test("兩個座位並排：輸入另一個座號，比較表標出比較好的、網址記住；3D 畫面切兩半", async page => {
+  await page.goto(BASE + PAGE + "?seat=D-20-70");
+  if (HAS_GL) { await ready3d(page); await settled(page); }
+  await page.fill("#venueVs", "H 3 120");
+  await page.press("#venueVs", "Enter");
+  await page.waitForFunction(() => new URL(location.href).searchParams.get("vs") === "H-3-120");
+  const tb = await page.textContent("#venueCmpTable");
+  assert.match(tb, /D 區 20 排 70 號/);
+  assert.match(tb, /H 區 3 排 120 號/);
+  assert.ok(await page.locator("#venueCmpTable td.is-better").count() >= 2, "比較好的那格要標出來");
+  if (HAS_GL) {
+    const st = await state3d(page);
+    assert.equal(st.compare, "H-3-120");
+    assert.equal(st.split, "h", "桌機橫的畫面左右切");
+    assert.ok(st.cam2[1] > 17, `B 的鏡頭在 4F：${st.cam2}`);
+    assert.equal(await page.isVisible("#venueCmpLabels"), true);
+  }
+  await page.fill("#venueVs", "Z 1 1");
+  await page.press("#venueVs", "Enter");
+  assert.equal(await page.isVisible("#venueVsMsg"), true, "找不到的座號要說");
+  await page.click("#venueVsClear");
+  assert.equal(new URL(page.url()).searchParams.get("vs"), null);
+  assert.equal(await page.isHidden("#venueCmpTable"), true);
+  if (HAS_GL) assert.equal((await state3d(page)).compare, null);
+  // 分享連結直接打開就是並排
+  await page.goto(BASE + PAGE + "?seat=D-20-70&vs=A1-6-10");
+  if (HAS_GL) { await ready3d(page); assert.equal((await state3d(page)).compare, "A1-6-10"); }
+  assert.match(await page.textContent("#venueCmpTable"), /A1/);
+});
+
+await test("座位心得：沒有心得時說還沒有，投稿連結帶座號", async page => {
+  await page.goto(BASE + PAGE + "?seat=D-20-70");
+  assert.equal(await page.isVisible("#venueReviews"), true);
+  assert.equal(await page.isVisible("#venueReviewEmpty"), true);
+  const href = await page.getAttribute("#venueReviewLink", "href");
+  assert.match(href, /docs\.google\.com\/forms/);
+  assert.match(decodeURIComponent(href), /【座位心得】.+ D-20-70/);
+});
+
 await test3d("減少動態效果：先給 2D，按「仍要開 3D」才載", async page => {
   await page.goto(BASE + PAGE + "?seat=D-20-70");
   assert.ok(await page.isVisible("#venueFallback"));

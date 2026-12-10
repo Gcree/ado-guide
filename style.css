@@ -15219,3 +15219,169 @@ main.col.venue-main {
   margin-left: 6px;
   vertical-align: middle;
 }
+
+.venue-cmp {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.venue-cmp label {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--faint);
+  font-size: 13px;
+}
+
+.venue-cmp-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.venue-cmp-row input {
+  flex: 1 1 120px;
+  min-width: 0;
+  height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--ground);
+  color: var(--text);
+  font: inherit;
+  font-size: 16px;
+}
+
+.venue-cmp-msg {
+  margin: 6px 0 0;
+  color: var(--danger, #d14);
+  font-size: 13px;
+}
+
+.venue-cmp-scroll {
+  overflow-x: auto;
+}
+
+.venue-cmp-table {
+  width: 100%;
+  margin-top: 10px;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.venue-cmp-table th,
+.venue-cmp-table td {
+  padding: 6px 4px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+
+.venue-cmp-table thead th {
+  font-weight: 700;
+}
+
+.venue-cmp-table tbody th {
+  color: var(--faint);
+  font-weight: 400;
+}
+
+.venue-cmp-table td.is-better {
+  font-weight: 700;
+  color: var(--primary);
+}
+
+.venue-cmp-labels {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  pointer-events: none;
+}
+
+.venue-stage.is-cmp-v .venue-cmp-labels {
+  grid-template-columns: 1fr;
+  grid-template-rows: 1fr 1fr;
+}
+
+.venue-cmp-labels span {
+  align-self: end;
+  justify-self: start;
+  margin: 10px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(4, 6, 12, .72);
+  color: #f4f6fb;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.venue-cmp-labels span + span {
+  color: #5fd4ff;
+}
+
+.venue-stage.is-cmp:not(.is-cmp-v)::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  z-index: 2;
+  width: 2px;
+  background: rgba(4, 6, 12, .9);
+  pointer-events: none;
+}
+
+.venue-stage.is-cmp-v::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  z-index: 2;
+  height: 2px;
+  background: rgba(4, 6, 12, .9);
+  pointer-events: none;
+}
+
+.venue-reviews {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.venue-reviews h3 {
+  margin: 0 0 8px;
+  font-size: 14px;
+}
+
+.venue-reviews ul {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.venue-reviews li p {
+  margin: 0 0 2px;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.venue-review-meta,
+.venue-reviews-empty,
+.venue-reviews-foot {
+  color: var(--faint);
+  font-size: 12.5px;
+}
+
+.venue-reviews-empty {
+  margin: 0;
+}
+
+.venue-reviews-foot {
+  margin: 8px 0 0;
+}

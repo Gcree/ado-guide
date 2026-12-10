@@ -453,6 +453,26 @@ for (const f of fs.existsSync(venueDir) ? fs.readdirSync(venueDir).filter(f => f
   if (!v.name || !v.name.zh || !v.name.en || !v.name.ja) error(`venues/${f}：name 要有 zh、en、ja`);
   if (!v.research || !fs.existsSync(path.join(root, v.research))) error(`venues/${f}：找不到出處檔 ${v.research}`);
   for (const e of VENUE.validate(v)) error(`venues/${f}：${e}`);
+  // 座位心得（venues/notes/<id>.json，計劃書 2.9）：人工審核後才放；區要存在、要有出處、只收文字
+  const notesFile = path.join(venueDir, "notes", `${id}.json`);
+  if (fs.existsSync(notesFile)) {
+    let notes = [];
+    try { notes = JSON.parse(fs.readFileSync(notesFile, "utf8")); } catch (e) { error(`venues/notes/${id}.json：JSON 格式錯誤（${e.message}）`); }
+    const pd = path.join(root, "productions"), blockIds = new Set(VENUE.allSeats(v, null).map(s => s.block));
+    for (const pf of fs.existsSync(pd) ? fs.readdirSync(pd).filter(x => x.endsWith(".js")) : []) {
+      const pr = require(path.join(pd, pf));
+      if ((pr.venues || {})[id]) VENUE.allSeats(v, pr).forEach(s => blockIds.add(s.block));
+    }
+    (Array.isArray(notes) ? notes : [notes]).forEach((n, i) => {
+      const at = `venues/notes/${id}.json 第 ${i + 1} 則`;
+      if (!blockIds.has(n.block)) error(`${at}：區 ${n.block} 不存在`);
+      if (n.rows && !(Array.isArray(n.rows) && n.rows.length === 2 && n.rows[0] <= n.rows[1])) error(`${at}：rows 要寫成 [起, 迄]`);
+      if (!n.text || typeof n.text !== "string" || n.text.length > 240) error(`${at}：text 要有內容、240 字以內`);
+      if (!["zh", "en", "ja"].includes(n.lang)) error(`${at}：lang 只能是 zh、en、ja`);
+      if (!n.source || !n.source.name) error(`${at}：要有 source（{ name, url }；表單投稿寫 { name: "投稿" }）`);
+      if (n.date && !/^\d{4}-\d{2}(-\d{2})?$/.test(n.date)) error(`${at}：date 寫成 YYYY-MM 或 YYYY-MM-DD`);
+    });
+  }
 }
 
 // 8c. 舞台製作（productions/<id>.js）：每個有配置的場館都要存在；地板座位要在地板上、離舞台前緣 2m 以上、不重複；
