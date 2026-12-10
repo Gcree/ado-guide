@@ -13,9 +13,12 @@ import {
   HemisphereLight, DirectionalLight, CanvasTexture, SRGBColorSpace, AdditiveBlending, DoubleSide, BackSide, MathUtils
 } from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import { createUniforms, setPenUniforms, applyShowState } from "./fx/common.js";
+import { lipMaterial, parMaterial, wallMaterial } from "./fx/led.js";
+import { createFlames, applyFire } from "./fx/fire.js";
+import { createBeams } from "./fx/beams.js";
 
 const PEN = ["#5d9dfe", "#5fd4ff", "#f2efe8", "#ff4a5a", "#ff7ab8", "#a374ff", "#ffd84a", "#4ee08a"];
-const ADO_BLUE = "#02b4f5";
 const LEVEL_COLOR = { "1F": "#59647d", "2F": "#3f5f9e", "3F": "#4b4f93", "4F": "#5a4a8c" };
 const PICKED = new Color("#f59e0b");
 const HFOV = 70;          // 座位視角預設的水平視角（約人眼舒服看的範圍）
@@ -45,7 +48,8 @@ export function createVenue3D(container, { venue, prod, seats, targets, reduce =
   camera.position.copy(OVER_POS);
   camera.lookAt(OVER_TARGET);
 
-  scene.add(new HemisphereLight("#a9b8e6", "#1a1d2b", 1.6));
+  const hemi = new HemisphereLight("#a9b8e6", "#1a1d2b", 1.6);
+  scene.add(hemi);
   const key = new DirectionalLight("#ffffff", 1.4);
   key.position.set(-30, 60, 40);
   scene.add(key);
@@ -157,8 +161,13 @@ export function createVenue3D(container, { venue, prod, seats, targets, reduce =
   const deck = new Mesh(new BoxGeometry(st.w, st.h, st.d), new MeshLambertMaterial({ color: "#1b2030" }));
   deck.position.set(0, st.h / 2, zStage(st.setback + st.d / 2));
   stage.add(deck);
-  // 舞台前緣的 LED 燈條
-  const lip = new Mesh(new BoxGeometry(st.w, 0.12, 0.05), new MeshBasicMaterial({ color: ADO_BLUE }));
+  // 演出效果共用的數值（fx/common.js，跟沉浸模式同一套著色器）
+  const U = createUniforms();
+  U.uFog.value = 0.011;                                         // 場館大：80 公尺外的燈剩四成
+  U.uCen.value = [0, 7];
+  // 舞台前緣的 LED 燈條：顏色沿著燈條流動（fx/led.js）
+  const lipMat = lipMaterial(U);
+  const lip = new Mesh(new BoxGeometry(st.w, 0.12, 0.05), lipMat);
   lip.position.set(0, st.h - 0.08, zStage(st.setback + st.d) + 0.03);
   stage.add(lip);
 
@@ -205,6 +214,7 @@ export function createVenue3D(container, { venue, prod, seats, targets, reduce =
   }
 
   // ── 螢幕：主螢幕先放靜態的手燈色畫面（P2 換成 MV），側螢幕是籠子特寫 ──
+  let mainScreen = null;
   for (const sc of prod.screens || []) {
     const frame = new Mesh(new BoxGeometry(sc.w + 0.5, sc.h + 0.5, 0.4), new MeshLambertMaterial({ color: "#0b0e16" }));
     const pos = V3(sc.at);
@@ -214,10 +224,96 @@ export function createVenue3D(container, { venue, prod, seats, targets, reduce =
     const screen = new Mesh(new PlaneGeometry(sc.w, sc.h), new MeshBasicMaterial({ map: tex, toneMapped: false }));
     screen.position.copy(pos);
     scene.add(screen);
+    if (sc.feed === "penlight" && !mainScreen) mainScreen = { sc, mesh: screen, pos };
     // 腳架
     const leg = new Mesh(new BoxGeometry(0.4, pos.y - sc.h / 2, 0.4), new MeshLambertMaterial({ color: "#111520" }));
     leg.position.set(pos.x, (pos.y - sc.h / 2) / 2, pos.z - 0.3);
     scene.add(leg);
+  }
+
+  // ── 演出：場燈熄掉後才開的燈光——光束、LED 板、圓形燈、火柱（fx/，跟沉浸模式共用） ──
+  // 位置是推測的典型 end stage 配置：燈架在舞台上方、移動燈頭在籠子後面、射燈在舞台前緣、追蹤燈在場館後方兩側
+  const fx = new Group();
+  fx.visible = false;
+  scene.add(fx);
+  const front = zStage(st.setback + st.d);
+  const darkMat = new MeshLambertMaterial({ color: "#151a26" });
+  const TRUSS_Y = 16;
+  const truss = new Mesh(new BoxGeometry(st.w + 4, 0.5, 0.5), darkMat);
+  truss.position.set(0, TRUSS_Y + 0.3, zStage(st.setback + 3));
+  stage.add(truss);
+  // 舞台正面一排圓形 LED 燈，每拍單雙號輪流亮
+  const parN = mobile ? 10 : 14;
+  const pars = new Mesh(new PlaneGeometry(1, 1), parMaterial(U, parN, [st.w - 2, st.h * 0.8]));
+  pars.scale.set(st.w - 2, st.h * 0.8, 1);
+  pars.position.set(0, st.h / 2, front + 0.04);
+  fx.add(pars);
+  // 主螢幕兩側的 LED 板：高低、前後錯開，整面牆共用一個畫面（中心是主螢幕）
+  const mainW = mainScreen ? mainScreen.sc.w : 20, mainTop = mainScreen ? mainScreen.pos.y + mainScreen.sc.h / 2 : 12.6;
+  const mainZ = mainScreen ? mainScreen.pos.z : zStage(1);
+  if (mainScreen) U.uCen.value = [mainScreen.pos.x, mainScreen.pos.y];
+  const wallMat = wallMaterial(U);
+  const PANELS = [[2, 1.5, 0], [2.8, 4, 0.6], [1.4, 0.6, 0.3]];   // [寬, 高出螢幕頂多少, 往後退多少]
+  for (const side of [-1, 1]) {
+    let x = mainW / 2 + 0.8;
+    for (const [w, up, back] of PANELS) {
+      const m = new Mesh(new PlaneGeometry(1, 1), wallMat);
+      m.scale.set(w, mainTop + up - st.h, 1);
+      m.position.set(side * (x + w / 2), (st.h + mainTop + up) / 2, mainZ - 0.4 - back);
+      fx.add(m);
+      x += w + 0.4;
+    }
+  }
+  // 火柱：舞台前緣四支、螢幕兩旁兩支，副歌高潮噴（fire()）
+  const flames = createFlames(U, 6);
+  const FLAME_AT = [[-(st.w / 2 - 1.5), 1], [st.w / 2 - 1.5, 1], [-(st.w / 2 - 6), 1], [st.w / 2 - 6, 1], [-(mainW / 2 + 1), 0], [mainW / 2 + 1, 0]];
+  flames.forEach((m, i) => {
+    const [x, isFront] = FLAME_AT[i];
+    m.position.set(x, st.h, isFront ? front - 1 : zStage(st.setback + 1));
+    m.scale.set(isFront ? 2.2 : 1.8, isFront ? 10 : 8, 1);
+    m.visible = false;
+    fx.add(m);
+  });
+  // 光束：場館比沉浸模式大，光束拉長 1.6 倍
+  const BEAMS = createBeams(fx, U, mobile ? { truss: 6, mh: 8, up: 6, follow: 2 } : { truss: 12, mh: 14, up: 10, follow: 2 }, { scale: 1.6 });
+  BEAMS.beams.forEach(b => {
+    const { kind, i, n } = b.userData, x = (i - (n - 1) / 2) / Math.max(1, (n - 1) / 2);   // -1（左）到 1（右）
+    if (kind === "truss") b.position.set(x * (st.w / 2), TRUSS_Y, zStage(st.setback + 3));
+    else if (kind === "mh") b.position.set(x * (st.w / 2 - 2), st.h + 0.3, zStage(st.setback + st.d * 0.35));
+    else if (kind === "up") b.position.set(x * (st.w / 2 - 1), st.h + 0.1, front - 0.3);
+    else b.position.set((i ? 1 : -1) * 30, 20, hd + 4);
+  });
+  BEAMS.placeLenses();
+  let fireAt = -99, lastT = 0, house = 1, houseTo = 1, showOn = false, showSrc = null;
+  function setPen(cols) {
+    const c = setPenUniforms(U, cols);
+    lipMat.uniforms.uMono.value = new Set(c.map(x => x.toLowerCase())).size < 2 ? 1 : 0;
+    BEAMS.setColors(c);
+  }
+  setPen(["#02b4f5", "#f8fafc"]);
+  // 沒選歌時的演出：120 BPM 的拍子空轉，手燈半舉
+  function idleShow(t) {
+    const swing = reduce ? 0 : t * 2, f = swing - Math.floor(swing);
+    return { t, swing, amp: 0.42, hit: reduce ? 0 : Math.exp(-f * 3.2), raise: 0.35, colIdx: Math.floor(swing / 2), bright: 1, clap: 0, clapPulse: 0, jump: 0 };
+  }
+  const HOUSE_BG = new Color("#070a12"), SHOW_BG = new Color("#020308");
+  function updateShow(now, dt) {
+    house += (houseTo - house) * Math.min(1, dt * (reduce ? 60 : 2.5));
+    hemi.intensity = 0.18 + 1.42 * house;
+    key.intensity = 1.4 * house;
+    scene.background.copy(SHOW_BG).lerp(HOUSE_BG, house);
+    scene.fog.color.copy(scene.background);
+    fx.visible = showOn || house < 0.98;
+    if (!fx.visible) return;
+    const t = now / 1000, s = (showSrc && showSrc(t)) || idleShow(t);
+    applyShowState(U, s);
+    lastT = s.t;
+    const life = s.t - fireAt, flameOn = applyFire(U, life);
+    flames.forEach(m => { m.visible = flameOn; });
+    BEAMS.update(s, {
+      floorY: 0, fk: U.uFireK.value,
+      follow: (b, st2, out) => out.set(cagePos.x + Math.sin(st2.t * 0.21 + b.userData.ph) * 2, cagePos.y + 1.6, cagePos.z + Math.sin(st2.t * 0.17 + b.userData.ph) * 0.8)
+    });
   }
 
   // ── 選到的座位：俯瞰時一根光柱標出來 ──
@@ -394,6 +490,7 @@ export function createVenue3D(container, { venue, prod, seats, targets, reduce =
     raf = 0;
     if (!visible || document.hidden) return;
     const now = performance.now();
+    updateShow(now, Math.min(0.1, (now - last) / 1000));
     if (fly) stepFly(now);
     else if (mode === "over") orbit.update();
     renderer.render(scene, camera);
@@ -425,8 +522,13 @@ export function createVenue3D(container, { venue, prod, seats, targets, reduce =
       else if (m === "over") enterOver(opts);
     },
     getState() {
-      return { mode, flying: !!fly, seat: seat && `${seat.block}-${seat.row}-${seat.num}`, camera: camera.position.toArray().map(v => +v.toFixed(2)), fov: +camera.fov.toFixed(1), pixelRatio };
+      return { mode, flying: !!fly, seat: seat && `${seat.block}-${seat.row}-${seat.num}`, camera: camera.position.toArray().map(v => +v.toFixed(2)), fov: +camera.fov.toFixed(1), pixelRatio,
+        show: showOn, house: +house.toFixed(2), fire: U.uFireK.value > 0 };
     },
+    // 演出：on 開演（場燈熄、燈光開）／散場；src(t 秒) 回傳這一幀的演出狀態（同沉浸模式 render() 的參數），沒有就空轉
+    setShow(on, src) { showOn = !!on; houseTo = on ? 0 : 1; if (src !== undefined) showSrc = src; },
+    setPen,
+    fire() { fireAt = lastT; },
     resize,
     dispose() { cancelAnimationFrame(raf); ro.disconnect(); io.disconnect(); orbit.dispose(); renderer.dispose(); el.remove(); }
   };

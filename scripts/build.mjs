@@ -1805,6 +1805,7 @@ function renderLang(L) {
                 <button type="button" class="chip sm" data-mode="seat" aria-pressed="false">${esc(VC.mSeat)}</button>
                 <button type="button" class="chip sm" data-mode="over" aria-pressed="true">${esc(VC.mOver)}</button>
               </div>
+              <button type="button" class="chip sm venue-show-btn" id="venueShow" aria-pressed="false" title="${esc(VC.showLabel)}" hidden><span aria-hidden="true">✦</span> ${esc(VC.show)}</button>
               <p class="venue-hint" id="venueHint">${esc(VC.hintOver)}</p>
             </div>
             <p class="venue-loading" id="venueLoading">${esc(VC.loading)}</p>

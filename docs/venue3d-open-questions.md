@@ -41,10 +41,11 @@
 - 計劃書寫「減少動態 → 只顯示 2D」。
 - 現在是先顯示 2D，旁邊多一顆「仍要開 3D」；開了以後鏡頭不飛行，直接切換。這樣有開這個設定、但想看 3D 的人不會被擋住。
 
-### 8. 3D 的原始碼還沒拆成共用模組
-- 計劃書 3.3 寫要把沉浸模式的 `venue.js` 拆成 `fx/*` 共用模組。P1 用不到光束和火柱，所以先另寫一支 `tools/stage3d/venue3d.js`，跟沉浸模式共用同一份 three.js 和 esbuild。
-- 拆模組留到 P2 接光束、LED、火柱的時候做。
-- `assets/venue3d.js` 跟 `stage3d.js` 一樣是打包好再 commit 的檔案。改了 `tools/stage3d/venue3d.js` 要跑 `npm run stage3d:build`，CI 不會檢查打包檔是不是最新的。
+### 8. 3D 的原始碼拆成共用模組（P2 已拆）
+- P2 已把沉浸模式的著色器拆到 `tools/stage3d/fx/`：`common.js`（共用 uniforms、霧、手燈色）、`led.js`（燈條、圓形燈、LED 板）、`fire.js`、`beams.js`、`penlights.js`（人偶剪影＋手燈）。沉浸模式和場館頁都 import 這些，各打包一份。
+- 拆完用同一組演出狀態畫沉浸模式新舊兩版，畫面逐像素相同（含火柱）。
+- 計劃書寫的檔名是 `fx/penlights.js`、`fx/beams.js`、`fx/fire.js`、`fx/led.js`，照做；多一支 `fx/common.js` 放共用的 uniforms。
+- 還沒解決：`assets/venue3d.js` 跟 `stage3d.js` 一樣是打包好再 commit 的檔案。改了 `tools/stage3d/` 要跑 `npm run stage3d:build`，CI 不會檢查打包檔是不是最新的。**建議**：CI 加一步「重打包後 `git diff --exit-code assets/stage3d.js assets/venue3d.js`」。
 
 ## 還沒做、建議之後做的
 

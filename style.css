@@ -14539,6 +14539,23 @@ main.col.venue-main {
   color: #020617;
 }
 
+.venue-show-btn.chip.sm {
+  min-height: 40px;
+  margin-right: auto;
+  border-color: rgba(248, 250, 252, .22);
+  background: rgba(5, 7, 13, .6);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  color: #e2e8f0;
+  pointer-events: auto;
+}
+
+.venue-show-btn.chip.sm[aria-pressed="true"] {
+  border-color: transparent;
+  background: linear-gradient(120deg, #02b4f5, #a374ff);
+  color: #fff;
+}
+
 .venue-hint {
   margin: 0;
   padding: 6px 10px;

@@ -183,6 +183,22 @@ await test3d("在 3D 裡點座位就選到那個座位", async page => {
   assert.notEqual(seatParam(page), before, "點座位要換座位");
 });
 
+await test3d("開演：場燈熄掉、光束和 LED 打開，火柱會噴；再按一次場燈亮回來", async page => {
+  await page.goto(BASE + PAGE + "?seat=D-20-70");
+  await ready3d(page);
+  await settled(page);
+  assert.ok(await page.isVisible("#venueShow"), "3D 載好後要有開演按鈕");
+  await page.click("#venueShow");
+  assert.equal(await page.getAttribute("#venueShow", "aria-pressed"), "true");
+  await page.waitForFunction(() => window.__venue3d.getState().house < 0.1, null, { timeout: 5000 });
+  assert.equal((await state3d(page)).show, true);
+  await page.evaluate(() => window.__venue3d.fire());
+  await page.waitForFunction(() => window.__venue3d.getState().fire, null, { timeout: 3000 });
+  await page.screenshot({ path: path.join(shots, "venue-desktop-show.png") });
+  await page.click("#venueShow");
+  await page.waitForFunction(() => window.__venue3d.getState().house > 0.9, null, { timeout: 5000 });
+});
+
 await test3d("減少動態效果：先給 2D，按「仍要開 3D」才載", async page => {
   await page.goto(BASE + PAGE + "?seat=D-20-70");
   assert.ok(await page.isVisible("#venueFallback"));

@@ -16,7 +16,7 @@
   var reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
   var $ = function (id) { return document.getElementById(id); };
   var fmt = function (s) { var a = arguments; return String(s).replace(/\{(\d)\}/g, function (m, i) { return a[+i + 1]; }); };
-  var state = { seat: null, eye: "stand", mode: "over" };
+  var state = { seat: null, eye: "stand", mode: "over", show: false };
   var v3d = null;
 
   // ── 區的清單：地板、2F、3F、4F ──
@@ -279,6 +279,7 @@
       $("venueLoading").hidden = true;
       app.classList.add("is-3d");
       window.__venue3d = v3d;
+      $("venueShow").hidden = false;
       if (state.seat) { v3d.setSeat(state.seat, EYE[state.eye], { fly: false }); setMode("seat"); }
       else setMode("over");
     }).catch(function (err) {
@@ -287,6 +288,14 @@
     });
   }
   $("venueOpen3d").addEventListener("click", load3d);
+
+  // ── 演出：開演＝場燈熄掉、舞台燈光打開（3D 才有） ──
+  $("venueShow").addEventListener("click", function () {
+    state.show = !state.show;
+    this.setAttribute("aria-pressed", String(state.show));
+    app.classList.toggle("is-show", state.show);
+    if (v3d) v3d.setShow(state.show);
+  });
 
   // ── 開頁：網址裡的座位、姿勢 ──
   var q = new URLSearchParams(location.search);

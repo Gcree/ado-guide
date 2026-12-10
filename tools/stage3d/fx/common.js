@@ -1,0 +1,40 @@
+// 3D 演出效果共用的東西：所有材質共用的 uniforms、霧、手燈色設定
+// 沉浸模式（venue.js）和 3D 場館頁（venue3d.js）都用這裡，改一次兩邊一起變
+import { Color } from "three";
+
+// 霧（指數平方），讓遠處的燈慢慢沉進黑暗
+export const FOG = /* glsl */`
+  uniform float uFog;
+  float fogK(float d) { return exp(-uFog * uFog * d * d); }
+`;
+
+// 所有材質共用的數值，每一幀改這裡就好
+export function createUniforms() {
+  return {
+    uTime: { value: 0 }, uSwing: { value: 0 }, uAmp: { value: .08 }, uHit: { value: 0 }, uRaise: { value: 0 },
+    uFog: { value: .018 }, uC1: { value: new Color("#02b4f5") }, uC2: { value: new Color("#f8fafc") }, uC3: { value: new Color("#02b4f5") },
+    // 觀眾手燈：跟網站送給 PenlightSync 的一樣（手燈色清單、現在輪到第幾色、亮度），拍手／跳躍動作
+    uPal: { value: Array.from({ length: 8 }, () => new Color("#5d9dfe")) }, uNCol: { value: 1 }, uColIdx: { value: 0 }, uBright: { value: 1 },
+    uClap: { value: 0 }, uClapPulse: { value: 0 }, uJump: { value: 0 },
+    // 火柱：uFireT 噴火後經過幾秒（沒噴是負的），uFireK 火光照亮場館的程度 0–1
+    uFireT: { value: -99 }, uFireK: { value: 0 }, uCen: { value: [0, 0] },
+    // 觀眾站著（1）或坐著（0）：只有場館頁用
+    uStand: { value: 1 }
+  };
+}
+
+// 這首的手燈色 → 舞台主色（uC1–3）和觀眾手燈色盤（uPal）
+export function setPenUniforms(U, cols) {
+  const c = cols && cols.length ? cols : ["#02b4f5", "#f8fafc"];
+  U.uC1.value.set(c[0]); U.uC2.value.set(c[1] || c[0]); U.uC3.value.set(c[2] || c[0]);
+  U.uPal.value.forEach((col, i) => col.set(c[i % c.length])); U.uNCol.value = Math.min(8, c.length);
+  return c;
+}
+
+// 每一幀的演出狀態寫進 uniforms。s：{ t 秒, swing 拍子（小數）, amp 擺幅, hit 重拍 0–1, raise 大合唱 0–1,
+//   colIdx 手燈色順位, bright 亮度, clap 拍手 0–1, clapPulse 拍手那一下 0–1, jump 跳躍高度（公尺） }
+export function applyShowState(U, s) {
+  U.uTime.value = s.t; U.uSwing.value = s.swing; U.uAmp.value = s.amp; U.uHit.value = s.hit; U.uRaise.value = s.raise;
+  U.uColIdx.value = s.colIdx || 0; U.uBright.value = s.bright == null ? 1 : s.bright;
+  U.uClap.value = s.clap || 0; U.uClapPulse.value = s.clapPulse || 0; U.uJump.value = s.jump || 0;
+}

@@ -293,7 +293,10 @@ export default {
 - 地板分區、可動席收起來、票種分區都是推測，見 `docs/venue3d-open-questions.md`
 
 ### P2 演出（約 6 天）
-- [ ] 拆 `venue.js` 成共用模組，接上光束、LED、火柱
+- [x] 拆 `venue.js` 成共用模組，接上光束、LED、火柱
+  - [x] `tools/stage3d/fx/`：`common.js`、`led.js`、`fire.js`、`beams.js`、`penlights.js`；沉浸模式改用這些，新舊版同一組狀態畫出來逐像素相同
+  - [x] 場館頁：3D 畫面左上「開演」按鈕，場燈熄掉，打開燈架、移動燈頭、射燈、追蹤燈的光束，舞台前緣 LED 燈條、正面圓形燈、主螢幕兩側 LED 板；`fire()` 噴火柱。位置是典型 end stage 的推測
+  - [x] 冒煙測試加「開演」一項（場燈熄、火柱、散場亮回來）
 - [ ] 人偶 ＋ 手燈海，照選的歌的逐句應援資料動（2.1）
 - [ ] 主螢幕 CSS3D 挖洞放 YouTube；iOS 備案
 - [ ] 肉眼模式、遮擋百分比（2.2、2.3）
