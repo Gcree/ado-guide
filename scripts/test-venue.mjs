@@ -417,6 +417,18 @@ await test3d("開演那一秒：觀眾陸續進場、開演前倒數；開演時
   assert.equal((await state3d(p2)).show, true);
 });
 
+await test("存成圖片：座位卡下載成 1080×1350 PNG、檔名帶座位、按鈕顯示完成", async page => {
+  await page.goto(BASE + PAGE + "?seat=D-20-70");
+  if (HAS_GL) { await ready3d(page); await settled(page); }
+  const [dl] = await Promise.all([page.waitForEvent("download"), page.click("#venueCardBtn")]);
+  assert.equal(dl.suggestedFilename(), "ado-ariake-arena-D-20-70.png");
+  const buf = fs.readFileSync(await dl.path());
+  assert.equal(buf.readUInt32BE(16), 1080);
+  assert.equal(buf.readUInt32BE(20), 1350);
+  assert.ok(buf.length > (HAS_GL ? 300e3 : 40e3), `有畫面：${buf.length} bytes`);
+  await page.waitForFunction(() => /✓/.test(document.getElementById("venueCardBtn").textContent));
+}, { acceptDownloads: true });
+
 await test3d("減少動態效果：先給 2D，按「仍要開 3D」才載", async page => {
   await page.goto(BASE + PAGE + "?seat=D-20-70");
   assert.ok(await page.isVisible("#venueFallback"));

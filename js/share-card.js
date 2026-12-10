@@ -63,6 +63,13 @@
     while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (ctx.measureText(str.slice(0, mid) + "…").width <= maxW) lo = mid; else hi = mid - 1; }
     return str.slice(0, lo) + "…";
   }
+  // 字太長先縮小字級（最小 min），還放不下才截掉
+  function shrink(ctx, str, maxW, weight, size, min, family) {
+    let px = size;
+    ctx.font = `${weight} ${px}px ${family}`;
+    while (px > min && ctx.measureText(String(str)).width > maxW) { px -= 2; ctx.font = `${weight} ${px}px ${family}`; }
+    return fit(ctx, str, maxW);
+  }
   function dot(ctx, x, y, r, col) {
     ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2);
     if (col === "rainbow") {
@@ -127,6 +134,58 @@
     return toBlob(cv);
   }
 
+  // 座位卡（3D 場館頁）：座位、這個位置看出去的畫面（沒有 3D 時畫俯視座位圖）、六個數字
+  // t = { brand, kicker, title, sub, image: canvas|null, map: { pts: [x, z, …], me: [x, z], stage: [x0, z0, x1, z1], cage: [x, z], w, d },
+  //       rows: [[標籤, 值] × 6], site, tagline, colors }
+  async function seat(t) {
+    const F = fontStacks();
+    await ensureFonts(F, [t.brand, t.kicker, t.title, t.sub, t.site, t.tagline, ...t.rows.flat()].join(""));
+    const { cv, ctx } = canvas();
+    glow(ctx, t.colors || []);
+    header(ctx, F, t.brand, t.kicker);
+    ctx.fillStyle = C.text;
+    ctx.fillText(shrink(ctx, t.title, W - PAD * 2, 800, 72, 48, F.ui), PAD, PAD + 130);
+    ctx.fillStyle = C.muted; ctx.font = `400 32px ${F.ui}`;
+    ctx.fillText(fit(ctx, t.sub, W - PAD * 2), PAD, PAD + 182);
+    // 畫面：3D 截圖（裁成框的比例）＋右上角小座位圖；沒有 3D 就整格畫座位圖
+    const bx = PAD, by = PAD + 222, bw = W - PAD * 2, bh = 480, r = 28;
+    ctx.save();
+    ctx.beginPath(); ctx.roundRect ? ctx.roundRect(bx, by, bw, bh, r) : ctx.rect(bx, by, bw, bh); ctx.clip();
+    ctx.fillStyle = "#04060c"; ctx.fillRect(bx, by, bw, bh);
+    if (t.image) {
+      const iw = t.image.width, ih = t.image.height, k = Math.max(bw / iw, bh / ih);
+      ctx.drawImage(t.image, bx + (bw - iw * k) / 2, by + (bh - ih * k) / 2, iw * k, ih * k);
+      const mw = 230, mh = mw * t.map.d / t.map.w;
+      ctx.fillStyle = "rgba(4,6,12,.72)"; ctx.fillRect(bx + bw - mw - 20, by + 20, mw, mh);
+      seatMap(ctx, t.map, bx + bw - mw - 20, by + 20, mw, mh, 1.1);
+    } else seatMap(ctx, t.map, bx + 24, by + 16, bw - 48, bh - 32, 2.2);
+    ctx.restore();
+    // 數字：兩欄三列
+    const gy = by + bh + 52, cw = (W - PAD * 2 - 40) / 2, rh = 100;
+    t.rows.slice(0, 6).forEach((row, i) => {
+      const x = PAD + (i % 2) * (cw + 40), y = gy + Math.floor(i / 2) * rh;
+      ctx.fillStyle = C.faint; ctx.font = `400 26px ${F.ui}`;
+      ctx.fillText(fit(ctx, row[0], cw), x, y);
+      ctx.fillStyle = C.text;
+      ctx.fillText(shrink(ctx, row[1], cw, 700, 36, 26, F.ui), x, y + 48);
+    });
+    footer(ctx, F, t.site, t.tagline);
+    return toBlob(cv);
+  }
+  // 俯視座位圖：舞台在上；座位是小點，你的位置是亮點加圈
+  function seatMap(ctx, m, x, y, w, h, dotR) {
+    const k = Math.min(w / m.w, h / m.d), ox = x + (w - m.w * k) / 2, oz = y + (h - m.d * k) / 2;
+    const X = v => ox + (v + m.w / 2) * k, Z = v => oz + (v + m.d / 2) * k;
+    ctx.fillStyle = "rgba(169,177,198,.32)";
+    for (let i = 0; i < m.pts.length; i += 2) ctx.fillRect(X(m.pts[i]) - dotR / 2, Z(m.pts[i + 1]) - dotR / 2, dotR, dotR);
+    const st = m.stage;
+    ctx.fillStyle = "rgba(244,246,251,.22)"; ctx.fillRect(X(st[0]), Z(st[1]), (st[2] - st[0]) * k, (st[3] - st[1]) * k);
+    dot(ctx, X(m.cage[0]), Z(m.cage[1]), Math.max(4, dotR * 2.4), C.tint);
+    ctx.strokeStyle = "#f59e0b"; ctx.lineWidth = Math.max(2, dotR * 1.4);
+    ctx.beginPath(); ctx.arc(X(m.me[0]), Z(m.me[1]), Math.max(8, dotR * 6), 0, Math.PI * 2); ctx.stroke();
+    dot(ctx, X(m.me[0]), Z(m.me[1]), Math.max(4, dotR * 2.2), "#f59e0b");
+  }
+
   // 手機（觸控）且瀏覽器能分享檔案：叫出分享選單；其他：直接下載
   // 回傳 "shared"｜"downloaded"｜"cancel"
   async function deliver(blob, filename, text) {
@@ -143,5 +202,5 @@
     return "downloaded";
   }
 
-  return { setlist, deliver, W, H };
+  return { setlist, seat, deliver, W, H };
 });

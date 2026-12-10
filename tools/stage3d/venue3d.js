@@ -725,6 +725,20 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
       showOn = !!on; houseTo = on ? 0 : 1;
       if (src !== undefined) showSrc = src;
     },
+    // 現在畫面的截圖（分享卡用）：放影片時主螢幕是挖空的，截圖時先換回手燈色畫面
+    snapshot(maxW = 1200) {
+      const swap = screenMode === "video" && mainScreen;
+      if (swap) mainScreen.mesh.material = mainScreen.art;
+      renderer.render(scene, camera);
+      const src = renderer.domElement, k = Math.min(1, maxW / src.width);
+      const out = document.createElement("canvas");
+      out.width = Math.round(src.width * k); out.height = Math.round(src.height * k);
+      const c2 = out.getContext("2d");
+      c2.fillStyle = "#020308"; c2.fillRect(0, 0, out.width, out.height);
+      c2.drawImage(src, 0, 0, out.width, out.height);
+      if (swap) mainScreen.mesh.material = holeMat;
+      return out;
+    },
     // 從入口走到座位：pts 是 walkPath 的結果（腳底座標），eye 視線高度，done 走到時呼叫
     walk(pts, eye, done) { if (seat && pts && pts.length > 1) startWalk(pts, eye, done); },
     // 座位視角轉頭看籠子（cage）或主螢幕（screen），視角回到肉眼預設

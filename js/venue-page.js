@@ -113,9 +113,20 @@
       [T.delay, esc(fmt(T.delayVal, delay.toFixed(2))) + tag(T.approx)],
       [T.eyeH, esc(fmt(T.eyeVal, (s.y + eye).toFixed(1)))],
       [T.ticket, (tix.length ? esc(tix.join("・")) : esc(T.noTicket)) + tag(T.predicted)],
-      gates.ids.length ? [T.gate, esc(fmt(T.gateVal, gates.ids.join("、"))) + (gates.approx ? tag(T.approx) : "") +
+      gates.ids.length ? [T.gate, esc(fmt(T.gateVal, gates.ids.join(lang === "en" ? ", " : "、"))) + (gates.approx ? tag(T.approx) : "") +
         (v3d ? ' <button type="button" class="chip sm venue-walk-btn" data-walk>' + esc(T.walk) + "</button>" : "")] : null
     ].filter(Boolean);
+    state.card = {
+      title: label(s),
+      rows: [
+        [T.toCage, "≈ " + Math.round(vc.dist) + " m"],
+        [T.dir, turn(vc.yaw) + (tilt(vc.pitch) ? "・" + tilt(vc.pitch) : "")],
+        [T.adoSize, fmt(T.cardAdo, eyeSz.deg.toFixed(1), String(eyeSz.fingers))],
+        [T.blocked, fmt(T.blockedVal, occ.typ, occ.worst)],
+        [T.delay, fmt(T.delayVal, delay.toFixed(2))],
+        gates.ids.length ? [T.gate, fmt(T.gateVal, gates.ids.join(lang === "en" ? ", " : "、"))] : [T.eyeH, fmt(T.eyeVal, (s.y + eye).toFixed(1))]
+      ]
+    };
     $("venueStats").innerHTML = rows.map(function (r) { return "<div><dt>" + esc(r[0]) + "</dt><dd>" + r[1] + "</dd></div>"; }).join("");
     var nb = $("venueNotes");
     nb.innerHTML = notes.map(function (n) { return "<li>" + (typeof n === "string" ? esc(n) : n.html) + "</li>"; }).join("");
@@ -291,6 +302,33 @@
     var done = function () { b.classList.add("is-done"); b.querySelector("span").textContent = T.copied; setTimeout(function () { b.classList.remove("is-done"); b.querySelector("span").textContent = T.copy; }, 1800); };
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(done, function () { prompt("", url); });
     else prompt("", url);
+  });
+
+  // ── 存成圖片：座位卡（js/share-card.js）；有 3D 就放現在這個畫面 ──
+  var cardBtn = $("venueCardBtn"), CARD = window.ADO_CARD;
+  var mapPts = [];
+  seats.forEach(function (p) { if ((lay.behind || []).indexOf(p.block) < 0) mapPts.push(p.x, p.z); });
+  var st0 = V.toVenue(venue, [-prod.stage.w / 2, 0, prod.stage.setback]), st1 = V.toVenue(venue, [prod.stage.w / 2, 0, prod.stage.setback + prod.stage.d]);
+  cardBtn.hidden = !CARD;
+  cardBtn.addEventListener("click", function () {
+    var s = state.seat;
+    if (!s || !CARD || cardBtn.disabled) return;
+    cardBtn.disabled = true;
+    var W = venue.shell.walls;
+    CARD.seat({
+      brand: cfg.brand, kicker: cfg.tourName, title: state.card.title, sub: cfg.venueName,
+      image: v3d ? v3d.snapshot() : null,
+      map: { pts: mapPts, me: [s.x, s.z], cage: [tg.cage[0], tg.cage[2]], w: W.x * 2, d: W.z * 2,
+        stage: [Math.min(st0[0], st1[0]), Math.min(st0[2], st1[2]), Math.max(st0[0], st1[0]), Math.max(st0[2], st1[2])] },
+      rows: state.card.rows, site: "ado.kuti.cc", tagline: T.cardNote, colors: song.data ? song.data.pen : []
+    }).then(function (blob) {
+      return CARD.deliver(blob, "ado-" + venue.id + "-" + V.seatCode(s) + ".png", state.card.title + " " + location.href);
+    }).then(function (r) {
+      if (r === "cancel") return;
+      cardBtn.classList.add("is-done");
+      cardBtn.querySelector("span").textContent = T.cardDone;
+      setTimeout(function () { cardBtn.classList.remove("is-done"); cardBtn.querySelector("span").textContent = T.card; }, 1800);
+    }).catch(function (e) { console.warn("card", e); }).then(function () { cardBtn.disabled = false; });
   });
 
   // ── 鏡頭模式 ──

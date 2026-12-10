@@ -279,7 +279,7 @@ const VENUES = VENUE_SRC.map(f => require(path.join(root, f)));
 const PRODUCTIONS = Object.fromEntries(PROD_SRC.map(f => require(path.join(root, f))).map(p => [p.id, p]));
 const venue3dPath = path.join(root, "assets/venue3d.js");
 const VENUE3DV = fs.existsSync(venue3dPath) ? hash(fs.readFileSync(venue3dPath)) : "";
-const venueInline = (await minifyJs(["shared/venue.js", "shared/show.js", ...VENUE_SRC, ...PROD_SRC, "js/venue-page.js"].map(read).join("\n;\n"))).replace(/<\/script/gi, "<\\/script");
+const venueInline = (await minifyJs(["shared/venue.js", "shared/show.js", "js/share-card.js", ...VENUE_SRC, ...PROD_SRC, "js/venue-page.js"].map(read).join("\n;\n"))).replace(/<\/script/gi, "<\\/script");
 // 場館用哪一個舞台製作：場次有 venue3d 指到這個場館的巡演（主打巡演優先）
 const venueTour = v => [...TOURS].sort((a, b) => (b.active ? 1 : 0) - (a.active ? 1 : 0)).find(t => (t.shows || []).some(sh => sh.venue3d === v.id));
 
@@ -1778,7 +1778,7 @@ function renderLang(L) {
         <div class="faq-list">${VC.faqs.map(f => `<details class="faq-item"><summary>${esc(f.q)}</summary><p>${esc(f.a)}</p></details>`).join("")}</div>
       </section>`;
     const stepBtn = (which, d, lbl) => `<button type="button" class="venue-step" data-step="${which}" data-d="${d}" aria-label="${esc(`${lbl}：${d < 0 ? VC.minus : VC.plus}`)}">${d < 0 ? "−" : "+"}</button>`;
-    const RUNTIME_KEYS = ["walk", "walking", "walkingGate", "countdown", "liveNow", "hintAdo", "delay", "delayVal", "delayNote", "clickNote", "adoSize", "adoSizeVal", "blocked", "blockedVal", "blockedNote", "screenFirst", "lookScreen", "lookCage", "play", "pause", "cues", "songNone", "videoLoading", "videoFail", "muted", "floor", "seatStand", "seatFloor", "notFound", "rowHint", "rowRange", "toCage", "toScreen", "dir", "ahead", "right", "left", "down", "up", "eyeH", "eyeVal", "ticket", "gate", "gateVal", "predicted", "approx", "behind", "floorNote", "noTicket", "copy", "copied", "noGl", "reduced", "hint", "hintOver", "sideAlt"];
+    const RUNTIME_KEYS = ["card", "cardDone", "cardAdo", "cardNote", "walk", "walking", "walkingGate", "countdown", "liveNow", "hintAdo", "delay", "delayVal", "delayNote", "clickNote", "adoSize", "adoSizeVal", "blocked", "blockedVal", "blockedNote", "screenFirst", "lookScreen", "lookCage", "play", "pause", "cues", "songNone", "videoLoading", "videoFail", "muted", "floor", "seatStand", "seatFloor", "notFound", "rowHint", "rowRange", "toCage", "toScreen", "dir", "ahead", "right", "left", "down", "up", "eyeH", "eyeVal", "ticket", "gate", "gateVal", "predicted", "approx", "behind", "floorNote", "noTicket", "copy", "copied", "noGl", "reduced", "hint", "hintOver", "sideAlt"];
     // 演出用的歌：這個巡演的預熱歌單（有逐句歌詞的），每首帶手燈色、拍點、副歌高潮；歌詞檔（lyrics/<id>.json）選了才載
     // 手燈色是預測（PEN 開頭 ?）的歌照網站規則當成沒指定（藍色）
     const lenSec = x => { const m = String(x || "").match(/^(\d+):(\d\d)$/); return m ? +m[1] * 60 + +m[2] : 0; };
@@ -1794,6 +1794,7 @@ function renderLang(L) {
       })
     })).filter(g => g.songs.length);
     const cfg = {
+      brand: L.name, tourName: tc.shortName, venueName: vName,
       venue: venue.id, prod: prod.id, lang: L.code, songs: songGroups, lyrics: `${L.dir ? "../" : ""}lyrics/`,
       // 這個場館的場次（開演倒數、開演時間到了自動熄燈）；時間是日本時間
       shows: shows.map(sh => {
@@ -1891,6 +1892,7 @@ function renderLang(L) {
               <figcaption>${esc(VC.side)}</figcaption>
             </figure>
             <button type="button" class="chip sm venue-copy" id="venueCopy"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg><span>${esc(VC.copy)}</span></button>
+            <button type="button" class="chip sm venue-copy" id="venueCardBtn" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h3l2-2.5h6L17 7h3v12H4z"/><circle cx="12" cy="13" r="3.6"/></svg><span>${esc(VC.card)}</span></button>
           </section>
 
           <figure class="venue-card venue-map-wrap">
