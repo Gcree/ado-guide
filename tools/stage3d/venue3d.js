@@ -28,7 +28,7 @@ const HFOV_MIN = 28;      // 最多放大到「認真盯著看」，不做望遠
 const OVER_POS = new Vector3(46, 52, 78);
 const OVER_TARGET = new Vector3(0, 4, -6);
 
-export function createVenue3D(container, { venue, prod, seats, targets, heights, reduce = false, mobile = false, onPick } = {}) {
+export function createVenue3D(container, { venue, prod, seats, targets, heights, reduce = false, mobile = false, arrive = true, onPick } = {}) {
   const lay = (prod.venues && prod.venues[venue.id]) || {};
   const behind = new Set(lay.behind || []);
   const zStage = z => -venue.floor.d / 2 + z;                 // 舞台框 → 場館座標
@@ -287,7 +287,7 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
     else b.position.set((i ? 1 : -1) * 30, 20, hd + 4);
   });
   BEAMS.placeLenses();
-  let fireAt = -99, lastT = 0, house = 1, houseTo = 1, showOn = false, showSrc = null;
+  let fireAt = -99, lastT = 0, house = 1, houseTo = 1, showOn = false, showSrc = null, bootAt = -1;
   function setPen(cols) {
     const c = setPenUniforms(U, cols && cols.length ? cols : ["#02b4f5", "#f8fafc"]);
     lipMat.uniforms.uMono.value = new Set(c.map(x => x.toLowerCase())).size < 2 ? 1 : 0;
@@ -307,6 +307,14 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
     key.intensity = 1.4 * house;
     scene.background.copy(SHOW_BG).lerp(HOUSE_BG, house);
     scene.fog.color.copy(scene.background);
+    // 主螢幕：開演前待機（暗），開演那一下閃幾下開機（2.7）
+    if (mainScreen) {
+      const k = bootAt < 0 ? 1 : Math.min(1, (now - bootAt) / 900);
+      const lvl = showOn && !reduce && k < 1 ? (k < 0.35 ? (Math.floor(k * 26) % 2 ? 0.85 : 0.12) : 0.35 + 0.65 * (k - 0.35) / 0.65)
+        : 0.22 + 0.78 * (1 - house);
+      mainScreen.art.color.setScalar(showOn && k >= 1 ? Math.max(lvl, 1 - house * 0.78) : lvl);
+    }
+    if (arriveAt >= 0) crowdCount(now);
     fx.visible = sticks.visible = showOn || house < 0.98;
     if (!fx.visible) return;
     const t = now / 1000, s = (showSrc && showSrc(t)) || idleShow(t);
@@ -383,6 +391,19 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
   sticks.visible = false;
   scene.add(heads, sticks);
   const rnd01 = i => { let h = Math.imul(i ^ 0x9e3779b9, 0x85ebca6b); h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35); h ^= h >>> 16; return (h >>> 0) / 4294967296; };
+  // 進場順序隨機打散：開演前「觀眾陸續坐滿」只要慢慢增加畫的人數（2.7）
+  people.sort((a, b) => rnd01(a * 7 + 5) - rnd01(b * 7 + 5));
+  let crowdFull = 0, arriveAt = -1;
+  const ARRIVE_MS = 7000;
+  function crowdCount(now) {
+    let n = crowdFull;
+    if (arriveAt >= 0 && !reduce && !showOn) {
+      const k = Math.min(1, (now - arriveAt) / ARRIVE_MS);
+      n = Math.round(crowdFull * (1 - Math.pow(1 - k, 2)));
+      if (k >= 1) arriveAt = -1;
+    } else arriveAt = -1;
+    headGeoC.instanceCount = stickGeoC.instanceCount = n;
+  }
   function fillCrowd(me) {
     const hb = headGeoC.attributes.aBase.array, hs = headGeoC.attributes.aSeed.array, hm = headGeoC.attributes.aMeta.array;
     const sb = stickGeoC.attributes.aBase.array, ss = stickGeoC.attributes.aSeed.array, sm = stickGeoC.attributes.aMeta.array;
@@ -401,10 +422,12 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
       sb.set([s.x, s.y, s.z], n * 3); ss.set([ph, order, lit, 0.7 + lit * 0.2], n * 4); sm.set([s.yaw, h], n * 2);
       n++;
     }
-    headGeoC.instanceCount = stickGeoC.instanceCount = n;
+    crowdFull = n;
+    crowdCount(performance.now());
     [headGeoC, stickGeoC].forEach(g => ["aBase", "aSeed", "aMeta"].forEach(k => { g.attributes[k].needsUpdate = true; }));
   }
   fillCrowd(null);
+  if (arrive) arriveAt = performance.now();
 
   // ── 選到的座位：俯瞰時一根光柱標出來 ──
   const pin = new Group();
@@ -482,6 +505,7 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
   // 籠子裡的剪影和光錐：Ado 視角時藏起來（鏡頭就在那裡）
   function showAdo(on) { ado.visible = on; cone.visible = on; }
   function enterAdo(opts = {}) {
+    walk = null;
     mode = "ado";
     orbit.enabled = false;
     labels.visible = false;
@@ -494,7 +518,55 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
     if (opts.fly) startFly(adoEye, look, finish);
     else finish();
   }
+  // ── 從入口走到座位（2.6）：沿著路線走，看前方 5m，最後轉向籠子；點畫面跳過 ──
+  let walk = null;
+  function startWalk(pts, eye, done) {
+    const P = pts.map(p => new Vector3(p.at[0], p.at[1] + eye, p.at[2]));
+    const cum = [0];
+    for (let i = 1; i < P.length; i++) cum.push(cum[i - 1] + P[i].distanceTo(P[i - 1]));
+    const L = cum[cum.length - 1];
+    mode = "walk";
+    fly = null;
+    orbit.enabled = false;
+    labels.visible = false;
+    pin.visible = true;
+    showAdo(true);
+    hfov = HFOV;
+    setFov();
+    walk = { P, cum, L, t0: performance.now(), speed: Math.max(3, L / 14), done, look: null };
+    stepWalk(walk.t0);
+  }
+  function walkAt(d) {
+    const { P, cum } = walk;
+    let i = 1;
+    while (i < P.length - 1 && cum[i] < d) i++;
+    const k = cum[i] > cum[i - 1] ? (d - cum[i - 1]) / (cum[i] - cum[i - 1]) : 1;
+    return P[i - 1].clone().lerp(P[i], MathUtils.clamp(k, 0, 1));
+  }
+  function stepWalk(now) {
+    const w = walk;
+    let d;
+    if (reduce) {                                                        // 減少動態：每 1.2 秒跳到下一個點
+      const i = Math.min(w.P.length - 1, Math.floor((now - w.t0) / 1200));
+      d = w.cum[i];
+    } else d = Math.min(w.L, ((now - w.t0) / 1000) * w.speed);
+    const pos = walkAt(d);
+    const ahead = walkAt(Math.min(w.L, d + 5)).setY(pos.y);
+    const toCage = MathUtils.clamp(1 - (w.L - d) / 6, 0, 1);
+    const target = ahead.distanceTo(pos) < 0.3 ? cageTarget.clone() : ahead.lerp(cageTarget, toCage * toCage);
+    w.look = w.look ? w.look.lerp(target, reduce ? 1 : 0.12) : target;
+    camera.position.copy(pos);
+    camera.lookAt(w.look);
+    if (d >= w.L && (!reduce || now - w.t0 >= 1200 * w.P.length)) endWalk();
+  }
+  function endWalk() {
+    const done = walk && walk.done;
+    walk = null;
+    enterSeat({ fly: false });
+    if (done) done();
+  }
   function enterSeat(opts = {}) {
+    walk = null;
     showAdo(true);
     mode = "seat";
     orbit.enabled = false;
@@ -508,6 +580,7 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
     else finish();
   }
   function enterOver(opts = {}) {
+    walk = null;
     showAdo(true);
     mode = "over";
     labels.visible = true;
@@ -537,6 +610,7 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
   const pointers = new Map();
   let downAt = null, pinch0 = 0, hfov0 = HFOV;
   el.addEventListener("pointerdown", e => {
+    if (walk) { endWalk(); return; }                                    // 走路中點一下：直接到座位
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     downAt = { x: e.clientX, y: e.clientY, t: performance.now(), moved: false };
     if (pointers.size === 2) { const [a, b] = [...pointers.values()]; pinch0 = Math.hypot(a.x - b.x, a.y - b.y); hfov0 = hfov; }
@@ -605,6 +679,7 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
     const now = performance.now();
     updateShow(now, Math.min(0.1, (now - last) / 1000));
     if (fly) stepFly(now);
+    else if (walk) stepWalk(now);
     else if (mode === "over") orbit.update();
     renderer.render(scene, camera);
     if (cssObj) cssRenderer.render(cssScene, camera);
@@ -640,12 +715,18 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
       else if (m === "ado") enterAdo(opts);
     },
     getState() {
-      return { mode, flying: !!fly, seat: seat && `${seat.block}-${seat.row}-${seat.num}`, camera: camera.position.toArray().map(v => +v.toFixed(2)), fov: +camera.fov.toFixed(1), pixelRatio,
+      return { mode, flying: !!fly || !!walk, crowd: headGeoC.instanceCount, seat: seat && `${seat.block}-${seat.row}-${seat.num}`, camera: camera.position.toArray().map(v => +v.toFixed(2)), fov: +camera.fov.toFixed(1), pixelRatio,
         show: showOn, house: +house.toFixed(2), fire: U.uFireK.value > 0, screen: screenMode,
         dir: camera.getWorldDirection(new Vector3()).toArray().map(v => +v.toFixed(2)) };
     },
     // 演出：on 開演（場燈熄、燈光開）／散場；src(t 秒) 回傳這一幀的演出狀態（同沉浸模式 render() 的參數），沒有就空轉
-    setShow(on, src) { showOn = !!on; houseTo = on ? 0 : 1; if (src !== undefined) showSrc = src; },
+    setShow(on, src) {
+      if (on && !showOn) { bootAt = performance.now(); arriveAt = -1; crowdCount(bootAt); }   // 開演：人一定都到了
+      showOn = !!on; houseTo = on ? 0 : 1;
+      if (src !== undefined) showSrc = src;
+    },
+    // 從入口走到座位：pts 是 walkPath 的結果（腳底座標），eye 視線高度，done 走到時呼叫
+    walk(pts, eye, done) { if (seat && pts && pts.length > 1) startWalk(pts, eye, done); },
     // 座位視角轉頭看籠子（cage）或主螢幕（screen），視角回到肉眼預設
     look(which) {
       if (mode !== "seat" || !seat || fly) return;

@@ -142,3 +142,19 @@ test("觀眾身高與遮擋：同一個座位同一個人、第一排不被擋�
   assert.ok(occ("A2-5-15", 1.55, opts) > 20, "地板第 5 排站著會被擋一些");
   assert.equal(occ("C-13-70", 1.55, opts), 0, "看台高處看得到");
 });
+
+test("從入口走到座位：路線從入口或通道出發、停在座位上、不出牆、沿走道不走太遠", () => {
+  const all = V.allSeats(ARIAKE, PROD), W = ARIAKE.shell.walls;
+  const d = V.walkPath(ARIAKE, all, all.find(s => V.seatCode(s) === "D-20-70"));
+  assert.equal(d[0].leg, "gate");
+  assert.equal(d[0].gate, V.gatesFor(ARIAKE, all.find(s => V.seatCode(s) === "D-20-70")).ids[0], "從資訊卡寫的那個入口出發");
+  assert.equal(d[0].at[1], ARIAKE.levels["2F"].y);
+  assert.equal(V.walkPath(ARIAKE, all, all.find(s => V.seatCode(s) === "A2-5-15"))[0].at[1], 0, "地板從地面走");
+  for (let i = 0; i < all.length; i += 29) {
+    const s = all[i], w = V.walkPath(ARIAKE, all, s), last = w[w.length - 1];
+    assert.deepEqual(last.at, [s.x, s.y, s.z], V.seatCode(s));
+    for (const p of w) assert.ok(Math.abs(p.at[0]) < W.x && Math.abs(p.at[2]) < W.z, `${V.seatCode(s)} ${p.leg} 在牆裡`);
+    const a = w[w.length - 2].at;
+    assert.ok(Math.hypot(a[0] - s.x, a[2] - s.z) < 14, `${V.seatCode(s)} 從走道到座位不超過 14m`);
+  }
+});

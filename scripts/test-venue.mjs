@@ -369,6 +369,54 @@ await test3d("聲音延遲：資訊卡顯示、遠的位置提醒跟著燈拍；
   await page.waitForFunction(() => (window.__venuePage.click.count || 0) >= 3, null, { timeout: 6000 });
 });
 
+await test3d("從入口走到座位：照推估路線從 GATE 走、點畫面跳過、走完回到座位視角", async page => {
+  await page.goto(BASE + PAGE + "?seat=D-20-70");
+  await ready3d(page);
+  await settled(page);
+  await page.click("[data-walk]");
+  assert.match(await page.textContent("#venueHint"), /GATE 8/);
+  const a = await state3d(page);
+  assert.equal(a.mode, "walk");
+  assert.ok(a.flying, "走路中算在移動");
+  assert.ok(a.camera[0] > 40, `從場館外側的入口出發：${a.camera}`);
+  await page.waitForTimeout(600);
+  assert.notDeepEqual((await state3d(page)).camera, a.camera, "鏡頭在走");
+  await page.mouse.click(400, 500);
+  const b = await state3d(page);
+  assert.equal(b.mode, "seat", "點畫面直接到座位");
+  assert.deepEqual(b.camera.map(Math.round), [35, 10, 0]);
+  // 再走一次，等它自己走完
+  await page.click("[data-walk]");
+  await page.waitForFunction(() => window.__venue3d.getState().mode === "seat", null, { timeout: 20000 });
+  assert.doesNotMatch(await page.textContent("#venueHint"), /GATE/);
+});
+
+await test3d("開演那一秒：觀眾陸續進場、開演前倒數；開演時間到了自己熄燈、人都到齊", async (page, ctx) => {
+  await page.clock.setFixedTime(new Date("2027-01-09T17:00:00+09:00"));
+  await page.goto(BASE + PAGE);
+  await ready3d(page);
+  assert.match(await page.textContent("#venueCountdown"), /1\/10（日）17:00 開演：還有 1 天 0 小時 0 分/);
+  const st0 = await state3d(page);
+  assert.equal(st0.show, false);
+  await page.waitForTimeout(300);
+  const c0 = (await state3d(page)).crowd;
+  await page.waitForTimeout(1500);
+  const c1 = (await state3d(page)).crowd;
+  assert.ok(c1 > c0 && c0 > 0, `觀眾陸續進場：${c0} → ${c1}`);
+  await page.click("#venueShow");
+  const full = (await state3d(page)).crowd;
+  assert.ok(full > 12000, `開演時人都到齊：${full}`);
+  // 開演中打開頁面：場燈自己熄
+  await page.close();
+  const p2 = await ctx.newPage();
+  await p2.clock.setFixedTime(new Date("2027-01-10T17:30:00+09:00"));
+  await p2.goto(BASE + PAGE);
+  await ready3d(p2);
+  assert.match(await p2.textContent("#venueCountdown"), /正在進行/);
+  assert.equal(await p2.getAttribute("#venueShow", "aria-pressed"), "true");
+  assert.equal((await state3d(p2)).show, true);
+});
+
 await test3d("減少動態效果：先給 2D，按「仍要開 3D」才載", async page => {
   await page.goto(BASE + PAGE + "?seat=D-20-70");
   assert.ok(await page.isVisible("#venueFallback"));

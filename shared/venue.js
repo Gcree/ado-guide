@@ -325,6 +325,72 @@
     return { ids, approx: false };
   }
 
+  // 從入口走到座位的路線（2.6）：[{ at: [x, y, z]（腳底）, leg }]，leg 是這一段的名字
+  //   gate   有位置的入口（2F）；沒位置的（地板、3F、4F）從區後面的通道開始
+  //   hall   區後面的通道：跟入口同樓層高度
+  //   entry  走進場內的那一排：樓層高度最接近通道的那排（2F 是 13 排的走道、3F／4F 是第 1 排；地板是最後一排後面）
+  //   aisle  沿著最近的走道（這一排連續座位的頭或尾）上下到你那一排
+  //   seat   沿著那一排走到座位
+  // 全部是推估：入口的實際位置、通道和走道只照座位資料推，不是官方動線
+  function walkPath(venue, seats, seat) {
+    const fx = Math.sin(seat.yaw), fz = Math.cos(seat.yaw);           // 面向場內
+    const same = seats.filter(p => p.block === seat.block);
+    const P = (p, y) => [r2(p[0]), r2(y), r2(p[1])];
+    // 走道：這一排座位間的空隙、連續座位的頭尾；10 個座位內都沒有時，假設每 20 號一條階梯走道（推估）
+    const row = same.filter(p => p.row === seat.row).sort((a, b) => a.num - b.num);
+    const cuts = [];                                                    // [左邊座號, 右邊座號]：走道在這兩號之間（null＝排的盡頭）
+    row.forEach((p, i) => {
+      const q = row[i + 1];
+      if (i === 0) cuts.push([null, p.num]);
+      if (!q) cuts.push([p.num, null]);
+      else if (q.num !== p.num + 1 || Math.hypot(q.x - p.x, q.z - p.z) > 1.2) cuts.push([p.num, q.num]);
+    });
+    const dist = c => Math.min(c[0] == null ? 1e9 : Math.abs(seat.num - c[0]), c[1] == null ? 1e9 : Math.abs(seat.num - c[1]));
+    let cut = cuts.sort((a, b) => dist(a) - dist(b))[0];
+    if (!cut || dist(cut) > 10) {
+      const k = Math.round(seat.num / 20) * 20;
+      if (row.some(p => p.num === k) && row.some(p => p.num === k + 1)) cut = [k, k + 1];
+    }
+    const byNum = n => row.find(p => p.num === n);
+    let ax, az;
+    if (cut[0] != null && cut[1] != null) {                             // 兩個座位中間
+      const l = byNum(cut[0]), r = byNum(cut[1]);
+      ax = (l.x + r.x) / 2; az = (l.z + r.z) / 2;
+    } else {                                                            // 排的盡頭：再往外 0.6m
+      const e = byNum(cut[0] ?? cut[1]), nb = byNum(cut[0] != null ? cut[0] - 1 : cut[1] + 1);
+      let lx = nb ? e.x - nb.x : fz, lz = nb ? e.z - nb.z : -fx;
+      const ll = Math.hypot(lx, lz) || 1;
+      ax = e.x + (lx / ll) * 0.6; az = e.z + (lz / ll) * 0.6;
+    }
+    const W = (venue.shell || {}).walls || { x: 1e9, z: 1e9 };
+    const inside = p => [Math.max(-W.x + 1.5, Math.min(W.x - 1.5, p[0])), Math.max(-W.z + 1.5, Math.min(W.z - 1.5, p[1]))];
+    const pts = [];
+    if (seat.kind === "floor") {
+      const hd = venue.floor.d / 2;                                     // 地板：從後方（離舞台最遠那端）進場
+      pts.push({ at: P([0, hd + 1], 0), leg: "hall" });
+      pts.push({ at: P([ax, hd - 0.5], 0), leg: "entry" });
+      pts.push({ at: P([ax, az], 0), leg: "aisle" });
+    } else {
+      const ly = ((venue.levels || {})[seat.level] || { y: seat.y }).y;
+      // 和通道同高的那一排；走道那一欄對齊到那一排的深度
+      const rows = [...new Set(same.map(p => p.row))];
+      const rowSeat = r => same.find(p => p.row === r);
+      const er = rowSeat(rows.sort((a, b) => Math.abs(rowSeat(a).y - ly) - Math.abs(rowSeat(b).y - ly) || a - b)[0]);
+      const dd = (er.x - ax) * fx + (er.z - az) * fz;
+      const entry = [ax + fx * dd, az + fz * dd];
+      // 通道：從入口排往後退到整區最後面再 3m（不出牆）
+      const outer = Math.max(0, ...same.map(p => -((p.x - entry[0]) * fx + (p.z - entry[1]) * fz))) + 3;
+      const hall = inside([entry[0] - fx * outer, entry[1] - fz * outer]);
+      const g = (venue.gates || []).find(g => g.at && g.level === seat.level && gatesFor(venue, seat).ids.includes(g.id));
+      if (g) pts.push({ at: P(g.at, ly), leg: "gate", gate: g.id });
+      pts.push({ at: P(hall, ly), leg: "hall" });
+      pts.push({ at: P(entry, er.y), leg: "entry" });
+      pts.push({ at: P([ax, az], seat.y), leg: "aisle" });
+    }
+    pts.push({ at: [seat.x, seat.y, seat.z], leg: "seat" });
+    return pts;
+  }
+
   // 一排有哪些座號（連續的併成一段）：[[1, 30], [47, 58]]
   function rowRanges(seats, block, row) {
     const nums = seats.filter(s => s.block === block && s.row === +row).map(s => s.num).sort((a, b) => a - b);
@@ -418,6 +484,6 @@
 
   return {
     buildSeats, countSeats, validate, findSeat, parseSeat, parseAny, view, mapSvg, roofY, blocks,
-    toVenue, layout, buildFloorSeats, allSeats, targets, ticketsFor, gatesFor, rowRanges, seatCode, crowdHeight, nakedEye, occlusion
+    toVenue, layout, buildFloorSeats, allSeats, targets, ticketsFor, gatesFor, walkPath, rowRanges, seatCode, crowdHeight, nakedEye, occlusion
   };
 });

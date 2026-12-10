@@ -65,7 +65,7 @@
           { id: "silent", text: "手機轉靜音，進場後收進包包，全程不拍照錄影" },
           { id: "shoes", text: "穿好走的鞋；想配合 Dress Code 就帶點藍色或玫瑰" },
           { id: "offline", text: "網站加到主畫面、先開過想練的歌，排隊時收訊差也能複習" },
-          { id: "seat", text: "看過自己的座位在場館哪裡、從哪個入口進", link: "venue/ariake-arena/", linkText: "有明アリーナ 3D 場館", home: false }
+          { id: "seat", text: "看過自己的座位在場館哪裡、從哪個入口進，先走一次怎麼到座位", link: "venue/ariake-arena/", linkText: "有明アリーナ 3D 場館", home: false }
         ],
         rules: [
           {
@@ -200,7 +200,7 @@
           { id: "silent", text: "Phone on silent and put away inside — no photos or video" },
           { id: "shoes", text: "Comfortable shoes; a touch of blue or roses if you're joining the dress code" },
           { id: "offline", text: "Site added to your home screen and songs opened once, so you can review in the queue even with weak signal" },
-          { id: "seat", text: "Checked where your seat is in the venue and which gate to use", link: "venue/ariake-arena/", linkText: "Ariake Arena 3D venue", home: false }
+          { id: "seat", text: "Checked where your seat is, which gate to use, and walked the route once", link: "venue/ariake-arena/", linkText: "Ariake Arena 3D venue", home: false }
         ],
         rules: [
           {
@@ -332,7 +332,7 @@
           { id: "silent", text: "スマホはマナーモード、入場後はカバンへ。撮影・録音・録画はしない" },
           { id: "shoes", text: "歩きやすい靴。ドレスコードに乗るなら青やバラを少し" },
           { id: "offline", text: "サイトをホーム画面に追加し、練習したい曲を一度開いておいた（電波が弱い待機列でも復習できる）" },
-          { id: "seat", text: "自分の席が会場のどこか、どの入口から入るか確認した", link: "venue/ariake-arena/", linkText: "有明アリーナ 3D会場", home: false }
+          { id: "seat", text: "自分の席が会場のどこか、どの入口から入るか確認し、席までの道を一度歩いてみた", link: "venue/ariake-arena/", linkText: "有明アリーナ 3D会場", home: false }
         ],
         rules: [
           {

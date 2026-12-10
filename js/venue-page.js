@@ -113,7 +113,8 @@
       [T.delay, esc(fmt(T.delayVal, delay.toFixed(2))) + tag(T.approx)],
       [T.eyeH, esc(fmt(T.eyeVal, (s.y + eye).toFixed(1)))],
       [T.ticket, (tix.length ? esc(tix.join("・")) : esc(T.noTicket)) + tag(T.predicted)],
-      gates.ids.length ? [T.gate, esc(fmt(T.gateVal, gates.ids.join("、"))) + (gates.approx ? tag(T.approx) : "")] : null
+      gates.ids.length ? [T.gate, esc(fmt(T.gateVal, gates.ids.join("、"))) + (gates.approx ? tag(T.approx) : "") +
+        (v3d ? ' <button type="button" class="chip sm venue-walk-btn" data-walk>' + esc(T.walk) + "</button>" : "")] : null
     ].filter(Boolean);
     $("venueStats").innerHTML = rows.map(function (r) { return "<div><dt>" + esc(r[0]) + "</dt><dd>" + r[1] + "</dd></div>"; }).join("");
     var nb = $("venueNotes");
@@ -267,6 +268,15 @@
     syncUrl();
     if (v3d) v3d.setEye(eyeOf(), state.eye !== "sit");
   });
+  // 從入口走到座位（2.6）：路線照 shared/venue.js 的 walkPath 推估
+  $("venueStats").addEventListener("click", function (e) {
+    if (!e.target.closest("[data-walk]") || !v3d || !state.seat) return;
+    var pts = V.walkPath(venue, seats, state.seat), g = pts[0].gate;
+    setMode("seat");
+    $("venueHint").textContent = g ? fmt(T.walkingGate, g) : T.walking;
+    stage.scrollIntoView({ block: "nearest", behavior: reduce ? "auto" : "smooth" });
+    v3d.walk(pts, eyeOf(), function () { setMode("seat"); });
+  });
   // 看大螢幕／看籠子（肉眼模式：遠的位置主要看螢幕）
   $("venueNotes").addEventListener("click", function (e) {
     var b = e.target.closest("[data-look]");
@@ -341,6 +351,7 @@
       $("venueShow").hidden = false;
       $("venueSong").hidden = false;
       if (song.data) v3d.setPen(song.data.pen);
+      if (state.show) v3d.setShow(true, showFrame);
       if (state.seat) { v3d.setSeat(state.seat, eyeOf(), { fly: false, stand: state.eye !== "sit" }); setMode("seat"); renderInfo(); }
       else setMode("over");
     }).catch(function (err) {
@@ -359,6 +370,28 @@
     if (!on && song.playing) pauseSong();
   }
   $("venueShow").addEventListener("click", function () { setShow(!state.show); });
+
+  // ── 開演那一秒（2.7）：倒數到這個場館的下一場；開演時間到了（或開演中打開頁面）場燈自己熄 ──
+  var SHOWS = (cfg.shows || []).map(function (sh) { return { label: sh.label, at: Date.parse(sh.date + "T" + sh.start + ":00+09:00") }; });
+  var SHOW_LEN = 3 * 3600e3, autoDimmed = false;
+  function tickCountdown() {
+    var el = $("venueCountdown"), now = Date.now();
+    var cur = SHOWS.filter(function (x) { return now >= x.at && now < x.at + SHOW_LEN; })[0];
+    var next = SHOWS.filter(function (x) { return x.at > now; })[0];
+    if (cur) {
+      el.textContent = fmt(T.liveNow, cur.label);
+      el.classList.add("is-live");
+      if (!autoDimmed) { autoDimmed = true; if (!state.show) setShow(true); }
+    } else if (next) {
+      var ms = next.at - now;
+      el.textContent = fmt(T.countdown, next.label, Math.floor(ms / 864e5), Math.floor((ms % 864e5) / 36e5), Math.floor((ms % 36e5) / 6e4));
+      el.classList.remove("is-live");
+      autoDimmed = false;
+    }
+    el.hidden = !(cur || next);
+  }
+  tickCountdown();
+  setInterval(tickCountdown, 1000);
 
   // ── 跟著一首歌看演出：選歌 → 載這首的逐句歌詞 → 播放時每一幀用 shared/show.js 算觀眾動作 ──
   // 時鐘：先用頁面自己的計時（沒有影片）；主螢幕放 YouTube 時改用影片的時間
