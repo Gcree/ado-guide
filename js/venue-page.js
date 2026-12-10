@@ -45,7 +45,7 @@
   var state = { seat: null, eye: "stand", mode: "over", show: false, song: null, height: 0 };
   var v3d = null;
   // 全螢幕版面（vf-*）的開關；舊版面沒有這些元素時是空的，呼叫都不做事
-  var vf = { closePops: function () {}, openPick: function () { codeIn.focus(); }, zoom: function () {} };
+  var vf = { closePops: function () {}, openPick: function () { codeIn.focus(); }, zoom: function () {}, immerse: function () {} };
 
   // ── 區的清單：地板、各層看台（一區跨兩層的寫成「1F・2F」）──
   var blockIds = [];
@@ -221,6 +221,7 @@
     if (state.seat) u.searchParams.set("seat", V.seatCode(state.seat)); else u.searchParams.delete("seat");
     if (state.eye === "sit") u.searchParams.set("eye", "sit"); else u.searchParams.delete("eye");
     if (state.song) u.searchParams.set("song", state.song); else u.searchParams.delete("song");
+    if (state.song && state.src === "mv" && songById[state.song] && songById[state.song].live) u.searchParams.set("src", "mv"); else u.searchParams.delete("src");
     if (state.height) u.searchParams.set("h", Math.round(state.height * 100)); else u.searchParams.delete("h");
     if (state.vs) u.searchParams.set("vs", V.seatCode(state.vs)); else u.searchParams.delete("vs");
     history.replaceState(null, "", u.pathname + u.search + u.hash);
@@ -518,18 +519,19 @@
   setInterval(tickCountdown, 1000);
 
   // ── 跟著一首歌看演出：選歌 → 載這首的逐句歌詞 → 播放時每一幀用 shared/show.js 算觀眾動作 ──
-  // 時鐘：先用頁面自己的計時（沒有影片）；主螢幕放 YouTube 時改用影片的時間
+  // 時鐘：先用頁面自己的計時（沒有影片）；有影片時改用影片的時間
+  // 影片放在 3D 舞台的主螢幕框裡（three.js CSS3DRenderer：照你的位置有透視，前面的籠子、人頭會擋住）
+  // 有現場影片（和它的逐句歌詞）的歌預設放現場版，可以切回 MV（網址記 src=mv）
   var SHOW = window.ADO_SHOW;
-  var songById = {};
-  (cfg.songs || []).forEach(function (g) { g.songs.forEach(function (x) { songById[x.id] = x; }); });
-  var song = { data: null, show: null, playing: false, t0: 0, at: 0, lastWall: 0, line: -2, cue: "" };
+  var UI = T.ui || {};
+  var songById = {}, songList = [];
+  (cfg.songs || []).forEach(function (g) { g.songs.forEach(function (x) { x.group = g.name; songById[x.id] = x; songList.push(x); }); });
+  var song = { data: null, show: null, src: "mv", playing: false, t0: 0, at: 0, lastWall: 0, line: -2, cue: "", tick: -1 };
   var songSel = $("venueSongSel"), playBtn = $("venueSongPlay"), climaxBtn = $("venueSongClimax");
+  var miniPlay = $("vfMiniPlay"), seekIn = $("venueSongSeek");
   var mmss = function (t) { t = Math.max(0, Math.floor(t)); return Math.floor(t / 60) + ":" + ("0" + (t % 60)).slice(-2); };
-  // ── 影片：主螢幕用 CSS3D 挖洞放 YouTube（播放器好了就用影片的時間當時鐘）
-  // iPhone／iPad 的 iframe 3D 變換不穩：影片改放在選歌卡裡（一般播放器），主螢幕畫歌詞＋手燈色；影片載不到也是畫歌詞，照頁面計時播
-  // 影片一律放在 3D 舞台的主螢幕（iPhone／iPad 也是，2026-12 實機看過）；?screen=lyrics 才放在選歌卡、主螢幕畫歌詞
-  var flat = new URLSearchParams(location.search).get("screen") === "lyrics";
   var vid = { kind: "", player: null, host: null, ready: false, rep: 0, repWall: 0, timer: 0, muteTimer: 0 };
+  var srcOf = function (x) { return x && x.live && state.src !== "mv" ? "live" : "mv"; };
   function songMsg(text, unmute) {
     var m = $("venueSongMsg");
     m.hidden = !text;
@@ -550,17 +552,20 @@
     document.head.appendChild(sc);
     setTimeout(function () { if (ytWaiters.length) done(!!(window.YT && window.YT.Player)); }, 10000);
   }
+  // 3D 主螢幕：有影片時是手燈色畫面（影片在畫面上那塊），影片載不到時畫歌詞
   function screenText() {
-    if (!v3d || !song.data) return;
+    if (!v3d || !song.data || vid.kind !== "fail") return;
     var l = song.show && song.show.song.lines[song.line];
     v3d.setScreenText({ line: l ? l.jp : "", cue: song.cue && T.cues[song.cue] ? T.cues[song.cue] : "", pen: song.data.pen });
+  }
+  function paintScreen() {
+    app.classList.toggle("has-screen", !!song.data && (vid.kind === "yt" || vid.kind === "loading"));
   }
   function dropVideo() {
     clearTimeout(vid.timer); clearTimeout(vid.muteTimer);
     if (vid.player) { try { vid.player.destroy(); } catch (e) {} }
     if (vid.host) vid.host.remove();
     vid = { kind: "", player: null, host: null, ready: false, rep: 0, repWall: 0, timer: 0, muteTimer: 0 };
-    $("venueSongVideo").hidden = true;
     songMsg("");
   }
   function videoFail() {
@@ -571,11 +576,13 @@
     song.at = at; song.t0 = performance.now();
     songMsg(T.videoFail);
     if (v3d) { v3d.setScreen("lyrics", {}); screenText(); }
+    paintScreen();
   }
   function startVideo(x) {
     if (vid.kind || !v3d) return;
     vid.kind = "loading";
     songMsg(T.videoLoading);
+    paintScreen();
     loadYT(function (ok) {
       if (song.data !== x || vid.kind !== "loading") return;
       if (!ok) { videoFail(); return; }
@@ -583,12 +590,11 @@
       host.className = "venue-video";
       host.appendChild(inner);
       vid.host = host;
-      if (flat) { $("venueSongVideo").appendChild(host); $("venueSongVideo").hidden = false; v3d.setScreen("lyrics", {}); screenText(); }
-      else v3d.setScreen("video", { el: host });
+      v3d.setScreen("video", { el: host });
       var origin = location.protocol.indexOf("http") === 0 ? location.origin : undefined;
       vid.player = new YT.Player(inner, {
-        videoId: x.yt, width: "100%", height: "100%",
-        playerVars: { rel: 0, playsinline: 1, modestbranding: 1, autoplay: 0, controls: flat ? 1 : 0, disablekb: 1, iv_load_policy: 3, enablejsapi: 1, origin: origin },
+        videoId: srcOf(x) === "live" ? x.live.yt : x.yt, width: "100%", height: "100%",
+        playerVars: { rel: 0, playsinline: 1, modestbranding: 1, autoplay: 0, controls: 0, disablekb: 1, iv_load_policy: 3, enablejsapi: 1, origin: origin },
         events: {
           onReady: function () {
             if (song.data !== x) return;
@@ -599,6 +605,7 @@
             try { if (at > 0.5) vid.player.seekTo(at, true); } catch (e) {}
             vid.rep = at; vid.repWall = performance.now();
             if (song.playing) ytPlay();
+            paintScreen(); paintDur();
           },
           onStateChange: function (e) {
             if (!vid.ready) return;
@@ -623,7 +630,7 @@
       if (st !== 1) { try { vid.player.mute(); vid.player.playVideo(); } catch (e) {} songMsg(T.muted, true); }
     }, 1500);
   }
-  // 開聲音：影片在舞台上沒有自己的控制列，靠這顆；iPhone 有時不讓網頁替影片開聲音，開不了就把提示留著
+  // 開聲音：影片沒有自己的控制列，靠這顆；iPhone 有時不讓網頁替影片開聲音，開不了就把提示留著
   $("venueUnmute").addEventListener("click", function () {
     try { vid.player.unMute(); } catch (e) {}
     songMsg("");
@@ -643,11 +650,28 @@
     t = Math.max(0, t);
     song.at = t; song.t0 = performance.now();
     if (vid.ready) { try { vid.player.seekTo(t, true); } catch (e) {} vid.rep = t; vid.repWall = performance.now(); }
+    paintScreen();
   }
+  // 播放鍵：選歌卡那顆（有字）和底下迷你播放鍵（只有圖示）一起換
   function paintPlay() {
-    playBtn.textContent = song.playing ? T.pause : T.play;
-    playBtn.setAttribute("aria-pressed", String(song.playing));
+    var label = song.playing ? T.pause : T.play, bare = label.replace(/^[^\p{L}\p{N}]+/u, "");   // 有圖示的按鈕不要文案前面的 ▶／❚❚
+    [playBtn, miniPlay].forEach(function (b) {
+      if (!b) return;
+      b.setAttribute("aria-pressed", String(song.playing));
+      var span = b.querySelector("[data-label]");
+      if (span) span.textContent = bare;
+      else if (b === miniPlay) { b.setAttribute("aria-label", bare); b.title = bare; }
+      else b.textContent = label;
+    });
+    paintScreen();
   }
+  function paintDur() {
+    var d = songDur();
+    if ($("venueSongDur")) $("venueSongDur").textContent = mmss(d);
+    if (seekIn) { seekIn.max = String(d || 1); seekIn.disabled = !song.show; }
+  }
+  // 窄畫面（手機、平板、矮的視窗）開始播：各區塊自己收起來，讓出畫面給螢幕和歌詞（沉浸模式）
+  var NARROW = "(max-width: 1199px), (max-height: 699px)";
   function playSong() {
     if (!song.show) return;
     var dur = songDur();
@@ -657,6 +681,7 @@
     if (!state.show) setShow(true);
     if (vid.ready) ytPlay();
     else if (!vid.kind) startVideo(song.data);
+    if (matchMedia(NARROW).matches) vf.immerse();
   }
   function pauseSong() {
     song.at = songTime(); song.playing = false; paintPlay();
@@ -664,7 +689,7 @@
   }
   function songDur() {
     if (vid.ready) { try { var d = vid.player.getDuration(); if (d > 0) return d; } catch (e) {} }
-    return song.data ? song.data.dur : 0;
+    return song.dur || (song.data ? song.data.dur : 0);
   }
   // 每一幀（3D 的畫面迴圈呼叫）：回傳給 3D 的演出狀態；沒選歌時回 null（3D 自己空轉）
   function showFrame() {
@@ -679,19 +704,42 @@
     paintCaption(s);
     return s;
   }
+  // 拖進度條的時候不要每一幀把它拉回去
+  var seeking = false;
+  if (seekIn) {
+    seekIn.addEventListener("input", function () { seeking = true; seekSong(+seekIn.value); $("venueSongTime").textContent = mmss(+seekIn.value); });
+    seekIn.addEventListener("change", function () { seeking = false; });
+  }
+  // 應援字幕：一排——動作標籤＋現在這句（＋翻譯或羅馬拼音），換句時往上捲進來；太長就左右跑馬
+  var subOf = function (l) { return !l ? "" : lang === "en" ? l.ro || "" : lang === "ja" ? "" : l.tr || ""; };
   function paintCaption(s) {
-    $("venueSongTime").textContent = mmss(s.t);
-    var l = song.show.song.lines[s.line], cueKey = s.cue === "clap" && l && l.call && l.call.indexOf("反拍") >= 0 ? "offbeat" : s.cue;
+    var tick = Math.floor(s.t * 4);
+    if (tick !== song.tick) {
+      song.tick = tick;
+      $("venueSongTime").textContent = mmss(s.t);
+      if (seekIn && !seeking) { seekIn.value = String(s.t); seekIn.setAttribute("aria-valuetext", mmss(s.t)); }
+    }
+    var lines = song.show.song.lines, l = lines[s.line], cueKey = s.cue === "clap" && l && l.call && l.call.indexOf("反拍") >= 0 ? "offbeat" : s.cue;
     if (s.line === song.line && cueKey === song.cue) return;
     song.line = s.line; song.cue = cueKey;
     var cap = $("venueCaption"), on = !!(song.playing || song.at > 0) && s.line >= 0;
     cap.hidden = !on;
+    paintScreen();
     if (!on) return;
     var cue = $("venueCue"), label = cueKey && T.cues[cueKey] ? T.cues[cueKey] : "";
     cue.textContent = label + (l && l.call && cueKey === "call" ? "「" + l.call + "」" : "");
     cue.hidden = !label;
     cue.setAttribute("data-cue", cueKey || "");
     $("venueLine").textContent = l ? l.jp : "";
+    var sub = $("venueLySub"), tk = $("venueTicker");
+    if (sub) { sub.textContent = subOf(l); sub.hidden = !sub.textContent; }
+    if (tk) {
+      tk.classList.remove("is-in", "is-long");
+      void tk.offsetWidth;   // 重新觸發往上捲的動畫
+      tk.classList.add("is-in");
+      var over = tk.scrollWidth - tk.parentNode.clientWidth;
+      if (over > 4) { tk.style.setProperty("--over", -over + "px"); tk.classList.add("is-long"); }
+    }
     screenText();
   }
   // ── 拍點聲：舞台燈亮的那一下是拍點，「咚」照你的位置晚幾秒才聽到（2.5 聲音的時間差） ──
@@ -724,35 +772,141 @@
     click.beat = k;
   }
 
+  // 選了哪首：選歌卡上的歌名、現場／MV、底下迷你播放列
+  function paintSongNow() {
+    var x = song.data, now = $("venueSongNow");
+    if (songSel) songSel.value = x ? x.id : "";
+    if (miniPlay) miniPlay.hidden = !x;
+    if ($("vfNowBtn")) { $("vfNowBtn").hidden = !x; $("vfNowName").textContent = x ? x.ja : ""; }
+    if (!now) return;
+    now.hidden = !x;
+    if (!x) return;
+    $("venueSongNowJa").textContent = x.ja;
+    $("venueSongNowSub").textContent = x.sub || "";
+    $("venueSongSrc").hidden = !x.live;
+    $("venueSongConcert").textContent = x.live && x.live.concert ? x.live.concert : "";
+    [].forEach.call($("venueSongSrc").querySelectorAll("[data-src]"), function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-src") === song.src)); });
+    if (songPick) songPick.paint();
+  }
   function selectSong(id) {
     var x = songById[id];
     dropVideo();
     if (v3d) v3d.setScreen("art");
-    song.playing = false; song.at = 0; song.show = null; song.data = x || null; song.line = -2; song.cue = "";
+    song.playing = false; song.at = 0; song.show = null; song.data = x || null; song.line = -2; song.cue = ""; song.tick = -1; song.dur = 0;
+    song.src = srcOf(x);
     state.song = x ? id : null;
     paintPlay();
     playBtn.disabled = climaxBtn.disabled = true;
     $("venueCaption").hidden = true;
     $("venueSongTime").textContent = "0:00";
+    if (seekIn) { seekIn.value = "0"; seekIn.disabled = true; }
+    paintSongNow();
+    paintDur();
     syncUrl();
     if (!x) { if (v3d) v3d.setPen(null); return; }
     if (v3d) v3d.setPen(x.pen);
-    fetch(new URL(cfg.lyrics + x.id + ".json" + (x.v ? "?v=" + x.v : ""), document.baseURI).href)
+    if (x.pen && x.pen[0]) app.style.setProperty("--venue-pen", x.pen[0]);   // 應援字幕的光暈
+    // 現場版：用現場影片的逐句歌詞，拍點和副歌高潮是 MV 的時間，不用（跟練習頁一樣）
+    var live = song.src === "live";
+    var url = live ? cfg.lyricsLive + x.id + ".json?v=" + x.live.v : cfg.lyrics + x.id + ".json" + (x.v ? "?v=" + x.v : "");
+    fetch(new URL(url, document.baseURI).href)
       .then(function (r) { return r.ok ? r.json() : { lyrics: [] }; }, function () { return { lyrics: [] }; })
       .then(function (ly) {
-        if (song.data !== x) return;
-        song.show = SHOW.createShow({ pen: x.pen, beat: x.beat, climax: x.climax, ballad: x.ballad, hold: x.hold, lines: ly.lyrics || [] }, { still: reduce });
+        if (song.data !== x || song.src !== (live ? "live" : "mv")) return;
+        song.dur = +ly.duration || 0;
+        song.show = SHOW.createShow({ pen: x.pen, beat: live ? null : x.beat, climax: live ? null : x.climax, ballad: x.ballad, hold: x.hold, lines: ly.lyrics || [] }, { still: reduce });
         playBtn.disabled = false;
-        climaxBtn.disabled = x.climax == null;
+        climaxBtn.disabled = live || x.climax == null;
+        paintDur();
       });
   }
-  songSel.addEventListener("change", function () { selectSong(songSel.value); });
+  if (songSel) songSel.addEventListener("change", function () { selectSong(songSel.value); });
   playBtn.addEventListener("click", function () { if (song.playing) pauseSong(); else playSong(); });
+  if (miniPlay) miniPlay.addEventListener("click", function () { if (song.playing) pauseSong(); else playSong(); });
   climaxBtn.addEventListener("click", function () {
-    if (!song.data || song.data.climax == null) return;
+    if (!song.show || climaxBtn.disabled) return;
     seekSong(song.data.climax - 4);
     if (!song.playing) playSong();
   });
+  if ($("venueSongClear")) $("venueSongClear").addEventListener("click", function () { selectSong(""); if (songPick) songPick.focus(); });
+  if ($("venueSongSrc")) [].forEach.call($("venueSongSrc").querySelectorAll("[data-src]"), function (b) {
+    b.addEventListener("click", function () {
+      var src = b.getAttribute("data-src");
+      if (!song.data || src === song.src) return;
+      state.src = src;
+      selectSong(song.data.id);
+    });
+  });
+  // ── 選歌（全螢幕版面）：打字搜尋歌名（日、中、英、羅馬拼音、別名，片假名平假名都算），方向鍵選、Enter 確定 ──
+  var songPick = (function () {
+    var qIn = $("venueSongQ"), list = $("venueSongList");
+    if (!qIn || !list) return null;
+    var kana = function (str) { return str.replace(/[ァ-ヶ]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0x60); }); };
+    var clean = function (str) { return kana(String(str || "").toLowerCase().normalize("NFKC")).replace(/[\s\-_'’"!?！？()（）・/.,、。〜~]/g, ""); };
+    songList.forEach(function (x) { x.qc = x.q.split("\n").map(clean); });
+    var shown = [], active = -1;
+    function score(x, term) {
+      var best = 9;
+      x.qc.forEach(function (w) { if (w === term) best = 0; else if (w.indexOf(term) === 0) best = Math.min(best, 1); else if (w.indexOf(term) > 0) best = Math.min(best, 2); });
+      return best;
+    }
+    function opt(x) {
+      var li = document.createElement("li");
+      li.id = "vsong-" + x.id; li.setAttribute("role", "option"); li.setAttribute("data-id", x.id);
+      li.setAttribute("aria-selected", String(!!song.data && song.data.id === x.id));
+      var b = document.createElement("b"); b.lang = "ja"; b.textContent = x.ja; li.appendChild(b);
+      if (x.live || x.liveMain) { var tg = document.createElement("span"); tg.className = "vf-livetag"; tg.textContent = UI.srcLive || "Live"; b.appendChild(tg); }
+      if (x.sub) { var sm = document.createElement("small"); sm.textContent = x.sub; li.appendChild(sm); }
+      return li;
+    }
+    function render() {
+      var term = clean(qIn.value);
+      list.textContent = ""; shown = []; active = -1;
+      if (!term) {
+        var g0 = null;
+        songList.forEach(function (x) {
+          if (x.group !== g0) { g0 = x.group; var h = document.createElement("li"); h.setAttribute("role", "presentation"); h.className = "vf-songgroup"; h.textContent = g0; list.appendChild(h); }
+          list.appendChild(opt(x)); shown.push(x);
+        });
+      } else {
+        songList.map(function (x, i) { return { x: x, s: score(x, term), i: i }; })
+          .filter(function (r) { return r.s < 9; })
+          .sort(function (a, b) { return a.s - b.s || a.i - b.i; })
+          .forEach(function (r) { list.appendChild(opt(r.x)); shown.push(r.x); });
+        if (!shown.length) { var e = document.createElement("li"); e.setAttribute("role", "presentation"); e.className = "vf-songempty"; e.textContent = UI.songEmpty || ""; list.appendChild(e); }
+        else setActive(0);
+      }
+    }
+    function setActive(i) {
+      active = i;
+      [].forEach.call(list.querySelectorAll("[role=option]"), function (li, j) { li.classList.toggle("is-active", j === i); });
+      var li = list.querySelectorAll("[role=option]")[i];
+      if (li) { qIn.setAttribute("aria-activedescendant", li.id); li.scrollIntoView({ block: "nearest" }); }
+      else qIn.removeAttribute("aria-activedescendant");
+    }
+    function open() { if (!list.hidden) return; render(); list.hidden = false; qIn.setAttribute("aria-expanded", "true"); }
+    function close() { list.hidden = true; qIn.setAttribute("aria-expanded", "false"); qIn.removeAttribute("aria-activedescendant"); }
+    function pick(id) { close(); qIn.value = ""; selectSong(id); if (matchMedia("(pointer: coarse)").matches) qIn.blur(); }
+    qIn.addEventListener("focus", open);
+    qIn.addEventListener("click", open);
+    qIn.addEventListener("input", function () { list.hidden = true; open(); render(); });
+    qIn.addEventListener("keydown", function (e) {
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault(); open();
+        if (shown.length) setActive((active + (e.key === "ArrowDown" ? 1 : -1) + shown.length) % shown.length);
+      } else if (e.key === "Enter") {
+        e.preventDefault();
+        if (shown[active]) pick(shown[active].id); else if (shown.length === 1) pick(shown[0].id);
+      } else if (e.key === "Escape") {
+        if (!list.hidden) { e.stopPropagation(); close(); }
+      }
+    });
+    qIn.addEventListener("blur", function () { setTimeout(function () { if (document.activeElement !== qIn) close(); }, 150); });
+    list.addEventListener("mousedown", function (e) { e.preventDefault(); });
+    list.addEventListener("click", function (e) { var li = e.target.closest("[role=option]"); if (li) pick(li.getAttribute("data-id")); });
+    return { paint: function () { if (!list.hidden) render(); }, focus: function () { qIn.focus(); } };
+  })();
+  paintSongNow();
 
   // ── 開頁：網址裡的座位、姿勢 ──
   // ── 全螢幕版面：浮動按鈕、彈出框、右側選單、底部面板（分頁、詳細、收起）、隱藏介面、倍數 ──
@@ -793,7 +947,12 @@
 
     // 底部面板：收起整塊、詳細（桌面預設展開）、分頁
     var sheet = $("vfSheet"), sheetBtn = $("vfSheetBtn"), moreBtn = $("vfMoreBtn");
-    var label = function (b, on) { b.setAttribute("aria-expanded", String(on)); b.querySelector("span").textContent = b.getAttribute(on ? "data-on" : "data-off"); };
+    // 開合按鈕：有字的換字，只有圖示的換 aria-label／title（data-on 是展開時、data-off 是收起時的說明）
+    var label = function (b, on) {
+      b.setAttribute("aria-expanded", String(on));
+      var span = b.querySelector("span"), t = b.getAttribute(on ? "data-on" : "data-off");
+      if (span) span.textContent = t; else { b.setAttribute("aria-label", t); b.title = t; }
+    };
     function setSheet(on) { sheet.hidden = !on; app.classList.toggle("is-sheet-off", !on); label(sheetBtn, on); }
     function setMore(on) { sheet.classList.toggle("is-more", on); label(moreBtn, on); }
     sheetBtn.addEventListener("click", function () { setSheet(sheet.hidden); });
@@ -819,16 +978,17 @@
       });
     });
 
-    // 隱藏介面：只留 3D 畫面和一顆「顯示介面」
-    var showBtn = $("vfShowBtn");
-    function setBare(on) {
-      app.classList.toggle("is-bare", on);
-      ui.hidden = on; showBtn.hidden = !on;
-      closePops();
-      (on ? showBtn : $("vfHideBtn")).focus();
-    }
-    $("vfHideBtn").addEventListener("click", function () { setBare(true); });
-    showBtn.addEventListener("click", function () { setBare(false); });
+    // 各區塊自己收合（只有圖示的按鈕）：左上座位圖、右上調整＋視角、底部面板
+    var tl = ui.querySelector(".vf-tl"), tr = ui.querySelector(".vf-tr"), tlBtn = $("vfTlBtn"), trBtn = $("vfTrBtn");
+    function setBlock(el, btn, open) { el.classList.toggle("is-min", !open); label(btn, open); closePops(); }
+    tlBtn.addEventListener("click", function () { setBlock(tl, tlBtn, tl.classList.contains("is-min")); });
+    trBtn.addEventListener("click", function () { setBlock(tr, trBtn, tr.classList.contains("is-min")); });
+    // 底下的歌名：打開面板的歌曲設定
+    var songTab = ui.querySelector('[data-tab="song"]');
+    $("vfNowBtn").addEventListener("click", function () {
+      if (!sheet.hidden && songTab.getAttribute("aria-selected") === "true") { setSheet(false); return; }
+      setTab(songTab);
+    });
 
     // 倍數：座位、Ado 視角才有；俯瞰時按 + 先坐回座位
     var zoomOut = $("vfZoom"), zoomNow = 1, ZSTEP = 0.5;
@@ -857,7 +1017,9 @@
 
     vf = {
       closePops: function () { closePops(); },
-      openPick: function () { if (ui.hidden) setBare(false); var p = pops[0]; openPop(p); codeIn.focus(); },
+      openPick: function () { var p = pops[0]; openPop(p); codeIn.focus(); },
+      // 開始播歌（窄畫面）：座位圖、視角按鈕、面板都收起來，只留螢幕、歌詞和底下的迷你播放列
+      immerse: function () { setBlock(tl, tlBtn, false); setBlock(tr, trBtn, false); setSheet(false); },
       zoom: paintZoom
     };
     paintZoom(1);
@@ -871,7 +1033,8 @@
   }
   var h0 = +q.get("h");
   if (h0 >= 120 && h0 <= 210) { state.height = h0 / 100; hIn.value = h0; }
-  if (q.get("song") && songById[q.get("song")]) { songSel.value = q.get("song"); selectSong(q.get("song")); }
+  if (q.get("src") === "mv") state.src = "mv";
+  if (q.get("song") && songById[q.get("song")]) selectSong(q.get("song"));
   var p0 = V.parseAny(q.get("seat"));
   var s0 = p0 && byCode.get(p0.block + "-" + p0.row + "-" + p0.num);
   if (s0) choose(s0, { fly: false });
@@ -883,5 +1046,5 @@
   if (!hasGl()) show2d(T.noGl, false);
   else if (reduce) show2d(T.reduced, true);
   else load3d();
-  window.__venuePage = { seats: seats, state: state, song: song, click: click, seekSong: seekSong, video: function () { return { kind: vid.kind, ready: vid.ready, flat: flat }; } };
+  window.__venuePage = { seats: seats, state: state, song: song, click: click, seekSong: seekSong, video: function () { return { kind: vid.kind, ready: vid.ready, src: song.src }; } };
 })();

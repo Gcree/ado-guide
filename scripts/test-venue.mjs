@@ -51,7 +51,8 @@ const reveal = (page, sel) => page.evaluate(sel => {
   let el = null;
   try { el = document.querySelector(sel); } catch (e) { return; }
   if (!ui || !el) return;
-  if (ui.hidden && ui.contains(el)) document.getElementById("vfShowBtn").click();
+  const blk = el.closest(".vf-tl.is-min, .vf-tr.is-min");
+  if (blk && !el.offsetParent) blk.querySelector("#vfTlBtn, #vfTrBtn").click();
   const pop = el.closest(".vf-pop");
   if (pop && pop.hidden) document.querySelector(`[aria-controls="${pop.id}"]`).click();
   const panel = el.closest(".vf-panel");
@@ -60,6 +61,11 @@ const reveal = (page, sel) => page.evaluate(sel => {
   if (sheet && sheet.hidden) document.getElementById("vfSheetBtn").click();
   if (sheet && el.closest(".vf-extra") && !sheet.classList.contains("is-more")) document.getElementById("vfMoreBtn").click();
 }, sel).catch(() => {});
+// 歌曲設定：在搜尋框打字、Enter 選第一首（全螢幕版面沒有下拉選單）
+async function pickSong(page, q) {
+  await page.fill("#venueSongQ", q);
+  await page.press("#venueSongQ", "Enter");
+}
 async function test(name, fn, ctxOpts = {}) {
   const ctx = await browser.newContext({ serviceWorkers: "block", viewport: { width: 1280, height: 860 }, ...ctxOpts });
   await ctx.route("**/*", route => (route.request().url().startsWith(BASE) ? route.continue() : route.abort()));
@@ -224,10 +230,17 @@ await test3d("跟著一首歌：選歌、播放會開演、字幕跟著句子、
   await ready3d(page);
   await page.reveal("#venueSong");
   assert.ok(await page.isVisible("#venueSong"), "3D 載好後要有選歌卡");
-  const n = await page.locator("#venueSongSel option").count();
-  assert.ok(n > 10, `預熱歌單應該有十幾首，只有 ${n - 1} 首`);
-  await page.selectOption("#venueSongSel", "unravel");
+  await page.click("#venueSongQ");
+  const n = await page.locator("#venueSongList [role=option]").count();
+  assert.ok(n > 10, `預熱歌單應該有十幾首，只有 ${n} 首`);
+  await pickSong(page, "unravel");
   assert.equal(new URL(page.url()).searchParams.get("song"), "unravel");
+  // 有現場影片的歌預設放現場版（拍點、副歌高潮是 MV 的時間，不能跳），切 MV 才能跳副歌，網址記住
+  assert.equal(await page.evaluate(() => window.__venuePage.video().src), "live");
+  await page.waitForFunction(() => !document.getElementById("venueSongPlay").disabled, null, { timeout: 5000 });
+  assert.ok(await page.isDisabled("#venueSongClimax"), "現場版不能跳副歌高潮");
+  await page.click('#venueSongSrc [data-src="mv"]');
+  assert.equal(new URL(page.url()).searchParams.get("src"), "mv");
   await page.waitForFunction(() => !document.getElementById("venueSongPlay").disabled, null, { timeout: 5000 });
   await page.click("#venueSongPlay");
   await page.waitForFunction(() => window.__venue3d.getState().show, null, { timeout: 3000 });
@@ -240,7 +253,10 @@ await test3d("跟著一首歌：選歌、播放會開演、字幕跟著句子、
   // 重新整理：歌記在網址裡
   await page.reload();
   await ready3d(page);
-  assert.equal(await page.inputValue("#venueSongSel"), "unravel");
+  assert.equal(await page.evaluate(() => window.__venuePage.state.song), "unravel");
+  assert.equal(await page.evaluate(() => window.__venuePage.video().src), "mv");
+  await page.reveal("#venueSongNowJa");
+  assert.equal(await page.textContent("#venueSongNowJa"), "unravel");
 });
 
 // 假的 YouTube 播放器：一塊洋紅色的「影片」，時間照真的走；用來驗證主螢幕挖洞、CSS3D 對位、影片時鐘
@@ -273,7 +289,7 @@ const magenta = async (page, sel) => {
   }, png);
 };
 
-await test3d("主螢幕放影片：CSS3D 挖洞看得到影片、用影片的時間當時鐘、換歌拿掉影片", async page => {
+await test3d("影片放在 3D 舞台主螢幕框裡（CSS3D 挖洞、照位置有透視）、用影片的時間當時鐘、換歌拿掉影片", async page => {
   await page.route("https://www.youtube.com/iframe_api", r => r.fulfill({ contentType: "text/javascript", body: FAKE_YT }));
   await page.goto(BASE + PAGE + "?seat=A2-1-15&song=unravel");
   await ready3d(page);
@@ -283,15 +299,16 @@ await test3d("主螢幕放影片：CSS3D 挖洞看得到影片、用影片的時
   await page.click("#venueSongPlay");
   await page.waitForFunction(() => window.__venuePage.video().ready, null, { timeout: 8000 });
   assert.equal((await state3d(page)).screen, "video");
+  assert.equal(await page.locator(".venue-css3d .fake-yt").count(), 1, "影片在 3D 主螢幕框裡");
   await page.waitForTimeout(400);
   const k = await magenta(page, ".venue-stage");
-  assert.ok(k > 0.05, `主螢幕挖洞後要看得到影片（洋紅色只占 ${(k * 100).toFixed(1)}%）`);
+  assert.ok(k > 0.05, `要看得到影片（洋紅色只占 ${(k * 100).toFixed(1)}%）`);
   await page.screenshot({ path: path.join(shots, "venue-desktop-video.png") });
   // 時鐘照影片：影片跳到 100 秒，畫面時間跟著
   await page.evaluate(() => window.__venuePage.seekSong(100));
   await page.waitForFunction(() => /^1:4\d$/.test(document.getElementById("venueSongTime").textContent), null, { timeout: 3000 });
   // 換歌：影片拿掉、主螢幕回靜態畫面
-  await page.selectOption("#venueSongSel", "");
+  await page.click("#venueSongClear");
   assert.equal((await state3d(page)).screen, "art");
   assert.equal(await page.locator(".fake-yt").count(), 0);
 });
@@ -308,33 +325,51 @@ await test3d("影片載不到（沒網路）：照計時播放，主螢幕畫歌
   assert.equal(t0, true, "照計時繼續播");
 });
 
-await test3d("iPhone：影片也播在 3D 舞台的主螢幕上，不另外放在面板", async page => {
+await test3d("手機：開始播各區塊自己收起來，影片在 3D 主螢幕框裡，應援字幕一排在操控欄上方，底下迷你播放列", async page => {
   await page.route("https://www.youtube.com/iframe_api", r => r.fulfill({ contentType: "text/javascript", body: FAKE_YT }));
   await page.goto(BASE + PAGE + "?seat=D-20-70&song=unravel");
   await ready3d(page);
   await page.waitForFunction(() => !document.getElementById("venueSongPlay").disabled, null, { timeout: 5000 });
   await page.click("#venueSongPlay");
   await page.waitForFunction(() => window.__venuePage.video().ready, null, { timeout: 8000 });
-  assert.equal((await page.evaluate(() => window.__venuePage.video())).flat, false);
   assert.equal((await state3d(page)).screen, "video");
-  assert.equal(await page.locator(".venue-css3d .fake-yt").count(), 1, "影片在 3D 主螢幕");
-  assert.equal(await page.isVisible("#venueSongVideo"), false, "面板裡沒有另一個影片");
+  assert.equal(await page.locator(".venue-css3d .fake-yt").count(), 1, "影片在 3D 主螢幕框裡");
+  assert.equal(await page.isVisible("#vfSheet"), false, "面板收起");
+  assert.equal(await page.locator(".vf-tl.is-min, .vf-tr.is-min").count(), 2, "座位圖、視角按鈕收起");
+  assert.equal(await page.isVisible(".vf-map"), false);
+  await page.evaluate(() => window.__venuePage.seekSong(60));
+  await page.waitForFunction(() => document.getElementById("venueLine").textContent, null, { timeout: 3000 });
+  // 應援字幕：一排、在操控欄正上方
+  const box = await page.evaluate(() => ["#venueCaption", ".vf-actions"].map(q => document.querySelector(q).getBoundingClientRect().toJSON()));
+  assert.ok(box[0].height < 48, `只有一排：${box[0].height}px`);
+  assert.ok(box[0].bottom <= box[1].top && box[1].top - box[0].bottom < 16, "在操控欄上方一點");
+  assert.ok(box[1].right <= 390 + 1, `操控欄不能被長字幕撐出畫面：${box[1].right}`);
+  // 迷你播放列：暫停、歌名打開歌曲設定
+  await page.click("#vfMiniPlay");
+  assert.equal(await page.evaluate(() => window.__venuePage.song.playing), false);
+  await page.click("#vfNowBtn");
+  assert.ok(await page.isVisible("#venueSongQ"));
 }, { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true,
      userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1" });
 
-await test3d("備案（?screen=lyrics）：影片放在選歌卡裡、主螢幕畫歌詞", async page => {
-  await page.route("https://www.youtube.com/iframe_api", r => r.fulfill({ contentType: "text/javascript", body: FAKE_YT }));
-  await page.goto(BASE + PAGE + "?seat=D-20-70&song=unravel&screen=lyrics");
+await test3d("歌曲設定：搜尋歌名（中、英、拼音，片假名打平假名也找得到）、找不到要說、方向鍵選", async page => {
+  await page.goto(BASE + PAGE + "?seat=D-20-70");
   await ready3d(page);
-  await page.waitForFunction(() => !document.getElementById("venueSongPlay").disabled, null, { timeout: 5000 });
-  await page.click("#venueSongPlay");
-  await page.waitForFunction(() => window.__venuePage.video().ready, null, { timeout: 8000 });
-  assert.equal((await page.evaluate(() => window.__venuePage.video())).flat, true);
-  assert.equal((await state3d(page)).screen, "lyrics");
-  assert.ok(await page.isVisible("#venueSongVideo .fake-yt"), "影片在選歌卡裡");
-  assert.equal(await page.locator(".venue-css3d .fake-yt").count(), 0, "沒有放進 3D");
-}, { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true,
-     userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1" });
+  const first = async q => { await page.fill("#venueSongQ", q); return page.locator("#venueSongList [role=option] b").first().textContent(); };
+  assert.match(await first("千本"), /千本桜/);
+  assert.match(await first("senbon"), /千本桜/);
+  assert.match(await first("ちぇりー"), /チェリー/);
+  await page.fill("#venueSongQ", "zzzzqq");
+  assert.ok(await page.isVisible(".vf-songempty"), "找不到要說");
+  await page.fill("#venueSongQ", "");
+  await page.press("#venueSongQ", "ArrowDown");
+  await page.press("#venueSongQ", "ArrowDown");
+  const id = await page.evaluate(() => document.querySelector("#venueSongList .is-active").getAttribute("data-id"));
+  await page.press("#venueSongQ", "Enter");
+  assert.equal(await page.evaluate(() => window.__venuePage.state.song), id);
+  assert.equal(await page.isVisible("#venueSongList"), false, "選好就收起清單");
+  assert.ok(await page.isVisible("#vfNowBtn"), "底下出現歌名");
+});
 
 await test("肉眼模式與遮擋：Ado 多大、擋住幾 %、遠的位置建議看大螢幕、填身高改視線高度並記在網址", async page => {
   await page.goto(BASE + PAGE + "?seat=A2-1-15");
@@ -392,7 +427,7 @@ await test3d("Ado 視角：鏡頭在籠子裡朝向觀眾；鍵盤 1／2／3 切
 });
 
 await test3d("聲音延遲：資訊卡顯示、遠的位置提醒跟著燈拍；拍點聲照拍子響", async page => {
-  await page.goto(BASE + PAGE + "?seat=C-13-70&song=unravel");
+  await page.goto(BASE + PAGE + "?seat=C-13-70&song=unravel&src=mv");   // 拍點是 MV 的時間，現場版沒有
   await ready3d(page);
   const d = +(await page.textContent("#venueStats")).match(/約 ([\d.]+) 秒/)[1];
   assert.ok(d > 0.15 && d < 0.3, `後方看台延遲約 0.2 秒：${d}`);
@@ -647,7 +682,7 @@ await test3d("三語：英文、日文頁的文案和連結", async page => {
   }
 });
 
-await test("全螢幕版面（有明）：整頁就是場館，沒有主站頂欄、頁尾、常見問題；選單連到其他頁；面板收起、隱藏介面；常見問題在列表頁", async page => {
+await test("全螢幕版面（有明）：整頁就是場館，沒有主站頂欄、頁尾、常見問題；選單連到其他頁；面板、座位圖、視角按鈕各自收合；常見問題在列表頁", async page => {
   await page.goto(BASE + PAGE + "?seat=D-20-70");
   assert.equal(await page.locator("header.bar, .site-foot, .faq-item, .tour-crumb").count(), 0, "不該有主站頂欄、頁尾、常見問題、麵包屑");
   const ld = await page.$$eval('script[type="application/ld+json"]', els => els.map(e => e.textContent).join(""));
@@ -669,11 +704,18 @@ await test("全螢幕版面（有明）：整頁就是場館，沒有主站頂�
   assert.equal(await page.isVisible("#vfSheet"), false);
   await page.click("#vfSheetBtn");
   assert.ok(await page.isVisible("#vfSheet"));
-  // 隱藏介面：只剩一顆顯示介面
-  await page.click("#vfHideBtn");
-  assert.equal(await page.isVisible("#vfUi"), false);
-  await page.click("#vfShowBtn");
-  assert.ok(await page.isVisible("#venueSeatName"));
+  // 各區塊自己收合：座位圖、視角按鈕
+  await page.click("#vfTlBtn");
+  assert.equal(await page.isVisible(".vf-map"), false);
+  assert.ok(await page.isVisible("#venueSeatName"), "收起來還看得到座位");
+  assert.equal(await page.getAttribute("#vfTlBtn", "aria-expanded"), "false");
+  await page.click("#vfTlBtn");
+  assert.ok(await page.isVisible(".vf-map"));
+  await page.click("#vfTrBtn");
+  assert.equal(await page.isVisible(".vf-modes"), false);
+  assert.ok(await page.isVisible("#vfMenuBtn"), "選單一直都在");
+  await page.click("#vfTrBtn");
+  assert.ok(await page.isVisible(".vf-modes"));
   // 排號加減在面板上
   await page.click('.vf-steps [data-step="row"][data-d="1"]');
   await page.waitForFunction(() => /seat=D-21-/.test(location.search));
