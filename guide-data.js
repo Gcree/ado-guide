@@ -15,33 +15,26 @@
   const GUIDE = {
     id: "guide",
     // 頁面內容實際改動的日期（sitemap lastmod、結構化資料 dateModified）；改文案時一起更新
-    updated: "2026-12-09",
+    updated: "2026-12-11",
     copy: {
       zh: {
         title: "Ado 演唱會新手須知＆全曲手燈顏色｜禁止事項與中控",
         desc: "第一次去 Ado 演唱會先看這頁：場內全程禁止拍照錄影、不能帶望遠鏡、官方手燈中控和藍色玫瑰 Dress Code，再附上每首歌的手燈顏色。",
         shortName: "新手須知＆手燈顏色",
-        badge: "第一次去演唱會",
         h1: "Ado 演唱會新手須知＆手燈顏色",
-        lead: "第一次參加 Ado 演唱會？出發前先看過下面幾條現場規定，再對照每首歌的手燈顏色。應援不用全部背熟，跟著 Ado 的帶動和周圍氣氛就好。",
-        nav: "本頁導覽",
-        mapLabel: "這頁有什麼",
+        lead: "兩件絕對不能做的事、手燈怎麼用、出門帶什麼——出發前花三分鐘看完就好。應援不用全背，跟著 Ado 就對了。",
         rulesTitle: "現場規定",
-        rulesCount: "{0} 條",
-        warnTag: "禁止",
         rulesNote: "各場規定可能略有不同，出發前請再確認該場官方網站與票券上的注意事項。",
         // 出發檢查清單：勾選紀錄只存在使用者這台裝置（localStorage「guide-check」），id 不要隨便改，改了舊的勾選會不見
         // link／linkText：項目後面接一個站內連結（例如 3D 場館頁）；home: false 的項目不放進首頁的門票清單
         checkTitle: "出發檢查清單",
-        checkCount: "{0} 項",
         checkSub: "出門前逐項勾一下，勾選紀錄只存在這台裝置。",
         checkDone: "已完成 {0}／{1}",
         checkAll: "全部準備好了，出發吧！",
         checkReset: "全部重勾",
         // 動作試看（不用開影片）：hits 是一小節四拍裡哪幾拍要做（1＝做），示範每分鐘 120 拍、兩小節
         tryTitle: "應援動作試看",
-        tryCount: "{0} 種",
-        trySub: "不用開影片，點一下就能看到每種動作的節奏；開著聲音會聽到拍點（每分鐘 120 拍，示範兩小節）。",
+        trySub: "點一個動作就會示範節奏，開著聲音能聽到拍點。",
         trySound: "聲音",
         tryIdle: "點右邊任一個動作開始示範",
         tryCall: "Hey!",
@@ -53,9 +46,6 @@
           { id: "jump", act: "jump", name: "跳躍", how: "每拍跳一下，落地踩在拍子上", hits: "1111" },
           { id: "sing", act: "sing", name: "大合唱", how: "手燈舉高跟著一起唱，身體慢慢晃", hits: "1000" }
         ],
-        penTitle: "手燈試色",
-        penHint: "點一個顏色，手燈和背景光會跟著換色，下面對應的那一列也會標出來。",
-        penNow: "{0}：{1} 首",
         checks: [
           { id: "ticket", text: "電子票券打得開，手機充飽電、帶行動電源" },
           { id: "battery", text: "手燈電池裝好（常見為 3 顆 4 號 AAA），另帶一組備用" },
@@ -72,38 +62,37 @@
             id: "rule-photo",
             warn: true,
             title: "場內**禁止**拍照、錄音、錄影",
-            body: "從進場到散場全程**不能拍**，開演前拍座位或空舞台也**不行**，被工作人員發現會立即制止。",
-            points: ["進場前手機轉靜音並收進包包", "想拍照留念，請到場外拍看板或布置"]
+            body: "從進場到散場都**不能拍**，開演前的空舞台也**不行**。",
+            points: ["手機轉靜音，進場後收進包包", "想留念就拍場外的看板和布置"]
           },
           {
             id: "rule-binoculars",
             warn: true,
             title: "**不能**帶望遠鏡",
-            body: "由於 Ado 不公開長相，演唱會注意事項明文**禁止攜帶與使用望遠鏡**。",
-            points: ["雙筒、單筒、看劇用的小望遠鏡都**不行**，直接不要帶"]
+            body: "Ado 不公開長相，官方明文**禁止攜帶與使用**望遠鏡。",
+            points: ["雙筒、單筒、看劇用的小望遠鏡都**不行**"]
           },
           {
             id: "rule-penlight",
             title: "官方手燈有中控，不用自己切",
-            body: "近年巡演常指定使用最新款官方手燈（如「大進化！割とデカいかも？！キラキラペンライト」）。開演前以官方 App 綁定座位後，場內會由中控統一變色。",
-            points: ["常見規格為 3 顆 4 號（AAA）鹼性電池，建議多帶一組備用", "務必套上手繩，揮舞時才不會甩飛", "沒開中控時，可照下方手燈顏色切換，或跟著周圍觀眾就好"]
+            body: "開演前用官方 App 綁定座位，場內會統一變色。",
+            points: ["電池常見是 3 顆 4 號（AAA），多帶一組", "套上手繩，揮的時候才不會甩飛", "沒開中控時，照下面的手燈顏色或跟著周圍換"]
           },
           {
             id: "rule-dresscode",
             title: "Dress Code「藍色玫瑰」",
-            body: "官方慣例會鼓勵穿搭帶點藍色或玫瑰元素（藍色服飾、玫瑰飾品等），但並非強制規定，穿得輕鬆好活動最重要。",
-            points: ["演出過程多數時間會站著，建議穿好走的鞋", "避免過大的帽子或頭飾，以免擋到後方觀眾視線"]
+            body: "帶點藍色或玫瑰就好，不強制，好活動最重要。",
+            points: ["多半全程站著，穿好走的鞋", "別戴太大的帽子或頭飾，會擋到後面"]
           },
           {
             id: "rule-etiquette",
-            title: "應援跟著 Ado 及現場人員",
-            body: "不用把所有口號都背起來，Ado 帶動的時候一起喊、一起拍手就好。也可以跟著周遭的人一起，曲中切記不要突兀大喊。",
-            points: ["喊聲與拍手留在間奏和 Ado 帶動的段落", "手燈別長時間舉過頭頂，避免擋住後排視線"]
+            title: "跟著 Ado 帶動就好",
+            body: "口號不用全背，Ado 帶的時候一起喊、一起拍手。",
+            points: ["曲中別突然大喊", "手燈別一直舉過頭，會擋到後排"]
           }
         ],
         colorsTitle: "全曲手燈顏色",
-        colorsCount: "{n} 色・{songs} 首",
-        colorsSub: "整理目前已有現場資料的曲目代表色；沒開中控時可照這裡切，點任一歌名就能直接開 MV 練應援。",
+        colorsSub: "有中控時手燈會自動變色；沒開中控時照這裡切。點歌名直接開 MV 練。",
         mustTag: "必練",
         legendMust: "必練曲",
         legendDots: "小色點：這首還會用到的其他顏色",
@@ -112,20 +101,17 @@
         noneHint: "跟著中控或舞台燈光",
         colorsNote: "用到多種顏色的歌會放在第一個主色那一列。顏色為粉絲整理的現場推薦，並非官方指定；有開中控時一切以中控為準，尚無現場資料的歌不會列入。",
         ctaHome: "到歌曲練習挑歌練（{all} 首）",
+        toColors: "查每首歌的手燈顏色",
         faqTitle: "常見問題",
-        faqCount: "{0} 題",
+        faqSub: "第一次去最常被問的幾題",
         faqs: [
           { q: "沒買到官方手燈怎麼辦？", a: "要看該場主辦單位的說明：如果沒有限制手燈款式，可以使用市售通用手燈，或是 Ado 以往出過的官方手燈（中控時再跟著周圍換色）；但如果明文限定只能使用「大進化！割とデカいかも？！キラキラペンライト」，就需要另外購入。沒有手燈也沒關係，空手拍手一樣能盡興參與。" },
           { q: "忘記某首歌的手燈顏色怎麼辦？", a: "有開中控的話官方手燈會自動變色，完全不用記；沒開中控就看舞台燈光或跟著旁邊的人換色就好。開演後把手機收好，專心享受現場最重要。" },
           { q: "第一次去要先練哪幾首？", a: "建議先練首頁標「必練」的 {mustN} 首：{must}。這幾首演唱會出現頻率高，拍手、喊聲、大合唱也最多，練熟後大多數曲目都能輕鬆跟上。" },
-          { q: "可以帶望遠鏡、用手機拍嗎？", a: "**不行**。Ado 的演唱會**禁止**攜帶與使用望遠鏡；場內從進場到散場全程**禁止**拍照、錄音、錄影，開演前拍空舞台也**不行**。詳細規定請以各場官方公告為準。" },
-          { q: "演唱會也會唱翻唱嗎？", a: "會。Ado 的演唱會常穿插翻唱曲，2027 年的「歌ってみた」巡迴更是以翻唱為主。這頁收錄了 {covers} 首已確認應援的翻唱，更多翻唱曲目可以到 2027 翻唱巡迴預習頁查看。" },
           { q: "這頁的手燈顏色是官方的嗎？", a: "不是。這是粉絲整理的推薦顏色，原創曲主要參考じゅん🌝ぴ在 note 上的整理。現場有開中控時以中控為準；尚無現場資料、僅屬推測的顏色不會放上來。" }
         ],
-        toTour: "看 2027 翻唱巡迴預習",
         // 其他頁面導過來的連結文字
         linkFoot: "新手須知＆手燈顏色",
-        linkHome: "第一次去演唱會？先看新手須知和手燈顏色",
         // 首頁「新手須知」：一條一張卡，前面是現場規定（rules 的標題＋說明＋重點），最後一張是行前注意事項（checks）；
         // 最後一張行前注意事項每項前面有勾選框，跟新手須知頁的出發檢查清單共用勾選紀錄（localStorage「guide-check」）
         homeTitle: "新手須知",
@@ -159,24 +145,17 @@
         title: "Ado Concert Beginner Guide & Lightstick Color Cheat Sheet",
         desc: "First Ado concert? The rules that matter (no photos, no binoculars, penlight sync, blue-rose dress code) plus the penlight color for every song.",
         shortName: "Beginner Guide & Colors",
-        badge: "First concert",
         h1: "Ado Concert Beginner Guide & Lightstick Colors",
-        lead: "Heading to your first Ado concert? Check the venue rules below, then browse each song's penlight color. You don't need to memorize every chant — just follow Ado and the crowd.",
-        nav: "On this page",
-        mapLabel: "Page overview",
+        lead: "Two things you must never do, how the penlight works, what to pack — a three-minute read before you go. No need to memorize every chant; just follow Ado.",
         rulesTitle: "Venue Rules",
-        rulesCount: "{0} rules",
-        warnTag: "Banned",
         rulesNote: "Rules can vary by show. Double-check the official website and your ticket guidelines before you go.",
         checkTitle: "Pre-Show Checklist",
-        checkCount: "{0} items",
         checkSub: "Tick each item before you head out. Your checks are saved on this device only.",
         checkDone: "{0} of {1} done",
         checkAll: "All set — enjoy the show!",
         checkReset: "Uncheck all",
         tryTitle: "Try the Moves",
-        tryCount: "{0} moves",
-        trySub: "No video needed — tap a move to see its rhythm. With sound on you'll hear the beat (120 BPM, two bars).",
+        trySub: "Tap a move to see its rhythm — with sound on you'll hear the beat.",
         trySound: "Sound",
         tryIdle: "Tap a move to start the demo",
         tryCall: "Hey!",
@@ -188,9 +167,6 @@
           { id: "jump", act: "jump", name: "Jump", how: "Jump every beat and land on the beat", hits: "1111" },
           { id: "sing", act: "sing", name: "Sing-along", how: "Penlight up, sing along and sway slowly", hits: "1000" }
         ],
-        penTitle: "Penlight color tester",
-        penHint: "Tap a color — the penlight and background glow switch to it, and the matching row below lights up.",
-        penNow: "{0}: {1} songs",
         checks: [
           { id: "ticket", text: "E-ticket opens; phone fully charged, power bank packed" },
           { id: "battery", text: "Penlight batteries in (usually 3 × AAA), plus a spare set" },
@@ -207,38 +183,37 @@
             id: "rule-photo",
             warn: true,
             title: "**No** photos, audio or video",
-            body: "Strictly **not allowed** from entry to exit — even photos of your seat or the empty stage before the show are **banned**, and staff will intervene.",
-            points: ["Silence your phone and keep it tucked in your bag", "Take souvenir photos at the signage or displays outside the hall"]
+            body: "**Not allowed** from entry to exit — not even the empty stage before the show.",
+            points: ["Silence your phone and keep it in your bag", "For souvenirs, shoot the signage outside the hall"]
           },
           {
             id: "rule-binoculars",
             warn: true,
             title: "**No** binoculars",
-            body: "Ado keeps her face private, so concert guidelines strictly **ban bringing or using binoculars**.",
-            points: ["Binoculars, monoculars and opera glasses are **all banned** — leave them at home"]
+            body: "Ado keeps her face private, so the official rules **ban bringing or using binoculars**.",
+            points: ["Binoculars, monoculars, opera glasses — **all banned**"]
           },
           {
             id: "rule-penlight",
-            title: "Official penlight: central control handles the colors",
-            body: "Recent tours often specify the latest official model (such as “Daishinka! Warito Dekai kamo?! Kirakira Penlight”). Pair it to your seat in the official app before doors, and venue wireless control will sync its colors automatically.",
-            points: ["Usually takes 3 AAA alkaline batteries — bring a spare set", "Loop the wrist strap on so it can't slip out", "When central control is off, switch using the colors below or match the crowd"]
+            title: "The official penlight changes color by itself",
+            body: "Pair it to your seat in the official app before the show, and the venue's central control does the rest.",
+            points: ["Usually 3 × AAA batteries — bring a spare set", "Put the wrist strap on so it can't fly off", "No central control? Use the colors below or match the crowd"]
           },
           {
             id: "rule-dresscode",
             title: "Dress code: blue roses",
-            body: "Fans traditionally wear a touch of blue or a rose motif — a blue outfit, rose hair clip or small accessory. It's completely optional, so wear whatever feels comfortable.",
-            points: ["You'll be standing most of the show, so wear comfortable shoes", "Skip tall hats or large headpieces that block people behind you"]
+            body: "A touch of blue or a rose is enough — it's optional, and comfort comes first.",
+            points: ["You'll stand most of the show, so wear comfy shoes", "Skip big hats or headpieces that block the view"]
           },
           {
             id: "rule-etiquette",
-            title: "Follow Ado, staff & the crowd",
-            body: "You don't need every chant memorized — clap and call out when Ado leads, or simply follow the people around you. Avoid shouting abruptly in the middle of songs.",
-            points: ["Save calls and claps for interludes and the moments Ado cues", "Avoid holding your penlight above your head for long stretches"]
+            title: "Just follow Ado",
+            body: "No need to memorize chants — call out and clap when Ado leads.",
+            points: ["Don't shout out in the middle of a song", "Don't hold your penlight above your head for long"]
           }
         ],
         colorsTitle: "Penlight Colors for Every Song",
-        colorsCount: "{n} colors · {songs} songs",
-        colorsSub: "Confirmed live colors for every documented song. Switch to these when central control is off, or tap any title to practice with its MV.",
+        colorsSub: "With central control on, penlights change color by themselves. When it's off, switch by this chart — tap a title to practice with its MV.",
         mustTag: "must-learn",
         legendMust: "Must-learn song",
         legendDots: "Small dots: the song's other colors",
@@ -247,19 +222,16 @@
         noneHint: "Follow central control or the stage lights",
         colorsNote: "Multi-color songs are grouped under their primary color. Colors are fan-compiled recommendations, not official rules; follow central control whenever active. Songs without live data yet are omitted.",
         ctaHome: "Pick songs to practice ({all})",
+        toColors: "Penlight color chart",
         faqTitle: "FAQ",
-        faqCount: "{0} questions",
+        faqSub: "What first-timers ask most",
         faqs: [
           { q: "What if I don't have the official penlight?", a: "Check the organizer's rules for your show. If there is no model restriction, you can bring a generic color-changing penlight or a previous official Ado penlight (and match the crowd during central control). If the show restricts attendees strictly to “Daishinka! Warito Dekai kamo?! Kirakira Penlight” (大進化！割とデカいかも？！キラキラペンライト), you will need to buy that model — or simply enjoy the show clapping along without one." },
           { q: "What if I forget a song's penlight color?", a: "With central control on, the official penlight switches automatically so there's nothing to memorize. Without it, just follow the stage lighting or the people around you and keep your phone put away during the show." },
           { q: "Which songs should I learn first?", a: "Start with the {mustN} must-learn songs on the home page: {must}. They appear most often on setlists and have the most claps, calls and sing-alongs." },
-          { q: "Can I bring binoculars or film on my phone?", a: "**No.** Ado's concerts **ban** bringing and using binoculars, and photos, audio and video are **banned** from entry to exit — even of the empty stage before the show. Check each show's official notice for details." },
-          { q: "Does Ado sing covers at concerts?", a: "Yes. Ado regularly includes covers, and the 2027 Utattemita tour centers on them. This page lists {covers} covers with confirmed chants; check the 2027 cover tour prep page for the rest." },
           { q: "Are these penlight colors official?", a: "No. They are fan recommendations, mainly based on Jun's notes on note.com for original songs. Follow central control whenever it's active; predicted colors without live data are not listed." }
         ],
-        toTour: "2027 cover tour prep",
         linkFoot: "Beginner guide & penlight colors",
-        linkHome: "First concert? Read the beginner guide and penlight colors",
         homeTitle: "Beginner Guide",
         homeSub: "Going to your first Ado concert? Read these before you head out",
         homePrep: "Before You Go",
@@ -291,24 +263,17 @@
         title: "Ado ライブ初心者ガイド＆ペンライト色早見表｜ルール・無線制御",
         desc: "初めての Ado ライブで押さえたい撮影禁止・双眼鏡禁止・公式ペンライトの無線制御・青い薔薇ドレスコードと、全曲のペンライト色。",
         shortName: "初心者ガイド＆ペンライト色",
-        badge: "初めてのライブ",
         h1: "Ado ライブ初心者ガイド＆ペンライト色早見表",
-        lead: "初めての Ado ライブなら、出発前に下の会場ルールを押さえて、曲ごとのペンライト色をチェックしておきましょう。応援は全部覚えなくても、Ado の煽りと周りの空気に合わせれば大丈夫。",
-        nav: "このページの目次",
-        mapLabel: "このページの内容",
+        lead: "絶対NGの2つ、ペンライトの使い方、持ち物——出発前の3分でチェック。コールは全部覚えなくても大丈夫、Ado に合わせればOK。",
         rulesTitle: "会場ルール",
-        rulesCount: "{0}項目",
-        warnTag: "禁止",
         rulesNote: "公演ごとに細かな規定が異なる場合があります。出発前に公式サイトとチケットの注意事項を必ず確認してください。",
         checkTitle: "出発前チェックリスト",
-        checkCount: "{0}項目",
         checkSub: "出発前にひとつずつチェック。チェック状態はこの端末にだけ保存されます。",
         checkDone: "{1}項目中 {0} 完了",
         checkAll: "準備完了！ライブを楽しんで！",
         checkReset: "チェックを外す",
         tryTitle: "応援アクションお試し",
-        tryCount: "{0}種類",
-        trySub: "動画なしでも、タップするとアクションのリズムが見られます。音を出すと拍が聞こえます（BPM 120・2小節）。",
+        trySub: "動きをタップするとリズムを実演します。音ありなら拍も聞こえます。",
         trySound: "サウンド",
         tryIdle: "右のアクションをタップしてデモ開始",
         tryCall: "Hey!",
@@ -320,9 +285,6 @@
           { id: "jump", act: "jump", name: "ジャンプ", how: "毎拍ジャンプ、着地を拍に合わせる", hits: "1111" },
           { id: "sing", act: "sing", name: "シンガロング", how: "ペンライトを掲げて一緒に歌い、ゆっくり揺れる", hits: "1000" }
         ],
-        penTitle: "ペンライト色お試し",
-        penHint: "色をタップすると、ペンライトと背景の光がその色に。下の対応する行もハイライトされます。",
-        penNow: "{0}：{1}曲",
         checks: [
           { id: "ticket", text: "電子チケットが開ける・スマホは満充電、モバイルバッテリーも持った" },
           { id: "battery", text: "ペンライトに電池を入れた（多くは単4電池3本）、予備も1セット" },
@@ -339,38 +301,37 @@
             id: "rule-photo",
             warn: true,
             title: "撮影・録音・録画は**禁止**",
-            body: "入場から退場まで一切**撮影できません**。開演前の座席や無人のステージも**NG**で、見つかるとスタッフに制止されます。",
-            points: ["入場前にスマホはマナーモードにしてカバンへ", "記念撮影は会場外の看板やフォトスポットで"]
+            body: "入場から退場まで**撮影できません**。開演前の無人ステージも**NG**。",
+            points: ["スマホはマナーモードにしてカバンへ", "記念撮影は会場外の看板やフォトスポットで"]
           },
           {
             id: "rule-binoculars",
             warn: true,
             title: "双眼鏡は**持ち込み禁止**",
-            body: "Ado は顔を公開していないため、ライブの注意事項で**双眼鏡の持ち込み・使用が禁止**されています。",
-            points: ["双眼鏡・単眼鏡・オペラグラスは**すべてNG**。持参しないのが確実です"]
+            body: "Ado は顔を公開していないため、**双眼鏡の持ち込み・使用が禁止**されています。",
+            points: ["双眼鏡・単眼鏡・オペラグラスは**すべてNG**"]
           },
           {
             id: "rule-penlight",
             title: "公式ペンライトは無線制御で自動",
-            body: "近年のツアーでは最新公式モデル（「大進化！割とデカいかも？！キラキラペンライト」など）が指定される傾向があります。開演前に公式アプリで座席登録すると、本番中は無線制御で自動的に色が変わります。",
-            points: ["単4形アルカリ電池3本を使うものが多いため、予備を持参すると安心", "ストラップを手首に通し、振った拍子に飛ぶのを防止", "無線制御がない場面では下のペンライト色や周りに合わせて切り替え"]
+            body: "開演前に公式アプリで座席登録すれば、本番中は自動で色が変わります。",
+            points: ["電池は単4形3本のものが多いので予備も", "ストラップを手首に通して飛ばないように", "制御がないときは下の色表か周りに合わせて"]
           },
           {
             id: "rule-dresscode",
             title: "ドレスコード「青い薔薇」",
-            body: "青いアイテムや薔薇モチーフ（青い服、薔薇のヘアアクセや小物など）を取り入れるのが定番ですが、強制ではありません。動きやすい服装がいちばん。",
-            points: ["立っている時間が長いため歩きやすい靴がおすすめ", "大きな髪飾りや帽子は後ろの人の視界を遮るので控えめに"]
+            body: "青や薔薇を少し取り入れればOK。強制ではなく、動きやすさが一番。",
+            points: ["ほぼ立ちっぱなしなので歩きやすい靴で", "大きな帽子や髪飾りは後ろの視界を遮ります"]
           },
           {
             id: "rule-etiquette",
-            title: "応援は Ado や会場の流れに合わせて",
-            body: "コールをすべて暗記する必要はありません。Ado が煽ったときに一緒に声を出したり手拍子したり、周りの人に合わせて楽しむだけでOK。曲中に唐突な大声を出すのは控えましょう。",
-            points: ["コールや手拍子は間奏や Ado が合図したところで", "ペンライトを頭上に掲げ続けると後列の視界を遮ります"]
+            title: "Ado に合わせればOK",
+            body: "コールは全部覚えなくて大丈夫。Ado が煽ったら一緒に声を出して手拍子を。",
+            points: ["曲中の唐突な大声は控えめに", "ペンライトを頭上に掲げ続けないように"]
           }
         ],
         colorsTitle: "全曲ペンライト色",
-        colorsCount: "{n}色・{songs}曲",
-        colorsSub: "ライブで確認できている曲ごとのイメージカラー一覧です。無線制御がないときの参考に、曲名をタップするとそのまま MV で練習できます。",
+        colorsSub: "無線制御があれば自動で色が変わります。ないときはこの表で切り替え。曲名をタップすると MV で練習できます。",
         mustTag: "必修",
         legendMust: "必修曲",
         legendDots: "小さな点：その曲で使うほかの色",
@@ -379,19 +340,16 @@
         noneHint: "無線制御か照明に合わせて",
         colorsNote: "複数の色を使う曲は最初の主色の欄にまとめています。ファン有志の非公式おすすめなので、無線制御があるときは制御に従ってください。ライブ情報がまだない曲は載せていません。",
         ctaHome: "曲一覧から選んで練習（{all}曲）",
+        toColors: "曲ごとのペンライト色へ",
         faqTitle: "よくある質問",
-        faqCount: "{0}問",
+        faqSub: "初めての人によく聞かれること",
         faqs: [
           { q: "公式ペンライトを買えなかったら？", a: "各公演の主催者案内を確認してください。機種の制限がない公演なら、市販の汎用ペンライトや過去の公式ペンライトでも使えます（無線制御中は周りの色に合わせて）。一方、「大進化！割とデカいかも？！キラキラペンライト」のみ使用可と指定されている公演では、対象モデルの購入が必要です。ペンライトがなくても手拍子で十分楽しめます。" },
           { q: "曲のペンライト色を忘れたら？", a: "無線制御があれば公式ペンライトが自動で変わるので覚える必要はありません。制御がないときもステージ照明や周りに合わせれば大丈夫。公演中はスマホをしまってライブに集中しましょう。" },
           { q: "初めての Ado ライブ、まずどの曲を練習すればいい？", a: "まずはトップページで「必修」マークの{mustN}曲：{must}。披露される機会が多く、手拍子・コール・合唱も充実しているので、押さえておくと本番で乗りやすくなります。" },
-          { q: "双眼鏡やスマホでの撮影はできる？", a: "**できません**。Ado のライブは双眼鏡の持ち込み・使用が**禁止**で、場内は入場から退場まで撮影・録音・録画**禁止**。開演前の無人ステージも撮れません。詳しくは各公演の公式案内を確認してください。" },
-          { q: "カバー曲もライブで歌われる？", a: "歌われます。Ado のライブではカバーもよく披露され、2027 年の「歌ってみたツアー」はカバー中心です。このページには応援が確認できているカバー{covers}曲を掲載、そのほかは2027 歌ってみたツアー予習ページをご覧ください。" },
           { q: "このページのペンライト色は公式？", a: "公式ではありません。ファンがまとめたおすすめの色で、オリジナル曲は主にじゅん🌝ぴさんの note のまとめをもとにしています。無線制御があるときはそちらに従ってください。ライブでの情報がない予想の色は載せていません。" }
         ],
-        toTour: "2027 歌ってみたツアー予習へ",
         linkFoot: "初心者ガイド＆ペンライト色",
-        linkHome: "初めてのライブなら、初心者ガイドとペンライト色へ",
         homeTitle: "初心者ガイド",
         homeSub: "初めてのAdoライブなら、出発前にここだけチェック",
         homePrep: "出発前の注意",

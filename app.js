@@ -199,14 +199,11 @@
   const list = document.getElementById("songList"), q = document.getElementById("q"), barSearchBtn = document.getElementById("barSearchBtn"), countEl = document.getElementById("songCount");
   const listQ = document.getElementById("listQ"), listSearch = document.getElementById("listSearch"), listQClear = document.getElementById("listQClear"), listSearchHint = document.getElementById("listSearchHint");
   const heroSearchWrap = document.getElementById("heroSearchWrap"), qClear = document.getElementById("qClear"), heroSuggest = document.getElementById("heroSuggest"), heroSuggestList = document.getElementById("heroSuggestList"), heroSuggestFoot = document.getElementById("heroSuggestFoot");
-  const moreBtn = document.getElementById("moreBtn"), emptyEl = document.getElementById("songEmpty"), listMore = document.getElementById("listMore");
+  const emptyEl = document.getElementById("songEmpty");
   const sortBtn = document.getElementById("sortBtn"), sortLabel = document.getElementById("sortLabel");
-  const listProgress = document.getElementById("listProgress");
-  // 清單先只露 12 首，看到底按「再看 12 首」才接著列下一批；76 首的連結都在 HTML 裡，搜尋引擎照樣看得到
-  const LIMIT = 24, STEP = 24;
-  // 列到第幾首記在這個分頁裡：重新整理、或從別頁按上一頁回來，清單長度不變，瀏覽器才捲得回原位
-  const shownKey = "list-shown", session = { get: k => { try { return sessionStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { sessionStorage.setItem(k, v); } catch (e) {} } };
-  let filter = "original", sort = store.get("list-sort") === "cheer" ? "cheer" : "date", shown = Math.max(LIMIT, +session.get(shownKey) || 0);
+  // 音樂牆一次全部列出（不分批），清單長度固定，從別頁按上一頁回來瀏覽器捲得回原位
+  const session = { get: k => { try { return sessionStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { sessionStorage.setItem(k, v); } catch (e) {} } };
+  let filter = "original", sort = store.get("list-sort") === "cheer" ? "cheer" : "date";
   // 目前排序下的歌曲順序；切換上一首、下一首也照這個
   const ordered = () => sort === "cheer" ? [...SONGS].sort((a, b) => b.cheer - a.cheer || a.no - b.no) : SONGS;
   const thumb = (s, w, h, lazy) => s.yt
@@ -401,8 +398,8 @@
     return "";
   };
 
-  // 全部歌曲：一格一首的封面格。封面上疊年份／現場標籤（左上）、應援動作（左下）、待練書籤（右上）；
-  // 底下的光暈是這首的手燈色
+  // 全部歌曲（音樂牆）：一格一首的封面，歌名疊在封面下緣；現場／常唱標籤、應援動作、待練書籤、播放鍵滑過才出現（手機一直顯示書籤和動作）。
+  // 封面底邊一條光是這首的手燈色。照推出順序時每一年前面多一格年份（yearTileHtml）；樣子跟 scripts/build.mjs 的 tileHtml 一致
   const tileGlow = s => { const c = cardColors(s); return c.find(x => x !== "rainbow") || (c[0] === "rainbow" ? "#a374ff" : ""); };
   const coverHtml = s => s.yt
     ? `<img class="thumb" src="https://i.ytimg.com/vi/${s.yt}/hqdefault.jpg" alt="" width="480" height="360" decoding="async" loading="lazy">`
@@ -415,10 +412,12 @@
     const setlistLbl = T(inList ? "移出待練清單" : "加入待練清單");
     const setlistBtn = `<button type="button" class="setlist-btn" data-setlist-id="${s.id}" aria-pressed="${inList}" aria-label="${esc(setlistLbl)}" title="${esc(setlistLbl)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v17l-6-4-6 4V4z"/></svg></button>`;
     const glow = tileGlow(s);
-    const tags = `${opt.year ? `<span class="tile-year">${opt.year}</span>` : ""}${tierTagOf(s)}${liveTagOf(s)}`;
+    const tags = `${tierTagOf(s)}${liveTagOf(s)}`;
     const acts = `${actIcons(s)}${s.free ? `<span class="free">${T("自由搖")}</span>` : ""}${sort === "cheer" && s.cheer ? `<span class="cnt">${T("{0} 句", s.cheer)}</span>` : ""}`;
     return `<li class="tile${n ? " is-played" : ""}"${glow ? ` style="--glow:${glow}"` : ""}><a class="tile-a" href="song/${s.id}/" data-id="${s.id}"><span class="tile-text"><span class="ja" lang="ja">${esc(s.ja)}</span><span class="sub"><span class="zh">${esc(subOf(s))}</span>${penDots(s)}${playsBadge}</span></span><span class="cover">${coverHtml(s)}${tags ? `<span class="cover-tags">${tags}</span>` : ""}${acts ? `<span class="acts">${acts}</span>` : ""}${PLAY_ICO}</span></a>${setlistBtn}</li>`;
   };
+  // 年份格：空心大數字＋這一年幾首；只是分隔，螢幕閱讀器略過（清單項目只算歌）
+  const yearTileHtml = (y, n) => `<li class="wall-year" aria-hidden="true"><span class="wall-year-n">${y}</span><span class="wall-year-c">${esc(T("{0} 首", n))}</span></li>`;
   let searchTimer = 0;
   const FILTER_LABEL = { original: "原創曲", collab: "合作曲", cover: "翻唱", live: "現場", frequent: "常唱精選", cheer: "有應援", setlist: "待練清單", all: "全部" };
   const cleanSearchStr = s => String(s || "").toLowerCase().replace(/[\s\-_'’"!?！？()（）/]/g, "");
@@ -466,26 +465,12 @@
   function switchToAllFilter(refocus) {
     sharedList = null;
     filter = "all";
-    shown = LIMIT;
     syncFilterChips();
     syncSubFilters();
     syncSetlistUi();
     renderList();
     replay(list, "swap");
     if (refocus && listQ) listQ.focus({ preventScroll: true });
-  }
-  function syncListPaging() {
-    if (!list) return;
-    const items = list.children, total = items.length;
-    for (let i = 0; i < total; i++) items[i].hidden = i >= shown;
-    const plain = !(listQ ? listQ.value : "").trim() && (filter === "original" || filter === "all");
-    const shownCount = Math.min(shown, total);
-    const rest = Math.max(0, total - shownCount);
-    if (plain) session.set(shownKey, shown);
-    listMore.hidden = total <= LIMIT;
-    listProgress.textContent = rest ? T("已列出 {0}／{1} 首", shownCount, total) : T("{0} 首都列出來了", total);
-    // 列完了換成「收合」，帶回清單開頭
-    moreBtn.textContent = rest ? T("再看 {0} 首", Math.min(STEP, rest)) : T("收合清單");
   }
   // free：粉絲說沒有固定應援；hold（含 sug）：還查不到可靠的應援資料
   function currentListSongs() {
@@ -513,18 +498,18 @@
     const matchesTerm = s => !term || matchScore(s, term, cleanTerm) >= 0;
     const rows = currentListSongs();
     const mySet = new Set(mySetlist), plays = loadPractice();
-    // 照推出順序瀏覽時，每一年的第一首標上年份
+    // 照推出順序瀏覽時，每一年前面放一格年份
     const yearOn = sort === "date" && !term && filter !== "setlist" && filter !== "frequent";
+    const perYear = {};
+    if (yearOn) rows.forEach(s => { const y = (s.date || "").slice(0, 4); if (y) perYear[y] = (perYear[y] || 0) + 1; });
     let prevYear = "";
     list.innerHTML = rows.map(s => {
-      const y = (s.date || "").slice(0, 4), year = yearOn && y && y !== prevYear ? y : "";
+      const y = (s.date || "").slice(0, 4), yearTile = yearOn && y && y !== prevYear ? yearTileHtml(y, perYear[y]) : "";
       if (y) prevYear = y;
-      return rowHtml(s, mySet, plays, { year });
+      return yearTile + rowHtml(s, mySet, plays);
     }).join("");
     const plain = !term && (filter === "original" || filter === "all"), total = rows.length;
     const allMatchCount = term && filter !== "all" ? SONGS.filter(matchesTerm).length : 0;
-    list.classList.remove("collapsed");
-    syncListPaging();
     const countText = plain ? T("{0} 首", total) : T("{0} 首符合", total);
     if (countEl.textContent !== countText) { const had = !!countEl.textContent; countEl.textContent = countText; if (had) microPop(countEl, 1.12); }
     if (listSearchHint) {
@@ -570,8 +555,6 @@
         saveNavQueue(currentListSongs().map(s => s.id));
       } else if (a.closest("#shelf") || a.closest("#songsHero")) {
         saveNavQueue([...document.querySelectorAll("#shelf a[data-id]")].map(el => el.dataset.id));
-      } else if (a.closest("#songIndex")) {
-        saveNavQueue([...a.closest("#songIndex").querySelectorAll("a[data-id]")].map(el => el.dataset.id));
       } else {
         saveNavQueue(null);
       }
@@ -671,7 +654,6 @@
     listQ.addEventListener("input", ev => {
       syncFieldClear(listQ, listQClear);
       toListTop();
-      shown = LIMIT;
       clearTimeout(searchTimer);
       if (!navigator.webdriver && ev && ev.isTrusted && ev.inputType === "insertText" && (!ev.data || ev.data.length === 1) && listQ.value) {
         searchTimer = setTimeout(() => { searchTimer = 0; renderList(); }, 80);
@@ -685,7 +667,6 @@
       if (listQ.value) {
         listQ.value = "";
         syncFieldClear(listQ, listQClear);
-        shown = LIMIT;
         renderList();
       } else {
         listQ.blur();
@@ -696,7 +677,6 @@
     listQClear.addEventListener("click", () => {
       listQ.value = "";
       syncFieldClear(listQ, listQClear);
-      shown = LIMIT;
       renderList();
       listQ.focus();
     });
@@ -786,7 +766,6 @@
       syncSubFilters();
       syncSetlistUi();
     }
-    shown = LIMIT;
     renderList();
     songsSec.scrollIntoView({ block: "start", behavior: reduce ? "auto" : "smooth" });
     listQ.focus({ preventScroll: true });
@@ -956,7 +935,7 @@
 
   document.querySelectorAll("[data-f]").forEach(b => b.addEventListener("click", () => {
     toListTop();
-    filter = b.dataset.f; shown = LIMIT;
+    filter = b.dataset.f;
     if (filter === "live") liveSub = "all";
     if (filter === "frequent") freqSub = "all";
     syncSubFilters();
@@ -972,7 +951,6 @@
       if (!btn) return;
       sf.set(btn.dataset[sf.attr]);
       syncSubFilters();
-      shown = LIMIT;
       renderList(); replay(list, "swap");
     });
   });
@@ -986,22 +964,7 @@
     sort = sort === "cheer" ? "date" : "cheer"; store.set("list-sort", sort === "cheer" ? "cheer" : null);
     syncSort(); renderList(); replay(list, "swap");
   });
-  moreBtn?.addEventListener("click", e => {
-    const before = shown, total = list.children.length;
-    if (before >= total) {
-      shown = LIMIT; syncListPaging();
-      // 收合時清單變短，把畫面帶回清單開頭，不然會停在頁尾
-      if (songsSec.getBoundingClientRect().top < 0) songsSec.scrollIntoView({ block: "start" });
-      return;
-    }
-    shown = Math.min(total, before + STEP);
-    syncListPaging();
-    // 新露出的這一批依序進場；用鍵盤按的，焦點移到這批第一首
-    const fresh = [...list.children].slice(before, shown);
-    if (!reduce) fresh.forEach((li, i) => { li.style.setProperty("--k", i); li.classList.add("fresh"); });
-    if (e.detail === 0 && fresh[0]) fresh[0].querySelector("a").focus();
-  });
-  let homeReady = false, markIndex = () => {};
+  let homeReady = false;
   function ensureHomeReady() {
     if (homeReady) return;
     homeReady = true;
@@ -1015,21 +978,7 @@
     if (MICRO) {
       document.querySelectorAll(".chips, .sub-chips").forEach(box => MICRO.seg(box, { item: ".chip, .sub-chip", target: el => el.firstElementChild || el, mode: "ring" }));
       // 書架卡片、首頁入口卡與新手須知、常見問題捲進畫面時依序浮現（長歌單不做，找歌不用等）
-      MICRO.reveal(document.querySelectorAll("#latestShelf > li, #faq .faq-q, #faq .faq-a, .home-guide > *, .home-links-grid > li, .home-note"));
-    }
-    // 曲目索引：沒預渲染（從歌曲頁切回來）就自己畫；練過的打勾
-    const idxNav = document.getElementById("songIndex");
-    if (idxNav) {
-      if (!idxNav.children.length && SHARED.songIndexHTML) idxNav.innerHTML = SHARED.songIndexHTML(SONGS, T);
-      markIndex = () => {
-        const plays = loadPractice();
-        idxNav.querySelectorAll("a[data-id]").forEach(a => {
-          const n = plays[a.dataset.id] || 0;
-          a.classList.toggle("is-played", n > 0);
-          if (n) a.title = T("已練 {0} 次", n); else a.removeAttribute("title");
-        });
-      };
-      markIndex();
+      MICRO.reveal(document.querySelectorAll("#latestShelf > li, #faq .faq-q, #faq .faq-a, .home-links-grid > li, .home-note"));
     }
   }
 
@@ -4975,7 +4924,6 @@
     if (parsedList && parsedList.length && routePlay) {
       sharedList = parsedList;
       filter = "setlist";
-      shown = LIMIT;
       activePlayList = [...parsedList];
       saveNavQueue(null);
       h = parsedList[0];
@@ -5023,11 +4971,9 @@
       if (parsedList !== null) {
         sharedList = parsedList;
         filter = "setlist";
-        shown = LIMIT;
       } else if (routeFilter && ["original", "collab", "all", "frequent", "cheer", "live", "cover", "setlist"].includes(routeFilter)) {
         sharedList = null;
         filter = routeFilter;
-        shown = LIMIT;
         if (filter === "live") liveSub = "all";
         if (filter === "frequent") freqSub = "all";
       } else if (wasSong && sharedList && !h) {
@@ -5054,7 +5000,7 @@
       syncSubFilters();
       syncSetlistUi();
       renderList();
-      heroShow(); markIndex();
+      heroShow();
       const targetId = parsedList !== null ? "songs" : h;
       const target = targetId && document.getElementById(targetId);
       if (target) target.scrollIntoView({ block: "start" }); else scrollTo(0, listY);

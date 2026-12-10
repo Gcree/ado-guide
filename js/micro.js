@@ -118,6 +118,9 @@
     }
     box._seg = { place: schedule };
     place();
+    // 放不下要左右滑的時候（手機的頂欄導覽），一開始就把選中的那一項捲進畫面
+    const cur = active(), cp = cur && box.scrollWidth > box.clientWidth ? rel(cur) : null;
+    if (cp && cp.x + cur.offsetWidth > box.clientWidth) box.scrollLeft = cp.x + cur.offsetWidth - box.clientWidth + 8;
     return box._seg;
   }
 

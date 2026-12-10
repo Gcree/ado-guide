@@ -34,6 +34,8 @@
     id: "ariake-arena",
     name: { zh: "有明競技場", en: "Ariake Arena", ja: "有明アリーナ" },
     city: { zh: "東京", en: "Tokyo", ja: "東京" },
+    // 場館列表（venue/）照國家→地區分組；代碼的名稱和排列順序在 shared/venue-copy.js 的 countries
+    country: "JP", region: "kanto",
     updated: "2026-12-10",
     research: "research/venue/ariake-arena.json",
     disclaimer: "依官方設施資料（主場館 76×54m、高約 23m、各區座位數）、官方平面圖與公開座位表建模，排的深度、高度和各排座號分佈有推估，僅供參考。",

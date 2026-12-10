@@ -89,7 +89,7 @@ await test("首頁（落地頁）：入口卡、新手須知重點、常見問�
   await page.goto(BASE);
   assert.equal(await page.locator("#songList, #shelf, #songIndex, #homeGuide").count(), 0, "首頁不應再有歌單、書架、曲目一覽、練習原則");
   const links = await page.evaluate(() => [...document.querySelectorAll("#homeLinks a.home-link")].map(a => a.getAttribute("href")));
-  assert.deepEqual(links, ["songs/", "guide/", "tour/utattemita-2027/"], "入口卡應連到歌曲練習、新手須知、巡演預習");
+  assert.deepEqual(links, ["songs/", "guide/", "venue/"], "入口卡應連到歌曲練習、新手須知、3D 場館");
   const total = await page.evaluate(() => window.ADO_SONGS.SONGS.length);
   assert.equal(await page.textContent("#homeLinkSongsN"), `${total} 首`);
   // 新手須知：5 條現場規定（兩條禁令是禁止標誌卡、排前面）＋一張門票式的行前注意事項；沒有「我記住了！」和完成進度
@@ -128,7 +128,7 @@ await test("首頁（落地頁）：入口卡、新手須知重點、常見問�
   await page.goto(BASE);
   assert.ok(await page.locator("#faq .faq-item").count() >= 3, "首頁應保留常見問題");
   const navHrefs = await page.evaluate(() => [...document.querySelectorAll(".bar-nav a")].map(a => a.getAttribute("href")));
-  assert.deepEqual(navHrefs, ["./", "songs/", "guide/", "tour/utattemita-2027/"]);
+  assert.deepEqual(navHrefs, ["./", "songs/", "venue/", "guide/", "tour/utattemita-2027/"]);
   await page.click('#homeLinks a[href="songs/"]');
   await page.waitForURL("**/songs/");
   assert.equal(await page.getAttribute('.bar-nav a[data-nav="songs"]', "aria-current"), "page");
@@ -137,7 +137,7 @@ await test("首頁（落地頁）：入口卡、新手須知重點、常見問�
 await test("舊網址：首頁的 #songs、#list= 轉到歌曲練習頁", async page => {
   await page.goto(BASE + "#list=usseewa,show");
   await page.waitForFunction(() => location.pathname === "/songs/" && location.hash === "#list=usseewa,show" && !document.getElementById("setlistBar").hidden);
-  assert.equal(await page.locator("#songList li:not([hidden])").count(), 2);
+  assert.equal(await page.locator("#songList li.tile:not([hidden])").count(), 2);
   await page.goto(BASE + "en/#songs");
   await page.waitForFunction(() => location.pathname === "/en/songs/" && !location.hash);
   // 首頁直接開歌（#id）照舊在首頁開
@@ -226,7 +226,7 @@ await test("歌曲練習頁（songs/）：歌單、搜尋、篩選", async page 
   assert.equal(await page.getAttribute('[data-f="original"]', "aria-pressed"), "true");
   const origCount = await page.evaluate(() => window.ADO_SONGS.SONGS.filter(s => !s.cover && !s.collab).length);
   assert.equal(await page.textContent("#songCount"), `${origCount} 首`);
-  assert.equal(await page.isVisible('#songList li:not([hidden]) a[data-id="usseewa"]'), true);
+  assert.equal(await page.isVisible('#songList li.tile:not([hidden]) a[data-id="usseewa"]'), true);
   assert.equal(await page.locator('#songList a[data-id="binks"]').count(), 1, "binks 應出現在原創曲列表");
   const nonOrigInInit = await page.evaluate(() =>
     [...document.querySelectorAll('#songList a[data-id]')].map(a => a.dataset.id).filter(id => {
@@ -248,7 +248,7 @@ await test("歌曲練習頁（songs/）：歌單、搜尋、篩選", async page 
   await page.click('[data-f="cover"]');
   const coverCount = await page.evaluate(() => window.ADO_SONGS.SONGS.filter(s => s.cover).length);
   assert.equal(await page.textContent("#songCount"), `${coverCount} 首符合`);
-  assert.equal(await page.locator("#songList li").count(), coverCount);
+  assert.equal(await page.locator("#songList li.tile").count(), coverCount);
   for (const id of ["soldiergame", "fairytale", "unravel"]) {
     assert.equal(await page.locator(`#songList a[data-id="${id}"]`).count(), 1, `翻唱篩選應包含 ${id}`);
   }
@@ -268,7 +268,7 @@ await test("歌曲練習頁（songs/）：歌單、搜尋、篩選", async page 
   assert.equal(await page.isVisible("#emptyShowAllBtn"), true, "原創曲搜翻唱曲應出現跨分類顯示按鈕");
   await page.click("#emptyShowAllBtn");
   assert.equal(await page.getAttribute('[data-f="all"]', "aria-pressed"), "true");
-  assert.equal(await page.isVisible('#songList li:not([hidden]) a[data-id="unravel"]'), true);
+  assert.equal(await page.isVisible('#songList li.tile:not([hidden]) a[data-id="unravel"]'), true);
 
   await page.click('[data-f="original"]');
   await page.fill("#listQ", "a");
@@ -283,10 +283,10 @@ await test("歌曲練習頁（songs/）：歌單、搜尋、篩選", async page 
   await page.click('[data-f="all"]');
   const allCount = await page.evaluate(() => window.ADO_SONGS.SONGS.length);
   assert.equal(await page.textContent("#songCount"), `${allCount} 首`);
-  assert.equal(await page.locator("#songList li").count(), allCount);
+  assert.equal(await page.locator("#songList li.tile").count(), allCount);
   await page.fill("#listQ", "usseewa");
-  assert.equal(await page.locator("#songList li:not([hidden])").count(), 1);
-  assert.match(await page.textContent("#songList li:not([hidden]) .ja"), /うっせぇわ/);
+  assert.equal(await page.locator("#songList li.tile:not([hidden])").count(), 1);
+  assert.match(await page.textContent("#songList li.tile:not([hidden]) .ja"), /うっせぇわ/);
   await page.fill("#listQ", "完全找不到的字");
   assert.equal(await page.isVisible("#songEmpty"), true);
   await page.fill("#listQ", "");
@@ -358,7 +358,7 @@ await test("主視覺快速搜尋（#q）、頂欄搜尋鈕與快捷鍵 /", asyn
     document.getElementById("listQ").value === "unravel" &&
     document.querySelector('[data-f="all"]')?.getAttribute("aria-pressed") === "true"
   );
-  assert.equal(await page.isVisible('#songList li:not([hidden]) a[data-id="unravel"]'), true);
+  assert.equal(await page.isVisible('#songList li.tile:not([hidden]) a[data-id="unravel"]'), true);
   assert.equal(await page.evaluate(() => location.search), "", "網址應拿掉 ?q");
   await page.click("#listQClear");
 
@@ -367,7 +367,9 @@ await test("主視覺快速搜尋（#q）、頂欄搜尋鈕與快捷鍵 /", asyn
   await page.keyboard.press("/");
   assert.equal(await page.evaluate(() => document.activeElement?.id), "listQ");
   await page.evaluate(() => document.activeElement?.blur());
-  await page.evaluate(() => { document.getElementById("songIndexSec").scrollIntoView({ block: "start" }); });
+  // 電腦版歌單搜尋框整面音樂牆都黏在頂欄下面；手機只黏篩選列，捲進牆中間搜尋框就看不到了
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.evaluate(() => { document.querySelectorAll("#songList > li.tile")[30].scrollIntoView({ block: "center" }); });
   await page.waitForFunction(() => !document.getElementById("barSearchBtn").hidden);
   await page.click("#barSearchBtn");
   assert.equal(await page.evaluate(() => document.activeElement?.id), "listQ");
@@ -644,15 +646,17 @@ await test("工作表關閉按鈕：#moreDlg 裡的 .sheet-close 可關閉 #more
   await page.waitForFunction(() => !document.getElementById("moreDlg").open);
 });
 
-await test("曲目索引：全部歌曲一年一排、由舊到新，練過的打勾", async page => {
-  await page.addInitScript(() => { try { localStorage.setItem("practice-count", JSON.stringify({ usseewa: 3 })); } catch (e) {} });
+await test("音樂牆：照推出順序每一年前面一格年份（由舊到新、幾首對得上）、一次全部列出、曲目索引和練習原則已拿掉", async page => {
   await page.goto(BASE + "songs/");
-  const total = await page.evaluate(() => window.ADO_SONGS.SONGS.length);
-  assert.equal(await page.locator("#songIndex a[data-id]").count(), total, "預渲染的索引應列出全部歌曲");
-  const years = await page.locator("#songIndex .idx-yn").allTextContents();
-  assert.deepEqual(years, [...years].sort(), "年份應由舊到新");
-  await page.waitForFunction(() => document.querySelector('#songIndex a[data-id="usseewa"]')?.classList.contains("is-played"));
-  assert.equal(await page.locator("#songIndex a.is-played").count(), 1, "只有練過的那首打勾");
+  assert.equal(await page.locator("#songIndex, #songIndexSec, #homeGuide").count(), 0, "歌曲練習頁不應再有曲目索引和練習原則");
+  const years = await page.$$eval("#songList > .wall-year", els => els.map(el => ({ y: el.querySelector(".wall-year-n").textContent, n: parseInt(el.querySelector(".wall-year-c").textContent, 10), hidden: el.hidden })));
+  assert.ok(years.length >= 3, "原創曲應橫跨好幾年");
+  assert.deepEqual(years.map(x => x.y), [...years.map(x => x.y)].sort(), "年份應由舊到新");
+  const perYear = await page.$$eval("#songList > li.tile a[data-id]", as => as.map(a => (window.ADO_SONGS.SONGS.find(s => s.id === a.dataset.id).date || "").slice(0, 4)));
+  for (const x of years) assert.equal(x.n, perYear.filter(y => y === x.y).length, `${x.y} 年格寫的首數應等於那年的歌數`);
+  const originals = await page.evaluate(() => window.ADO_SONGS.SONGS.filter(s => !s.cover && !s.collab).length);
+  assert.equal(await page.locator("#songList > li.tile:not([hidden])").count(), originals, "原創曲一次全部列出");
+  assert.equal(await page.locator("#moreBtn, #listMore").count(), 0, "不再有「再看 24 首」");
 });
 
 await test("Live / MV 切換：#usseewa 切換 #videoSourcePill 正確更新歌詞與時間軸", async page => {
@@ -802,21 +806,21 @@ await test("自訂待練清單：書籤按鈕、篩選、#list= 分享", async p
   await page.fill("#listQ", "");
   await page.click('[data-f="setlist"]');
   await page.waitForFunction(() => !document.getElementById("setlistBar").hidden);
-  assert.equal(await page.locator("#songList li:not([hidden])").count(), 1);
-  assert.equal(await page.isVisible('#songList li:not([hidden]) a[data-id="usseewa"]'), true);
+  assert.equal(await page.locator("#songList li.tile:not([hidden])").count(), 1);
+  assert.equal(await page.isVisible('#songList li.tile:not([hidden]) a[data-id="usseewa"]'), true);
 
   await page.evaluate(() => { location.hash = "list=usseewa,show"; });
   await page.waitForFunction(() =>
     !document.getElementById("setlistBar").hidden &&
     !document.getElementById("setlistSaveBtn").hidden &&
-    document.querySelectorAll("#songList li:not([hidden])").length === 2
+    document.querySelectorAll("#songList li.tile:not([hidden])").length === 2
   );
   assert.equal(await page.isVisible("#setlistSaveBtn"), true);
   assert.equal(await page.isVisible("#setlistPlayBtn"), true);
   assert.equal(await page.isVisible("#setlistShareBtn"), true);
   assert.equal(await page.isVisible("#setlistClearBtn"), true);
   assert.equal(await page.isVisible("#setlistExitBtn"), true);
-  assert.equal(await page.locator("#songList li:not([hidden])").count(), 2);
+  assert.equal(await page.locator("#songList li.tile:not([hidden])").count(), 2);
 
   await page.click("#setlistSaveBtn");
   await page.waitForFunction(() => document.getElementById("setlistSaveBtn").hidden);
@@ -975,85 +979,89 @@ checkSync("攻略＆手燈小抄（guide/）：三語輸出、sitemap、hreflang
     assert.equal(h.includes('<body class="on-guide">'), true, `${p.rel} body 應為 on-guide`);
     assert.equal(/<script[^>]+src="[^"]*(?:app|songs)\.js/.test(h), false, `${p.rel} 不應載入主站 app.js／songs.js`);
     for (const t of ['"@type":"WebPage"', '"@type":"BreadcrumbList"', '"@type":"FAQPage"']) assert.equal(h.includes(t), true, `${p.rel} 應含 ${t}`);
-    // FAQPage 只放畫面上看得到的題目：題數與 details.faq-item 一致
+    // FAQPage 只放畫面上看得到的題目：題數與對話裡的問題一致；只留第一次去真的會問的幾題
     const ld = JSON.parse(h.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]);
     const faq = ld["@graph"].find(x => x["@type"] === "FAQPage");
-    const visibleQs = [...h.matchAll(/<details class="faq-item"><summary>([^<]*)<\/summary>/g)].map(m => unesc(m[1]));
-    assert.ok(visibleQs.length >= 5, `${p.rel} 應有至少 5 題常見問題`);
+    const visibleQs = [...h.matchAll(/<div class="faq-item"><h3 class="faq-q">([^<]*)<\/h3>/g)].map(m => unesc(m[1]));
+    assert.ok(visibleQs.length >= 3 && visibleQs.length <= 5, `${p.rel} 常見問題應只留 3–5 題：${visibleQs.length}`);
     assert.deepEqual(faq.mainEntity.map(q => q.name), visibleQs, `${p.rel} FAQPage 題目應與畫面上一致`);
     const { title, desc } = metaOf(h);
     assert.ok(title.length <= p.titleMax, `${p.rel} <title> ${title.length} 字超過 ${p.titleMax}：${title}`);
     assert.ok(desc.length <= 155, `${p.rel} description ${desc.length} 字超過 155`);
-    // 區塊順序：新手規則 → 出發檢查清單 → 動作試看 → 色票牆 → 常見問題；本頁導覽也是同樣順序
+    // 區塊順序：現場規定 → 出發檢查清單 → 應援動作 → 手燈顏色 → 常見問題
     const [iRules, iCheck, iTry, iColors, iFaq] = ["rules", "check", "try", "colors", "faq"].map(id => h.indexOf(`id="${id}" aria-labelledby="${id}H"`));
     assert.ok(iRules > 0 && iRules < iCheck && iCheck < iTry && iTry < iColors && iColors < iFaq, `${p.rel} 區塊順序應為 #rules → #check → #try → #colors → #faq`);
-    assert.equal((h.match(/data-try-act="/g) || []).length, 6, `${p.rel} 動作試看應有 6 個動作`);
-    assert.ok(h.includes('class="guide-pen" data-pen'), `${p.rel} 色票牆上方應有手燈試色`);
+    assert.equal((h.match(/data-try-act="/g) || []).length, 6, `${p.rel} 應援動作應有 6 個動作`);
     assert.equal((h.match(/<input type="checkbox" data-check="/g) || []).length, 9, `${p.rel} 出發檢查清單應有 9 項（含連到 3D 場館頁的「看過座位和入口」）`);
-    const rail = h.match(/<nav class="tour-rail" id="tourRail"[\s\S]*?<\/nav>/)[0];
-    const railTop = [...rail.matchAll(/<li class="tour-rail-item"><a href="guide\/#([\w-]+)"/g)].map(m => m[1]);
-    assert.deepEqual(railTop, ["rules", "check", "try", "colors", "faq"], `${p.rel} 本頁導覽順序應為 rules → check → try → colors → faq`);
-    // 規則：不再另外放禁令提醒卡（內容與規則卡重複）；最常踩雷的兩條（warn）排最前面並帶標記
-    assert.equal(h.includes("guide-alert"), false, `${p.rel} 不應再有重複規則內容的禁令提醒卡`);
-    const rules = [...h.matchAll(/<article class="guide-rule( is-warn)?" id="(rule-[\w-]+)"/g)].map(m => [m[2], !!m[1]]);
-    assert.equal(rules.length, 5, `${p.rel} 應有 5 條規則卡`);
-    assert.deepEqual(rules.map(r => r[1]), [true, true, false, false, false], `${p.rel} 最常踩雷的兩條應排在最前面：${rules}`);
-    assert.deepEqual(rules.slice(0, 2).map(r => r[0]), ["rule-photo", "rule-binoculars"], `${p.rel} 踩雷規則應為攝影、望遠鏡`);
-    // 兩條禁令收在同一塊淡紅底裡，「禁止」標籤只出現一次（不在每條重複）
-    const warnGroup = h.match(/<div class="guide-group is-warn">[\s\S]*?<\/article><\/div>/);
-    assert.ok(warnGroup, `${p.rel} 禁令應收在同一塊 .guide-group.is-warn`);
-    assert.equal((h.match(/class="guide-rule-tag"/g) || []).length, 1, `${p.rel} 「禁止」標籤只應出現一次`);
-    assert.equal((warnGroup[0].match(/<article class="guide-rule is-warn"/g) || []).length, 2, `${p.rel} 禁令那塊應有兩條規則`);
-    // 不再有編號、說明框、跳轉列這些重複的裝飾
-    for (const bad of ["guide-rule-no", "guide-callout", "guide-jump", "guide-swatch-card", "guide-map-item"]) assert.equal(h.includes(bad), false, `${p.rel} 不應再有 ${bad}`);
-    // 三個段落標題都帶計數；主標下的一行目錄（規定、手燈顏色、常見問題）計數與段落標題一致
-    const map = h.match(/<nav class="guide-map"[\s\S]*?<\/nav>/);
-    assert.ok(map, `${p.rel} 主標下應有一行目錄`);
-    assert.deepEqual([...map[0].matchAll(/href="guide\/#([\w-]+)"/g)].map(m => m[1]), ["rules", "check", "try", "colors", "faq"], `${p.rel} 主標目錄應依序連到五段`);
+    // 整頁沿用首頁的元件：每段開頭是首頁那種區塊標題（英文小標＋粗標題，標題不帶計數）；
+    // 不再有本頁導覽、浮動按鈕、圖示目錄、段落圖示、分組、手燈試色、摺疊式常見問題
     for (const id of ["rules", "check", "try", "colors", "faq"]) {
-      const headCount = h.match(new RegExp(`<h2 id="${id}H">[^<]*<span class="count">([^<]*)</span>`));
-      assert.ok(headCount, `${p.rel} #${id} 標題應帶計數`);
-      assert.equal(map[0].match(new RegExp(`<a href="guide/#${id}">[\\s\\S]*?</a>`))[0].includes(headCount[1]), true, `${p.rel} 主標目錄 #${id} 的計數應與段落標題一致`);
+      assert.match(h, new RegExp(`<div class="home-head">\\s*<p class="home-eyebrow" aria-hidden="true">[^<]+</p>\\s*<h2 id="${id}H">[^<]+</h2>`), `${p.rel} #${id} 應用首頁的區塊標題`);
     }
-    // 嚴重的禁止字眼紅字標示：兩張禁止規則卡都有，文案的 ** 記號不能漏到頁面、結構化資料或導覽
-    assert.equal(h.includes("**"), false, `${p.rel} 不應有沒轉換的 ** 記號`);
+    for (const bad of ['id="tourRail"', 'id="tourFab"', "guide-map", "guide-sec-ico", "guide-group", "guide-check-group", "guide-faq-ico", "data-pen", "<details", "guide-alert", "guide-rule-no", "guide-callout", "guide-jump", "guide-swatch-card"]) {
+      assert.equal(h.includes(bad), false, `${p.rel} 不應再有 ${bad}`);
+    }
+    // 現場規定：跟首頁同一種卡（.home-note），兩條禁令排最前（警示膠帶＋禁止標誌、紅字），手燈那張是會換色的手燈；這頁的卡不是連結
+    const cardOf = id => {
+      const i = h.indexOf(`<li class="home-note guide-rule`, h.indexOf(`id="${id}"`) - 60);
+      const j = h.indexOf('<li class="home-note', i + 1);
+      return h.slice(i, j > 0 ? j : h.indexOf("</section>", i));
+    };
+    const rules = [...h.matchAll(/<li class="home-note guide-rule( is-warn)?" id="(rule-[\w-]+)"/g)].map(m => [m[2], !!m[1]]);
+    assert.equal(rules.length, 5, `${p.rel} 應有 5 條規定`);
+    assert.deepEqual(rules.map(r => r[1]), [true, true, false, false, false], `${p.rel} 最常踩雷的兩條應排在最前面：${rules}`);
+    assert.deepEqual(rules.slice(0, 2).map(r => r[0]), ["rule-photo", "rule-binoculars"], `${p.rel} 踩雷規定應為攝影、望遠鏡`);
     for (const id of ["rule-photo", "rule-binoculars"]) {
-      assert.match(h.match(new RegExp(`<article class="guide-rule is-warn" id="${id}"[\\s\\S]*?</article>`))[0], /<strong class="guide-hot">/, `${p.rel} ${id} 應有紅字標示`);
+      assert.match(cardOf(id), /^<li [^>]*>\s*<span class="hn-art" aria-hidden="true"><span class="hn-sign">/, `${p.rel} ${id} 應是禁止標誌`);
+      assert.match(cardOf(id), /<strong class="guide-hot">/, `${p.rel} ${id} 應有紅字標示`);
     }
+    assert.match(cardOf("rule-penlight"), /<span class="hn-art" aria-hidden="true"><span class="hl-lamp-stick hn-stick"/, `${p.rel} 手燈那條應是會換色的手燈`);
+    for (const [id] of rules) assert.equal(/<a\s/.test(cardOf(id)), false, `${p.rel} ${id} 這頁的規定卡不應是連結`);
+    // 文案的 ** 記號不能漏到頁面、結構化資料
+    assert.equal(h.includes("**"), false, `${p.rel} 不應有沒轉換的 ** 記號`);
     // 望遠鏡：所有場次都不能帶，不寫成只限日本場
-    const bino = h.match(/<article class="guide-rule is-warn" id="rule-binoculars"[\s\S]*?<\/article>/)[0];
-    assert.equal(/日本場|海外|in Japan|Overseas|国内公演|海外公演/.test(bino), false, `${p.rel} 望遠鏡規定不應限定日本場`);
-    // 找歌、篩選交給首頁：這頁不應再有搜尋框、篩選膠囊、檢視切換、大型歌單表
+    assert.equal(/日本場|海外|in Japan|Overseas|国内公演|海外公演/.test(cardOf("rule-binoculars")), false, `${p.rel} 望遠鏡規定不應限定日本場`);
+    // 出發檢查清單：首頁同一張門票（票根＋READY! 章）；看座位那項後面接 3D 場館的連結
+    assert.match(h, /<div class="home-note is-prep guide-check" data-check-key="guide-check"/, `${p.rel} 出發檢查清單應是首頁那張門票`);
+    assert.equal(h.includes('<span class="hn-stamp">READY!</span>'), true, `${p.rel} 門票應有 READY! 章`);
+    assert.match(h, /data-check="seat"[\s\S]*?<\/label><a class="guide-check-link" href="venue\/ariake-arena\/">/, `${p.rel} 看座位那項應連到 3D 場館`);
+    // 應援動作：六張動作卡都有圖示，節奏圖（亮的格）跟 data-hits 一致
+    assert.equal((h.match(/<span class="gt-ico"><svg aria-hidden="true"><use href="#i-/g) || []).length, 6, `${p.rel} 每張動作卡都應有圖示`);
+    for (const m of h.matchAll(/data-hits="([01]{4})"[^>]*>[\s\S]*?<span class="try-mini" aria-hidden="true">([\s\S]*?)<\/span>/g)) {
+      assert.equal([...m[2].matchAll(/<i( class="on")?><\/i>/g)].map(x => (x[1] ? "1" : "0")).join(""), m[1], `${p.rel} 節奏圖應跟 data-hits 一致`);
+    }
+    // 找歌、篩選交給歌曲練習頁：這頁不應再有搜尋框、篩選膠囊、檢視切換、大型歌單表
     for (const bad of ['id="guideQ"', 'type="search"', "data-fc=", "data-fa=", "data-fk=", "data-view=", 'class="guide-item"', 'id="guideList"', 'id="guidePlay"']) {
       assert.equal(h.includes(bad), false, `${p.rel} 不應再有重複的歌單工具：${bad}`);
     }
-    // 色票牆：涵蓋所有可索引的歌（與 sitemap 的歌曲頁一致），每首只出現一次，不寫死
+    // 手燈顏色：涵蓋所有可索引的歌（與 sitemap 的歌曲頁一致），每首只出現一次，不寫死
     const ids = [...h.matchAll(/<a class="guide-pill-song(?: is-must)?" href="song\/([^/]+)\/"/g)].map(m => m[1]);
-    assert.equal(new Set(ids).size, ids.length, `${p.rel} 色票牆不應重複`);
-    assert.deepEqual([...ids].sort(), [...indexableIds].sort(), `${p.rel} 色票牆應涵蓋全部可索引的歌`);
-    assert.equal(ids.includes("renaesaiban") || ids.includes("unknownmothergoose"), false, `${p.rel} 色票牆不應包含整理中或未發行的歌`);
-    // 色票表：一張卡片底、每個主色一列，照 PEN_ORDER 排，每列有可直接連結的 id
+    assert.equal(new Set(ids).size, ids.length, `${p.rel} 手燈顏色不應重複`);
+    assert.deepEqual([...ids].sort(), [...indexableIds].sort(), `${p.rel} 手燈顏色應涵蓋全部可索引的歌`);
+    assert.equal(ids.includes("renaesaiban") || ids.includes("unknownmothergoose"), false, `${p.rel} 手燈顏色不應包含整理中或未發行的歌`);
+    // 一個主色一張卡，照 PEN_ORDER 排，每張有可直接連結的 id、一支那個顏色的手燈
     const rowTags = [...h.matchAll(/<section class="guide-color" id="([\w-]+)" data-g="([^"]+)"/g)].map(m => ({ id: m[1], k: m[2] }));
     const rowKeys = rowTags.map(c => c.k);
-    assert.ok(rowKeys.length >= 5, `${p.rel} 色票表應有多列`);
-    assert.equal((h.match(/<div class="guide-wall">/g) || []).length, 1, `${p.rel} 色票表應是同一塊卡片底`);
-    assert.deepEqual(rowKeys.filter(k => k !== "none"), ["青", "水", "白", "赤", "桃", "紫", "橙", "黄", "緑", "彩"].filter(k => rowKeys.includes(k)), `${p.rel} 色列應照 PEN_ORDER 排`);
-    assert.equal(new Set(rowTags.map(c => c.id)).size, rowTags.length, `${p.rel} 色列 id 不應重複`);
-    // 必練曲在膠囊上有星號（螢幕閱讀器念出「必練」），數量等於必練曲中有在牆上的
+    assert.ok(rowKeys.length >= 5, `${p.rel} 應有多張色卡`);
+    assert.equal((h.match(/<div class="guide-wall">/g) || []).length, 1, `${p.rel} 色卡應排在同一面牆`);
+    assert.deepEqual(rowKeys.filter(k => k !== "none"), ["青", "水", "白", "赤", "桃", "紫", "橙", "黄", "緑", "彩"].filter(k => rowKeys.includes(k)), `${p.rel} 色卡應照 PEN_ORDER 排`);
+    assert.equal(new Set(rowTags.map(c => c.id)).size, rowTags.length, `${p.rel} 色卡 id 不應重複`);
+    assert.equal((h.match(/<span class="gc-stick" aria-hidden="true"><\/span>/g) || []).length, rowTags.length, `${p.rel} 每張色卡都應有一支手燈`);
+    // 必練曲在膠囊上有星號（螢幕閱讀器念出「必練」）
     assert.ok((h.match(/class="guide-pill-song is-must"/g) || []).length >= 5, `${p.rel} 必練曲應有標記`);
-    // 主標：目錄在 h1 下面、說明之後是兩顆按鈕（去首頁挑歌是主要按鈕、巡演預習是淺底按鈕）；頁尾不再重複放
-    const hero = h.match(/<section class="tour-hero guide-hero"[\s\S]*?<\/section>/)[0];
-    assert.ok(hero.indexOf('class="guide-map"') < hero.indexOf('class="tour-lead"') && hero.indexOf('class="tour-lead"') < hero.indexOf('class="tour-cta guide-cta"'), `${p.rel} 主標順序應為 h1 → 目錄 → 說明 → 按鈕`);
-    assert.match(hero, new RegExp(`<a class="btn primary tour-cta-main guide-home-link" href="songs/">[^<]*${songCount}`), `${p.rel} 主標應有「到歌曲練習挑歌（${songCount} 首）」按鈕`);
-    assert.match(hero, /<a class="btn ghost tour-cta-main guide-tour-link" href="tour\/utattemita-2027\/">/, `${p.rel} 主標應有巡演預習按鈕`);
+    // 主標：h1 → 一句話 → 兩顆按鈕（去歌曲練習挑歌是主要按鈕、看手燈顏色是淺底按鈕）；旁邊一把手燈扇；頁尾不再重複放導流
+    const hero = h.match(/<section class="guide-hero"[\s\S]*?<\/section>/)[0];
+    assert.ok(hero.indexOf("<h1") < hero.indexOf('class="guide-lead"') && hero.indexOf('class="guide-lead"') < hero.indexOf('class="guide-cta"'), `${p.rel} 主標順序應為 h1 → 說明 → 按鈕`);
+    assert.match(hero, new RegExp(`<a class="btn primary guide-home-link" href="songs/">[^<]*${songCount}`), `${p.rel} 主標應有「到歌曲練習挑歌（${songCount} 首）」按鈕`);
+    assert.match(hero, /<a class="btn ghost guide-colors-link" href="guide\/#colors">/, `${p.rel} 主標應有看手燈顏色的按鈕`);
+    assert.ok((hero.match(/<span class="guide-fan" aria-hidden="true">([\s\S]*?)<\/span>/)[1].match(/<i /g) || []).length >= 6, `${p.rel} 主標應有一把手燈扇`);
     assert.equal(/guide-foot-cta|tour-foot-cta/.test(h), false, `${p.rel} 頁尾不應再重複放導流連結`);
   }
 
   const llms = fs.readFileSync(path.join(dir, "llms.txt"), "utf8");
   assert.equal(llms.includes("演唱會新手須知與全曲手燈顏色：https://ado.kuti.cc/guide/"), true, "llms.txt 應列出攻略頁");
   const homeHtml = fs.readFileSync(path.join(dir, "index.html"), "utf8");
-  assert.match(homeHtml, /<nav class="bar-nav"[\s\S]*?data-nav="home" aria-current="page"[\s\S]*?href="songs\/"[\s\S]*?href="guide\/"[\s\S]*?href="tour\/utattemita-2027\/"/, "頂欄導覽應含首頁、歌曲練習、新手須知與 2027 巡迴連結");
-  assert.match(fs.readFileSync(path.join(dir, "songs/index.html"), "utf8"), /<section class="home-guide" id="homeGuide"[\s\S]*?href="guide\/"[\s\S]*?<\/section>/, "歌曲練習頁的練習原則區塊應有攻略頁入口");
+  assert.match(homeHtml, /<nav class="bar-nav"[\s\S]*?data-nav="home" aria-current="page"[\s\S]*?href="songs\/"[\s\S]*?href="venue\/"[\s\S]*?href="guide\/"[\s\S]*?href="tour\/utattemita-2027\/"/, "頂欄導覽應含首頁、歌曲練習、3D 場館、新手須知與 2027 巡迴連結");
   assert.equal(fs.readFileSync(path.join(dir, "tour/utattemita-2027/index.html"), "utf8").includes('class="tint-link guide-entry-link" href="guide/"'), true, "巡演頁現場小提醒應連到攻略頁");
   assert.equal(fs.readFileSync(path.join(dir, "song/show/index.html"), "utf8").includes('<a href="guide/">'), true, "歌曲頁頁尾應連到攻略頁");
 
@@ -1196,36 +1204,60 @@ await test("巡演專頁（手機版面）：無橫向捲動、浮動導覽按�
   await page.waitForFunction(() => !document.getElementById("tourRail").classList.contains("is-open") && document.getElementById("faq").getBoundingClientRect().top < innerHeight);
 }, { viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true });
 
-await test("攻略＆手燈小抄（guide/）：首頁導流、規則在色票表前、禁令收成一塊、色列可直接連結、無重複歌單工具、色票膠囊進歌曲頁再返回、主標目錄導流、外觀與語言", async page => {
+await test("攻略＆手燈小抄（guide/）：首頁導流、規定在手燈顏色前、禁令卡、色卡可直接連結、無重複歌單工具、門票勾選蓋章、動作示範、膠囊進歌曲頁再返回、主標按鈕、外觀與語言", async page => {
   await page.goto(BASE);
   await page.click('#homeNotes a.tint-link[href="guide/"]');
   await page.waitForURL("**/guide/");
   assert.match(await page.textContent("#guideH"), /新手須知/);
 
-  // 畫面上 #rules 在 #colors 上面，#colors 在 #faq 上面；最常踩雷的兩條規則排最前面、帶標記
+  // 畫面上 #rules 在 #colors 上面，#colors 在 #faq 上面；最常踩雷的兩條規定排最前面、是禁止標誌
   const tops = await page.evaluate(() => ["rules", "colors", "faq"].map(id => document.getElementById(id).getBoundingClientRect().top + scrollY));
   assert.ok(tops[0] < tops[1] && tops[1] < tops[2], `區塊順序應為 #rules → #colors → #faq：${tops}`);
   assert.equal(await page.locator("#rules .guide-rule").count(), 5);
   assert.deepEqual(await page.$$eval("#rules .guide-rule.is-warn", els => els.map(e => e.id)), ["rule-photo", "rule-binoculars"]);
-  assert.equal(await page.isVisible("#rules .guide-group.is-warn .guide-rule-tag"), true, "禁令那塊應有「禁止」標籤");
+  assert.equal(await page.isVisible("#rule-photo .hn-sign"), true, "禁令卡應有禁止標誌");
 
-  // 找歌、篩選交給首頁：沒有搜尋框、篩選膠囊、檢視切換、大型歌單表
+  // 找歌、篩選交給歌曲練習頁：沒有搜尋框、篩選膠囊、檢視切換、大型歌單表
   assert.equal(await page.locator('main input:not([type="checkbox"]), main [type="search"], [data-fc], [data-fa], [data-fk], [data-view], .guide-item, #guideList, #guidePlay').count(), 0, "攻略頁不應有重複的找歌工具");
 
-  // 色票牆：每張色卡的膠囊數＝卡頭曲數，總數＝全部可索引的歌（每首只出現一次）
+  // 手燈顏色：每張色卡的膠囊數＝卡頭曲數，總數＝全部可索引的歌（每首只出現一次）
   const wall = await page.evaluate(() => [...document.querySelectorAll("#colors .guide-color")].map(c => ({ g: c.dataset.g, n: parseInt(c.querySelector("h3 .count").textContent, 10), ids: [...c.querySelectorAll("a.guide-pill-song")].map(a => a.dataset.id) })));
-  assert.ok(wall.length >= 5, "色票表應有多列");
-  assert.ok(wall.every(c => c.ids.length === c.n && c.n > 0), "每一列的曲數應與膠囊數一致");
+  assert.ok(wall.length >= 5, "應有多張色卡");
+  assert.ok(wall.every(c => c.ids.length === c.n && c.n > 0), "每張色卡的曲數應與膠囊數一致");
   const allIds = wall.flatMap(c => c.ids);
-  assert.equal(new Set(allIds).size, allIds.length, "色票牆每首歌只出現一次");
+  assert.equal(new Set(allIds).size, allIds.length, "每首歌只出現一次");
   const indexable = await page.evaluate(() => fetch("sitemap.xml").then(r => r.text())).then(x => [...x.matchAll(/<loc>https:\/\/ado\.kuti\.cc\/song\/([^/]+)\/<\/loc>/g)].map(m => m[1]));
-  assert.deepEqual([...allIds].sort(), [...indexable].sort(), "色票牆應涵蓋全部可索引的歌");
-  // 主色：膠囊所在的列＝那首歌的第一個手燈色；迷你色點只放「其他」顏色（主色已經是那一列的色點，不重複）
+  assert.deepEqual([...allIds].sort(), [...indexable].sort(), "手燈顏色應涵蓋全部可索引的歌");
+  // 主色：膠囊所在的卡＝那首歌的第一個手燈色；迷你色點只放「其他」顏色
   const blue = wall.find(c => c.g === "青");
-  assert.ok(blue && blue.ids.includes("usseewa"), "うっせぇわ（青赤）應在主色藍色列");
+  assert.ok(blue && blue.ids.includes("usseewa"), "うっせぇわ（青赤）應在藍色那張卡");
   assert.equal(await page.locator('#colors a.guide-pill-song[data-id="usseewa"] .guide-pill-dots i').count(), 1, "雙色歌只帶一顆其他顏色的迷你色點");
 
-  // 色列可以直接連結：#color-red 捲到紅色那一列
+  // 門票：勾一項 → 寫「已完成 1／9」、出現全部重勾；全部勾完 → 蓋 READY! 章；全部重勾 → 回到 0
+  await page.evaluate(() => localStorage.removeItem("guide-check"));
+  await page.reload();
+  const prog = () => page.textContent(".guide-check [data-check-prog]");
+  assert.match(await prog(), /0/);
+  await page.locator('.guide-check label:has(input[data-check="strap"])').click();
+  assert.match(await prog(), /1/);
+  assert.equal(await page.isVisible(".guide-check [data-check-reset]"), true, "勾了之後應出現全部重勾");
+  const boxes = page.locator(".guide-check input[data-check]");
+  for (let i = 0; i < await boxes.count(); i++) if (!(await boxes.nth(i).isChecked())) await page.locator(".guide-check .home-check label").nth(i).click();
+  assert.equal(await page.evaluate(() => document.querySelector(".guide-check").classList.contains("is-ready")), true, "全部勾完應蓋 READY! 章");
+  await page.click(".guide-check [data-check-reset]");
+  assert.match(await prog(), /0/);
+  assert.equal(await page.evaluate(() => document.querySelector(".guide-check").classList.contains("is-ready") || !!localStorage.getItem("guide-check")), false, "全部重勾後應清掉章和勾選紀錄");
+
+  // 應援動作：點「反拍拍手」→ 那張卡按下、說明換成那個動作；再點一次停下
+  const off = page.locator('[data-try-act="offbeat"]');
+  await page.locator('[data-try-sound]').click();
+  await off.click();
+  assert.equal(await off.getAttribute("aria-pressed"), "true");
+  assert.notEqual(await page.textContent(".try-cap"), await page.getAttribute(".try-cap", "data-idle"), "點了動作，說明應換成那個動作");
+  await off.click();
+  assert.equal(await off.getAttribute("aria-pressed"), "false", "再點一次應停下");
+
+  // 色卡可以直接連結：#color-red 捲到紅色那張
   await page.goto(BASE + "guide/#color-red");
   await page.waitForFunction(() => Math.abs(document.getElementById("color-red").getBoundingClientRect().top) < innerHeight / 2);
 
@@ -1241,18 +1273,17 @@ await test("攻略＆手燈小抄（guide/）：首頁導流、規則在色票�
   await page.click(".songbar a.ib");
   await page.waitForFunction(() => location.pathname.endsWith("/guide/"));
 
-  // 主標目錄跳到現場規定、手燈顏色；主標按鈕去首頁挑歌（曲數＝首頁全部歌）、去巡演預習
-  await page.click('.guide-map a[href="guide/#colors"]');
+  // 主標按鈕：看手燈顏色 → 跳到 #colors；到歌曲練習挑歌（曲數＝全部歌）
+  await page.evaluate(() => scrollTo(0, 0));
+  await page.click(".guide-colors-link");
   await page.waitForFunction(() => location.hash === "#colors" && document.getElementById("colors").getBoundingClientRect().top < innerHeight);
-  await page.click('.guide-map a[href="guide/#rules"]');
-  await page.waitForFunction(() => location.hash === "#rules");
-  assert.equal(await page.getAttribute(".guide-cta .guide-tour-link", "href"), "tour/utattemita-2027/");
+  await page.evaluate(() => scrollTo(0, 0));
   await page.click(".guide-home-link");
   await page.waitForFunction(() => location.pathname === "/songs/");
   const all = await page.evaluate(() => window.ADO_SONGS.SONGS.length);
   await page.goBack();
   await page.waitForFunction(() => location.pathname.endsWith("/guide/"));
-  assert.match(await page.textContent(".guide-home-link"), new RegExp(`${all}`), "去首頁挑歌的曲數應等於首頁全部歌");
+  assert.match(await page.textContent(".guide-home-link"), new RegExp(`${all}`), "去歌曲練習挑歌的曲數應等於全部歌");
 
   // 外觀切換、語言連結
   await page.click("#barMenuBtn");
@@ -1270,49 +1301,65 @@ await test("攻略＆手燈小抄（guide/）：首頁導流、規則在色票�
   await page.waitForURL("**/en/song/usseewa/");
 });
 
-await test("攻略＆手燈小抄（手機版面）：三語無橫向捲動、列改上下排、浮動導覽", async page => {
+await test("攻略＆手燈小抄（手機版面）：三語無橫向捲動、規定一欄、動作卡兩欄、色卡一欄、手燈扇不壓到標題", async page => {
   for (const url of ["guide/", "en/guide/", "jp/guide/"]) {
     await page.goto(BASE + url);
     const [sw, cw] = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]);
     assert.ok(sw <= cw, `${url}：scrollWidth ${sw} > ${cw}`);
-    // 手機上規定、色列都改成上下排（標籤在上、內容在下），每顆膠囊都不超出畫面
-    const [cols, over] = await page.evaluate(() => [
-      [".guide-rule", ".guide-color"].map(s => getComputedStyle(document.querySelector(s)).gridTemplateColumns.split(" ").length),
-      [...document.querySelectorAll(".guide-pill-song")].filter(a => a.getBoundingClientRect().right > document.documentElement.clientWidth + 0.5).length
-    ]);
-    assert.deepEqual(cols, [1, 1], `${url}：手機規定與色列應為上下排`);
-    assert.equal(over, 0, `${url}：有歌名膠囊超出畫面`);
+    const r = await page.evaluate(() => {
+      const cw = document.documentElement.clientWidth, cols = s => getComputedStyle(document.querySelector(s)).gridTemplateColumns.split(" ").length;
+      const out = sel => [...document.querySelectorAll(sel)].filter(a => a.getBoundingClientRect().right > cw + 0.5).length;
+      // 手燈扇在標題上面：最低的那支（外側幾支會往下沉）也不能壓到英文小標
+      const fanBottom = Math.max(...[...document.querySelectorAll(".guide-fan i")].map(i => i.getBoundingClientRect().bottom));
+      return {
+        cols: [cols(".guide-rules"), cols(".guide-try"), cols(".guide-try-btns")],
+        wallCols: getComputedStyle(document.querySelector(".guide-wall")).columnCount,
+        // 常見問題的泡泡捲到之前是從旁邊滑進來的（還在畫面外），不算超出；真的超出會讓 scrollWidth 變大，上面已經量過
+        over: out(".guide-hero, .guide-rule, .guide-check, .guide-try-btn, .guide-color, .guide-pill-song"),
+        fanClear: fanBottom <= document.querySelector(".guide-hero .home-eyebrow").getBoundingClientRect().top + 1
+      };
+    });
+    assert.deepEqual(r.cols, [1, 1, 2], `${url}：手機規定一欄、舞台和動作卡上下排、動作卡兩欄：${r.cols}`);
+    assert.equal(r.wallCols, "1", `${url}：手機色卡應排成一欄`);
+    assert.equal(r.over, 0, `${url}：有卡片、膠囊或對話泡泡超出畫面`);
+    assert.equal(r.fanClear, true, `${url}：主標的手燈扇壓到英文小標`);
   }
-  // 浮動導覽：主標捲出畫面才出現（#rules 緊接在主標下面，所以捲到第三條規則）
-  await page.goto(BASE + "guide/");
-  await page.evaluate(() => document.getElementById("rule-penlight").scrollIntoView());
-  await page.waitForFunction(() => document.getElementById("tourFab").classList.contains("is-shown"));
-  await page.click("#tourFab");
-  await page.click('#tourRail a[data-sec="colors"]');
-  await page.waitForFunction(() => !document.getElementById("tourRail").classList.contains("is-open") && document.getElementById("colors").getBoundingClientRect().top < innerHeight);
-  await page.click("#tourFab");
-  await page.click('#tourRail a[data-sec="faq"]');
-  await page.waitForFunction(() => !document.getElementById("tourRail").classList.contains("is-open") && document.getElementById("faq").getBoundingClientRect().top < innerHeight);
 }, { viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true });
 
-await test("攻略＆手燈小抄（桌機版面）：左欄標籤｜右欄內容、三段共用同一條標籤欄、內容左緣一致", async page => {
+await test("攻略＆手燈小抄（桌機版面）：規定兩張禁令＋三張、門票票根在左、舞台｜動作卡、色卡兩欄、常見問題左右兩欄、左緣一致", async page => {
   for (const url of ["guide/", "en/guide/"]) {
     await page.goto(BASE + url);
     const r = await page.evaluate(() => {
-      const box = e => e.getBoundingClientRect();
-      // 每一列都是兩欄；規定標題、色名在同一條左緣，規定說明、歌名膠囊在同一條左緣（整頁一條連續的欄線）
-      const rows = [...document.querySelectorAll(".guide-rule, .guide-color")];
-      const cols = new Set(rows.map(el => getComputedStyle(el).gridTemplateColumns.split(" ").length));
-      const labelLefts = new Set(rows.map(el => Math.round(box(el.querySelector(".guide-label")).left)));
-      const bodyLefts = new Set(rows.map(el => Math.round(box(el.querySelector(".guide-rule-body, .guide-pills")).left)));
-      // 主標、目錄、段落標題、規定、色票表、附註、常見問題的左緣都是同一條
-      const lefts = [".guide-hero h1", ".guide-map", "#rulesH", ".guide-rules", "#colorsH", ".guide-wall", "#colors .guide-note", "#faqH", ".faq-list"].map(s => Math.round(box(document.querySelector(s)).left));
-      return { cols: [...cols], labelLefts: labelLefts.size, bodyLefts: bodyLefts.size, lefts };
+      const box = e => e.getBoundingClientRect(), cols = el => getComputedStyle(el).gridTemplateColumns.split(" ").length;
+      // 現場規定：跟首頁一樣，第一排兩張禁令、第二排三張
+      const rows = {};
+      for (const c of document.querySelectorAll("#rules .guide-rule")) { const t = Math.round(box(c).top); rows[t] = (rows[t] || 0) + 1; }
+      const ruleRows = Object.keys(rows).sort((a, b) => a - b).map(k => rows[k]);
+      const stub = box(document.querySelector(".guide-check .hn-stub")), ticket = box(document.querySelector(".guide-check .hn-ticket"));
+      const stage = box(document.querySelector(".guide-try-stage")), btns = box(document.querySelector(".guide-try-btns"));
+      // 主標卡、各段標題和內容、常見問題左欄的左緣都是同一條
+      const lefts = [".guide-hero", "#rules .home-head", ".guide-rules", "#check .home-head", ".guide-check", "#try .home-head", ".guide-try", "#colors .home-head", ".guide-wall", ".faq-side"].map(s => Math.round(box(document.querySelector(s)).left));
+      return {
+        ruleRows,
+        ticketSide: stub.right <= ticket.left + 1,
+        checkCols: cols(document.querySelector(".guide-check .home-check")),
+        trySide: stage.right <= btns.left,
+        btnCols: cols(document.querySelector(".guide-try-btns")),
+        cardLefts: new Set([...document.querySelectorAll(".guide-color")].map(c => Math.round(box(c).left))).size,
+        faqCols: cols(document.getElementById("faq")),
+        lefts,
+        fan: getComputedStyle(document.querySelector(".guide-fan")).display
+      };
     });
-    assert.deepEqual(r.cols, [2], `${url}：桌機每一列都應是兩欄`);
-    assert.equal(r.labelLefts, 1, `${url}：標籤欄左緣應一致`);
-    assert.equal(r.bodyLefts, 1, `${url}：內容欄左緣應一致（規定與色票表共用同一條欄線）`);
-    assert.equal(new Set(r.lefts).size, 1, `${url}：內容左緣應一致：${r.lefts}`);
+    assert.deepEqual(r.ruleRows, [2, 3], `${url}：規定應是兩張禁令一排、其他三張一排：${r.ruleRows}`);
+    assert.equal(r.ticketSide, true, `${url}：門票的票根應在勾選清單左邊`);
+    assert.equal(r.checkCols, 2, `${url}：勾選清單應兩欄`);
+    assert.equal(r.trySide, true, `${url}：舞台卡應在動作卡左邊`);
+    assert.equal(r.btnCols, 2, `${url}：動作卡應兩欄`);
+    assert.equal(r.cardLefts, 2, `${url}：色卡應排成兩欄`);
+    assert.equal(r.faqCols, 2, `${url}：常見問題應是左標題｜右對話`);
+    assert.equal(new Set(r.lefts).size, 1, `${url}：主標卡和各段左緣應一致：${r.lefts}`);
+    assert.notEqual(r.fan, "none", `${url}：主標應有手燈扇`);
   }
 }, { viewport: { width: 1280, height: 900 } });
 
@@ -1380,7 +1427,7 @@ await test("無障礙（A11y）稽核：圖片 alt、按鈕名稱、表單標籤
   };
 
   await page.goto(BASE + "songs/");
-  await page.waitForFunction(() => document.querySelectorAll("#songList li").length > 0);
+  await page.waitForFunction(() => document.querySelectorAll("#songList li.tile").length > 0);
   await auditPage("歌曲練習頁");
   await page.goto(BASE);
   await page.waitForFunction(() => document.querySelectorAll("#glass .glass-card").length > 0);

@@ -74,7 +74,7 @@ const {
   ACT_MAP, PENC, PEN_ORDER, TIER_LABEL, esc, fmt, isoDuration, isNote, isOffbeat,
   penOf: sharedPenOf, penDots: sharedPenDots, jaHTML, jaStaticHTML, songCueHighlights,
   relatedOf: sharedRelatedOf, songInlineSummary: sharedSongInlineSummary,
-  mainAct, lineAct, paperTip, paperActsHTML, songIndexHTML
+  mainAct, lineAct, paperTip, paperActsHTML
 } = require(renderModPath);
 const LYRICS = require(path.join(root, "song-lyrics.js"));
 const LYRICS_LIVE = require(path.join(root, "song-lyrics-live.js"));
@@ -82,6 +82,24 @@ const { SONGS, UT, PEN, BEAT = {}, CLIMAX = {}, SERIES, PRACTICE = {} } = requir
 const { TOURS = [] } = fs.existsSync(path.join(root, "tours.js")) ? require(path.join(root, "tours.js")) : {};
 // 演唱會新手攻略＆全曲手燈顏色總表（guide/）的三語文案；歌單與顏色由下面從 SONGS 算
 const { GUIDE } = require(path.join(root, "guide-data.js"));
+// 新手須知的線條圖示（24×24、只描邊；顏色、粗細由 CSS 給）：首頁「新手須知」那塊和新手須知頁共用
+const GUIDE_ICONS = {
+  camera: '<path d="M3.5 8.5h3.2l1.8-2.8h7l1.8 2.8h3.2v10.3H3.5z"/><circle cx="12" cy="13.2" r="3.4"/>',
+  binoculars: '<circle cx="6.8" cy="15.6" r="3.6"/><circle cx="17.2" cy="15.6" r="3.6"/><path d="M4 13.2l2.2-7.4h3.4v9.6M20 13.2l-2.2-7.4h-3.4v9.6M9.6 10.4h4.8"/>',
+  dress: '<path d="M8.6 4.2L4 6.8l1.9 4 2.1-1V20h8V9.8l2.1 1 1.9-4-4.6-2.6c-.6 1.6-1.9 2.5-3.4 2.5s-2.8-.9-3.4-2.5z"/>',
+  mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/>',
+  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.6v.2"/>',
+  star: '<path d="M12 3.5l2.6 5.3 5.9.9-4.25 4.1 1 5.85L12 16.9l-5.25 2.75 1-5.85L3.5 9.7l5.9-.9z"/>',
+  sound: '<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/>'
+};
+// 每條規定卡上的英文小標和圖示（手燈那條用會換色的手燈，不用圖示；沒列到的規定用 info 圖示）
+const RULE_ART = {
+  "rule-photo": ["NO PHOTOS · NO REC", GUIDE_ICONS.camera],
+  "rule-binoculars": ["NO BINOCULARS", GUIDE_ICONS.binoculars],
+  "rule-penlight": ["PENLIGHT", ""],
+  "rule-dresscode": ["DRESS CODE", GUIDE_ICONS.dress],
+  "rule-etiquette": ["CHEER", GUIDE_ICONS.mic]
+};
 
 const relatedOf = (s, T) => sharedRelatedOf(s, SONGS, SERIES, T);
 const songInlineSummary = (s, code, pen, tips, lines, T) => sharedSongInlineSummary(s, code, pen, tips, lines, T, namePart);
@@ -290,6 +308,42 @@ const venueOg = (vid, name) => {
   return fs.existsSync(f) ? `${SITE}assets/venue-og/${vid}/${name}.jpg?v=${hash(fs.readFileSync(f))}` : null;
 };
 const venueTour = v => [...TOURS].sort((a, b) => (b.active ? 1 : 0) - (a.active ? 1 : 0)).find(t => (t.shows || []).some(sh => sh.venue3d === v.id));
+// 有 3D 場館列表（venue/）嗎：兩個以上場館有舞台製作才做；頂欄、頁尾的連結跟著它
+const HAS_VENUE_LIST = VENUES.filter(v => { const t = venueTour(v); return t && PRODUCTIONS[t.production || t.id]; }).length > 1;
+// 場館平面圖 SVG：看台照這個配置（可動席收起來的不畫）＋地板區＋舞台；場館頁的迷你座位圖和場館列表的卡片縮圖共用
+//   thumb：列表縮圖，只看不點（不可聚焦、沒有區名和目前座位的點，整張對螢幕閱讀器隱藏，卡片文字就是說明）
+function venueMapSvg(venue, prod, lang, VC, { seats = VENUE.allSeats(venue, prod), label = "", thumb = false } = {}) {
+  const S = 4, MW = venue.shell.walls.x + 4, MD = venue.shell.walls.z + 4;
+  const mx = x => +((x + MW) * S).toFixed(1), mz = z => +((z + MD) * S).toFixed(1);
+  const floorGroups = [...new Set(seats.filter(s => s.kind === "floor").map(s => s.block))].map(b => {
+    const ss = seats.filter(s => s.block === b);
+    const x0 = Math.min(...ss.map(s => s.x)) - .3, x1 = Math.max(...ss.map(s => s.x)) + .3;
+    const z0 = Math.min(...ss.map(s => s.z)) - .45, z1 = Math.max(...ss.map(s => s.z)) + .45;
+    return `<g class="vm-block vm-floorblock" data-block="${b}" data-level="1F" tabindex="0" role="button" aria-label="${esc(`${VC.floor} ${b}`)}"><rect class="vm-floor-seats" x="${mx(x0)}" y="${mz(z0)}" width="${((x1 - x0) * S).toFixed(1)}" height="${((z1 - z0) * S).toFixed(1)}" rx="3"/><text class="vm-label" x="${mx((x0 + x1) / 2)}" y="${mz((z0 + z1) / 2)}" text-anchor="middle" dominant-baseline="central">${b}</text></g>`;
+  }).join("");
+  const st = prod.stage, sz0 = VENUE.origin(venue, prod) + st.setback;
+  const stageSvg = `<rect class="vm-stage" x="${mx(-st.w / 2)}" y="${mz(sz0)}" width="${st.w * S}" height="${st.d * S}" rx="4"/><text class="vm-stage-label" x="${mx(0)}" y="${mz(sz0 + st.d / 2)}" text-anchor="middle" dominant-baseline="central">${esc(VC.stageMark)}</text>`;
+  const markSvg = thumb ? "" : `<g id="vmMark" class="vm-mark" style="display:none"><circle r="9"/><circle r="4"/></g>`;
+  // 展覽館只用一部分（製作有 partition）：畫出隔間牆，圖裁到牆為止
+  const ar = VENUE.area(venue, prod);
+  //   舞台不靠牆（front）：舞台後面是後台，畫一條幕、圖從幕前面開始
+  const backstage = ar.z0 > -venue.floor.d / 2 + 0.5;
+  const hline = z => `<line class="vm-partition" x1="${mx(-venue.shell.walls.x)}" y1="${mz(z)}" x2="${mx(venue.shell.walls.x)}" y2="${mz(z)}"/>`;
+  const wallSvg = (ar.wall != null ? hline(ar.wall) : "") + (backstage ? hline(ar.z0) : "");
+  let svg = VENUE.mapSvg(venue, { seats, scale: S, lang, label: esc(label), extra: wallSvg + stageSvg + floorGroups + markSvg });
+  if (ar.wall != null || backstage) svg = svg.replace(/viewBox="0 0 ([\d.]+) ([\d.]+)"/, (m, w, h) => {
+    const y0 = backstage ? mz(ar.z0 - 2) : 0, y1 = ar.wall != null ? mz(ar.wall + 2) : +h;
+    return `viewBox="0 ${y0} ${w} ${+(y1 - y0).toFixed(1)}"`;
+  });
+  // 舞台後方的區（可能不賣）在圖上淡一點
+  for (const b of (VENUE.layout(venue, prod).behind || [])) svg = svg.replace(`class="vm-block" data-block="${b}"`, `class="vm-block is-behind" data-block="${b}"`);
+  if (!thumb) return svg.replace('role="img"', `role="group" data-scale="${S}"`);
+  return svg
+    .replace(/ role="img" aria-label="[^"]*"/, ' aria-hidden="true" focusable="false"')
+    .replace(/<text class="vm-(?:label|stage-label)"[^>]*>[^<]*<\/text>/g, "")
+    .replace(/ tabindex="0" role="button" aria-label="[^"]*"/g, "")
+    .replace('class="venue-map"', 'class="venue-map venue-map-thumb" preserveAspectRatio="xMidYMid meet"');
+}
 
 let src = read("index.html");
 src = mustReplace(src, /<span class="build">[^<]*<\/span>/, () => `<span class="build">${VERSION} · <time datetime="${UPDATED}">${UPDATED}</time></span>`, "index.html span.build");
@@ -365,9 +419,9 @@ function translateTemplate(html, L, T) {
 
 // 英文、日文版在子資料夾：共用的 CSS、JS、圖示往上一層找；<html> 標上語言
 const NAV_COPY = {
-  zh: { label: "站內導覽", home: "首頁", songs: "歌曲練習", guide: "新手須知", tour: "2027 巡迴" },
-  en: { label: "Site navigation", home: "Home", songs: "Songs", guide: "Guide", tour: "2027 Tour" },
-  ja: { label: "サイト内ナビ", home: "トップ", songs: "曲で練習", guide: "初心者ガイド", tour: "2027ツアー" }
+  zh: { label: "站內導覽", home: "首頁", songs: "歌曲練習", guide: "新手須知", tour: "2027 巡迴", venue: "3D 場館" },
+  en: { label: "Site navigation", home: "Home", songs: "Songs", guide: "Guide", tour: "2027 Tour", venue: "3D Venues" },
+  ja: { label: "サイト内ナビ", home: "トップ", songs: "曲で練習", guide: "初心者ガイド", tour: "2027ツアー", venue: "3D会場" }
 };
 // 首頁模板（index.html）的 #home 裡有三種頁面的區塊：首頁 /、歌曲練習 songs/、歌曲頁 song/<id>/ 各自剝掉用不到的。
 // 每塊以那段的中文註解開頭、六格縮排的 </section> 結尾（裡面巢狀的 section 縮排更深，不會誤配）
@@ -378,8 +432,6 @@ const SECTION_RE = {
   songsHero: /[ \t]*<!-- 歌曲練習頁主視覺[\s\S]*?\n {6}<\/section>\n+/,
   latest: /[ \t]*<!-- 書架：最近幾首[\s\S]*?\n {6}<\/section>\n+/,
   songs: /[ \t]*<!-- 全部歌曲：[\s\S]*?\n {6}<\/section>\n+/,
-  songIndex: /[ \t]*<!-- 曲目索引[\s\S]*?\n {6}<\/section>\n+/,
-  homeGuide: /[ \t]*<!-- 應援練習說明[\s\S]*?\n {6}<\/section>\n+/,
   faq: /[ \t]*<!-- 常見問題 -->[\s\S]*?\n {6}<\/section>\n+/
 };
 const stripSections = (html, keys, label) => keys.reduce((h, k) => mustReplace(h, SECTION_RE[k], "", `${label} strip #${k}`), html);
@@ -389,10 +441,11 @@ const markPage = (html, kind) => mustReplace(html, /<html lang="([^"]+)" /, (m, 
 function renderBarNav(L, rest) {
   const n = NAV_COPY[L.code] || NAV_COPY.zh;
   const activeTour = TOURS.find(t => t.active) || TOURS[0];
-  const cur = rest === "" ? "home" : rest === "songs/" || rest.startsWith("song/") ? "songs" : rest === "guide/" ? "guide" : rest.startsWith("tour/") ? "tour" : "";
+  const cur = rest === "" ? "home" : rest === "songs/" || rest.startsWith("song/") ? "songs" : rest === "guide/" ? "guide" : rest.startsWith("tour/") ? "tour" : rest === "venue/" ? "venue" : "";
   const items = [
     ["home", "./", n.home],
     ["songs", "songs/", n.songs],
+    ...(HAS_VENUE_LIST ? [["venue", "venue/", n.venue]] : []),
     ["guide", "guide/", n.guide],
     ...(activeTour ? [["tour", `tour/${activeTour.id}/`, n.tour]] : [])
   ];
@@ -508,8 +561,8 @@ function renderLang(L) {
   const T = makeT(L.code);
   const GC = GUIDE.copy[L.code];
   const arrowIco = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 6l6 6-6 6"/></svg>`;
-  // 頁尾「網站」那組加一條攻略頁連結（首頁、歌曲頁、巡演頁、攻略頁都有）；文字放 guide-data.js，不進執行期字典
-  const tpl = mustReplace(langTemplate(L, T), '<button type="button" id="logBtn"', () => `<a href="guide/">${esc(GC.linkFoot)}</a>\n            <button type="button" id="logBtn"`, "footer guide link");
+  // 頁尾「網站」那組在歌曲練習後面加 3D 場館（有列表頁才有）和攻略頁連結，順序跟頂欄一樣；文字放 NAV_COPY、guide-data.js，不進執行期字典
+  const tpl = mustReplace(langTemplate(L, T), "<!-- build:foot-pages -->", () => `${HAS_VENUE_LIST ? `<a href="venue/">${esc((NAV_COPY[L.code] || NAV_COPY.zh).venue)}</a>\n            ` : ""}<a href="guide/">${esc(GC.linkFoot)}</a>`, "footer pages");
   const thumbHtml = (s, w, h, lazy) => s.yt
     ? `<img class="thumb" src="https://i.ytimg.com/vi/${s.yt}/mqdefault.jpg" alt="" width="${w}" height="${h}" decoding="async"${lazy ? ' loading="lazy"' : ""}>`
     : `<span class="thumb thumb-ph" aria-hidden="true" data-ch="${esc([...s.ja][0] || "")}"><span>${esc(s.upcoming ? T("預留曲目") : T("尚無 MV"))}</span></span>`;
@@ -523,28 +576,30 @@ function renderLang(L) {
   const usedActs = new Set(SONGS.flatMap(s => s.acts.filter(a => a !== "listen")));
   const homeLegendHtml = Object.keys(ACT_MAP).filter(a => usedActs.has(a)).map(a => `<span class="a-${a}">${icon(a)}${T(ACT_MAP[a].name)}</span>`).join("");
   const ORIGINAL_SONGS = SONGS.filter(s => !s.cover && !s.collab);
-  // 全部歌曲的封面格（跟 app.js 的 rowHtml 同一個樣子）：先預渲染原創曲前 24 首，每年第一首標年份
+  // 全部歌曲的音樂牆（跟 app.js 的 rowHtml／yearTileHtml 同一個樣子）：預渲染預設分類（原創曲）全部，每年前面一格年份
   const tileGlow = s => {
     const p = sharedPenOf(s, PEN, T);
     if (p.none) return "";
     const k = p.keys.find(x => x !== "彩" && PENC[x]);
     return k ? PENC[k][1] : (p.keys.includes("彩") ? "#a374ff" : "");
   };
-  const tileHtml = (s, year) => {
+  const tileHtml = s => {
     const glow = tileGlow(s);
     const cover = s.yt ? `<img class="thumb" src="https://i.ytimg.com/vi/${s.yt}/hqdefault.jpg" alt="" width="480" height="360" decoding="async" loading="lazy">` : thumbHtml(s, 480, 360, true);
     const live = s.liveVideo || (s.live && s.yt) ? `<span class="live-tag is-video">${T("Live 影片")}</span>` : "";
-    const tags = `${year ? `<span class="tile-year">${year}</span>` : ""}${live}`;
+    const tags = live;
     const acts = `${actIcons(s)}${s.free ? `<span class="free">${T("自由搖")}</span>` : ""}`;
     return `<li class="tile"${glow ? ` style="--glow:${glow}"` : ""}><a class="tile-a" href="song/${s.id}/" data-id="${s.id}"><span class="tile-text"><span class="ja" lang="ja">${esc(s.ja)}</span><span class="sub"><span class="zh">${esc(subOf(s))}</span>${penDots(s)}</span></span><span class="cover">${cover}${tags ? `<span class="cover-tags">${tags}</span>` : ""}${acts ? `<span class="acts">${acts}</span>` : ""}<span class="cover-play" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5.2v13.6L19 12z"/></svg></span></span></a></li>`;
   };
   let prevYear = "";
-  const homeSongListHtml = ORIGINAL_SONGS.slice(0, 24).map(s => {
-    const y = (s.date || "").slice(0, 4), year = y && y !== prevYear ? y : "";
+  const perYear = {};
+  ORIGINAL_SONGS.forEach(s => { const y = (s.date || "").slice(0, 4); if (y) perYear[y] = (perYear[y] || 0) + 1; });
+  const homeSongListHtml = ORIGINAL_SONGS.map(s => {
+    const y = (s.date || "").slice(0, 4);
+    const yearTile = y && y !== prevYear ? `<li class="wall-year" aria-hidden="true"><span class="wall-year-n">${y}</span><span class="wall-year-c">${esc(T("{0} 首", perYear[y]))}</span></li>` : "";
     if (y) prevYear = y;
-    return tileHtml(s, year);
+    return yearTile + tileHtml(s);
   }).join("");
-  const homeSongIndexHtml = songIndexHTML(SONGS, T);
   const shelfHtml = (list, lazy = false) => list.map(s => `<li><a class="card" href="song/${s.id}/" data-id="${s.id}">${thumbHtml(s, 320, 180, lazy)}<span class="card-text">${s.date ? `<span class="card-date">${esc(s.date.replace(/-/g, "."))}</span>` : ""}<span class="card-ja" lang="ja">${esc(s.ja)}</span><span class="card-sub"><span>${esc(subOf(s))}</span><span class="acts">${actIcons(s)}</span></span></span></a></li>`).join("");
   // 歌曲練習頁主視覺：推薦練習 9 首（底下那排小縮圖＝歌單連結，滑過或聚焦會把那首轉到正中間）＋正中間那首的說明，先預渲染第一首
   const PAPER = STARTERS.filter(s => s.yt);
@@ -620,7 +675,7 @@ function renderLang(L) {
     extra: L.code === "zh" && GSC_VERIFY && `<meta name="google-site-verification" content="${GSC_VERIFY}">`
   });
   homeHtml = mustReplace(homeHtml, '<h1 id="sTitle" lang="ja"></h1>', '<p id="sTitle" lang="ja"></p>', "home #sTitle");
-  homeHtml = stripSections(homeHtml, ["songsHero", "latest", "songs", "songIndex", "homeGuide"], "home");
+  homeHtml = stripSections(homeHtml, ["songsHero", "latest", "songs"], "home");
   homeHtml = markPage(homeHtml, "home");
   // 入口卡（不規則格子，跟主視覺同一套玻璃感）：
   //   歌曲練習：大張，推薦練習前 5 首的 MV 縮圖沿斜線疊起來（中間最正，往外每張多轉 15°、放大，越外面疊越上面，跟主視覺一樣）
@@ -650,8 +705,20 @@ function renderLang(L) {
     const sticks = penKeys.map((k, i) => `<i style="--c:${PENC[k][1]};--i:${i};--r:${((i - pm) * 7).toFixed(1)}deg;--y:${((i - pm) ** 2 * 1.6).toFixed(1)}px"></i>`).join("");
     const lampColors = penKeys.map((k, i) => `--c${i}:${PENC[k][1]}`).join(";");
     const homeTour = TOURS.find(t => t.active && t.copy && t.copy[L.code]);
+    // 第三張卡：有 3D 場館列表就放「3D 場館」（下一場的場館平面圖斜放，連到 venue/），沒有才放巡演預習（下一場日期）
+    const HVC = VENUE_COPY[L.code];
+    const homeVenues = VENUES.map(v => ({ v, tour: venueTour(v) })).filter(x => x.tour && PRODUCTIONS[x.tour.production || x.tour.id]);
     let tourLi = "";
-    if (homeTour) {
+    if (HVC && homeVenues.length > 1) {
+      const todayIso = new Date().toISOString().slice(0, 10);
+      const upcoming = homeVenues.flatMap(x => x.tour.shows.filter(sh => sh.venue3d === x.v.id).map(sh => ({ ...x, date: sh.date }))).sort((a, b) => a.date.localeCompare(b.date));
+      const pick = upcoming.find(x => x.date >= todayIso) || upcoming[upcoming.length - 1] || homeVenues[0];
+      tourLi = `<li class="hl-tour"><a class="home-link is-venue" href="venue/" data-home-link="venue">
+            <span class="hl-plan" aria-hidden="true">${venueMapSvg(pick.v, PRODUCTIONS[pick.tour.production || pick.tour.id], L.code, HVC, { thumb: true })}</span>
+            <span class="hl-body"><span class="home-link-t">${esc(HVC.listH1)}</span><span class="home-link-d">${esc(HVC.homeDesc)}</span></span>
+            ${arrow}
+          </a></li>`;
+    } else if (homeTour) {
       const shows = (homeTour.shows || []).filter(sh => sh.date).sort((a, b) => a.date.localeCompare(b.date));
       const md = d => `${+d.slice(5, 7)}.${+d.slice(8, 10)}`;
       const todayIso = new Date().toISOString().slice(0, 10);
@@ -669,7 +736,7 @@ function renderLang(L) {
           <p class="home-eyebrow" aria-hidden="true">Start here</p>
           <h2 id="homeLinksH">${esc(T("從這裡開始"))}</h2>
         </div>
-        <ul class="home-links-grid${homeTour ? "" : " no-tour"}">
+        <ul class="home-links-grid${tourLi ? "" : " no-tour"}">
           <li class="hl-songs"><a class="home-link is-songs" href="songs/" data-home-link="songs">
             <span class="hl-art" aria-hidden="true">${artHtml}</span>
             <span class="hl-body">
@@ -717,14 +784,8 @@ function renderLang(L) {
     const penKeys = PEN_ORDER.filter(k => PENC[k] && k !== "彩");
     const stick = `<span class="hl-lamp-stick hn-stick" style="${penKeys.map((k, i) => `--c${i}:${PENC[k][1]}`).join(";")}"><i></i></span>`;
     // 每條規定的裝飾：英文小標＋圖示（只是裝飾，讀屏跳過；沒列到的規定用 i 圖示）
-    const ART = {
-      "rule-photo": ["NO PHOTOS · NO REC", svg('<path d="M3.5 8.5h3.2l1.8-2.8h7l1.8 2.8h3.2v10.3H3.5z"/><circle cx="12" cy="13.2" r="3.4"/>')],
-      "rule-binoculars": ["NO BINOCULARS", svg('<circle cx="6.8" cy="15.6" r="3.6"/><circle cx="17.2" cy="15.6" r="3.6"/><path d="M4 13.2l2.2-7.4h3.4v9.6M20 13.2l-2.2-7.4h-3.4v9.6M9.6 10.4h4.8"/>')],
-      "rule-penlight": ["PENLIGHT", ""],
-      "rule-dresscode": ["DRESS CODE", svg('<path d="M8.6 4.2L4 6.8l1.9 4 2.1-1V20h8V9.8l2.1 1 1.9-4-4.6-2.6c-.6 1.6-1.9 2.5-3.4 2.5s-2.8-.9-3.4-2.5z"/>')],
-      "rule-etiquette": ["CHEER", svg('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/>')]
-    };
-    const info = svg('<circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.6v.2"/>');
+    const ART = Object.fromEntries(Object.entries(RULE_ART).map(([id, [kicker, d]]) => [id, [kicker, d ? svg(d) : ""]]));
+    const info = svg(GUIDE_ICONS.info);
     // 首頁用短版文案（guide-data 的 homeRules／homeChecks），沒寫的沿用完整版
     const ruleHtml = r0 => {
       const r = { ...r0, ...((GC.homeRules || {})[r0.id] || {}) };
@@ -815,8 +876,7 @@ function renderLang(L) {
   songsHtml = mustReplace(songsHtml, '<h1 id="sTitle" lang="ja"></h1>', '<p id="sTitle" lang="ja"></p>', "songs #sTitle");
   songsHtml = stripSections(songsHtml, ["hero", "homeLinks", "homeNotes", "faq"], "songs");
   songsHtml = markPage(songsHtml, "songs");
-  songsHtml = mustReplace(songsHtml, '<nav class="song-index" id="songIndex" aria-label="' + esc(T("全部歌曲連結")) + '"></nav>', `<nav class="song-index" id="songIndex" aria-label="${esc(T("全部歌曲連結"))}">${homeSongIndexHtml}</nav>`, "songs #songIndex");
-  songsHtml = mustReplace(songsHtml, '<ul class="songs tiles collapsed" id="songList"></ul>', `<ul class="songs tiles collapsed" id="songList">${homeSongListHtml}</ul>`, "songs #songList");
+  songsHtml = mustReplace(songsHtml, '<ul class="songs tiles" id="songList"></ul>', `<ul class="songs tiles" id="songList">${homeSongListHtml}</ul>`, "songs #songList");
   if (PAPER.length) {
     const s0 = PAPER[0];
     songsHtml = mustReplace(songsHtml, '<ol class="sh-picks" id="shelf"></ol>', `<ol class="sh-picks" id="shelf">${paperPicksHtml}</ol>`, "songs #shelf");
@@ -830,7 +890,6 @@ function renderLang(L) {
   }
   songsHtml = mustReplace(songsHtml, '<ul class="shelf" id="latestShelf"></ul>', `<ul class="shelf" id="latestShelf">${homeLatestShelfHtml}</ul>`, "songs #latestShelf");
   songsHtml = mustReplace(songsHtml, '<span class="count" id="songCount"></span>', `<span class="count" id="songCount">${T("{0} 首", ORIGINAL_SONGS.length)}</span>`, "songs #songCount");
-  songsHtml = mustReplace(songsHtml, /(<p class="list-progress" id="listProgress"[^>]*>)[^<]*(<\/p>)/, (m, a, b) => `${a}${T("已列出 {0}／{1} 首", Math.min(24, ORIGINAL_SONGS.length), ORIGINAL_SONGS.length)}${b}`, "songs #listProgress");
   songsHtml = mustReplace(songsHtml, /(<b class="cnt" id="cntFreqAll">)[^<]*(<\/b>)/, (m, a, b) => `${a}${FREQ_ALL_CNT}${b}`, "songs #cntFreqAll");
   songsHtml = mustReplace(songsHtml, /(<b class="cnt" id="cntFreq1">)[^<]*(<\/b>)/, (m, a, b) => `${a}${FREQ_1.length}${b}`, "songs #cntFreq1");
   songsHtml = mustReplace(songsHtml, /(<b class="cnt" id="cntFreq2">)[^<]*(<\/b>)/, (m, a, b) => `${a}${FREQ_2.length}${b}`, "songs #cntFreq2");
@@ -840,7 +899,6 @@ function renderLang(L) {
   songsHtml = mustReplace(songsHtml, /(<b class="cnt" id="cntLiveAudio">)[^<]*(<\/b>)/, (m, a, b) => `${a}${LIVE_AUD_CNT}${b}`, "songs #cntLiveAudio");
   songsHtml = mustReplace(songsHtml, /(<div class="home-legend" id="homeLegend"[^>]*>)(<\/div>)/, (m, a, b) => `${a}${homeLegendHtml}${b}`, "songs #homeLegend");
   // 「演唱會應援練習原則」下面接一條到攻略＆手燈總表的入口（歌曲頁會連同這段一起剝掉）
-  songsHtml = mustReplace(songsHtml, /(<section class="home-guide" id="homeGuide"[\s\S]*?)(\s*<\/section>)/, (m, a, b) => `${a}\n        <a class="tint-link guide-entry-link" href="guide/">${esc(GC.linkHome)}${arrowIco}</a>${b}`, "songs #homeGuide guide link");
   write(`${L.dir}songs/index.html`, songsHtml);
 
   // 首頁寫檔延到巡演頁之後：巡演倒數橫幅要用巡演頁算好的場次資料
@@ -982,7 +1040,7 @@ function renderLang(L) {
     songHtml = mustReplace(songHtml, '<body>', '<body class="on-song">', "song <body>");
     songHtml = mustReplace(songHtml, '<div class="view home" id="home">', '<div class="view home" id="home" hidden>', "song #home");
     songHtml = mustReplace(songHtml, /<!-- 巡演專頁橫幅[\s\S]*?<section class="tour-cd-sec" id="tourBanner"[\s\S]*?<\/section>\s*/, "", "song strip #tourBanner");
-    songHtml = stripSections(songHtml, ["homeLinks", "homeNotes", "songsHero", "homeGuide"], "song");
+    songHtml = stripSections(songHtml, ["homeLinks", "homeNotes", "songsHero"], "song");
     songHtml = mustReplace(songHtml, `        <!-- 斜貼膠帶：疊在主視覺和下一區的交界上（只有首頁有，內容由 scripts/build.mjs 填） -->\n        <div class="home-tape" id="homeTape" hidden></div>\n`, "", "song #homeTape");
     songHtml = mustReplace(songHtml, /<!-- 常見問題 -->[\s\S]*?<section class="faq" id="faq"[\s\S]*?<\/section>\s*/, "", "song strip #faq");
     songHtml = mustReplace(songHtml, /<h1 id="heroH">([\s\S]*?)<\/h1>/, (m, inner) => `<p id="heroH">${inner}</p>`, "song #heroH");
@@ -1141,7 +1199,7 @@ function renderLang(L) {
       cdRender();
     }
   }
-  // 出發檢查清單（guide/）：勾選記在這台裝置，顯示完成幾項
+  // 出發檢查清單（guide/ 的門票）：勾選記在這台裝置，顯示完成幾項；全部勾完票根蓋「READY!」章（.is-ready）
   document.querySelectorAll("[data-check-key]").forEach(function(box){
     var key=box.getAttribute("data-check-key"),boxes=[].slice.call(box.querySelectorAll("input[data-check]"));
     var prog=box.querySelector("[data-check-prog]"),fill=box.querySelector("[data-check-fill]"),reset=box.querySelector("[data-check-reset]");
@@ -1155,7 +1213,7 @@ function renderLang(L) {
       lastN=n;
       prog.textContent=all?box.getAttribute("data-all"):box.getAttribute("data-tpl").replace("{0}",n).replace("{1}",boxes.length);
       if(fill)fill.style.width=(n/boxes.length*100)+"%";
-      box.classList.toggle("is-done",all);
+      box.classList.toggle("is-done",all);box.classList.toggle("is-ready",all);
       if(reset)reset.hidden=!n;
     }
     function save(){var o={};boxes.forEach(function(b){if(b.checked)o[b.getAttribute("data-check")]=1;});try{if(Object.keys(o).length)localStorage.setItem(key,JSON.stringify(o));else localStorage.removeItem(key);}catch(e){}}
@@ -1218,30 +1276,10 @@ function renderLang(L) {
     }
     tbtns.forEach(function(b){b.addEventListener("click",function(){if(b.getAttribute("aria-pressed")==="true")tstop();else tplay(b);});});
   }
-  // 手燈試色（guide/）：換手燈、背景光和小人手燈的顏色，標出下面對應的色列
-  var pen=document.querySelector("[data-pen]");
-  if(pen){
-    var pbtns=[].slice.call(pen.querySelectorAll("[data-pen-c]")),pnow=pen.querySelector(".guide-pen-now"),de=document.documentElement;
-    pbtns.forEach(function(b){b.addEventListener("click",function(){
-      var on=b.getAttribute("aria-pressed")!=="true",c=b.getAttribute("data-pen-c"),row=b.getAttribute("data-pen-row");
-      pbtns.forEach(function(x){x.setAttribute("aria-pressed",String(on&&x===b));});
-      document.querySelectorAll(".guide-color.is-picked").forEach(function(r){r.classList.remove("is-picked");});
-      de.classList.toggle("pen-on",on);de.classList.toggle("pen-rb",on&&c==="rainbow");
-      if(on){
-        de.style.setProperty("--pl",c==="rainbow"?"#ff4a5a":c);
-        var r=document.getElementById(row);if(r)r.classList.add("is-picked");
-        pnow.innerHTML="";var a=document.createElement("a");a.href="#"+row;a.className="guide-pen-jump";
-        a.textContent=pen.getAttribute("data-now").replace("{0}",b.getAttribute("data-pen-name")).replace("{1}",b.getAttribute("data-pen-n"))+" ↓";
-        pnow.appendChild(a);
-        if(MI)MI.pop(pen.querySelector(".guide-pen-head"),1.18);
-      }else{de.style.removeProperty("--pl");pnow.textContent=pnow.getAttribute("data-hint")||"";}
-    });});
-    pnow.setAttribute("data-hint",pnow.textContent);
-  }
   // 全站微互動：頂欄導覽底線、捲進畫面依序浮現（長歌單不做）
   if(MI){
     document.querySelectorAll(".bar-nav").forEach(function(b){MI.seg(b,{item:".bar-nav-link",mode:"line",follow:true});});
-    MI.reveal(document.querySelectorAll(".guide-rule,.guide-check-list li,.guide-color,.guide-try-stage,.faq-item,.tour-shelf .shelf>li,.tour-wish li,.tour-day,.tour-sec .guide-pill"));
+    MI.reveal(document.querySelectorAll(".guide-rule,.guide-check,.guide-try-stage,.guide-try-btn,.guide-color,.on-guide .faq-q,.on-guide .faq-a,.tour-shelf .shelf>li,.tour-wish li,.tour-day,.tour-sec .guide-pill"));
   }
   if("serviceWorker"in navigator&&document.documentElement.dataset.lyrics){var r=document.documentElement.dataset.root||"";addEventListener("load",function(){navigator.serviceWorker.register(new URL(r+"sw.js",document.baseURI).href,{scope:new URL(r||"./",document.baseURI).pathname}).catch(function(){});});}
 })();
@@ -1757,33 +1795,9 @@ function renderLang(L) {
     const tourRest = `tour/${tour.id}/`;
     const shows = (tour.shows || []).filter(sh => sh.venue3d === venue.id);
 
-    // 迷你座位圖：看台照這個配置（可動席收起來的不畫）＋地板區＋舞台＋目前座位的點
+    // 迷你座位圖（跟場館列表的縮圖同一張，見 venueMapSvg）
     const seats = VENUE.allSeats(venue, prod);
-    const S = 4, MW = venue.shell.walls.x + 4, MD = venue.shell.walls.z + 4;
-    const mx = x => +((x + MW) * S).toFixed(1), mz = z => +((z + MD) * S).toFixed(1);
-    const floorGroups = [...new Set(seats.filter(s => s.kind === "floor").map(s => s.block))].map(b => {
-      const ss = seats.filter(s => s.block === b);
-      const x0 = Math.min(...ss.map(s => s.x)) - .3, x1 = Math.max(...ss.map(s => s.x)) + .3;
-      const z0 = Math.min(...ss.map(s => s.z)) - .45, z1 = Math.max(...ss.map(s => s.z)) + .45;
-      return `<g class="vm-block vm-floorblock" data-block="${b}" data-level="1F" tabindex="0" role="button" aria-label="${esc(`${VC.floor} ${b}`)}"><rect class="vm-floor-seats" x="${mx(x0)}" y="${mz(z0)}" width="${((x1 - x0) * S).toFixed(1)}" height="${((z1 - z0) * S).toFixed(1)}" rx="3"/><text class="vm-label" x="${mx((x0 + x1) / 2)}" y="${mz((z0 + z1) / 2)}" text-anchor="middle" dominant-baseline="central">${b}</text></g>`;
-    }).join("");
-    const st = prod.stage, sz0 = VENUE.origin(venue, prod) + st.setback;
-    const stageSvg = `<rect class="vm-stage" x="${mx(-st.w / 2)}" y="${mz(sz0)}" width="${st.w * S}" height="${st.d * S}" rx="4"/><text class="vm-stage-label" x="${mx(0)}" y="${mz(sz0 + st.d / 2)}" text-anchor="middle" dominant-baseline="central">${esc(VC.stageMark)}</text>`;
-    const markSvg = `<g id="vmMark" class="vm-mark" style="display:none"><circle r="9"/><circle r="4"/></g>`;
-    // 展覽館只用一部分（製作有 partition）：畫出隔間牆，圖裁到牆為止
-    const ar = VENUE.area(venue, prod);
-    //   舞台不靠牆（front）：舞台後面是後台，畫一條幕、圖從幕前面開始
-    const backstage = ar.z0 > -venue.floor.d / 2 + 0.5;
-    const hline = z => `<line class="vm-partition" x1="${mx(-venue.shell.walls.x)}" y1="${mz(z)}" x2="${mx(venue.shell.walls.x)}" y2="${mz(z)}"/>`;
-    const wallSvg = (ar.wall != null ? hline(ar.wall) : "") + (backstage ? hline(ar.z0) : "");
-    let mapHtml = VENUE.mapSvg(venue, { seats, scale: S, lang: L.code, label: vf(VC.mapAlt, vName), extra: wallSvg + stageSvg + floorGroups + markSvg });
-    if (ar.wall != null || backstage) mapHtml = mapHtml.replace(/viewBox="0 0 ([\d.]+) ([\d.]+)"/, (m, w, h) => {
-      const y0 = backstage ? mz(ar.z0 - 2) : 0, y1 = ar.wall != null ? mz(ar.wall + 2) : +h;
-      return `viewBox="0 ${y0} ${w} ${+(y1 - y0).toFixed(1)}"`;
-    });
-    mapHtml = mapHtml.replace('role="img"', `role="group" data-scale="${S}"`);
-    // 舞台後方的區（可能不賣）在圖上淡一點
-    for (const b of (VENUE.layout(venue, prod).behind || [])) mapHtml = mapHtml.replace(`class="vm-block" data-block="${b}"`, `class="vm-block is-behind" data-block="${b}"`);
+    const mapHtml = venueMapSvg(venue, prod, L.code, VC, { seats, label: vf(VC.mapAlt, vName) });
 
     const fmtShow = sh => L.code === "en" ? `${sh.date.replace(/-/g, ".")} (${sh.day.en}) · START ${sh.start}` : `${sh.date.replace(/-/g, ".")}（${sh.day[L.code]}）START ${sh.start}`;
     const RUNTIME_KEYS = ["ui", "reviewTag", "card", "cardDone", "cardAdo", "cardNote", "walk", "walking", "walkingGate", "countdown", "liveNow", "hintAdo", "delay", "delayVal", "delayNote", "clickNote", "adoSize", "adoSizeVal", "blocked", "blockedVal", "blockedNote", "screenFirst", "lookScreen", "lookCage", "play", "pause", "cues", "songNone", "videoLoading", "videoFail", "muted", "floor", "seatStand", "seatFloor", "notFound", "rowHint", "rowRange", "toCage", "toScreen", "dir", "ahead", "right", "left", "down", "up", "eyeH", "eyeVal", "ticket", "gate", "gateVal", "predicted", "approx", "behind", "floorNote", "noTicket", "copy", "copied", "noGl", "reduced", "hint", "hintOver", "sideAlt"];
@@ -1902,7 +1916,8 @@ ${fullMain.replace("<!-- vf:langs -->", langs)}
     }
   }
 
-  // ── 3D 場館列表（venue/）：有兩個以上場館才做；每個場館一張卡（城市、座位數、場次、連結）──
+  // ── 3D 場館列表（venue/）：有兩個以上場館才做；照國家 → 地區分組，一個場館一張卡（平面圖縮圖、場館名、城市、場次）──
+  //    國家、地區的名稱和順序在 shared/venue-copy.js 的 countries；場館資料寫代碼（country、region）
   {
     const VC = VENUE_COPY[L.code];
     const listed = VENUES.map(v => ({ v, tour: venueTour(v) })).filter(x => x.tour && PRODUCTIONS[x.tour.production || x.tour.id]);
@@ -1910,31 +1925,42 @@ ${fullMain.replace("<!-- vf:langs -->", langs)}
       const rest = "venue/", url = home + rest;
       if (L.code === "zh") urls.push(rest);
       const vf = (str, ...a) => String(str).replace(/\{(\d)\}/g, (m, i) => a[+i]);
-      const num = n => Number(n).toLocaleString("en-US");
-      const arrowL = `<svg class="tour-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>`;
-      const cards = listed.map(({ v, tour }) => {
-        const shows = tour.shows.filter(sh => sh.venue3d === v.id);
+      const showsOf = (v, tour) => tour.shows.filter(sh => sh.venue3d === v.id);
+      for (const { v } of listed) {
+        const c = VC.countries[v.country];
+        if (!c || !c.regions[v.region]) throw new Error(`venue list: ${v.id} 的 country／region（${v.country}／${v.region}）不在 shared/venue-copy.js 的 countries（${L.code}）`);
+      }
+      const card = ({ v, tour }) => {
+        const shows = showsOf(v, tour);
         const dates = shows.map(sh => { const [, m, d] = sh.date.split("-").map(Number); return L.code === "en" ? `${["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][m - 1]} ${d}` : `${m}/${d}`; });
-        return `<li><a class="venue-list-card" href="venue/${v.id}/">
-          <span class="venue-list-city">${esc(v.city[L.code])}</span>
-          <strong class="venue-list-name">${esc(v.name[L.code])}</strong>
-          <span class="venue-list-meta">${esc(vf(VC.listSeats, num(v.official.totalFixed), num(v.official.totalRetractable || 0)))}</span>
-          <span class="venue-list-meta">${esc(vf(VC.listShows, shows.length))}・${esc(dates.join(L.code === "en" ? ", " : "、"))}</span>
-          <span class="venue-list-go">${esc(VC.listOpen)}${arrowL}</span>
+        return `<li><a class="venue-card" href="venue/${v.id}/">
+          <span class="venue-card-map">${venueMapSvg(v, PRODUCTIONS[tour.production || tour.id], L.code, VC, { thumb: true })}</span>
+          <span class="venue-card-body">
+            <strong class="venue-card-name">${esc(v.name[L.code])}</strong>
+            <span class="venue-card-meta"><span>${esc(v.city[L.code])}</span><span>${esc(vf(VC.listShows, shows.length))}・${esc(dates.join(L.code === "en" ? ", " : "、"))}</span></span>
+          </span>
         </a></li>`;
-      }).join("");
-      const listMain = `<main class="col venue-main" id="main">
+      };
+      const firstShow = x => showsOf(x.v, x.tour).map(sh => sh.date).sort()[0] || "";
+      const groups = Object.entries(VC.countries).map(([code, c]) => ({
+        code, name: c.name,
+        regions: Object.entries(c.regions).map(([rc, rName]) => ({
+          rc, name: rName, items: listed.filter(x => x.v.country === code && x.v.region === rc).sort((a, b) => firstShow(a).localeCompare(firstShow(b)))
+        })).filter(r => r.items.length)
+      })).filter(g => g.regions.length);
+      const listMain = `<main class="col venue-main venue-list-main" id="main">
       <nav class="tour-crumb" aria-label="Breadcrumb">
         <a href="./">${esc(L.name)}</a><span aria-hidden="true">/</span>
         <span aria-current="page">${esc(VC.listH1)}</span>
       </nav>
-      <header class="venue-head">
-        <span class="tour-badge">${esc(VC.badge)}</span>
-        <h1>${esc(VC.listH1)}</h1>
-        <p class="venue-lead">${esc(VC.listLead)}</p>
-      </header>
-      <ul class="venue-list">${cards}</ul>
-      <p class="venue-disclaimer venue-list-note">${esc(VC.disclaimer)}</p>
+      <h1 class="venue-list-h1">${esc(VC.listH1)}</h1>
+      ${groups.map(g => `<section class="venue-country" aria-labelledby="vc-${g.code}">
+        <h2 class="venue-country-h" id="vc-${g.code}">${esc(g.name)}</h2>
+        <div class="venue-regions">${g.regions.map(r => `<section class="venue-region" aria-labelledby="vr-${g.code}-${r.rc}">
+          <h3 class="venue-region-h" id="vr-${g.code}-${r.rc}">${esc(r.name)}</h3>
+          <ul class="venue-cards">${r.items.map(card).join("")}</ul>
+        </section>`).join("")}</div>
+      </section>`).join("")}
       <section class="faq venue-faq" id="faq" aria-labelledby="venueFaqH">
         <h2 id="venueFaqH">${esc(VC.faqTitle)}</h2>
         <div class="faq-list">${VC.faqs.map(f => `<details class="faq-item"><summary>${esc(f.q)}</summary><p>${esc(f.a)}</p></details>`).join("")}</div>
@@ -1960,7 +1986,7 @@ ${fullMain.replace("<!-- vf:langs -->", langs)}
   }
 
   // ── 演唱會新手攻略＆手燈色票小抄（guide/）：跟巡演頁一樣是獨立靜態頁，不載主站大型腳本 ──
-  //    找歌、篩選交給首頁；這頁只做：主標（目錄＋去首頁挑歌、巡演預習兩顆按鈕）→ ① 現場規定（禁令排最前）→ ② 全曲手燈顏色表 → ③ 常見問題
+  //    找歌、篩選交給歌曲練習頁；這頁只做第一次去需要的：① 現場規定 → ② 出發檢查清單 → ③ 應援動作 → ④ 手燈顏色 → ⑤ 常見問題（版面見下面）
   {
     const rest = "guide/";
     const url = home + rest;
@@ -1989,172 +2015,163 @@ ${fullMain.replace("<!-- vf:langs -->", langs)}
     const mustSongs = MUST.map(id => SONG_BY_ID.get(id)).filter(Boolean);
     const vars = { mustN: mustSongs.length, must: mustSongs.map(nameFor).join(sep), covers: wallSongs.filter(s => s.cover).length, songs: wallSongs.length, all: SONGS.length, n: usedColors.length };
 
-    // 版面原則（格式塔＋少即是多）：
-    //  - 三段都用同一個結構：段落標題（h2＋灰色計數）→ 一塊卡片底 → 一行灰色附註；不再用說明框、編號、跳轉列
-    //  - 卡片裡一律是「左欄標籤｜右欄內容」的列，列與列之間只用一條細線分隔：左緣、標籤欄寬上下對齊（連續），一塊底色就是一組（共同區域）
-    //  - 顏色只出現一次：色列的色點；歌名膠囊一律中性底色，靠所在的那一列分組（相近），不再每顆染色
-    //  - 禁止事項是唯一的強調：兩條禁令收在同一塊淡紅底、上面一個「禁止」標籤，嚴重字眼紅字
-    const counts = {
-      rules: fill(GC.rulesCount, { 0: GC.rules.length }),
-      check: fill(GC.checkCount, { 0: GC.checks.length }),
-      try: fill(GC.tryCount, { 0: GC.tryActs.length }),
-      colors: fill(GC.colorsCount, vars),
-      faq: fill(GC.faqCount, { 0: GC.faqs.length })
-    };
-    // 文案裡 **字** 是嚴重的禁止字眼：畫面上顯示成紅字（<strong class="guide-hot">），其他地方（導覽、結構化資料）用 plain 拿掉記號
+    // 版面：整頁用首頁那一套元件（英文小標＋粗標題的 .home-head、--band 大圓角卡片、禁止標誌卡、門票、對話式常見問題），
+    // 只放第一次去的人真的需要的東西：
+    //   主標（一句話＋兩顆按鈕，右邊一把手燈扇）→ ① 現場規定（兩張禁令卡＋三張規定卡，跟首頁同一種卡）→ ② 出發檢查清單（門票）
+    //   → ③ 應援動作（舞台＋六張動作卡）→ ④ 手燈顏色（一色一張卡，卡裡是歌名）→ ⑤ 常見問題（對話）
+    // 首頁「新手須知」那塊是這頁的縮短版：卡片長得一樣、連到這頁同一條（#rule-…），勾選紀錄共用
     const plain = str => String(str).replace(/\*\*/g, "");
     const rich = str => esc(str).replace(/\*\*(.+?)\*\*/g, '<strong class="guide-hot">$1</strong>');
-    const headHtml = (id, title, sub) => `<div class="sec-head guide-head"><div><h2 id="${id}H">${esc(title)}<span class="count">${esc(counts[id])}</span></h2>${sub ? `<p class="sec-sub">${rich(sub)}</p>` : ""}</div></div>`;
-    const starIco = `<svg class="guide-star" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.9.9-4.25 4.1 1 5.85L12 16.9l-5.25 2.75 1-5.85L3.5 9.7l5.9-.9z"/></svg>`;
+    const ico = d => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+    const headHtml = (id, eyebrow, title, sub) => `<div class="home-head">
+            <p class="home-eyebrow" aria-hidden="true">${eyebrow}</p>
+            <h2 id="${id}H">${esc(title)}</h2>${sub ? `
+            <p class="sec-sub">${rich(sub)}</p>` : ""}
+          </div>`;
+    const starIco = `<svg class="guide-star" viewBox="0 0 24 24" aria-hidden="true">${GUIDE_ICONS.star}</svg>`;
+    const penKeys = PEN_ORDER.filter(k => PENC[k] && k !== "彩");
 
-    // 歌名膠囊：必練曲前面有星號；雙色以上的歌在後面帶迷你色點（螢幕閱讀器念出全部顏色）。點下去直接進那首的 MV 同步練習頁
+    // 主標：一張大卡（跟首頁「新手須知」入口卡同一把九色手燈扇，放大），左邊標題、一句話、兩顆按鈕
+    const pm = (penKeys.length - 1) / 2;
+    const fan = penKeys.map((k, i) => `<i style="--c:${PENC[k][1]};--i:${i};--r:${((i - pm) * 8).toFixed(1)}deg;--y:${((i - pm) ** 2 * 3.2).toFixed(1)}px"></i>`).join("");
+    const heroHtml = `<section class="guide-hero" aria-labelledby="guideH">
+        <div class="guide-hero-txt">
+          <p class="home-eyebrow" aria-hidden="true">First live guide</p>
+          <h1 id="guideH">${esc(GC.h1)}</h1>
+          <p class="guide-lead">${rich(GC.lead)}</p>
+          <div class="guide-cta">
+            <a class="btn primary guide-home-link" href="songs/">${esc(fill(GC.ctaHome, vars))}</a>
+            <a class="btn ghost guide-colors-link" href="${rest}#colors">${esc(GC.toColors)}</a>
+          </div>
+        </div>
+        <span class="guide-fan" aria-hidden="true">${fan}</span>
+      </section>`;
+
+    // ① 現場規定：跟首頁同一種卡（禁令＝警示膠帶＋禁止標誌，其他＝發光圖示，手燈那張是會換色的手燈），但不是連結、用完整版文案
+    const lamp = `<span class="hl-lamp-stick hn-stick" style="${penKeys.map((k, i) => `--c${i}:${PENC[k][1]}`).join(";")}"><i></i></span>`;
+    const ruleHtml = r => {
+      const [kicker, d] = RULE_ART[r.id] || ["", GUIDE_ICONS.info];
+      const art = r.id === "rule-penlight" ? lamp : r.warn ? `<span class="hn-sign">${ico(d)}</span>` : `<span class="hn-ico">${ico(d)}</span>`;
+      return `<li class="home-note guide-rule${r.warn ? " is-warn" : ""}" id="${r.id}" aria-labelledby="${r.id}-h">
+              <span class="hn-art" aria-hidden="true">${art}</span>
+              ${kicker ? `<p class="hn-kicker" aria-hidden="true">${kicker}</p>` : ""}
+              <h3 id="${r.id}-h">${rich(r.title)}</h3>
+              <p class="hn-body">${rich(r.body)}</p>${(r.points || []).length ? `
+              <ul class="home-note-extra">${r.points.map(x => `<li>${rich(x)}</li>`).join("")}</ul>` : ""}
+            </li>`;
+    };
+    const rulesHtml = `<section class="guide-sec" id="rules" aria-labelledby="rulesH">
+          ${headHtml("rules", "At the venue", GC.rulesTitle, GC.rulesNote)}
+          <ul class="home-notes-list guide-rules">
+            ${[...GC.rules.filter(r => r.warn), ...GC.rules.filter(r => !r.warn)].map(ruleHtml).join("\n            ")}
+          </ul>
+        </section>`;
+
+    // ② 出發檢查清單：跟首頁同一張門票（票根＋勾選清單，全部勾完蓋「READY!」章），這裡是完整版（多一項看座位、連到 3D 場館）；
+    //    勾選記在這台裝置（localStorage「guide-check」，跟首頁共用），由頁面腳本（tourInlineScript 的 [data-check-key]）處理
+    const tourNow = TOURS.find(t => t.active && t.copy && t.copy[L.code]);
+    const todayIso = new Date().toISOString().slice(0, 10);
+    const showDates = tourNow ? (tourNow.shows || []).map(sh => sh.date).filter(Boolean).sort() : [];
+    const nextDate = showDates.find(d => d >= todayIso) || showDates[showDates.length - 1] || "";
+    const checkIco = ico('<path d="M5 12.5l4.5 4.5L19 7.5"/>');
+    const chev = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 6l6 6-6 6"/></svg>`;
+    const checkHtml = `<section class="guide-sec" id="check" aria-labelledby="checkH">
+          ${headHtml("check", "Pre-show check", GC.checkTitle, GC.checkSub)}
+          <div class="home-note is-prep guide-check" data-check-key="guide-check" data-tpl="${esc(GC.checkDone)}" data-all="${esc(GC.checkAll)}">
+            <div class="hn-stub" aria-hidden="true">
+              <span class="hn-admit">ADMIT ONE</span>
+              <b class="hn-stub-t">PRE-SHOW<br>CHECK</b>
+              <span class="hn-code"></span>
+              <span class="hn-serial">${nextDate ? `No. ${nextDate.replace(/-/g, ".")}` : "No. 0001"}</span>
+              <span class="hn-stamp">READY!</span>
+            </div>
+            <div class="hn-ticket">
+              <div class="guide-check-top">
+                <p class="guide-check-prog" data-check-prog aria-live="polite">${esc(fill(GC.checkDone, { 0: 0, 1: GC.checks.length }))}</p>
+                <button type="button" class="guide-check-reset" data-check-reset hidden>${esc(GC.checkReset)}</button>
+              </div>
+              <ul class="home-check">${GC.checks.map(c => `<li><label><input type="checkbox" data-check="${esc(c.id)}"><span class="home-check-box" aria-hidden="true">${checkIco}</span><span class="home-check-txt">${rich(c.text)}</span></label>${c.link ? `<a class="guide-check-link" href="${esc(c.link)}">${esc(c.linkText)}${chev}</a>` : ""}</li>`).join("")}</ul>
+            </div>
+          </div>
+        </section>`;
+
+    // ③ 應援動作：左邊一張舞台卡（小人示範、四拍格、說明、聲音開關），右邊六張動作卡（發光圖示、名稱、四拍節奏圖：亮的那格是要做的拍）；
+    //    節奏、聲音、動畫由頁面腳本跑（tourInlineScript 的 [data-try]）
+    const tryFig = `<svg class="try-fig" viewBox="0 0 120 150" aria-hidden="true">
+                <g class="try-body">
+                  <circle class="try-head" cx="60" cy="30" r="12"/>
+                  <ellipse class="try-mouth" cx="60" cy="34" rx="3" ry="2"/>
+                  <path class="try-torso" d="M60 42V92M60 92L47 130M60 92L73 130"/>
+                  <g class="try-arm try-arm-l"><path d="M52 52V86"/></g>
+                  <g class="try-arm try-arm-r"><path d="M68 52V86"/><path class="try-pen" d="M68 86V106"/></g>
+                </g>
+              </svg>`;
+    const beatMini = hits => `<span class="try-mini" aria-hidden="true">${[...String(hits)].map(h => `<i${h === "1" ? ' class="on"' : ""}></i>`).join("")}</span>`;
+    const tryHtml = `<section class="guide-sec" id="try" aria-labelledby="tryH">
+          ${headHtml("try", "Cheer moves", GC.tryTitle, GC.trySub)}
+          <div class="guide-try" data-try>
+            <div class="guide-try-stage">
+              <button type="button" class="guide-try-sound" data-try-sound aria-pressed="true">${ico(GUIDE_ICONS.sound)}<span>${esc(GC.trySound)}</span></button>
+              ${tryFig}
+              <span class="try-bubble" aria-hidden="true">${esc(GC.tryCall)}</span>
+              <ol class="try-beats" aria-hidden="true"><li>1</li><li>2</li><li>3</li><li>4</li></ol>
+              <p class="try-cap" aria-live="polite" data-idle="${esc(GC.tryIdle)}">${esc(GC.tryIdle)}</p>
+            </div>
+            <div class="guide-try-btns" role="group" aria-label="${esc(GC.tryTitle)}">${GC.tryActs.map(a => `
+              <button type="button" class="guide-try-btn a-${esc(a.act)}" data-try-act="${esc(a.id)}" data-hits="${esc(a.hits)}" data-how="${esc(a.how)}" aria-pressed="false"><span class="gt-ico"><svg aria-hidden="true"><use href="#i-${esc(a.act)}"/></svg></span><span class="gt-name">${esc(a.name)}</span>${beatMini(a.hits)}</button>`).join("")}
+            </div>
+          </div>
+        </section>`;
+
+    // ④ 手燈顏色：一個主色一張卡（左上一支那個顏色的發光手燈、色名、曲數，底下歌名膠囊），卡片照 PEN_ORDER 排成瀑布流；
+    //    每首只放進主色（第一個顏色）那張，雙色以上的歌在膠囊後面帶迷你色點；必練曲前面有星號
     const pillHtml = s => {
       const cols = colorsOf(s);
       const must = MUST.includes(s.id) ? `${starIco}<span class="sr-only">${esc(GC.mustTag)}：</span>` : "";
       const extra = cols.length > 1 ? `<span class="guide-dots guide-pill-dots" aria-hidden="true">${cols.slice(1).map(dotHtml).join("")}</span><span class="sr-only">（${esc(penInfo.get(s.id).words.join(sep))}）</span>` : "";
       return `<li><a class="guide-pill-song${must ? " is-must" : ""}" href="song/${s.id}/" data-id="${s.id}">${must}<span lang="ja">${esc(s.ja)}</span>${extra}</a></li>`;
     };
-    // 色票表：每個主色一列（左欄色點＋色名＋曲數，右欄歌名），整張表是同一塊卡片底
     const COLOR_SLUG = { 青: "blue", 水: "cyan", 白: "white", 赤: "red", 桃: "pink", 紫: "purple", 橙: "orange", 黄: "yellow", 緑: "green", 彩: "rainbow", none: "none" };
     const colorRows = wallKeys.map(k => ({ k, songs: wallSongs.filter(s => mainOf(s) === k), id: `color-${COLOR_SLUG[k] || "x"}` }));
-    const swatchDot = k => (k === "none" ? `<i class="is-none"></i>` : dotHtml(k));
-    const rowHtml = (c, i) => `<section class="guide-color" id="${c.id}" data-g="${c.k}" aria-labelledby="guideC${i}">
-              <h3 class="guide-label" id="guideC${i}"><span class="guide-dots" aria-hidden="true">${swatchDot(c.k)}</span><span>${esc(colorName(c.k))}</span><span class="count">${esc(fill(GC.songsN, { 0: c.songs.length }))}</span>${c.k === "none" ? `<small>${esc(GC.noneHint)}</small>` : ""}</h3>
+    const rowHtml = (c, i) => `<section class="guide-color" id="${c.id}" data-g="${c.k}"${swatchAttr(c.k)} aria-labelledby="guideC${i}">
+              <h3 class="guide-label" id="guideC${i}"><span class="gc-stick" aria-hidden="true"></span><span class="gc-name">${esc(colorName(c.k))}</span><span class="count">${esc(fill(GC.songsN, { 0: c.songs.length }))}</span>${c.k === "none" ? `<small>${esc(GC.noneHint)}</small>` : ""}</h3>
               <ul class="guide-pills">${c.songs.map(pillHtml).join("")}</ul>
             </section>`;
-    // 圖例只在用得到的時候出現：有必練曲才放星號、有雙色歌才放迷你色點
     const hasMulti = wallSongs.some(s => colorsOf(s).length > 1);
     const legendHtml = `<ul class="guide-legend">${mustSongs.length ? `<li>${starIco}${esc(GC.legendMust)}</li>` : ""}${hasMulti ? `<li><span class="guide-dots" aria-hidden="true">${usedColors.slice(1, 3).map(dotHtml).join("")}</span>${esc(GC.legendDots)}</li>` : ""}</ul>`;
-    // 手燈試色：點顏色 → 手燈、背景光、動作試看小人的手燈都換成那個色，下面對應的色列標出來
-    const penHtml = `<div class="guide-pen" data-pen data-now="${esc(GC.penNow)}">
-              <div class="guide-pen-light" aria-hidden="true"><span class="guide-pen-head"></span><span class="guide-pen-stick"></span></div>
-              <div class="guide-pen-main">
-                <p class="guide-pen-h">${esc(GC.penTitle)}</p>
-                <div class="guide-pen-btns" role="group" aria-label="${esc(GC.penTitle)}">${colorRows.filter(c => c.k !== "none").map(c => `<button type="button" class="guide-pen-btn" data-pen-c="${c.k === "彩" ? "rainbow" : colorHex(c.k)}" data-pen-row="${c.id}" data-pen-name="${esc(colorName(c.k))}" data-pen-n="${c.songs.length}" aria-pressed="false"><span class="guide-dots" aria-hidden="true">${dotHtml(c.k)}</span><span>${esc(colorName(c.k))}</span></button>`).join("")}</div>
-                <p class="guide-pen-now" aria-live="polite">${esc(GC.penHint)}</p>
-              </div>
-            </div>`;
-    const colorsHtml = `<section class="tour-sec guide-colors-sec" id="colors" aria-labelledby="colorsH">
-            ${headHtml("colors", GC.colorsTitle, GC.colorsSub)}
-            ${penHtml}
-            ${legendHtml}
-            <div class="guide-wall">
+    const colorsHtml = `<section class="guide-sec" id="colors" aria-labelledby="colorsH">
+          ${headHtml("colors", "Penlight colors", GC.colorsTitle, GC.colorsSub)}
+          ${legendHtml}
+          <div class="guide-wall">
             ${colorRows.map(rowHtml).join("\n            ")}
-            </div>
-            <p class="guide-note">${rich(GC.colorsNote)}</p>
-          </section>`;
+          </div>
+          <p class="guide-note">${rich(GC.colorsNote)}</p>
+        </section>`;
 
-    // ① 規則：同一種列（左欄標題｜右欄說明＋重點）；禁令兩條收進同一塊淡紅底（只標一次「禁止」），其餘三條一塊一般卡片底
-    const warnIco = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l9.5 16.5h-19z"/><path d="M12 10v4.5M12 17.2v.3"/></svg>`;
-    const ruleHtml = r => `<article class="guide-rule${r.warn ? " is-warn" : ""}" id="${r.id}" aria-labelledby="${r.id}-h">
-                <h3 class="guide-label" id="${r.id}-h">${rich(r.title)}</h3>
-                <div class="guide-rule-body"><p>${rich(r.body)}</p>${r.points && r.points.length ? `<ul>${r.points.map(x => `<li>${rich(x)}</li>`).join("")}</ul>` : ""}</div>
-              </article>`;
-    const warnRules = GC.rules.filter(r => r.warn), otherRules = GC.rules.filter(r => !r.warn);
-    const rulesHtml = `<section class="tour-sec guide-rules-sec" id="rules" aria-labelledby="rulesH">
-            ${headHtml("rules", GC.rulesTitle, "")}
-            <div class="guide-rules">
-              ${warnRules.length ? `<div class="guide-group is-warn"><p class="guide-rule-tag">${warnIco}${esc(GC.warnTag)}</p>${warnRules.map(ruleHtml).join("")}</div>` : ""}
-              ${otherRules.length ? `<div class="guide-group">${otherRules.map(ruleHtml).join("")}</div>` : ""}
-            </div>
-            <p class="guide-note">${rich(GC.rulesNote)}</p>
-          </section>`;
-
-    // ①-2 出發檢查清單：可勾選，勾選紀錄由頁面腳本（tourInlineScript）存在這台裝置；沒有 JS 時一樣能勾，只是不會記住
-    const checkIco = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>`;
-    const checkHtml = `<section class="tour-sec guide-check-sec" id="check" aria-labelledby="checkH">
-            ${headHtml("check", GC.checkTitle, GC.checkSub)}
-            <div class="guide-check" data-check-key="guide-check" data-tpl="${esc(GC.checkDone)}" data-all="${esc(GC.checkAll)}">
-              <div class="guide-check-top">
-                <p class="guide-check-prog" data-check-prog aria-live="polite">${esc(fill(GC.checkDone, { 0: 0, 1: GC.checks.length }))}</p>
-                <button type="button" class="chip sm guide-check-reset" data-check-reset hidden>${esc(GC.checkReset)}</button>
-              </div>
-              <div class="guide-check-bar" aria-hidden="true"><span data-check-fill></span></div>
-              <ul class="guide-check-list">${GC.checks.map(c => `<li><label><input type="checkbox" data-check="${esc(c.id)}"><span class="guide-check-box" aria-hidden="true">${checkIco}</span><span class="guide-check-txt">${rich(c.text)}</span></label>${c.link ? `<a class="guide-check-link" href="${esc(c.link)}">${esc(c.linkText)}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 6l6 6-6 6"/></svg></a>` : ""}</li>`).join("")}</ul>
-            </div>
-          </section>`;
-
-    // ①-3 動作試看：左邊舞台（小人＋四拍格），右邊動作按鈕；節奏、聲音、動畫由頁面腳本跑（tourInlineScript 的 [data-try]）
-    // 小人右手拿著手燈，顏色跟手燈試色器（--pl）連動
-    const tryFig = `<svg class="try-fig" viewBox="0 0 120 150" aria-hidden="true">
-              <g class="try-body">
-                <circle class="try-head" cx="60" cy="30" r="12"/>
-                <ellipse class="try-mouth" cx="60" cy="34" rx="3" ry="2"/>
-                <path class="try-torso" d="M60 42V92M60 92L47 130M60 92L73 130"/>
-                <g class="try-arm try-arm-l"><path d="M52 52V86"/></g>
-                <g class="try-arm try-arm-r"><path d="M68 52V86"/><path class="try-pen" d="M68 86V106"/></g>
-              </g>
-            </svg>`;
-    const tryHtml = `<section class="tour-sec guide-try-sec" id="try" aria-labelledby="tryH">
-            ${headHtml("try", GC.tryTitle, GC.trySub)}
-            <div class="guide-try" data-try>
-              <div class="guide-try-stage">
-                ${tryFig}
-                <span class="try-bubble" aria-hidden="true">${esc(GC.tryCall)}</span>
-                <ol class="try-beats" aria-hidden="true"><li>1</li><li>2</li><li>3</li><li>4</li></ol>
-                <p class="try-cap" aria-live="polite" data-idle="${esc(GC.tryIdle)}">${esc(GC.tryIdle)}</p>
-              </div>
-              <div class="guide-try-side">
-                <div class="guide-try-btns" role="group" aria-label="${esc(GC.tryTitle)}">${GC.tryActs.map(a => `<button type="button" class="guide-try-btn a-${esc(a.act)}" data-try-act="${esc(a.id)}" data-hits="${esc(a.hits)}" data-how="${esc(a.how)}" aria-pressed="false"><svg aria-hidden="true"><use href="#i-${esc(a.act)}"/></svg><span>${esc(a.name)}</span></button>`).join("")}</div>
-                <button type="button" class="chip sm guide-try-sound" data-try-sound aria-pressed="true">${esc(GC.trySound)}</button>
-              </div>
-            </div>
-          </section>`;
-
+    // ⑤ 常見問題：跟首頁一樣排成對話（問題是右邊的藍色泡泡，回答是左邊站長的泡泡）；電腦左欄標題黏著
     const faqs = GC.faqs.map(f => ({ q: plain(fill(f.q, vars)), a: fill(f.a, vars) }));
-    const faqHtml = `<section class="faq tour-sec" id="faq" aria-labelledby="faqH">
-            ${headHtml("faq", GC.faqTitle, "")}
-            <div class="faq-list">${faqs.map(f => `<details class="faq-item"><summary>${esc(f.q)}</summary><p>${rich(f.a)}</p></details>`).join("")}</div>
-          </section>`;
-
-    // 主標下一行目錄（像巡演頁的日期列）：三段的名稱＋計數（跟段落標題同一組數字），文字連結；離開這頁的兩顆按鈕放在說明下面
-    const SEC_IDS = ["rules", "check", "try", "colors", "faq"];
-    const secTitle = { rules: GC.rulesTitle, check: GC.checkTitle, try: GC.tryTitle, colors: GC.colorsTitle, faq: GC.faqTitle };
-    const mapHtml = `<nav class="guide-map" aria-label="${esc(GC.mapLabel)}"><ul>${SEC_IDS.map(id => `<li><a href="${rest}#${id}">${id === "colors" ? `<span class="guide-dots" aria-hidden="true">${usedColors.slice(0, 4).map(dotHtml).join("")}</span>` : ""}<b>${esc(secTitle[id])}</b><span>${esc(counts[id])}</span></a></li>`).join("")}</ul></nav>`;
-
-    const tour0 = TOURS.find(t => t.copy && t.copy[L.code]);
-    const tourHref = tour0 ? `tour/${tour0.id}/` : "";
-    const railLink = id => `<a href="${rest}#${id}" data-sec="${id}" data-label="${esc(secTitle[id])}"><span class="tour-rail-dot" aria-hidden="true"></span><span>${esc(secTitle[id])}</span></a>`;
-    const railHtml = `<nav class="tour-rail" id="tourRail" aria-label="${esc(GC.nav)}">
-          <div class="tour-rail-head"><span>${esc(GC.nav)}</span><span class="tour-rail-pct" id="tourRailPct" aria-hidden="true">0%</span></div>
-          <ol class="tour-rail-list">${SEC_IDS.map(id => `<li class="tour-rail-item">${railLink(id)}</li>`).join("")}</ol>
-        </nav>`;
+    const ava = `<span class="faq-ava" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#02b4f5"/><path d="M12 5.2c-2.3 0-3.7 1.7-3.7 4 0 1.6-.5 3.4-1.2 5.2-.5 1.3-.6 2.6-.2 3.6h10.2c.4-1 .3-2.3-.2-3.6-.7-1.8-1.2-3.6-1.2-5.2 0-2.3-1.4-4-3.7-4z" fill="#070a12"/></svg></span>`;
+    const faqHtml = `<section class="faq guide-sec" id="faq" aria-labelledby="faqH">
+          <div class="faq-side">
+            ${headHtml("faq", "FAQ", GC.faqTitle, GC.faqSub)}
+          </div>
+          <div class="faq-list">${faqs.map(f => `
+            <div class="faq-item"><h3 class="faq-q">${esc(f.q)}</h3><div class="faq-a">${ava}<p>${rich(f.a)}</p></div></div>`).join("")}
+          </div>
+        </section>`;
 
     const guideMainHtml = `<main class="col tour-main guide-main" id="main">
-      <div class="guide-glow" aria-hidden="true"></div>
       <nav class="tour-crumb" aria-label="Breadcrumb">
         <a href="./">${esc(L.name)}</a>
         <span aria-hidden="true">/</span>
         <span aria-current="page">${esc(GC.shortName)}</span>
       </nav>
-
-      <section class="tour-hero guide-hero" aria-labelledby="guideH">
-        <span class="tour-badge">${esc(GC.badge)}</span>
-        <h1 id="guideH">${esc(GC.h1)}</h1>
-        ${mapHtml}
-        <p class="tour-lead">${rich(GC.lead)}</p>
-        <div class="tour-cta guide-cta">
-          <a class="btn primary tour-cta-main guide-home-link" href="songs/">${esc(fill(GC.ctaHome, vars))}</a>
-          ${tourHref ? `<a class="btn ghost tour-cta-main guide-tour-link" href="${tourHref}">${esc(GC.toTour)}</a>` : ""}
-        </div>
-      </section>
-
-      <div class="tour-body">
-        ${railHtml}
-        <div class="tour-content">
-          ${rulesHtml}
-          ${checkHtml}
-          ${tryHtml}
-          ${colorsHtml}
-          ${faqHtml}
-        </div>
-      </div>
-
-      <button type="button" class="tour-fab" id="tourFab" aria-controls="tourRail" aria-expanded="false" aria-label="${esc(GC.nav)}">
-        <svg class="tour-fab-ring" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle id="tourFabRing" cx="12" cy="12" r="9" stroke-dasharray="56.55" stroke-dashoffset="56.55"/></svg>
-        <span class="tour-fab-label" id="tourFabLabel">${esc(GC.rulesTitle)}</span>
-        <svg class="tour-fab-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 14l5-5 5 5"/></svg>
-      </button>
+      ${heroHtml}
+      ${rulesHtml}
+      ${checkHtml}
+      ${tryHtml}
+      ${colorsHtml}
+      ${faqHtml}
     </main>`;
     const guideLd = {
       "@context": "https://schema.org",

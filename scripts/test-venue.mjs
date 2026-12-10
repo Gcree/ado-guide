@@ -617,14 +617,18 @@ await test("平地場館 Port Messe 名古屋：ブリージア座位、地板�
   }
 });
 
-await test("場館列表頁：每個場館一張卡、三種語言、場館頁連回列表", async page => {
-  for (const [dir, h] of [["", "3D 場館"], ["en/", "3D venues"], ["jp/", "3D会場"]]) {
+await test("場館列表頁：照國家 → 地區分組、每個場館一張有平面圖的卡、三種語言、場館頁連回列表", async page => {
+  for (const [dir, h, country, regions] of [["", "3D 場館", "日本", ["關東", "中部", "關西"]], ["en/", "3D venues", "Japan", ["Kanto", "Chubu", "Kansai"]], ["jp/", "3D会場", "日本", ["関東", "中部", "関西"]]]) {
     await page.goto(BASE + dir + "venue/");
     assert.equal((await page.textContent("h1")).trim(), h);
-    const hrefs = await page.$$eval(".venue-list-card", as => as.map(a => a.getAttribute("href")));
-    assert.deepEqual(hrefs, ["venue/ariake-arena/", "venue/asue-arena-osaka/", "venue/port-messe-nagoya/"]);
+    assert.deepEqual(await page.$$eval(".venue-country-h", hs => hs.map(x => x.textContent.trim())), [country]);
+    assert.deepEqual(await page.$$eval(".venue-region-h", hs => hs.map(x => x.textContent.trim())), regions);
+    const hrefs = await page.$$eval(".venue-card", as => as.map(a => a.getAttribute("href")));
+    assert.deepEqual(hrefs, ["venue/ariake-arena/", "venue/port-messe-nagoya/", "venue/asue-arena-osaka/"]);
+    // 縮圖是場館平面圖：每張卡一張 SVG，有看台和舞台，不能被聚焦
+    assert.deepEqual(await page.$$eval(".venue-card", as => as.map(a => !!a.querySelector("svg.venue-map-thumb .vm-stage") && !a.querySelector("svg [tabindex]"))), [true, true, true]);
   }
-  await page.click('.venue-list-card[href="venue/asue-arena-osaka/"]');
+  await page.click('.venue-card[href="venue/asue-arena-osaka/"]');
   await page.waitForURL(/asue-arena-osaka/);
   assert.match(await page.getAttribute("#venueCode", "placeholder"), /^例：J 18 20、アリーナ A2 5 12$/);
   await page.click("#vfMenuBtn");

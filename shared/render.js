@@ -80,24 +80,6 @@
   function paperTip(tips) {
     return (tips || []).slice(0, 4).reduce((best, t) => (!best || String(t).length < String(best).length ? t : best), "");
   }
-  // 曲目索引：全部歌曲照推出順序、一年一排；翻唱、合作、即將發行在歌名後面標小字。
-  // 建置時預渲染進歌曲練習頁，從歌曲頁切回歌單時 app.js 用同一份補畫
-  function songIndexHTML(songs, T) {
-    const t = T || (x => x);
-    const rows = new Map();
-    [...songs]
-      .sort((a, b) => (a.date || "9999").localeCompare(b.date || "9999") || a.no - b.no)
-      .forEach(s => {
-        const y = /^\d{4}/.test(s.date || "") ? s.date.slice(0, 4) : "";
-        if (!rows.has(y)) rows.set(y, []);
-        rows.get(y).push(s);
-      });
-    return [...rows].map(([y, list]) => `<div class="idx-row"><h3 class="idx-y"><span class="idx-yn">${esc(y || t("即將發行"))}</span><span class="idx-n">${esc(t("{0} 首", list.length))}</span></h3><ul class="idx-list">${list.map(s => {
-      const kind = s.upcoming ? t("即將發行") : s.cover ? t("翻唱") : s.collab ? t("合作") : "";
-      return `<li><a href="song/${s.id}/" data-id="${s.id}"${kind ? ' class="is-sub"' : ""}><span lang="ja">${esc(s.ja)}</span>${kind ? `<span class="idx-k">${esc(kind)}</span>` : ""}</a></li>`;
-    }).join("")}</ul></div>`).join("");
-  }
-
   function paperActsHTML(s, PEN, T) {
     const t = resolveT(T);
     // 只畫圖示（動作各自的顏色）和手燈色圓點；文字給螢幕閱讀器和滑鼠提示
@@ -448,7 +430,6 @@
     penOf,
     paperTip,
     paperActsHTML,
-    songIndexHTML,
     penDots,
     jaHTML,
     jaStaticHTML,

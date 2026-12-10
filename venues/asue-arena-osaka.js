@@ -158,6 +158,8 @@
     id: "asue-arena-osaka",
     name: { zh: "Asue 競技場大阪", en: "Asue Arena Osaka", ja: "Asueアリーナ大阪" },
     city: { zh: "大阪", en: "Osaka", ja: "大阪" },
+    // 場館列表（venue/）照國家→地區分組；代碼的名稱和排列順序在 shared/venue-copy.js 的 countries
+    country: "JP", region: "kansai",
     updated: "2026-12-10",
     research: "research/venue/asue-arena-osaka.json",
     example: "J 18 20",                                   // 選座位欄的範例座號

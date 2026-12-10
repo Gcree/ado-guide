@@ -44,5 +44,6 @@ venuePage(ctx)            整頁 <main>
 - **整體放大縮小、改顏色**：改 `style.css` 裡 `.venue-full` 的 `--vf-*` 變數；某個尺寸才要改就改後面的斷點。
 - **改某一塊的內容或順序**：改 `scripts/venue-ui.mjs` 對應的函式。元素 id 不要改，`js/venue-page.js` 和 `scripts/test-venue.mjs` 照 id 找；真的要改就三個一起改。
 - **加一個按鈕**：用 `pill`／`round`，文字加進 `shared/venue-copy.js` 的 `ui`（三種語言都要有），行為寫在 `js/venue-page.js` 的「版面控制」那段。
+- **新增場館要寫國家、地區**：場館資料加 `country`、`region` 代碼（例如 `country: "JP", region: "kanto"`），名稱和排列順序在 `shared/venue-copy.js` 的 `countries`；新的國家或地區要在三種語言都加上，不然建置會失敗。場館列表（`venue/`）照這個分組，卡片縮圖是 `scripts/build.mjs` 的 `venueMapSvg` 畫的平面圖（跟場館頁的迷你座位圖同一張）。
 - **場館名太長**：在場館資料加 `short: { zh, en, ja }`，左上座位卡會用短名（完整名稱放在 title）。
 - 改完跑 `npm run build`，再跑 `npm run test:venue`（有 3D 和 `VENUE_NO_GL=1` 兩種）。
