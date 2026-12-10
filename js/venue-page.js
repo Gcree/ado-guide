@@ -44,6 +44,8 @@
   var fmt = function (s) { var a = arguments; return String(s).replace(/\{(\d)\}/g, function (m, i) { return a[+i + 1]; }); };
   var state = { seat: null, eye: "stand", mode: "over", show: false, song: null, height: 0 };
   var v3d = null;
+  // 全螢幕版面（vf-*）的開關；舊版面沒有這些元素時是空的，呼叫都不做事
+  var vf = { closePops: function () {}, openPick: function () { codeIn.focus(); }, zoom: function () {} };
 
   // ── 區的清單：地板、各層看台（一區跨兩層的寫成「1F・2F」）──
   var blockIds = [];
@@ -231,6 +233,7 @@
     state.seat = s;
     if (state.vs === s) { state.vs = null; vsIn.value = ""; if (v3d) v3d.setCompare(null); }
     say("");
+    vf.closePops();
     syncPicker();
     renderInfo();
     renderMap();
@@ -420,7 +423,7 @@
   [].forEach.call(document.querySelectorAll("[data-mode]"), function (b) {
     b.addEventListener("click", function () {
       var m = b.getAttribute("data-mode");
-      if (m === "seat" && !state.seat) { codeIn.focus(); return; }
+      if (m === "seat" && !state.seat) { vf.openPick(); return; }
       setMode(m);
       if (v3d) v3d.setMode(m, { fly: !reduce });
     });
@@ -432,7 +435,7 @@
     var MODES = { 1: "seat", 2: "over", 3: "ado" };
     if (MODES[e.key]) { var mb = document.querySelector('[data-mode="' + MODES[e.key] + '"]'); if (mb && v3d) mb.click(); }
     else if (e.key === " " && v3d && !playBtn.disabled) { e.preventDefault(); playBtn.click(); }
-    else if (e.key === "/") { e.preventDefault(); codeIn.focus(); codeIn.select(); }
+    else if (e.key === "/") { e.preventDefault(); vf.openPick(); codeIn.select(); }
     else if (e.key === "s" || e.key === "S") {
       var other = document.querySelector('input[name="venueEye"][value="' + (state.eye === "sit" ? "stand" : "sit") + '"]');
       if (other) { other.checked = true; other.dispatchEvent(new Event("change")); }
@@ -460,7 +463,8 @@
         venue: venue, prod: prod, seats: seats, targets: tg, reduce: reduce,
         heights: seats.map(V.crowdHeight),
         mobile: matchMedia("(pointer: coarse)").matches,
-        onPick: function (s) { choose(s, { fly: true }); }
+        onPick: function (s) { choose(s, { fly: true }); },
+        onZoom: function (z) { vf.zoom(z); }
       });
       $("venueLoading").hidden = true;
       app.classList.add("is-3d");
@@ -746,6 +750,110 @@
   });
 
   // ── 開頁：網址裡的座位、姿勢 ──
+  // ── 全螢幕版面：浮動按鈕、彈出框、右側選單、底部面板（分頁、詳細、收起）、隱藏介面、倍數 ──
+  (function () {
+    var ui = $("vfUi");
+    if (!ui) return;
+    var pops = [["vfSeatBtn", "venuePick"], ["vfVenuesBtn", "vfVenues"], ["vfAdjustBtn", "vfAdjust"]]
+      .map(function (p) { return [$(p[0]), $(p[1])]; }).filter(function (p) { return p[0] && p[1]; });
+    var menu = $("vfMenu"), menuBtn = $("vfMenuBtn"), scrim = $("vfScrim");
+    function closePops(except) {
+      pops.forEach(function (p) { if (p[1] !== except) { p[1].hidden = true; p[0].setAttribute("aria-expanded", "false"); } });
+    }
+    function openPop(p) { closePops(p[1]); p[1].hidden = false; p[0].setAttribute("aria-expanded", "true"); }
+    pops.forEach(function (p) {
+      p[0].addEventListener("click", function (e) {
+        e.stopPropagation();
+        if (p[1].hidden) { openPop(p); var f = p[1].querySelector("input[type=text]"); if (f && matchMedia("(pointer: fine)").matches) f.focus(); }
+        else closePops();
+      });
+    });
+    document.addEventListener("click", function (e) { if (!e.target.closest(".vf-pop")) closePops(); });
+    function setMenu(open) {
+      menu.hidden = scrim.hidden = !open;
+      menuBtn.setAttribute("aria-expanded", String(open));
+      if (open) { closePops(); $("vfMenuClose").focus(); } else menuBtn.focus();
+    }
+    menuBtn.addEventListener("click", function () { setMenu(true); });
+    $("vfMenuClose").addEventListener("click", function () { setMenu(false); });
+    scrim.addEventListener("click", function () { setMenu(false); });
+    document.addEventListener("keydown", function (e) {
+      if (e.key !== "Escape") return;
+      if (!menu.hidden) setMenu(false); else closePops();
+    });
+
+    // 底部面板：收起整塊、詳細（桌面預設展開）、分頁
+    var sheet = $("vfSheet"), sheetBtn = $("vfSheetBtn"), moreBtn = $("vfMoreBtn");
+    var label = function (b, on) { b.setAttribute("aria-expanded", String(on)); b.querySelector("span").textContent = b.getAttribute(on ? "data-on" : "data-off"); };
+    function setSheet(on) { sheet.hidden = !on; app.classList.toggle("is-sheet-off", !on); label(sheetBtn, on); }
+    function setMore(on) { sheet.classList.toggle("is-more", on); label(moreBtn, on); }
+    sheetBtn.addEventListener("click", function () { setSheet(sheet.hidden); });
+    moreBtn.addEventListener("click", function () { setMore(!sheet.classList.contains("is-more")); });
+    setMore(matchMedia("(min-width: 900px)").matches);
+    var tabs = [].slice.call(ui.querySelectorAll("[data-tab]"));
+    function setTab(b) {
+      tabs.forEach(function (t) {
+        var on = t === b;
+        t.setAttribute("aria-selected", String(on));
+        t.tabIndex = on ? 0 : -1;
+        $(t.getAttribute("aria-controls")).hidden = !on;
+      });
+      if (sheet.hidden) setSheet(true);
+    }
+    tabs.forEach(function (t, i) {
+      t.addEventListener("click", function () { setTab(t); });
+      t.addEventListener("keydown", function (e) {
+        var d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+        if (!d) return;
+        var vis = tabs.filter(function (x) { return x.offsetParent; }), j = (vis.indexOf(t) + d + vis.length) % vis.length;
+        vis[j].focus(); setTab(vis[j]);
+      });
+    });
+
+    // 隱藏介面：只留 3D 畫面和一顆「顯示介面」
+    var showBtn = $("vfShowBtn");
+    function setBare(on) {
+      app.classList.toggle("is-bare", on);
+      ui.hidden = on; showBtn.hidden = !on;
+      closePops();
+      (on ? showBtn : $("vfHideBtn")).focus();
+    }
+    $("vfHideBtn").addEventListener("click", function () { setBare(true); });
+    showBtn.addEventListener("click", function () { setBare(false); });
+
+    // 倍數：座位、Ado 視角才有；俯瞰時按 + 先坐回座位
+    var zoomOut = $("vfZoom"), zoomNow = 1, ZSTEP = 0.5;
+    function paintZoom(z) {
+      zoomNow = z;
+      zoomOut.textContent = z.toFixed(1) + "x";
+      var max = v3d ? v3d.zoomMax() : 1, look = state.mode === "seat" || state.mode === "ado";
+      [].forEach.call(ui.querySelectorAll("[data-zoom]"), function (b) {
+        var d = +b.getAttribute("data-zoom");
+        b.disabled = !v3d || (d < 0 ? !look || z <= 1.001 : look && z >= max - 0.001) || (d > 0 && !look && !state.seat);
+      });
+    }
+    [].forEach.call(ui.querySelectorAll("[data-zoom]"), function (b) {
+      b.addEventListener("click", function () {
+        if (!v3d) return;
+        var d = +b.getAttribute("data-zoom");
+        if (state.mode !== "seat" && state.mode !== "ado") {
+          if (d < 0 || !state.seat) return;
+          setMode("seat"); v3d.setMode("seat", { fly: !reduce });
+        }
+        paintZoom(v3d.zoom(Math.round((zoomNow + d * ZSTEP) / ZSTEP) * ZSTEP));
+      });
+    });
+    var setMode0 = setMode;
+    setMode = function (m) { setMode0(m); if (v3d) paintZoom(v3d.getZoom()); else paintZoom(1); };
+
+    vf = {
+      closePops: function () { closePops(); },
+      openPick: function () { if (ui.hidden) setBare(false); var p = pops[0]; openPop(p); codeIn.focus(); },
+      zoom: paintZoom
+    };
+    paintZoom(1);
+  })();
+
   var q = new URLSearchParams(location.search);
   if (q.get("eye") === "sit") {
     state.eye = "sit";

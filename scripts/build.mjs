@@ -280,6 +280,8 @@ const VENUE_SRC = jsIn("venues"), PROD_SRC = jsIn("productions");
 const VENUES = VENUE_SRC.map(f => require(path.join(root, f)));
 const PRODUCTIONS = Object.fromEntries(PROD_SRC.map(f => require(path.join(root, f))).map(p => [p.id, p]));
 const venue3dPath = path.join(root, "assets/venue3d.js");
+// 全螢幕版面的場館：整頁就是場館畫面，按鈕、選單浮在上面（不套主站頂欄、頁尾、常見問題）；先做有明，看過再換其他場館
+const VENUE_FULL = new Set(["ariake-arena"]);
 const VENUE3DV = fs.existsSync(venue3dPath) ? hash(fs.readFileSync(venue3dPath)) : "";
 const venueInline = (await minifyJs(["shared/venue.js", "shared/show.js", "js/share-card.js", ...VENUE_SRC, ...PROD_SRC, "js/venue-page.js"].map(read).join("\n;\n"))).replace(/<\/script/gi, "<\\/script");
 // 場館用哪一個舞台製作：場次有 venue3d 指到這個場館的巡演（主打巡演優先）
@@ -1790,7 +1792,7 @@ function renderLang(L) {
         <div class="faq-list">${VC.faqs.map(f => `<details class="faq-item"><summary>${esc(f.q)}</summary><p>${esc(f.a)}</p></details>`).join("")}</div>
       </section>`;
     const stepBtn = (which, d, lbl) => `<button type="button" class="venue-step" data-step="${which}" data-d="${d}" aria-label="${esc(`${lbl}：${d < 0 ? VC.minus : VC.plus}`)}">${d < 0 ? "−" : "+"}</button>`;
-    const RUNTIME_KEYS = ["reviewTag", "card", "cardDone", "cardAdo", "cardNote", "walk", "walking", "walkingGate", "countdown", "liveNow", "hintAdo", "delay", "delayVal", "delayNote", "clickNote", "adoSize", "adoSizeVal", "blocked", "blockedVal", "blockedNote", "screenFirst", "lookScreen", "lookCage", "play", "pause", "cues", "songNone", "videoLoading", "videoFail", "muted", "floor", "seatStand", "seatFloor", "notFound", "rowHint", "rowRange", "toCage", "toScreen", "dir", "ahead", "right", "left", "down", "up", "eyeH", "eyeVal", "ticket", "gate", "gateVal", "predicted", "approx", "behind", "floorNote", "noTicket", "copy", "copied", "noGl", "reduced", "hint", "hintOver", "sideAlt"];
+    const RUNTIME_KEYS = ["ui", "reviewTag", "card", "cardDone", "cardAdo", "cardNote", "walk", "walking", "walkingGate", "countdown", "liveNow", "hintAdo", "delay", "delayVal", "delayNote", "clickNote", "adoSize", "adoSizeVal", "blocked", "blockedVal", "blockedNote", "screenFirst", "lookScreen", "lookCage", "play", "pause", "cues", "songNone", "videoLoading", "videoFail", "muted", "floor", "seatStand", "seatFloor", "notFound", "rowHint", "rowRange", "toCage", "toScreen", "dir", "ahead", "right", "left", "down", "up", "eyeH", "eyeVal", "ticket", "gate", "gateVal", "predicted", "approx", "behind", "floorNote", "noTicket", "copy", "copied", "noGl", "reduced", "hint", "hintOver", "sideAlt"];
     // 演出用的歌：這個巡演的預熱歌單（有逐句歌詞的），每首帶手燈色、拍點、副歌高潮；歌詞檔（lyrics/<id>.json）選了才載
     // 手燈色是預測（PEN 開頭 ?）的歌照網站規則當成沒指定（藍色）
     const lenSec = x => { const m = String(x || "").match(/^(\d+):(\d\d)$/); return m ? +m[1] * 60 + +m[2] : 0; };
@@ -1941,6 +1943,196 @@ function renderLang(L) {
       <script type="application/json" id="venueCfg">${json(cfg)}</script>
     </main>`;
 
+    // ── 全螢幕版面（VENUE_FULL）：場館畫面佔滿整頁，左上座位圖＋座位、右上選單＋調整＋視角，底下是座位面板 ──
+    //    元素 id 跟舊版面一樣（js/venue-page.js 共用），另外加 vf-* 的浮動殼；常見問題搬到場館列表頁，場次、巡演連到別頁
+    const UI = VC.ui;
+    const ICO = {
+      menu: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>`,
+      close: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>`,
+      edit: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4"/></svg>`,
+      swap: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h14l-4-4M20 16H6l4 4"/></svg>`,
+      tune: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>`,
+      hide: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg>`,
+      chev: `<svg class="vf-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>`,
+      seat: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v8h10V4M5 12h14v3H5zM7 15v5M17 15v5"/></svg>`,
+      over: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4l8 4-8 4-8-4zM4 12l8 4 8-4M4 16l8 4 8-4"/></svg>`,
+      ado: `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7" r="3"/><path d="M6 20c0-3.6 2.7-6 6-6s6 2.4 6 6"/></svg>`,
+      link: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>`,
+      camera: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h3l2-2.5h6L17 7h3v12H4z"/><circle cx="12" cy="13" r="3.6"/></svg>`
+    };
+    const fullVenues = VENUES.filter(v => { const t = venueTour(v); return t && PRODUCTIONS[t.production || t.id]; });
+    const vfStep = (id, lbl, which, inputHtml) => `<div class="vf-step-box"><label for="${id}">${esc(lbl)}</label><span class="vf-stepper"><button type="button" data-${which === "zoom" ? "zoom" : "step"}="${which === "zoom" ? "-1" : which}"${which === "zoom" ? "" : ` data-d="-1"`} aria-label="${esc(`${lbl}：${VC.minus}`)}">−</button>${inputHtml}<button type="button" data-${which === "zoom" ? "zoom" : "step"}="${which === "zoom" ? "1" : which}"${which === "zoom" ? "" : ` data-d="1"`} aria-label="${esc(`${lbl}：${VC.plus}`)}">+</button></span></div>`;
+    const modeBtn = (m, label, ico, on) => `<button type="button" class="vf-mode" data-mode="${m}" aria-pressed="${on}">${ico}<span>${esc(label)}</span></button>`;
+    const fullMain = `<main class="vf venue-app" id="main">
+  <h1 class="sr-only">${esc(vf(VC.h1, vName))}</h1>
+  <div class="venue-stage vf-stage" id="venueStage">
+    <div class="venue-cmp-labels" id="venueCmpLabels" hidden aria-hidden="true"><span></span><span></span></div>
+    <p class="venue-caption" id="venueCaption" hidden><span class="venue-cue" id="venueCue"></span><span class="venue-line" id="venueLine" lang="ja"></span></p>
+    <p class="venue-loading" id="venueLoading">${esc(VC.loading)}</p>
+    <div class="venue-fallback" id="venueFallback" hidden>
+      <p id="venueFallbackMsg">${esc(VC.noGl)}</p>
+      <button type="button" class="vf-pill" id="venueOpen3d" hidden>${esc(VC.open3d)}</button>
+    </div>
+    <noscript><p class="venue-fallback">${esc(VC.noGl)}</p></noscript>
+  </div>
+
+  <div class="vf-ui" id="vfUi">
+    <div class="vf-tl">
+      <section class="vf-card vf-seatcard" aria-label="${esc(VC.map)}">
+        <p class="vf-venue"><span>${esc(vName)}</span><span class="venue-tag">${esc(VC.predicted)}</span></p>
+        <figure class="venue-map-wrap vf-map">
+          ${mapHtml}
+          <figcaption class="sr-only">${esc(VC.map)}</figcaption>
+        </figure>
+        <button type="button" class="vf-seatbtn" id="vfSeatBtn" aria-expanded="false" aria-controls="venuePick" title="${esc(UI.editSeat)}"><span id="venueSeatName">${esc(VC.pick)}</span>${ICO.edit}</button>
+      </section>
+      <form class="vf-pop vf-pick" id="venuePick" autocomplete="off" hidden>
+        <h2>${esc(VC.pick)}</h2>
+        <div class="venue-code">
+          <label class="sr-only" for="venueCode">${esc(VC.code)}</label>
+          <input id="venueCode" type="text" inputmode="text" enterkeyhint="go" spellcheck="false" placeholder="${esc(venue.example ? VC.codePh.replace("D 20 70", venue.example) : VC.codePh)}">
+          <button type="submit" class="vf-go">${esc(VC.go)}</button>
+        </div>
+        <label class="venue-field"><span>${esc(VC.block)}</span><select id="venueBlock"></select></label>
+        <p class="venue-msg" id="venuePickMsg" role="alert" hidden></p>
+      </form>
+      ${fullVenues.length > 1 ? `<button type="button" class="vf-pill" id="vfVenuesBtn" aria-expanded="false" aria-controls="vfVenues">${ICO.swap}<span>${esc(UI.switchVenue)}</span></button>
+      <div class="vf-pop vf-venues" id="vfVenues" hidden>
+        <ul>${fullVenues.map(v => `<li><a href="venue/${v.id}/"${v.id === venue.id ? ' aria-current="page"' : ""}><b>${esc(v.name[L.code])}</b><small>${esc(v.city[L.code])}</small></a></li>`).join("")}</ul>
+        <a class="vf-pop-more" href="venue/">${esc(UI.venues)}</a>
+      </div>` : ""}
+    </div>
+
+    <div class="vf-tr">
+      <button type="button" class="vf-round" id="vfMenuBtn" aria-label="${esc(UI.menu)}" aria-expanded="false" aria-controls="vfMenu">${ICO.menu}</button>
+      <button type="button" class="vf-pill" id="vfAdjustBtn" aria-expanded="false" aria-controls="vfAdjust">${ICO.tune}<span>${esc(UI.adjust)}</span><span class="vf-plus" aria-hidden="true">+</span></button>
+      <div class="vf-pop vf-adjust" id="vfAdjust" hidden>
+        <fieldset class="venue-eye">
+          <legend>${esc(VC.eyeLabel)}</legend>
+          <label><input type="radio" name="venueEye" value="stand" checked><span>${esc(VC.stand)}</span></label>
+          <label><input type="radio" name="venueEye" value="sit"><span>${esc(VC.sit)}</span></label>
+          <p>${esc(VC.sitNote)}</p>
+          <label class="venue-height"><span>${esc(VC.myHeight)}</span><input id="venueHeight" type="number" inputmode="numeric" min="120" max="210" step="1" placeholder="${esc(VC.heightPh)}"><span>${esc(VC.cm)}</span></label>
+        </fieldset>
+        <div class="vf-adjust-row">
+          <button type="button" class="vf-pill" id="venueClick" aria-pressed="false">${esc(VC.click)}</button>
+          <span class="venue-click-note" id="venueClickNote" aria-live="polite"></span>
+        </div>
+      </div>
+      <div class="vf-modes venue-modes" role="group" aria-label="${esc(UI.view)}">
+        ${modeBtn("seat", VC.mSeat, ICO.seat, false)}${modeBtn("over", VC.mOver, ICO.over, true)}${modeBtn("ado", VC.mAdo, ICO.ado, false)}
+      </div>
+    </div>
+
+    <p class="venue-hint vf-hint" id="venueHint">${esc(VC.hintOver)}</p>
+
+    <div class="vf-bottom">
+      <div class="vf-actions">
+        <button type="button" class="vf-pill" id="vfHideBtn">${ICO.hide}<span>${esc(UI.hideUi)}</span></button>
+        <button type="button" class="vf-pill venue-show-btn" id="venueShow" aria-pressed="false" title="${esc(VC.showLabel)}" hidden><span aria-hidden="true">✦</span> ${esc(VC.show)}</button>
+        <button type="button" class="vf-pill" id="vfSheetBtn" aria-expanded="true" aria-controls="vfSheet" data-on="${esc(UI.collapse)}" data-off="${esc(UI.expand)}"><span>${esc(UI.collapse)}</span>${ICO.chev}</button>
+      </div>
+      <section class="vf-sheet" id="vfSheet" aria-label="${esc(UI.tabSeat)}">
+        <div class="vf-sheet-head">
+          <div class="vf-tabs" role="tablist">
+            <button type="button" role="tab" id="vfTabSeatBtn" data-tab="seat" aria-selected="true" aria-controls="vfTabSeat">${esc(UI.tabSeat)}</button>
+            <button type="button" role="tab" id="vfTabSongBtn" data-tab="song" aria-selected="false" aria-controls="vfTabSong" tabindex="-1">${esc(UI.tabSong)}</button>
+            <button type="button" role="tab" id="vfTabCmpBtn" data-tab="cmp" aria-selected="false" aria-controls="vfTabCmp" tabindex="-1">${esc(UI.tabCmp)}</button>
+          </div>
+          <button type="button" class="vf-more" id="vfMoreBtn" aria-expanded="false" data-on="${esc(UI.less)}" data-off="${esc(UI.more)}"><span>${esc(UI.more)}</span>${ICO.chev}</button>
+        </div>
+
+        <div class="vf-panel" id="vfTabSeat" role="tabpanel" aria-labelledby="vfTabSeatBtn">
+          <section class="venue-info is-empty" id="venueInfo" aria-live="polite" aria-labelledby="venueSeatName">
+            <dl class="venue-stats" id="venueStats"></dl>
+            <div class="vf-steps">
+              ${vfStep("venueRow", VC.row, "row", `<input id="venueRow" type="number" inputmode="numeric" min="1" max="99">`)}
+              ${vfStep("venueNum", VC.num, "num", `<input id="venueNum" type="number" inputmode="numeric" min="1" max="999">`)}
+              ${vfStep("vfZoom", UI.zoom, "zoom", `<output id="vfZoom" for="venueStage">1.0x</output>`)}
+            </div>
+            <div class="vf-extra">
+              <ul class="venue-notes" id="venueNotes" hidden></ul>
+              <figure class="venue-side-fig">
+                <svg class="venue-side" id="venueSide" role="img" viewBox="0 0 320 150" aria-label="${esc(VC.side)}"></svg>
+                <figcaption>${esc(VC.side)}</figcaption>
+              </figure>
+              <section class="venue-reviews" id="venueReviews" aria-labelledby="venueReviewsH" hidden>
+                <h3 id="venueReviewsH">${esc(VC.reviews)}</h3>
+                <ul id="venueReviewList"></ul>
+                <p class="venue-reviews-empty" id="venueReviewEmpty">${esc(VC.reviewsNone)}</p>
+                <p class="venue-reviews-foot">${esc(VC.reviewsNote)} <a id="venueReviewLink" href="${esc(REPORT_FORM)}" target="_blank" rel="noopener">${esc(VC.reviewsWrite)}</a></p>
+              </section>
+              <div class="vf-share">
+                <button type="button" class="vf-pill venue-copy" id="venueCopy">${ICO.link}<span>${esc(VC.copy)}</span></button>
+                <button type="button" class="vf-pill venue-copy" id="venueCardBtn" hidden>${ICO.camera}<span>${esc(VC.card)}</span></button>
+              </div>
+              <p class="venue-disclaimer" id="venueDisclaimer"><strong>${esc(VC.predicted)}</strong>${esc(VC.disclaimer)}</p>
+            </div>
+          </section>
+        </div>
+
+        <div class="vf-panel" id="vfTabSong" role="tabpanel" aria-labelledby="vfTabSongBtn" hidden>
+          <section class="venue-song" id="venueSong" aria-labelledby="venueSongH" hidden>
+            <h2 class="sr-only" id="venueSongH">${esc(VC.songTitle)}</h2>
+            <p class="venue-song-lead">${esc(VC.songLead)}</p>
+            <label class="venue-field"><span>${esc(VC.song)}</span><select id="venueSongSel"><option value="">${esc(VC.songNone)}</option>${songGroups.map(g => `<optgroup label="${esc(g.name)}">${g.songs.map(x => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join("")}</optgroup>`).join("")}</select></label>
+            <div class="venue-song-ctl">
+              <button type="button" class="vf-go" id="venueSongPlay" disabled>${esc(VC.play)}</button>
+              <button type="button" class="vf-pill" id="venueSongClimax" disabled>${esc(VC.toClimax)}</button>
+              <span class="venue-song-time" id="venueSongTime" aria-hidden="true">0:00</span>
+            </div>
+            <p class="venue-song-msg" id="venueSongMsg" role="status" hidden><span></span> <button type="button" class="vf-pill" id="venueUnmute" hidden>${esc(VC.unmute)}</button></p>
+            <div class="venue-song-video" id="venueSongVideo" hidden></div>
+            <p class="venue-song-note">${esc(VC.songNote)}</p>
+          </section>
+        </div>
+
+        <div class="vf-panel" id="vfTabCmp" role="tabpanel" aria-labelledby="vfTabCmpBtn" hidden>
+          <form class="venue-cmp" id="venueCmp" autocomplete="off">
+            <label for="venueVs">${esc(VC.cmpTitle)}</label>
+            <div class="venue-cmp-row">
+              <input id="venueVs" type="text" inputmode="text" enterkeyhint="go" placeholder="${esc(venue.example ? VC.cmpPh.replace(/[A-Z] ?\d+ \d+/, venue.example) : VC.cmpPh)}">
+              <button type="submit" class="vf-go">${esc(VC.cmpGo)}</button>
+              <button type="button" class="vf-pill" id="venueVsClear" hidden>${esc(VC.cmpClear)}</button>
+            </div>
+            <p class="venue-cmp-msg" id="venueVsMsg" role="status" hidden></p>
+            <div class="venue-cmp-scroll"><table class="venue-cmp-table" id="venueCmpTable" hidden></table></div>
+          </form>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <button type="button" class="vf-pill vf-showui" id="vfShowBtn" hidden>${ICO.hide}<span>${esc(UI.showUi)}</span></button>
+
+  <div class="vf-scrim" id="vfScrim" hidden></div>
+  <nav class="vf-menu" id="vfMenu" aria-label="${esc(UI.menu)}" hidden>
+    <div class="vf-menu-head">
+      <a class="vf-brand" href="./">${esc(L.name)}</a>
+      <button type="button" class="vf-round" id="vfMenuClose" aria-label="${esc(UI.close)}">${ICO.close}</button>
+    </div>
+    <p class="venue-countdown" id="venueCountdown" aria-live="off" hidden></p>
+    <h2>${esc(UI.thisVenue)}</h2>
+    <ul>
+      ${shows.map(sh => `<li><a href="${tourRest}#show-${esc(sh.id)}"><b>${esc(fmtShow(sh))}</b><small>${esc(tc.name)}${sh.note && sh.note[L.code] ? `・${esc(sh.note[L.code])}` : ""}</small></a></li>`).join("")}
+      <li><a href="${tourRest}">${esc(VC.toTour)}</a></li>
+      <li><a href="guide/#check">${esc(VC.toCheck)}</a></li>
+      <li><a href="venue/#faq">${esc(UI.faq)}</a></li>
+      ${fullVenues.length > 1 ? `<li><a href="venue/">${esc(UI.venues)}</a></li>` : ""}
+    </ul>
+    <h2>${esc(UI.pages)}</h2>
+    <ul>
+      <li><a href="./">${esc(UI.home)}</a></li>
+      <li><a href="songs/">${esc(UI.songs)}</a></li>
+      <li><a href="guide/">${esc(UI.guide)}</a></li>
+      <li><a href="${tourRest}">${esc(tc.shortName)}</a></li>
+    </ul>
+    <h2>${esc(UI.lang)}</h2>
+    <p class="vf-langs"><!-- vf:langs --></p>
+  </nav>
+  <script type="application/json" id="venueCfg">${json(cfg)}</script>
+</main>`;
+
     const venueLd = {
       "@context": "https://schema.org",
       "@graph": [
@@ -1959,17 +2151,31 @@ function renderLang(L) {
             { "@type": "ListItem", "position": 3, "name": VC.nav, "item": url }
           ]
         },
-        { "@type": "FAQPage", "@id": `${url}#faq`, "mainEntity": VC.faqs.map(f => ({ "@type": "Question", "name": f.q, "acceptedAnswer": { "@type": "Answer", "text": f.a } })) }
+        // 全螢幕版面不放常見問題（在場館列表頁），結構化資料也不放
+        ...(VENUE_FULL.has(venue.id) ? [] : [{ "@type": "FAQPage", "@id": `${url}#faq`, "mainEntity": VC.faqs.map(f => ({ "@type": "Question", "name": f.q, "acceptedAnswer": { "@type": "Answer", "text": f.a } })) }])
       ]
     };
     const ogIdx = venueOg(venue.id, "index");
     let venueHtml = page(tpl, L, T, { rest, base: "../../", title, desc, ld: venueLd, og: ogIdx && { img: ogIdx, alt: title } });
+    if (VENUE_FULL.has(venue.id)) {
+      // 語言連結沿用模板頂欄算好的（每種語言的這一頁）
+      const langs = [...venueHtml.matchAll(/data-lang-link="(\w+)"[^>]*? lang="([^"]+)" href="([^"]*)" aria-checked="(true|false)"><span>([^<]*)<\/span>/g)]
+        .map(m => `<a href="${m[3]}" lang="${m[2]}" hreflang="${m[2]}"${m[4] === "true" ? ' aria-current="true"' : ""}>${m[5]}</a>`).join("");
+      if (!langs) throw new Error("venue full: 找不到語言連結");
+      venueHtml = mustReplace(venueHtml, /<body>[\s\S]*<\/body>/, () => `<body class="on-venue venue-full">
+${fullMain.replace("<!-- vf:langs -->", langs)}
+<script>document.documentElement.dataset.theme="dark";var tc=document.querySelector('meta[name="theme-color"]');if(tc)tc.content="#05070d";</script>
+<script>${venueInline}</script>
+</body>`, "venue full <body>");
+      write(`${L.dir}${rest}index.html`, venueHtml);
+    } else {
     venueHtml = mustReplace(venueHtml, "<body>", '<body class="on-tour on-venue">', "venue <body>");
     venueHtml = mustReplace(venueHtml, /<canvas id="fx"[\s\S]*?<div class="shell">/, '<div class="shell">', "venue strip canvases");
     venueHtml = mustReplace(venueHtml, /<main class="col" id="main">[\s\S]*?<\/main>/, () => venueMain, "venue <main>");
     venueHtml = venueHtml.replace(/<button type="button" id="(?:logBtn|feedbackBtn|pwaInstallBtn)"[^>]*>[^<]*<\/button>\s*/g, "");
     venueHtml = mustReplace(venueHtml, /<div class="toast" id="toast"[\s\S]*?<\/body>/, () => `${tourInlineScript}\n<script>${venueInline}</script>\n</body>`, "venue strip dialogs & app scripts");
     write(`${L.dir}${rest}index.html`, venueHtml);
+    }
 
     // 每區分享頁（venue/<場館>/b/<區>/）：只有標題、說明、這區的預覽圖，打開就轉到場館頁（帶原本的 ?seat=…，沒帶就坐這區中間）
     //   GitHub Pages 是靜態的，og:image 沒辦法照 ?seat= 換，所以每區一個網址；不進 sitemap、noindex，canonical 指回場館頁
@@ -2043,13 +2249,18 @@ function renderLang(L) {
       </header>
       <ul class="venue-list">${cards}</ul>
       <p class="venue-disclaimer venue-list-note">${esc(VC.disclaimer)}</p>
+      <section class="faq venue-faq" id="faq" aria-labelledby="venueFaqH">
+        <h2 id="venueFaqH">${esc(VC.faqTitle)}</h2>
+        <div class="faq-list">${VC.faqs.map(f => `<details class="faq-item"><summary>${esc(f.q)}</summary><p>${esc(f.a)}</p></details>`).join("")}</div>
+      </section>
     </main>`;
       const listLd = {
         "@context": "https://schema.org",
         "@graph": [
           { "@type": "CollectionPage", "@id": `${url}#webpage`, "url": url, "name": VC.listTitle, "description": VC.listDesc, "inLanguage": L.html, "isPartOf": { "@type": "WebSite", "@id": `${home}#website` }, "dateModified": UPDATED,
             "mainEntity": { "@type": "ItemList", "itemListElement": listed.map(({ v }, i) => ({ "@type": "ListItem", "position": i + 1, "name": v.name[L.code], "url": `${home}venue/${v.id}/` })) } },
-          { "@type": "BreadcrumbList", "itemListElement": [{ "@type": "ListItem", "position": 1, "name": L.name, "item": home }, { "@type": "ListItem", "position": 2, "name": VC.listH1, "item": url }] }
+          { "@type": "BreadcrumbList", "itemListElement": [{ "@type": "ListItem", "position": 1, "name": L.name, "item": home }, { "@type": "ListItem", "position": 2, "name": VC.listH1, "item": url }] },
+          { "@type": "FAQPage", "@id": `${url}#faq`, "mainEntity": VC.faqs.map(f => ({ "@type": "Question", "name": f.q, "acceptedAnswer": { "@type": "Answer", "text": f.a } })) }
         ]
       };
       let listHtml = page(tpl, L, T, { rest, base: "../", title: VC.listTitle, desc: VC.listDesc, ld: listLd });

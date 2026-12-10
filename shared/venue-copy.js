@@ -128,6 +128,14 @@
       shows: "在這裡的場次",
       toTour: "看巡演預習頁",
       toCheck: "出發檢查清單",
+      // 全螢幕版面（場館畫面上浮著的按鈕、選單、底部面板）
+      ui: {
+        menu: "選單", close: "關閉", pages: "網站", home: "首頁", songs: "歌曲練習", guide: "新手須知",
+        thisVenue: "這個場館", venues: "全部 3D 場館", faq: "場館常見問題", lang: "語言",
+        switchVenue: "切換場館", adjust: "調整", editSeat: "改座位", view: "視角",
+        hideUi: "隱藏介面", showUi: "顯示介面", collapse: "收起", expand: "展開", more: "詳細", less: "精簡",
+        tabSeat: "座位", tabSong: "跟著歌", tabCmp: "比較", zoom: "倍數", share: "分享", now: "目前"
+      },
       faqTitle: "常見問題",
       faqs: [
         { q: "這個 3D 場館準嗎？", a: "看台的座位數每一區都對得上官方數字，位置照官方平面圖量的；每排多高、部分排的座號分佈、舞台和籠子的大小是推估。拿來比較「哪個位置比較近、要往哪邊看」很夠用，實際以現場為準。" },
@@ -258,6 +266,14 @@
       shows: "Shows here",
       toTour: "Tour prep page",
       toCheck: "Pre-show checklist",
+      // Full-screen layout (controls floating over the venue view, menu, bottom panel)
+      ui: {
+        menu: "Menu", close: "Close", pages: "Site", home: "Home", songs: "Songs", guide: "Guide",
+        thisVenue: "This venue", venues: "All 3D venues", faq: "Venue FAQ", lang: "Language",
+        switchVenue: "Switch venue", adjust: "Adjust", editSeat: "Change seat", view: "View",
+        hideUi: "Hide controls", showUi: "Show controls", collapse: "Collapse", expand: "Expand", more: "Details", less: "Less",
+        tabSeat: "Seat", tabSong: "Play a song", tabCmp: "Compare", zoom: "Zoom", share: "Share", now: "Current"
+      },
       faqTitle: "FAQ",
       faqs: [
         { q: "How accurate is this 3D venue?", a: "Every stand block matches the official seat count, and positions are measured from the official floor plans. Row heights, some seat-number layouts, and the stage and cage sizes are estimates. It's good for comparing how close a seat is and which way you'll look; the real venue has the final say." },
@@ -388,6 +404,14 @@
       shows: "この会場の公演",
       toTour: "ツアー予習ページ",
       toCheck: "出発前チェックリスト",
+      // 全画面レイアウト（会場の上に浮かぶボタン、メニュー、下のパネル）
+      ui: {
+        menu: "メニュー", close: "閉じる", pages: "サイト", home: "トップ", songs: "曲で練習", guide: "初心者ガイド",
+        thisVenue: "この会場", venues: "3D 会場一覧", faq: "会場のよくある質問", lang: "言語",
+        switchVenue: "会場を切り替え", adjust: "調整", editSeat: "座席を変更", view: "視点",
+        hideUi: "UI を隠す", showUi: "UI を表示", collapse: "閉じる", expand: "開く", more: "詳細", less: "簡易",
+        tabSeat: "座席", tabSong: "曲に合わせて", tabCmp: "比較", zoom: "倍率", share: "共有", now: "現在"
+      },
       faqTitle: "よくある質問",
       faqs: [
         { q: "この3D会場はどのくらい正確？", a: "スタンドの座席数はどのブロックも公式の数と一致していて、位置は公式の平面図から測っています。各列の高さ、一部の列の番号の並び、ステージと檻の大きさは推定です。「どの席が近いか、どっちを向くか」を比べるには十分ですが、実際は現地が正解です。" },

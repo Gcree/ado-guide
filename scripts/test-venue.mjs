@@ -45,10 +45,30 @@ async function test3d(name, fn, ctxOpts) {
   if (!HAS_GL) { console.log(`  - ${name}（略過：沒有 WebGL）`); skipped++; return; }
   return test(name, fn, ctxOpts);
 }
+// 全螢幕版面（有明）：要操作的東西收在彈出框、分頁、「詳細」或被隱藏時，先像使用者一樣把它打開（舊版面沒有這些容器，不做事）
+const reveal = (page, sel) => page.evaluate(sel => {
+  const ui = document.getElementById("vfUi");
+  let el = null;
+  try { el = document.querySelector(sel); } catch (e) { return; }
+  if (!ui || !el) return;
+  if (ui.hidden && ui.contains(el)) document.getElementById("vfShowBtn").click();
+  const pop = el.closest(".vf-pop");
+  if (pop && pop.hidden) document.querySelector(`[aria-controls="${pop.id}"]`).click();
+  const panel = el.closest(".vf-panel");
+  if (panel && panel.hidden) document.querySelector(`[aria-controls="${panel.id}"]`).click();
+  const sheet = el.closest(".vf-sheet");
+  if (sheet && sheet.hidden) document.getElementById("vfSheetBtn").click();
+  if (sheet && el.closest(".vf-extra") && !sheet.classList.contains("is-more")) document.getElementById("vfMoreBtn").click();
+}, sel).catch(() => {});
 async function test(name, fn, ctxOpts = {}) {
   const ctx = await browser.newContext({ serviceWorkers: "block", viewport: { width: 1280, height: 860 }, ...ctxOpts });
   await ctx.route("**/*", route => (route.request().url().startsWith(BASE) ? route.continue() : route.abort()));
   const page = await ctx.newPage(), errors = [];
+  for (const m of ["fill", "click", "press", "selectOption", "check"]) {
+    const orig = page[m].bind(page);
+    page[m] = async (sel, ...a) => { if (typeof sel === "string") await reveal(page, sel); return orig(sel, ...a); };
+  }
+  page.reveal = sel => reveal(page, sel);
   page.on("pageerror", e => errors.push(e.message));
   try {
     await fn(page, ctx);
@@ -202,6 +222,7 @@ await test3d("開演：場燈熄掉、光束和 LED 打開，火柱會噴；再�
 await test3d("跟著一首歌：選歌、播放會開演、字幕跟著句子、跳到副歌高潮噴火柱、網址記住歌", async page => {
   await page.goto(BASE + PAGE + "?seat=D-20-70");
   await ready3d(page);
+  await page.reveal("#venueSong");
   assert.ok(await page.isVisible("#venueSong"), "3D 載好後要有選歌卡");
   const n = await page.locator("#venueSongSel option").count();
   assert.ok(n > 10, `預熱歌單應該有十幾首，只有 ${n - 1} 首`);
@@ -347,7 +368,7 @@ await test3d("Ado 視角：鏡頭在籠子裡朝向觀眾；鍵盤 1／2／3 切
   assert.ok(st.camera[1] > 2.5 && st.camera[1] < 3.5 && st.camera[2] < -20, `鏡頭要在籠子裡：${st.camera}`);
   assert.ok(st.dir[2] > 0.2, "朝向觀眾（+z）");
   assert.match(await page.textContent("#venueHint"), /籠子/);
-  await page.locator("body").click({ position: { x: 5, y: 5 } });
+  await page.evaluate(() => document.activeElement && document.activeElement.blur());
   await page.keyboard.press("1");
   await settled(page);
   assert.equal((await state3d(page)).mode, "seat");
@@ -607,9 +628,64 @@ await test3d("三語：英文、日文頁的文案和連結", async page => {
     await page.goto(BASE + pre + PAGE + "?seat=D-20-70");
     await ready3d(page);
     assert.match(await page.textContent("#venueSeatName"), re);
-    assert.equal(await page.getAttribute(".tour-crumb a:nth-of-type(2)", "href"), "tour/utattemita-2027/");
+    // 全螢幕版面：巡演頁連結在右上選單裡
+    assert.equal(await page.locator('#vfMenu a[href="tour/utattemita-2027/"]').count() > 0, true, "選單要連到巡演頁");
   }
 });
+
+await test("全螢幕版面（有明）：整頁就是場館，沒有主站頂欄、頁尾、常見問題；選單連到其他頁；面板收起、隱藏介面；常見問題在列表頁", async page => {
+  await page.goto(BASE + PAGE + "?seat=D-20-70");
+  assert.equal(await page.locator("header.bar, .site-foot, .faq-item, .tour-crumb").count(), 0, "不該有主站頂欄、頁尾、常見問題、麵包屑");
+  const ld = await page.$$eval('script[type="application/ld+json"]', els => els.map(e => e.textContent).join(""));
+  assert.equal(/FAQPage/.test(ld), false, "看不到的常見問題不放結構化資料");
+  // 選單：場次、巡演、列表、常見問題、網站各頁、三種語言
+  await page.click("#vfMenuBtn");
+  assert.ok(await page.isVisible("#vfMenu"));
+  for (const href of ["./", "songs/", "guide/", "tour/utattemita-2027/", "venue/", "venue/#faq", "en/venue/ariake-arena/", "jp/venue/ariake-arena/"])
+    assert.ok(await page.locator(`#vfMenu a[href="${href}"]`).count() > 0, `選單少了 ${href}`);
+  await page.keyboard.press("Escape");
+  assert.equal(await page.isVisible("#vfMenu"), false);
+  // 切換場館：列出其他場館
+  await page.click("#vfVenuesBtn");
+  assert.ok(await page.locator('#vfVenues a[href="venue/asue-arena-osaka/"]').isVisible());
+  await page.keyboard.press("Escape");
+  // 底部面板收起再打開
+  await page.click("#vfSheetBtn");
+  assert.equal(await page.isVisible("#vfSheet"), false);
+  await page.click("#vfSheetBtn");
+  assert.ok(await page.isVisible("#vfSheet"));
+  // 隱藏介面：只剩一顆顯示介面
+  await page.click("#vfHideBtn");
+  assert.equal(await page.isVisible("#vfUi"), false);
+  await page.click("#vfShowBtn");
+  assert.ok(await page.isVisible("#venueSeatName"));
+  // 排號加減在面板上
+  await page.click('.vf-steps [data-step="row"][data-d="1"]');
+  await page.waitForFunction(() => /seat=D-21-/.test(location.search));
+  // 其他場館還是舊版面
+  await page.goto(BASE + "venue/asue-arena-osaka/");
+  assert.equal(await page.locator("#vfUi").count(), 0);
+  // 常見問題搬到列表頁
+  await page.goto(BASE + "venue/#faq");
+  assert.ok(await page.locator("#faq .faq-item").count() >= 3);
+});
+
+await test3d("全螢幕版面：倍數加減跟著鏡頭，俯瞰時按 + 先坐回座位，最多約 2.1 倍", async page => {
+  await page.goto(BASE + PAGE + "?seat=D-20-70");
+  await ready3d(page);
+  await settled(page);
+  assert.equal(await page.textContent("#vfZoom"), "1.0x");
+  for (let i = 0; i < 3; i++) await page.click('[data-zoom="1"]');   // 1.0 → 1.5 → 2.0 → 2.1（上限）
+  assert.equal(await page.textContent("#vfZoom"), "2.1x");
+  assert.ok(await page.isDisabled('[data-zoom="1"]'), "到上限要不能再按");
+  await page.click('[data-mode="over"]');
+  await settled(page);
+  assert.equal(await page.textContent("#vfZoom"), "1.0x");
+  await page.click('[data-zoom="1"]');
+  await settled(page);
+  assert.equal((await state3d(page)).mode, "seat");
+  assert.equal(await page.textContent("#vfZoom"), "1.5x");
+}, { viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true });
 
 await test("巡演頁和新手須知連到場館頁", async page => {
   await page.goto(BASE + "tour/utattemita-2027/");
@@ -628,7 +704,7 @@ await test3d("截圖：手機版座位視角", async page => {
   await settled(page);
   await page.waitForTimeout(300);
   await page.screenshot({ path: path.join(shots, "venue-mobile-seat.png") });
-  await page.locator(".venue-panel").screenshot({ path: path.join(shots, "venue-mobile-panel.png") });
+  await page.locator(".vf-sheet").screenshot({ path: path.join(shots, "venue-mobile-panel.png") });
   // 手機版版面不能橫向捲動
   const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   assert.ok(over <= 1, `手機版橫向多出 ${over}px`);

@@ -28,7 +28,7 @@ const HFOV_MIN = 28;      // 最多放大到「認真盯著看」，不做望遠
 const OVER_POS = new Vector3(46, 52, 78);
 const OVER_TARGET = new Vector3(0, 4, -6);
 
-export function createVenue3D(container, { venue, prod, seats, targets, heights, reduce = false, mobile = false, arrive = true, onPick } = {}) {
+export function createVenue3D(container, { venue, prod, seats, targets, heights, reduce = false, mobile = false, arrive = true, onPick, onZoom } = {}) {
   const lay = (prod.venues && prod.venues[venue.id]) || {};
   const behind = new Set(lay.behind || []);
   const zStage = z => -venue.floor.d / 2 + z;                 // 舞台框 → 場館座標
@@ -494,11 +494,16 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
   const looking = () => mode === "seat" || mode === "ado";      // 眼睛固定、拖曳轉頭的模式
   const hfovMax = () => (mode === "ado" ? HFOV_ADO : HFOV);
 
+  // 倍數：肉眼預設視角（座位 60°、Ado 視角 80°）÷ 現在的視角；俯瞰時是 1
+  const zoomNow = () => (looking() ? +(hfovMax() / hfov).toFixed(2) : 1);
+  let zoomSent = null;
   function setFov() {
     const aspect = camera.aspect || 1;
     const h = looking() ? hfov : 62;
     camera.fov = Math.min(80, MathUtils.radToDeg(2 * Math.atan(Math.tan(MathUtils.degToRad(h) / 2) / aspect)));
     camera.updateProjectionMatrix();
+    const z = zoomNow();
+    if (onZoom && z !== zoomSent) { zoomSent = z; onZoom(z); }
   }
   function lookDir() {
     return new Vector3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
@@ -823,6 +828,15 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
       return out;
     },
     // 從入口走到座位：pts 是 walkPath 的結果（腳底座標），eye 視線高度，done 走到時呼叫
+    // 倍數（1 = 肉眼）：只在座位、Ado 視角有用，最多放大到 HFOV_MIN（不做望遠鏡）；回傳實際的倍數
+    zoom(k) {
+      if (!looking()) return 1;
+      hfov = MathUtils.clamp(hfovMax() / Math.max(1, k), HFOV_MIN, hfovMax());
+      setFov();
+      return zoomNow();
+    },
+    zoomMax: () => +(HFOV / HFOV_MIN).toFixed(2),
+    getZoom: zoomNow,
     walk(pts, eye, done) { if (seat && pts && pts.length > 1) startWalk(pts, eye, done); },
     // 座位視角轉頭看籠子（cage）或主螢幕（screen），視角回到肉眼預設
     look(which) {
