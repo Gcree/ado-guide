@@ -88,6 +88,7 @@ venues/                     ← 3D 場館頁的場館資料（一個場館一份
 shared/venue.js             ← 從場館資料算座位位置、對帳官方座位數、距離角度與迷你座位圖（建置期、檢查與瀏覽器共用）
 productions/                ← 3D 場館頁的舞台製作：舞台、籠子、螢幕、地板分區、票種（一個巡演一份，全部標預測；依據在 research/production/）
 shared/venue-copy.js        ← 3D 場館頁（venue/<id>/）的三語文案
+shared/show.js              ← 3D 場館頁的演出時鐘：歌曲逐句應援 → 觀眾動作、手燈色、火柱（規則同沉浸模式）
 js/venue-page.js            ← 3D 場館頁的頁面腳本：選座位、資訊卡、座位圖、網址記座位、載入 3D（建置時內嵌）
 karaoke-sources.js          ← 卡拉 OK 逐字時間來源與對齊邏輯
 karaoke-cache.json          ← 靜態卡拉 OK 逐字時間快取（建置時拆分為 dist/karaoke/<id>.json）
@@ -97,7 +98,7 @@ sw.js                       ← Service Worker 離線快取（原子快取核心
 assets/                     ← 網站圖示、分享預覽圖 og.jpg、3D 腳本 stage3d.js（沉浸模式）與 venue3d.js（3D 場館頁）、社群圖示
 scripts/                    ← 建置、資料驗證、卡拉 OK 測試、Playwright UI／無障礙測試與 lastmod 計算腳本
 tools/romaji/               ← 英文版歌詞羅馬拼音產生器（kuromoji）與讀音覆寫表 overrides.json
-tools/stage3d/              ← 3D 原始碼與建置設定：venue.js（沉浸模式 → assets/stage3d.js）、venue3d.js（3D 場館頁 → assets/venue3d.js）
+tools/stage3d/              ← 3D 原始碼與建置設定：venue.js（沉浸模式 → assets/stage3d.js）、venue3d.js（3D 場館頁 → assets/venue3d.js）；兩邊共用的燈光、LED、火柱、觀眾手燈著色器在 fx/
 docs/                       ← 網站架構圖（architecture.md）與沉浸模式設計說明（immersive-mode.md）
 CHANGELOG.md                ← 更新日誌（頁尾「更新日誌」直接讀取，建置時自動擷取最新版本號）
 .github/workflows/pages.yml ← push / PR 到 main 時執行驗證並部署 dist/ 到 GitHub Pages

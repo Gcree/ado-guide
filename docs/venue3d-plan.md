@@ -1,6 +1,6 @@
 # 3D 場館模式規劃：先做有明アリーナ
 
-> 狀態：P0、P1 完成（2026-12-10）。頁面在 `/venue/ariake-arena/`；做 P1 時遇到、這份沒寫到的問題記在 `docs/venue3d-open-questions.md`。
+> 狀態：P0、P1、P2 完成（2026-12-10）。頁面在 `/venue/ariake-arena/`；做 P1、P2 時遇到、這份沒寫到的問題記在 `docs/venue3d-open-questions.md`。
 > 目標日：Ado「歌ってみたツアー2027」首場 2027-01-10（日）17:00 有明アリーナ，距今 31 天。
 
 ---
