@@ -15151,3 +15151,40 @@ main.col.venue-main {
   border: 0;
   pointer-events: none;
 }
+
+.venue-eye .venue-height {
+  display: flex;
+  flex-basis: 100%;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+  color: var(--faint);
+  font-size: 13px;
+  cursor: auto;
+}
+
+.venue-eye .venue-height span {
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.venue-eye .venue-height input {
+  position: static;
+  opacity: 1;
+  width: 84px;
+  height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--ground);
+  color: var(--text);
+  font: inherit;
+  font-size: 16px;
+}
+
+.venue-notes .chip.sm {
+  margin-top: 6px;
+}

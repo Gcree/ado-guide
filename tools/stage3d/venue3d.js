@@ -23,7 +23,7 @@ import { crowdGeo, headMaterial, stickMaterial } from "./fx/penlights.js";
 const PEN = ["#5d9dfe", "#5fd4ff", "#f2efe8", "#ff4a5a", "#ff7ab8", "#a374ff", "#ffd84a", "#4ee08a"];
 const LEVEL_COLOR = { "1F": "#59647d", "2F": "#3f5f9e", "3F": "#4b4f93", "4F": "#5a4a8c" };
 const PICKED = new Color("#f59e0b");
-const HFOV = 70;          // 座位視角預設的水平視角（約人眼舒服看的範圍）
+const HFOV = 60;          // 座位視角預設的水平視角：肉眼模式，約人眼舒服看的範圍（計劃書 2.2）
 const HFOV_MIN = 28;      // 最多放大到「認真盯著看」，不做望遠鏡（Ado 的演唱會禁止帶望遠鏡）
 const OVER_POS = new Vector3(46, 52, 78);
 const OVER_TARGET = new Vector3(0, 4, -6);
@@ -601,15 +601,15 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
     setSeat(s, eye, opts = {}) {
       seat = s;
       eyeH = eye;
-      U.uStand.value = eye > 1.3 ? 1 : 0;
+      U.uStand.value = (opts.stand ?? eye > 1.3) ? 1 : 0;
       highlight(seats.indexOf(s));
       fillCrowd(s);
       pin.position.set(s.x, s.y, s.z);
       enterSeat({ fly: !!opts.fly });
     },
-    setEye(eye) {
+    setEye(eye, stand = eye > 1.3) {
       eyeH = eye;
-      U.uStand.value = eye > 1.3 ? 1 : 0;
+      U.uStand.value = stand ? 1 : 0;
       if (mode === "seat" && seat && !fly) { const d = lookDir(); camera.position.copy(eyePos()); aimAt(camera.position.clone().add(d)); applySeatCam(); }
     },
     setMode(m, opts = {}) {
@@ -618,10 +618,17 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
     },
     getState() {
       return { mode, flying: !!fly, seat: seat && `${seat.block}-${seat.row}-${seat.num}`, camera: camera.position.toArray().map(v => +v.toFixed(2)), fov: +camera.fov.toFixed(1), pixelRatio,
-        show: showOn, house: +house.toFixed(2), fire: U.uFireK.value > 0, screen: screenMode };
+        show: showOn, house: +house.toFixed(2), fire: U.uFireK.value > 0, screen: screenMode,
+        dir: camera.getWorldDirection(new Vector3()).toArray().map(v => +v.toFixed(2)) };
     },
     // 演出：on 開演（場燈熄、燈光開）／散場；src(t 秒) 回傳這一幀的演出狀態（同沉浸模式 render() 的參數），沒有就空轉
     setShow(on, src) { showOn = !!on; houseTo = on ? 0 : 1; if (src !== undefined) showSrc = src; },
+    // 座位視角轉頭看籠子（cage）或主螢幕（screen），視角回到肉眼預設
+    look(which) {
+      if (mode !== "seat" || !seat || fly) return;
+      aimAt(which === "screen" && targets.screen ? new Vector3(...targets.screen) : cageTarget);
+      clampLook(); hfov = HFOV; applySeatCam(); setFov();
+    },
     setPen,
     setScreen,
     setScreenText,

@@ -301,6 +301,41 @@ await test3d("iPhone 備案：影片放在選歌卡裡、主螢幕畫歌詞", as
 }, { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true,
      userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1" });
 
+await test("肉眼模式與遮擋：Ado 多大、擋住幾 %、遠的位置建議看大螢幕、填身高改視線高度並記在網址", async page => {
+  await page.goto(BASE + PAGE + "?seat=A2-1-15");
+  const stats = () => page.textContent("#venueStats");
+  assert.match(await stats(), /約 1\d\.\d°/, "最前排的 Ado 約 10 度");
+  assert.match(await stats(), /約 0%/, "最前排沒人擋");
+  await pickCode(page, "A2 5 15");
+  await page.waitForFunction(() => /A2-5-15/.test(location.search));
+  const m = (await stats()).match(/約 (\d+)%（最差 (\d+)%）/);
+  assert.ok(m && +m[1] > 0 && +m[2] >= +m[1], `地板第 5 排要被擋一些，最差不比一般少：${m && m[0]}`);
+  await pickCode(page, "C 13 70");
+  await page.waitForFunction(() => /C-13-70/.test(location.search));
+  assert.match(await page.textContent("#venueNotes"), /大螢幕/, "遠的位置建議看大螢幕");
+  if (HAS_GL) {
+    await ready3d(page);
+    await settled(page);
+    const before = await state3d(page);
+    await page.click('[data-look="screen"]');
+    const after = await state3d(page);
+    assert.equal(after.mode, "seat");
+    assert.deepEqual(after.camera, before.camera, "轉頭看螢幕，人還在座位上");
+    assert.notDeepEqual(after.dir, before.dir, "視線轉向主螢幕");
+    await page.click('[data-look="cage"]');
+    assert.deepEqual((await state3d(page)).dir, before.dir, "再轉回籠子");
+  }
+  const eyeBefore = (await stats()).match(/離地 ([\d.]+)m/)[1];
+  await page.fill("#venueHeight", "150");
+  await page.press("#venueHeight", "Enter");
+  await page.locator("#venueHeight").blur();
+  await page.waitForFunction(() => new URL(location.href).searchParams.get("h") === "150");
+  const eyeAfter = (await stats()).match(/離地 ([\d.]+)m/)[1];
+  assert.ok(+eyeAfter < +eyeBefore, `填 150cm 視線要變低：${eyeBefore} → ${eyeAfter}`);
+  await page.reload();
+  assert.equal(await page.inputValue("#venueHeight"), "150", "身高記在網址");
+});
+
 await test3d("減少動態效果：先給 2D，按「仍要開 3D」才載", async page => {
   await page.goto(BASE + PAGE + "?seat=D-20-70");
   assert.ok(await page.isVisible("#venueFallback"));

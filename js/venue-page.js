@@ -13,10 +13,30 @@
   var byCode = new Map(seats.map(function (s) { return [V.seatCode(s), s]; }));
   var tg = V.targets(venue, prod);
   var EYE = { stand: 1.55, sit: 1.15 };
+  // 視線高度：沒填身高用標準值；填了身高，站著是身高 − 11cm、坐著是身高的 69%（標準身高約 166cm 時剛好是 1.55／1.15）
+  var eyeOf = function () { var h = state.height; return h ? (state.eye === "sit" ? h * 0.69 : h - 0.11) : EYE[state.eye]; };
+  var behindSet = {};
+  (lay.behind || []).forEach(function (b) { behindSet[b] = true; });
+  var adoBase = [tg.cage[0], tg.cage[1] - 1.3, tg.cage[2]];
+  var occCache = {};
+  // 籠子被前面的人擋住幾 %：一般（照身高分佈）和最差（前面每個人都至少 180cm，或比你高 10cm）
+  function blockedAt(s, eye) {
+    var key = V.seatCode(s) + "|" + eye.toFixed(2) + "|" + state.eye;
+    if (occCache[key]) return occCache[key];
+    var stand = state.eye !== "sit", tall = Math.max(1.8, (state.height || 0) + 0.1);
+    var o = { heightOf: V.crowdHeight, stand: stand, skip: function (p) { return !!behindSet[p.block]; } };
+    var r = {
+      typ: V.occlusion(seats, s, eye, adoBase, o),
+      worst: V.occlusion(seats, s, eye, adoBase, { heightOf: function (p) { return Math.max(V.crowdHeight(p), tall); }, stand: stand, skip: o.skip }),
+      tall: Math.round(tall * 100)
+    };
+    occCache[key] = r;
+    return r;
+  }
   var reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
   var $ = function (id) { return document.getElementById(id); };
   var fmt = function (s) { var a = arguments; return String(s).replace(/\{(\d)\}/g, function (m, i) { return a[+i + 1]; }); };
-  var state = { seat: null, eye: "stand", mode: "over", show: false, song: null };
+  var state = { seat: null, eye: "stand", mode: "over", show: false, song: null, height: 0 };
   var v3d = null;
 
   // ── 區的清單：地板、2F、3F、4F ──
@@ -64,11 +84,14 @@
     var s = state.seat, box = $("venueInfo");
     box.classList.toggle("is-empty", !s);
     if (!s) return;
-    var eye = EYE[state.eye];
+    var eye = eyeOf();
     var vc = V.view(s, tg.cage, eye), vs = tg.screen ? V.view(s, tg.screen, eye) : null;
     var tix = V.ticketsFor(prod, s).map(function (t) { return t.name[lang]; });
     var gates = V.gatesFor(venue, s);
     var notes = [];
+    var eyeSz = V.nakedEye(vc.dist), occ = blockedAt(s, eye);
+    if (eyeSz.screenFirst) notes.push({ html: esc(T.screenFirst) + (v3d && tg.screen ? ' <button type="button" class="chip sm" data-look="screen">' + esc(T.lookScreen) + '</button> <button type="button" class="chip sm" data-look="cage">' + esc(T.lookCage) + "</button>" : "") });
+    notes.push(fmt(T.blockedNote, occ.tall));
     if ((lay.behind || []).indexOf(s.block) >= 0) notes.push(T.behind);
     if (s.kind === "floor") notes.push(T.floorNote);
     $("venueSeatName").textContent = label(s);
@@ -76,13 +99,15 @@
       [T.toCage, "≈ " + Math.round(vc.dist) + " m"],
       [T.dir, esc(turn(vc.yaw)) + (tilt(vc.pitch) ? "・" + esc(tilt(vc.pitch)) : "")],
       vs ? [T.toScreen, "≈ " + Math.round(vs.dist) + " m"] : null,
+      [T.adoSize, esc(fmt(T.adoSizeVal, eyeSz.deg.toFixed(1), String(eyeSz.fingers)))],
+      [T.blocked, esc(fmt(T.blockedVal, occ.typ, occ.worst)) + tag(T.approx)],
       [T.eyeH, esc(fmt(T.eyeVal, (s.y + eye).toFixed(1)))],
       [T.ticket, (tix.length ? esc(tix.join("・")) : esc(T.noTicket)) + tag(T.predicted)],
       gates.ids.length ? [T.gate, esc(fmt(T.gateVal, gates.ids.join("、"))) + (gates.approx ? tag(T.approx) : "")] : null
     ].filter(Boolean);
     $("venueStats").innerHTML = rows.map(function (r) { return "<div><dt>" + esc(r[0]) + "</dt><dd>" + r[1] + "</dd></div>"; }).join("");
     var nb = $("venueNotes");
-    nb.innerHTML = notes.map(function (n) { return "<li>" + esc(n) + "</li>"; }).join("");
+    nb.innerHTML = notes.map(function (n) { return "<li>" + (typeof n === "string" ? esc(n) : n.html) + "</li>"; }).join("");
     nb.hidden = !notes.length;
     renderSide(s, vc, eye);
   }
@@ -154,6 +179,7 @@
     if (state.seat) u.searchParams.set("seat", V.seatCode(state.seat)); else u.searchParams.delete("seat");
     if (state.eye === "sit") u.searchParams.set("eye", "sit"); else u.searchParams.delete("eye");
     if (state.song) u.searchParams.set("song", state.song); else u.searchParams.delete("song");
+    if (state.height) u.searchParams.set("h", Math.round(state.height * 100)); else u.searchParams.delete("h");
     history.replaceState(null, "", u.pathname + u.search + u.hash);
   }
   function say(text) { msg.textContent = text || ""; msg.hidden = !text; }
@@ -167,7 +193,7 @@
     renderInfo();
     renderMap();
     syncUrl();
-    if (v3d) { v3d.setSeat(s, EYE[state.eye], { fly: opt.fly !== false && !reduce }); setMode("seat"); }
+    if (v3d) { v3d.setSeat(s, eyeOf(), { fly: opt.fly !== false && !reduce, stand: state.eye !== "sit" }); setMode("seat"); }
   }
 
   function tryPick(block, row, num) {
@@ -218,8 +244,25 @@
       state.eye = r.value;
       renderInfo();
       syncUrl();
-      if (v3d) v3d.setEye(EYE[state.eye]);
+      if (v3d) v3d.setEye(eyeOf(), state.eye !== "sit");
     });
+  });
+  // 自己的身高（選填，公分）：視線高度和「最差情況」照這個算
+  var hIn = $("venueHeight");
+  hIn.addEventListener("change", function () {
+    var v = +hIn.value;
+    state.height = v >= 120 && v <= 210 ? v / 100 : 0;
+    if (!state.height) hIn.value = "";
+    renderInfo();
+    syncUrl();
+    if (v3d) v3d.setEye(eyeOf(), state.eye !== "sit");
+  });
+  // 看大螢幕／看籠子（肉眼模式：遠的位置主要看螢幕）
+  $("venueNotes").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-look]");
+    if (!b || !v3d) return;
+    if (state.mode !== "seat" && state.seat) { setMode("seat"); v3d.setMode("seat", { fly: false }); }
+    v3d.look(b.getAttribute("data-look"));
   });
 
   // ── 分享連結 ──
@@ -281,11 +324,11 @@
       $("venueLoading").hidden = true;
       app.classList.add("is-3d");
       window.__venue3d = v3d;
-      v3d.setEye(EYE[state.eye]);
+      v3d.setEye(eyeOf(), state.eye !== "sit");
       $("venueShow").hidden = false;
       $("venueSong").hidden = false;
       if (song.data) v3d.setPen(song.data.pen);
-      if (state.seat) { v3d.setSeat(state.seat, EYE[state.eye], { fly: false }); setMode("seat"); }
+      if (state.seat) { v3d.setSeat(state.seat, eyeOf(), { fly: false, stand: state.eye !== "sit" }); setMode("seat"); renderInfo(); }
       else setMode("over");
     }).catch(function (err) {
       console.warn("venue3d", err);
@@ -512,6 +555,8 @@
     var r = document.querySelector('input[name="venueEye"][value="sit"]');
     if (r) r.checked = true;
   }
+  var h0 = +q.get("h");
+  if (h0 >= 120 && h0 <= 210) { state.height = h0 / 100; hIn.value = h0; }
   if (q.get("song") && songById[q.get("song")]) { songSel.value = q.get("song"); selectSong(q.get("song")); }
   var p0 = V.parseAny(q.get("seat"));
   var s0 = p0 && byCode.get(p0.block + "-" + p0.row + "-" + p0.num);

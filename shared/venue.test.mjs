@@ -112,3 +112,33 @@ test("找座位：地板代號、票種、入口、整排座號", () => {
   assert.deepEqual(V.rowRanges(all, "B", 15), [[15, 30], [47, 58], [83, 94], [111, 126]]);
   assert.equal(V.seatCode(V.findSeat(all, "C1", 2, 3)), "C1-2-3");
 });
+
+test("肉眼模式：Ado 在你眼中多大、太小就建議看大螢幕", () => {
+  const near = V.nakedEye(8.6), far = V.nakedEye(69);
+  assert.ok(near.deg > 10 && near.deg < 11);
+  assert.equal(near.screenFirst, false);
+  assert.ok(far.deg > 1.2 && far.deg < 1.4);
+  assert.equal(far.screenFirst, true);
+  assert.equal(V.nakedEye(500).fingers, 0.5, "再遠也至少顯示半根手指");
+});
+
+test("觀眾身高與遮擋：同一個座位同一個人、第一排不被擋、最差情況不會比較少、坐著擋得少", () => {
+  const all = V.allSeats(ARIAKE, PROD), lay = V.layout(ARIAKE, PROD), behind = new Set(lay.behind);
+  const s0 = V.findSeat(all, "D", 20, 70);
+  assert.equal(V.crowdHeight(s0), V.crowdHeight({ ...s0 }), "身高照座位代號算，每次一樣");
+  const hs = all.map(V.crowdHeight), mean = hs.reduce((a, b) => a + b) / hs.length;
+  assert.ok(mean > 1.62 && mean < 1.68, `平均身高 ${mean.toFixed(3)}`);
+  const t = V.targets(ARIAKE, PROD), base = [t.cage[0], t.cage[1] - 1.3, t.cage[2]];
+  const opts = { heightOf: V.crowdHeight, skip: s => behind.has(s.block) };
+  const worst = { ...opts, heightOf: s => Math.max(V.crowdHeight(s), 1.8) };
+  const occ = (code, eye, o) => { const [b, r, n] = code.split("-"); return V.occlusion(all, V.findSeat(all, b, +r, +n), eye, base, o); };
+  assert.equal(occ("A2-1-15", 1.55, opts), 0, "最前排沒人擋");
+  for (const code of ["A2-5-15", "B2-7-15", "D-20-70"]) {
+    const st = occ(code, 1.55, opts), w = occ(code, 1.55, worst), sit = occ(code, 1.15, { ...opts, stand: false });
+    assert.ok(st >= 0 && st <= 100);
+    assert.ok(w >= st, `${code} 最差 ${w}% 不應該比一般 ${st}% 少`);
+    assert.ok(sit <= st, `${code} 大家坐著 ${sit}% 不應該比站著 ${st}% 多`);
+  }
+  assert.ok(occ("A2-5-15", 1.55, opts) > 20, "地板第 5 排站著會被擋一些");
+  assert.equal(occ("C-13-70", 1.55, opts), 0, "看台高處看得到");
+});

@@ -351,6 +351,63 @@
     return r2(male ? 1.715 + z * 0.058 : 1.583 + z * 0.054);
   }
 
+  // 肉眼模式：Ado 的剪影（高約 1.6m）在你眼中占幾度。伸直手臂時一根小指寬約 1°（天文觀測常用的估法）
+  //   screenFirst：小於 2.5°（大約 37m 外）就看不清楚動作，主要看大螢幕
+  function nakedEye(dist, h = 1.6) {
+    const deg = 2 * Math.atan(h / 2 / Math.max(dist, 0.1)) * 180 / Math.PI;
+    return { deg: Math.round(deg * 10) / 10, fingers: Math.max(0.5, Math.round(deg * 2) / 2), screenFirst: deg < 2.5 };
+  }
+
+  // 這個人（站或坐）頭頂、肩膀離座位地板多高：坐著頭頂約是身高的 74%（跟 3D 人偶一樣），頭＋脖子約 27cm
+  const bodyOf = (h, stand) => { const top = stand ? h : h * 0.74; return { top, shoulder: top - 0.27 }; };
+
+  // 遮擋：籠子裡的 Ado（腳在 adoBase、寬 0.44m、高 1.6m）被前面觀眾擋住幾 %
+  //   從眼睛往剪影打 5 × 12 條視線，算有幾條碰到人：人是直立的柱子，頭（半徑 10cm）＋肩膀以下（半寬 22cm）
+  //   前面的人會晃、你的頭也會偏：眼睛在正中、往左、往右 15cm（opts.lean）各算一次取平均
+  //   opts：heightOf(seat) 那個人的身高、stand 大家站著還是坐著、skip(seat) 沒有人的座位（舞台後方不賣的區）
+  function occlusion(seats, me, eye, adoBase, opts = {}) {
+    const lean = opts.lean || [-0.15, 0, 0.15];
+    const hx = adoBase[0] - me.x, hz = adoBase[2] - me.z, hl = Math.hypot(hx, hz) || 1;
+    let blocked = 0, n = 0;
+    for (const d of lean) {
+      const m = occludedFrom(seats, me, [me.x + (hz / hl) * d, me.y + eye, me.z - (hx / hl) * d], adoBase, opts);
+      m.forEach(b => { n++; if (b) blocked++; });
+    }
+    return Math.round((blocked / n) * 100);
+  }
+  function occludedFrom(seats, me, E, adoBase, opts) {
+    const heightOf = opts.heightOf || (() => 1.65), stand = opts.stand !== false, skip = opts.skip || (() => false);
+    const hx = adoBase[0] - E[0], hz = adoBase[2] - E[2], hl = Math.hypot(hx, hz) || 1;
+    const ux = hx / hl, uz = hz / hl;                     // 水平視線方向
+    // 擋得到的人：在你和 Ado 之間、離水平視線 1m 以內
+    const near = [];
+    for (const p of seats) {
+      if (p === me || skip(p)) continue;
+      const dx = p.x - E[0], dz = p.z - E[2], along = dx * ux + dz * uz;
+      if (along <= 0.05 || along >= hl) continue;
+      if (Math.abs(dx * uz - dz * ux) > 1) continue;
+      near.push({ x: p.x, y: p.y, z: p.z, ...bodyOf(heightOf(p), stand) });
+    }
+    const mask = [];
+    for (let c = 0; c < 5; c++) {
+      const off = (c / 4 - 0.5) * 0.44;
+      const tx = adoBase[0] + uz * off, tz = adoBase[2] - ux * off;  // 剪影的寬度方向跟視線垂直
+      for (let r = 0; r < 12; r++) {
+        const ty = adoBase[1] + 0.05 + (r / 11) * 1.5;
+        const Dx = tx - E[0], Dy = ty - E[1], Dz = tz - E[2], dd = Dx * Dx + Dz * Dz;
+        let hit = false;
+        for (const q of near) {
+          const t = ((q.x - E[0]) * Dx + (q.z - E[2]) * Dz) / dd;
+          if (t <= 0 || t >= 1) continue;
+          const perp = Math.hypot(E[0] + t * Dx - q.x, E[2] + t * Dz - q.z), y = E[1] + t * Dy - q.y;
+          if ((y <= q.top && y >= q.shoulder && perp < 0.1) || (y < q.shoulder && perp < 0.22)) { hit = true; break; }
+        }
+        mask.push(hit);
+      }
+    }
+    return mask;
+  }
+
   // 解析座位代號：看台「D-20-70」「d 20 70」；地板「A2-5-12」
   function parseAny(str) {
     const t = String(str || "").trim().toUpperCase();
@@ -361,6 +418,6 @@
 
   return {
     buildSeats, countSeats, validate, findSeat, parseSeat, parseAny, view, mapSvg, roofY, blocks,
-    toVenue, layout, buildFloorSeats, allSeats, targets, ticketsFor, gatesFor, rowRanges, seatCode, crowdHeight
+    toVenue, layout, buildFloorSeats, allSeats, targets, ticketsFor, gatesFor, rowRanges, seatCode, crowdHeight, nakedEye, occlusion
   };
 });
