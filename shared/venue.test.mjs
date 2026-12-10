@@ -172,3 +172,25 @@ test("座位心得：同一區、排的範圍涵蓋你那排、你的語言和�
   assert.deepEqual(V.notesFor(notes, seat, "ja").map(n => n.text), ["整區・日文", "附近", "整區"]);
   assert.deepEqual(V.notesFor([], seat, "zh"), []);
 });
+
+test("Asue アリーナ大阪：總數對上官方、資料檢查通過、同一個製作搬過去、票種照這個場館的層", () => {
+  const OSAKA = require(path.join(root, "venues/asue-arena-osaka.js"));
+  assert.deepEqual(V.validate(OSAKA), []);
+  const c = V.countSeats(V.buildSeats(OSAKA)), sum = o => Object.values(o).reduce((a, b) => a + b, 0);
+  assert.equal(sum(c.fixed), 5932);
+  assert.equal(sum(c.retractable), 1390);
+  const all = V.allSeats(OSAKA, PROD), find = code => all.find(s => V.seatCode(s) === code);
+  assert.ok(!all.some(s => ["Y", "Z", "X"].includes(s.block)), "舞台底下和兩側的可動席收起來");
+  assert.equal(find("J-18-20").level, "2F");
+  assert.equal(find("J-5-20").level, "1F");
+  const tix = s => V.ticketsFor(PROD, s, OSAKA.id).map(t => t.id);
+  assert.deepEqual(tix(find("J-18-20")), ["A"]);
+  assert.deepEqual(tix(find("E-5-18")), ["S"]);
+  assert.deepEqual(tix(find("A2-3-10")), ["VIP"]);
+  assert.deepEqual(tix(find("B2-3-10")), ["S"]);
+  assert.deepEqual(V.ticketsFor(PROD, all.find(s => s.block === "D" && s.kind === "fixed")).map(t => t.id), ["S"], "沒給場館就用製作的預設（有明）");
+  // 籠子在舞台上、座位都在籠子前面
+  const tg = V.targets(OSAKA, PROD);
+  assert.ok(all.filter(s => s.kind === "floor").every(s => s.z > tg.cage[2] + 5));
+  assert.deepEqual(V.walkPath(OSAKA, all, find("J-18-20")).slice(-1)[0].at, [find("J-18-20").x, find("J-18-20").y, find("J-18-20").z]);
+});

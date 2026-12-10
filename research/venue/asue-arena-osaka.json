@@ -1,0 +1,108 @@
+{
+  "id": "asue-arena-osaka",
+  "updated": "2026-12-10",
+  "note": "venues/asue-arena-osaka.js 每個數字的出處。official＝場館官方；chart＝公開座位表（不可轉載，只拿來讀區名、排號與座號範圍）；secondary＝第三方整理；measured＝從座位表量；estimate＝推估。",
+  "sources": [
+    {
+      "id": "outline",
+      "kind": "official",
+      "title": "メインアリーナ（第1体育場）施設概要",
+      "publisher": "大阪スポーツみどり財団（八幡屋公園）",
+      "url": "https://www.yahataya-park.jp/osaka_arena/main/outline.html",
+      "accessed": "2026-12-10",
+      "usedFor": "地板 3,580㎡（77m×46m）、天井高 中央部26m・周辺部19m、固定席 5,932 席、可動席 1,390 席、最大 10,000 人"
+    },
+    {
+      "id": "seatmap",
+      "kind": "official",
+      "title": "メインアリーナ座席表",
+      "publisher": "大阪スポーツみどり財団（八幡屋公園）",
+      "url": "https://www.yahataya-park.jp/osaka_arena/main/index.html",
+      "accessed": "2026-12-10",
+      "usedFor": "區名用 A–Z 字母（座位表是一張張圖，只確認了命名方式）"
+    },
+    {
+      "id": "livewalker",
+      "kind": "chart",
+      "title": "Asueアリーナ大阪 メインアリーナ座席表（ライブウォーカー、2023-06-30 版、最大収容 7,322 席）",
+      "url": "https://zaseki.music-mdata.com/detail/22041/1",
+      "accessed": "2026-12-10",
+      "usedFor": "A–R（沒有 I、O）16 區圍一圈；1F スタンド 1–9 排、2F スタンド 10–24 排只在長邊；A 區 2F 中間 10–24 排、兩邊 14–24 排；每區座號 1–36 分三段；可動席 S–Z 的位置和排數；地板座位往 E 那端排。圖本身無断転載・再配布禁止，網站不放這張圖"
+    },
+    {
+      "id": "ticketco",
+      "kind": "secondary",
+      "title": "Asueアリーナ大阪 座席・見え方",
+      "url": "https://www.ticket.co.jp/entx/?p=9158",
+      "accessed": "2026-12-10",
+      "usedFor": "2F スタンド只在長邊；end stage 時舞台正面大多是 1F"
+    },
+    {
+      "id": "wikipedia",
+      "kind": "secondary",
+      "title": "大阪市中央体育館（Wikipedia）",
+      "url": "https://ja.wikipedia.org/wiki/%E5%A4%A7%E9%98%AA%E5%B8%82%E4%B8%AD%E5%A4%AE%E4%BD%93%E8%82%B2%E9%A4%A8",
+      "accessed": "2026-12-10",
+      "usedFor": "半地下式、1996 年竣工；資訊框的固定席寫 5,938（內文 5,932，採官方 5,932）"
+    }
+  ],
+  "facts": [
+    {
+      "key": "official.totalFixed",
+      "value": "固定席 5,932 席",
+      "source": "outline"
+    },
+    {
+      "key": "official.totalRetractable",
+      "value": "可動席 1,390 席",
+      "source": "outline",
+      "note": "5,932 + 1,390 = 7,322，跟座位表的最大収容一致"
+    },
+    {
+      "key": "floor",
+      "value": "77m × 46m",
+      "source": "outline",
+      "note": "模型的地板範圍取 75×44、四角切 10m：看台前緣是圓角（從座位表量）"
+    },
+    {
+      "key": "shell.roof",
+      "value": "天井高 中央部 26m・周辺部 19m",
+      "source": "outline",
+      "note": "中間到外圍的曲率是推估（k = −0.0025）"
+    },
+    {
+      "key": "blocks",
+      "value": "A–R 16 區（沒有 I、O）圍一圈，S–Z 是可動席",
+      "source": "livewalker"
+    },
+    {
+      "key": "rows",
+      "value": "1F スタンド 1–9 排；2F スタンド 10–24 排",
+      "source": "livewalker"
+    },
+    {
+      "key": "seats",
+      "value": "每區座號 1–36 分三段；兩端（E、N）前排每段約 10 席",
+      "source": "livewalker"
+    },
+    {
+      "key": "per-block counts",
+      "value": "推估",
+      "source": "estimate",
+      "note": "官方沒公布各區座位數。一般區 1F 297 席、角落 1F 100 席；2F：A／J 444、B／R／H／K 240、角落 30；可動席 S／W 180、T／U／V／X／Z 160、Y 230。總數剛好等於官方"
+    },
+    {
+      "key": "depths/heights",
+      "value": "1F 每排深 0.85m、升 0.45m、第 1 排離地 2.4m；2F 每排深 0.83m、升 0.5m、第 10 排離地 7.5m",
+      "source": "measured",
+      "note": "深度從座位表量（1F 約 7.7m、2F 約 12.4m），高度是推估"
+    }
+  ],
+  "checks": [],
+  "open": [
+    "各區、各排的實際座位數（官方座位表圖 A–Z 一張張讀）",
+    "入口編號和位置（官方沒有公開）",
+    "1F A 區中間的 RB（貴賓席）配置",
+    "演唱會時舞台實際放哪一端、哪些可動席會收起來"
+  ]
+}

@@ -499,8 +499,16 @@ for (const f of fs.existsSync(prodDir) ? fs.readdirSync(prodDir).filter(f => f.e
       if (Math.abs(s.x) > v.floor.w / 2 - 0.5 || Math.abs(s.z) > v.floor.d / 2 - 0.5) error(`${where}：${vid} 地板 ${code} 超出地板`);
     }
     const standIds = new Set(v.blocks.map(b => b.id)), floorLetters = new Set((p.venues[vid].floor || {}).rows || []);
-    for (const t of p.tickets || []) {
-      for (const b of t.stand || []) if (!standIds.has(b)) error(`${where}：票種 ${t.id} 的看台區 ${b} 在 ${vid} 不存在`);
+    const over = p.venues[vid].tickets || {};
+    for (const id of Object.keys(over)) if (!(p.tickets || []).some(t => t.id === id)) error(`${where}：${vid} 的 tickets 有不存在的票種 ${id}`);
+    for (const t0 of p.tickets || []) {
+      const t = { ...t0, ...(over[t0.id] || {}) };
+      // 看台區可以寫 "D"、"A:10-24"（這區這幾排）、"*:1-9"（每一區這幾排）
+      for (const z of t.stand || []) {
+        const [b, rr] = String(z).split(":");
+        if (b !== "*" && !standIds.has(b)) error(`${where}：票種 ${t.id} 的看台區 ${b} 在 ${vid} 不存在`);
+        if (rr && !/^\d+(-\d+)?$/.test(rr)) error(`${where}：票種 ${t.id} 的看台區 ${z} 排的範圍寫成 "區:起-迄"`);
+      }
       for (const b of t.floor || []) if (!floorLetters.has(b)) error(`${where}：票種 ${t.id} 的地板區 ${b} 在 ${vid} 不存在`);
       if (!["predicted", "confirmed"].includes(t.status)) error(`${where}：票種 ${t.id} 的 status 只能是 predicted 或 confirmed`);
     }

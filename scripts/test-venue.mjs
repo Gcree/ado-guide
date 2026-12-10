@@ -468,6 +468,28 @@ await test("座位心得：沒有心得時說還沒有，投稿連結帶座號",
   assert.match(decodeURIComponent(href), /【座位心得】.+ D-20-70/);
 });
 
+await test("第二個場館 Asue アリーナ大阪：同一個頁面樣板、選 2F 座位、票種照這個場館、倒數到大阪場", async page => {
+  await page.goto(BASE + "venue/asue-arena-osaka/?seat=J-18-20");
+  assert.match(await page.textContent("h1"), /Asue/);
+  assert.match(await page.textContent("#venueSeatName"), /J 區 18 排 20 號/);
+  const stats = await page.textContent("#venueStats");
+  assert.match(stats, /A 席/);
+  assert.match(stats, /≈ \d+ m/);
+  assert.match(await page.textContent("#venueCountdown"), /1\/30/);
+  const groups = await page.$$eval("#venueBlock optgroup", gs => gs.map(g => g.label));
+  assert.deepEqual(groups, ["地板", "1F", "1F・2F"]);
+  if (HAS_GL) {
+    await ready3d(page);
+    await settled(page);
+    const st = await state3d(page);
+    assert.equal(st.seat, "J-18-20");
+    assert.ok(st.camera[1] > 12, `2F 的視線高度：${st.camera}`);
+  }
+  // 巡演頁的大阪場次連過來
+  await page.goto(BASE + "tour/utattemita-2027/");
+  assert.ok(await page.locator('a[href*="venue/asue-arena-osaka/"]').count() >= 1);
+});
+
 await test3d("減少動態效果：先給 2D，按「仍要開 3D」才載", async page => {
   await page.goto(BASE + PAGE + "?seat=D-20-70");
   assert.ok(await page.isVisible("#venueFallback"));

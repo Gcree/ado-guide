@@ -45,21 +45,27 @@
   var state = { seat: null, eye: "stand", mode: "over", show: false, song: null, height: 0 };
   var v3d = null;
 
-  // ── 區的清單：地板、2F、3F、4F ──
+  // ── 區的清單：地板、各層看台（一區跨兩層的寫成「1F・2F」）──
   var blockIds = [];
   seats.forEach(function (s) { if (blockIds.indexOf(s.block) < 0) blockIds.push(s.block); });
-  var levelOf = {};
-  seats.forEach(function (s) { levelOf[s.block] = s.kind === "floor" ? "1F" : s.level; });
+  var levelOf = {}, lvSets = {};
+  seats.forEach(function (s) {
+    if (s.kind === "floor") { levelOf[s.block] = "floor"; return; }
+    var set = lvSets[s.block] = lvSets[s.block] || [];
+    if (set.indexOf(s.level) < 0) { set.push(s.level); set.sort(); }
+    levelOf[s.block] = set.join("・");
+  });
+  var levelKeys = ["floor"].concat(Object.keys(lvSets).map(function (b) { return levelOf[b]; }).filter(function (k, i, a) { return a.indexOf(k) === i; }).sort());
   var sel = $("venueBlock"), rowIn = $("venueRow"), numIn = $("venueNum"), codeIn = $("venueCode"), msg = $("venuePickMsg");
-  ["1F", "2F", "3F", "4F"].forEach(function (lv) {
+  levelKeys.forEach(function (lv) {
     var ids = blockIds.filter(function (b) { return levelOf[b] === lv; }).sort();
     if (!ids.length) return;
     var g = document.createElement("optgroup");
-    g.label = lv === "1F" ? T.floor : lv;
+    g.label = lv === "floor" ? T.floor : lv;
     ids.forEach(function (b) {
       var o = document.createElement("option");
       o.value = b;
-      o.textContent = lv === "1F" ? T.floor + " " + b : lv + " " + b;
+      o.textContent = lv === "floor" ? T.floor + " " + b : lv + " " + b;
       g.appendChild(o);
     });
     sel.appendChild(g);
@@ -89,7 +95,7 @@
   // 一個座位的數字（純文字；分享卡、比較表共用）
   function seatStats(s) {
     var eye = eyeOf(), vc = V.view(s, tg.cage, eye), sz = V.nakedEye(vc.dist), occ = blockedAt(s, eye), delay = soundDelay(s, eye);
-    var gates = V.gatesFor(venue, s), tix = V.ticketsFor(prod, s).map(function (t) { return t.name[lang]; });
+    var gates = V.gatesFor(venue, s), tix = V.ticketsFor(prod, s, venue.id).map(function (t) { return t.name[lang]; });
     return {
       dist: { k: T.toCage, v: "≈ " + Math.round(vc.dist) + " m", n: vc.dist, low: true },
       dir: { k: T.dir, v: turn(vc.yaw) + (tilt(vc.pitch) ? "・" + tilt(vc.pitch) : "") },
@@ -108,7 +114,7 @@
     if (!s) return;
     var eye = eyeOf();
     var vc = V.view(s, tg.cage, eye), vs = tg.screen ? V.view(s, tg.screen, eye) : null;
-    var tix = V.ticketsFor(prod, s).map(function (t) { return t.name[lang]; });
+    var tix = V.ticketsFor(prod, s, venue.id).map(function (t) { return t.name[lang]; });
     var gates = V.gatesFor(venue, s);
     var notes = [];
     var eyeSz = V.nakedEye(vc.dist), occ = blockedAt(s, eye), delay = soundDelay(s, eye);

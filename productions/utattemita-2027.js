@@ -42,6 +42,22 @@
           rows: ["A", "B", "C", "D"], cols: [24, 30, 24], rowsPer: 13,
           z0: 18, dd: 0.9, pitch: 0.5, colAisle: 2.5, crossAisle: 2
         }
+      },
+      "asue-arena-osaka": {
+        // 舞台放在 N 那端（座位表上地板座位往 E 那端排、N 那端空著）；N 前面的 Y 可動席在舞台底下收起來，
+        // 兩個舞台側角落的 Z、X 可動席會撞到舞台邊，也收起來（推測）
+        retract: { Y: 0, Z: 0, X: 0 },
+        behind: ["M", "N", "P"],
+        // 地板比有明小：左右夾在 S／W 可動席中間（±14m 內），往後排到 T／V 可動席前面為止
+        floor: {
+          rows: ["A", "B", "C"], cols: [14, 20, 14], rowsPer: 11,
+          z0: 18, dd: 0.9, pitch: 0.5, colAisle: 2, crossAisle: 2
+        },
+        // 票種：這個場館的看台分 1F（1–9 排、可動席）和 2F（10–24 排）
+        tickets: {
+          S: { floor: ["B", "C"], stand: ["*:1-9"] },
+          A: { stand: ["*:10-24"] }
+        }
       }
     },
 

@@ -77,7 +77,7 @@
                 if (skips.some(s => row >= s.rows[0] && row <= s.rows[1] && num >= s.seats[0] && num <= s.seats[1])) continue;
                 const t = off[num];
                 out.push({
-                  block: block.id, level: block.level, kind, row, num,
+                  block: block.id, level: band.level || part.level || block.level, kind, row, num,
                   x: r2(part.c[0] + part.dir[0] * t + n[0] * d),
                   y: r2(y),
                   z: r2(part.c[1] + part.dir[1] * t + n[1] * d),
@@ -105,15 +105,22 @@
     let seats;
     try { seats = buildSeats(venue); } catch (e) { return [e.message]; }
     const c = countSeats(seats);
-    for (const kind of ["fixed", "retractable"]) {
+    // 官方有各區座位數就逐區對；只有總數（例如 Asue アリーナ大阪）就對總數
+    const perBlock = !!venue.official.fixed;
+    for (const kind of perBlock ? ["fixed", "retractable"] : []) {
       const want = venue.official[kind] || {};
       for (const id of new Set([...Object.keys(want), ...Object.keys(c[kind])])) {
         if ((c[kind][id] || 0) !== want[id]) errors.push(`${id} 區${kind === "fixed" ? "固定席" : "可動席"}產生 ${c[kind][id] || 0} 席，官方是 ${want[id]} 席`);
       }
     }
     const sum = o => Object.values(o).reduce((a, b) => a + b, 0);
-    if (sum(venue.official.fixed) !== venue.official.totalFixed) errors.push(`官方固定席各區加總 ${sum(venue.official.fixed)}，跟總數 ${venue.official.totalFixed} 不符`);
-    if (venue.official.retractable && sum(venue.official.retractable) !== venue.official.totalRetractable) errors.push(`官方可動席各區加總跟總數不符`);
+    if (perBlock) {
+      if (sum(venue.official.fixed) !== venue.official.totalFixed) errors.push(`官方固定席各區加總 ${sum(venue.official.fixed)}，跟總數 ${venue.official.totalFixed} 不符`);
+      if (venue.official.retractable && sum(venue.official.retractable) !== venue.official.totalRetractable) errors.push(`官方可動席各區加總跟總數不符`);
+    } else {
+      if (sum(c.fixed) !== venue.official.totalFixed) errors.push(`固定席產生 ${sum(c.fixed)} 席，官方總數是 ${venue.official.totalFixed} 席`);
+      if (sum(c.retractable) !== (venue.official.totalRetractable || 0)) errors.push(`可動席產生 ${sum(c.retractable)} 席，官方總數是 ${venue.official.totalRetractable || 0} 席`);
+    }
 
     const seen = new Set();
     for (const s of seats) {
@@ -144,9 +151,14 @@
     if (overlaps > 5) errors.push(`…另外還有 ${overlaps - 5} 組重疊`);
 
     const { floor, shell } = venue;
+    // 地板範圍：四個角切掉 chamfer 的八邊形
+    const onFloor = (x, z) => {
+      const ax = Math.abs(x), az = Math.abs(z), hw = floor.w / 2, hd = floor.d / 2, ch = floor.chamfer || 0;
+      return ax < hw && az < hd && (ax - (hw - ch)) + (az - (hd - ch)) < ch;
+    };
     for (const s of seats) {
       const key = `${s.block} ${s.row} 排 ${s.num} 號`;
-      if (s.kind === "fixed" && Math.abs(s.x) < floor.w / 2 && Math.abs(s.z) < floor.d / 2) errors.push(`${key} 是固定席卻在地板範圍內`);
+      if (s.kind === "fixed" && onFloor(s.x, s.z)) errors.push(`${key} 是固定席卻在地板範圍內`);
       if (Math.abs(s.x) > shell.walls.x || Math.abs(s.z) > shell.walls.z) errors.push(`${key} 在外牆外面`);
       if (s.y + 2.2 > roofY(venue, s.x, s.z)) errors.push(`${key} 頭頂離屋頂不到 2.2m`);
     }
@@ -302,10 +314,21 @@
   }
 
   // 這個座位可能是哪種票（預測）
-  function ticketsFor(prod, seat) {
-    return (prod.tickets || []).filter(t => seat.kind === "floor"
-      ? (t.floor || []).includes(seat.block[0])
-      : (t.stand || []).includes(seat.block));
+  // 票種：製作的 tickets 是預設；場館配置的 tickets 可以逐票種蓋掉 floor／stand
+  //   stand 的寫法："D"（整區）、"A:10-24"（這區這幾排）、"*:1-9"（每一區的這幾排）
+  function ticketsFor(prod, seat, venueId) {
+    const over = (venueId && prod.venues && prod.venues[venueId] && prod.venues[venueId].tickets) || {};
+    const standHas = list => (list || []).some(z => {
+      const [b, rr] = String(z).split(":");
+      if (b !== "*" && b !== seat.block) return false;
+      if (!rr) return true;
+      const [r0, r1] = rr.split("-").map(Number);
+      return seat.row >= r0 && seat.row <= (r1 || r0);
+    });
+    return (prod.tickets || []).filter(t0 => {
+      const t = { ...t0, ...(over[t0.id] || {}) };
+      return seat.kind === "floor" ? (t.floor || []).includes(seat.block[0]) : standHas(t.stand);
+    });
   }
 
   // 最近的入口：2F 有位置的入口取最近的；3F、4F、地板照樓層（和區）列出入口範圍
