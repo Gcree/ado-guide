@@ -312,27 +312,150 @@
   var song = { data: null, show: null, playing: false, t0: 0, at: 0, lastWall: 0, line: -2, cue: "" };
   var songSel = $("venueSongSel"), playBtn = $("venueSongPlay"), climaxBtn = $("venueSongClimax");
   var mmss = function (t) { t = Math.max(0, Math.floor(t)); return Math.floor(t / 60) + ":" + ("0" + (t % 60)).slice(-2); };
-  function songTime() { return song.playing ? song.at + (performance.now() - song.t0) / 1000 : song.at; }
-  function seekSong(t) { song.at = Math.max(0, t); song.t0 = performance.now(); }
+  // ── 影片：主螢幕用 CSS3D 挖洞放 YouTube（播放器好了就用影片的時間當時鐘）
+  // iPhone／iPad 的 iframe 3D 變換不穩：影片改放在選歌卡裡（一般播放器），主螢幕畫歌詞＋手燈色；影片載不到也是畫歌詞，照頁面計時播
+  var IOS = /iP(hone|od|ad)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  var flat = IOS || new URLSearchParams(location.search).get("screen") === "lyrics";
+  var vid = { kind: "", player: null, host: null, ready: false, rep: 0, repWall: 0, timer: 0, muteTimer: 0 };
+  function songMsg(text, unmute) {
+    var m = $("venueSongMsg");
+    m.hidden = !text;
+    m.querySelector("span").textContent = text || "";
+    $("venueUnmute").hidden = !unmute;
+  }
+  var ytWaiters = [];
+  function loadYT(cb) {
+    if (window.YT && window.YT.Player) { cb(true); return; }
+    ytWaiters.push(cb);
+    if (ytWaiters.length > 1) return;
+    var done = function (ok) { var w = ytWaiters; ytWaiters = []; w.forEach(function (f) { f(ok); }); };
+    var prev = window.onYouTubeIframeAPIReady;
+    window.onYouTubeIframeAPIReady = function () { if (prev) prev(); done(true); };
+    var sc = document.createElement("script");
+    sc.src = "https://www.youtube.com/iframe_api";
+    sc.onerror = function () { sc.remove(); done(false); };
+    document.head.appendChild(sc);
+    setTimeout(function () { if (ytWaiters.length) done(!!(window.YT && window.YT.Player)); }, 10000);
+  }
+  function screenText() {
+    if (!v3d || !song.data) return;
+    var l = song.show && song.show.song.lines[song.line];
+    v3d.setScreenText({ line: l ? l.jp : "", cue: song.cue && T.cues[song.cue] ? T.cues[song.cue] : "", pen: song.data.pen });
+  }
+  function dropVideo() {
+    clearTimeout(vid.timer); clearTimeout(vid.muteTimer);
+    if (vid.player) { try { vid.player.destroy(); } catch (e) {} }
+    if (vid.host) vid.host.remove();
+    vid = { kind: "", player: null, host: null, ready: false, rep: 0, repWall: 0, timer: 0, muteTimer: 0 };
+    $("venueSongVideo").hidden = true;
+    songMsg("");
+  }
+  function videoFail() {
+    if (vid.kind === "fail") return;
+    var at = songTime();
+    dropVideo();
+    vid.kind = "fail";
+    song.at = at; song.t0 = performance.now();
+    songMsg(T.videoFail);
+    if (v3d) { v3d.setScreen("lyrics", {}); screenText(); }
+  }
+  function startVideo(x) {
+    if (vid.kind || !v3d) return;
+    vid.kind = "loading";
+    songMsg(T.videoLoading);
+    loadYT(function (ok) {
+      if (song.data !== x || vid.kind !== "loading") return;
+      if (!ok) { videoFail(); return; }
+      var host = document.createElement("div"), inner = document.createElement("div");
+      host.className = "venue-video";
+      host.appendChild(inner);
+      vid.host = host;
+      if (flat) { $("venueSongVideo").appendChild(host); $("venueSongVideo").hidden = false; v3d.setScreen("lyrics", {}); screenText(); }
+      else v3d.setScreen("video", { el: host });
+      var origin = location.protocol.indexOf("http") === 0 ? location.origin : undefined;
+      vid.player = new YT.Player(inner, {
+        videoId: x.yt, width: "100%", height: "100%",
+        playerVars: { rel: 0, playsinline: 1, modestbranding: 1, autoplay: 0, controls: flat ? 1 : 0, disablekb: 1, iv_load_policy: 3, enablejsapi: 1, origin: origin },
+        events: {
+          onReady: function () {
+            if (song.data !== x) return;
+            clearTimeout(vid.timer);
+            vid.ready = true; vid.kind = "yt";
+            songMsg("");
+            var at = songTime();
+            try { if (at > 0.5) vid.player.seekTo(at, true); } catch (e) {}
+            vid.rep = at; vid.repWall = performance.now();
+            if (song.playing) ytPlay();
+          },
+          onStateChange: function (e) {
+            if (!vid.ready) return;
+            var st = e.data;
+            if (st === 1) { clearTimeout(vid.muteTimer); if (!song.playing) { song.playing = true; paintPlay(); if (!state.show) setShow(true); } }
+            else if ((st === 2 || st === 0) && song.playing) { song.at = safeTime(); song.playing = false; paintPlay(); }
+          },
+          onError: videoFail
+        }
+      });
+      vid.timer = setTimeout(function () { if (!vid.ready) videoFail(); }, 12000);
+    });
+  }
+  function safeTime() { try { return vid.player.getCurrentTime() || 0; } catch (e) { return song.at; } }
+  // 有聲自動播放被擋（瀏覽器規則）：先靜音播，給一顆「開聲音」
+  function ytPlay() {
+    try { vid.player.playVideo(); } catch (e) { return; }
+    clearTimeout(vid.muteTimer);
+    vid.muteTimer = setTimeout(function () {
+      if (!vid.ready || !song.playing) return;
+      var st = -1; try { st = vid.player.getPlayerState(); } catch (e) {}
+      if (st !== 1) { try { vid.player.mute(); vid.player.playVideo(); } catch (e) {} songMsg(T.muted, true); }
+    }, 1500);
+  }
+  $("venueUnmute").addEventListener("click", function () { try { vid.player.unMute(); } catch (e) {} songMsg(""); });
+
+  // 時鐘：影片好了用影片的時間（getCurrentTime 更新得慢，兩次之間用經過的時間補）；不然用頁面自己的計時
+  function songTime() {
+    if (vid.ready) {
+      var now = performance.now(), t = safeTime();
+      if (t !== vid.rep) { vid.rep = t; vid.repWall = now; }
+      return song.playing ? vid.rep + Math.min(1, (now - vid.repWall) / 1000) : t;
+    }
+    return song.playing ? song.at + (performance.now() - song.t0) / 1000 : song.at;
+  }
+  function seekSong(t) {
+    t = Math.max(0, t);
+    song.at = t; song.t0 = performance.now();
+    if (vid.ready) { try { vid.player.seekTo(t, true); } catch (e) {} vid.rep = t; vid.repWall = performance.now(); }
+  }
   function paintPlay() {
     playBtn.textContent = song.playing ? T.pause : T.play;
     playBtn.setAttribute("aria-pressed", String(song.playing));
   }
   function playSong() {
     if (!song.show) return;
-    if (song.data.dur && song.at >= song.data.dur - 0.5) song.at = 0;
-    song.playing = true; song.t0 = performance.now();
+    var dur = songDur();
+    if (dur && songTime() >= dur - 0.5) seekSong(0);
+    song.at = songTime(); song.playing = true; song.t0 = performance.now();
     paintPlay();
     if (!state.show) setShow(true);
+    if (vid.ready) ytPlay();
+    else if (!vid.kind) startVideo(song.data);
   }
-  function pauseSong() { song.at = songTime(); song.playing = false; paintPlay(); }
+  function pauseSong() {
+    song.at = songTime(); song.playing = false; paintPlay();
+    if (vid.ready) { try { vid.player.pauseVideo(); } catch (e) {} }
+  }
+  function songDur() {
+    if (vid.ready) { try { var d = vid.player.getDuration(); if (d > 0) return d; } catch (e) {} }
+    return song.data ? song.data.dur : 0;
+  }
   // 每一幀（3D 的畫面迴圈呼叫）：回傳給 3D 的演出狀態；沒選歌時回 null（3D 自己空轉）
   function showFrame() {
     if (!song.show) return null;
     var now = performance.now(), dt = song.lastWall ? Math.min(0.1, (now - song.lastWall) / 1000) : 0;
     song.lastWall = now;
     var t = songTime();
-    if (song.playing && song.data.dur && t >= song.data.dur) { song.at = song.data.dur; song.playing = false; paintPlay(); t = song.at; }
+    var dur = songDur();
+    if (song.playing && !vid.ready && dur && t >= dur) { song.at = dur; song.playing = false; paintPlay(); t = song.at; }
     var s = song.show.step(t, song.playing, dt);
     paintCaption(s);
     return s;
@@ -350,9 +473,12 @@
     cue.hidden = !label;
     cue.setAttribute("data-cue", cueKey || "");
     $("venueLine").textContent = l ? l.jp : "";
+    screenText();
   }
   function selectSong(id) {
     var x = songById[id];
+    dropVideo();
+    if (v3d) v3d.setScreen("art");
     song.playing = false; song.at = 0; song.show = null; song.data = x || null; song.line = -2; song.cue = "";
     state.song = x ? id : null;
     paintPlay();
@@ -396,5 +522,5 @@
   if (!hasGl()) show2d(T.noGl, false);
   else if (reduce) show2d(T.reduced, true);
   else load3d();
-  window.__venuePage = { seats: seats, state: state, song: song, seekSong: seekSong };
+  window.__venuePage = { seats: seats, state: state, song: song, seekSong: seekSong, video: function () { return { kind: vid.kind, ready: vid.ready, flat: flat }; } };
 })();

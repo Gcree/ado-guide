@@ -10,9 +10,10 @@ import {
   WebGLRenderer, Scene, PerspectiveCamera, Color, Fog, Mesh, Group, InstancedMesh, Object3D, Vector3, Vector2, Raycaster,
   BoxGeometry, PlaneGeometry, CylinderGeometry, ConeGeometry, BufferGeometry, Float32BufferAttribute, Shape, ShapeGeometry,
   MeshLambertMaterial, MeshBasicMaterial, LineBasicMaterial, LineSegments, SpriteMaterial, Sprite,
-  HemisphereLight, DirectionalLight, CanvasTexture, SRGBColorSpace, AdditiveBlending, DoubleSide, BackSide, MathUtils
+  HemisphereLight, DirectionalLight, CanvasTexture, SRGBColorSpace, AdditiveBlending, NoBlending, DoubleSide, BackSide, MathUtils
 } from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import { CSS3DRenderer, CSS3DObject } from "three/examples/jsm/renderers/CSS3DRenderer.js";
 import { createUniforms, setPenUniforms, applyShowState } from "./fx/common.js";
 import { lipMaterial, parMaterial, wallMaterial } from "./fx/led.js";
 import { createFlames, applyFire } from "./fx/fire.js";
@@ -34,7 +35,8 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
   const V3 = (p, dy = 0) => new Vector3(p[0], p[1] + dy, zStage(p[2]));
 
   // ── 渲染器 ──
-  const renderer = new WebGLRenderer({ antialias: !mobile, powerPreference: "high-performance" });
+  // alpha：主螢幕放影片時，螢幕那塊畫成透明（挖洞），露出 canvas 下面 CSS3D 擺好的 YouTube
+  const renderer = new WebGLRenderer({ antialias: !mobile, alpha: true, powerPreference: "high-performance" });
   let pixelRatio = Math.min(devicePixelRatio || 1, mobile ? 1.5 : 2);
   renderer.setPixelRatio(pixelRatio);
   renderer.outputColorSpace = SRGBColorSpace;
@@ -225,7 +227,7 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
     const screen = new Mesh(new PlaneGeometry(sc.w, sc.h), new MeshBasicMaterial({ map: tex, toneMapped: false }));
     screen.position.copy(pos);
     scene.add(screen);
-    if (sc.feed === "penlight" && !mainScreen) mainScreen = { sc, mesh: screen, pos };
+    if (sc.feed === "penlight" && !mainScreen) mainScreen = { sc, mesh: screen, pos, art: screen.material };
     // 腳架
     const leg = new Mesh(new BoxGeometry(0.4, pos.y - sc.h / 2, 0.4), new MeshLambertMaterial({ color: "#111520" }));
     leg.position.set(pos.x, (pos.y - sc.h / 2) / 2, pos.z - 0.3);
@@ -319,6 +321,52 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
       follow: (b, st2, out) => out.set(cagePos.x + Math.sin(st2.t * 0.21 + b.userData.ph) * 2, cagePos.y + 1.6, cagePos.z + Math.sin(st2.t * 0.17 + b.userData.ph) * 0.8)
     });
   }
+
+  // ── 主螢幕的三種畫面：art 靜態手燈色畫面、video 挖洞放 YouTube（CSS3D）、lyrics 程式畫的歌詞＋手燈色（iOS、影片載不到時） ──
+  // 挖洞：螢幕用「寫入透明」的材質畫（顏色、alpha 都寫 0，不混色），前面的籠子、人頭照常寫深度和顏色，會正確擋住影片
+  const VIDEO_PX = 1280;                                       // 影片元素的 CSS 寬度（再用 scale 縮到螢幕的公尺數）
+  const holeMat = new MeshBasicMaterial({ color: 0x000000, transparent: false, opacity: 0, blending: NoBlending, fog: false });
+  let screenMode = "art", cssRenderer = null, cssScene = null, cssObj = null, lyricTex = null;
+  function ensureCss() {
+    if (cssRenderer) return;
+    cssRenderer = new CSS3DRenderer();
+    const ce = cssRenderer.domElement;
+    ce.className = "venue-css3d";
+    ce.setAttribute("aria-hidden", "true");
+    Object.assign(ce.style, { position: "absolute", inset: "0", pointerEvents: "none", overflow: "hidden" });
+    container.insertBefore(ce, renderer.domElement);
+    cssScene = new Scene();
+    resize();
+  }
+  function setScreen(mode, opts = {}) {
+    if (!mainScreen) return;
+    const { sc, mesh, pos } = mainScreen;
+    if (cssObj) { cssScene.remove(cssObj); cssObj = null; }
+    screenMode = mode;
+    if (mode === "video" && opts.el) {
+      ensureCss();
+      const el = opts.el;
+      el.style.width = VIDEO_PX + "px";
+      el.style.height = Math.round(VIDEO_PX * sc.h / sc.w) + "px";
+      el.style.background = "#000";
+      el.style.backfaceVisibility = "hidden";
+      cssObj = new CSS3DObject(el);
+      cssObj.position.copy(pos);
+      cssObj.scale.setScalar(sc.w / VIDEO_PX);
+      cssScene.add(cssObj);
+      mesh.material = holeMat;
+      cssRenderer.domElement.hidden = false;
+    } else {
+      if (cssRenderer) cssRenderer.domElement.hidden = true;
+      if (mode === "lyrics") {
+        if (!lyricTex) lyricTex = lyricsTexture(sc.w / sc.h);
+        lyricTex.draw(opts);
+        mesh.material = lyricTex.material;
+      } else mesh.material = mainScreen.art;
+    }
+  }
+  // lyrics 模式：換句時更新畫面（{ line 日文歌詞, cue 動作標籤, pen 手燈色 }）
+  function setScreenText(opts) { if (screenMode === "lyrics" && lyricTex) lyricTex.draw(opts); }
 
   // ── 觀眾：每個有賣的座位一個人（舞台後方的區不賣，空著）；你自己的座位空著 ──
   // 人偶是轉向鏡頭的頭肩剪影＋一支手燈（fx/penlights.js），身高照 heights（shared/venue.js 的 crowdHeight，遮擋計算用同一群人）
@@ -518,6 +566,7 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
     const w = container.clientWidth, h = container.clientHeight;
     if (!w || !h) return;
     renderer.setSize(w, h, false);
+    if (cssRenderer) cssRenderer.setSize(w, h);
     camera.aspect = w / h;
     setFov();
   }
@@ -536,6 +585,7 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
     if (fly) stepFly(now);
     else if (mode === "over") orbit.update();
     renderer.render(scene, camera);
+    if (cssObj) cssRenderer.render(cssScene, camera);
     // 動態解析度：平均一幀超過 22ms（約 45fps 以下）就降一點
     tAcc += now - last; last = now;
     if (++frames === 90) {
@@ -568,14 +618,16 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
     },
     getState() {
       return { mode, flying: !!fly, seat: seat && `${seat.block}-${seat.row}-${seat.num}`, camera: camera.position.toArray().map(v => +v.toFixed(2)), fov: +camera.fov.toFixed(1), pixelRatio,
-        show: showOn, house: +house.toFixed(2), fire: U.uFireK.value > 0 };
+        show: showOn, house: +house.toFixed(2), fire: U.uFireK.value > 0, screen: screenMode };
     },
     // 演出：on 開演（場燈熄、燈光開）／散場；src(t 秒) 回傳這一幀的演出狀態（同沉浸模式 render() 的參數），沒有就空轉
     setShow(on, src) { showOn = !!on; houseTo = on ? 0 : 1; if (src !== undefined) showSrc = src; },
     setPen,
+    setScreen,
+    setScreenText,
     fire() { fireAt = lastT; },
     resize,
-    dispose() { cancelAnimationFrame(raf); ro.disconnect(); io.disconnect(); orbit.dispose(); renderer.dispose(); el.remove(); }
+    dispose() { cancelAnimationFrame(raf); ro.disconnect(); io.disconnect(); orbit.dispose(); renderer.dispose(); el.remove(); if (cssRenderer) cssRenderer.domElement.remove(); }
   };
 }
 
@@ -635,6 +687,43 @@ function penlightTexture(aspect) {
   tex.colorSpace = SRGBColorSpace;
   tex.anisotropy = 4;
   return tex;
+}
+
+// 主螢幕的備案畫面（iOS、影片載不到）：手燈色的漸層底＋現在這句歌詞＋動作標籤，換句時重畫
+function lyricsTexture(aspect) {
+  const W = 1024, H = Math.round(W / aspect);
+  const [c, g] = canvas(W, H);
+  const tex = new CanvasTexture(c);
+  tex.colorSpace = SRGBColorSpace;
+  tex.anisotropy = 4;
+  const material = new MeshBasicMaterial({ map: tex, toneMapped: false, fog: false });
+  function draw({ line = "", cue = "", pen = [] } = {}) {
+    const cols = pen && pen.length ? pen : ["#02b4f5", "#f8fafc"];
+    g.globalCompositeOperation = "source-over";
+    g.fillStyle = "#04060c"; g.fillRect(0, 0, W, H);
+    cols.slice(0, 4).forEach((col, i, a) => {
+      const x = W * (i + 0.5) / a.length, gr = g.createRadialGradient(x, H * 1.05, 0, x, H * 1.05, H * 0.9);
+      gr.addColorStop(0, col); gr.addColorStop(1, "transparent");
+      g.globalAlpha = 0.55; g.fillStyle = gr; g.fillRect(0, 0, W, H);
+    });
+    g.globalAlpha = 1;
+    g.textAlign = "center"; g.textBaseline = "middle";
+    g.fillStyle = "rgba(248,250,252,.55)";
+    g.font = `700 ${Math.round(H * 0.06)}px system-ui, sans-serif`;
+    g.fillText("Ado", W / 2, H * 0.12);
+    if (cue) {
+      g.font = `800 ${Math.round(H * 0.08)}px system-ui, sans-serif`;
+      g.fillStyle = cols[0];
+      g.fillText(cue, W / 2, H * 0.32);
+    }
+    g.fillStyle = "#f8fafc";
+    let size = Math.round(H * 0.11);
+    g.font = `700 ${size}px "Hiragino Sans", "Noto Sans JP", system-ui, sans-serif`;
+    while (size > 24 && g.measureText(line).width > W * 0.9) { size -= 4; g.font = `700 ${size}px "Hiragino Sans", "Noto Sans JP", system-ui, sans-serif`; }
+    g.fillText(line, W / 2, H * 0.55);
+    tex.needsUpdate = true;
+  }
+  return { material, draw };
 }
 
 // 側螢幕：籠子裡剪影的「直播鏡頭」特寫＋掃描線

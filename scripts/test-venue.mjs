@@ -222,6 +222,85 @@ await test3d("跟著一首歌：選歌、播放會開演、字幕跟著句子、
   assert.equal(await page.inputValue("#venueSongSel"), "unravel");
 });
 
+// 假的 YouTube 播放器：一塊洋紅色的「影片」，時間照真的走；用來驗證主螢幕挖洞、CSS3D 對位、影片時鐘
+const FAKE_YT = `window.YT = { PlayerState: { ENDED: 0, PLAYING: 1, PAUSED: 2 }, Player: function (el, o) {
+  var self = this, t = 0, playing = false, last = performance.now(), muted = false;
+  var d = document.createElement("div"); d.className = "fake-yt"; d.style.cssText = "width:100%;height:100%;background:#ff00ff"; el.replaceWith(d);
+  var tick = function () { var n = performance.now(); if (playing) t += (n - last) / 1000; last = n; };
+  var fire = function (st) { o.events.onStateChange && o.events.onStateChange({ data: st, target: self }); };
+  self.getCurrentTime = function () { tick(); return t; };
+  self.getDuration = function () { return 240; };
+  self.getPlayerState = function () { return playing ? 1 : 2; };
+  self.playVideo = function () { tick(); playing = true; setTimeout(function () { fire(1); }, 30); };
+  self.pauseVideo = function () { tick(); playing = false; setTimeout(function () { fire(2); }, 30); };
+  self.seekTo = function (x) { tick(); t = x; };
+  self.mute = function () { muted = true; }; self.unMute = function () { muted = false; };
+  self.destroy = function () { d.remove(); };
+  setTimeout(function () { o.events.onReady({ target: self }); }, 50);
+} };
+setTimeout(function () { window.onYouTubeIframeAPIReady && window.onYouTubeIframeAPIReady(); }, 0);`;
+// 畫面上洋紅色（影片）的像素比例
+const magenta = async (page, sel) => {
+  const png = (await page.locator(sel).screenshot()).toString("base64");
+  return page.evaluate(async b64 => {
+    const im = new Image(); im.src = "data:image/png;base64," + b64; await im.decode();
+    const c = document.createElement("canvas"); c.width = im.width; c.height = im.height;
+    const g = c.getContext("2d"); g.drawImage(im, 0, 0);
+    const d = g.getImageData(0, 0, c.width, c.height).data; let n = 0;
+    for (let i = 0; i < d.length; i += 4) if (d[i] > 200 && d[i + 2] > 200 && d[i + 1] < 90) n++;
+    return n / (d.length / 4);
+  }, png);
+};
+
+await test3d("主螢幕放影片：CSS3D 挖洞看得到影片、用影片的時間當時鐘、換歌拿掉影片", async page => {
+  await page.route("https://www.youtube.com/iframe_api", r => r.fulfill({ contentType: "text/javascript", body: FAKE_YT }));
+  await page.goto(BASE + PAGE + "?seat=A2-1-15&song=unravel");
+  await ready3d(page);
+  await settled(page);
+  assert.ok(await magenta(page, ".venue-stage") < 0.001, "還沒播放時主螢幕是靜態畫面");
+  await page.waitForFunction(() => !document.getElementById("venueSongPlay").disabled, null, { timeout: 5000 });
+  await page.click("#venueSongPlay");
+  await page.waitForFunction(() => window.__venuePage.video().ready, null, { timeout: 8000 });
+  assert.equal((await state3d(page)).screen, "video");
+  await page.waitForTimeout(400);
+  const k = await magenta(page, ".venue-stage");
+  assert.ok(k > 0.05, `主螢幕挖洞後要看得到影片（洋紅色只占 ${(k * 100).toFixed(1)}%）`);
+  await page.screenshot({ path: path.join(shots, "venue-desktop-video.png") });
+  // 時鐘照影片：影片跳到 100 秒，畫面時間跟著
+  await page.evaluate(() => window.__venuePage.seekSong(100));
+  await page.waitForFunction(() => /^1:4\d$/.test(document.getElementById("venueSongTime").textContent), null, { timeout: 3000 });
+  // 換歌：影片拿掉、主螢幕回靜態畫面
+  await page.selectOption("#venueSongSel", "");
+  assert.equal((await state3d(page)).screen, "art");
+  assert.equal(await page.locator(".fake-yt").count(), 0);
+});
+
+await test3d("影片載不到（沒網路）：照計時播放，主螢幕畫歌詞和手燈色", async page => {
+  await page.goto(BASE + PAGE + "?seat=D-20-70&song=unravel");
+  await ready3d(page);
+  await page.waitForFunction(() => !document.getElementById("venueSongPlay").disabled, null, { timeout: 5000 });
+  await page.click("#venueSongPlay");
+  await page.waitForFunction(() => window.__venuePage.video().kind === "fail", null, { timeout: 12000 });
+  assert.equal((await state3d(page)).screen, "lyrics");
+  assert.ok(await page.isVisible("#venueSongMsg"), "要說明影片載不到");
+  const t0 = await page.evaluate(() => window.__venuePage.song.playing);
+  assert.equal(t0, true, "照計時繼續播");
+});
+
+await test3d("iPhone 備案：影片放在選歌卡裡、主螢幕畫歌詞", async page => {
+  await page.route("https://www.youtube.com/iframe_api", r => r.fulfill({ contentType: "text/javascript", body: FAKE_YT }));
+  await page.goto(BASE + PAGE + "?seat=D-20-70&song=unravel");
+  await ready3d(page);
+  await page.waitForFunction(() => !document.getElementById("venueSongPlay").disabled, null, { timeout: 5000 });
+  await page.click("#venueSongPlay");
+  await page.waitForFunction(() => window.__venuePage.video().ready, null, { timeout: 8000 });
+  assert.equal((await page.evaluate(() => window.__venuePage.video())).flat, true);
+  assert.equal((await state3d(page)).screen, "lyrics");
+  assert.ok(await page.isVisible("#venueSongVideo .fake-yt"), "影片在選歌卡裡");
+  assert.equal(await page.locator(".venue-css3d .fake-yt").count(), 0, "沒有放進 3D");
+}, { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true,
+     userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1" });
+
 await test3d("減少動態效果：先給 2D，按「仍要開 3D」才載", async page => {
   await page.goto(BASE + PAGE + "?seat=D-20-70");
   assert.ok(await page.isVisible("#venueFallback"));
