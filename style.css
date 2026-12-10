@@ -15188,3 +15188,13 @@ main.col.venue-main {
 .venue-notes .chip.sm {
   margin-top: 6px;
 }
+
+.venue-click-note {
+  color: var(--faint);
+  font-size: 12.5px;
+}
+
+#venueClick[aria-pressed="true"] {
+  background: var(--chip-on-bg);
+  color: var(--chip-on-fg);
+}

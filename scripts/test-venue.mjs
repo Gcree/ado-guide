@@ -336,6 +336,39 @@ await test("肉眼模式與遮擋：Ado 多大、擋住幾 %、遠的位置建�
   assert.equal(await page.inputValue("#venueHeight"), "150", "身高記在網址");
 });
 
+await test3d("Ado 視角：鏡頭在籠子裡朝向觀眾；鍵盤 1／2／3 切換鏡頭", async page => {
+  await page.goto(BASE + PAGE + "?seat=D-20-70");
+  await ready3d(page);
+  await settled(page);
+  await page.click('[data-mode="ado"]');
+  await settled(page);
+  const st = await state3d(page);
+  assert.equal(st.mode, "ado");
+  assert.ok(st.camera[1] > 2.5 && st.camera[1] < 3.5 && st.camera[2] < -20, `鏡頭要在籠子裡：${st.camera}`);
+  assert.ok(st.dir[2] > 0.2, "朝向觀眾（+z）");
+  assert.match(await page.textContent("#venueHint"), /籠子/);
+  await page.locator("body").click({ position: { x: 5, y: 5 } });
+  await page.keyboard.press("1");
+  await settled(page);
+  assert.equal((await state3d(page)).mode, "seat");
+  await page.keyboard.press("2");
+  await settled(page);
+  assert.equal((await state3d(page)).mode, "over");
+});
+
+await test3d("聲音延遲：資訊卡顯示、遠的位置提醒跟著燈拍；拍點聲照拍子響", async page => {
+  await page.goto(BASE + PAGE + "?seat=C-13-70&song=unravel");
+  await ready3d(page);
+  const d = +(await page.textContent("#venueStats")).match(/約 ([\d.]+) 秒/)[1];
+  assert.ok(d > 0.15 && d < 0.3, `後方看台延遲約 0.2 秒：${d}`);
+  assert.match(await page.textContent("#venueNotes"), /不要跟著自己聽到的聲音/);
+  await page.waitForFunction(() => !document.getElementById("venueSongPlay").disabled, null, { timeout: 5000 });
+  await page.click("#venueClick");
+  assert.match(await page.textContent("#venueClickNote"), /晚 0\.\d+ 秒/);
+  await page.click("#venueSongPlay");
+  await page.waitForFunction(() => (window.__venuePage.click.count || 0) >= 3, null, { timeout: 6000 });
+});
+
 await test3d("減少動態效果：先給 2D，按「仍要開 3D」才載", async page => {
   await page.goto(BASE + PAGE + "?seat=D-20-70");
   assert.ok(await page.isVisible("#venueFallback"));

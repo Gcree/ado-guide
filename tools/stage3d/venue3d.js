@@ -206,12 +206,12 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
       cage.add(top);
     }
     // 籠子裡的 Ado：背光的剪影（她不露臉，現場也是這個樣子），永遠轉向鏡頭
-    const ado = new Sprite(new SpriteMaterial({ map: silhouetteTexture(), transparent: true, depthWrite: false }));
+    var ado = new Sprite(new SpriteMaterial({ map: silhouetteTexture(), transparent: true, depthWrite: false }));
     ado.scale.set(1.25, 2.1, 1);
     ado.position.set(0, 1.05, 0);
     cage.add(ado);
     // 頭頂打下來的光錐
-    const cone = new Mesh(new ConeGeometry(cg.w * 0.75, 12, 24, 1, true), new MeshBasicMaterial({ color: "#7cc8ff", transparent: true, opacity: 0.08, blending: AdditiveBlending, depthWrite: false, side: DoubleSide }));
+    var cone = new Mesh(new ConeGeometry(cg.w * 0.75, 12, 24, 1, true), new MeshBasicMaterial({ color: "#7cc8ff", transparent: true, opacity: 0.08, blending: AdditiveBlending, depthWrite: false, side: DoubleSide }));
     cone.position.set(0, 6, 0);
     cage.add(cone);
   }
@@ -430,12 +430,17 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
   let mode = "over", seat = null, seatIdx = -1, eyeH = 1.55;
   let yaw = 0, pitch = 0, hfov = HFOV, fwdYaw = 0;   // 座位視角：yaw/pitch 是看的方向（弧度，three.js 的轉法）
   let fly = null;
-  const eyePos = () => new Vector3(seat.x, seat.y + eyeH, seat.z);
   const cageTarget = new Vector3(...targets.cage);
+  // Ado 視角：眼睛在籠子正中、離籠子地板 1.5m，面向觀眾（+z）
+  const adoEye = cagePos.clone().add(new Vector3(0, 1.5, 0));
+  const HFOV_ADO = 80;
+  const eyePos = () => (mode === "ado" ? adoEye.clone() : new Vector3(seat.x, seat.y + eyeH, seat.z));
+  const looking = () => mode === "seat" || mode === "ado";      // 眼睛固定、拖曳轉頭的模式
+  const hfovMax = () => (mode === "ado" ? HFOV_ADO : HFOV);
 
   function setFov() {
     const aspect = camera.aspect || 1;
-    const h = mode === "seat" ? hfov : 62;
+    const h = looking() ? hfov : 62;
     camera.fov = Math.min(80, MathUtils.radToDeg(2 * Math.atan(Math.tan(MathUtils.degToRad(h) / 2) / aspect)));
     camera.updateProjectionMatrix();
   }
@@ -474,7 +479,23 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
     if (k >= 1) { const d = fly.done; fly = null; d(); }
   }
 
+  // 籠子裡的剪影和光錐：Ado 視角時藏起來（鏡頭就在那裡）
+  function showAdo(on) { ado.visible = on; cone.visible = on; }
+  function enterAdo(opts = {}) {
+    mode = "ado";
+    orbit.enabled = false;
+    labels.visible = false;
+    pin.visible = !!seat;                                       // 從舞台上找得到你的座位
+    showAdo(false);
+    fwdYaw = 0;
+    hfov = HFOV_ADO;
+    const look = seat ? new Vector3(seat.x, seat.y + 1, seat.z) : new Vector3(0, 6, hd);
+    const finish = () => { camera.position.copy(adoEye); aimAt(look); clampLook(); applySeatCam(); setFov(); };
+    if (opts.fly) startFly(adoEye, look, finish);
+    else finish();
+  }
   function enterSeat(opts = {}) {
+    showAdo(true);
     mode = "seat";
     orbit.enabled = false;
     labels.visible = false;
@@ -487,6 +508,7 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
     else finish();
   }
   function enterOver(opts = {}) {
+    showAdo(true);
     mode = "over";
     labels.visible = true;
     pin.visible = !!seat;
@@ -518,7 +540,7 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     downAt = { x: e.clientX, y: e.clientY, t: performance.now(), moved: false };
     if (pointers.size === 2) { const [a, b] = [...pointers.values()]; pinch0 = Math.hypot(a.x - b.x, a.y - b.y); hfov0 = hfov; }
-    if (mode === "seat") el.setPointerCapture(e.pointerId);
+    if (looking()) el.setPointerCapture(e.pointerId);
   });
   el.addEventListener("pointermove", e => {
     const p = pointers.get(e.pointerId);
@@ -526,10 +548,10 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
     const dx = e.clientX - p.x, dy = e.clientY - p.y;
     p.x = e.clientX; p.y = e.clientY;
     if (downAt && Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) > 6) downAt.moved = true;
-    if (mode !== "seat" || fly) return;
+    if (!looking() || fly) return;
     if (pointers.size === 2) {
       const [a, b] = [...pointers.values()], d = Math.hypot(a.x - b.x, a.y - b.y);
-      if (pinch0 > 0) { hfov = MathUtils.clamp(hfov0 * pinch0 / d, HFOV_MIN, HFOV); setFov(); }
+      if (pinch0 > 0) { hfov = MathUtils.clamp(hfov0 * pinch0 / d, HFOV_MIN, hfovMax()); setFov(); }
       return;
     }
     const k = MathUtils.degToRad(camera.fov) / el.clientHeight;
@@ -546,9 +568,9 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
   el.addEventListener("pointerup", up);
   el.addEventListener("pointercancel", up);
   el.addEventListener("wheel", e => {
-    if (mode !== "seat") return;
+    if (!looking()) return;
     e.preventDefault();
-    hfov = MathUtils.clamp(hfov * Math.exp(e.deltaY * 0.0015), HFOV_MIN, HFOV);
+    hfov = MathUtils.clamp(hfov * Math.exp(e.deltaY * 0.0015), HFOV_MIN, hfovMax());
     setFov();
   }, { passive: false });
 
@@ -615,6 +637,7 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
     setMode(m, opts = {}) {
       if (m === "seat" && seat) enterSeat(opts);
       else if (m === "over") enterOver(opts);
+      else if (m === "ado") enterAdo(opts);
     },
     getState() {
       return { mode, flying: !!fly, seat: seat && `${seat.block}-${seat.row}-${seat.num}`, camera: camera.position.toArray().map(v => +v.toFixed(2)), fov: +camera.fov.toFixed(1), pixelRatio,

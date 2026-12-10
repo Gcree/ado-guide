@@ -1778,7 +1778,7 @@ function renderLang(L) {
         <div class="faq-list">${VC.faqs.map(f => `<details class="faq-item"><summary>${esc(f.q)}</summary><p>${esc(f.a)}</p></details>`).join("")}</div>
       </section>`;
     const stepBtn = (which, d, lbl) => `<button type="button" class="venue-step" data-step="${which}" data-d="${d}" aria-label="${esc(`${lbl}：${d < 0 ? VC.minus : VC.plus}`)}">${d < 0 ? "−" : "+"}</button>`;
-    const RUNTIME_KEYS = ["adoSize", "adoSizeVal", "blocked", "blockedVal", "blockedNote", "screenFirst", "lookScreen", "lookCage", "play", "pause", "cues", "songNone", "videoLoading", "videoFail", "muted", "floor", "seatStand", "seatFloor", "notFound", "rowHint", "rowRange", "toCage", "toScreen", "dir", "ahead", "right", "left", "down", "up", "eyeH", "eyeVal", "ticket", "gate", "gateVal", "predicted", "approx", "behind", "floorNote", "noTicket", "copy", "copied", "noGl", "reduced", "hint", "hintOver", "sideAlt"];
+    const RUNTIME_KEYS = ["hintAdo", "delay", "delayVal", "delayNote", "clickNote", "adoSize", "adoSizeVal", "blocked", "blockedVal", "blockedNote", "screenFirst", "lookScreen", "lookCage", "play", "pause", "cues", "songNone", "videoLoading", "videoFail", "muted", "floor", "seatStand", "seatFloor", "notFound", "rowHint", "rowRange", "toCage", "toScreen", "dir", "ahead", "right", "left", "down", "up", "eyeH", "eyeVal", "ticket", "gate", "gateVal", "predicted", "approx", "behind", "floorNote", "noTicket", "copy", "copied", "noGl", "reduced", "hint", "hintOver", "sideAlt"];
     // 演出用的歌：這個巡演的預熱歌單（有逐句歌詞的），每首帶手燈色、拍點、副歌高潮；歌詞檔（lyrics/<id>.json）選了才載
     // 手燈色是預測（PEN 開頭 ?）的歌照網站規則當成沒指定（藍色）
     const lenSec = x => { const m = String(x || "").match(/^(\d+):(\d\d)$/); return m ? +m[1] * 60 + +m[2] : 0; };
@@ -1818,6 +1818,7 @@ function renderLang(L) {
               <div class="venue-modes" role="group" aria-label="${esc(VC.mSeat)} / ${esc(VC.mOver)}">
                 <button type="button" class="chip sm" data-mode="seat" aria-pressed="false">${esc(VC.mSeat)}</button>
                 <button type="button" class="chip sm" data-mode="over" aria-pressed="true">${esc(VC.mOver)}</button>
+                <button type="button" class="chip sm" data-mode="ado" aria-pressed="false">${esc(VC.mAdo)}</button>
               </div>
               <button type="button" class="chip sm venue-show-btn" id="venueShow" aria-pressed="false" title="${esc(VC.showLabel)}" hidden><span aria-hidden="true">✦</span> ${esc(VC.show)}</button>
               <p class="venue-hint" id="venueHint">${esc(VC.hintOver)}</p>
@@ -1857,6 +1858,10 @@ function renderLang(L) {
               <button type="button" class="btn primary" id="venueSongPlay" disabled>${esc(VC.play)}</button>
               <button type="button" class="chip sm" id="venueSongClimax" disabled>${esc(VC.toClimax)}</button>
               <span class="venue-song-time" id="venueSongTime" aria-hidden="true">0:00</span>
+            </div>
+            <div class="venue-song-ctl">
+              <button type="button" class="chip sm" id="venueClick" aria-pressed="false">${esc(VC.click)}</button>
+              <span class="venue-click-note" id="venueClickNote" aria-live="polite"></span>
             </div>
             <p class="venue-song-msg" id="venueSongMsg" role="status" hidden><span></span> <button type="button" class="chip sm" id="venueUnmute" hidden>${esc(VC.unmute)}</button></p>
             <div class="venue-song-video" id="venueSongVideo" hidden></div>

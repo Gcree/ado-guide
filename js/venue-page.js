@@ -18,6 +18,12 @@
   var behindSet = {};
   (lay.behind || []).forEach(function (b) { behindSet[b] = true; });
   var adoBase = [tg.cage[0], tg.cage[1] - 1.3, tg.cage[2]];
+  // 聲音延遲：喇叭假設吊在舞台前緣左右兩側、離地 12m（典型 end stage 的配置），聲速 343m/s，取近的那組
+  var PA = [-1, 1].map(function (k) { return V.toVenue(venue, [k * (prod.stage.w / 2 + 1), 12, prod.stage.setback + prod.stage.d]); });
+  function soundDelay(s, eye) {
+    var e = [s.x, s.y + eye, s.z];
+    return Math.min.apply(null, PA.map(function (p) { return Math.hypot(p[0] - e[0], p[1] - e[1], p[2] - e[2]); })) / 343;
+  }
   var occCache = {};
   // 籠子被前面的人擋住幾 %：一般（照身高分佈）和最差（前面每個人都至少 180cm，或比你高 10cm）
   function blockedAt(s, eye) {
@@ -89,9 +95,12 @@
     var tix = V.ticketsFor(prod, s).map(function (t) { return t.name[lang]; });
     var gates = V.gatesFor(venue, s);
     var notes = [];
-    var eyeSz = V.nakedEye(vc.dist), occ = blockedAt(s, eye);
+    var eyeSz = V.nakedEye(vc.dist), occ = blockedAt(s, eye), delay = soundDelay(s, eye);
+    state.delay = delay;
+    paintClick();
     if (eyeSz.screenFirst) notes.push({ html: esc(T.screenFirst) + (v3d && tg.screen ? ' <button type="button" class="chip sm" data-look="screen">' + esc(T.lookScreen) + '</button> <button type="button" class="chip sm" data-look="cage">' + esc(T.lookCage) + "</button>" : "") });
     notes.push(fmt(T.blockedNote, occ.tall));
+    if (delay >= 0.1) notes.push(fmt(T.delayNote, delay.toFixed(2)));
     if ((lay.behind || []).indexOf(s.block) >= 0) notes.push(T.behind);
     if (s.kind === "floor") notes.push(T.floorNote);
     $("venueSeatName").textContent = label(s);
@@ -101,6 +110,7 @@
       vs ? [T.toScreen, "≈ " + Math.round(vs.dist) + " m"] : null,
       [T.adoSize, esc(fmt(T.adoSizeVal, eyeSz.deg.toFixed(1), String(eyeSz.fingers)))],
       [T.blocked, esc(fmt(T.blockedVal, occ.typ, occ.worst)) + tag(T.approx)],
+      [T.delay, esc(fmt(T.delayVal, delay.toFixed(2))) + tag(T.approx)],
       [T.eyeH, esc(fmt(T.eyeVal, (s.y + eye).toFixed(1)))],
       [T.ticket, (tix.length ? esc(tix.join("・")) : esc(T.noTicket)) + tag(T.predicted)],
       gates.ids.length ? [T.gate, esc(fmt(T.gateVal, gates.ids.join("、"))) + (gates.approx ? tag(T.approx) : "")] : null
@@ -277,7 +287,7 @@
   function setMode(m) {
     state.mode = m;
     [].forEach.call(document.querySelectorAll("[data-mode]"), function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-mode") === m)); });
-    $("venueHint").textContent = m === "seat" ? T.hint : T.hintOver;
+    $("venueHint").textContent = m === "seat" ? T.hint : m === "ado" ? T.hintAdo : T.hintOver;
   }
   [].forEach.call(document.querySelectorAll("[data-mode]"), function (b) {
     b.addEventListener("click", function () {
@@ -288,10 +298,13 @@
     });
   });
 
-  // ── 鍵盤：/ 選座位、S 坐站切換 ──
+  // ── 鍵盤：/ 選座位、S 坐站切換、1–3 切鏡頭（座位、俯瞰、Ado 視角）、空白鍵播放／暫停 ──
   document.addEventListener("keydown", function (e) {
     if (e.target.closest("input,select,textarea,button") || e.metaKey || e.ctrlKey || e.altKey) return;
-    if (e.key === "/") { e.preventDefault(); codeIn.focus(); codeIn.select(); }
+    var MODES = { 1: "seat", 2: "over", 3: "ado" };
+    if (MODES[e.key]) { var mb = document.querySelector('[data-mode="' + MODES[e.key] + '"]'); if (mb && v3d) mb.click(); }
+    else if (e.key === " " && v3d && !playBtn.disabled) { e.preventDefault(); playBtn.click(); }
+    else if (e.key === "/") { e.preventDefault(); codeIn.focus(); codeIn.select(); }
     else if (e.key === "s" || e.key === "S") {
       var other = document.querySelector('input[name="venueEye"][value="' + (state.eye === "sit" ? "stand" : "sit") + '"]');
       if (other) { other.checked = true; other.dispatchEvent(new Event("change")); }
@@ -493,13 +506,14 @@
   }
   // 每一幀（3D 的畫面迴圈呼叫）：回傳給 3D 的演出狀態；沒選歌時回 null（3D 自己空轉）
   function showFrame() {
-    if (!song.show) return null;
+    if (!song.show) { clickTick(performance.now() / 1000 * 2, true); return null; }   // 沒選歌：跟 3D 空轉一樣 120 BPM
     var now = performance.now(), dt = song.lastWall ? Math.min(0.1, (now - song.lastWall) / 1000) : 0;
     song.lastWall = now;
     var t = songTime();
     var dur = songDur();
     if (song.playing && !vid.ready && dur && t >= dur) { song.at = dur; song.playing = false; paintPlay(); t = song.at; }
     var s = song.show.step(t, song.playing, dt);
+    if (song.show.song.beat) clickTick(s.swing, song.playing);
     paintCaption(s);
     return s;
   }
@@ -518,6 +532,36 @@
     $("venueLine").textContent = l ? l.jp : "";
     screenText();
   }
+  // ── 拍點聲：舞台燈亮的那一下是拍點，「咚」照你的位置晚幾秒才聽到（2.5 聲音的時間差） ──
+  var click = { on: false, ac: null, beat: null };
+  var clickBtn = $("venueClick");
+  function paintClick() {
+    clickBtn.setAttribute("aria-pressed", String(click.on));
+    $("venueClickNote").textContent = click.on ? fmt(T.clickNote, (state.delay || 0).toFixed(2)) : "";
+  }
+  clickBtn.addEventListener("click", function () {
+    click.on = !click.on;
+    if (click.on && !click.ac) { try { click.ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { click.on = false; } }
+    if (click.ac && click.ac.state === "suspended") click.ac.resume();
+    click.beat = null;
+    paintClick();
+    if (click.on && !state.show) setShow(true);
+  });
+  // 每一幀：拍子跨過整數那一刻排一聲「咚」，延遲 = 你的位置的聲音延遲
+  function clickTick(swing, playing) {
+    if (!click.on || !click.ac) return;
+    var k = Math.floor(swing);
+    if (click.beat != null && k === click.beat + 1 && playing) {
+      var ac = click.ac, t = ac.currentTime + (state.seat ? state.delay || 0 : 0) + 0.02;
+      var o = ac.createOscillator(), g = ac.createGain();
+      o.frequency.value = k % 4 === 0 ? 1320 : 880;
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.4, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.07);
+      o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + 0.08);
+      click.count = (click.count || 0) + 1;
+    }
+    click.beat = k;
+  }
+
   function selectSong(id) {
     var x = songById[id];
     dropVideo();
@@ -567,5 +611,5 @@
   if (!hasGl()) show2d(T.noGl, false);
   else if (reduce) show2d(T.reduced, true);
   else load3d();
-  window.__venuePage = { seats: seats, state: state, song: song, seekSong: seekSong, video: function () { return { kind: vid.kind, ready: vid.ready, flat: flat }; } };
+  window.__venuePage = { seats: seats, state: state, song: song, click: click, seekSong: seekSong, video: function () { return { kind: vid.kind, ready: vid.ready, flat: flat }; } };
 })();
