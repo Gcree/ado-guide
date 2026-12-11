@@ -1114,6 +1114,8 @@ function renderLang(L) {
   function syncBar(){if(bar)bar.classList.toggle("is-stuck",scrollY>4);}
   addEventListener("scroll",syncBar,{passive:true});syncBar();
   var reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
+  // 電腦上的平滑捲動（js/micro.js 的 smooth；同一頁的錨點連結也會滑過去）
+  var ss=MI&&MI.smooth?MI.smooth():null;
   // 預熱書架：跟首頁「推薦練習」一樣，進度條跟著捲動走，箭頭一次捲 80%，到底就停用；放得下就不顯示
   document.querySelectorAll("[data-shelf]").forEach(function(shelf){
     var nav=shelf.nextElementSibling,thumb=nav.querySelector(".shelf-thumb"),track=nav.querySelector(".shelf-track");
@@ -1148,6 +1150,19 @@ function renderLang(L) {
     if(bar)heroSec.style.setProperty("--bar-h",Math.round(bar.offsetHeight)+"px");
   }
   heroFit();addEventListener("resize",heroFit);
+  // 主視覺往下捲：滿版的暗舞台慢慢內縮成內容欄寬的圓角卡（--hp 0→1，捲過半個畫面高就縮完）；減少動態時不縮
+  var hpBand=document.querySelector(".tour-hero-band");
+  if(hpBand&&!reduce){
+    var hpTick=0;
+    function hpSync(){
+      hpTick=0;
+      var p=Math.max(0,Math.min(1,scrollY/Math.max(1,Math.min(hpBand.offsetHeight,innerHeight)*.5)));
+      p=1-(1-p)*(1-p);
+      hpBand.style.setProperty("--hp",p.toFixed(4));
+    }
+    addEventListener("scroll",function(){if(!hpTick)hpTick=requestAnimationFrame(hpSync);},{passive:true});
+    hpSync();
+  }
   // 本頁導覽：電腦黏在頂欄下、捲過主視覺後變毛玻璃；手機捲過主視覺才從底部浮上來。捲到哪一段，底下那塊膠囊就滑過去，細線是整頁讀到哪
   var local=document.getElementById("tourLocal");
   if(local){
@@ -1184,7 +1199,7 @@ function renderLang(L) {
     addEventListener("scroll",function(){if(!tick3)tick3=requestAnimationFrame(upd);},{passive:true});
     addEventListener("resize",function(){barH();curChip=undefined;upd();});
     chips.forEach(function(c){c.a.addEventListener("click",function(e){
-      e.preventDefault();c.el.scrollIntoView({behavior:reduce?"auto":"smooth",block:"start"});
+      e.preventDefault();if(ss)ss.toEl(c.el);else c.el.scrollIntoView({behavior:reduce?"auto":"smooth",block:"start"});
       history.replaceState(null,"",location.pathname+location.search+"#"+c.el.id);
     });});
     if(document.fonts&&document.fonts.ready)document.fonts.ready.then(function(){curChip=undefined;upd();});
@@ -1518,6 +1533,81 @@ function renderLang(L) {
     sdDlg.addEventListener("cancel",function(e){e.preventDefault();sdClose();});
     sdDlg.addEventListener("click",function(e){if(e.target===sdDlg)sdClose();});
   }
+  // 預熱セトリ：捲到哪一首（畫面中線落在哪一行）那首就亮起來，上面唱過的半亮；滑鼠指到某行（或鍵盤停在某行）就改成那一行。
+  // 底下的小膠囊寫這首舉什麼手燈色、第幾首；電腦上滑鼠指到歌名時，MV 封面跟著游標浮出來（彈簧追過去、往哪邊移就往哪邊歪）
+  var wu=document.getElementById("tourWarm");
+  if(wu){
+    var wuRows=[].slice.call(wu.querySelectorAll(".wu-row")),wuLis=wuRows.map(function(a){return a.parentNode;}),wuN=wuRows.length,wuMain=wuRows.filter(function(a){return +a.getAttribute("data-n")>0;}).length;
+    var wuHudDots=wu.querySelector(".wu-hud-dots"),wuHudPen=wu.querySelector(".wu-hud-pen"),wuHudN=wu.querySelector(".wu-hud-n");
+    var wuPeek=wu.querySelector(".wu-peek"),wuPeekImg=wuPeek.querySelector("img"),wuPeekB=wuPeek.querySelector("b");
+    var wuTops=[],wuCur=-1,wuHover=-1,wuRaf=0,wuTick=0;
+    var pk={x:0,y:0,tx:-999,ty:-999,r:0,on:false,w:0,h:0};
+    function wpad(n){return (n<10?"0":"")+n;}
+    function wuLab(a,num){var n=a.getAttribute("data-n");return +n>0?num:n;}
+    wu.classList.add("is-live");
+    function wuPeekStep(){
+      if(!pk.on&&!wuPeek.classList.contains("is-show"))return false;
+      var k=reduce?1:.2,v,px;
+      pk.x+=(pk.tx-pk.x)*k;pk.y+=(pk.ty-pk.y)*k;v=pk.tx-pk.x;
+      pk.r+=((reduce?0:Math.max(-12,Math.min(12,v*.12)))-pk.r)*.2;
+      px=pk.x+24+pk.w>innerWidth-8?pk.x-24-pk.w:pk.x+24;
+      wuPeek.style.transform="translate3d("+px.toFixed(1)+"px,"+(pk.y-pk.h*.5).toFixed(1)+"px,0) rotate("+pk.r.toFixed(2)+"deg)";
+      return Math.abs(pk.tx-pk.x)+Math.abs(pk.ty-pk.y)+Math.abs(pk.r)>.3;
+    }
+    function wuLoop(){wuRaf=0;if(wuPeekStep()&&!document.hidden)wuRaf=requestAnimationFrame(wuLoop);}
+    function wuKick(){if(!wuRaf)wuRaf=requestAnimationFrame(wuLoop);}
+    function wuSet(i){
+      if(i===wuCur||i<0)return;
+      wuCur=i;
+      var a=wuRows[i],cols=a.getAttribute("data-cols").split(",");
+      wuLis.forEach(function(li,k){li.classList.toggle("is-on",k===i);li.classList.toggle("is-past",k<i);});
+      wu.style.setProperty("--wc",cols[0]);
+      wuHudDots.textContent="";
+      cols.forEach(function(c){var d=document.createElement("i");d.style.setProperty("--c",c);wuHudDots.appendChild(d);});
+      put(wuHudPen,a.getAttribute("data-glow"));
+      put(wuHudN,wuLab(a,wpad(+a.getAttribute("data-n"))+" / "+wpad(wuMain)));
+    }
+    function wuMeasure(){var y=scrollY;wuTops=wuRows.map(function(a){var r=a.getBoundingClientRect();return r.top+y+r.height/2;});}
+    function wuFromScroll(){var line=scrollY+innerHeight*.52,i=0,k;for(k=0;k<wuN;k++){if(wuTops[k]<=line)i=k;else break;}return i;}
+    function wuShowPeek(a){
+      var yt=a.getAttribute("data-yt");
+      wuPeek.classList.toggle("is-ph",!yt);
+      if(yt)wuPeekImg.src="https://i.ytimg.com/vi/"+yt+"/mqdefault.jpg";
+      put(wuPeekB,wuLab(a,"M"+wpad(+a.getAttribute("data-n"))));
+      if(!pk.on){pk.x=pk.tx;pk.y=pk.ty;pk.r=0;}
+      pk.on=true;pk.w=wuPeek.offsetWidth;pk.h=wuPeek.offsetHeight;
+      wuPeek.classList.add("is-show");wuKick();
+    }
+    function wuHidePeek(){pk.on=false;wuPeek.classList.remove("is-show");}
+    function wuHoverAt(a){
+      var i=a?wuRows.indexOf(a):-1;
+      if(i===wuHover)return;
+      wuHover=i;
+      if(i>=0){wuShowPeek(a);wuSet(i);}else{wuHidePeek();wuSet(wuFromScroll());}
+    }
+    var wuHud=wu.querySelector(".wu-hud");
+    function wuScroll(){
+      wuTick=0;
+      var el,r=wu.getBoundingClientRect();
+      // 小膠囊只在歌單佔住畫面時出現：還沒捲到、或已經捲過去（下一段進來了）就淡出
+      wuHud.classList.toggle("is-off",r.top>innerHeight*.5||r.bottom<innerHeight*.9);
+      if(wuHover>=0){el=document.elementFromPoint(pk.tx,pk.ty);el=el&&el.closest?el.closest(".wu-row"):null;wuHoverAt(el&&wu.contains(el)?el:null);if(wuHover>=0)return;}
+      wuSet(wuFromScroll());
+    }
+    wu.addEventListener("pointermove",function(e){
+      if(e.pointerType!=="mouse")return;
+      pk.tx=e.clientX;pk.ty=e.clientY;
+      wuHoverAt(e.target.closest?e.target.closest(".wu-row"):null);
+      wuKick();
+    });
+    wu.addEventListener("pointerleave",function(){wuHoverAt(null);});
+    wu.addEventListener("focusin",function(e){var a=e.target.closest&&e.target.closest(".wu-row");if(a)wuSet(wuRows.indexOf(a));});
+    addEventListener("scroll",function(){if(!wuTick)wuTick=requestAnimationFrame(wuScroll);},{passive:true});
+    function wuRefit(){wuMeasure();wuScroll();}
+    addEventListener("resize",wuRefit);addEventListener("load",wuRefit);
+    if(document.fonts&&document.fonts.ready)document.fonts.ready.then(wuMeasure);
+    wuMeasure();wuScroll();
+  }
   // 大號碼：捲進畫面才由下往上填色（先加 .is-pre 收起來；沒有 JS 或減少動態時直接是填好的樣子）
   if(window.IntersectionObserver&&!reduce){
     var io2=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.classList.add("is-in");io2.unobserve(e.target);}});},{rootMargin:"0px 0px -12% 0px"});
@@ -1527,7 +1617,7 @@ function renderLang(L) {
   if(tourPage){
     var pc={};try{pc=JSON.parse(localStorage.getItem("practice-count")||"{}")||{};}catch(e){pc={};}
     var played=function(id){return Number(pc[id])>0;};
-    [].forEach.call(document.querySelectorAll(".tour-page .tile[data-song]"),function(li){if(played(li.getAttribute("data-song")))li.classList.add("is-played");});
+    [].forEach.call(document.querySelectorAll(".tour-page [data-song]"),function(li){if(played(li.getAttribute("data-song")))li.classList.add("is-played");});
     [].forEach.call(document.querySelectorAll(".tour-gprog[data-prog]"),function(el){
       var ids=el.getAttribute("data-prog").split(",").filter(Boolean),n=ids.filter(played).length;
       if(!n)return;
@@ -1631,8 +1721,10 @@ function renderLang(L) {
   // 全站微互動：頂欄導覽底線、捲進畫面依序浮現（長歌單不做）
   if(MI){
     document.querySelectorAll(".bar-nav").forEach(function(b){MI.seg(b,{item:".bar-nav-link",mode:"line",follow:true});});
-    MI.reveal(document.querySelectorAll(".guide-rule,.guide-check,.guide-try-stage,.guide-try-btn,.guide-color,.on-guide .faq-q,.on-guide .faq-a,.tour-shelf-head,.tour-shelf .shelf>li,.tour-wish-head,.tour-wish-list>li,.tour-tier-head,.tour-tip,.on-tour .faq-q,.on-tour .faq-a"));
+    MI.reveal(document.querySelectorAll(".guide-rule,.guide-check,.guide-try-stage,.guide-try-btn,.guide-color,.on-guide .faq-q,.on-guide .faq-a,.wu-bh,.wu-li,.tour-tier-head,.tour-wall>li,.on-tour .faq-q,.on-tour .faq-a"));
   }
+  // 段落標題進場（js/micro.js 的 heads）：巡演頁、新手須知、場館列表共用
+  if(MI&&MI.heads)MI.heads(".tour-sec-head,.wu-head,.home-head");
   if("serviceWorker"in navigator&&document.documentElement.dataset.lyrics){var r=document.documentElement.dataset.root||"";addEventListener("load",function(){navigator.serviceWorker.register(new URL(r+"sw.js",document.baseURI).href,{scope:new URL(r||"./",document.baseURI).pathname}).catch(function(){});});}
 })();
 </script>`;
@@ -1736,9 +1828,9 @@ function renderLang(L) {
     //    由上往下：滿版主視覺（MV 封面排成一圈會翻滾的環、開練按鈕、開演倒數到秒）→ 本頁導覽（電腦黏在頂欄下、手機浮在底部）
     //    → ① 場次（一場一張通行證掛在吊繩上，翻面是細節）→ ② 預熱（一組一排封面）＋站長私心想聽 → ③ 更多歌曲（音樂牆）→ ④ 現場小提醒 → ⑤ 常見問題
     const UI = {
-      zh: { covers: "更多翻唱", originals: "更多原創曲", moreSub: "預熱沒列到的 {0} 首", byYear: "依年份由新到舊", end: "。", sep: "；", sep2: "，", t1: "現場有固定應援", t1s: "過去演唱會已有固定手燈色、拍手或喊聲，最值得先練", t2: "演唱會唱過", t2s: "應援還在整理，先把旋律聽熟", t3: "翻唱專輯收錄", t3s: "兩張翻唱專輯裡的其他歌", t4: "其他歌ってみた", t4s: "依投稿年份由新到舊", t4o: "其他原創曲", t4os: "依發行年份由新到舊", playTier: "練這層", older: "顯示更早的（{0} 首）", olderHide: "收合", nav: "本頁導覽", navShows: "場次", navWarm: "預熱", navCovers: "更多翻唱", navOriginals: "更多歌曲", navTips: "小提醒", navFaq: "問答", prev: "上一組", next: "下一組", play: "練這組", playAll: "開始練預熱歌單", playShort: "開練", songs: "{0} 首", day: "Day {0}", tba: "歌單整理中", published: "{0} 首・點開看歌單（含劇透）", playShow: "照這場練", source: "來源", encore: "安可", rotating: "替換曲", notOnSite: "本站尚未收錄", core: "每場都唱的歌", coreSub: "已公開 {0} 場都有唱，還沒公開的場次先練這些", coreSum: "{0} 首・點開看（含劇透）", status0: "還沒開演", statusN: "已公開 {0}／{1} 場歌單", dates: "{0} – {1}・{2} 都市 {3} 場", jst: "時間皆為日本時間，以官方公告為準", view3d: "3D 視野參考", view3dOwn: "3D 看座位", cdTitle: "開演倒數", prog0: "還沒開始練", progN: "練過 {0}／{1} 首", progAll: "{1} 首全部練過了！", gprog: "練過 {0}", eWarm: "Warm-up", eShows: "Tour dates", eCovers: "Cover library", eOriginals: "Song library", eTips: "Show tips", eWish: "Wish list", flip: "翻面看詳情", unflip: "翻回正面", passPrev: "上一場", passNext: "下一場", drag: "拖曳", viewSet: "看歌單", setReal: "SETLIST", setPred: "PREDICTED SETLIST", setPredNote: "還沒公開，先照預熱的順序練", setPendNote: "歌單整理中，先照預熱的順序練", setPlay: "連播練習", setHint: "歌曲在新分頁開啟", newTab: "（新分頁）", close: "關閉", encoreH: "ENCORE" },
-      en: { covers: "More Covers", originals: "More Originals", moreSub: "The {0} songs not in the warm-up", byYear: "newest first", end: ".", sep: "; ", sep2: ", ", t1: "Confirmed live chants", t1s: "Established lightstick colors, claps or calls from past concerts — practice these first", t2: "Sung live before", t2s: "Chants still being confirmed — learn the melody first", t3: "On the cover albums", t3s: "The rest of both cover albums", t4: "Other Utattemita covers", t4s: "Newest first", t4o: "Other originals", t4os: "Newest first", playTier: "Practice this tier", older: "Show older ({0})", olderHide: "Hide", nav: "On this page", navShows: "Dates", navWarm: "Warm-up", navCovers: "More covers", navOriginals: "More songs", navTips: "Tips", navFaq: "FAQ", prev: "Previous group", next: "Next group", play: "Practice this set", playAll: "Start warm-up practice", playShort: "Practice", songs: "{0} songs", day: "Day {0}", tba: "Setlist coming soon", published: "{0} songs · tap to reveal (spoilers)", playShow: "Practice this show", source: "Source", encore: "Encore", rotating: "Rotating", notOnSite: "Not on this site yet", core: "Played at every show", coreSub: "Sung at all {0} published shows — practice these for shows still to come", coreSum: "{0} songs · tap to reveal (spoilers)", status0: "Not started yet", statusN: "{0} of {1} setlists published", dates: "{0} – {1} · {2} cities, {3} shows", jst: "Times are JST; check official announcements", view3d: "3D Seat View", view3dOwn: "Seat view in 3D", cdTitle: "Countdown", prog0: "Not started yet", progN: "{0} of {1} practiced", progAll: "All {1} practiced!", gprog: "{0} practiced", eWarm: "Warm-up", eShows: "Tour dates", eCovers: "Cover library", eOriginals: "Song library", eTips: "Show tips", eWish: "Wish list", flip: "Flip for details", unflip: "Flip back", passPrev: "Previous show", passNext: "Next show", drag: "Drag", viewSet: "View setlist", setReal: "SETLIST", setPred: "PREDICTED SETLIST", setPredNote: "Not out yet — practice in warm-up order", setPendNote: "Setlist coming soon — practice in warm-up order", setPlay: "Play all", setHint: "Songs open in a new tab", newTab: " (new tab)", close: "Close", encoreH: "ENCORE" },
-      ja: { covers: "その他のカバー", originals: "その他のオリジナル曲", moreSub: "予習リストにない{0}曲", byYear: "新しい順", end: "。", sep: "／", sep2: "、", t1: "ライブ応援が定着", t1s: "ペンライト色・手拍子・コールが定着している曲。まずはここから", t2: "ライブで披露済み", t2s: "応援は確認中。まずメロディを覚えよう", t3: "カバーアルバム収録", t3s: "カバーアルバム2作品のその他の収録曲", t4: "その他の歌ってみた", t4s: "新しい順", t4o: "その他のオリジナル曲", t4os: "新しい順", playTier: "この段を練習", older: "それ以前を表示（{0}曲）", olderHide: "閉じる", nav: "このページの目次", navShows: "日程", navWarm: "予習", navCovers: "その他のカバー", navOriginals: "その他の曲", navTips: "ポイント", navFaq: "FAQ", prev: "前のグループ", next: "次のグループ", play: "このリストで練習", playAll: "予習リストで練習", playShort: "練習", songs: "{0}曲", day: "DAY{0}", tba: "セトリ準備中", published: "{0}曲・タップで表示（ネタバレ注意）", playShow: "このセトリで練習", source: "出典", encore: "アンコール", rotating: "日替わり", notOnSite: "未収録", core: "全公演で披露", coreSub: "公開済み{0}公演すべてで披露。これからの公演はまずこの曲から", coreSum: "{0}曲・タップで表示（ネタバレ注意）", status0: "開幕前", statusN: "{0}／{1}公演のセトリを公開中", dates: "{0} – {1}・{2}都市 {3}公演", jst: "時間はすべて日本時間。最新情報は公式でご確認ください", view3d: "3D 座席視界", view3dOwn: "3Dで座席を見る", cdTitle: "開演カウントダウン", prog0: "まだ練習していません", progN: "{0}／{1}曲 練習済み", progAll: "{1}曲すべて練習済み！", gprog: "{0}曲 練習済み", eWarm: "Warm-up", eShows: "Tour dates", eCovers: "Cover library", eOriginals: "Song library", eTips: "Show tips", eWish: "Wish list", flip: "裏返して詳細を見る", unflip: "表に戻す", passPrev: "前の公演", passNext: "次の公演", drag: "ドラッグ", viewSet: "セトリを見る", setReal: "SETLIST", setPred: "PREDICTED SETLIST", setPredNote: "未公開。予習リストの順番で練習しよう", setPendNote: "セトリ準備中。予習リストの順番で練習しよう", setPlay: "連続再生で練習", setHint: "曲は新しいタブで開きます", newTab: "（新しいタブ）", close: "閉じる", encoreH: "ENCORE" }
+      zh: { covers: "更多翻唱", originals: "更多原創曲", moreSub: "預熱沒列到的 {0} 首", byYear: "依年份由新到舊", end: "。", sep: "；", sep2: "，", t1: "現場有固定應援", t1s: "過去演唱會已有固定手燈色、拍手或喊聲，最值得先練", t2: "演唱會唱過", t2s: "應援還在整理，先把旋律聽熟", t3: "翻唱專輯收錄", t3s: "兩張翻唱專輯裡的其他歌", t4: "其他歌ってみた", t4s: "依投稿年份由新到舊", t4o: "其他原創曲", t4os: "依發行年份由新到舊", playTier: "練這層", older: "顯示更早的（{0} 首）", olderHide: "收合", nav: "本頁導覽", navShows: "場次", navWarm: "預熱", navCovers: "更多翻唱", navOriginals: "更多歌曲", navTips: "小提醒", navFaq: "問答", prev: "上一組", next: "下一組", play: "練這組", playAll: "開始練預熱歌單", playShort: "開練", songs: "{0} 首", day: "Day {0}", tba: "歌單整理中", published: "{0} 首・點開看歌單（含劇透）", playShow: "照這場練", source: "來源", encore: "安可", rotating: "替換曲", notOnSite: "本站尚未收錄", core: "每場都唱的歌", coreSub: "已公開 {0} 場都有唱，還沒公開的場次先練這些", coreSum: "{0} 首・點開看（含劇透）", status0: "還沒開演", statusN: "已公開 {0}／{1} 場歌單", dates: "{0} – {1}・{2} 都市 {3} 場", jst: "時間皆為日本時間，以官方公告為準", view3d: "3D 視野參考", view3dOwn: "3D 看座位", cdTitle: "開演倒數", prog0: "還沒開始練", progN: "練過 {0}／{1} 首", progAll: "{1} 首全部練過了！", gprog: "練過 {0}", eWarm: "Warm-up", eShows: "Tour dates", eCovers: "Cover library", eOriginals: "Song library", eTips: "Show tips", eWish: "Wish list", flip: "翻面看詳情", unflip: "翻回正面", passPrev: "上一場", passNext: "下一場", drag: "拖曳", viewSet: "看歌單", setReal: "SETLIST", setPred: "PREDICTED SETLIST", setPredNote: "還沒公開，先照預熱的順序練", setPendNote: "歌單整理中，先照預熱的順序練", setPlay: "連播練習", setHint: "歌曲在新分頁開啟", newTab: "（新分頁）", close: "關閉", encoreH: "ENCORE", penNow: "這首舉", setOf: "全 {0} 首" },
+      en: { covers: "More Covers", originals: "More Originals", moreSub: "The {0} songs not in the warm-up", byYear: "newest first", end: ".", sep: "; ", sep2: ", ", t1: "Confirmed live chants", t1s: "Established lightstick colors, claps or calls from past concerts — practice these first", t2: "Sung live before", t2s: "Chants still being confirmed — learn the melody first", t3: "On the cover albums", t3s: "The rest of both cover albums", t4: "Other Utattemita covers", t4s: "Newest first", t4o: "Other originals", t4os: "Newest first", playTier: "Practice this tier", older: "Show older ({0})", olderHide: "Hide", nav: "On this page", navShows: "Dates", navWarm: "Warm-up", navCovers: "More covers", navOriginals: "More songs", navTips: "Tips", navFaq: "FAQ", prev: "Previous group", next: "Next group", play: "Practice this set", playAll: "Start warm-up practice", playShort: "Practice", songs: "{0} songs", day: "Day {0}", tba: "Setlist coming soon", published: "{0} songs · tap to reveal (spoilers)", playShow: "Practice this show", source: "Source", encore: "Encore", rotating: "Rotating", notOnSite: "Not on this site yet", core: "Played at every show", coreSub: "Sung at all {0} published shows — practice these for shows still to come", coreSum: "{0} songs · tap to reveal (spoilers)", status0: "Not started yet", statusN: "{0} of {1} setlists published", dates: "{0} – {1} · {2} cities, {3} shows", jst: "Times are JST; check official announcements", view3d: "3D Seat View", view3dOwn: "Seat view in 3D", cdTitle: "Countdown", prog0: "Not started yet", progN: "{0} of {1} practiced", progAll: "All {1} practiced!", gprog: "{0} practiced", eWarm: "Warm-up", eShows: "Tour dates", eCovers: "Cover library", eOriginals: "Song library", eTips: "Show tips", eWish: "Wish list", flip: "Flip for details", unflip: "Flip back", passPrev: "Previous show", passNext: "Next show", drag: "Drag", viewSet: "View setlist", setReal: "SETLIST", setPred: "PREDICTED SETLIST", setPredNote: "Not out yet — practice in warm-up order", setPendNote: "Setlist coming soon — practice in warm-up order", setPlay: "Play all", setHint: "Songs open in a new tab", newTab: " (new tab)", close: "Close", encoreH: "ENCORE", penNow: "Penlight", setOf: "{0} songs" },
+      ja: { covers: "その他のカバー", originals: "その他のオリジナル曲", moreSub: "予習リストにない{0}曲", byYear: "新しい順", end: "。", sep: "／", sep2: "、", t1: "ライブ応援が定着", t1s: "ペンライト色・手拍子・コールが定着している曲。まずはここから", t2: "ライブで披露済み", t2s: "応援は確認中。まずメロディを覚えよう", t3: "カバーアルバム収録", t3s: "カバーアルバム2作品のその他の収録曲", t4: "その他の歌ってみた", t4s: "新しい順", t4o: "その他のオリジナル曲", t4os: "新しい順", playTier: "この段を練習", older: "それ以前を表示（{0}曲）", olderHide: "閉じる", nav: "このページの目次", navShows: "日程", navWarm: "予習", navCovers: "その他のカバー", navOriginals: "その他の曲", navTips: "ポイント", navFaq: "FAQ", prev: "前のグループ", next: "次のグループ", play: "このリストで練習", playAll: "予習リストで練習", playShort: "練習", songs: "{0}曲", day: "DAY{0}", tba: "セトリ準備中", published: "{0}曲・タップで表示（ネタバレ注意）", playShow: "このセトリで練習", source: "出典", encore: "アンコール", rotating: "日替わり", notOnSite: "未収録", core: "全公演で披露", coreSub: "公開済み{0}公演すべてで披露。これからの公演はまずこの曲から", coreSum: "{0}曲・タップで表示（ネタバレ注意）", status0: "開幕前", statusN: "{0}／{1}公演のセトリを公開中", dates: "{0} – {1}・{2}都市 {3}公演", jst: "時間はすべて日本時間。最新情報は公式でご確認ください", view3d: "3D 座席視界", view3dOwn: "3Dで座席を見る", cdTitle: "開演カウントダウン", prog0: "まだ練習していません", progN: "{0}／{1}曲 練習済み", progAll: "{1}曲すべて練習済み！", gprog: "{0}曲 練習済み", eWarm: "Warm-up", eShows: "Tour dates", eCovers: "Cover library", eOriginals: "Song library", eTips: "Show tips", eWish: "Wish list", flip: "裏返して詳細を見る", unflip: "表に戻す", passPrev: "前の公演", passNext: "次の公演", drag: "ドラッグ", viewSet: "セトリを見る", setReal: "SETLIST", setPred: "PREDICTED SETLIST", setPredNote: "未公開。予習リストの順番で練習しよう", setPendNote: "セトリ準備中。予習リストの順番で練習しよう", setPlay: "連続再生で練習", setHint: "曲は新しいタブで開きます", newTab: "（新しいタブ）", close: "閉じる", encoreH: "ENCORE", penNow: "ペンライト", setOf: "全{0}曲" }
     }[L.code];
     const fmt = (str, ...a) => str.replace(/\{(\d)\}/g, (m, i) => a[+i]);
     // 開演倒數（主視覺下緣）、通行證狀態膠囊：畫面上的字由頁面腳本填，這裡只給字串
@@ -1767,6 +1859,7 @@ function renderLang(L) {
       out.push(cur);
       return out.join("\r\n ");
     };
+    const pad2 = n => String(n).padStart(2, "0");
     const svgIco = (d, cls = "") => `<svg${cls ? ` class="${cls}"` : ""} viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
     const calIco = svgIco('<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4M12 13v5M9.5 15.5h5"/>');
     const calFor = (sh, label) => {
@@ -1811,7 +1904,7 @@ function renderLang(L) {
     const headHtml = (id, eyebrow, title, sub, side = "") => `<div class="tour-sec-head">
             <div class="home-head">
               <p class="home-eyebrow" aria-hidden="true">${esc(eyebrow)}</p>
-              <h2 id="${id}">${esc(title)}</h2>${sub ? `
+              <h2 id="${id}"><span class="hd-t">${esc(title)}</span></h2>${sub ? `
               <p class="sec-sub">${esc(sub)}</p>` : ""}
             </div>${side ? `
             <div class="tour-sec-side">${side}</div>` : ""}
@@ -1820,6 +1913,7 @@ function renderLang(L) {
     // ② 預熱：一組一張卡——左上大號碼、標題（幾首、練過幾首）、一句說明、「練這組」，底下一排橫向滑動的封面（進度條、箭頭沿用首頁書架）
     //    同一首歌只在第一個出現的分組列出；還沒有 MV 的預留曲排在最後
     const warmPlayIds = uniqueTourSongs.filter(canPlay).map(s => s.id);
+    const progHtml = warmPlayIds.length ? `<p class="tour-prog" id="tourProg" data-ids="${warmPlayIds.join(",")}" data-t0="${esc(UI.prog0)}" data-tn="${esc(UI.progN)}" data-tall="${esc(UI.progAll)}" hidden><svg class="tp-ring" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15" pathLength="100"/><circle class="tp-fill" cx="18" cy="18" r="15" pathLength="100"/></svg><span class="tp-t"></span></p>` : "";
     const placedIn = new Map();
     (tour.groups || []).forEach((g, gi) => (g.songs || []).forEach(id => { if (SONG_BY_ID.has(id) && !placedIn.has(id)) placedIn.set(id, gi); }));
     const groupNo = gi => String(gi + 1).padStart(2, "0");
@@ -1828,30 +1922,49 @@ function renderLang(L) {
       const own = (g.songs || []).map(id => SONG_BY_ID.get(id)).filter(s => s && placedIn.get(s.id) === gi);
       return [...own.filter(s => !s.upcoming), ...own.filter(s => s.upcoming)];
     });
-    const shelvesHtml = (tour.groups || []).map((g, gi) => {
-      const gSongs = (g.songs || []).map(id => SONG_BY_ID.get(id)).filter(Boolean);
-      const ordered = groupOrdered[gi], own = ordered;
-      const sid = `shelf-${g.id}`;
-      const accent = ordered.map(tileGlow).find(Boolean) || "";
-      return `<section class="tour-shelf" id="group-${esc(g.id)}" aria-labelledby="groupH-${esc(g.id)}"${accent ? ` style="--gc:${accent}"` : ""}>
-            <div class="tour-shelf-head">
-              <span class="tour-shelf-no" aria-hidden="true">${groupNo(gi)}</span>
-              <div class="tour-shelf-copy">
-                <h3 id="groupH-${esc(g.id)}">${esc(g.short[L.code])}<span class="count">${esc(fmt(UI.songs, own.length))}</span><span class="tour-gprog" data-prog="${ordered.map(s => s.id).join(",")}" data-tpl="${esc(UI.gprog)}" hidden></span></h3>
-                <p class="sec-sub">${esc(g.sub[L.code])}</p>
+    // ② 預熱「セトリ」：歌單照預熱順序 M01…M51 一首一行大字，捲到哪一首（畫面中線）那首亮起來，
+    //    底下小膠囊寫這首舉什麼手燈色；滑鼠移到歌名上，MV 封面跟著游標浮出來。
+    //    分組照實際演唱會的 BLOCK 切，每組一顆「練這組」。手燈色只用確定的（penOf 的 cols，沒資料就是網站預設的藍）
+    let warmNo = 0;
+    const warmTotal = groupOrdered.reduce((n, l) => n + l.length, 0);
+    const outArrow = svgIco('<path d="M8 16l8-8M10 8h6v6"/>', "wu-go");
+    const warmRow = (s, badge) => {
+      const no = ++warmNo, p = sharedPenOf(s, PEN, T);
+      const thumb = s.yt ? `<img class="wu-thumb" src="https://i.ytimg.com/vi/${s.yt}/mqdefault.jpg" alt="" width="320" height="180" loading="lazy" decoding="async">` : `<span class="wu-thumb is-ph" aria-hidden="true"></span>`;
+      return `<li class="wu-li" data-song="${s.id}"><a class="wu-row" href="song/${s.id}/" data-id="${s.id}" data-n="${no}"${s.yt ? ` data-yt="${s.yt}"` : ""} data-cols="${p.cols.join(",")}" data-glow="${esc(p.shortText)}" style="--rc:${p.cols[0]}"><span class="wu-no">${pad2(no)}</span>${thumb}<span class="wu-t" lang="ja">${esc(s.ja)}</span><span class="wu-meta"><span class="wu-sub">${esc(subOf(s))}</span>${badge ? `<span class="tier-tag is-t1">${esc(badge)}</span>` : ""}</span><span class="wu-pen">${penDots(s)}</span><span class="wu-check" aria-hidden="true">${svgIco('<path d="M5 12.5l4.5 4.5L19 7.5"/>')}</span>${outArrow}</a></li>`;
+    };
+    const blocksHtml = (tour.groups || []).map((g, gi) => {
+      const ordered = groupOrdered[gi];
+      if (!ordered.length) return "";
+      const ids = (g.songs || []).map(id => SONG_BY_ID.get(id)).filter(s => s && canPlay(s)).map(s => s.id);
+      const first = warmNo + 1;
+      return `<section class="tour-shelf wu-block" id="group-${esc(g.id)}" data-g="${gi}" aria-labelledby="groupH-${esc(g.id)}">
+            <header class="wu-bh">
+              <div class="wu-bc">
+                <h3 id="groupH-${esc(g.id)}">${esc(g.short[L.code])}<span class="count">${esc(fmt(UI.songs, ordered.length))}</span><span class="tour-gprog" data-prog="${ordered.map(s => s.id).join(",")}" data-tpl="${esc(UI.gprog)}" hidden></span></h3>
+                <p>${esc(g.sub[L.code])}</p>
               </div>
-              ${playBtn(gSongs.filter(canPlay).map(s => s.id), UI.play, false)}
-            </div>
-            <ul class="shelf tour-tiles" id="${sid}" data-shelf>${ordered.map(s => tourTile(s, g.badges && g.badges[s.id] && g.badges[s.id][L.code])).join("")}</ul>
-            <div class="shelf-nav">
-              <div class="shelf-hint"><span class="shelf-track" aria-hidden="true"><span class="shelf-thumb"></span></span></div>
-              <div class="shelf-btns">
-                <button type="button" class="round-btn" data-dir="-1" aria-label="${esc(UI.prev)}" aria-controls="${sid}" disabled><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 6l-6 6 6 6"/></svg></span></button>
-                <button type="button" class="round-btn" data-dir="1" aria-label="${esc(UI.next)}" aria-controls="${sid}"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 6l6 6-6 6"/></svg></span></button>
-              </div>
-            </div>
+              ${ids.length ? `<a class="tour-play wu-play" href="${esc(playHref(ids))}">${playIco}<span>${esc(UI.play)}</span><small>${esc(fmt(UI.songs, ids.length))}</small></a>` : ""}
+            </header>
+            <ol class="wu-list" id="shelf-${esc(g.id)}" start="${first}">${ordered.map(s => warmRow(s, g.badges && g.badges[s.id] && g.badges[s.id][L.code])).join("")}</ol>
           </section>`;
     }).join("\n          ");
+    const shelvesHtml = `<div class="wu" id="tourWarm">
+        <div class="wu-hall" aria-hidden="true">
+          <p class="wu-hud"><span class="wu-hud-k">${esc(UI.penNow)}</span><span class="wu-hud-dots"></span><span class="wu-hud-pen"></span><span class="wu-hud-n"></span></p>
+        </div>
+        <div class="wu-body">
+          <div class="wu-head">
+            <p class="home-eyebrow">WARM-UP SETLIST</p>
+            <h2 id="warmH"><span class="hd-t">${esc(tc.warmTitle)}</span></h2>
+            <p class="wu-lede">${esc(tc.warmSub)}</p>
+            <div class="wu-head-side"><span class="wu-total">${esc(fmt(UI.setOf, warmTotal))}</span>${progHtml}</div>
+          </div>
+          ${blocksHtml}
+          <!--wu-encore-->
+        </div>
+        <div class="wu-peek" aria-hidden="true"><img alt="" width="320" height="180"><span class="wu-peek-ph"></span><b></b></div>
+      </div>`;
 
     // ③ 更多歌曲（tour.more）：預熱沒列到的翻唱／原創曲，排成音樂牆，分層（有固定應援 → 唱過現場 → 翻唱專輯 → 其他，依年份新到舊）
     //    每首在整頁只出現一次：預熱＋這裡＝本站全部翻唱
@@ -1944,7 +2057,6 @@ function renderLang(L) {
     const listIco = svgIco('<path d="M9 6.5h11M9 12h11M9 17.5h11"/><circle cx="4.6" cy="6.5" r="1.1"/><circle cx="4.6" cy="12" r="1.1"/><circle cx="4.6" cy="17.5" r="1.1"/>');
     const outIco = svgIco('<path d="M8 16l8-8M10 8h6v6"/>', "tsd-out");
     // 曲目卡（按「看歌單」後放大到畫面中間的那張）：一列一首，點了在新分頁開那首歌，不打斷看卡片
-    const pad2 = n => String(n).padStart(2, "0");
     const trackRow = (s, no, tag = "") => {
       const glow = tileGlow(s);
       return `<li><a class="tsd-row" href="song/${s.id}/" target="_blank" rel="noopener" data-id="${s.id}"${glow ? ` style="--glow:${glow}"` : ""}><span class="tsd-no">${pad2(no)}</span>${thumbHtml(s, 64, 36, true)}<span class="tsd-main"><span class="tsd-ja" lang="ja">${esc(s.ja)}</span><span class="tsd-sub"><span>${esc(subOf(s))}</span>${tag}${penDots(s)}</span></span>${outIco}<span class="sr-only">${esc(UI.newTab)}</span></a></li>`;
@@ -2057,23 +2169,6 @@ function renderLang(L) {
           ${passes.filter(p => (p.sh.songs || []).length).map(setlistDetails).join("\n          ")}
         </div>` : "";
 
-    // ④ 現場小提醒：跟首頁、新手須知同一種卡（發光圖示＋英文小標＋標題＋說明）
-    const penKeysT = PEN_ORDER.filter(k => PENC[k] && k !== "彩");
-    const TIP_ART = {
-      penlight: ["CENTRAL CONTROL", `<span class="hl-lamp-stick hn-stick" style="${penKeysT.map((k, i) => `--c${i}:${PENC[k][1]}`).join(";")}"><i></i></span>`],
-      call: ["CALL & CLAP", `<span class="hn-ico">${svgIco(GUIDE_ICONS.mic)}</span>`],
-      play: ["PRACTICE", `<span class="hn-ico">${svgIco('<path d="M8 5.5v13l10.5-6.5z"/>')}</span>`]
-    };
-    const tipsHtml = (tc.tips || []).map(r => {
-      const [kicker, art] = TIP_ART[r.ico] || ["TIP", `<span class="hn-ico">${svgIco(GUIDE_ICONS.info)}</span>`];
-      return `<li class="home-note tour-tip">
-              <span class="hn-art" aria-hidden="true">${art}</span>
-              <p class="hn-kicker" aria-hidden="true">${kicker}</p>
-              <h3>${esc(r.title)}</h3>
-              <p class="hn-body">${esc(r.body)}</p>
-            </li>`;
-    }).join("\n            ");
-
     // ⑤ 常見問題：跟首頁一樣排成對話（問題是右邊的藍色泡泡，回答是左邊站長的泡泡）
     const ava = `<span class="faq-ava" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#02b4f5"/><path d="M12 5.2c-2.3 0-3.7 1.7-3.7 4 0 1.6-.5 3.4-1.2 5.2-.5 1.3-.6 2.6-.2 3.6h10.2c.4-1 .3-2.3-.2-3.6-.7-1.8-1.2-3.6-1.2-5.2 0-2.3-1.4-4-3.7-4z" fill="#070a12"/></svg></span>`;
     const faqHtml = (tc.faqs || []).map(f => `
@@ -2116,10 +2211,9 @@ function renderLang(L) {
     const theme = tour.theme || {};
     const themeStyle = `--ta:${theme.a || "#3d8bff"};--tb:${theme.b || "#ff5c9a"}`;
     // 預熱練了幾首（主站記的練習次數）：放在預熱那段標題旁邊
-    const progHtml = warmPlayIds.length ? `<p class="tour-prog" id="tourProg" data-ids="${warmPlayIds.join(",")}" data-t0="${esc(UI.prog0)}" data-tn="${esc(UI.progN)}" data-tall="${esc(UI.progAll)}" hidden><svg class="tp-ring" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15" pathLength="100"/><circle class="tp-fill" cx="18" cy="18" r="15" pathLength="100"/></svg><span class="tp-t"></span></p>` : "";
 
     // 本頁導覽：電腦黏在頂欄下（捲過主視覺後變毛玻璃），手機浮在畫面底部；捲到哪一段，底下那塊膠囊就滑過去；最右邊一顆開練
-    const secs = [...(passes.length ? [["shows", UI.navShows]] : []), ["warmup", UI.navWarm], ...(moreHtml ? [["covers", moreKind === "originals" ? UI.navOriginals : UI.navCovers]] : []), ["tips", UI.navTips], ["faq", UI.navFaq]];
+    const secs = [...(passes.length ? [["shows", UI.navShows]] : []), ["warmup", UI.navWarm], ...(moreHtml ? [["covers", moreKind === "originals" ? UI.navOriginals : UI.navCovers]] : []), ["faq", UI.navFaq]];
     const localHtml = `<nav class="tour-local" id="tourLocal" aria-label="${esc(UI.nav)}">
         <div class="tl-in">
           <div class="tl-chips">
@@ -2141,28 +2235,25 @@ function renderLang(L) {
       return { song: null, text: "", note: "" };
     }).filter(e => e.song || e.text) : [];
     const wishPlayIds = wishEntries.filter(e => canPlay(e.song)).map(e => e.song.id);
-    // 站長私心想聽：一張粉色調的卡，六首排成小卡（編號、封面、歌名、一句話）
-    const wishItemHtml = (e, i) => {
-      const no = `<span class="tour-wish-no" aria-hidden="true">${String(i + 1).padStart(2, "0")}</span>`;
-      if (e.song) {
-        const s = e.song;
-        const subText = e.note || subOf(s);
-        return `<li><a class="tour-wish-card" href="song/${s.id}/" data-wish-id="${s.id}">${no}${thumbHtml(s, 160, 90, true)}<span class="tour-wish-meta"><span class="tour-wish-ja" lang="ja">${esc(s.ja)}</span><span class="tour-wish-sub"><span>${esc(subText)}</span>${penDots(s)}</span></span><span class="acts">${actIcons(s)}</span></a></li>`;
-      }
-      const subText = e.note || UI.notOnSite;
-      return `<li><span class="tour-wish-card is-plain" data-wish-text="${esc(e.text)}">${no}<span class="thumb thumb-ph" aria-hidden="true" data-ch="${esc([...e.text][0] || "")}"><span>${esc(UI.notOnSite)}</span></span><span class="tour-wish-meta"><span class="tour-wish-ja">${esc(e.text)}</span><span class="tour-wish-sub"><span>${esc(subText)}</span></span></span></span></li>`;
+    // 站長私心想聽＝セトリ最後的 ENCORE：跟預熱同一種一行一首的大字，編號 EN1…，也會帶動台下手燈換色
+    const wishRow = (e, i) => {
+      const lab = `EN${i + 1}`, s = e.song, p = sharedPenOf(s, PEN, T);
+      const sub = e.note || (s ? subOf(s) : UI.notOnSite);
+      const attrs = `data-n="${lab}"${s && s.yt ? ` data-yt="${s.yt}"` : ""} data-cols="${p.cols.join(",")}" data-glow="${esc(p.shortText)}" style="--rc:${p.cols[0]}"`;
+      const thumb = s && s.yt ? `<img class="wu-thumb" src="https://i.ytimg.com/vi/${s.yt}/mqdefault.jpg" alt="" width="320" height="180" loading="lazy" decoding="async">` : `<span class="wu-thumb is-ph" aria-hidden="true"></span>`;
+      const inner = `<span class="wu-no">${lab}</span>${thumb}<span class="wu-t" lang="ja">${esc(s ? s.ja : e.text)}</span><span class="wu-meta"><span class="wu-sub">${esc(sub)}</span></span><span class="wu-pen">${s ? penDots(s) : ""}</span>`;
+      if (!s) return `<li class="wu-li"><span class="wu-row tour-wish-card is-plain" data-wish-text="${esc(e.text)}" ${attrs}>${inner}</span></li>`;
+      return `<li class="wu-li" data-song="${s.id}"><a class="wu-row tour-wish-card" href="song/${s.id}/" data-wish-id="${s.id}" ${attrs}>${inner}<span class="wu-check" aria-hidden="true">${svgIco('<path d="M5 12.5l4.5 4.5L19 7.5"/>')}</span>${outArrow}</a></li>`;
     };
-    const heartIco = svgIco('<path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.3a4.3 4.3 0 0 1 7.5 2.5C19.5 15.4 12 20 12 20z"/>', "tour-wish-heart");
-    const wishlistHtml = wishCfg && wishEntries.length ? `<aside class="tour-wish" id="tourWishlist" aria-labelledby="tourWishH">
-            <div class="tour-wish-head">
-              ${heartIco}
-              <div class="tour-wish-copy">
+    const wishlistHtml = wishCfg && wishEntries.length ? `<aside class="wu-block wu-encore tour-wish" id="tourWishlist" aria-labelledby="tourWishH">
+            <header class="wu-bh">
+              <div class="wu-bc">
                 <h3 id="tourWishH">${esc(wishCfg.title[L.code])}<span class="count">${esc(fmt(UI.songs, wishEntries.length))}</span></h3>
-                <p class="sec-sub">${esc(wishCfg.sub[L.code])}</p>
+                <p>${esc(wishCfg.sub[L.code])}</p>
               </div>
-              ${playBtn(wishPlayIds, UI.play, false)}
-            </div>
-            <ul class="tour-wish-list">${wishEntries.map(wishItemHtml).join("")}</ul>
+              ${wishPlayIds.length ? `<a class="tour-play wu-play" href="${esc(playHref(wishPlayIds))}">${playIco}<span>${esc(UI.play)}</span><small>${esc(fmt(UI.songs, wishPlayIds.length))}</small></a>` : ""}
+            </header>
+            <ol class="wu-list">${wishEntries.map(wishRow).join("")}</ol>
           </aside>` : "";
 
     const heroTitle = tc.heroName || tc.name;
@@ -2199,27 +2290,16 @@ function renderLang(L) {
         ${setDlgHtml}
       </section>` : ""}
 
-      <section class="tour-sec" id="warmup" aria-labelledby="warmH">
-        ${headHtml("warmH", UI.eWarm, tc.warmTitle, tc.warmSub, progHtml)}
-        <div class="tour-shelves">
-          ${shelvesHtml}
-        </div>
-        ${wishlistHtml}
+      <section class="tour-sec tour-warm" id="warmup" aria-labelledby="warmH">
+        ${shelvesHtml.replace("<!--wu-encore-->", () => wishlistHtml)}
       </section>
 
       ${moreHtml}
 
-      <section class="tour-sec" id="tips" aria-labelledby="tipsH">
-        ${headHtml("tipsH", UI.eTips, tc.tipsTitle, "")}
-        <ul class="home-notes-list tour-tips">
-            ${tipsHtml}
-        </ul>
-        <a class="tint-link guide-entry-link" href="guide/">${esc(GC.linkTour)}${arrow}</a>
-      </section>
-
       <section class="faq tour-sec" id="faq" aria-labelledby="faqH">
         <div class="faq-side">
           ${headHtml("faqH", "FAQ", tc.faqTitle, "")}
+          <a class="tint-link guide-entry-link" href="guide/">${esc(GC.linkTour)}${arrow}</a>
         </div>
         <div class="faq-list">${faqHtml}
         </div>

@@ -277,6 +277,8 @@
     // 頂欄導覽：底線跟著滑鼠走；歌詞字體大小：實心膠囊滑過去
     document.querySelectorAll(".bar-nav").forEach(box => MICRO.seg(box, { item: ".bar-nav-link", mode: "line", follow: true }));
     document.querySelectorAll(".sheet-seg").forEach(box => MICRO.seg(box, { item: "button", mode: "pill" }));
+    // 電腦上的平滑捲動；練歌頁（歌詞會自己跟著捲）不接管，# 路由也交給主站自己處理
+    if (MICRO.smooth) MICRO.smooth({ skip: () => document.body.classList.contains("on-song"), anchors: false });
   }
   // 分享圖卡（js/share-card.js）：圖上的網址、日期、每首歌的手燈色
   const CARD = window.ADO_CARD || null, CARD_SITE = "ado.kuti.cc";
@@ -982,6 +984,8 @@
       document.querySelectorAll(".chips, .sub-chips").forEach(box => MICRO.seg(box, { item: ".chip, .sub-chip", target: el => el.firstElementChild || el, mode: "ring" }));
       // 書架卡片、首頁入口卡與新手須知、常見問題捲進畫面時依序浮現（長歌單不做，找歌不用等）
       MICRO.reveal(document.querySelectorAll("#latestShelf > li, #faq .faq-q, #faq .faq-a, .home-links-grid > li, .home-note"));
+      // 段落標題進場：英文小標劃出來、大標題從底下升上來（跟巡演頁同一套）
+      if (MICRO.heads) MICRO.heads(".home-head");
     }
   }
 
@@ -5009,6 +5013,7 @@
       const target = targetId && document.getElementById(targetId);
       if (target) target.scrollIntoView({ block: "start" }); else scrollTo(0, listY);
       requestAnimationFrame(syncBar);
+      if (MICRO && MICRO.heads) requestAnimationFrame(() => MICRO.heads(".home-head"));
       if (hasRouted && wasSong && (!document.activeElement || document.activeElement === document.body || songV.contains(document.activeElement))) {
         const focusEl = target || document.getElementById("heroH");
         if (focusEl) { focusEl.tabIndex = -1; focusEl.focus({ preventScroll: true }); }
