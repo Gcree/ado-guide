@@ -11,6 +11,7 @@
     { "field": "venues.ariake-arena.retract", "value": "2F 可動席全收", "why": "官方 end stage 範例的人數（約 13,000）= 固定席扣掉舞台後方的 A、E 區（約 8,900）＋地板約 4,000，對得上可動席全收" },
     { "field": "venues.ariake-arena.floor", "value": "4 × 3 區、每區 13 排、共 4,056 席", "why": "對上官方範例的地板約 4,000 席；區名（A1–D3）照日本 arena 演唱會常見的寫法，實際票面可能不同" },
     { "field": "stage", "value": "寬 34m、深 14m、高 1.5m", "why": "官方範例舞台約 500㎡（34 × 14 ≈ 476）" },
+    { "field": "stage.riser", "value": "舞台後段的中間層 LED 平台：寬 18m、深 5m、高 3.5m；籠子站在上面（底 5m）、主螢幕架高到中心 10.5m", "why": "使用者說 Ado 的舞台基本上都有中間層；照 Ado 林口 2025 Hibana 的三層（舞台底、LED 平台、籠子；使用者現場照片）。K-Arena（2024 モナ・リザの横顔 千秋楽）報導寫箱子從舞台中央升上來（Real Sound https://realsound.jp/2024/10/post-1814443.html）。尺寸是推估" },
     { "field": "cage", "value": "3.2 × 3.2 × 3.6m、18 根欄杆", "why": "docs/venue3d-plan.md 3.2 的暫定參數，形狀等官方 Live 截圖再調" },
     { "field": "tickets", "value": "VIP＝地板前段、S＝地板其餘與 2F、A＝3F G 與 4F", "why": "依票價高低與離舞台的距離推測，沒有任何官方資料" }
   ]

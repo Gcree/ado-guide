@@ -316,7 +316,8 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
   scene.add(fx);
   const front = zStage(st.setback + st.d);
   const darkMat = new MeshLambertMaterial({ color: "#151a26" });
-  const TRUSS_Y = 16;
+  // 燈架在主螢幕上緣再上去 1m（至少 16m）：螢幕架高之後（中間層平台）燈架才不會橫在螢幕前面
+  const TRUSS_Y = Math.max(16, mainScreen ? mainScreen.pos.y + mainScreen.sc.h / 2 + 1 : 16);
   const truss = new Mesh(new BoxGeometry(st.w + 4, 0.5, 0.5), darkMat);
   truss.position.set(0, TRUSS_Y + 0.3, zStage(st.setback + 3));
   stage.add(truss);
@@ -339,9 +340,11 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
     for (const [w, up, back] of PANELS) {
       const px = side * (x + w / 2), pz = mainZ - 0.4 - back;
       if (hitsStand(px - w / 2, px + w / 2, pz - 0.2, pz + 0.2, mainTop + up)) break;
+      // 屋頂低的場館（名古屋 20m）：板子頂到屋頂下 1m 為止（露天的場館不用管）
+      const top = roof.open ? mainTop + up : Math.min(mainTop + up, roofY(px, pz) - 1);
       const m = new Mesh(new PlaneGeometry(1, 1), wallMat);
-      m.scale.set(w, mainTop + up - st.h, 1);
-      m.position.set(px, (st.h + mainTop + up) / 2, pz);
+      m.scale.set(w, top - st.h, 1);
+      m.position.set(px, (st.h + top) / 2, pz);
       fx.add(m);
       x += w + 0.4;
     }

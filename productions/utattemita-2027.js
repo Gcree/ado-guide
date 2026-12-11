@@ -17,14 +17,17 @@
     research: "research/production/utattemita-2027.json",
 
     // end stage：舞台靠一端，深 14m（地板邊緣往內退 1.5m 開始），高 1.5m
-    stage: { kind: "end", w: 34, d: 14, h: 1.5, setback: 1.5 },
+    //   舞台分三層（照 Ado 林口 2025 Hibana 的擺法，使用者說 Ado 的舞台基本上都有中間層）：最下面舞台底（樂團）、
+    //   後段疊一層比籠子寬的 LED 平台（riser）、籠子站在平台上。K-Arena（2024「モナ・リザの横顔」千秋楽）也是箱子從舞台中央升上來。
+    //   平台寬 18m、深 5m、高 3.5m 是推估
+    stage: { kind: "end", w: 34, d: 14, h: 1.5, setback: 1.5, riser: { w: 18, d: 5, h: 3.5, z: 0 } },
 
-    // 籠子（docs/venue3d-plan.md 3.2 的參數）。形狀沒有可靠資料，之後照官方 Live 截圖調
-    cage: { w: 3.2, d: 3.2, h: 3.6, bars: 18, bar: 0.05, roof: "flat", at: [0, 1.5, 9.5] },
+    // 籠子（docs/venue3d-plan.md 3.2 的參數）。形狀沒有可靠資料，之後照官方 Live 截圖調；站在中間層平台上（底 1.5 + 3.5 = 5m）
+    cage: { w: 3.2, d: 3.2, h: 3.6, bars: 18, bar: 0.05, roof: "flat", at: [0, 5, 4] },
 
-    // 螢幕：at 是螢幕中心。主螢幕 P1 先放靜態的手燈色畫面，P2 改放 MV／Live 影片
+    // 螢幕：at 是螢幕中心。主螢幕 P1 先放靜態的手燈色畫面，P2 改放 MV／Live 影片；架在平台後上方（下緣約跟平台頂齊）
     screens: [
-      { id: "main", w: 20, h: 11.25, at: [0, 7, 1], feed: "penlight" },
+      { id: "main", w: 20, h: 11.25, at: [0, 10.5, 1], feed: "penlight" },
       { id: "left", w: 6, h: 10.7, at: [-21, 7, 3], feed: "cam" },
       { id: "right", w: 6, h: 10.7, at: [21, 7, 3], feed: "cam" }
     ],
@@ -90,10 +93,11 @@
         //   雷射約 200 道、安可 Ado 走出圓柱、吊在大氣球下繞場一圈（現場心得）。舞台寬、深、螢幕大小沒有公開數字，照巨蛋演唱會常見的尺寸推估；
         //   中外野的全壘打牆是弧形，舞台往內野退 7m 才不會頂到外野看台
         front: 7,
-        stage: { w: 60, d: 18, h: 2, setback: 1.5 },
-        cage: { shape: "round", w: 4, d: 4, h: 5, bars: 24, at: [0, 2, 11] },
+        //   中間層：舞台後段的 LED 平台寬 30m、深 6m、高 5m（推估），圓柱站在上面
+        stage: { w: 60, d: 18, h: 2, setback: 1.5, riser: { w: 30, d: 6, h: 5, z: 0 } },
+        cage: { shape: "round", w: 4, d: 4, h: 5, bars: 24, at: [0, 7, 4.5] },
         screens: {
-          main: { w: 30, h: 17, at: [0, 12, 1] },
+          main: { w: 30, h: 17, at: [0, 16, 1] },
           left: { w: 10, h: 15, at: [-25, 11, 3] },
           right: { w: 10, h: 15, at: [25, 11, 3] }
         },
@@ -113,10 +117,11 @@
         //   安可坐台車繞場一圈（Real Sound 2026-10 的現場報導）。舞台寬、深、螢幕大小沒有公開數字，照日本體育場演唱會常見的尺寸推估
         //   世運這端看台的開口比較窄：舞台往場內退 14m，才放得下 64m 寬的舞台
         front: 14,
-        stage: { w: 64, d: 18, h: 2, setback: 1.5 },
-        cage: { at: [0, 2, 11] },
+        //   上下兩層（報導：上層升起、底下是樂團）：舞台後段的 LED 平台寬 32m、深 6m、高 5m（推估），籠子在上層
+        stage: { w: 64, d: 18, h: 2, setback: 1.5, riser: { w: 32, d: 6, h: 5, z: 0 } },
+        cage: { at: [0, 7, 4.5] },
         screens: {
-          main: { w: 32, h: 18, at: [0, 12, 1] },
+          main: { w: 32, h: 18, at: [0, 16.5, 1] },
           left: { w: 10, h: 16, at: [-27, 11, 3] },
           right: { w: 10, h: 16, at: [27, 11, 3] }
         },

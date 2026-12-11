@@ -93,7 +93,8 @@ test("舞台製作：地板座位、舞台、目標", () => {
   assert.equal(all.filter(s => s.kind === "retractable").length, 0, "end stage 範例：可動席全收");
   const t = V.targets(ARIAKE, PROD);
   assert.ok(t.cage[2] < stageFront && t.cage[2] > -ARIAKE.floor.d / 2, "籠子在舞台上");
-  assert.ok(V.view(V.findSeat(floor, "A2", 1, 15), t.cage, 1.55).dist < 12, "最前排中間離籠子很近");
+  // 籠子站在舞台後段的中間層平台上（stage.riser），最前排中間約 15m
+  assert.ok(V.view(V.findSeat(floor, "A2", 1, 15), t.cage, 1.55).dist < 16, "最前排中間離籠子很近");
 });
 
 test("找座位：地板代號、票種、入口、整排座號", () => {
@@ -139,7 +140,8 @@ test("觀眾身高與遮擋：同一個座位同一個人、第一排不被擋�
     assert.ok(w >= st, `${code} 最差 ${w}% 不應該比一般 ${st}% 少`);
     assert.ok(sit <= st, `${code} 大家坐著 ${sit}% 不應該比站著 ${st}% 多`);
   }
-  assert.ok(occ("A2-5-15", 1.55, opts) > 20, "地板第 5 排站著會被擋一些");
+  // 籠子架在中間層上，地板前幾排不太會被擋；往後一點就會
+  assert.ok(occ("B2-7-15", 1.55, opts) > 20, "地板中段站著會被擋一些");
   assert.equal(occ("C-13-70", 1.55, opts), 0, "看台高處看得到");
 });
 

@@ -149,7 +149,7 @@ await test3d("選三個座位：看台、3F、地板；鏡頭飛過去、資訊�
   await pickCode(page, "A2 1 15");
   await settled(page);
   const near = +(await page.textContent("#venueStats")).match(/籠子\s*≈ (\d+)/)[1];
-  assert.ok(near < 15, `地板最前排中間離籠子應該很近（${near}m）`);
+  assert.ok(near < 17, `地板最前排中間離籠子應該很近（${near}m；籠子站在舞台後段的中間層上，約 15m）`);
   // 不存在的座位：提示這一排有哪些號碼，網址不變
   await pickCode(page, "D 15 1");
   assert.ok(await page.isVisible("#venuePickMsg"));
@@ -409,12 +409,14 @@ await test3d("歌曲設定：搜尋歌名（中、英、拼音，片假名打平
 await test("肉眼模式與遮擋：Ado 多大、擋住幾 %、遠的位置建議看大螢幕、填身高改視線高度並記在網址", async page => {
   await page.goto(BASE + PAGE + "?seat=A2-1-15");
   const stats = () => page.textContent("#venueStats");
-  assert.match(await stats(), /約 1\d\.\d°/, "最前排的 Ado 約 10 度");
+  const deg = +(await stats()).match(/約 (\d+\.\d)°/)[1];
+  assert.ok(deg > 5, `最前排的 Ado 約 6 度（籠子在中間層上，約 15m）：${deg}`);
   assert.match(await stats(), /約 0%/, "最前排沒人擋");
-  await pickCode(page, "A2 5 15");
-  await page.waitForFunction(() => /A2-5-15/.test(location.search));
+  // 籠子架在中間層上，地板前幾排不太會被擋；地板中段（B2 第 7 排）就會
+  await pickCode(page, "B2 7 15");
+  await page.waitForFunction(() => /B2-7-15/.test(location.search));
   const m = (await stats()).match(/約 (\d+)%（最差 (\d+)%）/);
-  assert.ok(m && +m[1] > 0 && +m[2] >= +m[1], `地板第 5 排要被擋一些，最差不比一般少：${m && m[0]}`);
+  assert.ok(m && +m[1] > 0 && +m[2] >= +m[1], `地板中段要被擋一些，最差不比一般少：${m && m[0]}`);
   await pickCode(page, "C 13 70");
   await page.waitForFunction(() => /C-13-70/.test(location.search));
   assert.match(await page.textContent("#venueNotes"), /大螢幕/, "遠的位置建議看大螢幕");
@@ -449,7 +451,8 @@ await test3d("Ado 視角：鏡頭在籠子裡朝向觀眾；鍵盤 1／2／3 切
   await settled(page);
   const st = await state3d(page);
   assert.equal(st.mode, "ado");
-  assert.ok(st.camera[1] > 2.5 && st.camera[1] < 3.5 && st.camera[2] < -20, `鏡頭要在籠子裡：${st.camera}`);
+  // 籠子站在中間層平台上（底 5m、高 3.6m）
+  assert.ok(st.camera[1] > 5 && st.camera[1] < 8.6 && st.camera[2] < -20, `鏡頭要在籠子裡：${st.camera}`);
   assert.ok(st.dir[2] > 0.2, "朝向觀眾（+z）");
   assert.match(await page.textContent("#venueHint"), /籠子/);
   await page.evaluate(() => document.activeElement && document.activeElement.blur());
