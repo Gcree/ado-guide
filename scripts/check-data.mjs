@@ -516,12 +516,17 @@ for (const f of fs.existsSync(prodDir) ? fs.readdirSync(prodDir).filter(f => f.e
     }
     for (const b of p.venues[vid].behind || []) if (!standIds.has(b)) error(`${where}：behind 的 ${b} 在 ${vid} 不存在`);
     // 舞台和螢幕不能插進看台（小場館的看台貼著舞台；螢幕可以在場館配置 screens 裡逐塊改位置）
-    const all = VENUE.allSeats(v, p), zs = z => VENUE.origin(v, p) + z, st = p.stage;
+    const all = VENUE.allSeats(v, p), zs = z => VENUE.origin(v, p) + z, st = VENUE.forVenue(p, v).stage;   // 場館可以換舞台大小
     const hit = VENUE.standSeatsIn(all, -st.w / 2, st.w / 2, zs(st.setback), zs(st.setback + st.d), st.h + 0.5, 0);
     if (hit.length) error(`${where}：${vid} 舞台壓到看台座位 ${hit.slice(0, 3).map(VENUE.seatCode).join("、")}`);
     for (const sc of VENUE.screens(v, p)) {
-      const x = sc.at[0], z = zs(sc.at[2]);
-      const h = VENUE.standSeatsIn(all, x - sc.w / 2, x + sc.w / 2, z - 0.6, z + 0.3, sc.at[1] + sc.h / 2);
+      const x = sc.at[0], z = zs(sc.at[2]), a = ((sc.yaw || 0) * Math.PI) / 180, ca = Math.cos(a), sa = Math.sin(a);
+      // 斜擺的螢幕（yaw）：換到螢幕自己的座標（u 沿著螢幕、n 往前）再比
+      const h = sc.yaw ? all.filter(s => {
+        if (s.kind === "floor" || s.y >= sc.at[1] + sc.h / 2) return false;
+        const dx = s.x - x, dz = s.z - z, u = dx * ca - dz * sa, n = dx * sa + dz * ca;
+        return Math.abs(u) < sc.w / 2 + 0.4 && n > -1 && n < 0.7;
+      }) : VENUE.standSeatsIn(all, x - sc.w / 2, x + sc.w / 2, z - 0.6, z + 0.3, sc.at[1] + sc.h / 2);
       if (h.length) error(`${where}：${vid} 螢幕 ${sc.id} 插進看台（${h.slice(0, 3).map(VENUE.seatCode).join("、")}），在 venues.${vid}.screens 改位置`);
     }
   }

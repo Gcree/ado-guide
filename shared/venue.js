@@ -458,9 +458,12 @@
   // 從座位看的目標：籠子裡 Ado 的胸口高度、主螢幕中心
   // 這個製作在這個場館的螢幕：製作的 screens，場館配置的 screens 可以逐塊蓋掉（{ left: { at: [x, y, z] } }，舞台框座標）
   //   小場館的看台貼著舞台時用：側螢幕照預設位置會插進看台
+  //   場館配置的 screens 可以逐塊改位置，也可以多加製作沒有的螢幕（日產那種五面的螢幕牆）：新的螢幕預設放側螢幕畫面（feed: cam）
+  //   yaw：螢幕轉幾度（正值往 +x 那邊轉，左邊的板子轉正值就是朝向中間）
   function screens(venue, prod) {
-    const over = (prod && layout(venue, prod).screens) || {};
-    return ((prod && prod.screens) || []).map(sc => ({ ...sc, ...(over[sc.id] || {}) }));
+    const over = (prod && layout(venue, prod).screens) || {}, base = (prod && prod.screens) || [];
+    return [...base.map(sc => ({ ...sc, ...(over[sc.id] || {}) })),
+      ...Object.keys(over).filter(id => !base.some(sc => sc.id === id)).map(id => ({ id, feed: "cam", ...over[id] }))];
   }
 
   // 一個盒子（場館座標 x0–x1、z0–z1、高度 y1 以下）裡有沒有看台座位：舞台設備不能插進看台
