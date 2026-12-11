@@ -2463,13 +2463,23 @@ function renderLang(L) {
 
     const fmtShow = sh => L.code === "en" ? `${sh.date.replace(/-/g, ".")} (${sh.day.en}) · START ${sh.start}` : `${sh.date.replace(/-/g, ".")}（${sh.day[L.code]}）START ${sh.start}`;
     const RUNTIME_KEYS = ["ui", "reviewTag", "card", "cardDone", "cardAdo", "cardNote", "walk", "walking", "walkingGate", "countdown", "liveNow", "hintAdo", "delay", "delayVal", "delayNote", "clickNote", "adoSize", "adoSizeVal", "blocked", "blockedVal", "blockedNote", "screenFirst", "lookScreen", "lookCage", "play", "pause", "cues", "songNone", "videoLoading", "videoFail", "muted", "floor", "seatStand", "seatFloor", "notFound", "rowHint", "rowRange", "toCage", "toScreen", "dir", "ahead", "right", "left", "down", "up", "eyeH", "eyeVal", "ticket", "gate", "gateVal", "predicted", "approx", "behind", "floorNote", "noTicket", "copy", "copied", "noGl", "reduced", "hint", "hintOver", "sideAlt"];
-    // 演出用的歌：這個巡演的預熱歌單（有逐句歌詞的），每首帶手燈色、拍點、副歌高潮；歌詞檔（lyrics/<id>.json）選了才載
+    // 演出用的歌（有 MV、有逐句歌詞的），每首帶手燈色、拍點、副歌高潮；歌詞檔（lyrics/<id>.json）選了才載
+    //   有場次的場館：鎖在這個巡演的預熱歌單
+    //   示意場館（沒排場次）：歌曲練習頁的全部歌，分原創／合作／翻唱，新到舊
     // 手燈色是預測（PEN 開頭 ?）的歌照網站規則當成沒指定（藍色）
     const lenSec = x => { const m = String(x || "").match(/^(\d+):(\d\d)$/); return m ? +m[1] * 60 + +m[2] : 0; };
     const seenSong = new Set();
-    const songGroups = (tour.groups || []).map(g => ({
-      name: (g.short && (g.short[L.code] || g.short.zh)) || g.id,
-      songs: (g.songs || []).map(id => SONG_BY_ID.get(id)).filter(x => x && !seenSong.has(x.id) && lyIndex[x.id] != null && x.yt && seenSong.add(x.id)).map(x => {
+    const byNewest = (a, b) => String(b.date || "").localeCompare(String(a.date || ""));
+    const groupSrc = demo
+      ? [
+          { name: VC.groupOriginals, list: SONGS.filter(s => !s.cover && !s.collab).sort(byNewest) },
+          { name: VC.groupCollabs, list: SONGS.filter(s => !s.cover && s.collab).sort(byNewest) },
+          { name: VC.groupCovers, list: SONGS.filter(s => s.cover).sort(byNewest) }
+        ]
+      : (tour.groups || []).map(g => ({ name: (g.short && (g.short[L.code] || g.short.zh)) || g.id, list: (g.songs || []).map(id => SONG_BY_ID.get(id)) }));
+    const songGroups = groupSrc.map(g => ({
+      name: g.name,
+      songs: g.list.filter(x => x && !seenSong.has(x.id) && lyIndex[x.id] != null && x.yt && seenSong.add(x.id)).map(x => {
         const np = namePart(x, L.code), b = LYRICS.find(y => y.id === x.id);
         // 現場版：有現場影片和它的逐句歌詞（lyrics-live/）就預設放現場版；live 是這首的主影片本身就是現場
         const lv = x.liveVideo && liveHashes[x.id] ? { yt: x.liveVideo.yt, concert: x.liveVideo.concert || "", v: liveHashes[x.id] } : null;

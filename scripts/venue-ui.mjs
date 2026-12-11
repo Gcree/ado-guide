@@ -237,7 +237,7 @@ export function songTab(c) {
               <p class="venue-song-msg" id="venueSongMsg" role="status" hidden><span></span> <button type="button" class="vf-pill" id="venueUnmute" hidden>${esc(VC.unmute)}</button></p>
             </div>
             <div class="vf-extra">
-              <p class="venue-song-lead">${esc(VC.songLead)}</p>
+              <p class="venue-song-lead">${esc(c.demo && VC.songLeadAll ? VC.songLeadAll : VC.songLead)}</p>
               <p class="venue-song-note">${esc(VC.songNote)}</p>
             </div>
           </section>`;
