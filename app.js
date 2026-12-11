@@ -2916,6 +2916,10 @@
     // 正版歌詞、現場音源、YouTube 連結都只放在「速覽」
     document.getElementById("cardLyrics").href = s.ut;
     const p = penOf(s);
+    // 頁面背景上緣的光暈用這首的手燈色（style.css「歌曲頁視覺改版」）；沒指定顏色的歌用品牌藍
+    const glow = p.none || !p.cols || !p.cols.length ? ["#2dc7ff"] : p.cols.map(c => (/^#|^rgb/.test(c) ? c : "#2dc7ff"));
+    songV.style.setProperty("--song-c1", glow[0]);
+    songV.style.setProperty("--song-c2", glow[1] || glow[0]);
     document.getElementById("pen").innerHTML = T("螢光棒") + p.keys.map(k => k === "彩" ? '<i class="rb"></i>' : `<i style="--c:${PENC[k][1]}"></i>`).join("")
       + `<b>${p.keys.map(penName).join(T("、"))}${p.none ? T("（沒指定）") : ""}</b>`;
     // 接關聯曲：換到的是上一首說好的那首，告訴使用者為什麼接這首

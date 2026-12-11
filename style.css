@@ -21022,3 +21022,265 @@ li:has(> .pv-btn-pill) {
 #vfZoom.is-life {
   color: var(--accent, #9cf);
 }
+
+/* ══ 歌曲頁視覺改版（2026-12）：跟歌曲練習、新手須知、沉浸導覽同一套暗舞台語彙 ══
+   - 背景：這首的手燈色從畫面上緣暈開（--song-c1／--song-c2 由 app.js 換歌時寫在 #song）
+   - 頂列（電腦）：歌名放大成這頁的大標，上一首、下一首、手燈連動排在右邊
+   - 影片、提示框、歌詞：半透明面板＋一圈細光邊，取代實心灰卡；圓角加大
+   - 提示框、歌詞的小標改成其他頁的眉標；「現在要做的事」的動作字放大
+   - 下面的應援詳情：拿掉外框，改成大標＋兩欄面板（時間點一欄、歌曲資料一欄）
+   沉浸模式是另一套版面，這裡全部限定 body:not(.immersive-mode)；只換外觀，不動元素、id 和版面行為 */
+body.on-song:not(.immersive-mode) {
+  --sp-panel: color-mix(in srgb, var(--card) 70%, transparent);
+  --sp-edge: rgba(255, 255, 255, .07);
+  --sp-radius: 22px;
+}
+
+:root[data-theme="light"] body.on-song:not(.immersive-mode) {
+  --sp-panel: color-mix(in srgb, var(--card) 88%, transparent);
+  --sp-edge: rgba(2, 6, 23, .06);
+}
+
+/* 背景光暈：掛在 #song 後面、鋪滿畫面寬，跟著頁面捲走 */
+body.on-song:not(.immersive-mode) #song {
+  position: relative;
+  isolation: isolate;
+}
+
+body.on-song:not(.immersive-mode) #song::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: calc(-1 * env(safe-area-inset-top, 0px) - 40px);
+  left: 50%;
+  width: calc(100vw - var(--sbw, 0px));
+  height: min(820px, 115vh);
+  transform: translateX(-50%);
+  background:
+    radial-gradient(55% 60% at 14% 0%, color-mix(in srgb, var(--song-c1, #2dc7ff) 24%, transparent), transparent 72%),
+    radial-gradient(45% 55% at 88% 4%, color-mix(in srgb, var(--song-c2, var(--song-c1, #2dc7ff)) 17%, transparent), transparent 72%);
+  pointer-events: none;
+}
+
+:root[data-theme="light"] body.on-song:not(.immersive-mode) #song::before {
+  background:
+    radial-gradient(55% 60% at 14% 0%, color-mix(in srgb, var(--song-c1, #2dc7ff) 13%, transparent), transparent 72%),
+    radial-gradient(45% 55% at 88% 4%, color-mix(in srgb, var(--song-c2, var(--song-c1, #2dc7ff)) 9%, transparent), transparent 72%);
+}
+
+/* 三塊面板 */
+body.on-song:not(.immersive-mode) :is(.mv, .cue, .lyrics) {
+  background: var(--sp-panel);
+  border-radius: var(--sp-radius);
+  box-shadow: inset 0 0 0 1px var(--sp-edge);
+}
+
+body.on-song:not(.immersive-mode) .mv .screen {
+  border-radius: var(--sp-radius) var(--sp-radius) 0 0;
+}
+
+body.on-song:not(.immersive-mode) .mvbar {
+  border-radius: 0 0 var(--sp-radius) var(--sp-radius);
+}
+
+/* 眉標：跟首頁、巡演頁的 .home-eyebrow 同一種（品牌藍、粗、字距開、前面一條短線） */
+body.on-song:not(.immersive-mode) .cue h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--tint);
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: .2em;
+}
+
+body.on-song:not(.immersive-mode) .cue h2::before {
+  content: "";
+  width: 22px;
+  height: 2px;
+  border-radius: 2px;
+  background: currentColor;
+}
+
+body.on-song:not(.immersive-mode) .cue .now svg {
+  width: 40px;
+  height: 40px;
+}
+
+body.on-song:not(.immersive-mode) .cue .now strong {
+  font-size: clamp(30px, 2.9vw, 44px);
+  font-weight: 800;
+  letter-spacing: -.02em;
+  line-height: 1.08;
+}
+
+/* 這句沒有動作時只剩「下一個」：放大成第二大的字，框裡不會只剩一行小字 */
+body.on-song:not(.immersive-mode) .cue.idle .next b {
+  margin-top: 6px;
+  font-size: clamp(24px, 2.3vw, 34px);
+  font-weight: 800;
+  letter-spacing: -.02em;
+  line-height: 1.15;
+}
+
+body.on-song:not(.immersive-mode) .lyrics-top h2 {
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: -.01em;
+}
+
+/* 現在這句：底下透一點這句動作的顏色 */
+body.on-song:not(.immersive-mode) .ln.now {
+  background: color-mix(in srgb, var(--act, var(--text)) 9%, var(--raised));
+}
+
+/* 練習工具列：跟面板一樣的細光邊 */
+body.on-song:not(.immersive-mode) .dock {
+  box-shadow: inset 0 0 0 1px var(--sp-edge), var(--menu-shadow);
+}
+
+/* ── 頂列（電腦）：歌名是這頁的大標 ── */
+@media (min-width: 901px) {
+  body.on-song:not(.immersive-mode) .songbar {
+    gap: 10px;
+    padding: 20px 0 18px;
+  }
+
+  body.on-song:not(.immersive-mode) .pick {
+    gap: 6px;
+    padding: 0 0 0 6px;
+    background: transparent;
+  }
+
+  body.on-song:not(.immersive-mode) .pick #sTitle {
+    order: -1;
+    margin-right: 10px;
+    text-align: left;
+    font-size: clamp(26px, 2.5vw, 38px);
+    font-weight: 800;
+    letter-spacing: -.035em;
+    line-height: 1.15;
+  }
+
+  body.on-song:not(.immersive-mode) .pick #sTitle > span[lang] {
+    margin-left: 14px;
+    font-size: 16px;
+    font-weight: 500;
+    letter-spacing: 0;
+  }
+
+  body.on-song:not(.immersive-mode) .pick #sTitle .sdisc {
+    width: 34px;
+    height: 34px;
+    margin-right: 14px;
+    vertical-align: -5px;
+  }
+
+  body.on-song:not(.immersive-mode) .pick .ib {
+    background: var(--fill);
+  }
+
+  @media (hover: hover) {
+    body.on-song:not(.immersive-mode) .pick .ib:hover {
+      background: var(--fill-hover);
+    }
+  }
+
+  body.on-song:not(.immersive-mode) .songbar > .ib,
+  body.on-song:not(.immersive-mode) .songbar .lamp-btn {
+    background: var(--fill);
+  }
+}
+
+/* ── 手機：頂列的歌名加粗、靠左 ── */
+@media (max-width: 900px) {
+  body.on-song:not(.immersive-mode) .pick #sTitle {
+    font-size: 17px;
+    font-weight: 800;
+    letter-spacing: -.01em;
+  }
+
+  body.on-song:not(.immersive-mode) {
+    --sp-radius: 18px;
+  }
+}
+
+/* ── 應援詳情：大標＋兩欄面板 ── */
+body.on-song:not(.immersive-mode) .song-guide-inline {
+  display: grid;
+  /* 電腦固定兩欄、各一半，跟上面的影片＋歌詞同寬；手機一欄（見下面的 900px） */
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--gap);
+  align-items: start;
+  margin: 0;
+  padding: clamp(56px, 7vw, 104px) 0 calc(96px + env(safe-area-inset-bottom, 0px));
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+body.on-song:not(.immersive-mode) .song-guide-inline > :not(.guide-cues):not(.song-guide-card),
+body.on-song:not(.immersive-mode) .song-guide-inline:not(:has(> .guide-cues)) > .song-guide-card {
+  grid-column: 1 / -1;
+}
+
+body.on-song:not(.immersive-mode) .song-guide-inline .guide-inline-h {
+  margin: 0;
+  font-size: clamp(28px, 3.4vw, 46px);
+  font-weight: 800;
+  line-height: 1.12;
+  letter-spacing: -.04em;
+  text-wrap: balance;
+}
+
+body.on-song:not(.immersive-mode) .song-guide-inline .guide-inline-h::before {
+  content: "";
+  display: block;
+  width: 28px;
+  height: 3px;
+  margin-bottom: 20px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--song-c1, var(--tint)), var(--song-c2, var(--tint)));
+}
+
+body.on-song:not(.immersive-mode) .song-guide-inline .guide-inline-lead {
+  max-width: 64ch;
+  margin: 0 0 clamp(12px, 2vw, 24px);
+  font-size: 16px;
+  line-height: 1.75;
+}
+
+body.on-song:not(.immersive-mode) .song-guide-inline :is(.guide-cues, .song-guide-card) {
+  margin: 0;
+  padding: 22px 24px;
+  border: 0;
+  border-radius: var(--sp-radius);
+  background: var(--sp-panel);
+  box-shadow: inset 0 0 0 1px var(--sp-edge);
+}
+
+body.on-song:not(.immersive-mode) .guide-cues-h {
+  font-size: 17px;
+  font-weight: 800;
+}
+
+body.on-song:not(.immersive-mode) .guide-cues-list li {
+  font-size: 14px;
+  padding: 9px 0;
+}
+
+body.on-song:not(.immersive-mode) .guide-cue-acts b {
+  border: 0;
+}
+
+@media (max-width: 900px) {
+  body.on-song:not(.immersive-mode) .song-guide-inline {
+    grid-template-columns: minmax(0, 1fr);
+    padding-top: 48px;
+  }
+
+  body.on-song:not(.immersive-mode) .song-guide-inline :is(.guide-cues, .song-guide-card) {
+    padding: 18px;
+  }
+}
