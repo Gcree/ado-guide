@@ -1659,7 +1659,7 @@ await test("試聽條：巡演頁、新手須知頁也能試聽；手機版墊�
   await page.goto(BASE + "guide/");
   assert.ok(await page.locator(".guide-pills .pv-btn").count() > 10, "新手須知的歌名膠囊應有試聽鍵");
   await page.goto(BASE + "tour/utattemita-2027/");
-  const btn = page.locator(".tour-tiles .pv-btn, .tour-wall .pv-btn").first();
+  const btn = page.locator(".wu-li .pv-btn, .tour-wall .pv-btn").first();
   assert.ok(await page.locator(".pv-btn").count() > 5, "巡演頁應有試聽鍵");
   const t = await btn.getAttribute("data-pv-t");
   await btn.scrollIntoViewIfNeeded();

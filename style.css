@@ -13240,6 +13240,23 @@ main.col.tour-main.tour-page {
   list-style: none;
 }
 
+/* 一行＝歌名那一列＋右邊的試聽鍵（有 Apple Music 試聽的歌才有）；分隔線畫在整行上 */
+.wu-li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
+}
+
+.wu-li > .wu-row {
+  flex: 1;
+  min-width: 0;
+}
+
+.wu-li > .pv-btn {
+  margin-right: 0;
+}
+
 .wu-row {
   position: relative;
   display: grid;
@@ -13247,7 +13264,6 @@ main.col.tour-main.tour-page {
   align-items: center;
   gap: 16px;
   padding: 12px 0;
-  border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
   color: var(--text);
   text-decoration: none;
   outline: none;
