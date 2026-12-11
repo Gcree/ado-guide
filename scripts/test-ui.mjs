@@ -938,7 +938,7 @@ checkSync("建置產物檢查：多語 manifest、字型剝離、karaoke JSON、
     assert.equal(th.includes('id="warmup"') && th.includes('id="shows"'), true, `${rel} 應含「預熱」與「各場歌單」兩段`);
     assert.equal(/<details class="tour-day[^"]*"[^>]*\sopen/.test(th), false, `${rel} 各場歌單預設必須收合（不暴雷）`);
     // 模板：滿版主視覺的翻滾轉環、開演倒數資料、本頁導覽、吊繩通行證（一場一張）；舊的膠帶、時間軸、側欄導覽、頁尾導流不再出現
-    for (const need of ['id="tourStage"', 'id="tourTumble"', 'id="tourCountData"', 'id="tourLocal"', 'id="tourLanyard"']) assert.equal(th.includes(need), true, `${rel} 應含 ${need}`);
+    for (const need of ['id="tourStage"', 'id="tourTumble"', 'id="tourCountData"', 'id="tourLocal"', 'id="tourLanyard"', 'id="tourWarm"', 'id="tourSetDlg"']) assert.equal(th.includes(need), true, `${rel} 應含 ${need}`);
     assert.equal((th.match(/class="tour-pass"/g) || []).length, 6, `${rel} 應有 6 張通行證`);
     for (const bad of ['id="tourRail"', 'id="tourFab"', "tour-foot-cta", 'class="tour-tape"', 'class="tour-route"', 'class="tour-crumb"']) assert.equal(th.includes(bad), false, `${rel} 不應再有 ${bad}`);
   }
@@ -1066,7 +1066,7 @@ checkSync("攻略＆手燈小抄（guide/）：三語輸出、sitemap、hreflang
   assert.equal(llms.includes("演唱會新手須知與全曲手燈顏色：https://ado.kuti.cc/guide/"), true, "llms.txt 應列出攻略頁");
   const homeHtml = fs.readFileSync(path.join(dir, "index.html"), "utf8");
   assert.match(homeHtml, /<nav class="bar-nav"[\s\S]*?data-nav="home" aria-current="page"[\s\S]*?href="songs\/"[\s\S]*?href="venue\/"[\s\S]*?href="guide\/"[\s\S]*?href="tour\/utattemita-2027\/"/, "頂欄導覽應含首頁、歌曲練習、3D 場館、新手須知與 2027 巡迴連結");
-  assert.equal(fs.readFileSync(path.join(dir, "tour/utattemita-2027/index.html"), "utf8").includes('class="tint-link guide-entry-link" href="guide/"'), true, "巡演頁現場小提醒應連到攻略頁");
+  assert.equal(fs.readFileSync(path.join(dir, "tour/utattemita-2027/index.html"), "utf8").includes('class="tint-link guide-entry-link" href="guide/"'), true, "巡演頁常見問題旁應連到攻略頁");
   assert.equal(fs.readFileSync(path.join(dir, "song/show/index.html"), "utf8").includes('<a href="guide/">'), true, "歌曲頁頁尾應連到攻略頁");
 
   // 英文版：首頁 description、歌曲頁 <title> 不超過 Google 顯示長度
@@ -1141,8 +1141,8 @@ await test("巡演專頁（tour/utattemita-2027/）：首頁橫幅導流、倒�
     assert.equal(await page.evaluate(() => document.querySelector(".ly-dot.is-on").dataset.go), await page.evaluate(() => String([...document.querySelectorAll(".ly-item")].findIndex(el => /is-(next|today|live)/.test(el.className)))), "吊繩那排應停在下一場");
   }
   // 練習進度：練過的歌封面打勾、這組練過幾首、主視覺上的預熱進度
-  await page.waitForFunction(() => document.querySelector('#group-album-1 .tile[data-song="unravel"]').classList.contains("is-played"));
-  assert.equal(await page.locator('#group-album-1 .tile[data-song="kamippoina"].is-played').count(), 0, "沒練過的歌不打勾");
+  await page.waitForFunction(() => document.querySelector('#group-album-1 [data-song="unravel"]').classList.contains("is-played"));
+  assert.equal(await page.locator('#group-album-1 [data-song="kamippoina"].is-played').count(), 0, "沒練過的歌不打勾");
   assert.match(await page.textContent("#group-album-1 .tour-gprog"), /2/, "01 翻唱專輯應顯示練過 2 首");
   assert.equal(await page.isVisible("#tourProg"), true, "預熱標題旁應顯示練了幾首");
   assert.match(await page.textContent("#tourProg"), /2/);
@@ -1181,18 +1181,33 @@ await test("巡演專頁（tour/utattemita-2027/）：首頁橫幅導流、倒�
   assert.deepEqual(shelfIds, ["group-album-2", "group-recent-covers", "group-album-1", "group-hot-covers"], "預熱順序應為：翻唱專輯 2 → 近期翻唱 → 翻唱專輯 1 → 熱門翻唱");
   assert.equal(await page.locator("#tourWishlist .tour-wish-card").count(), 6, "站長私心想聽應列出 6 首");
   assert.equal(await page.locator('#tourWishlist [data-wish-text="Chandelier"]').count(), 1, "站長私心想聽應包含尚未收錄的 Chandelier");
-  const maxWishSvg = await page.evaluate(() => Math.max(0, ...[...document.querySelectorAll("#tourWishlist .acts svg")].map(el => Math.max(el.getBoundingClientRect().width, el.getBoundingClientRect().height))));
-  assert.ok(maxWishSvg > 0 && maxWishSvg <= 20, `站長私心想聽動作圖示尺寸應為 16px 左右，實際 ${maxWishSvg}px`);
+  const encore = await page.evaluate(() => {
+    const w = document.getElementById("tourWishlist"), body = document.querySelector("#tourWarm .wu-body");
+    return { inSet: !!(body && body.contains(w) && body.lastElementChild === w), labels: [...w.querySelectorAll(".wu-no")].map(el => el.textContent) };
+  });
+  assert.ok(encore.inSet, "站長私心想聽應是預熱セトリ最後的 ENCORE 段");
+  assert.deepEqual(encore.labels, ["EN1", "EN2", "EN3", "EN4", "EN5", "EN6"], "ENCORE 段編號應為 EN1–EN6");
   // 預熱＋更多翻唱＝本站全部翻唱，每首只出現一次
-  const coverIds = await page.evaluate(() => [...document.querySelectorAll("#warmup .tile-a, #covers .tile-a")].map(a => a.dataset.id));
+  const coverIds = await page.evaluate(() => [...document.querySelectorAll("#warmup a.wu-row[data-id], #covers .tile-a")].map(a => a.dataset.id));
   assert.equal(coverIds.length >= 80, true, "預熱＋更多翻唱應涵蓋所有翻唱曲");
   assert.equal(new Set(coverIds).size, coverIds.length, "同一首翻唱在頁面上不應重複出現");
 
-  // 書架：歌多的那排按下一組會往右捲、上一組解除停用
-  await page.click('#group-recent-covers [data-dir="1"]');
-  await page.waitForFunction(() => document.querySelector("#shelf-recent-covers").scrollLeft > 0 && !document.querySelector('#group-recent-covers [data-dir="-1"]').disabled);
+  // 預熱セトリ：捲到第 3 組第一首，那首亮起來、上面的歌標成唱過，台下手燈換成那首的顏色，小膠囊寫第幾首
+  await page.evaluate(() => { const a = document.querySelector('#group-album-1 .wu-row'); scrollTo(0, a.getBoundingClientRect().top + scrollY + a.offsetHeight / 2 - innerHeight * .5); });
+  await page.waitForFunction(() => document.querySelector("#tourWarm .wu-li.is-on")?.dataset.song === "unravel");
+  const unravelNo = await page.getAttribute('#group-album-1 .wu-row[data-id="unravel"]', "data-n");
+  assert.equal(await page.locator("#tourWarm .wu-li.is-past").count(), Number(unravelNo) - 1, "亮起來那首之前的歌應標成唱過");
+  assert.equal(await page.evaluate(() => document.getElementById("tourWarm").style.getPropertyValue("--wc")), (await page.getAttribute('.wu-row[data-id="unravel"]', "data-cols")).split(",")[0], "手燈海應換成那首的手燈色");
+  assert.match(await page.textContent("#tourWarm .wu-hud-n"), new RegExp(`^${String(unravelNo).padStart(2, "0")} / \\d+`), "小膠囊應寫第幾首");
+  // 滑鼠指到別首：那首亮起來、MV 封面跟著游標出來
+  await page.hover('#group-album-1 .wu-row[data-id="aishite"] .wu-t');
+  await page.waitForFunction(() => document.querySelector("#tourWarm .wu-li.is-on")?.dataset.song === "aishite" && document.querySelector(".wu-peek").classList.contains("is-show"));
+  assert.match(await page.getAttribute(".wu-peek img", "src"), /i\.ytimg\.com\/vi\/.+\/mqdefault\.jpg/, "封面應是那首的 MV 縮圖");
+  await page.mouse.move(5, 5);
+  // 主視覺往下捲會內縮（--hp > 0）
+  assert.ok(await page.evaluate(() => parseFloat(document.querySelector(".tour-hero-band").style.getPropertyValue("--hp")) > .9), "捲過主視覺後應內縮完");
   // 02 近期翻唱最前面應為最新的翻唱曲（brain、andjuly、staywithme）
-  const firstThree02 = await page.evaluate(() => [...document.querySelectorAll("#shelf-recent-covers .tile-a")].slice(0, 3).map(a => a.dataset.id));
+  const firstThree02 = await page.evaluate(() => [...document.querySelectorAll("#shelf-recent-covers a.wu-row")].slice(0, 3).map(a => a.dataset.id));
   assert.deepEqual(firstThree02, ["brain", "andjuly", "staywithme"], "02 應依日期由新到舊排在前面");
 
   // 本頁導覽：點「更多翻唱」會捲到那段並亮起，黏在頂欄下（不蓋住段落標題）
