@@ -13257,6 +13257,16 @@ main.col.tour-main.tour-page {
   margin-right: 0;
 }
 
+/* 沒有試聽的歌留出同樣寬的空位，右邊幾欄才會上下對齊 */
+.wu-li:not(:has(> .pv-btn)) > .wu-row {
+  margin-right: 42px;
+}
+
+/* 底部試聽條出現時，預熱的手燈色小膠囊先讓位（兩個都在底部正中間） */
+:root:has(.pv-bar.is-on) .wu-hud {
+  opacity: 0;
+}
+
 .wu-row {
   position: relative;
   display: grid;
@@ -19086,7 +19096,7 @@ li:has(> .pv-btn-pill) {
   color: var(--chip-on-fg);
 }
 
-/* 試聽條本體：一條細長膠囊（左歌名、中間 CD、右計時＋停止），CD 比條高、上下被切掉 */
+/* 試聽條本體：一條細長膠囊（左歌名、中間 CD、右計時＋停止），CD 比條高、整張凸出條的上緣（不裁切） */
 .pv-bar {
   --pv-c: ;
   --pv-acc: var(--pv-c, var(--tint));
@@ -19101,7 +19111,7 @@ li:has(> .pv-btn-pill) {
   width: min(760px, calc(100vw - 24px));
   height: 64px;
   padding: 0 12px 0 20px;
-  overflow: hidden;
+  overflow: visible;
   border: 1px solid var(--line);
   border-radius: 18px;
   background: color-mix(in srgb, var(--card) 86%, transparent);
@@ -19196,15 +19206,15 @@ li:has(> .pv-btn-pill) {
 
 .pv-cd-disc {
   position: absolute;
-  top: 50%;
+  bottom: -8px;
   left: 50%;
-  width: 168px;
-  height: 168px;
-  margin: -84px 0 0 -84px;
+  width: 120px;
+  height: 120px;
+  margin-left: -60px;
   overflow: hidden;
   border-radius: 50%;
   background: #1b1d22;
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, .22), 0 6px 20px -6px rgba(0, 0, 0, .45);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, .22), 0 14px 32px -10px rgba(0, 0, 0, .55);
 }
 
 .pv-cd-img {
@@ -19337,13 +19347,15 @@ li:has(> .pv-btn-pill) {
   outline-offset: 2px;
 }
 
-/* 底邊進度：這首的手燈色 */
+/* 底邊進度：這首的手燈色（條不裁切了，左右讓開圓角） */
 .pv-prog {
   position: absolute;
-  right: 0;
+  right: 18px;
   bottom: 0;
-  left: 0;
+  left: 18px;
   height: 2px;
+  overflow: hidden;
+  border-radius: 2px;
 }
 
 .pv-prog i {
@@ -19424,9 +19436,10 @@ li:has(> .pv-btn-pill) {
   }
 
   .pv-cd-disc {
-    width: 80px;
-    height: 80px;
-    margin: -40px 0 0 -40px;
+    bottom: -6px;
+    width: 84px;
+    height: 84px;
+    margin-left: -42px;
   }
 }
 
