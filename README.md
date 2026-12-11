@@ -32,6 +32,7 @@
 - **3D 沉浸模式（快捷鍵 `F`）**：模擬從觀眾席看向舞台大螢幕的 3D 演唱會場館，具備上下層舞台、光束、依代表色隨拍子擺動的觀眾席手燈海，以及副歌高潮彩帶與舞台特效。
 - **歌詞小窗（PiP，快捷鍵 `P`）**：將即時同步歌詞與應援提示獨立成懸浮視窗，可一邊做其他事一邊練習。
 - **背詞與單句循環**：「遮住後面的歌詞」把還沒唱到的句子糊掉、唱到才揭曉；「重複這句」（快捷鍵 `R`）播到句尾自動回句首，點別句可延伸成 A-B 範圍。
+- **試聽**：歌曲練習頁、巡演頁、新手須知的歌單上按耳機鍵，畫面底部浮出一條試聽條（歌名、轉動的 CD、計時），播 Apple Music 的試聽 15 秒後自動淡出；只有 Apple Music 有試聽的歌才有試聽鍵。新歌上架後執行 `node scripts/apple-previews.mjs` 更新對照表。
 - **播放與自訂清單**：支援 0.5×／0.75×／1× 變速練習、舞台燈光、播完自動下一首（預設開啟）、隨機播放、下一首接關聯曲，以及可分享連結或存成圖片的「待練清單」，歌單上顯示每首「已練幾次」。
 
 ### 5. 專題頁面
@@ -78,7 +79,8 @@ index.html                  ← 網站版面模板（首頁、歌曲練習頁、
 style.css                   ← 全站樣式（深淺主題、動畫、手機與平板版面）
 app.js                      ← 主要互動邏輯（播放、同步歌詞、大字提醒、搜尋與燈光）
 shared/render.js            ← 建置期與瀏覽器共用的渲染函式（手燈色、動作表、歌詞／速覽）
-js/                         ← 獨立功能模組（setlist.js 待練清單、penlight.js 手燈連線、share-card.js 分享圖卡、micro.js 微互動、paper.js 歌曲練習頁的紙張輪播 WebGL）
+js/                         ← 獨立功能模組（setlist.js 待練清單、penlight.js 手燈連線、share-card.js 分享圖卡、micro.js 微互動、paper.js 歌曲練習頁的紙張輪播 WebGL、preview.js 底部試聽條）
+apple-previews.js           ← Apple Music 30 秒試聽對照表（底部試聽條用；由 scripts/apple-previews.mjs 產生，不要手改）
 songs.js                    ← 歌曲主資料（SONGS、UT、PEN、BEAT、CLIMAX、LIVES、LIVE_VIDEOS、PRACTICE 等）
 song-lyrics.js              ← MV 版逐行同步歌詞、繁中翻譯與應援標記（免建置本機預覽用）
 song-lyrics-live.js         ← 現場版（Live）逐行同步歌詞與應援標記（免建置本機預覽用）

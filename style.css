@@ -18499,3 +18499,587 @@ main.col.venue-main {
     --vf-panel-w: 400px;
   }
 }
+
+/* ── 底部試聽條（js/preview.js）：歌單上的試聽鍵一按，從副歌高潮播 15 秒 ──
+   左邊是 YouTube 播放器（條款：看得到、至少 200×200），當成唱片封套；黑膠從封套後面滑出來、跟著轉；
+   右邊是 PREVIEWING 小標、歌名、計時、練這首、停止。底部有浮動導覽時由腳本把 --pv-lift 墊高。 */
+.pv-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(14, 16, 24, .55);
+  color: #fff;
+  -webkit-backdrop-filter: saturate(170%) blur(14px);
+  backdrop-filter: saturate(170%) blur(14px);
+  box-shadow: 0 6px 14px -8px rgba(0, 0, 0, .5);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: var(--tr-color), var(--tr-press);
+}
+
+.pv-btn::before {
+  content: "";
+  position: absolute;
+  inset: -5px;
+}
+
+.pv-btn svg {
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.pv-btn .pv-ico-off {
+  display: none;
+  fill: currentColor;
+  stroke: none;
+}
+
+.pv-btn.is-on {
+  background: var(--chip-on-bg);
+  color: var(--chip-on-fg);
+}
+
+.pv-btn.is-on .pv-ico-on {
+  display: none;
+}
+
+.pv-btn.is-on .pv-ico-off {
+  display: inline;
+}
+
+@media (hover: hover) {
+  .pv-btn:hover {
+    background: rgba(14, 16, 24, .78);
+  }
+
+  .pv-btn.is-on:hover {
+    background: var(--chip-on-hover);
+  }
+}
+
+.pv-btn:active {
+  transform: scale(.9);
+}
+
+.pv-btn:focus-visible {
+  outline: 2px solid var(--tint);
+  outline-offset: 2px;
+}
+
+/* 封面格（歌曲練習頁、巡演頁）：右上角；有待練書籤時排在書籤左邊 */
+.tile:has(> .pv-btn) {
+  position: relative;
+}
+
+.tile > .pv-btn {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 3;
+}
+
+.tile:has(> .setlist-btn) > .pv-btn {
+  right: 46px;
+}
+
+.tile:has(> .pv-btn) .tile-a .cover-tags {
+  max-width: calc(100% - 92px);
+}
+
+/* 手機的封面格比較小：跟待練書籤一樣縮成 26px */
+@media (max-width: 600px) {
+  .tile > .pv-btn {
+    top: 4px;
+    right: 4px;
+    width: 26px;
+    height: 26px;
+  }
+
+  .tile:has(> .setlist-btn) > .pv-btn {
+    right: 34px;
+  }
+
+  .tile > .pv-btn::before {
+    inset: -8px;
+  }
+
+  .tile > .pv-btn svg {
+    width: 13px;
+    height: 13px;
+  }
+
+  .tile:has(> .pv-btn) .tile-a .cover-tags {
+    max-width: calc(100% - 70px);
+  }
+}
+
+/* 書架卡片（最近幾首）：縮圖右上角 */
+.pv-btn-card {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 3;
+}
+
+li:has(> .pv-btn-card) {
+  position: relative;
+}
+
+/* 歌單列（巡演頁實際歌單，li 是橫排）：列的右邊 */
+.pv-btn-row {
+  align-self: center;
+  margin-right: 8px;
+  background: var(--fill);
+  color: var(--text);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
+}
+
+/* 新手須知的歌名膠囊：膠囊後面一顆小的 */
+li:has(> .pv-btn-pill) {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.pv-btn-pill {
+  align-self: center;
+  width: 28px;
+  height: 28px;
+  background: transparent;
+  color: var(--muted);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
+}
+
+.pv-btn-pill svg {
+  width: 15px;
+  height: 15px;
+}
+
+@media (hover: hover) {
+  .pv-btn-row:hover,
+  .pv-btn-pill:hover {
+    background: var(--fill-hover);
+    color: var(--text);
+  }
+
+  /* 封面格：跟待練書籤一樣，滑過才出現（正在試聽的那首一直顯示） */
+  #songList .tile > .pv-btn,
+  .tour-wall > li > .pv-btn,
+  .tour-tiles > li > .pv-btn {
+    opacity: 0;
+    transition: opacity var(--dur-quick) var(--ease), transform var(--dur-base) var(--ease-spring), background-color var(--dur-hover) var(--ease);
+  }
+
+  #songList .tile > .pv-btn.is-on,
+  #songList .tile:hover > .pv-btn,
+  #songList .tile:focus-within > .pv-btn,
+  .tour-wall > li > .pv-btn.is-on,
+  .tour-wall > li:hover > .pv-btn,
+  .tour-wall > li:focus-within > .pv-btn,
+  .tour-tiles > li > .pv-btn.is-on,
+  .tour-tiles > li:hover > .pv-btn,
+  .tour-tiles > li:focus-within > .pv-btn {
+    opacity: 1;
+  }
+
+  #songList .tile:hover > .pv-btn {
+    transform: translateY(-4px);
+  }
+}
+
+.pv-btn-row.is-on,
+.pv-btn-pill.is-on {
+  background: var(--chip-on-bg);
+  color: var(--chip-on-fg);
+}
+
+/* 試聽條本體：一條細長膠囊（左歌名、中間 CD、右計時＋停止），CD 比條高、上下被切掉 */
+.pv-bar {
+  --pv-c: ;
+  --pv-acc: var(--pv-c, var(--tint));
+  position: fixed;
+  left: 50%;
+  bottom: calc(var(--pv-lift, 0px) + 14px + env(safe-area-inset-bottom, 0px));
+  z-index: 95;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 170px minmax(max-content, 1fr);
+  align-items: center;
+  gap: 16px;
+  width: min(760px, calc(100vw - 24px));
+  height: 64px;
+  padding: 0 12px 0 20px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--card) 86%, transparent);
+  -webkit-backdrop-filter: saturate(160%) blur(20px);
+  backdrop-filter: saturate(160%) blur(20px);
+  box-shadow: var(--menu-shadow);
+  color: var(--text);
+  opacity: 0;
+  visibility: hidden;
+  transform: translate(-50%, calc(100% + 40px));
+  transition: transform var(--dur-slow) var(--ease-in), opacity var(--dur-base) var(--ease), visibility 0s linear var(--dur-slow), bottom var(--dur-base) var(--ease);
+}
+
+.pv-bar.is-on {
+  opacity: 1;
+  visibility: visible;
+  transform: translate(-50%, 0);
+  transition: transform var(--dur-page) var(--ease-out), opacity var(--dur-quick) var(--ease), visibility 0s, bottom var(--dur-base) var(--ease);
+}
+
+.pv-text {
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+}
+
+.pv-eyebrow,
+.pv-msg {
+  overflow: hidden;
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: .14em;
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pv-sub {
+  margin-left: 8px;
+  letter-spacing: .06em;
+}
+
+.pv-msg {
+  display: none;
+  letter-spacing: .02em;
+}
+
+.pv-bar.has-msg .pv-eyebrow {
+  display: none;
+}
+
+.pv-bar.has-msg .pv-msg {
+  display: block;
+}
+
+.pv-title {
+  display: block;
+  overflow: hidden;
+  margin-top: 2px;
+  color: var(--text);
+  font-family: var(--font-ja);
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1.35;
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (hover: hover) {
+  .pv-title:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+
+.pv-title:focus-visible,
+.pv-am:focus-visible {
+  border-radius: 4px;
+  outline: 2px solid var(--tint);
+  outline-offset: 2px;
+}
+
+/* CD：盤面是 MV 截圖，中間透明圈＋孔，表面一層彩虹反光；播放時轉 */
+.pv-cd {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+.pv-cd-disc {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 168px;
+  height: 168px;
+  margin: -84px 0 0 -84px;
+  overflow: hidden;
+  border-radius: 50%;
+  background: #1b1d22;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, .22), 0 6px 20px -6px rgba(0, 0, 0, .45);
+}
+
+.pv-cd-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.pv-cd-img:not([src]) {
+  visibility: hidden;
+}
+
+.pv-cd-disc::before,
+.pv-cd-disc::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.pv-cd-disc::before {
+  background: conic-gradient(from 20deg, rgba(255, 255, 255, 0) 0deg, rgba(120, 220, 255, .3) 30deg, rgba(255, 120, 220, .24) 55deg, rgba(255, 255, 255, 0) 90deg, rgba(255, 255, 255, 0) 180deg, rgba(255, 230, 120, .26) 210deg, rgba(140, 255, 200, .22) 235deg, rgba(255, 255, 255, 0) 270deg);
+  mix-blend-mode: screen;
+}
+
+.pv-cd-disc::after {
+  background:
+    radial-gradient(circle, var(--card) 0 7%, rgba(255, 255, 255, .6) 7.5% 8.5%, rgba(220, 230, 240, .4) 9% 19%, rgba(255, 255, 255, .55) 19.5% 20.5%, transparent 21%),
+    radial-gradient(circle, transparent 0 69%, rgba(255, 255, 255, .25) 69.5% 70%, transparent 70.5%);
+}
+
+.pv-bar.is-playing .pv-cd-disc {
+  animation: pv-spin 3.6s linear infinite;
+}
+
+@keyframes pv-spin {
+  to {
+    rotate: 360deg;
+  }
+}
+
+.pv-right {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  min-width: 0;
+}
+
+.pv-am {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.pv-am svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+@media (hover: hover) {
+  .pv-am:hover {
+    color: var(--text);
+  }
+}
+
+.pv-time {
+  color: var(--muted);
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.pv-cur {
+  color: var(--text);
+}
+
+.pv-stop {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+  transition: var(--tr-color), var(--tr-press);
+}
+
+.pv-stop svg {
+  width: 16px;
+  height: 16px;
+  fill: currentColor;
+}
+
+@media (hover: hover) {
+  .pv-stop:hover {
+    background: var(--fill-hover);
+  }
+}
+
+.pv-stop:active {
+  transform: scale(.92);
+}
+
+.pv-stop:focus-visible {
+  outline: 2px solid var(--tint);
+  outline-offset: 2px;
+}
+
+/* 底邊進度：這首的手燈色 */
+.pv-prog {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 2px;
+}
+
+.pv-prog i {
+  display: block;
+  height: 100%;
+  background: var(--pv-acc);
+  transform: scaleX(0);
+  transform-origin: left;
+}
+
+/* 手機：三行（PREVIEWING／歌名／計時＋Apple Music），CD 和停止鍵在右邊 */
+@media (max-width: 600px) {
+  .pv-bar {
+    grid-template-columns: auto minmax(0, 1fr) 72px auto;
+    grid-template-rows: auto auto auto;
+    grid-template-areas:
+      "eye eye cd stop"
+      "title title cd stop"
+      "time am cd stop";
+    align-content: center;
+    gap: 0 10px;
+    width: calc(100vw - 16px);
+    height: 64px;
+    padding: 0 10px 0 14px;
+    border-radius: 16px;
+    bottom: calc(var(--pv-lift, 0px) + 8px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .pv-text,
+  .pv-right {
+    display: contents;
+  }
+
+  .pv-eyebrow,
+  .pv-msg {
+    grid-area: eye;
+    font-size: 10px;
+    letter-spacing: .1em;
+  }
+
+  .pv-title {
+    grid-area: title;
+    margin-top: 0;
+    font-size: 14px;
+    line-height: 1.3;
+  }
+
+  .pv-time {
+    grid-area: time;
+    font-size: 11px;
+  }
+
+  .pv-am {
+    grid-area: am;
+    justify-self: start;
+    font-size: 10.5px;
+  }
+
+  .pv-am svg {
+    width: 12px;
+    height: 12px;
+  }
+
+  .pv-cd {
+    grid-area: cd;
+    align-self: stretch;
+    height: auto;
+  }
+
+  .pv-stop {
+    grid-area: stop;
+    width: 36px;
+    height: 36px;
+  }
+
+  .pv-sub {
+    display: none;
+  }
+
+  .pv-cd-disc {
+    width: 80px;
+    height: 80px;
+    margin: -40px 0 0 -40px;
+  }
+}
+
+@media (max-width: 350px) {
+  .pv-bar {
+    grid-template-columns: auto minmax(0, 1fr) 0 auto;
+  }
+
+  .pv-cd {
+    display: none;
+  }
+}
+
+/* 減少動態效果：CD 不轉，試聽條只淡入淡出 */
+@media (prefers-reduced-motion: reduce) {
+  .pv-bar,
+  .pv-bar.is-on {
+    transform: translate(-50%, 0);
+    transition: opacity var(--dur-base) var(--ease), visibility 0s linear var(--dur-base);
+  }
+
+  .pv-bar.is-on {
+    transition: opacity var(--dur-base) var(--ease), visibility 0s;
+  }
+
+  .pv-bar.is-playing .pv-cd-disc {
+    animation: none;
+  }
+
+  .pv-btn {
+    transition: none;
+  }
+}

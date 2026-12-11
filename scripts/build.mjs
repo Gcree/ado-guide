@@ -58,6 +58,8 @@ const FRONTEND_SCRIPTS = [
   "js/micro.js",
   "js/share-card.js",
   "js/paper.js",
+  "apple-previews.js",
+  "js/preview.js",
   "app.js"
 ];
 const frontendParts = FRONTEND_SCRIPTS.map(f => {
@@ -72,13 +74,15 @@ const renderModPath = path.join(root, "shared/render.js");
 if (!fs.existsSync(renderModPath)) throw new Error("build.mjs 找不到共用模組：shared/render.js");
 const {
   ACT_MAP, PENC, PEN_ORDER, TIER_LABEL, esc, fmt, isoDuration, isNote, isOffbeat,
-  penOf: sharedPenOf, penDots: sharedPenDots, jaHTML, jaStaticHTML, songCueHighlights,
+  penOf: sharedPenOf, penDots: sharedPenDots, previewBtn, jaHTML, jaStaticHTML, songCueHighlights,
   relatedOf: sharedRelatedOf, songInlineSummary: sharedSongInlineSummary,
   mainAct, lineAct, paperTip, paperActsHTML
 } = require(renderModPath);
 const LYRICS = require(path.join(root, "song-lyrics.js"));
 const LYRICS_LIVE = require(path.join(root, "song-lyrics-live.js"));
 const { SONGS, UT, PEN, BEAT = {}, CLIMAX = {}, SERIES, PRACTICE = {} } = require(path.join(root, "songs.js"));
+// Apple Music 30 秒試聽（scripts/apple-previews.mjs 產生）：底部試聽條用，沒有這個檔就不放試聽鍵
+const APPLE = fs.existsSync(path.join(root, "apple-previews.js")) ? require(path.join(root, "apple-previews.js")) : null;
 const { TOURS = [] } = fs.existsSync(path.join(root, "tours.js")) ? require(path.join(root, "tours.js")) : {};
 // 演唱會新手攻略＆全曲手燈顏色總表（guide/）的三語文案；歌單與顏色由下面從 SONGS 算
 const { GUIDE } = require(path.join(root, "guide-data.js"));
@@ -287,6 +291,8 @@ const [cssOut, songsOut, appOut, karaokeSrcOut] = await Promise.all([
 
 // 新手須知／巡演頁不載主站腳本，全站微互動（js/micro.js）壓縮後直接內嵌
 const microInline = (await minifyJs(read("js/micro.js"))).replace(/<\/script/gi, "<\\/script");
+// 底部試聽條（js/preview.js）：巡演頁、新手須知頁也內嵌一份，首頁跟著 app.js 打包
+const previewInline = (await minifyJs(read("js/preview.js"))).replace(/<\/script/gi, "<\\/script");
 
 // 回報表單（跟 app.js 的 REPORT.form 同一份）：3D 場館頁的座位心得投稿也走這裡
 const REPORT_FORM = "https://docs.google.com/forms/d/e/1FAIpQLSd7f7-x0jHfDrObA4cD7D6HiAyZ2CN2BOiP1gTIffZYKW3XPg/viewform";
@@ -568,6 +574,8 @@ function renderLang(L) {
     : `<span class="thumb thumb-ph" aria-hidden="true" data-ch="${esc([...s.ja][0] || "")}"><span>${esc(s.upcoming ? T("預留曲目") : T("尚無 MV"))}</span></span>`;
   const icon = a => `<svg class="a-${a}" role="img" aria-label="${esc(T(ACT_MAP[a]?.name || a))}"><use href="#${ACT_MAP[a]?.icon || "i-sing"}"/></svg>`;
   const penDots = s => sharedPenDots(s, PEN, T);
+  // 試聽鍵（js/preview.js 的底部試聽條）：Apple Music 有試聽的歌才有（apple-previews.js）
+  const pvBtn = (s, cls) => previewBtn(s, APPLE, L.code, cls);
   const subOf = s => [namePart(s, L.code), s.cover ? T("翻唱") : (s.collab ? T("合作") : ""), s.upcoming ? T("即將發行") : ""].filter(Boolean).join("・");
   const actIcons = s => s.acts.filter(a => a !== "listen").map(icon).join("");
   const tipsOf = s => (s.hold || s.sug ? [] : s.tips || []).map(t => T(t));
@@ -589,7 +597,7 @@ function renderLang(L) {
     const live = s.liveVideo || (s.live && s.yt) ? `<span class="live-tag is-video">${T("Live 影片")}</span>` : "";
     const tags = live;
     const acts = `${actIcons(s)}${s.free ? `<span class="free">${T("自由搖")}</span>` : ""}`;
-    return `<li class="tile"${glow ? ` style="--glow:${glow}"` : ""}><a class="tile-a" href="song/${s.id}/" data-id="${s.id}"><span class="tile-text"><span class="ja" lang="ja">${esc(s.ja)}</span><span class="sub"><span class="zh">${esc(subOf(s))}</span>${penDots(s)}</span></span><span class="cover">${cover}${tags ? `<span class="cover-tags">${tags}</span>` : ""}${acts ? `<span class="acts">${acts}</span>` : ""}<span class="cover-play" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5.2v13.6L19 12z"/></svg></span></span></a></li>`;
+    return `<li class="tile"${glow ? ` style="--glow:${glow}"` : ""}><a class="tile-a" href="song/${s.id}/" data-id="${s.id}"><span class="tile-text"><span class="ja" lang="ja">${esc(s.ja)}</span><span class="sub"><span class="zh">${esc(subOf(s))}</span>${penDots(s)}</span></span><span class="cover">${cover}${tags ? `<span class="cover-tags">${tags}</span>` : ""}${acts ? `<span class="acts">${acts}</span>` : ""}<span class="cover-play" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5.2v13.6L19 12z"/></svg></span></span></a>${pvBtn(s)}</li>`;
   };
   let prevYear = "";
   const perYear = {};
@@ -1061,6 +1069,7 @@ function renderLang(L) {
 
   // ── 巡演預習專頁（tour/<id>/）：獨立靜態頁，不載入主站大型腳本，只掛輕量選單／外觀互動 ──
   const tourInlineScript = `<script>${microInline}</script>
+<script>${previewInline}</script>
 <script>
 (function(){
   var MI=window.ADO_MICRO;
@@ -1785,7 +1794,7 @@ function renderLang(L) {
     const songRow = (s, tag = "", no = 0) => {
       const noHtml = no ? `<span class="tour-set-no">${String(no).padStart(2, "0")}</span>` : "";
       const tipHint = !s.hold && s.tips && s.tips.length ? `<span class="tour-song-tip">${esc(T(s.tips[0]))}</span>` : "";
-      return `<li><a class="song" href="song/${s.id}/" data-id="${s.id}">${noHtml}${thumbHtml(s, 80, 45, true)}<span class="song-main"><span class="name"><span class="ja" lang="ja">${esc(s.ja)}</span><span class="sub"><span class="zh">${esc(subOf(s))}</span>${tag}${penDots(s)}</span>${tipHint}</span><span class="acts">${actIcons(s)}${s.free ? `<span class="free">${T("自由搖")}</span>` : ""}</span></span></a></li>`;
+      return `<li><a class="song" href="song/${s.id}/" data-id="${s.id}">${noHtml}${thumbHtml(s, 80, 45, true)}<span class="song-main"><span class="name"><span class="ja" lang="ja">${esc(s.ja)}</span><span class="sub"><span class="zh">${esc(subOf(s))}</span>${tag}${penDots(s)}</span>${tipHint}</span><span class="acts">${actIcons(s)}${s.free ? `<span class="free">${T("自由搖")}</span>` : ""}</span></span></a>${pvBtn(s, "pv-btn-row")}</li>`;
     };
     // 封面格子：跟歌曲練習頁的音樂牆同一個樣子（封面、歌名疊在下緣、底邊一條手燈色光）；
     // 這台裝置練過的歌（主站記的練習次數）由頁面腳本加 .is-played，封面右上角打勾
@@ -1794,7 +1803,7 @@ function renderLang(L) {
       const cover = s.yt ? `<img class="thumb" src="https://i.ytimg.com/vi/${s.yt}/hqdefault.jpg" alt="" width="480" height="360" decoding="async" loading="lazy">` : thumbHtml(s, 480, 360, true);
       const tags = badge ? `<span class="cover-tags"><span class="tier-tag is-t1">${esc(badge)}</span></span>` : "";
       const acts = `${actIcons(s)}${s.free ? `<span class="free">${T("自由搖")}</span>` : ""}`;
-      return `<li class="tile" data-song="${s.id}"${glow ? ` style="--glow:${glow}"` : ""}><a class="tile-a" href="song/${s.id}/" data-id="${s.id}"><span class="tile-text"><span class="ja" lang="ja">${esc(s.ja)}</span><span class="sub"><span class="zh">${esc(subOf(s))}</span>${penDots(s)}</span></span><span class="cover">${cover}${tags}${acts ? `<span class="acts">${acts}</span>` : ""}<span class="tour-played" aria-hidden="true">${svgIco('<path d="M5 12.5l4.5 4.5L19 7.5"/>')}</span><span class="cover-play" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5.2v13.6L19 12z"/></svg></span></span></a></li>`;
+      return `<li class="tile" data-song="${s.id}"${glow ? ` style="--glow:${glow}"` : ""}><a class="tile-a" href="song/${s.id}/" data-id="${s.id}"><span class="tile-text"><span class="ja" lang="ja">${esc(s.ja)}</span><span class="sub"><span class="zh">${esc(subOf(s))}</span>${penDots(s)}</span></span><span class="cover">${cover}${tags}${acts ? `<span class="acts">${acts}</span>` : ""}<span class="tour-played" aria-hidden="true">${svgIco('<path d="M5 12.5l4.5 4.5L19 7.5"/>')}</span><span class="cover-play" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5.2v13.6L19 12z"/></svg></span></span></a>${pvBtn(s)}</li>`;
     };
     const playBtn = (ids, label, showCount = true) => ids.length
       ? `<a class="pill-btn tour-play" href="${esc(playHref(ids))}">${playIco}<span>${esc(label)}</span>${showCount ? `<span class="tour-play-n">${esc(fmt(UI.songs, ids.length))}</span>` : ""}</a>`
@@ -2610,7 +2619,7 @@ ${fullMain.replace("<!-- vf:langs -->", langs)}
       const cols = colorsOf(s);
       const must = MUST.includes(s.id) ? `${starIco}<span class="sr-only">${esc(GC.mustTag)}：</span>` : "";
       const extra = cols.length > 1 ? `<span class="guide-dots guide-pill-dots" aria-hidden="true">${cols.slice(1).map(dotHtml).join("")}</span><span class="sr-only">（${esc(penInfo.get(s.id).words.join(sep))}）</span>` : "";
-      return `<li><a class="guide-pill-song${must ? " is-must" : ""}" href="song/${s.id}/" data-id="${s.id}">${must}<span lang="ja">${esc(s.ja)}</span>${extra}</a></li>`;
+      return `<li><a class="guide-pill-song${must ? " is-must" : ""}" href="song/${s.id}/" data-id="${s.id}">${must}<span lang="ja">${esc(s.ja)}</span>${extra}</a>${pvBtn(s, "pv-btn-pill")}</li>`;
     };
     const COLOR_SLUG = { 青: "blue", 水: "cyan", 白: "white", 赤: "red", 桃: "pink", 紫: "purple", 橙: "orange", 黄: "yellow", 緑: "green", 彩: "rainbow", none: "none" };
     const colorRows = wallKeys.map(k => ({ k, songs: wallSongs.filter(s => mainOf(s) === k), id: `color-${COLOR_SLUG[k] || "x"}` }));

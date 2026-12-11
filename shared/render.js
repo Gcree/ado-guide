@@ -415,8 +415,27 @@
     return parts.filter(Boolean).join("");
   }
 
+  // ── 試聽鍵（js/preview.js 的底部試聽條）：播 Apple Music 的 30 秒試聽（前 15 秒）；只有 Apple 有試聽的歌才放 ──
+  //    apple 是 apple-previews.js 的 { PREFIX, TRACKS }；CD 盤面用 MV 截圖。建置期（歌曲練習頁、巡演頁、新手須知）和瀏覽器（app.js）共用
+  const PREVIEW_LEN = 15;
+  const PREVIEW_COPY = {
+    zh: { btn: "試聽〈{0}〉" },
+    en: { btn: "Preview “{0}”" },
+    ja: { btn: "「{0}」を試聴" }
+  };
+  function previewBtn(s, apple, lang = "zh", cls = "") {
+    const tr = s && apple && apple.TRACKS && apple.TRACKS[s.id];
+    if (!tr) return "";
+    const copy = PREVIEW_COPY[lang] || PREVIEW_COPY.zh;
+    const label = copy.btn.replace("{0}", s.ja);
+    const img = s.yt ? `https://i.ytimg.com/vi/${s.yt}/mqdefault.jpg` : "";
+    return `<button type="button" class="pv-btn${cls ? ` ${cls}` : ""}" data-pv="${esc(s.id)}" data-pv-src="${esc(apple.PREFIX + tr[1])}" data-pv-am="https://music.apple.com/song/${tr[0]}" data-pv-img="${esc(img)}" data-pv-t="${esc(s.ja)}" aria-pressed="false" aria-label="${esc(label)}" title="${esc(label)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="pv-ico-on" d="M4 13.5V12a8 8 0 0 1 16 0v1.5"/><path class="pv-ico-on" d="M4 14.2a1.7 1.7 0 0 1 1.7-1.7H7a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1H5.7A1.7 1.7 0 0 1 4 17.8zM20 14.2a1.7 1.7 0 0 0-1.7-1.7H17a1 1 0 0 0-1 1v5a1 1 0 0 0 1 1h1.3a1.7 1.7 0 0 0 1.7-1.7z"/><rect class="pv-ico-off" x="7" y="7" width="10" height="10" rx="2"/></svg></button>`;
+  }
+
   return {
     ACT_MAP,
+    PREVIEW_LEN,
+    previewBtn,
     PENC,
     RAINBOW,
     PEN_ORDER,

@@ -1589,6 +1589,78 @@ await test("Mobile-First SEO：手機直拿歌曲頁顯示速覽、時間軸與�
   assert.ok(homeCheck.footTextLen > 50, "footer 應有可見文字");
 }, { viewport: { width: 412, height: 823 }, isMobile: true, hasTouch: true });
 
+// 底部試聽條（js/preview.js）：Apple Music 的試聽音檔換成一段 16 秒的靜音 WAV
+const silentWav = (() => {
+  const rate = 8000, n = rate * 16, b = Buffer.alloc(44 + n, 128);
+  b.write("RIFF", 0); b.writeUInt32LE(36 + n, 4); b.write("WAVEfmt ", 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22);
+  b.writeUInt32LE(rate, 24); b.writeUInt32LE(rate, 28); b.writeUInt16LE(1, 32); b.writeUInt16LE(8, 34); b.write("data", 36); b.writeUInt32LE(n, 40);
+  return b;
+})();
+const routeApple = ctx => ctx.route("https://audio-ssl.itunes.apple.com/**", route => route.fulfill({ contentType: "audio/wav", body: silentWav }));
+const pvState = page => page.evaluate(() => {
+  const bar = document.getElementById("pvBar");
+  if (!bar) return null;
+  const r = bar.getBoundingClientRect();
+  return { on: bar.classList.contains("is-on"), playing: bar.classList.contains("is-playing"), title: bar.querySelector(".pv-title").textContent, time: bar.querySelector(".pv-time").textContent, am: bar.querySelector(".pv-am").getAttribute("href"), h: r.height, bottom: r.bottom, top: r.top, iframes: bar.querySelectorAll("iframe").length };
+});
+
+await test("試聽條：歌曲練習頁按試聽鍵浮出細長條、歌名對、計時走、按別首換歌、停止會關", async (page, ctx) => {
+  await routeApple(ctx);
+  await page.goto(BASE + "songs/");
+  await page.waitForFunction(() => document.querySelectorAll("#songList .pv-btn").length > 5);
+  // 只有 Apple Music 有試聽的歌才有試聽鍵，鍵上帶 Apple 的音檔
+  const btn = page.locator("#songList .pv-btn").first();
+  const info = await btn.evaluate(b => ({ id: b.dataset.pv, t: b.dataset.pvT, src: b.dataset.pvSrc, label: b.getAttribute("aria-label") }));
+  assert.match(info.src, /^https:\/\/audio-ssl\.itunes\.apple\.com\//, "試聽鍵應指向 Apple Music 試聽音檔");
+  assert.ok(info.label.includes(info.t), "試聽鍵要有含歌名的名稱");
+  await btn.scrollIntoViewIfNeeded();
+  await btn.click({ force: true });
+  await page.waitForFunction(() => document.getElementById("pvBar")?.classList.contains("is-playing"), null, { timeout: 8000 });
+  let st = await pvState(page);
+  assert.equal(st.on, true, "按試聽鍵後試聽條應出現");
+  assert.equal(st.title, info.t, "試聽條歌名應是按的那首");
+  assert.equal(st.iframes, 0, "試聽條不放 YouTube 播放器");
+  assert.ok(st.h <= 72, `試聽條應是一條細長條（高 ${st.h}）`);
+  assert.match(st.am, /^https:\/\/music\.apple\.com\/song\/\d+$/, "要有連到 Apple Music 的連結");
+  assert.equal(await btn.getAttribute("aria-pressed"), "true", "正在試聽的鍵 aria-pressed=true");
+  await page.waitForFunction(() => /^00:0[1-9] \/ 00:15$/.test(document.querySelector("#pvBar .pv-time").textContent));
+  // 按別首：換歌，前一顆鍵恢復
+  const btn2 = page.locator("#songList .pv-btn").nth(1);
+  const t2 = await btn2.getAttribute("data-pv-t");
+  await btn2.scrollIntoViewIfNeeded();
+  await btn2.click({ force: true });
+  st = await pvState(page);
+  assert.equal(st.title, t2, "按別首要換成那首");
+  assert.equal(await btn.getAttribute("aria-pressed"), "false");
+  // 停止
+  await page.click("#pvBar .pv-stop");
+  await page.waitForFunction(() => !document.getElementById("pvBar").classList.contains("is-on"));
+  assert.equal(await btn2.getAttribute("aria-pressed"), "false", "停止後試聽鍵恢復");
+  await page.waitForFunction(() => document.getElementById("pvBar").inert, null, { timeout: 2000 });
+});
+
+await test("試聽條：巡演頁、新手須知頁也能試聽；手機版墊在底部導覽上面", async (page, ctx) => {
+  await routeApple(ctx);
+  await page.goto(BASE + "guide/");
+  assert.ok(await page.locator(".guide-pills .pv-btn").count() > 10, "新手須知的歌名膠囊應有試聽鍵");
+  await page.goto(BASE + "tour/utattemita-2027/");
+  const btn = page.locator(".tour-tiles .pv-btn, .tour-wall .pv-btn").first();
+  assert.ok(await page.locator(".pv-btn").count() > 5, "巡演頁應有試聽鍵");
+  const t = await btn.getAttribute("data-pv-t");
+  await btn.scrollIntoViewIfNeeded();
+  await page.evaluate(() => scrollBy(0, 1));
+  await btn.click({ force: true });
+  await page.waitForFunction(() => document.getElementById("pvBar")?.classList.contains("is-on"));
+  await page.waitForTimeout(600);
+  const st = await pvState(page);
+  assert.equal(st.title, t);
+  const nav = await page.evaluate(() => { const el = document.getElementById("tourLocal"); if (!el) return null; const r = el.getBoundingClientRect(), cs = getComputedStyle(el); return cs.position === "fixed" && +cs.opacity > .05 && r.top < innerHeight && r.top > innerHeight / 2 ? r.top : null; });
+  if (nav != null) assert.ok(st.bottom <= nav + 1, `試聽條（底 ${st.bottom}）不能擋到底部導覽（頂 ${nav}）`);
+  assert.ok(st.bottom <= 812 && st.top > 400, "試聽條應在畫面底部");
+  await page.click("#pvBar .pv-stop");
+  await page.waitForFunction(() => !document.getElementById("pvBar").classList.contains("is-on"));
+}, { viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true });
+
 await browser.close();
 server.close();
 console.log(`\n${passed} passed, ${failed} failed`);

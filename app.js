@@ -404,6 +404,8 @@
   const coverHtml = s => s.yt
     ? `<img class="thumb" src="https://i.ytimg.com/vi/${s.yt}/hqdefault.jpg" alt="" width="480" height="360" decoding="async" loading="lazy">`
     : thumb(s, 480, 360, true);
+  // 試聽鍵（js/preview.js 的底部試聽條）：Apple Music 有試聽的歌才有（apple-previews.js）
+  const pvBtn = (s, cls) => (SHARED.previewBtn ? SHARED.previewBtn(s, window.ADO_APPLE, LANG, cls) : "");
   const PLAY_ICO = `<span class="cover-play" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5.2v13.6L19 12z"/></svg></span>`;
   const rowHtml = (s, mySet = new Set(mySetlist), plays = loadPractice(), opt = {}) => {
     const n = plays[s.id] || 0, playsTitle = n ? T("已練 {0} 次", n) : "";
@@ -414,7 +416,7 @@
     const glow = tileGlow(s);
     const tags = `${tierTagOf(s)}${liveTagOf(s)}`;
     const acts = `${actIcons(s)}${s.free ? `<span class="free">${T("自由搖")}</span>` : ""}${sort === "cheer" && s.cheer ? `<span class="cnt">${T("{0} 句", s.cheer)}</span>` : ""}`;
-    return `<li class="tile${n ? " is-played" : ""}"${glow ? ` style="--glow:${glow}"` : ""}><a class="tile-a" href="song/${s.id}/" data-id="${s.id}"><span class="tile-text"><span class="ja" lang="ja">${esc(s.ja)}</span><span class="sub"><span class="zh">${esc(subOf(s))}</span>${penDots(s)}${playsBadge}</span></span><span class="cover">${coverHtml(s)}${tags ? `<span class="cover-tags">${tags}</span>` : ""}${acts ? `<span class="acts">${acts}</span>` : ""}${PLAY_ICO}</span></a>${setlistBtn}</li>`;
+    return `<li class="tile${n ? " is-played" : ""}"${glow ? ` style="--glow:${glow}"` : ""}><a class="tile-a" href="song/${s.id}/" data-id="${s.id}"><span class="tile-text"><span class="ja" lang="ja">${esc(s.ja)}</span><span class="sub"><span class="zh">${esc(subOf(s))}</span>${penDots(s)}${playsBadge}</span></span><span class="cover">${coverHtml(s)}${tags ? `<span class="cover-tags">${tags}</span>` : ""}${acts ? `<span class="acts">${acts}</span>` : ""}${PLAY_ICO}</span></a>${pvBtn(s)}${setlistBtn}</li>`;
   };
   // 年份格：空心大數字＋這一年幾首；只是分隔，螢幕閱讀器略過（清單項目只算歌）
   const yearTileHtml = (y, n) => `<li class="wall-year" aria-hidden="true"><span class="wall-year-n">${y}</span><span class="wall-year-c">${esc(T("{0} 首", n))}</span></li>`;
@@ -508,6 +510,7 @@
       if (y) prevYear = y;
       return yearTile + rowHtml(s, mySet, plays);
     }).join("");
+    if (window.ADO_PREVIEW) ADO_PREVIEW.sync();
     const plain = !term && (filter === "original" || filter === "all"), total = rows.length;
     const allMatchCount = term && filter !== "all" ? SONGS.filter(matchesTerm).length : 0;
     const countText = plain ? T("{0} 首", total) : T("{0} 首符合", total);
@@ -993,7 +996,7 @@
     const shelfPrev = document.getElementById(`${prefix}Prev`);
     const shelfNext = document.getElementById(`${prefix}Next`);
     if (!shelf) return;
-    shelf.innerHTML = songs.map(s => `<li><a class="card" href="song/${s.id}/" data-id="${s.id}">${thumb(s, 320, 180, false)}<span class="card-text">${s.date ? `<span class="card-date">${esc(s.date.replace(/-/g, "."))}</span>` : ""}<span class="card-ja" lang="ja">${esc(s.ja)}</span><span class="card-sub"><span>${esc(subOf(s))}</span><span class="acts">${actIcons(s)}</span></span></span></a></li>`).join("");
+    shelf.innerHTML = songs.map(s => `<li><a class="card" href="song/${s.id}/" data-id="${s.id}">${thumb(s, 320, 180, false)}<span class="card-text">${s.date ? `<span class="card-date">${esc(s.date.replace(/-/g, "."))}</span>` : ""}<span class="card-ja" lang="ja">${esc(s.ja)}</span><span class="card-sub"><span>${esc(subOf(s))}</span><span class="acts">${actIcons(s)}</span></span></span></a>${pvBtn(s, "pv-btn-card")}</li>`).join("");
     let shelfTick = 0;
     function measureShelf() {
       shelfTick = 0;
@@ -2879,6 +2882,7 @@
   }
 
   function openSong(s, t = 0) {
+    if (window.ADO_PREVIEW) ADO_PREVIEW.stop();
     closeSheets(); playerRetries = 0;
     switchSeq++; karaokeLoadSeq++; karaokeLoadingId = null; karaokeTiming = null;
     clearRippleTimers(); lastCueNextHtml = ""; lastTrackPct = -1; blasted = false;
