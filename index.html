@@ -102,10 +102,10 @@
       <button type="button" class="bar-btn icon bar-search-btn" id="barSearchBtn" aria-label="搜尋歌曲" title="搜尋歌曲（快捷鍵 /）" hidden>
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
       </button>
-      <!-- 漢堡選單：外觀、語言、手燈連動程式都收在這裡；語言連結由建置填成這一頁的三種語言版本，換歌時 app.js 會更新 -->
+      <!-- 設定選單（滑桿圖示）：外觀、語言、手燈連動程式都收在這裡；手機的站內導覽是另一顆漢堡（建置時跟導覽一起放進來）；語言連結由建置填成這一頁的三種語言版本，換歌時 app.js 會更新 -->
       <div class="menu">
-        <button type="button" class="bar-btn icon" id="barMenuBtn" aria-label="選單" aria-expanded="false" aria-controls="barMenuPop">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+        <button type="button" class="bar-btn icon bar-set-btn" id="barMenuBtn" aria-label="選單" aria-expanded="false" aria-controls="barMenuPop">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h8M18 7h2M4 17h2M12 17h8"/><circle cx="15" cy="7" r="2.6"/><circle cx="9" cy="17" r="2.6"/></svg>
         </button>
         <div class="pop bar-menu-pop" id="barMenuPop" hidden>
           <p class="pop-h" id="themeH">外觀</p>
@@ -587,6 +587,7 @@
 <script defer src="js/paper.js?v=dev2"></script>
 <script defer src="apple-previews.js?v=dev2"></script>
 <script defer src="js/preview.js?v=dev2"></script>
+<script defer src="js/nav.js?v=dev2"></script>
 <script defer src="app.js?v=dev2"></script>
 <!-- build:app-scripts:end -->
 </body>

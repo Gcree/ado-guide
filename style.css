@@ -2048,7 +2048,7 @@ main.col {
 }
 
 /* 喊聲、手勢：大字放在對話框裡 */
-.alert .big {
+:is(.alert, .try-al) .big {
   font-family: var(--font-ja);
   font-size: clamp(28px, 3.6vw, 44px);
   font-weight: 700;
@@ -2084,12 +2084,13 @@ main.col {
   box-shadow: 0 0 18px var(--act);
 }
 
-/* ── 字卡動畫（app.js 的 AL_* 圖）──
+/* ── 字卡動畫（shared/render.js 的 alertArt；練習應援頁的大字提醒和新手須知的「應援動作試看」.try-al 共用）──
    畫成現場真的會做的樣子：兩隻手在拍、小人在跳、舉著手燈揮、一起唱、握拳喊。
    時間由 app.js 寫入的 --ph（這拍走了多少，0＝拍點）和 --ph2（兩拍一輪）決定：
    動畫一律停住，用負的 animation-delay 對到相位，所以暫停、拖時間軸都跟著 MV。
    每個元素的基本 transform 就是拍點那一刻的姿勢，減少動態（動畫被關掉）時就停在那裡。 */
-.alert {
+.alert,
+.try-al {
   --al-track: var(--line);
   --al-rest: var(--faint);
   --al-kid: #cbd5e1;
@@ -2098,7 +2099,7 @@ main.col {
   --al-shadow: rgba(0, 0, 0, .35);
 }
 
-.alert .al-stage {
+:is(.alert, .try-al) .al-stage {
   display: block;
   width: 160px;
   height: 96px;
@@ -2106,18 +2107,18 @@ main.col {
   overflow: visible;
 }
 
-.alert .al-trio {
+:is(.alert, .try-al) .al-trio {
   width: 150px;
   height: 84px;
 }
 
-.alert .al-shouter {
+:is(.alert, .try-al) .al-shouter {
   width: 76px;
   height: 72px;
   flex: none;
 }
 
-.alert .al-stage * {
+:is(.alert, .try-al) .al-stage * {
   animation-duration: 1s;
   animation-iteration-count: infinite;
   animation-play-state: paused;
@@ -2126,7 +2127,7 @@ main.col {
 }
 
 /* 拍手：兩隻手在拍點合上，彈開時往外傾；反拍那組兩拍一輪，只在第 2、4 拍合上 */
-.alert .al-hand {
+:is(.alert, .try-al) .al-hand {
   fill: color-mix(in srgb, var(--act) 14%, transparent);
   stroke: var(--act);
   stroke-width: 2.4;
@@ -2135,38 +2136,38 @@ main.col {
   transform-box: view-box;
 }
 
-.alert .al-hl,
-.alert .al-hl2 {
+:is(.alert, .try-al) .al-hl,
+:is(.alert, .try-al) .al-hl2 {
   transform-origin: 88px 104px;
 }
 
-.alert .al-hr,
-.alert .al-hr2 {
+:is(.alert, .try-al) .al-hr,
+:is(.alert, .try-al) .al-hr2 {
   transform-origin: 112px 104px;
 }
 
-.alert .al-hl {
+:is(.alert, .try-al) .al-hl {
   transform: translateX(3px);
   animation-name: al-clap-l;
 }
 
-.alert .al-hr {
+:is(.alert, .try-al) .al-hr {
   transform: translateX(-3px);
   animation-name: al-clap-r;
 }
 
-.alert .al-hl2 {
+:is(.alert, .try-al) .al-hl2 {
   transform: translateX(-15px) rotate(-9deg);
   animation-name: al-clap-l2;
 }
 
-.alert .al-hr2 {
+:is(.alert, .try-al) .al-hr2 {
   transform: translateX(15px) rotate(9deg);
   animation-name: al-clap-r2;
 }
 
-.alert .al-burst,
-.alert .al-burst2 {
+:is(.alert, .try-al) .al-burst,
+:is(.alert, .try-al) .al-burst2 {
   fill: none;
   stroke: var(--act);
   stroke-width: 2.4;
@@ -2177,17 +2178,17 @@ main.col {
   animation-timing-function: var(--ease-out);
 }
 
-.alert .al-burst {
+:is(.alert, .try-al) .al-burst {
   animation-name: al-burst;
 }
 
-.alert .al-burst2 {
+:is(.alert, .try-al) .al-burst2 {
   animation-name: al-burst2;
 }
 
-.alert .al-hl2,
-.alert .al-hr2,
-.alert .al-burst2 {
+:is(.alert, .try-al) .al-hl2,
+:is(.alert, .try-al) .al-hr2,
+:is(.alert, .try-al) .al-burst2 {
   animation-delay: calc(var(--ph2, 0) * -1s);
 }
 
@@ -2227,51 +2228,51 @@ main.col {
 }
 
 /* 下面一排拍子記號：亮的是現在這拍（app.js 加 .on） */
-.alert .al-beats circle {
+:is(.alert, .try-al) .al-beats circle {
   fill: var(--al-track);
   transform-box: fill-box;
   transform-origin: center;
   transition: fill .06s var(--ease), transform .06s var(--ease);
 }
 
-.alert .al-beats circle.tgt {
+:is(.alert, .try-al) .al-beats circle.tgt {
   fill: none;
   stroke: var(--act);
   stroke-width: 1.6;
 }
 
-.alert .al-beats circle.on {
+:is(.alert, .try-al) .al-beats circle.on {
   fill: var(--act);
   transform: scale(1.3);
 }
 
-.alert .al-beats .rest {
+:is(.alert, .try-al) .al-beats .rest {
   stroke: var(--al-rest);
   stroke-width: 2.5;
   stroke-linecap: round;
   transition: stroke .06s var(--ease);
 }
 
-.alert .al-beats .rest.on {
+:is(.alert, .try-al) .al-beats .rest.on {
   stroke: var(--text);
 }
 
 /* 正面的小人：圓頭、膠囊身體、短手腳，顏色就是動作色 */
-.alert .al-fill {
+:is(.alert, .try-al) .al-fill {
   fill: var(--act);
 }
 
-.alert .al-limb {
+:is(.alert, .try-al) .al-limb {
   stroke: var(--act);
   stroke-width: 6;
   stroke-linecap: round;
 }
 
-.alert .al-ink {
+:is(.alert, .try-al) .al-ink {
   fill: var(--al-ink);
 }
 
-.alert .al-ink-ln {
+:is(.alert, .try-al) .al-ink-ln {
   fill: none;
   stroke: var(--al-ink);
   stroke-width: 2.2;
@@ -2279,7 +2280,7 @@ main.col {
   stroke-linejoin: round;
 }
 
-.alert .al-mouth {
+:is(.alert, .try-al) .al-mouth {
   transform-box: fill-box;
   transform-origin: center;
   animation-name: al-mouth;
@@ -2292,20 +2293,20 @@ main.col {
 }
 
 /* 大合唱：三個小人一起晃著唱，音符往上飄；下面細線是這句唱到哪裡 */
-.alert .al-sway {
+:is(.alert, .try-al) .al-sway {
   transform-box: fill-box;
   transform-origin: 50% 100%;
   animation-name: al-sway;
   animation-timing-function: var(--ease-sine);
 }
 
-.alert .al-note {
+:is(.alert, .try-al) .al-note {
   fill: var(--act);
   animation-name: al-note;
   animation-timing-function: var(--ease-out);
 }
 
-.alert .al-note path {
+:is(.alert, .try-al) .al-note path {
   fill: none;
   stroke: var(--act);
   stroke-width: 2;
@@ -2313,12 +2314,12 @@ main.col {
   stroke-linejoin: round;
 }
 
-.alert .al-sway,
-.alert .al-note {
+:is(.alert, .try-al) .al-sway,
+:is(.alert, .try-al) .al-note {
   animation-delay: calc(var(--ph2, 0) * -1s);
 }
 
-.alert .al-note.n2 {
+:is(.alert, .try-al) .al-note.n2 {
   animation-delay: calc((var(--ph2, 0) + .5) * -1s);
 }
 
@@ -2333,7 +2334,7 @@ main.col {
   100% { opacity: 0; transform: translateY(-12px); }
 }
 
-.alert .al-prog {
+:is(.alert, .try-al) .al-prog {
   justify-self: stretch;
   height: 3px;
   border-radius: 2px;
@@ -2341,7 +2342,7 @@ main.col {
   overflow: hidden;
 }
 
-.alert .al-prog i {
+:is(.alert, .try-al) .al-prog i {
   display: block;
   height: 100%;
   background: var(--act);
@@ -2350,14 +2351,14 @@ main.col {
 }
 
 /* 喊聲、手勢：握拳往上舉、張大嘴喊，要喊的字在對話框裡，每拍彈一下 */
-.alert .al-shout {
+:is(.alert, .try-al) .al-shout {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
 }
 
-.alert .al-emit {
+:is(.alert, .try-al) .al-emit {
   fill: none;
   stroke: var(--act);
   stroke-width: 2.4;
@@ -2366,20 +2367,20 @@ main.col {
   animation-timing-function: var(--ease-out);
 }
 
-.alert .al-emit.e2 {
+:is(.alert, .try-al) .al-emit.e2 {
   animation-delay: calc((var(--ph, 0) + .9) * -1s);
 }
 
-.alert .al-emit.e3 {
+:is(.alert, .try-al) .al-emit.e3 {
   animation-delay: calc((var(--ph, 0) + .8) * -1s);
 }
 
-.alert .al-bob {
+:is(.alert, .try-al) .al-bob {
   animation-name: al-bob;
   animation-timing-function: var(--ease-out);
 }
 
-.alert .al-fist {
+:is(.alert, .try-al) .al-fist {
   transform-box: fill-box;
   transform-origin: 50% 100%;
   transform: rotate(18deg);
@@ -2387,7 +2388,7 @@ main.col {
   animation-timing-function: var(--ease-out);
 }
 
-.alert .al-bubble {
+:is(.alert, .try-al) .al-bubble {
   position: relative;
   padding: 4px 16px 6px;
   border-radius: 18px;
@@ -2398,7 +2399,7 @@ main.col {
   animation-delay: calc(var(--ph, 0) * -1s);
 }
 
-.alert .al-bubble::before {
+:is(.alert, .try-al) .al-bubble::before {
   content: "";
   position: absolute;
   left: -5px;
@@ -2411,7 +2412,7 @@ main.col {
   transform: rotate(45deg);
 }
 
-.alert .al-bubble .big {
+:is(.alert, .try-al) .al-bubble .big {
   position: relative;
   transform: none;
 }
@@ -2439,7 +2440,7 @@ main.col {
 }
 
 /* 揮手：側面的小人把手燈舉在頭上，手臂幾乎不動，手腕帶著手燈前後揮；拍點揮到前面的黃點 */
-.alert .al-arc {
+:is(.alert, .try-al) .al-arc {
   fill: none;
   stroke: var(--al-rest);
   stroke-width: 2;
@@ -2447,41 +2448,41 @@ main.col {
   stroke-linecap: round;
 }
 
-.alert .al-arc-end {
+:is(.alert, .try-al) .al-arc-end {
   fill: var(--al-rest);
 }
 
-.alert .al-arc-tip {
+:is(.alert, .try-al) .al-arc-tip {
   fill: var(--act);
 }
 
-.alert .al-wfill {
+:is(.alert, .try-al) .al-wfill {
   fill: var(--al-kid);
 }
 
-.alert .al-wlimb {
+:is(.alert, .try-al) .al-wlimb {
   stroke: var(--al-kid);
   stroke-width: 6;
   stroke-linecap: round;
 }
 
-.alert .al-grip {
+:is(.alert, .try-al) .al-grip {
   stroke: var(--al-grip);
   stroke-width: 5;
   stroke-linecap: round;
 }
 
-.alert .al-blade {
+:is(.alert, .try-al) .al-blade {
   stroke: var(--act);
   stroke-width: 8;
   stroke-linecap: round;
 }
 
-.alert .al-ghost .al-blade {
+:is(.alert, .try-al) .al-ghost .al-blade {
   opacity: .2;
 }
 
-.alert .al-warm {
+:is(.alert, .try-al) .al-warm {
   transform-box: view-box;
   transform-origin: 100px 88px;
   transform: rotate(6deg);
@@ -2489,7 +2490,7 @@ main.col {
   animation-timing-function: var(--ease-sine);
 }
 
-.alert .al-light {
+:is(.alert, .try-al) .al-light {
   transform-box: fill-box;
   transform-origin: 50% 100%;
   transform: rotate(25deg);
@@ -2497,16 +2498,16 @@ main.col {
   animation-timing-function: var(--ease-sine);
 }
 
-.alert .al-ghost {
+:is(.alert, .try-al) .al-ghost {
   animation-delay: calc((var(--ph, 0) + .84) * -1s);
 }
 
-.alert .al-glow {
+:is(.alert, .try-al) .al-glow {
   animation-name: al-glow;
   animation-timing-function: var(--ease-out);
 }
 
-.alert .al-wbody {
+:is(.alert, .try-al) .al-wbody {
   animation-name: al-wbob;
   animation-timing-function: var(--ease-out);
 }
@@ -2532,13 +2533,13 @@ main.col {
 }
 
 /* 跳躍：拍點落地蹲低、手放下，起跳時舉起雙手；影子跟著縮放，落地時地面泛起一圈 */
-.alert .al-ground {
+:is(.alert, .try-al) .al-ground {
   stroke: var(--al-track);
   stroke-width: 2;
   stroke-linecap: round;
 }
 
-.alert .al-shadow {
+:is(.alert, .try-al) .al-shadow {
   fill: var(--al-shadow);
   transform-box: fill-box;
   transform-origin: center;
@@ -2546,7 +2547,7 @@ main.col {
   animation-timing-function: var(--ease-sine);
 }
 
-.alert .al-land {
+:is(.alert, .try-al) .al-land {
   fill: none;
   stroke: var(--act);
   stroke-width: 1.5;
@@ -2558,42 +2559,42 @@ main.col {
   animation-timing-function: var(--ease-out);
 }
 
-.alert .al-jump {
+:is(.alert, .try-al) .al-jump {
   transform-box: view-box;
   transform-origin: 100px 106px;
   animation-name: al-jump;
 }
 
-.alert .al-arm-l,
-.alert .al-arm-r {
+:is(.alert, .try-al) .al-arm-l,
+:is(.alert, .try-al) .al-arm-r {
   transform-box: fill-box;
   transform-origin: 50% 100%;
   animation-timing-function: var(--ease-out);
 }
 
-.alert .al-arm-l {
+:is(.alert, .try-al) .al-arm-l {
   transform: rotate(-140deg);
   animation-name: al-arm-l;
 }
 
-.alert .al-arm-r {
+:is(.alert, .try-al) .al-arm-r {
   transform: rotate(140deg);
   animation-name: al-arm-r;
 }
 
-.alert .al-leg-l,
-.alert .al-leg-r {
+:is(.alert, .try-al) .al-leg-l,
+:is(.alert, .try-al) .al-leg-r {
   transform-box: fill-box;
   transform-origin: 50% 0;
   animation-timing-function: var(--ease-sine);
 }
 
-.alert .al-leg-l {
+:is(.alert, .try-al) .al-leg-l {
   transform: rotate(15deg);
   animation-name: al-leg-l;
 }
 
-.alert .al-leg-r {
+:is(.alert, .try-al) .al-leg-r {
   transform: rotate(-15deg);
   animation-name: al-leg-r;
 }
@@ -6083,7 +6084,7 @@ html[data-page="songs"] .list-bar .chips.is-stuck {
 }
 
 #songList.tiles > li,
-.wall-yr-tiles > li {
+#songList .wall-yr-tiles > li {
   position: relative;
   display: block;
   min-width: 0;
@@ -6525,6 +6526,132 @@ html[data-page="songs"] .list-bar .chips.is-stuck {
 
   .tile-a .acts svg:nth-of-type(n+4) {
     display: none;
+  }
+}
+
+/* ── 唱片櫃 ──
+   每張封面後面收著一張黑膠（.tile-a::before，樣子跟最近幾首的 .lw-vinyl 同一張），滑過時封面往上抽、黑膠從右邊滑出來轉。
+   照推出順序時一年是一格櫃子：年份做成唱片行的分隔卡（上面一個小凸耳），每排封面底下一條層板。
+   每張封面自成一層（z-index 0），滑到的那張升到 1，抽出來的黑膠才會蓋在隔壁上面 */
+#songList.tiles > li,
+#songList .wall-yr-tiles > li {
+  z-index: 0;
+}
+
+#songList .tile-a::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: 5%;
+  left: 5%;
+  width: 90%;
+  aspect-ratio: 1;
+  translate: 0 0;
+  transition: translate 560ms var(--ease-spring);
+  animation: lw-spin 3.2s linear infinite paused;
+  pointer-events: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  #songList .tile:hover .tile-a::before {
+    translate: 42% -2%;
+    animation-play-state: running;
+  }
+
+  #songList .tile:hover .cover {
+    transform: translateY(-8px) rotate(-1.2deg);
+  }
+}
+
+#songList .tile-a:focus-visible::before {
+  translate: 30% 0;
+}
+
+/* 櫃子：一年一格，裡面有一點內陰影；每排封面底下一條層板（每張封面的 ::after 往左右各多伸 5px，接成一整條） */
+.wall-yr-tiles {
+  padding: 16px 16px 22px;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--fill) 70%, transparent);
+  box-shadow: inset 0 14px 26px -18px rgba(0, 0, 0, .45), inset 0 0 0 1px color-mix(in srgb, var(--line) 45%, transparent);
+  row-gap: 22px;
+}
+
+.wall-yr-tiles > li::after {
+  content: "";
+  position: absolute;
+  z-index: -2;
+  left: -6px;
+  right: -6px;
+  bottom: -11px;
+  height: 4px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--line) 85%, transparent);
+  box-shadow: 0 2px 0 color-mix(in srgb, var(--ground) 40%, transparent);
+  pointer-events: none;
+}
+
+/* 年份：櫃子上緣一個小凸耳，寫年份和幾首（小字）；不另佔一欄，也不黏住 */
+#songList.is-years > .wall-yr {
+  display: block;
+}
+
+#songList .wall-yr-head {
+  position: relative;
+  top: auto;
+  z-index: 1;
+  display: inline-flex;
+  flex-direction: row;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
+  padding: 8px 16px 6px;
+  border: 0;
+  border-radius: 10px 10px 0 0;
+  background: color-mix(in srgb, var(--fill) 70%, transparent);
+  box-shadow: inset 1px 1px 0 color-mix(in srgb, var(--line) 45%, transparent), inset -1px 0 0 color-mix(in srgb, var(--line) 45%, transparent);
+}
+
+#songList .wall-yr-head .wall-year-n {
+  color: var(--text);
+  -webkit-text-stroke: 0;
+  font-size: 15px;
+  line-height: 1.2;
+  letter-spacing: 0;
+}
+
+#songList .wall-yr-head .wall-year-c {
+  font-size: 12px;
+}
+
+#songList.is-years .wall-yr-tiles {
+  grid-column: auto;
+  border-top-left-radius: 0;
+}
+
+@media (max-width: 600px) {
+  .wall-yr-tiles {
+    margin: 0 -4px;
+    padding: 10px 10px 16px;
+    border-radius: 12px;
+    row-gap: 16px;
+  }
+
+  .wall-yr-tiles > li::after {
+    left: -3px;
+    right: -3px;
+    bottom: -9px;
+    height: 3px;
+  }
+
+  #songList .wall-yr-head {
+    margin: 0 0 0 -4px;
+    padding: 6px 12px 5px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #songList .tile-a::before {
+    animation: none;
   }
 }
 
@@ -7146,31 +7273,146 @@ html:not(.on-song) #fx {
   outline-offset: 2px;
 }
 
+/* 手機頂欄：站內連結收進右上角的漢堡（.bar-nav-btn，js/nav.js），打開是滿版的暗色清單，一行一頁、大字；
+   目前這頁是亮藍色、前面一個點。清單一律用暗色（跟主視覺的暗舞台同一組色），淺色模式也一樣，頂欄的站名和按鈕跟著變淺色 */
+.bar .bar-nav-btn {
+  display: none;
+}
+
+.bar-nav-btn svg path {
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: transform var(--dur-base) var(--ease-spring), opacity var(--dur-quick) var(--ease);
+}
+
 @media (max-width: 760px) {
-  .bar .col {
-    flex-wrap: wrap;
-    row-gap: 2px;
+  .bar .bar-nav-btn {
+    display: inline-flex;
+    order: 20;
   }
 
-  .bar-nav {
-    order: 10;
-    flex: 1 0 100%;
-    margin-right: 0;
-    gap: 0;
-    padding-bottom: 4px;
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-
-  .bar-nav::-webkit-scrollbar {
+  /* 電腦版那條跟著目前這頁滑動的底線（js/micro.js 的 seg）在清單裡用不到 */
+  .bar .bar-nav .seg-ind {
     display: none;
   }
 
-  /* 五個連結在 375px 寬的中文版剛好放得下；更窄或日文放不下時可以左右滑，目前這頁會自己捲進畫面（js/micro.js 的 seg） */
+  .bar .bar-nav,
+  .bar .bar-nav.has-seg {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    margin: 0;
+    padding: calc(env(safe-area-inset-top, 0px) + 84px) max(24px, env(safe-area-inset-right, 0px)) calc(env(safe-area-inset-bottom, 0px) + 40px) max(24px, env(safe-area-inset-left, 0px));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    background:
+      radial-gradient(60% 40% at 100% 0, color-mix(in srgb, #2dc7ff 22%, transparent), transparent 70%),
+      radial-gradient(50% 40% at 0 100%, rgba(255, 122, 168, .16), transparent 70%),
+      #05070d;
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity .28s var(--ease), visibility 0s .28s;
+  }
+
+  .nav-open .bar .bar-nav,
+  .nav-open .bar .bar-nav.has-seg {
+    opacity: 1;
+    visibility: visible;
+    transition: opacity .28s var(--ease), visibility 0s;
+  }
+
+  .bar-nav-link,
+  .bar-nav-link[aria-current="page"] {
+    justify-content: flex-start;
+    gap: 12px;
+    min-height: 68px;
+    padding: 0 4px;
+    border-bottom: 1px solid rgba(148, 163, 184, .18);
+    border-radius: 0;
+    background: none;
+    color: #f8fafc;
+    font-size: 30px;
+    font-weight: 800;
+    letter-spacing: -.03em;
+    opacity: 0;
+    translate: 0 14px;
+    transition: opacity .3s var(--ease), translate .5s cubic-bezier(.16, 1, .3, 1), color var(--dur-hover) var(--ease);
+  }
+
+  .bar-nav-link[aria-current="page"] {
+    color: #2dc7ff;
+  }
+
+  .bar-nav-link[aria-current="page"]::before {
+    content: "";
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: currentColor;
+    box-shadow: 0 0 12px currentColor;
+  }
+
+  .bar-nav-link:active {
+    background: rgba(148, 163, 184, .12);
+    transform: none;
+  }
+
+  .nav-open .bar-nav-link {
+    opacity: 1;
+    translate: none;
+  }
+
+  .nav-open .bar-nav-link:nth-child(2) { transition-delay: 40ms; }
+  .nav-open .bar-nav-link:nth-child(3) { transition-delay: 80ms; }
+  .nav-open .bar-nav-link:nth-child(4) { transition-delay: 120ms; }
+  .nav-open .bar-nav-link:nth-child(5) { transition-delay: 160ms; }
+  .nav-open .bar-nav-link:nth-child(6) { transition-delay: 200ms; }
+
+  /* 打開時：頁面不捲、頂欄不做毛玻璃（毛玻璃會讓裡面的滿版清單只蓋住頂欄那一條），站名和按鈕改淺色 */
+  html.nav-open {
+    overflow: hidden;
+  }
+
+  html.nav-open .bar,
+  html.nav-open .bar.is-stuck {
+    background: transparent !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+
+  html.nav-open .bar :is(.mark, .bar-btn) {
+    --text: #f8fafc;
+    --tint: #2dc7ff;
+    --fill: rgba(148, 163, 184, .16);
+    --fill-hover: rgba(148, 163, 184, .26);
+    --fill-press: rgba(148, 163, 184, .34);
+    color-scheme: dark;
+    color: #f8fafc;
+  }
+
+  /* 漢堡變成 ✕ */
+  .nav-open .bar-nav-btn .nb-1 {
+    transform: translateY(5px) rotate(45deg);
+  }
+
+  .nav-open .bar-nav-btn .nb-2 {
+    opacity: 0;
+  }
+
+  .nav-open .bar-nav-btn .nb-3 {
+    transform: translateY(-5px) rotate(-45deg);
+  }
+}
+
+@media (max-width: 760px) and (prefers-reduced-motion: reduce) {
+  .bar-nav,
   .bar-nav-link {
-    min-height: 34px;
-    padding: 0 8px;
-    font-size: 13.5px;
+    transition: none !important;
+    translate: none;
   }
 }
 
@@ -8501,13 +8743,14 @@ html[lang="ja"] .hero #heroH {
   filter: brightness(.9);
 }
 
-/* 最近幾首（歌曲練習頁）：一大五小。最新那首放大當主打（大封面＋大歌名），其餘五首在右邊一行一首（小封面＋歌名）；
-   不用橫向滑，箭頭和捲動條收起來 */
+/* 最近幾首＝唱片櫃最前面的展示位：一大五小。每首是一張唱片（正方形封套＋後面一張黑膠，圈心是這首的手燈色）。
+   最新那張大大立著、黑膠抽出一截；其餘五首在右邊一行一張，黑膠只露一點邊，滑過才抽出來轉。
+   觸控沒有滑過：主打那張本來就抽出來，看得出是唱片 */
 #latestShelf.latest-wall {
   grid-auto-flow: row;
   grid-auto-columns: auto;
-  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
-  gap: 0 clamp(20px, 3vw, 40px);
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  gap: 0 clamp(24px, 3.4vw, 48px);
   margin: 0;
   padding: 0;
   overflow: visible;
@@ -8528,12 +8771,87 @@ html[lang="ja"] .hero #heroH {
   grid-row: 1 / span 5;
 }
 
-.latest-wall > li:first-child .card {
-  gap: 16px;
+.lw-rec {
+  position: relative;
+  display: block;
+  isolation: isolate;
 }
 
-.latest-wall > li:first-child .thumb {
-  border-radius: 18px;
+.lw-sleeve {
+  position: relative;
+  display: block;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 6px;
+  background: var(--card);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--line) 30%, transparent), 0 22px 40px -24px rgba(0, 0, 0, .7);
+  transition: transform 520ms var(--ease-spring), box-shadow var(--dur-base) var(--ease);
+}
+
+/* YouTube 的 hqdefault 是 4:3 上下有黑邊，放大 1.34 倍切成正方形封套 */
+.latest-wall .lw-sleeve .thumb,
+.latest-wall .card:hover .lw-sleeve .thumb,
+.latest-wall .card:active .lw-sleeve .thumb {
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+  border-radius: 0;
+  object-fit: cover;
+  transform: scale(1.34);
+  filter: none;
+}
+
+.latest-wall .lw-sleeve .thumb-ph {
+  transform: none;
+}
+
+/* 黑膠：細溝紋＋斜斜一道反光，圈心是手燈色，圈心上一個小點看得出在轉（全部歌曲的封面後面也是這張） */
+.lw-vinyl,
+#songList .tile-a::before {
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, #08080a 0 2.4%, transparent 2.8%),
+    radial-gradient(circle at 50% 33%, rgba(255, 255, 255, .7) 0 1.6%, transparent 2.1%),
+    radial-gradient(circle, var(--glow, #d9dce3) 0 30%, #0b0b0e 30.6% 33%, transparent 33.6%),
+    conic-gradient(from 20deg, transparent 0 8%, rgba(255, 255, 255, .17) 14%, transparent 22% 58%, rgba(255, 255, 255, .11) 64%, transparent 72%),
+    repeating-radial-gradient(circle, #111115 0 1.2px, #1d1d22 1.2px 2.6px);
+  box-shadow: 0 14px 30px -14px rgba(0, 0, 0, .7);
+}
+
+.lw-vinyl {
+  position: absolute;
+  z-index: -1;
+  top: 3%;
+  left: 3%;
+  width: 94%;
+  aspect-ratio: 1;
+  translate: 0 0;
+  transition: translate 620ms var(--ease-spring);
+  animation: lw-spin 3.2s linear infinite paused;
+}
+
+@keyframes lw-spin {
+  to {
+    rotate: 360deg;
+  }
+}
+
+/* 主打：封套佔左邊四分之三，黑膠往右抽出一截；滑過再多抽一點、開始轉 */
+.latest-wall > li:first-child .lw-rec {
+  width: 74%;
+}
+
+.latest-wall > li:first-child .lw-vinyl {
+  translate: 33% 0;
+}
+
+.latest-wall > li:first-child .card {
+  gap: 18px;
+}
+
+.latest-wall > li:first-child .pv-btn-card {
+  top: 10px;
+  right: calc(26% + 10px);
 }
 
 .latest-wall > li:first-child .card-date {
@@ -8563,6 +8881,7 @@ html[lang="ja"] .hero #heroH {
   font-size: 14px;
 }
 
+/* 其餘五張：一行一張，黑膠只露一點邊 */
 .latest-wall > li:not(:first-child) {
   border-bottom: 1px solid color-mix(in srgb, var(--line) 60%, transparent);
 }
@@ -8573,19 +8892,54 @@ html[lang="ja"] .hero #heroH {
 
 .latest-wall > li:not(:first-child) .card {
   display: grid;
-  grid-template-columns: clamp(112px, 11vw, 150px) minmax(0, 1fr);
+  grid-template-columns: clamp(100px, 9.5vw, 124px) minmax(0, 1fr);
   align-items: center;
-  gap: 16px;
-  padding: 10px 0;
+  gap: 14px;
+  padding: 12px 0;
 }
 
-.latest-wall > li:not(:first-child) .thumb {
-  border-radius: 9px;
+.latest-wall > li:not(:first-child) .lw-rec {
+  width: 74%;
 }
 
-/* 小的那幾張不抽 CD（版面太窄），主打那張照舊 */
-.latest-wall > li:not(:first-child) .card-disc {
-  display: none;
+.latest-wall > li:not(:first-child) .lw-sleeve {
+  border-radius: 4px;
+}
+
+.latest-wall > li:not(:first-child) .lw-vinyl {
+  translate: 14% 0;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .latest-wall .card:hover .lw-sleeve {
+    transform: translateY(-4px) rotate(-1.5deg);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--glow, var(--line)) 50%, transparent), 0 26px 44px -20px color-mix(in srgb, var(--glow, #000) 70%, transparent);
+  }
+
+  .latest-wall > li:first-child .card:hover .lw-vinyl {
+    translate: 40% 0;
+  }
+
+  .latest-wall > li:not(:first-child) .card:hover .lw-vinyl {
+    translate: 36% 0;
+  }
+
+  .latest-wall .card:hover .lw-vinyl {
+    animation-play-state: running;
+  }
+}
+
+.latest-wall .card:active .lw-sleeve {
+  transform: scale(.97);
+}
+
+.latest-wall .card:focus-visible .lw-sleeve {
+  outline: 3px solid var(--tint);
+  outline-offset: 3px;
+}
+
+.latest-wall .card:focus-visible .lw-vinyl {
+  animation-play-state: running;
 }
 
 @media (max-width: 760px) {
@@ -8603,14 +8957,28 @@ html[lang="ja"] .hero #heroH {
     margin-bottom: 18px;
   }
 
+  .latest-wall > li:first-child .lw-rec {
+    width: 70%;
+  }
+
+  .latest-wall > li:first-child .pv-btn-card {
+    right: calc(30% + 10px);
+  }
+
   .latest-wall > li:not(:first-child) .card {
-    grid-template-columns: 112px minmax(0, 1fr);
+    grid-template-columns: 96px minmax(0, 1fr);
     gap: 12px;
-    padding: 8px 0;
+    padding: 9px 0;
   }
 
   .latest-wall > li:not(:first-child) .card-ja {
     font-size: 15px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lw-vinyl {
+    animation: none;
   }
 }
 
@@ -10102,7 +10470,7 @@ html[lang="ja"] .hero #heroH {
   box-shadow: var(--dot-ring);
 }
 
-:root[data-theme="light"] .alert {
+:root[data-theme="light"] :is(.alert, .try-al) {
   --al-kid: #a7b1c2;
   --al-grip: #cbd5e1;
   --al-shadow: rgba(15, 23, 42, .14);
@@ -15811,11 +16179,36 @@ main.col.tour-main.guide-main {
   max-width: none;
   margin: 0;
   font-family: var(--font-ja);
-  font-size: clamp(48px, 6.4vw, 96px);
+  font-size: clamp(42px, 5.4vw, 76px);
   font-weight: 800;
   line-height: 1;
   letter-spacing: -.05em;
   text-wrap: balance;
+}
+
+/* 主視覺只有一行大標：左邊垂直置中、不換行；手燈扇在右邊從舞台底下升上來 */
+@media (min-width: 601px) {
+  .on-guide .guide-band {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: minmax(0, 1fr);
+  }
+
+  .on-guide .guide-hero-txt {
+    grid-row: 1;
+    grid-column: 1;
+    align-self: center;
+    padding-bottom: clamp(24px, 6vh, 64px);
+  }
+
+  .on-guide .guide-hero h1 {
+    white-space: nowrap;
+  }
+
+  .on-guide .guide-band .guide-fan {
+    grid-row: 1;
+    grid-column: 2;
+    height: min(600px, 70vh);
+  }
 }
 
 /* 每一行是一個詞組：窄的時候只在空格斷（中日文不從詞中間斷開） */
@@ -15893,6 +16286,459 @@ main.col.tour-main.guide-main {
   40% {
     translate: 0 -44px;
     filter: brightness(1.35);
+  }
+}
+
+/* ── 新手須知主視覺：捲動說故事 ──
+   html.gs-on（頁面腳本確認可以播動畫才加）時，外面的軌道拉長、舞台黏在畫面上，往下捲依序換幕（舞台的 data-ch）：
+   0 標題＋手燈扇 → 1 兩件絕對不能做的事 → 2 官方手燈（九色輪流亮）→ 3 出門前檢查（一項一項打勾）→ 縮成圓角卡。
+   沒有 gs-on（沒 JS、減少動態效果）就只有標題那一幕，跟一般主視覺一樣 */
+.gs-ch:not(.gs-intro),
+.gs-dots,
+.gs-cue {
+  display: none;
+}
+
+.gs-on .gs-track {
+  height: 460svh;
+}
+
+.gs-on .gs-stage {
+  position: sticky;
+  top: 0;
+  height: 100svh;
+  min-height: 0;
+}
+
+.gs-on .gs-ch,
+.gs-on .gs-stage .guide-fan,
+.gs-on .gs-cue {
+  transition: opacity .55s var(--ease), translate .9s cubic-bezier(.16, 1, .3, 1), visibility 0s;
+}
+
+/* 標題那一幕離場：往上淡出 */
+.gs-on .gs-stage:not([data-ch="0"]) :is(.gs-intro, .guide-fan, .gs-cue) {
+  opacity: 0;
+  translate: 0 -48px;
+  visibility: hidden;
+  transition: opacity .45s var(--ease), translate .7s cubic-bezier(.16, 1, .3, 1), visibility 0s .45s;
+}
+
+/* 標題那一幕：字放在舞台垂直正中間（不要沉在底下、上面空一大塊） */
+@media (min-width: 601px) {
+
+}
+
+/* 第 1～3 幕：疊在舞台正中間，輪到才浮上來 */
+.gs-on .gs-ch:not(.gs-intro) {
+  position: absolute;
+  inset: calc(var(--bar-h, 60px) + clamp(56px, 10vh, 120px)) var(--pad-x) clamp(72px, 12vh, 120px);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: clamp(20px, 4vh, 40px);
+  opacity: 0;
+  translate: 0 56px;
+  visibility: hidden;
+  transition: opacity .45s var(--ease), translate .7s cubic-bezier(.16, 1, .3, 1), visibility 0s .45s;
+}
+
+.gs-on .gs-stage[data-ch="1"] .gs-ch[data-ch="1"],
+.gs-on .gs-stage[data-ch="2"] .gs-ch[data-ch="2"],
+.gs-on .gs-stage[data-ch="3"] .gs-ch[data-ch="3"] {
+  opacity: 1;
+  translate: none;
+  visibility: visible;
+  transition: opacity .6s var(--ease) .12s, translate .95s cubic-bezier(.16, 1, .3, 1) .12s, visibility 0s;
+}
+
+/* 每一幕的小標：大號碼＋名稱 */
+.gs-k {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  margin: 0;
+  color: var(--faint);
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+}
+
+.gs-k b {
+  color: var(--tint);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 第 1 幕：兩張禁令，紅圈斜線大圖示＋大字 */
+.gs-bans ul {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(24px, 5vw, 72px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.gs-bans li {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: 16px;
+  translate: 0 24px;
+  opacity: 0;
+  transition: opacity .6s var(--ease), translate .9s cubic-bezier(.16, 1, .3, 1);
+}
+
+.gs-on .gs-stage[data-ch="1"] .gs-bans li {
+  translate: none;
+  opacity: 1;
+  transition-delay: calc(.2s + var(--n, 0) * .14s);
+}
+
+.gs-bans li:nth-child(2) {
+  --n: 1;
+}
+
+.gs-ban-ico {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: clamp(76px, 8vw, 116px);
+  aspect-ratio: 1;
+  border: 4px solid #ff5a5f;
+  border-radius: 50%;
+  color: #fff;
+  box-shadow: 0 0 60px -10px rgba(255, 90, 95, .6);
+}
+
+.gs-ban-ico svg {
+  width: 52%;
+  height: 52%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.gs-ban-ico::after {
+  content: "";
+  position: absolute;
+  width: 4px;
+  height: 100%;
+  border-radius: 2px;
+  background: #ff5a5f;
+  rotate: 45deg;
+}
+
+.gs-ban-t {
+  font-family: var(--font-ja);
+  font-size: clamp(26px, 3.6vw, 52px);
+  font-weight: 800;
+  line-height: 1.12;
+  letter-spacing: -.035em;
+  text-wrap: balance;
+}
+
+.gs-ban-d {
+  max-width: 24em;
+  color: var(--muted);
+  font-size: 17px;
+  line-height: 1.6;
+}
+
+/* 第 2 幕：一支大手燈，顏色跟著捲動輪流換（--lamp 由頁面腳本給），整個舞台染上那個顏色 */
+.gs-lamp {
+  --lamp-c: var(--lamp, var(--c0));
+}
+
+.gs-on .gs-ch.gs-lamp {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: clamp(32px, 7vw, 120px);
+}
+
+.gs-lamp .gs-k {
+  grid-column: 1 / -1;
+  align-self: end;
+}
+
+.gs-lamp::before {
+  content: "";
+  position: absolute;
+  inset: -40% -20%;
+  z-index: -1;
+  background: radial-gradient(40% 45% at 22% 55%, color-mix(in srgb, var(--lamp-c) 32%, transparent), transparent 70%);
+  transition: background .35s var(--ease);
+  pointer-events: none;
+}
+
+.gs-stick {
+  position: relative;
+  display: block;
+  justify-self: center;
+  width: clamp(26px, 2.6vw, 38px);
+  height: min(52vh, 460px);
+  rotate: -8deg;
+  border-radius: 20px;
+  background: linear-gradient(to top, #1e2533 0 24%, var(--lamp-c) 24%);
+  box-shadow: 0 -20px 80px -4px var(--lamp-c), 0 0 160px -20px var(--lamp-c);
+  transition: background .35s var(--ease), box-shadow .35s var(--ease);
+  animation: gs-sway 3.2s var(--ease-sine) infinite alternate;
+  transform-origin: 50% 100%;
+}
+
+@keyframes gs-sway {
+  to {
+    rotate: 8deg;
+  }
+}
+
+.gs-lamp-txt {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+/* 手燈那一幕的標題一行排完，不摺 */
+@media (min-width: 601px) {
+  .gs-t {
+    white-space: nowrap;
+  }
+}
+
+.gs-t {
+  margin: 0;
+  font-family: var(--font-ja);
+  font-size: clamp(28px, 3.6vw, 56px);
+  font-weight: 800;
+  line-height: 1.08;
+  letter-spacing: -.04em;
+  text-wrap: balance;
+}
+
+.gs-d {
+  margin: 0;
+  color: var(--muted);
+  font-size: 18px;
+  line-height: 1.6;
+}
+
+/* 第 3 幕：出門前檢查，捲一點勾一項 */
+.gs-checks ul {
+  display: grid;
+  gap: clamp(10px, 2vh, 18px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.gs-checks li {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  color: var(--faint);
+  font-size: clamp(18px, 2.3vw, 30px);
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: -.01em;
+  transition: color .35s var(--ease);
+}
+
+.gs-box {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 1.3em;
+  height: 1.3em;
+  border: 2px solid currentColor;
+  border-radius: 8px;
+  transition: background-color .3s var(--ease), border-color .3s var(--ease);
+}
+
+.gs-box svg {
+  width: 72%;
+  height: 72%;
+  fill: none;
+  stroke: #05070d;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 24;
+  stroke-dashoffset: 24;
+  transition: stroke-dashoffset .4s var(--ease) .08s;
+}
+
+.gs-checks li.is-done {
+  color: var(--text);
+}
+
+.gs-checks li.is-done .gs-box {
+  border-color: var(--tint);
+  background: var(--tint);
+}
+
+.gs-checks li.is-done .gs-box svg {
+  stroke-dashoffset: 0;
+}
+
+/* 左下四個點＝第幾幕；標題那一幕正中間下方有往下捲的箭頭 */
+.gs-on .gs-dots {
+  position: absolute;
+  left: var(--pad-x);
+  bottom: clamp(24px, 4vh, 40px);
+  display: flex;
+  gap: 8px;
+}
+
+.gs-dots i {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, .35);
+  transition: width .45s cubic-bezier(.16, 1, .3, 1), background-color .3s var(--ease);
+}
+
+.gs-stage[data-ch="0"] .gs-dots i:nth-child(1),
+.gs-stage[data-ch="1"] .gs-dots i:nth-child(2),
+.gs-stage[data-ch="2"] .gs-dots i:nth-child(3),
+.gs-stage[data-ch="3"] .gs-dots i:nth-child(4) {
+  width: 28px;
+  background: var(--text);
+}
+
+.gs-on .gs-cue {
+  position: absolute;
+  left: 50%;
+  bottom: clamp(20px, 3.5vh, 36px);
+  display: block;
+  width: 28px;
+  height: 28px;
+  margin-left: -14px;
+  color: var(--faint);
+  animation: gs-cue 1.6s var(--ease-sine) infinite;
+}
+
+.gs-cue svg {
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+@keyframes gs-cue {
+  50% {
+    transform: translateY(8px);
+  }
+}
+
+/* 手機：禁令上下排、手燈和字上下排，字縮一點 */
+@media (max-width: 600px) {
+  .gs-on .gs-ch:not(.gs-intro) {
+    inset: calc(var(--bar-h, 60px) + 56px) var(--pad-x) 72px;
+    gap: 18px;
+  }
+
+  .gs-bans ul {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 28px;
+  }
+
+  .gs-bans li {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    column-gap: 16px;
+    row-gap: 6px;
+  }
+
+  .gs-ban-ico {
+    grid-row: 1 / 3;
+    width: 64px;
+    border-width: 3px;
+  }
+
+  .gs-ban-ico::after {
+    width: 3px;
+  }
+
+  .gs-ban-d {
+    font-size: 15px;
+  }
+
+  .gs-on .gs-ch.gs-lamp {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto auto;
+    justify-items: start;
+    row-gap: 24px;
+  }
+
+  .gs-stick {
+    justify-self: start;
+    height: 32vh;
+    margin-left: 16px;
+  }
+
+  .gs-d {
+    font-size: 16px;
+  }
+
+  .gs-checks li {
+    gap: 12px;
+  }
+}
+
+/* 手機的標題那一幕：舞台固定一個畫面高，英文標題比較長，手燈扇、標題、說明都跟著螢幕高度縮，底下留位置給四個點 */
+@media (max-width: 600px) {
+  .gs-on .on-guide .guide-band,
+  .gs-on .guide-band.gs-stage {
+    min-height: 0;
+    padding-bottom: 64px;
+  }
+
+  .gs-on .on-guide .guide-fan,
+  .gs-on .gs-stage .guide-fan {
+    min-height: 0;
+    margin-top: 4px;
+    padding-bottom: 44px;
+  }
+
+  .gs-on .gs-stage .guide-fan i {
+    height: clamp(64px, 14svh, 170px);
+  }
+
+  .gs-on .gs-stage .guide-hero-txt {
+    gap: 12px;
+  }
+
+  .gs-on .gs-stage h1#guideH {
+    font-size: clamp(32px, min(9.2vw, 5.6svh), 52px);
+  }
+
+  .gs-on .gs-stage .guide-lead {
+    font-size: 15px;
+    line-height: 1.55;
+  }
+
+  .gs-on .gs-stage .guide-cta {
+    margin-top: 2px;
+  }
+
+  .gs-on .gs-cue {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gs-stick,
+  .gs-on .gs-cue {
+    animation: none;
   }
 }
 
@@ -16059,112 +16905,65 @@ main.col.tour-main.guide-main {
   outline-offset: 2px;
 }
 
-.on-guide .try-fig {
-  width: 132px;
-  height: 165px;
-  overflow: visible;
-  fill: none;
-  stroke: var(--text);
-  stroke-width: 5;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+/* 示範圖：跟練習應援頁大字提醒的字卡同一套圖（shared/render.js 的 alertArt，樣式在「字卡動畫」）。
+   一次只顯示一張：沒在示範時是三個小人合唱（不動），按下哪個動作就換成那張；安靜聽沿用合唱的小人，不晃也不唱。
+   時間由頁面腳本寫入 --ph、--ph2（跟練習應援頁一樣），--act 是那個動作的顏色 */
+.on-guide .guide-try-stage:not([class*=" a-"]) {
+  --act: var(--sing);
 }
 
-.on-guide .try-head {
-  fill: var(--card);
+.on-guide .try-al {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-height: 170px;
 }
 
-.on-guide .try-mouth {
-  fill: var(--text);
-  stroke: none;
-  transform-box: fill-box;
-  transform-origin: center;
-  transition: transform var(--dur-quick) var(--ease);
+.on-guide .try-art {
+  display: none;
+  grid-area: 1 / 1;
 }
 
-.on-guide .try-pen {
-  stroke: var(--pl, var(--tint));
-  stroke-width: 7;
-  filter: drop-shadow(0 0 6px var(--pl, var(--tint)));
-  transition: stroke var(--dur-base) var(--ease);
+.on-guide .guide-try-stage:not(.is-playing) .try-art[data-art="sing"],
+.on-guide .guide-try-stage.is-listen .try-art[data-art="sing"],
+.on-guide .guide-try-stage.is-sing .try-art[data-art="sing"],
+.on-guide .guide-try-stage.is-call .try-art[data-art="call"],
+.on-guide .guide-try-stage.is-clap .try-art[data-art="clap"],
+.on-guide .guide-try-stage.is-wave .try-art[data-art="wave"],
+.on-guide .guide-try-stage.is-jump .try-art[data-art="jump"],
+.on-guide .guide-try-stage.is-offbeat .try-art[data-art="offbeat"] {
+  display: block;
 }
 
-.on-guide .try-body,
-.on-guide .try-arm {
-  transform-box: view-box;
+.on-guide .try-al .al-stage {
+  width: min(360px, 100%);
+  height: auto;
 }
 
-.on-guide .try-body {
-  transform-origin: 60px 130px;
+.on-guide .try-al .al-trio {
+  width: min(320px, 100%);
 }
 
-.on-guide .try-arm-l {
-  transform-origin: 52px 52px;
-  transform: rotate(20deg);
+.on-guide .try-al .al-shouter {
+  width: 120px;
+  height: auto;
 }
 
-.on-guide .try-arm-r {
-  transform-origin: 68px 52px;
-  transform: rotate(-20deg);
+.on-guide .try-al .al-shout {
+  max-width: 100%;
 }
 
-.on-guide .is-playing .try-arm,
-.on-guide .is-playing .try-body {
-  animation-delay: var(--lead, 0s);
-  animation-fill-mode: both;
-  animation-timing-function: var(--ease-sine);
+/* 安靜聽：小人站著不動、不唱，音符收起來 */
+.on-guide .guide-try-stage.is-listen .try-al * {
+  animation: none !important;
 }
 
-/* 拍手：每拍在頭上合一次 */
-.on-guide .is-clap .try-arm-l { animation: try-clap-l var(--beat) 8; }
-.on-guide .is-clap .try-arm-r { animation: try-clap-r var(--beat) 8; }
-/* 反拍拍手：兩拍一循環，第 2、4 拍合 */
-.on-guide .is-offbeat .try-arm-l { animation: try-off-l calc(var(--beat) * 2) 4; }
-.on-guide .is-offbeat .try-arm-r { animation: try-off-r calc(var(--beat) * 2) 4; }
-/* 喊聲：拿手燈的手在第 1、3 拍往上衝 */
-.on-guide .is-call .try-arm-r { animation: try-call-r calc(var(--beat) * 2) 4; }
-.on-guide .is-call .try-mouth { transform: scale(1.6, 2.2); }
-/* 揮手：手舉高，整個人兩拍往一邊擺 */
-.on-guide .is-wave .try-arm-l { transform: rotate(160deg); }
-.on-guide .is-wave .try-arm-r { transform: rotate(-160deg); }
-.on-guide .is-wave .try-body { animation: try-sway calc(var(--beat) * 4) 2; }
-/* 跳躍：每拍跳，落地在拍點 */
-.on-guide .is-jump .try-arm-l { transform: rotate(145deg); }
-.on-guide .is-jump .try-arm-r { transform: rotate(-145deg); }
-.on-guide .is-jump .try-body { animation: try-jump var(--beat) 8; }
-/* 大合唱：手燈舉高、嘴巴張開，慢慢晃 */
-.on-guide .is-sing .try-arm-l { transform: rotate(150deg); }
-.on-guide .is-sing .try-arm-r { transform: rotate(-168deg); }
-.on-guide .is-sing .try-mouth { transform: scale(1.5, 2.4); }
-.on-guide .is-sing .try-body { animation: try-sway-soft calc(var(--beat) * 4) 2; }
-
-@keyframes try-clap-l { 0%, 100% { transform: rotate(190deg); } 50% { transform: rotate(135deg); } }
-@keyframes try-clap-r { 0%, 100% { transform: rotate(-190deg); } 50% { transform: rotate(-135deg); } }
-@keyframes try-off-l { 0%, 100% { transform: rotate(135deg); } 50% { transform: rotate(190deg); } }
-@keyframes try-off-r { 0%, 100% { transform: rotate(-135deg); } 50% { transform: rotate(-190deg); } }
-@keyframes try-call-r { 0%, 100% { transform: rotate(-185deg); } 45% { transform: rotate(-110deg); } }
-@keyframes try-sway { 0%, 100% { transform: rotate(-9deg); } 50% { transform: rotate(9deg); } }
-@keyframes try-sway-soft { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(4deg); } }
-@keyframes try-jump { 0%, 100% { transform: translateY(0) scale(1.04, .96); } 45% { transform: translateY(-18px) scale(.97, 1.03); } }
-
-.on-guide .try-bubble {
-  position: absolute;
-  top: 0;
-  right: calc(50% - 116px);
-  padding: 4px 10px;
-  border-radius: 999px;
-  background: var(--call);
-  color: #fff;
-  font-size: 15px;
-  font-weight: 800;
-  opacity: 0;
-  transform: translateY(6px);
-  transition: opacity var(--dur-hover) var(--ease), transform var(--dur-quick) var(--ease-spring);
+.on-guide .guide-try-stage.is-listen .try-al .al-note {
+  display: none;
 }
 
-.on-guide .try-bubble.say {
-  opacity: 1;
-  transform: none;
+.on-guide .guide-try-stage.is-listen .try-al .al-trio {
+  opacity: .55;
 }
 
 .on-guide .try-beats {
@@ -16209,16 +17008,22 @@ main.col.tour-main.guide-main {
   text-wrap: balance;
 }
 
-.on-guide .guide-try-stage .try-bubble {
-  top: 64px;
-  right: calc(50% - 124px);
-}
-
 /* 動作卡：首頁卡片的樣子（--band、大圓角），發光圖示用那個動作的顏色，底下四拍節奏圖（亮的那格是要做的拍） */
 .on-guide .guide-try-btns {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 14px;
+}
+
+/* 七個動作（練習應援頁那套，手勢換成反拍拍手）：最後一張（安靜聽）自己一排，橫著放 */
+.on-guide .guide-try-btn:nth-child(7):last-child {
+  grid-column: 1 / -1;
+  flex-direction: row;
+  align-items: center;
+}
+
+.on-guide .guide-try-btn:nth-child(7):last-child .try-mini {
+  margin-left: auto;
 }
 
 .on-guide .guide-try-btn {
@@ -16586,7 +17391,7 @@ main.col.tour-main.guide-main {
   }
 
   .on-guide .guide-hero h1 {
-    font-size: clamp(40px, 12vw, 56px);
+    font-size: clamp(30px, 9.2vw, 48px);
   }
 
   .on-guide .guide-lead {
@@ -16645,9 +17450,7 @@ main.col.tour-main.guide-main {
 
 @media (prefers-reduced-motion: reduce) {
   .on-guide .guide-band.is-wave .guide-fan i,
-  .on-guide .guide-fan i,
-  .on-guide .is-playing .try-arm,
-  .on-guide .is-playing .try-body {
+  .on-guide .guide-fan i {
     animation: none !important;
   }
 }
@@ -17120,11 +17923,13 @@ main.col.venue-list-main {
   grid-column: 1;
 }
 
+/* 沒有麵包屑：字從舞台上方開始排（不要沉在底下、上面空一大塊） */
 .vh-txt {
   position: relative;
   z-index: 1;
-  grid-row: 2;
-  align-self: end;
+  grid-row: 1 / -1;
+  align-self: start;
+  margin-top: clamp(16px, 7vh, 80px);
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -17358,6 +18163,7 @@ main.col.venue-list-main {
 
   .vh-txt {
     grid-row: 3;
+    margin-top: 0;
   }
 
   .venue-band .venue-list-h1 {
@@ -20051,5 +20857,73 @@ li:has(> .pv-btn-pill) {
 
   .pv-btn {
     transition: none;
+  }
+}
+
+/* ── 手機主視覺的層級（首頁、歌曲練習、沉浸導覽）──
+   一個畫面只講一件事：大標 → 一句說明 → 一個主要動作。其他資訊縮小或收起來（電腦版不變）：
+   首頁的開演倒數縮成一條細的（天數＋日期場館＋箭頭），歌曲練習拿掉「看全部」連結、一句重點和動作圖示，
+   沉浸導覽拿掉英文小標、平面圖小一點，讓場館清單早點出現 */
+@media (max-width: 600px) {
+  .home .hero-sub {
+    font-size: 14px;
+    color: var(--muted);
+  }
+
+  .home .tour-cd {
+    gap: 10px;
+    padding: 6px 6px 6px 12px;
+    background: color-mix(in srgb, var(--fill) 60%, transparent);
+    box-shadow: none;
+  }
+
+  .home .tour-cd .tcd-u:not(:first-child) {
+    display: none;
+  }
+
+  .home .tour-cd .tcd-u b {
+    font-size: 18px;
+  }
+
+  .home .tour-cd .tcd-info {
+    padding-left: 10px;
+  }
+
+  .home .tour-cd .tcd-l1 {
+    font-size: 12.5px;
+  }
+
+  .home .tour-cd .tcd-go {
+    width: 32px;
+    height: 32px;
+  }
+
+  #songsHero .sh-all,
+  #songsHero .sh-why,
+  #songsHero .sh-tip,
+  #songsHero .sh-act-i {
+    display: none;
+  }
+
+  #songsHero .sh-sub {
+    font-size: 14px;
+    color: var(--muted);
+  }
+
+  .venue-band .vh-txt .home-eyebrow {
+    display: none;
+  }
+
+  .venue-band .vh-scene {
+    height: 220px;
+    margin: -16px 0 -28px;
+  }
+
+  .venue-band .vh-tilt {
+    width: min(270px, 72vw);
+  }
+
+  .venue-band .vh-lead {
+    font-size: 15px;
   }
 }

@@ -999,7 +999,7 @@ checkSync("攻略＆手燈小抄（guide/）：三語輸出、sitemap、hreflang
     // 區塊順序：現場規定 → 出發檢查清單 → 應援動作 → 手燈顏色 → 常見問題
     const [iRules, iCheck, iTry, iColors, iFaq] = ["rules", "check", "try", "colors", "faq"].map(id => h.indexOf(`id="${id}" aria-labelledby="${id}H"`));
     assert.ok(iRules > 0 && iRules < iCheck && iCheck < iTry && iTry < iColors && iColors < iFaq, `${p.rel} 區塊順序應為 #rules → #check → #try → #colors → #faq`);
-    assert.equal((h.match(/data-try-act="/g) || []).length, 6, `${p.rel} 應援動作應有 6 個動作`);
+    assert.equal((h.match(/data-try-act="/g) || []).length, 7, `${p.rel} 應援動作應有 7 個動作`);
     assert.equal((h.match(/<input type="checkbox" data-check="/g) || []).length, 9, `${p.rel} 出發檢查清單應有 9 項（含連到 3D 場館頁的「看過座位和入口」）`);
     // 整頁沿用首頁的元件：每段開頭是首頁那種區塊標題（英文小標＋粗標題，標題不帶計數）；
     // 不再有本頁導覽、浮動按鈕、圖示目錄、段落圖示、分組、手燈試色、摺疊式常見問題
@@ -1033,8 +1033,8 @@ checkSync("攻略＆手燈小抄（guide/）：三語輸出、sitemap、hreflang
     assert.match(h, /<div class="home-note is-prep guide-check" data-check-key="guide-check"/, `${p.rel} 出發檢查清單應是首頁那張門票`);
     assert.equal(h.includes('<span class="hn-stamp">READY!</span>'), true, `${p.rel} 門票應有 READY! 章`);
     assert.match(h, /data-check="seat"[\s\S]*?<\/label><a class="guide-check-link" href="venue\/ariake-arena\/">/, `${p.rel} 看座位那項應連到 3D 場館`);
-    // 應援動作：六張動作卡都有圖示，節奏圖（亮的格）跟 data-hits 一致
-    assert.equal((h.match(/<span class="gt-ico"><svg aria-hidden="true"><use href="#i-/g) || []).length, 6, `${p.rel} 每張動作卡都應有圖示`);
+    // 應援動作：七張動作卡都有圖示，節奏圖（亮的格）跟 data-hits 一致
+    assert.equal((h.match(/<span class="gt-ico"><svg aria-hidden="true"><use href="#i-/g) || []).length, 7, `${p.rel} 每張動作卡都應有圖示`);
     for (const m of h.matchAll(/data-hits="([01]{4})"[^>]*>[\s\S]*?<span class="try-mini" aria-hidden="true">([\s\S]*?)<\/span>/g)) {
       assert.equal([...m[2].matchAll(/<i( class="on")?><\/i>/g)].map(x => (x[1] ? "1" : "0")).join(""), m[1], `${p.rel} 節奏圖應跟 data-hits 一致`);
     }
@@ -1057,11 +1057,10 @@ checkSync("攻略＆手燈小抄（guide/）：三語輸出、sitemap、hreflang
     assert.equal((h.match(/<span class="gc-stick" aria-hidden="true"><\/span>/g) || []).length, rowTags.length, `${p.rel} 每張色卡都應有一支手燈`);
     // 必練曲在膠囊上有星號（螢幕閱讀器念出「必練」）
     assert.ok((h.match(/class="guide-pill-song is-must"/g) || []).length >= 5, `${p.rel} 必練曲應有標記`);
-    // 主標：h1 → 一句話 → 兩顆按鈕（去歌曲練習挑歌是主要按鈕、看手燈顏色是淺底按鈕）；旁邊一把手燈扇；頁尾不再重複放導流
-    const hero = h.match(/<section class="stage-hero guide-hero"[\s\S]*?<\/section>/)[0];
-    assert.ok(hero.indexOf("<h1") < hero.indexOf('class="guide-lead"') && hero.indexOf('class="guide-lead"') < hero.indexOf('class="guide-cta"'), `${p.rel} 主標順序應為 h1 → 說明 → 按鈕`);
-    assert.match(hero, new RegExp(`<a class="btn primary guide-home-link" href="songs/">[^<]*${songCount}`), `${p.rel} 主標應有「到歌曲練習挑歌（${songCount} 首）」按鈕`);
-    assert.match(hero, /<a class="btn ghost guide-colors-link" href="guide\/#colors">/, `${p.rel} 主標應有看手燈顏色的按鈕`);
+    // 主標：一行大標（h1 後半留給螢幕閱讀器）＋一句說明，不放按鈕；旁邊一把手燈扇；頁尾不再重複放導流
+    const hero = h.match(/<section class="stage-hero guide-hero[^"]*"[\s\S]*?<\/section>/)[0];
+    assert.match(hero, /<h1 id="guideH">[^<]+<span class="sr-only">[^<]+<\/span><\/h1>\s*<p class="guide-lead">/, `${p.rel} 主標應是一行大標＋給螢幕閱讀器的後半，底下一句說明`);
+    assert.equal(/guide-cta|tour-crumb/.test(hero), false, `${p.rel} 主標不應再有按鈕、麵包屑`);
     assert.ok((hero.match(/<span class="guide-fan" aria-hidden="true">([\s\S]*?)<\/span>/)[1].match(/<i /g) || []).length >= 6, `${p.rel} 主標應有一把手燈扇`);
     assert.equal(/guide-foot-cta|tour-foot-cta/.test(h), false, `${p.rel} 頁尾不應再重複放導流連結`);
   }
@@ -1255,6 +1254,35 @@ await test("巡演專頁（tour/utattemita-2027/）：首頁橫幅導流、倒�
   await extPage.close();
 });
 
+await test("手機頂欄：站內導覽收進右上角漢堡，打開是滿版清單，目前這頁有標示，Esc 關", async page => {
+  // 主站（app.js 打包）、新手須知（內嵌）、沉浸導覽列表（內嵌）各試一次
+  for (const [url, cur] of [["songs/", "songs"], ["guide/", "guide"], ["venue/", "venue"]]) {
+    await page.goto(BASE + url);
+    assert.equal(await page.isVisible(".bar-nav-link"), false, `${url}：手機一進來不應看到導覽連結`);
+    assert.equal(await page.getAttribute("#barNavBtn", "aria-expanded"), "false");
+    await page.click("#barNavBtn");
+    await page.waitForFunction(() => getComputedStyle(document.getElementById("barNav")).opacity === "1");
+    const r = await page.evaluate(() => { const b = document.getElementById("barNav").getBoundingClientRect(); return [b.width, b.height, innerWidth, innerHeight]; });
+    assert.ok(r[0] >= r[2] && r[1] >= r[3], `${url}：導覽清單要滿版：${r.join(",")}`);
+    assert.equal(await page.getAttribute(`#barNav a[data-nav="${cur}"]`, "aria-current"), "page", `${url}：目前這頁要標示`);
+    assert.ok(await page.isVisible('#barNav a[data-nav="tour"]'), `${url}：清單要看得到 2027 巡迴`);
+    await page.keyboard.press("Escape");
+    assert.equal(await page.evaluate(() => document.documentElement.classList.contains("nav-open")), false, `${url}：Esc 要關`);
+  }
+  // 點清單裡的連結會換頁
+  await page.goto(BASE + "venue/");
+  await page.click("#barNavBtn");
+  await page.click('#barNav a[data-nav="songs"]');
+  await page.waitForURL(/\/songs\/$/);
+}, { viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true });
+
+await test("電腦頂欄：導覽連結一排、沒有漢堡，設定鈕名稱講清楚", async page => {
+  await page.goto(BASE + "songs/");
+  assert.equal(await page.isVisible("#barNavBtn"), false, "電腦版不應有漢堡");
+  assert.ok(await page.isVisible('.bar-nav a[data-nav="venue"]'), "電腦版頂欄看得到導覽連結");
+  assert.equal(await page.getAttribute("#barMenuBtn", "aria-label"), "外觀、語言與手燈程式");
+}, { viewport: { width: 1280, height: 900 } });
+
 await test("巡演專頁（手機版面）：無橫向捲動、底部浮動導覽", async page => {
   for (const url of ["tour/utattemita-2027/", "en/tour/utattemita-2027/", "jp/tour/utattemita-2027/"]) {
     await page.goto(BASE + url);
@@ -1318,8 +1346,8 @@ await test("攻略＆手燈小抄（guide/）：首頁導流、規定在手燈�
   assert.match(await prog(), /0/);
   assert.equal(await page.evaluate(() => document.querySelector(".guide-check").classList.contains("is-ready") || !!localStorage.getItem("guide-check")), false, "全部重勾後應清掉章和勾選紀錄");
 
-  // 應援動作：點「反拍拍手」→ 那張卡按下、說明換成那個動作；再點一次停下
-  const off = page.locator('[data-try-act="offbeat"]');
+  // 應援動作：點「拍手」→ 那張卡按下、說明換成那個動作；再點一次停下
+  const off = page.locator('[data-try-act="clap"]');
   await page.locator('[data-try-sound]').click();
   await off.click();
   assert.equal(await off.getAttribute("aria-pressed"), "true");
@@ -1342,18 +1370,6 @@ await test("攻略＆手燈小抄（guide/）：首頁導流、規定在手燈�
   await page.waitForFunction(() => document.querySelectorAll("#lines .ln").length > 0);
   await page.click(".songbar a.ib");
   await page.waitForFunction(() => location.pathname.endsWith("/guide/"));
-
-  // 主標按鈕：看手燈顏色 → 跳到 #colors；到歌曲練習挑歌（曲數＝全部歌）
-  await page.evaluate(() => scrollTo(0, 0));
-  await page.click(".guide-colors-link");
-  await page.waitForFunction(() => location.hash === "#colors" && document.getElementById("colors").getBoundingClientRect().top < innerHeight);
-  await page.evaluate(() => scrollTo(0, 0));
-  await page.click(".guide-home-link");
-  await page.waitForFunction(() => location.pathname === "/songs/");
-  const all = await page.evaluate(() => window.ADO_SONGS.SONGS.length);
-  await page.goBack();
-  await page.waitForFunction(() => location.pathname.endsWith("/guide/"));
-  assert.match(await page.textContent(".guide-home-link"), new RegExp(`${all}`), "去歌曲練習挑歌的曲數應等於全部歌");
 
   // 外觀切換、語言連結
   await page.click("#barMenuBtn");
@@ -1379,20 +1395,20 @@ await test("攻略＆手燈小抄（手機版面）：三語無橫向捲動、�
     const r = await page.evaluate(() => {
       const cw = document.documentElement.clientWidth, cols = s => getComputedStyle(document.querySelector(s)).gridTemplateColumns.split(" ").length;
       const out = sel => [...document.querySelectorAll(sel)].filter(a => a.getBoundingClientRect().right > cw + 0.5).length;
-      // 手燈扇在標題上面：最低的那支（外側幾支會往下沉）也不能壓到英文小標
+      // 手燈扇在標題上面：最低的那支（外側幾支會往下沉）也不能壓到大標
       const fanBottom = Math.max(...[...document.querySelectorAll(".guide-fan i")].map(i => i.getBoundingClientRect().bottom));
       return {
         cols: [cols(".guide-rules"), cols(".guide-try"), cols(".guide-try-btns")],
         wallCols: getComputedStyle(document.querySelector(".guide-wall")).columnCount,
         // 常見問題的泡泡捲到之前是從旁邊滑進來的（還在畫面外），不算超出；真的超出會讓 scrollWidth 變大，上面已經量過
         over: out(".guide-hero, .guide-rule, .guide-check, .guide-try-btn, .guide-color, .guide-pill-song"),
-        fanClear: fanBottom <= document.querySelector(".guide-hero .home-eyebrow").getBoundingClientRect().top + 1
+        fanClear: fanBottom <= document.getElementById("guideH").getBoundingClientRect().top + 1
       };
     });
     assert.deepEqual(r.cols, [1, 1, 2], `${url}：手機規定一欄、舞台和動作卡上下排、動作卡兩欄：${r.cols}`);
     assert.equal(r.wallCols, "1", `${url}：手機色卡應排成一欄`);
     assert.equal(r.over, 0, `${url}：有卡片、膠囊或對話泡泡超出畫面`);
-    assert.equal(r.fanClear, true, `${url}：主標的手燈扇壓到英文小標`);
+    assert.equal(r.fanClear, true, `${url}：主標的手燈扇壓到大標`);
   }
 }, { viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true });
 

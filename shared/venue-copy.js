@@ -6,10 +6,10 @@
 })(typeof globalThis !== "undefined" ? globalThis : this, function () {
   return {
     zh: {
-      nav: "3D 場館",
-      listTitle: "3D 場館：坐進你的位子看 Ado 籠子多遠｜歌ってみたツアー2027",
-      listDesc: "歌ってみたツアー2027 有 3D 場館頁的場地一覽：輸入座號直接坐到位子上，看離 Ado 的籠子多遠、要往哪邊轉頭。依官方座位數與公開資料建模，舞台和票種分區是預測。",
-      listH1: "3D 場館",
+      nav: "沉浸導覽",
+      listTitle: "沉浸導覽：在 3D 場館坐進你的位子，看 Ado 籠子多遠｜歌ってみたツアー2027",
+      listDesc: "歌ってみたツアー2027 的沉浸導覽：每個場館都做成 3D，輸入座號直接坐到位子上，看離 Ado 的籠子多遠、要往哪邊轉頭。依官方座位數與公開資料建模，舞台和票種分區是預測。",
+      listH1: "沉浸導覽",
       homeDesc: "先看自己坐哪",
       listShows: "{0} 場",
       // 列表頁主視覺：一句話＋小字說明（原本常見問題「準不準」那題的重點）
@@ -20,7 +20,7 @@
       listMore: "其他場館",
       title: "{0} 3D 座位視野：輸入座號看 Ado 籠子多遠｜歌ってみたツアー2027",
       desc: "{0}（{1}）的 3D 場館：輸入區、排、號，直接坐到你的位子上，看離 Ado 的籠子多遠、要往哪邊轉頭、坐著和站著看起來差多少，連結可以分享。依官方座位數與平面圖建模，舞台和票種分區是預測。",
-      badge: "3D 場館・預覽版",
+      badge: "沉浸導覽・預覽版",
       h1: "{0} 3D 座位視野",
       lead: "輸入票上的區、排、號，提早坐進你的位子：離籠子多遠、要往哪邊轉頭、坐著站著看起來差多少。",
       disclaimer: "場館模型是依官方座位數、公開平面圖與剖面資料建的，舞台、籠子、螢幕的位置和大小是依過去公演推測，票種對應的區域和地板分區也是預測。實際以主辦公布與現場為準，僅供參考。",
@@ -134,7 +134,7 @@
       // 全螢幕版面（場館畫面上浮著的按鈕、選單、底部面板）
       ui: {
         menu: "選單", close: "關閉", pages: "網站", home: "首頁", songs: "歌曲練習", guide: "新手須知",
-        thisVenue: "這個場館", venues: "全部 3D 場館", faq: "場館常見問題", lang: "語言",
+        thisVenue: "這個場館", venues: "全部場館（沉浸導覽）", faq: "場館常見問題", lang: "語言",
         switchVenue: "切換場館", adjust: "調整", editSeat: "改座位", view: "視角",
         hideUi: "隱藏介面", showUi: "顯示介面", collapse: "收起", expand: "展開", more: "詳細", less: "精簡",
         tabSeat: "座位", tabSong: "歌曲設定", tabCmp: "比較", zoom: "倍數", share: "分享", now: "目前",
@@ -152,9 +152,9 @@
     },
     en: {
       nav: "3D Venue",
-      listTitle: "3D venues: sit in your seat and see how far Ado's cage is | Utattemita Tour 2027",
-      listDesc: "Venues of the Utattemita Tour 2027 with a 3D seat view: enter your seat and see how far Ado's cage is and which way to look. Modelled from official seat counts and public data; the stage and ticket areas are predictions.",
-      listH1: "3D venues",
+      listTitle: "Immersive View: sit in your seat in a 3D venue and see how far Ado's cage is | Utattemita Tour 2027",
+      listDesc: "Immersive View for the Utattemita Tour 2027, every venue in 3D: enter your seat and see how far Ado's cage is and which way to look. Modelled from official seat counts and public data; the stage and ticket areas are predictions.",
+      listH1: "Immersive View",
       homeDesc: "See where you'll sit first",
       listShows: "{0} shows",
       listLead: "Enter your seat number and sit right in it: see how far Ado's cage is and which way to look.",
@@ -163,7 +163,7 @@
       listMore: "Other venues",
       title: "{0} 3D Seat View: How Far Is Ado's Cage From Your Seat | Utattemita Tour 2027",
       desc: "A 3D model of {0} ({1}): enter your block, row and seat to sit in your spot, see how far Ado's cage is, which way to look, and how sitting vs standing changes the view. Shareable links. Built from official seat counts and floor plans; the stage and ticket zones are predictions.",
-      badge: "3D Venue · Preview",
+      badge: "Immersive View · Preview",
       h1: "{0} 3D Seat View",
       lead: "Enter the block, row and seat on your ticket and sit in your spot early: how far the cage is, which way to turn, and how sitting vs standing looks.",
       disclaimer: "The venue model is built from official seat counts, public floor plans and section data. The stage, cage and screen positions and sizes are estimated from past shows, and the ticket zones and floor layout are predictions. Always defer to the organizer and the venue. For reference only.",
@@ -277,7 +277,7 @@
       // Full-screen layout (controls floating over the venue view, menu, bottom panel)
       ui: {
         menu: "Menu", close: "Close", pages: "Site", home: "Home", songs: "Songs", guide: "Guide",
-        thisVenue: "This venue", venues: "All 3D venues", faq: "Venue FAQ", lang: "Language",
+        thisVenue: "This venue", venues: "All venues (Immersive View)", faq: "Venue FAQ", lang: "Language",
         switchVenue: "Switch venue", adjust: "Adjust", editSeat: "Change seat", view: "View",
         hideUi: "Hide controls", showUi: "Show controls", collapse: "Collapse", expand: "Expand", more: "Details", less: "Less",
         tabSeat: "Seat", tabSong: "Song", tabCmp: "Compare", zoom: "Zoom", share: "Share", now: "Current",
@@ -294,10 +294,10 @@
       ]
     },
     ja: {
-      nav: "3D会場",
-      listTitle: "3D会場：自分の席から Ado の檻までの距離をチェック｜歌ってみたツアー2027",
-      listDesc: "歌ってみたツアー2027 の 3D 会場ページ一覧。席番号を入れるとその席に座って、Ado の檻までの距離や向きが見られます。公式の座席数と公開資料をもとにしたモデルで、ステージと券種エリアは予想です。",
-      listH1: "3D会場",
+      nav: "没入ビュー",
+      listTitle: "没入ビュー：3D 会場で自分の席から Ado の檻までの距離をチェック｜歌ってみたツアー2027",
+      listDesc: "歌ってみたツアー2027 の没入ビュー（3D 会場）一覧。席番号を入れるとその席に座って、Ado の檻までの距離や向きが見られます。公式の座席数と公開資料をもとにしたモデルで、ステージと券種エリアは予想です。",
+      listH1: "没入ビュー",
       homeDesc: "まず自分の席をチェック",
       listShows: "{0} 公演",
       listLead: "席番号を入れると、その席に座れます。Ado の檻までの距離や、どっちを向けばいいかがわかります。",
@@ -306,7 +306,7 @@
       listMore: "ほかの会場",
       title: "{0} 3D座席ビュー：座席番号でAdoの檻までの距離をチェック｜歌ってみたツアー2027",
       desc: "{0}（{1}）の3D会場。ブロック・列・番号を入れると自分の席に座れて、Adoの檻までの距離、どっちを向けばいいか、座ったときと立ったときの見え方の違いがわかります。リンクで共有可能。公式の座席数と平面図をもとに作成、ステージと券種のエリアは予想です。",
-      badge: "3D会場・プレビュー版",
+      badge: "没入ビュー・プレビュー版",
       h1: "{0} 3D座席ビュー",
       lead: "チケットのブロック・列・番号を入れて、ひと足先に自分の席へ。檻までの距離、向く方向、座ったときと立ったときの見え方がわかります。",
       disclaimer: "会場モデルは公式の座席数・公開されている平面図・断面資料をもとに作成しています。ステージ・檻・スクリーンの位置と大きさは過去の公演からの推測で、券種ごとのエリアとアリーナのブロック割りも予想です。実際は主催者の発表と現地に従ってください。参考程度にどうぞ。",
@@ -420,7 +420,7 @@
       // 全画面レイアウト（会場の上に浮かぶボタン、メニュー、下のパネル）
       ui: {
         menu: "メニュー", close: "閉じる", pages: "サイト", home: "トップ", songs: "曲で練習", guide: "初心者ガイド",
-        thisVenue: "この会場", venues: "3D 会場一覧", faq: "会場のよくある質問", lang: "言語",
+        thisVenue: "この会場", venues: "会場一覧（没入ビュー）", faq: "会場のよくある質問", lang: "言語",
         switchVenue: "会場を切り替え", adjust: "調整", editSeat: "座席を変更", view: "視点",
         hideUi: "UI を隠す", showUi: "UI を表示", collapse: "閉じる", expand: "開く", more: "詳細", less: "簡易",
         tabSeat: "座席", tabSong: "曲の設定", tabCmp: "比較", zoom: "倍率", share: "共有", now: "現在",

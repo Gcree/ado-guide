@@ -22,7 +22,7 @@
         desc: "第一次去 Ado 演唱會先看這頁：場內全程禁止拍照錄影、不能帶望遠鏡、官方手燈中控和藍色玫瑰 Dress Code，再附上每首歌的手燈顏色。",
         shortName: "新手須知＆手燈顏色",
         h1: "Ado 演唱會新手須知＆手燈顏色",
-        h1Lines: ["Ado 演唱會", "新手須知", "＆手燈顏色"],   // 主視覺大標題的斷行（合起來要等於 h1）
+        h1Lines: ["Ado 演唱會新手須知", "＆手燈顏色"],   // 主視覺大標題：第一行主標、第二行小一號（合起來要等於 h1）
         lead: "兩件絕對不能做的事、手燈怎麼用、出門帶什麼——出發前花三分鐘看完就好。應援不用全背，跟著 Ado 就對了。",
         rulesTitle: "現場規定",
         rulesNote: "各場規定可能略有不同，出發前請再確認該場官方網站與票券上的注意事項。",
@@ -40,12 +40,13 @@
         tryIdle: "點右邊任一個動作開始示範",
         tryCall: "Hey!",
         tryActs: [
-          { id: "clap", act: "clap", name: "拍手", how: "每一拍都拍：1・2・3・4", hits: "1111" },
-          { id: "offbeat", act: "clap", name: "反拍拍手", how: "空・拍・空・拍：只在第 2、4 拍拍", hits: "0101" },
+          { id: "sing", act: "sing", name: "大合唱", how: "手燈舉高跟著一起唱，身體慢慢晃", hits: "1000" },
           { id: "call", act: "call", name: "喊聲", how: "跟著拍子喊短句，常見是第 1、3 拍", hits: "1010" },
-          { id: "wave", act: "wave", name: "揮手", how: "手舉高，兩拍往一邊揮", hits: "1010" },
+          { id: "clap", act: "clap", name: "拍手", how: "每一拍都拍：1・2・3・4", hits: "1111" },
+          { id: "wave", act: "wave", name: "舉手揮動", how: "手舉高，兩拍往一邊揮", hits: "1010" },
           { id: "jump", act: "jump", name: "跳躍", how: "每拍跳一下，落地踩在拍子上", hits: "1111" },
-          { id: "sing", act: "sing", name: "大合唱", how: "手燈舉高跟著一起唱，身體慢慢晃", hits: "1000" }
+          { id: "offbeat", act: "clap", name: "反拍拍手", how: "空・拍・空・拍：只在第 2、4 拍拍", hits: "0101" },
+          { id: "listen", act: "listen", name: "安靜聽", how: "不喊不拍，手燈放低，這段留給 Ado 唱", hits: "0000" }
         ],
         checks: [
           { id: "ticket", text: "電子票券打得開，手機充飽電、帶行動電源" },
@@ -56,7 +57,7 @@
           { id: "silent", text: "手機轉靜音，進場後收進包包，全程不拍照錄影" },
           { id: "shoes", text: "穿好走的鞋；想配合 Dress Code 就帶點藍色或玫瑰" },
           { id: "offline", text: "網站加到主畫面、先開過想練的歌，排隊時收訊差也能複習" },
-          { id: "seat", text: "看過自己的座位在場館哪裡、從哪個入口進，先走一次怎麼到座位", link: "venue/ariake-arena/", linkText: "有明アリーナ 3D 場館", home: false }
+          { id: "seat", text: "看過自己的座位在場館哪裡、從哪個入口進，先走一次怎麼到座位", link: "venue/ariake-arena/", linkText: "有明アリーナ沉浸導覽", home: false }
         ],
         rules: [
           {
@@ -147,7 +148,7 @@
         desc: "First Ado concert? The rules that matter (no photos, no binoculars, penlight sync, blue-rose dress code) plus the penlight color for every song.",
         shortName: "Beginner Guide & Colors",
         h1: "Ado Concert Beginner Guide & Lightstick Colors",
-        h1Lines: ["Ado Concert", "Beginner Guide", "& Lightstick Colors"],
+        h1Lines: ["Ado Concert Beginner Guide", "& Lightstick Colors"],
         lead: "Two things you must never do, how the penlight works, what to pack — a three-minute read before you go. No need to memorize every chant; just follow Ado.",
         rulesTitle: "Venue Rules",
         rulesNote: "Rules can vary by show. Double-check the official website and your ticket guidelines before you go.",
@@ -162,12 +163,13 @@
         tryIdle: "Tap a move to start the demo",
         tryCall: "Hey!",
         tryActs: [
-          { id: "clap", act: "clap", name: "Clap", how: "Clap on every beat: 1 · 2 · 3 · 4", hits: "1111" },
-          { id: "offbeat", act: "clap", name: "Off-beat clap", how: "Rest · clap · rest · clap — only on beats 2 and 4", hits: "0101" },
+          { id: "sing", act: "sing", name: "Sing-along", how: "Penlight up, sing along and sway slowly", hits: "1000" },
           { id: "call", act: "call", name: "Call", how: "Shout short phrases on the beat, usually 1 and 3", hits: "1010" },
-          { id: "wave", act: "wave", name: "Wave", how: "Arms up, sway to one side every two beats", hits: "1010" },
+          { id: "clap", act: "clap", name: "Clap", how: "Clap on every beat: 1 · 2 · 3 · 4", hits: "1111" },
+          { id: "wave", act: "wave", name: "Hands up & wave", how: "Arms up, sway to one side every two beats", hits: "1010" },
           { id: "jump", act: "jump", name: "Jump", how: "Jump every beat and land on the beat", hits: "1111" },
-          { id: "sing", act: "sing", name: "Sing-along", how: "Penlight up, sing along and sway slowly", hits: "1000" }
+          { id: "offbeat", act: "clap", name: "Off-beat clap", how: "Rest · clap · rest · clap — only on beats 2 and 4", hits: "0101" },
+          { id: "listen", act: "listen", name: "Just listen", how: "No calls, no claps, penlight low: this part is Ado's", hits: "0000" }
         ],
         checks: [
           { id: "ticket", text: "E-ticket opens; phone fully charged, power bank packed" },
@@ -178,7 +180,7 @@
           { id: "silent", text: "Phone on silent and put away inside — no photos or video" },
           { id: "shoes", text: "Comfortable shoes; a touch of blue or roses if you're joining the dress code" },
           { id: "offline", text: "Site added to your home screen and songs opened once, so you can review in the queue even with weak signal" },
-          { id: "seat", text: "Checked where your seat is, which gate to use, and walked the route once", link: "venue/ariake-arena/", linkText: "Ariake Arena 3D venue", home: false }
+          { id: "seat", text: "Checked where your seat is, which gate to use, and walked the route once", link: "venue/ariake-arena/", linkText: "Ariake Arena in Immersive View", home: false }
         ],
         rules: [
           {
@@ -266,7 +268,7 @@
         desc: "初めての Ado ライブで押さえたい撮影禁止・双眼鏡禁止・公式ペンライトの無線制御・青い薔薇ドレスコードと、全曲のペンライト色。",
         shortName: "初心者ガイド＆ペンライト色",
         h1: "Ado ライブ初心者ガイド＆ペンライト色早見表",
-        h1Lines: ["Ado ライブ", "初心者ガイド", "＆ペンライト", "色早見表"],
+        h1Lines: ["Ado ライブ初心者ガイド", "＆ペンライト色早見表"],
         lead: "絶対NGの2つ、ペンライトの使い方、持ち物——出発前の3分でチェック。コールは全部覚えなくても大丈夫、Ado に合わせればOK。",
         rulesTitle: "会場ルール",
         rulesNote: "公演ごとに細かな規定が異なる場合があります。出発前に公式サイトとチケットの注意事項を必ず確認してください。",
@@ -281,12 +283,13 @@
         tryIdle: "右のアクションをタップしてデモ開始",
         tryCall: "Hey!",
         tryActs: [
-          { id: "clap", act: "clap", name: "クラップ", how: "毎拍たたく：1・2・3・4", hits: "1111" },
-          { id: "offbeat", act: "clap", name: "裏拍クラップ", how: "ウン・パン・ウン・パン：2拍目と4拍目だけ", hits: "0101" },
+          { id: "sing", act: "sing", name: "合唱", how: "ペンライトを掲げて一緒に歌い、ゆっくり揺れる", hits: "1000" },
           { id: "call", act: "call", name: "コール", how: "拍に合わせて短く叫ぶ。1拍目と3拍目が多い", hits: "1010" },
-          { id: "wave", act: "wave", name: "ウェーブ", how: "腕を上げて2拍ごとに左右へ振る", hits: "1010" },
+          { id: "clap", act: "clap", name: "手拍子", how: "毎拍たたく：1・2・3・4", hits: "1111" },
+          { id: "wave", act: "wave", name: "手を振る", how: "腕を上げて2拍ごとに左右へ振る", hits: "1010" },
           { id: "jump", act: "jump", name: "ジャンプ", how: "毎拍ジャンプ、着地を拍に合わせる", hits: "1111" },
-          { id: "sing", act: "sing", name: "シンガロング", how: "ペンライトを掲げて一緒に歌い、ゆっくり揺れる", hits: "1000" }
+          { id: "offbeat", act: "clap", name: "裏拍クラップ", how: "ウン・パン・ウン・パン：2拍目と4拍目だけ", hits: "0101" },
+          { id: "listen", act: "listen", name: "静かに聴く", how: "コールも手拍子もなし。ペンライトを下げて Ado の歌を聴く", hits: "0000" }
         ],
         checks: [
           { id: "ticket", text: "電子チケットが開ける・スマホは満充電、モバイルバッテリーも持った" },
@@ -297,7 +300,7 @@
           { id: "silent", text: "スマホはマナーモード、入場後はカバンへ。撮影・録音・録画はしない" },
           { id: "shoes", text: "歩きやすい靴。ドレスコードに乗るなら青やバラを少し" },
           { id: "offline", text: "サイトをホーム画面に追加し、練習したい曲を一度開いておいた（電波が弱い待機列でも復習できる）" },
-          { id: "seat", text: "自分の席が会場のどこか、どの入口から入るか確認し、席までの道を一度歩いてみた", link: "venue/ariake-arena/", linkText: "有明アリーナ 3D会場", home: false }
+          { id: "seat", text: "自分の席が会場のどこか、どの入口から入るか確認し、席までの道を一度歩いてみた", link: "venue/ariake-arena/", linkText: "有明アリーナ没入ビュー", home: false }
         ],
         rules: [
           {

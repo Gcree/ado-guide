@@ -60,6 +60,7 @@ const FRONTEND_SCRIPTS = [
   "js/paper.js",
   "apple-previews.js",
   "js/preview.js",
+  "js/nav.js",
   "app.js"
 ];
 const frontendParts = FRONTEND_SCRIPTS.map(f => {
@@ -76,7 +77,7 @@ const {
   ACT_MAP, PENC, PEN_ORDER, TIER_LABEL, esc, fmt, isoDuration, isNote, isOffbeat,
   penOf: sharedPenOf, penDots: sharedPenDots, previewBtn, jaHTML, jaStaticHTML, songCueHighlights,
   relatedOf: sharedRelatedOf, songInlineSummary: sharedSongInlineSummary,
-  mainAct, lineAct, paperTip, paperActsHTML
+  mainAct, lineAct, paperTip, paperActsHTML, alertArt
 } = require(renderModPath);
 const LYRICS = require(path.join(root, "song-lyrics.js"));
 const LYRICS_LIVE = require(path.join(root, "song-lyrics-live.js"));
@@ -293,6 +294,8 @@ const [cssOut, songsOut, appOut, karaokeSrcOut] = await Promise.all([
 const microInline = (await minifyJs(read("js/micro.js"))).replace(/<\/script/gi, "<\\/script");
 // 底部試聽條（js/preview.js）：巡演頁、新手須知頁也內嵌一份，首頁跟著 app.js 打包
 const previewInline = (await minifyJs(read("js/preview.js"))).replace(/<\/script/gi, "<\\/script");
+// 手機頂欄的漢堡選單（js/nav.js）：同上，巡演、新手須知、沉浸導覽頁內嵌一份
+const navInline = (await minifyJs(read("js/nav.js"))).replace(/<\/script/gi, "<\\/script");
 
 // 回報表單（跟 app.js 的 REPORT.form 同一份）：3D 場館頁的座位心得投稿也走這裡
 const REPORT_FORM = "https://docs.google.com/forms/d/e/1FAIpQLSd7f7-x0jHfDrObA4cD7D6HiAyZ2CN2BOiP1gTIffZYKW3XPg/viewform";
@@ -425,9 +428,9 @@ function translateTemplate(html, L, T) {
 
 // 英文、日文版在子資料夾：共用的 CSS、JS、圖示往上一層找；<html> 標上語言
 const NAV_COPY = {
-  zh: { label: "站內導覽", home: "首頁", songs: "歌曲練習", guide: "新手須知", tour: "2027 巡迴", venue: "3D 場館" },
-  en: { label: "Site navigation", home: "Home", songs: "Songs", guide: "Guide", tour: "2027 Tour", venue: "3D Venues" },
-  ja: { label: "サイト内ナビ", home: "トップ", songs: "曲で練習", guide: "初心者ガイド", tour: "2027ツアー", venue: "3D会場" }
+  zh: { label: "站內導覽", open: "開啟站內導覽", settings: "外觀、語言與手燈程式", home: "首頁", songs: "歌曲練習", guide: "新手須知", tour: "2027 巡迴", venue: "沉浸導覽" },
+  en: { label: "Site navigation", open: "Open site navigation", settings: "Theme, language and penlight app", home: "Home", songs: "Songs", guide: "Guide", tour: "2027 Tour", venue: "Immersive View" },
+  ja: { label: "サイト内ナビ", open: "サイト内ナビを開く", settings: "表示・言語・ペンライトアプリ", home: "トップ", songs: "曲で練習", guide: "初心者ガイド", tour: "2027ツアー", venue: "没入ビュー" }
 };
 // 首頁模板（index.html）的 #home 裡有三種頁面的區塊：首頁 /、歌曲練習 songs/、歌曲頁 song/<id>/ 各自剝掉用不到的。
 // 每塊以那段的中文註解開頭、六格縮排的 </section> 結尾（裡面巢狀的 section 縮排更深，不會誤配）
@@ -455,7 +458,9 @@ function renderBarNav(L, rest) {
     ["guide", "guide/", n.guide],
     ...(activeTour ? [["tour", `tour/${activeTour.id}/`, n.tour]] : [])
   ];
-  return `<nav class="bar-nav" aria-label="${esc(n.label)}">${items.map(([k, href, text]) => `<a class="bar-nav-link" href="${href}" data-nav="${k}"${cur === k ? ' aria-current="page"' : ""}>${esc(text)}</a>`).join("")}</nav>`;
+  // 手機：連結收進右上角的漢堡（#barNavBtn），打開是滿版清單（js/nav.js）；電腦版照舊一排放在頂欄
+  const navBtn = `<button type="button" class="bar-btn icon bar-nav-btn" id="barNavBtn" aria-label="${esc(n.open)}" aria-expanded="false" aria-controls="barNav"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="nb-1" d="M4 7h16"/><path class="nb-2" d="M4 12h16"/><path class="nb-3" d="M4 17h16"/></svg></button>`;
+  return `${navBtn}<nav class="bar-nav" id="barNav" aria-label="${esc(n.label)}">${items.map(([k, href, text]) => `<a class="bar-nav-link" href="${href}" data-nav="${k}"${cur === k ? ' aria-current="page"' : ""}>${esc(text)}</a>`).join("")}</nav>`;
 }
 function langTemplate(L, T) {
   const up = L.dir ? "../" : "";
@@ -471,6 +476,8 @@ function langTemplate(L, T) {
   html = mustReplace(html, "<!-- build:i18n -->", L.code === "zh" ? "" : `<script defer src="${up}i18n/${L.code}.js?v=${hash(i18nFiles[L.code])}"></script>`, "langTemplate build:i18n");
   // 頂欄的站名：英文用短名，手機上放得下
   const SHORT = { en: "Ado Chant Guide" };
+  // 右上角的設定鈕（外觀、語言、手燈程式）：漢堡現在是站內導覽，這顆的名字講清楚裡面有什麼
+  html = mustReplace(html, /(id="barMenuBtn" aria-label=")[^"]*(")/, (m, a, b) => `${a}${esc((NAV_COPY[L.code] || NAV_COPY.zh).settings)}${b}`, "langTemplate barMenuBtn");
   if (SHORT[L.code]) html = mustReplace(html, /(<span class="mark-name">)[^<]*(<\/span>)/, (m, a, b) => `${a}${SHORT[L.code]}${b}`, "langTemplate mark-name");
   if (up) html = html.replace(/(\s(?:href|src)=")((?:favicon\.ico|assets\/|style\.css|songs\.js|karaoke-sources\.js|app\.js)[^"]*")/g, `$1${up}$2`);
   return html;
@@ -603,7 +610,8 @@ function renderLang(L) {
   const yearGroups = [];
   ORIGINAL_SONGS.forEach(s => { const y = (s.date || "").slice(0, 4); let g = yearGroups[yearGroups.length - 1]; if (!g || g.y !== y) yearGroups.push(g = { y, items: [] }); g.items.push(s); });
   const homeSongListHtml = yearGroups.map(g => `<li class="wall-yr"${g.y ? ` data-year="${g.y}"` : ""}>${g.y ? `<h3 class="wall-yr-head"><span class="wall-year-n">${g.y}</span><span class="wall-year-c">${esc(T("{0} 首", g.items.length))}</span></h3>` : ""}<ul class="wall-yr-tiles">${g.items.map(tileHtml).join("")}</ul></li>`).join("");
-  const shelfHtml = (list, lazy = false) => list.map(s => `<li><a class="card" href="song/${s.id}/" data-id="${s.id}">${thumbHtml(s, 320, 180, lazy)}<span class="card-text">${s.date ? `<span class="card-date">${esc(s.date.replace(/-/g, "."))}</span>` : ""}<span class="card-ja" lang="ja">${esc(s.ja)}</span><span class="card-sub"><span>${esc(subOf(s))}</span><span class="acts">${actIcons(s)}</span></span></span></a></li>`).join("");
+  // 最近幾首＝唱片櫃最前面的展示位：封套＋抽出一點的黑膠（圈心是手燈色）；樣子跟 app.js 的 setupShelf 一致
+  const shelfHtml = (list, lazy = false) => list.map((s, i) => { const glow = tileGlow(s); return `<li${glow ? ` style="--glow:${glow}"` : ""}><a class="card" href="song/${s.id}/" data-id="${s.id}"><span class="lw-rec"><span class="lw-vinyl" aria-hidden="true"></span><span class="lw-sleeve">${s.yt ? `<img class="thumb" src="https://i.ytimg.com/vi/${s.yt}/hqdefault.jpg" alt="" width="480" height="360" decoding="async"${lazy && i ? ' loading="lazy"' : ""}>` : thumbHtml(s, 480, 360, lazy)}</span></span><span class="card-text">${s.date ? `<span class="card-date">${esc(s.date.replace(/-/g, "."))}</span>` : ""}<span class="card-ja" lang="ja">${esc(s.ja)}</span><span class="card-sub"><span>${esc(subOf(s))}</span><span class="acts">${actIcons(s)}</span></span></span></a></li>`; }).join("");
   // 歌曲練習頁主視覺：推薦練習 9 首（底下那排小縮圖＝歌單連結，滑過或聚焦會把那首轉到正中間）＋正中間那首的說明，先預渲染第一首
   const PAPER = STARTERS.filter(s => s.yt);
   const paperPicksHtml = PAPER.map((s, i) => `<li><a class="sh-pick" href="song/${s.id}/" data-id="${s.id}"${i ? "" : ' aria-current="true"'}><span class="card-text"><span class="card-ja" lang="ja">${esc(s.ja)}</span></span></a></li>`).join("");
@@ -1065,6 +1073,7 @@ function renderLang(L) {
   // ── 巡演預習專頁（tour/<id>/）：獨立靜態頁，不載入主站大型腳本，只掛輕量選單／外觀互動 ──
   const tourInlineScript = `<script>${microInline}</script>
 <script>${previewInline}</script>
+<script>${navInline}</script>
 <script>
 (function(){
   var MI=window.ADO_MICRO;
@@ -1146,7 +1155,7 @@ function renderLang(L) {
   }
   heroFit();addEventListener("resize",heroFit);
   // 主視覺往下捲：滿版的暗舞台慢慢內縮成內容欄寬的圓角卡（--hp 0→1，捲過半個畫面高就縮完）；減少動態時不縮
-  var hpBand=document.querySelector(".tour-hero-band, .stage-band");
+  var hpBand=document.querySelector(".tour-hero-band, .stage-band:not(.gs-stage)");
   if(hpBand&&!reduce){
     var hpTick=0;
     function hpSync(){
@@ -1672,15 +1681,17 @@ function renderLang(L) {
   // 動作試看（guide/）：每分鐘 120 拍示範兩小節；拍點聲、拍手聲用 WebAudio 現做，不載音檔；聲音開關記在這台裝置
   var tr=document.querySelector("[data-try]");
   if(tr){
-    var stage=tr.querySelector(".guide-try-stage"),cap=tr.querySelector(".try-cap"),bubble=tr.querySelector(".try-bubble"),snd=tr.querySelector("[data-try-sound]");
+    var stage=tr.querySelector(".guide-try-stage"),cap=tr.querySelector(".try-cap"),snd=tr.querySelector("[data-try-sound]");
     var beatEls=[].slice.call(tr.querySelectorAll(".try-beats li")),tbtns=[].slice.call(tr.querySelectorAll("[data-try-act]"));
-    var SPB=.5,BEATS=8,LEAD=.12,ttimers=[],ac=null,soundOn=true;
+    var SPB=.5,BEATS=8,LEAD=.12,ttimers=[],ac=null,soundOn=true,traf=0;
     try{soundOn=localStorage.getItem("try-sound")!=="0";}catch(e){}
     snd.setAttribute("aria-pressed",String(soundOn));
     snd.addEventListener("click",function(){soundOn=!soundOn;snd.setAttribute("aria-pressed",String(soundOn));try{if(soundOn)localStorage.removeItem("try-sound");else localStorage.setItem("try-sound","0");}catch(e){}});
     function tstop(){
       ttimers.forEach(clearTimeout);ttimers=[];
-      stage.className="guide-try-stage";bubble.classList.remove("say");
+      cancelAnimationFrame(traf);traf=0;
+      stage.className="guide-try-stage";stage.style.setProperty("--ph","0");stage.style.setProperty("--ph2","0");
+      [].forEach.call(stage.querySelectorAll(".al-beats > .on"),function(e){e.classList.remove("on");});
       beatEls.forEach(function(li){li.classList.remove("on","hit");});
       tbtns.forEach(function(b){b.setAttribute("aria-pressed","false");});
       cap.textContent=cap.getAttribute("data-idle");
@@ -1697,7 +1708,16 @@ function renderLang(L) {
       b.setAttribute("aria-pressed","true");
       cap.textContent=b.getAttribute("data-how");
       stage.style.setProperty("--beat",SPB+"s");stage.style.setProperty("--lead",LEAD+"s");
-      void stage.offsetWidth;stage.className="guide-try-stage is-playing is-"+id;
+      void stage.offsetWidth;stage.className="guide-try-stage is-playing is-"+id+" a-"+(b.className.match(/a-([a-z]+)/)||[0,id])[1];
+      // 示範圖的時間跟練習應援頁一樣：--ph 是這拍走了多少（0＝拍點）、--ph2 是兩拍一輪；拍手那張下面的四拍記號跟著亮
+      var tStart=performance.now()+LEAD*1000,alB=[].slice.call(stage.querySelectorAll(".is-"+id+" [data-art='"+id+"'] .al-beats > *"));
+      (function tick(){
+        var x=Math.max(0,(performance.now()-tStart)/1000/SPB),k=Math.floor(x),f=x-k;
+        stage.style.setProperty("--ph",reduce?"0":f.toFixed(3));
+        stage.style.setProperty("--ph2",reduce?"0":(((k%2)+f)/2).toFixed(3));
+        alB.forEach(function(e,j){e.classList.toggle("on",j===k%4&&f<.5);});
+        traf=requestAnimationFrame(tick);
+      })();
       if(soundOn){try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();if(ac.state==="suspended")ac.resume();}catch(e){ac=null;}}
       var t0=ac&&soundOn?ac.currentTime+LEAD:0;
       for(var k=0;k<BEATS;k++)(function(k){
@@ -1706,7 +1726,6 @@ function renderLang(L) {
         ttimers.push(setTimeout(function(){
           beatEls.forEach(function(li,i){li.classList.toggle("on",i===k%4);li.classList.toggle("hit",i===k%4&&hit);});
           if(hit&&MI)MI.pop(beatEls[k%4],1.3);
-          if(id==="call"){bubble.classList.toggle("say",hit);if(hit&&MI)MI.pop(bubble,1.25);}
         },(LEAD+k*SPB)*1000));
       })(k);
       ttimers.push(setTimeout(tstop,(LEAD+BEATS*SPB)*1000+250));
@@ -1735,6 +1754,29 @@ function renderLang(L) {
     }
     gStage.addEventListener("click",function(e){if(!e.target.closest("a,button"))gWave();});
     setTimeout(gWave,700);
+  }
+  // 新手須知主視覺的捲動故事：舞台黏在畫面上（html.gs-on 才把軌道拉長），捲到哪一幕就亮哪一幕（data-ch 0～3）；
+  // --cp 是這一幕裡捲到哪（0～1）：第 2 幕手燈照它輪流換九色，第 3 幕照它一項一項打勾；最後 12% 縮成圓角卡（--hp）
+  var gTrack=document.getElementById("guideTrack");
+  if(gStage&&gTrack&&!reduce){
+    document.documentElement.classList.add("gs-on");
+    var gsTick=0,gsCh=-1,gsChecks=[].slice.call(gStage.querySelectorAll(".gs-checks li"));
+    var gsSync=function(){
+      gsTick=0;
+      var r=gTrack.getBoundingClientRect(),span=Math.max(1,gTrack.offsetHeight-innerHeight);
+      var p=Math.max(0,Math.min(1,-r.top/span));
+      var x=Math.min(p/.88,1)*4,ch=Math.min(3,Math.floor(x)),cp=Math.min(1,x-ch);
+      if(ch!==gsCh){gsCh=ch;gStage.setAttribute("data-ch",String(ch));}
+      gStage.style.setProperty("--cp",cp.toFixed(3));
+      var hp=Math.max(0,(p-.88)/.12);hp=1-(1-hp)*(1-hp);
+      gStage.style.setProperty("--hp",hp.toFixed(4));
+      if(ch===2)gStage.style.setProperty("--lamp","var(--c"+Math.min(8,Math.floor(cp*9))+")");
+      var done=ch<3?0:Math.floor(cp*(gsChecks.length+1));
+      gsChecks.forEach(function(li,i){li.classList.toggle("is-done",i<done);});
+    };
+    addEventListener("scroll",function(){if(!gsTick)gsTick=requestAnimationFrame(gsSync);},{passive:true});
+    addEventListener("resize",gsSync);
+    gsSync();
   }
   // 3D 場館列表主視覺：每 4.2 秒換下一個場館的平面圖；滑到（或 Tab 到）左邊的場館名就換成那一個、停在那裡；
   // 滑鼠在舞台上移動，平面圖跟著傾斜（--tx、--ty），柔光跟著走
@@ -2569,12 +2611,8 @@ ${fullMain.replace("<!-- vf:langs -->", langs)}
       const listMain = `<main class="col venue-main venue-list-main" id="main">
       <section class="stage-hero venue-hero" aria-labelledby="venueListH">
         <div class="stage-band venue-band" id="venueStage">
-          <nav class="tour-crumb" aria-label="Breadcrumb">
-            <a href="./">${esc(L.name)}</a><span aria-hidden="true">/</span>
-            <span aria-current="page">${esc(VC.listH1)}</span>
-          </nav>
           <div class="vh-txt">
-            <p class="home-eyebrow" aria-hidden="true">3D venues</p>
+            <p class="home-eyebrow" aria-hidden="true">Immersive view</p>
             <h1 class="venue-list-h1" id="venueListH">${esc(VC.listH1)}</h1>
             <p class="vh-lead">${esc(VC.listLead)}</p>
             <ol class="vh-list">${heroVenues.map(heroItem).join("")}</ol>
@@ -2658,24 +2696,43 @@ ${fullMain.replace("<!-- vf:langs -->", langs)}
     // 主標：一張大卡（跟首頁「新手須知」入口卡同一把九色手燈扇，放大），左邊標題、一句話、兩顆按鈕
     const pm = (penKeys.length - 1) / 2;
     const fan = penKeys.map((k, i) => `<i style="--c:${PENC[k][1]};--i:${i};--r:${((i - pm) * 8).toFixed(1)}deg;--y:${((i - pm) ** 2 * 3.2).toFixed(1)}px"></i>`).join("");
-    // 主視覺：滿版的暗舞台（跟巡演頁同一套 .stage-hero，往下捲縮成圓角卡）；九支手燈跟著滑鼠傾斜，點一下一起揮
-    const heroHtml = `<section class="stage-hero guide-hero" aria-labelledby="guideH">
-      <div class="stage-band guide-band" id="guideStage">
-        <nav class="tour-crumb" aria-label="Breadcrumb">
-          <a href="./">${esc(L.name)}</a>
-          <span aria-hidden="true">/</span>
-          <span aria-current="page">${esc(GC.shortName)}</span>
-        </nav>
-        <div class="guide-hero-txt">
-          <p class="home-eyebrow" aria-hidden="true">First live guide</p>
-          <h1 id="guideH">${GC.h1Lines && GC.h1Lines.join(L.code === "en" ? " " : "") === GC.h1 ? GC.h1Lines.map(l => `<span class="guide-h1-line">${esc(l)}</span>`).join(L.code === "en" ? " " : "") : esc(GC.h1)}</h1>
+    // 主視覺：捲動說故事。整塊暗舞台黏在畫面上，往下捲依序播四幕：
+    //   0 標題（手燈扇）→ 1 兩件絕對不能做的事 → 2 官方手燈（九色輪流亮）→ 3 出門前檢查（一項一項打勾）→ 縮成圓角卡、接到下面的內容。
+    // 第 1～3 幕是下面各段的預告（螢幕閱讀器略過，內容在下面都有）；沒有 JS 或減少動態效果時只顯示標題那一幕
+    const bans = GC.rules.filter(r => r.warn);
+    const lampRule = GC.rules.find(r => r.id === "rule-penlight");
+    const storyChecks = GC.checks.filter(c => c.home !== false).slice(0, 5);
+    const lampStops = penKeys.map((k, i) => `--c${i}:${PENC[k][1]}`).join(";");
+    // 主視覺放一行大標（例如「Ado 演唱會新手須知」）＋一句說明；h1 後半（＆手燈顏色）留給螢幕閱讀器和搜尋，畫面上不顯示
+    const heroTitle = GC.h1Lines && GC.h1Lines.join(L.code === "en" ? " " : "") === GC.h1 ? GC.h1Lines[0] : GC.h1;
+    const heroRest = GC.h1.slice(heroTitle.length);
+    const heroHtml = `<section class="stage-hero guide-hero guide-story" aria-labelledby="guideH">
+      <div class="gs-track" id="guideTrack">
+      <div class="stage-band guide-band gs-stage" id="guideStage" data-ch="0" style="${lampStops}">
+        <div class="gs-ch gs-intro guide-hero-txt" data-ch="0">
+          <h1 id="guideH">${esc(heroTitle)}${heroRest ? `<span class="sr-only">${esc(heroRest)}</span>` : ""}</h1>
           <p class="guide-lead">${rich(GC.lead)}</p>
-          <div class="guide-cta">
-            <a class="btn primary guide-home-link" href="songs/">${esc(fill(GC.ctaHome, vars))}</a>
-            <a class="btn ghost guide-colors-link" href="${rest}#colors">${esc(GC.toColors)}</a>
-          </div>
         </div>
         <span class="guide-fan" aria-hidden="true">${fan}</span>
+        <div class="gs-ch gs-bans" data-ch="1" aria-hidden="true">
+          <p class="gs-k"><b>01</b>${esc(GC.rulesTitle)}</p>
+          <ul>${bans.map(r => `<li><span class="gs-ban-ico">${ico((RULE_ART[r.id] || ["", GUIDE_ICONS.info])[1])}</span><span class="gs-ban-t">${esc(plain(r.title))}</span><span class="gs-ban-d">${esc(plain(r.body))}</span></li>`).join("")}</ul>
+        </div>
+        <div class="gs-ch gs-lamp" data-ch="2" aria-hidden="true">
+          <p class="gs-k"><b>02</b>${esc((RULE_ART["rule-penlight"] || ["PENLIGHT"])[0])}</p>
+          <span class="gs-stick"><i></i></span>
+          <div class="gs-lamp-txt">
+            <p class="gs-t">${esc(plain(lampRule ? lampRule.title : ""))}</p>
+            <p class="gs-d">${esc(plain(lampRule ? lampRule.body : ""))}</p>
+          </div>
+        </div>
+        <div class="gs-ch gs-checks" data-ch="3" aria-hidden="true">
+          <p class="gs-k"><b>03</b>${esc(GC.checkTitle)}</p>
+          <ul>${storyChecks.map((c, i) => `<li style="--i:${i}"><span class="gs-box">${ico('<path d="M5 12.5l4.5 4.5L19 7.5"/>')}</span>${esc(plain((GC.homeChecks || {})[c.id] || c.text))}</li>`).join("")}</ul>
+        </div>
+        <span class="gs-dots" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+        <span class="gs-cue" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></svg></span>
+      </div>
       </div>
       </section>`;
 
@@ -2727,17 +2784,12 @@ ${fullMain.replace("<!-- vf:langs -->", langs)}
           </div>
         </section>`;
 
-    // ③ 應援動作：左邊一張舞台卡（小人示範、四拍格、說明、聲音開關），右邊六張動作卡（發光圖示、名稱、四拍節奏圖：亮的那格是要做的拍）；
+    // ③ 應援動作：左邊一張舞台卡（示範圖、四拍格、說明、聲音開關），右邊六張動作卡（發光圖示、名稱、四拍節奏圖：亮的那格是要做的拍）；
     //    節奏、聲音、動畫由頁面腳本跑（tourInlineScript 的 [data-try]）
-    const tryFig = `<svg class="try-fig" viewBox="0 0 120 150" aria-hidden="true">
-                <g class="try-body">
-                  <circle class="try-head" cx="60" cy="30" r="12"/>
-                  <ellipse class="try-mouth" cx="60" cy="34" rx="3" ry="2"/>
-                  <path class="try-torso" d="M60 42V92M60 92L47 130M60 92L73 130"/>
-                  <g class="try-arm try-arm-l"><path d="M52 52V86"/></g>
-                  <g class="try-arm try-arm-r"><path d="M68 52V86"/><path class="try-pen" d="M68 86V106"/></g>
-                </g>
-              </svg>`;
+    // 示範圖跟練習應援頁大字提醒的字卡同一套（shared/render.js 的 alertArt）：合唱三個小人、喊聲是握拳喊＋對話框、拍手和反拍拍手是兩隻手、揮手側面揮手燈、跳躍；
+    // 照動作卡的 id 找圖（反拍拍手的 act 也是 clap，圖不一樣）；安靜聽沿用合唱的小人（CSS 讓它不動）
+    const artOf = { sing: alertArt.trio, call: alertArt.shout(GC.tryCall), clap: alertArt.clap, offbeat: alertArt.offbeat, wave: alertArt.wave, jump: alertArt.jump };
+    const tryFig = `<div class="try-al" aria-hidden="true">${GC.tryActs.filter(x => artOf[x.id]).map(x => `<div class="try-art" data-art="${esc(x.id)}">${artOf[x.id]}</div>`).join("")}</div>`;
     const beatMini = hits => `<span class="try-mini" aria-hidden="true">${[...String(hits)].map(h => `<i${h === "1" ? ' class="on"' : ""}></i>`).join("")}</span>`;
     const tryHtml = `<section class="guide-sec" id="try" aria-labelledby="tryH">
           ${headHtml("try", "Cheer moves", GC.tryTitle, GC.trySub)}
@@ -2745,7 +2797,6 @@ ${fullMain.replace("<!-- vf:langs -->", langs)}
             <div class="guide-try-stage">
               <button type="button" class="guide-try-sound" data-try-sound aria-pressed="true">${ico(GUIDE_ICONS.sound)}<span>${esc(GC.trySound)}</span></button>
               ${tryFig}
-              <span class="try-bubble" aria-hidden="true">${esc(GC.tryCall)}</span>
               <ol class="try-beats" aria-hidden="true"><li>1</li><li>2</li><li>3</li><li>4</li></ol>
               <p class="try-cap" aria-live="polite" data-idle="${esc(GC.tryIdle)}">${esc(GC.tryIdle)}</p>
             </div>

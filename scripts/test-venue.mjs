@@ -618,7 +618,7 @@ await test("平地場館 Port Messe 名古屋：ブリージア座位、地板�
 });
 
 await test("場館列表頁：照國家 → 地區分組、每個場館一張有平面圖的卡、三種語言、場館頁連回列表", async page => {
-  for (const [dir, h, country, regions] of [["", "3D 場館", "日本", ["關東", "中部", "關西"]], ["en/", "3D venues", "Japan", ["Kanto", "Chubu", "Kansai"]], ["jp/", "3D会場", "日本", ["関東", "中部", "関西"]]]) {
+  for (const [dir, h, country, regions] of [["", "沉浸導覽", "日本", ["關東", "中部", "關西"]], ["en/", "Immersive View", "Japan", ["Kanto", "Chubu", "Kansai"]], ["jp/", "没入ビュー", "日本", ["関東", "中部", "関西"]]]) {
     await page.goto(BASE + dir + "venue/");
     assert.equal((await page.textContent("h1")).trim(), h);
     assert.deepEqual(await page.$$eval(".venue-country-h", hs => hs.map(x => x.textContent.trim())), [country]);
