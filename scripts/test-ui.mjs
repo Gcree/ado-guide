@@ -1611,7 +1611,13 @@ const silentWav = (() => {
   b.writeUInt32LE(rate, 24); b.writeUInt32LE(rate, 28); b.writeUInt16LE(1, 32); b.writeUInt16LE(8, 34); b.write("data", 36); b.writeUInt32LE(n, 40);
   return b;
 })();
-const routeApple = ctx => ctx.route("https://audio-ssl.itunes.apple.com/**", route => route.fulfill({ contentType: "audio/wav", body: silentWav }));
+// 假的試聽音檔；有 Range 就回 206，瀏覽器才能跳到某一秒（換頁接著播要用）
+const routeApple = ctx => ctx.route("https://audio-ssl.itunes.apple.com/**", route => {
+  const m = /bytes=(\d+)-(\d*)/.exec(route.request().headers().range || "");
+  if (!m) return route.fulfill({ contentType: "audio/wav", headers: { "accept-ranges": "bytes" }, body: silentWav });
+  const a = +m[1], z = m[2] ? Math.min(+m[2], silentWav.length - 1) : silentWav.length - 1;
+  return route.fulfill({ status: 206, contentType: "audio/wav", headers: { "accept-ranges": "bytes", "content-range": `bytes ${a}-${z}/${silentWav.length}` }, body: silentWav.subarray(a, z + 1) });
+});
 const pvState = page => page.evaluate(() => {
   const bar = document.getElementById("pvBar");
   if (!bar) return null;
@@ -1675,6 +1681,48 @@ await test("試聽條：巡演頁、新手須知頁也能試聽；手機版墊�
   await page.click("#pvBar .pv-stop");
   await page.waitForFunction(() => !document.getElementById("pvBar").classList.contains("is-on"));
 }, { viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true });
+
+await test("試聽條：換到站內別頁從同一秒接著播；瀏覽器擋自動播放時點條繼續；進練歌頁不接", async (page, ctx) => {
+  await routeApple(ctx);
+  // 第二頁起假裝瀏覽器擋住自動播放（iPhone Safari 的情況），直到測試放行
+  await ctx.addInitScript(() => {
+    const orig = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function () {
+      if (window.__blockPlay && !window.__allowPlay) return Promise.reject(new DOMException("blocked", "NotAllowedError"));
+      return orig.call(this);
+    };
+    if (sessionStorage.getItem("__blockNext")) window.__blockPlay = true;
+  });
+  await page.goto(BASE + "songs/");
+  await page.waitForFunction(() => document.querySelectorAll("#songList .pv-btn").length > 5);
+  const btn = page.locator("#songList .pv-btn").first();
+  const t = await btn.getAttribute("data-pv-t"), id = await btn.getAttribute("data-pv");
+  await btn.click({ force: true });
+  await page.waitForFunction(() => document.getElementById("pvBar")?.classList.contains("is-playing"));
+  await page.waitForTimeout(2500);
+  // 點頂欄連結換到新手須知：試聽條還在、同一首、從原處接著播
+  await page.click('header a[href="guide/"]');
+  await page.waitForURL(/\/guide\/$/);
+  await page.waitForFunction(() => document.getElementById("pvBar")?.classList.contains("is-playing"));
+  const st = await pvState(page);
+  assert.equal(st.title, t, "換頁後試聽條應是同一首");
+  const cur = await page.evaluate(() => +document.querySelector("#pvBar .pv-cur").textContent.split(":")[1]);
+  assert.ok(cur >= 2, `換頁後應從原處接著播，不是從頭（現在 ${cur} 秒）`);
+  // 再換頁，這次瀏覽器擋住：試聽條停在原處，點條繼續
+  await page.evaluate(() => sessionStorage.setItem("__blockNext", "1"));
+  await page.goto(BASE + "tour/utattemita-2027/");
+  await page.waitForFunction(() => document.getElementById("pvBar")?.classList.contains("is-blocked"));
+  const blk = await pvState(page);
+  assert.ok(blk.on && !blk.playing, "被擋時試聽條應留著、但沒在播");
+  await page.evaluate(() => { window.__allowPlay = true; sessionStorage.removeItem("__blockNext"); });
+  await page.locator("#pvBar .pv-msg").click();
+  await page.waitForFunction(() => document.getElementById("pvBar").classList.contains("is-playing"));
+  // 進練歌頁：不接著播
+  await page.goto(BASE + `song/${id}/`);
+  await page.waitForTimeout(800);
+  const song = await pvState(page);
+  assert.ok(!song || !song.on, "練歌頁不應接著播試聽");
+});
 
 await browser.close();
 server.close();

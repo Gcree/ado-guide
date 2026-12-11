@@ -2,7 +2,9 @@
 // 畫面底部浮出一條細長條：左邊 PREVIEWING＋歌名、中間一張轉動的 CD（盤面是 MV 截圖）、右邊計時＋停止，播 15 秒自動淡出。
 //   - 音源是 Apple Music 的 30 秒試聽（apple-previews.js，scripts/apple-previews.mjs 產生）；只有 Apple 有試聽的歌才有試聽鍵。
 //     YouTube 播放器依條款不能藏起來只出聲，所以這裡不用 YouTube
-//   - 同時只播一首；按別首就換，再按同一首就停；離開頁面自然停止（靜態多頁，不做跨頁續播）
+//   - 同時只播一首；按別首就換，再按同一首就停
+//   - 換到站內別頁時接著播：離開前把歌和秒數記在 sessionStorage，新頁載入後從那一秒繼續（中間會斷一下）；
+//     進練歌頁（/song/）不接，瀏覽器擋自動播放（iPhone Safari）時停在原處，點試聽條繼續
 //   - 首頁／歌曲練習頁跟著 app.js 一起打包；巡演頁、新手須知頁由 scripts/build.mjs 壓縮後內嵌
 (function () {
   "use strict";
@@ -11,15 +13,17 @@
   const LEN = 15, FADE = 1.2;
   const lang = html.dataset.lang || ((html.lang || "").startsWith("ja") ? "ja" : (html.lang || "").startsWith("en") ? "en" : "zh");
   const COPY = {
-    zh: { region: "歌曲試聽", sub: "試聽中", stop: "停止試聽", open: "練這首", am: "在 Apple Music 聽完整版", err: "這首暫時無法試聽", offline: "離線中，試聽要連上網路", blocked: "瀏覽器擋住了播放，再按一次試聽鍵" },
-    en: { region: "Song preview", sub: "", stop: "Stop preview", open: "Practice", am: "Listen on Apple Music", err: "Preview unavailable", offline: "Offline: previews need a connection", blocked: "Playback was blocked. Tap preview again." },
-    ja: { region: "試聴", sub: "試聴中", stop: "試聴を停止", open: "練習する", am: "Apple Music でフルを聴く", err: "いまは試聴できません", offline: "オフライン：試聴にはネット接続が必要です", blocked: "再生がブロックされました。もう一度押してください" }
+    zh: { region: "歌曲試聽", sub: "試聽中", stop: "停止試聽", open: "練這首", am: "在 Apple Music 聽完整版", err: "這首暫時無法試聽", offline: "離線中，試聽要連上網路", blocked: "瀏覽器擋住了播放，再按一次試聽鍵", resume: "點這條繼續試聽" },
+    en: { region: "Song preview", sub: "", stop: "Stop preview", open: "Practice", am: "Listen on Apple Music", err: "Preview unavailable", offline: "Offline: previews need a connection", blocked: "Playback was blocked. Tap preview again.", resume: "Tap here to keep listening" },
+    ja: { region: "試聴", sub: "試聴中", stop: "試聴を停止", open: "練習する", am: "Apple Music でフルを聴く", err: "いまは試聴できません", offline: "オフライン：試聴にはネット接続が必要です", blocked: "再生がブロックされました。もう一度押してください", resume: "タップして続きを再生" }
   };
   const C = COPY[lang] || COPY.zh;
 
   let bar = null, els = {}, audio = null;
   let cur = null, lastBtn = null;
   let raf = 0, hideT = 0, msgT = 0, placeTick = 0;
+  let seekTo = 0;            // 換頁接著播：音檔還沒載好前先記著要跳到哪一秒
+  const KEY = "ado-pv";
 
   const pad = n => String(Math.max(0, Math.floor(n))).padStart(2, "0");
   const clock = s => `${pad(s / 60)}:${pad(s % 60)}`;
@@ -54,10 +58,19 @@
     els.title.addEventListener("click", () => stop());
     els.am.addEventListener("click", () => stop());
     bar.addEventListener("keydown", e => { if (e.key === "Escape") { e.stopPropagation(); stop(); } });
+    // 換頁後瀏覽器不讓自動出聲：點試聽條（停止鍵、連結以外的地方）就從原處繼續
+    bar.addEventListener("click", e => {
+      if (!bar.classList.contains("is-blocked") || e.target.closest("a, button")) return;
+      bar.classList.remove("is-blocked");
+      msg("");
+      const p = audio.play();
+      if (p && p.catch) p.catch(() => {});
+    });
 
     audio = new Audio();
     audio.preload = "none";
-    audio.addEventListener("playing", () => { if (cur) { bar.classList.add("is-playing"); msg(""); } });
+    audio.addEventListener("playing", () => { if (cur) { bar.classList.add("is-playing"); bar.classList.remove("is-blocked"); msg(""); } });
+    audio.addEventListener("loadedmetadata", () => { if (seekTo) { try { audio.currentTime = seekTo; } catch (e) {} seekTo = 0; } });
     audio.addEventListener("pause", () => bar.classList.remove("is-playing"));
     audio.addEventListener("waiting", () => bar.classList.remove("is-playing"));
     audio.addEventListener("ended", () => finish());
@@ -132,7 +145,7 @@
   function tick() {
     raf = 0;
     if (!cur) return;
-    const t = audio.currentTime || 0;
+    const t = seekTo || audio.currentTime || 0;
     progress(t);
     const left = LEN - t;
     if (left <= 0.03) { finish(); return; }
@@ -140,8 +153,8 @@
     raf = requestAnimationFrame(tick);
   }
 
-  function play(d, btn) {
-    if (cur && cur.id === d.id && isOn()) { stop(); return; }
+  function play(d, btn, from = 0) {
+    if (!from && cur && cur.id === d.id && isOn()) { stop(); return; }
     build();
     cur = d;
     lastBtn = btn || null;
@@ -152,8 +165,9 @@
     els.am.setAttribute("href", d.am);
     if (d.img) els.img.src = d.img; else els.img.removeAttribute("src");
     bar.style.setProperty("--pv-c", d.c || "");
-    bar.classList.remove("is-playing");
-    progress(0);
+    bar.classList.remove("is-playing", "is-blocked");
+    seekTo = from;
+    progress(from);
     msg(navigator.onLine ? "" : C.offline, true);
     show();
     setPressed();
@@ -162,7 +176,11 @@
     audio.src = d.src;
     audio.volume = 1;
     const p = audio.play();
-    if (p && p.catch) p.catch(err => { if (cur === d && err && err.name === "NotAllowedError") msg(C.blocked, true); });
+    if (p && p.catch) p.catch(err => {
+      if (cur !== d || !err || err.name !== "NotAllowedError") return;
+      if (from) { bar.classList.add("is-blocked"); msg(C.resume, true); }
+      else msg(C.blocked, true);
+    });
     cancelAnimationFrame(raf);
     raf = requestAnimationFrame(tick);
     try { window.dispatchEvent(new CustomEvent("ado-preview", { detail: { id: d.id } })); } catch (e) {}
@@ -173,6 +191,8 @@
     raf = 0;
     const had = !!cur;
     cur = null;
+    seekTo = 0;
+    if (bar) bar.classList.remove("is-blocked");
     if (audio) {
       try { audio.pause(); } catch (e) {}
       audio.removeAttribute("src");
@@ -210,7 +230,26 @@
     e.preventDefault();
     play(fromBtn(b), b);
   });
-  addEventListener("pagehide", () => stop());
+  // 離開這頁：還在試聽就記下歌和秒數，新頁面載入後接著播；然後停掉（從上一頁快取回來時也會再接）
+  addEventListener("pagehide", () => {
+    if (cur && isOn()) {
+      const t = seekTo || (audio && audio.currentTime) || 0;
+      if (t < LEN - 1) {
+        try { sessionStorage.setItem(KEY, JSON.stringify({ d: cur, t, at: Date.now() })); } catch (e) {}
+      }
+    }
+    stop();
+  });
+
+  function resume() {
+    let st = null;
+    try { st = JSON.parse(sessionStorage.getItem(KEY) || "null"); sessionStorage.removeItem(KEY); } catch (e) {}
+    if (!st || !st.d || !st.d.src || !(Date.now() - st.at < 10000)) return;
+    if (/\/song\//.test(location.pathname)) return;   // 練歌頁會播歌本身，不接試聽
+    play(st.d, null, Math.max(0.01, +st.t || 0));
+  }
+  addEventListener("pageshow", e => { if (e.persisted) resume(); });
+  if (doc.body) resume(); else doc.addEventListener("DOMContentLoaded", resume, { once: true });
 
   window.ADO_PREVIEW = {
     LEN,

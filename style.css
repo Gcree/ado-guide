@@ -19132,6 +19132,31 @@ li:has(> .pv-btn-pill) {
   transition: transform var(--dur-page) var(--ease-out), opacity var(--dur-quick) var(--ease), visibility 0s, bottom var(--dur-base) var(--ease);
 }
 
+/* 換頁後瀏覽器擋住自動播放：整條可以點，CD 上浮一個播放鍵 */
+.pv-bar.is-blocked {
+  cursor: pointer;
+}
+
+.pv-bar.is-blocked .pv-cd-disc::after {
+  background:
+    radial-gradient(circle, rgba(0, 0, 0, .5) 0 30%, transparent 31%),
+    radial-gradient(circle, transparent 0 69%, rgba(255, 255, 255, .25) 69.5% 70%, transparent 70.5%);
+}
+
+.pv-bar.is-blocked .pv-cd::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 24px;
+  width: 0;
+  height: 0;
+  margin-left: -6px;
+  border-style: solid;
+  border-width: 9px 0 9px 15px;
+  border-color: transparent transparent transparent #fff;
+  pointer-events: none;
+}
+
 .pv-text {
   position: relative;
   z-index: 1;
