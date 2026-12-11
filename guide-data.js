@@ -22,6 +22,7 @@
         desc: "第一次去 Ado 演唱會先看這頁：場內全程禁止拍照錄影、不能帶望遠鏡、官方手燈中控和藍色玫瑰 Dress Code，再附上每首歌的手燈顏色。",
         shortName: "新手須知＆手燈顏色",
         h1: "Ado 演唱會新手須知＆手燈顏色",
+        h1Lines: ["Ado 演唱會", "新手須知", "＆手燈顏色"],   // 主視覺大標題的斷行（合起來要等於 h1）
         lead: "兩件絕對不能做的事、手燈怎麼用、出門帶什麼——出發前花三分鐘看完就好。應援不用全背，跟著 Ado 就對了。",
         rulesTitle: "現場規定",
         rulesNote: "各場規定可能略有不同，出發前請再確認該場官方網站與票券上的注意事項。",
@@ -146,6 +147,7 @@
         desc: "First Ado concert? The rules that matter (no photos, no binoculars, penlight sync, blue-rose dress code) plus the penlight color for every song.",
         shortName: "Beginner Guide & Colors",
         h1: "Ado Concert Beginner Guide & Lightstick Colors",
+        h1Lines: ["Ado Concert", "Beginner Guide", "& Lightstick Colors"],
         lead: "Two things you must never do, how the penlight works, what to pack — a three-minute read before you go. No need to memorize every chant; just follow Ado.",
         rulesTitle: "Venue Rules",
         rulesNote: "Rules can vary by show. Double-check the official website and your ticket guidelines before you go.",
@@ -264,6 +266,7 @@
         desc: "初めての Ado ライブで押さえたい撮影禁止・双眼鏡禁止・公式ペンライトの無線制御・青い薔薇ドレスコードと、全曲のペンライト色。",
         shortName: "初心者ガイド＆ペンライト色",
         h1: "Ado ライブ初心者ガイド＆ペンライト色早見表",
+        h1Lines: ["Ado ライブ", "初心者ガイド", "＆ペンライト", "色早見表"],
         lead: "絶対NGの2つ、ペンライトの使い方、持ち物——出発前の3分でチェック。コールは全部覚えなくても大丈夫、Ado に合わせればOK。",
         rulesTitle: "会場ルール",
         rulesNote: "公演ごとに細かな規定が異なる場合があります。出発前に公式サイトとチケットの注意事項を必ず確認してください。",

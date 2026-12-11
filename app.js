@@ -401,7 +401,7 @@
   };
 
   // 全部歌曲（音樂牆）：一格一首的封面，歌名疊在封面下緣；現場／常唱標籤、應援動作、待練書籤、播放鍵滑過才出現（手機一直顯示書籤和動作）。
-  // 封面底邊一條光是這首的手燈色。照推出順序時每一年前面多一格年份（yearTileHtml）；樣子跟 scripts/build.mjs 的 tileHtml 一致
+  // 封面底邊一條光是這首的手燈色。照推出順序時一年一組（yearGroupHtml）；樣子跟 scripts/build.mjs 的 tileHtml 一致
   const tileGlow = s => { const c = cardColors(s); return c.find(x => x !== "rainbow") || (c[0] === "rainbow" ? "#a374ff" : ""); };
   const coverHtml = s => s.yt
     ? `<img class="thumb" src="https://i.ytimg.com/vi/${s.yt}/hqdefault.jpg" alt="" width="480" height="360" decoding="async" loading="lazy">`
@@ -421,7 +421,8 @@
     return `<li class="tile${n ? " is-played" : ""}"${glow ? ` style="--glow:${glow}"` : ""}><a class="tile-a" href="song/${s.id}/" data-id="${s.id}"><span class="tile-text"><span class="ja" lang="ja">${esc(s.ja)}</span><span class="sub"><span class="zh">${esc(subOf(s))}</span>${penDots(s)}${playsBadge}</span></span><span class="cover">${coverHtml(s)}${tags ? `<span class="cover-tags">${tags}</span>` : ""}${acts ? `<span class="acts">${acts}</span>` : ""}${PLAY_ICO}</span></a>${pvBtn(s)}${setlistBtn}</li>`;
   };
   // 年份格：空心大數字＋這一年幾首；只是分隔，螢幕閱讀器略過（清單項目只算歌）
-  const yearTileHtml = (y, n) => `<li class="wall-year" aria-hidden="true"><span class="wall-year-n">${y}</span><span class="wall-year-c">${esc(T("{0} 首", n))}</span></li>`;
+  // 一年一組：左邊年份標示（捲動時黏住，換年時被下一年推走），右邊那年的封面；樣子跟 scripts/build.mjs 一致
+  const yearGroupHtml = (y, inner, n) => `<li class="wall-yr"${y ? ` data-year="${y}"` : ""}>${y ? `<h3 class="wall-yr-head"><span class="wall-year-n">${y}</span><span class="wall-year-c">${esc(T("{0} 首", n))}</span></h3>` : ""}<ul class="wall-yr-tiles">${inner}</ul></li>`;
   let searchTimer = 0;
   const FILTER_LABEL = { original: "原創曲", collab: "合作曲", cover: "翻唱", live: "現場", frequent: "常唱精選", cheer: "有應援", setlist: "待練清單", all: "全部" };
   const cleanSearchStr = s => String(s || "").toLowerCase().replace(/[\s\-_'’"!?！？()（）/]/g, "");
@@ -502,16 +503,14 @@
     const matchesTerm = s => !term || matchScore(s, term, cleanTerm) >= 0;
     const rows = currentListSongs();
     const mySet = new Set(mySetlist), plays = loadPractice();
-    // 照推出順序瀏覽時，每一年前面放一格年份
+    // 照推出順序瀏覽時，一年一組（yearGroupHtml）；其他排法（搜尋、待練、常唱）就是一整面牆
     const yearOn = sort === "date" && !term && filter !== "setlist" && filter !== "frequent";
-    const perYear = {};
-    if (yearOn) rows.forEach(s => { const y = (s.date || "").slice(0, 4); if (y) perYear[y] = (perYear[y] || 0) + 1; });
-    let prevYear = "";
-    list.innerHTML = rows.map(s => {
-      const y = (s.date || "").slice(0, 4), yearTile = yearOn && y && y !== prevYear ? yearTileHtml(y, perYear[y]) : "";
-      if (y) prevYear = y;
-      return yearTile + rowHtml(s, mySet, plays);
-    }).join("");
+    if (yearOn) {
+      const groups = [];
+      rows.forEach(s => { const y = (s.date || "").slice(0, 4); let g = groups[groups.length - 1]; if (!g || g.y !== y) groups.push(g = { y, items: [] }); g.items.push(s); });
+      list.innerHTML = groups.map(g => yearGroupHtml(g.y, g.items.map(s => rowHtml(s, mySet, plays)).join(""), g.items.length)).join("");
+    } else list.innerHTML = rows.map(s => rowHtml(s, mySet, plays)).join("");
+    list.classList.toggle("is-years", yearOn);
     if (window.ADO_PREVIEW) ADO_PREVIEW.sync();
     const plain = !term && (filter === "original" || filter === "all"), total = rows.length;
     const allMatchCount = term && filter !== "all" ? SONGS.filter(matchesTerm).length : 0;
@@ -916,7 +915,7 @@
   const listBar = document.getElementById("listBar");
   if (listBar && document.documentElement.dataset.page === "songs") {
     const barEl = document.querySelector(".bar"), headEl = listBar.parentElement.querySelector(".sec-head");
-    let stickEl = listBar, tick = 0, lastTop = -1;
+    let stickEl = listBar, tick = 0, lastTop = -1, lastStickH = 0;
     const stickTop = () => (barEl ? Math.max(0, Math.round(barEl.getBoundingClientRect().bottom)) : 0);
     const syncStick = () => {
       tick = 0;
@@ -925,6 +924,9 @@
       if (el !== stickEl) { stickEl.classList.remove("is-stuck"); stickEl = el; }
       const top = stickTop();
       if (top !== lastTop) { lastTop = top; document.documentElement.style.setProperty("--bar-stick", top + "px"); }
+      // 篩選列黏住時的高度：音樂牆的年份標示黏在它下面
+      const sh = Math.round(el.offsetHeight);
+      if (sh && sh !== lastStickH) { lastStickH = sh; document.documentElement.style.setProperty("--list-stick-h", sh + "px"); }
       const r = stickEl.getBoundingClientRect(), h = headEl ? headEl.getBoundingClientRect() : r;
       stickEl.classList.toggle("is-stuck", r.height > 0 && r.top <= top + 1 && h.bottom < r.top - 4);
     };

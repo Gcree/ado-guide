@@ -369,7 +369,7 @@ await test("主視覺快速搜尋（#q）、頂欄搜尋鈕與快捷鍵 /", asyn
   await page.evaluate(() => document.activeElement?.blur());
   // 電腦版歌單搜尋框整面音樂牆都黏在頂欄下面；手機只黏篩選列，捲進牆中間搜尋框就看不到了
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.evaluate(() => { document.querySelectorAll("#songList > li.tile")[30].scrollIntoView({ block: "center" }); });
+  await page.evaluate(() => { document.querySelectorAll("#songList li.tile")[30].scrollIntoView({ block: "center" }); });
   await page.waitForFunction(() => !document.getElementById("barSearchBtn").hidden);
   await page.click("#barSearchBtn");
   assert.equal(await page.evaluate(() => document.activeElement?.id), "listQ");
@@ -646,16 +646,20 @@ await test("工作表關閉按鈕：#moreDlg 裡的 .sheet-close 可關閉 #more
   await page.waitForFunction(() => !document.getElementById("moreDlg").open);
 });
 
-await test("音樂牆：照推出順序每一年前面一格年份（由舊到新、幾首對得上）、一次全部列出、曲目索引和練習原則已拿掉", async page => {
+await test("音樂牆：照推出順序一年一組（年份由舊到新、幾首對得上、年份是標題）、一次全部列出、曲目索引和練習原則已拿掉", async page => {
   await page.goto(BASE + "songs/");
   assert.equal(await page.locator("#songIndex, #songIndexSec, #homeGuide").count(), 0, "歌曲練習頁不應再有曲目索引和練習原則");
-  const years = await page.$$eval("#songList > .wall-year", els => els.map(el => ({ y: el.querySelector(".wall-year-n").textContent, n: parseInt(el.querySelector(".wall-year-c").textContent, 10), hidden: el.hidden })));
+  const years = await page.$$eval("#songList > .wall-yr", els => els.map(el => ({ y: el.querySelector(".wall-year-n").textContent, n: parseInt(el.querySelector(".wall-year-c").textContent, 10), tiles: el.querySelectorAll(".wall-yr-tiles > li.tile").length, h: el.querySelector(".wall-yr-head").tagName })));
   assert.ok(years.length >= 3, "原創曲應橫跨好幾年");
   assert.deepEqual(years.map(x => x.y), [...years.map(x => x.y)].sort(), "年份應由舊到新");
-  const perYear = await page.$$eval("#songList > li.tile a[data-id]", as => as.map(a => (window.ADO_SONGS.SONGS.find(s => s.id === a.dataset.id).date || "").slice(0, 4)));
-  for (const x of years) assert.equal(x.n, perYear.filter(y => y === x.y).length, `${x.y} 年格寫的首數應等於那年的歌數`);
+  const perYear = await page.$$eval("#songList li.tile a[data-id]", as => as.map(a => (window.ADO_SONGS.SONGS.find(s => s.id === a.dataset.id).date || "").slice(0, 4)));
+  for (const x of years) {
+    assert.equal(x.n, perYear.filter(y => y === x.y).length, `${x.y} 年寫的首數應等於那年的歌數`);
+    assert.equal(x.tiles, x.n, `${x.y} 那一組應剛好放那年的歌`);
+    assert.equal(x.h, "H3", "年份應是標題（螢幕閱讀器可以照年份跳）");
+  }
   const originals = await page.evaluate(() => window.ADO_SONGS.SONGS.filter(s => !s.cover && !s.collab).length);
-  assert.equal(await page.locator("#songList > li.tile:not([hidden])").count(), originals, "原創曲一次全部列出");
+  assert.equal(await page.locator("#songList li.tile:not([hidden])").count(), originals, "原創曲一次全部列出");
   assert.equal(await page.locator("#moreBtn, #listMore").count(), 0, "不再有「再看 24 首」");
 });
 
@@ -1054,7 +1058,7 @@ checkSync("攻略＆手燈小抄（guide/）：三語輸出、sitemap、hreflang
     // 必練曲在膠囊上有星號（螢幕閱讀器念出「必練」）
     assert.ok((h.match(/class="guide-pill-song is-must"/g) || []).length >= 5, `${p.rel} 必練曲應有標記`);
     // 主標：h1 → 一句話 → 兩顆按鈕（去歌曲練習挑歌是主要按鈕、看手燈顏色是淺底按鈕）；旁邊一把手燈扇；頁尾不再重複放導流
-    const hero = h.match(/<section class="guide-hero"[\s\S]*?<\/section>/)[0];
+    const hero = h.match(/<section class="stage-hero guide-hero"[\s\S]*?<\/section>/)[0];
     assert.ok(hero.indexOf("<h1") < hero.indexOf('class="guide-lead"') && hero.indexOf('class="guide-lead"') < hero.indexOf('class="guide-cta"'), `${p.rel} 主標順序應為 h1 → 說明 → 按鈕`);
     assert.match(hero, new RegExp(`<a class="btn primary guide-home-link" href="songs/">[^<]*${songCount}`), `${p.rel} 主標應有「到歌曲練習挑歌（${songCount} 首）」按鈕`);
     assert.match(hero, /<a class="btn ghost guide-colors-link" href="guide\/#colors">/, `${p.rel} 主標應有看手燈顏色的按鈕`);
@@ -1404,7 +1408,7 @@ await test("攻略＆手燈小抄（桌機版面）：規定兩張禁令＋三�
       const stub = box(document.querySelector(".guide-check .hn-stub")), ticket = box(document.querySelector(".guide-check .hn-ticket"));
       const stage = box(document.querySelector(".guide-try-stage")), btns = box(document.querySelector(".guide-try-btns"));
       // 主標卡、各段標題和內容、常見問題左欄的左緣都是同一條
-      const lefts = [".guide-hero", "#rules .home-head", ".guide-rules", "#check .home-head", ".guide-check", "#try .home-head", ".guide-try", "#colors .home-head", ".guide-wall", ".faq-side"].map(s => Math.round(box(document.querySelector(s)).left));
+      const lefts = [".guide-hero-txt", "#rules .home-head", ".guide-rules", "#check .home-head", ".guide-check", "#try .home-head", ".guide-try", "#colors .home-head", ".guide-wall", ".faq-side"].map(s => Math.round(box(document.querySelector(s)).left));
       return {
         ruleRows,
         ticketSide: stub.right <= ticket.left + 1,

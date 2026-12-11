@@ -285,7 +285,6 @@ export function menu(c) {
       ${shows.map(sh => `<li><a href="${tourRest}#show-${esc(sh.id)}"><b>${esc(c.fmtShow(sh))}</b><small>${esc(tc.name)}${sh.note && sh.note[L.code] ? `・${esc(sh.note[L.code])}` : ""}</small></a></li>`).join("")}
       <li><a href="${tourRest}">${esc(VC.toTour)}</a></li>
       <li><a href="guide/#check">${esc(VC.toCheck)}</a></li>
-      <li><a href="venue/#faq">${esc(UI.faq)}</a></li>
       ${venues.length > 1 ? `<li><a href="venue/">${esc(UI.venues)}</a></li>` : ""}
     </ul>
     <h2>${esc(UI.pages)}</h2>

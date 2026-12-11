@@ -12,6 +12,9 @@
       listH1: "3D 場館",
       homeDesc: "先看自己坐哪",
       listShows: "{0} 場",
+      // 列表頁主視覺：一句話＋小字說明（原本常見問題「準不準」那題的重點）
+      listLead: "輸入座號，直接坐到你的位子上：看離 Ado 的籠子多遠、要往哪邊轉頭。",
+      listNote: "依官方座位數與公開資料建模；每排高度、舞台和票種分區是推估，實際以現場為準。",
       // 場館列表的分組：國家 → 地區（照這裡的順序排；場館資料用代碼 country、region）
       countries: { JP: { name: "日本", regions: { kanto: "關東", chubu: "中部", kansai: "關西" } } },
       listMore: "其他場館",
@@ -154,6 +157,8 @@
       listH1: "3D venues",
       homeDesc: "See where you'll sit first",
       listShows: "{0} shows",
+      listLead: "Enter your seat number and sit right in it: see how far Ado's cage is and which way to look.",
+      listNote: "Modelled from official seat counts and public data. Row heights, the stage and ticket areas are estimates; the venue on the day is what counts.",
       countries: { JP: { name: "Japan", regions: { kanto: "Kanto", chubu: "Chubu", kansai: "Kansai" } } },
       listMore: "Other venues",
       title: "{0} 3D Seat View: How Far Is Ado's Cage From Your Seat | Utattemita Tour 2027",
@@ -295,6 +300,8 @@
       listH1: "3D会場",
       homeDesc: "まず自分の席をチェック",
       listShows: "{0} 公演",
+      listLead: "席番号を入れると、その席に座れます。Ado の檻までの距離や、どっちを向けばいいかがわかります。",
+      listNote: "公式の座席数と公開資料をもとにしたモデルです。段の高さ、ステージと券種エリアは推定で、当日の会場が優先です。",
       countries: { JP: { name: "日本", regions: { kanto: "関東", chubu: "中部", kansai: "関西" } } },
       listMore: "ほかの会場",
       title: "{0} 3D座席ビュー：座席番号でAdoの檻までの距離をチェック｜歌ってみたツアー2027",

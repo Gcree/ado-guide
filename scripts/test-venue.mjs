@@ -726,15 +726,15 @@ await test3d("三語：英文、日文頁的文案和連結", async page => {
   }
 });
 
-await test("全螢幕版面（有明）：整頁就是場館，沒有主站頂欄、頁尾、常見問題；選單連到其他頁；面板、座位圖、視角按鈕各自收合；常見問題在列表頁", async page => {
+await test("全螢幕版面（有明）：整頁就是場館，沒有主站頂欄、頁尾、常見問題；選單連到其他頁；面板、座位圖、視角按鈕各自收合；列表頁有主視覺、沒有常見問題", async page => {
   await page.goto(BASE + PAGE + "?seat=D-20-70");
   assert.equal(await page.locator("header.bar, .site-foot, .faq-item, .tour-crumb").count(), 0, "不該有主站頂欄、頁尾、常見問題、麵包屑");
   const ld = await page.$$eval('script[type="application/ld+json"]', els => els.map(e => e.textContent).join(""));
   assert.equal(/FAQPage/.test(ld), false, "看不到的常見問題不放結構化資料");
-  // 選單：場次、巡演、列表、常見問題、網站各頁、三種語言
+  // 選單：場次、巡演、列表、網站各頁、三種語言（常見問題拿掉了）
   await page.click("#vfMenuBtn");
   assert.ok(await page.isVisible("#vfMenu"));
-  for (const href of ["./", "songs/", "guide/", "tour/utattemita-2027/", "venue/", "venue/#faq", "en/venue/ariake-arena/", "jp/venue/ariake-arena/"])
+  for (const href of ["./", "songs/", "guide/", "tour/utattemita-2027/", "venue/", "en/venue/ariake-arena/", "jp/venue/ariake-arena/"])
     assert.ok(await page.locator(`#vfMenu a[href="${href}"]`).count() > 0, `選單少了 ${href}`);
   await page.keyboard.press("Escape");
   await page.waitForSelector("#vfMenu", { state: "hidden" });   // 滑出去的動畫結束才算關掉
@@ -769,9 +769,17 @@ await test("全螢幕版面（有明）：整頁就是場館，沒有主站頂�
     assert.equal(await page.locator("#vfUi").count(), 1, `${v} 要是全螢幕版面`);
     assert.equal(await page.locator(".venue-main, .venue-faq").count(), 0, `${v} 不能還有舊版面`);
   }
-  // 常見問題搬到列表頁
-  await page.goto(BASE + "venue/#faq");
-  assert.ok(await page.locator("#faq .faq-item").count() >= 3);
+  assert.equal(await page.locator('#vfMenu a[href="venue/#faq"]').count(), 0, "選單不應再連到已拿掉的常見問題");
+  // 列表頁：主視覺有三個場館（連到各場館頁）、每個場館一張平面圖；常見問題拿掉了，頂欄還沒捲動時是淺色字（在暗舞台上）
+  await page.goto(BASE + "venue/");
+  assert.equal(await page.locator("#faq, .faq-item").count(), 0, "列表頁不應再有常見問題");
+  const items = await page.locator(".vh-item").count();
+  assert.ok(items >= 3, "主視覺應列出各場館");
+  assert.equal(await page.locator(".vh-plane .venue-map").count(), items, "每個場館一張平面圖");
+  await page.hover(".vh-item >> nth=1");
+  await page.waitForFunction(() => document.querySelectorAll(".vh-plane")[1].classList.contains("is-on"));
+  const listLd = await page.$$eval('script[type="application/ld+json"]', els => els.map(e => e.textContent).join(""));
+  assert.equal(/FAQPage/.test(listLd), false, "沒有常見問題就不放 FAQPage");
 });
 
 await test3d("全螢幕版面：倍數加減跟著鏡頭，俯瞰時按 + 先坐回座位，最多約 2.1 倍", async page => {

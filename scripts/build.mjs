@@ -436,7 +436,7 @@ const SECTION_RE = {
   homeLinks: /[ \t]*<!-- 首頁入口卡[\s\S]*?<section class="home-links" id="homeLinks"[^>]*><\/section>\n+/,
   homeNotes: /[ \t]*<!-- 新手須知重點[\s\S]*?<section class="home-notes" id="homeNotes"[^>]*><\/section>\n+/,
   songsHero: /[ \t]*<!-- 歌曲練習頁主視覺[\s\S]*?\n {6}<\/section>\n+/,
-  latest: /[ \t]*<!-- 書架：最近幾首[\s\S]*?\n {6}<\/section>\n+/,
+  latest: /[ \t]*<!-- 最近幾首：[\s\S]*?\n {6}<\/section>\n+/,
   songs: /[ \t]*<!-- 全部歌曲：[\s\S]*?\n {6}<\/section>\n+/,
   faq: /[ \t]*<!-- 常見問題 -->[\s\S]*?\n {6}<\/section>\n+/
 };
@@ -599,15 +599,10 @@ function renderLang(L) {
     const acts = `${actIcons(s)}${s.free ? `<span class="free">${T("自由搖")}</span>` : ""}`;
     return `<li class="tile"${glow ? ` style="--glow:${glow}"` : ""}><a class="tile-a" href="song/${s.id}/" data-id="${s.id}"><span class="tile-text"><span class="ja" lang="ja">${esc(s.ja)}</span><span class="sub"><span class="zh">${esc(subOf(s))}</span>${penDots(s)}</span></span><span class="cover">${cover}${tags ? `<span class="cover-tags">${tags}</span>` : ""}${acts ? `<span class="acts">${acts}</span>` : ""}<span class="cover-play" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5.2v13.6L19 12z"/></svg></span></span></a>${pvBtn(s)}</li>`;
   };
-  let prevYear = "";
-  const perYear = {};
-  ORIGINAL_SONGS.forEach(s => { const y = (s.date || "").slice(0, 4); if (y) perYear[y] = (perYear[y] || 0) + 1; });
-  const homeSongListHtml = ORIGINAL_SONGS.map(s => {
-    const y = (s.date || "").slice(0, 4);
-    const yearTile = y && y !== prevYear ? `<li class="wall-year" aria-hidden="true"><span class="wall-year-n">${y}</span><span class="wall-year-c">${esc(T("{0} 首", perYear[y]))}</span></li>` : "";
-    if (y) prevYear = y;
-    return yearTile + tileHtml(s);
-  }).join("");
+  // 照推出順序：每一年一組（左邊一欄年份標示，捲動時黏住；右邊那年的封面）。樣子跟 app.js 的 yearGroupHtml 一致
+  const yearGroups = [];
+  ORIGINAL_SONGS.forEach(s => { const y = (s.date || "").slice(0, 4); let g = yearGroups[yearGroups.length - 1]; if (!g || g.y !== y) yearGroups.push(g = { y, items: [] }); g.items.push(s); });
+  const homeSongListHtml = yearGroups.map(g => `<li class="wall-yr"${g.y ? ` data-year="${g.y}"` : ""}>${g.y ? `<h3 class="wall-yr-head"><span class="wall-year-n">${g.y}</span><span class="wall-year-c">${esc(T("{0} 首", g.items.length))}</span></h3>` : ""}<ul class="wall-yr-tiles">${g.items.map(tileHtml).join("")}</ul></li>`).join("");
   const shelfHtml = (list, lazy = false) => list.map(s => `<li><a class="card" href="song/${s.id}/" data-id="${s.id}">${thumbHtml(s, 320, 180, lazy)}<span class="card-text">${s.date ? `<span class="card-date">${esc(s.date.replace(/-/g, "."))}</span>` : ""}<span class="card-ja" lang="ja">${esc(s.ja)}</span><span class="card-sub"><span>${esc(subOf(s))}</span><span class="acts">${actIcons(s)}</span></span></span></a></li>`).join("");
   // 歌曲練習頁主視覺：推薦練習 9 首（底下那排小縮圖＝歌單連結，滑過或聚焦會把那首轉到正中間）＋正中間那首的說明，先預渲染第一首
   const PAPER = STARTERS.filter(s => s.yt);
@@ -884,7 +879,7 @@ function renderLang(L) {
   songsHtml = mustReplace(songsHtml, '<h1 id="sTitle" lang="ja"></h1>', '<p id="sTitle" lang="ja"></p>', "songs #sTitle");
   songsHtml = stripSections(songsHtml, ["hero", "homeLinks", "homeNotes", "faq"], "songs");
   songsHtml = markPage(songsHtml, "songs");
-  songsHtml = mustReplace(songsHtml, '<ul class="songs tiles" id="songList"></ul>', `<ul class="songs tiles" id="songList">${homeSongListHtml}</ul>`, "songs #songList");
+  songsHtml = mustReplace(songsHtml, '<ul class="songs tiles" id="songList"></ul>', `<ul class="songs tiles is-years" id="songList">${homeSongListHtml}</ul>`, "songs #songList");
   if (PAPER.length) {
     const s0 = PAPER[0];
     songsHtml = mustReplace(songsHtml, '<ol class="sh-picks" id="shelf"></ol>', `<ol class="sh-picks" id="shelf">${paperPicksHtml}</ol>`, "songs #shelf");
@@ -896,7 +891,7 @@ function renderLang(L) {
     // 輪播的圖還沒畫出來之前，先放正中間那張的縮圖（也是這頁最大的圖）
     songsHtml = mustReplace(songsHtml, '<div class="sh-flat" id="paperFlat" aria-hidden="true"></div>', `<div class="sh-flat" id="paperFlat" aria-hidden="true"><img class="sh-card is-on" src="https://i.ytimg.com/vi/${s0.yt}/mqdefault.jpg" alt="" width="320" height="180" fetchpriority="high"></div>`, "songs #paperFlat");
   }
-  songsHtml = mustReplace(songsHtml, '<ul class="shelf" id="latestShelf"></ul>', `<ul class="shelf" id="latestShelf">${homeLatestShelfHtml}</ul>`, "songs #latestShelf");
+  songsHtml = mustReplace(songsHtml, '<ul class="shelf latest-wall" id="latestShelf"></ul>', `<ul class="shelf latest-wall" id="latestShelf">${homeLatestShelfHtml}</ul>`, "songs #latestShelf");
   songsHtml = mustReplace(songsHtml, '<span class="count" id="songCount"></span>', `<span class="count" id="songCount">${T("{0} 首", ORIGINAL_SONGS.length)}</span>`, "songs #songCount");
   songsHtml = mustReplace(songsHtml, /(<b class="cnt" id="cntFreqAll">)[^<]*(<\/b>)/, (m, a, b) => `${a}${FREQ_ALL_CNT}${b}`, "songs #cntFreqAll");
   songsHtml = mustReplace(songsHtml, /(<b class="cnt" id="cntFreq1">)[^<]*(<\/b>)/, (m, a, b) => `${a}${FREQ_1.length}${b}`, "songs #cntFreq1");
@@ -1140,7 +1135,7 @@ function renderLang(L) {
   var ENDED=4*3600e3,TD=null,tdEl=document.getElementById("tourCountData");
   if(tdEl){try{TD=JSON.parse(tdEl.textContent);}catch(e){}}
   // 主視覺滿版：往上拉到頁面最頂端、頂欄蓋在上面（跟首頁、歌曲練習頁一樣量 --hero-pull、--bar-h；--sbw 是捲軸寬，吊繩那排也用）
-  var heroSec=document.querySelector(".tour-hero");
+  var heroSec=document.querySelector(".tour-hero, .stage-hero");
   function heroFit(){
     var root=document.documentElement;
     root.style.setProperty("--sbw",Math.max(0,innerWidth-root.clientWidth)+"px");
@@ -1151,7 +1146,7 @@ function renderLang(L) {
   }
   heroFit();addEventListener("resize",heroFit);
   // 主視覺往下捲：滿版的暗舞台慢慢內縮成內容欄寬的圓角卡（--hp 0→1，捲過半個畫面高就縮完）；減少動態時不縮
-  var hpBand=document.querySelector(".tour-hero-band");
+  var hpBand=document.querySelector(".tour-hero-band, .stage-band");
   if(hpBand&&!reduce){
     var hpTick=0;
     function hpSync(){
@@ -1725,6 +1720,45 @@ function renderLang(L) {
   }
   // 段落標題進場（js/micro.js 的 heads）：巡演頁、新手須知、場館列表共用
   if(MI&&MI.heads)MI.heads(".tour-sec-head,.wu-head,.home-head");
+  // 新手須知主視覺：九支手燈跟著滑鼠往左右傾、柔光跟著走；點舞台（連結、按鈕以外）一支接一支揮起來，進場時先揮一次
+  var gStage=document.getElementById("guideStage");
+  if(gStage){
+    var gWaveT=0;
+    var gWave=function(){if(reduce)return;clearTimeout(gWaveT);gStage.classList.remove("is-wave");void gStage.offsetWidth;gStage.classList.add("is-wave");gWaveT=setTimeout(function(){gStage.classList.remove("is-wave");},1700);};
+    if(!reduce&&matchMedia("(hover: hover)").matches){
+      gStage.addEventListener("pointermove",function(e){
+        var r=gStage.getBoundingClientRect(),x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;
+        gStage.style.setProperty("--mx",(x*100).toFixed(1)+"%");gStage.style.setProperty("--my",(y*100).toFixed(1)+"%");
+        gStage.style.setProperty("--lean",((x-.5)*22).toFixed(2)+"deg");
+      });
+      gStage.addEventListener("pointerleave",function(){gStage.style.setProperty("--lean","0deg");});
+    }
+    gStage.addEventListener("click",function(e){if(!e.target.closest("a,button"))gWave();});
+    setTimeout(gWave,700);
+  }
+  // 3D 場館列表主視覺：每 4.2 秒換下一個場館的平面圖；滑到（或 Tab 到）左邊的場館名就換成那一個、停在那裡；
+  // 滑鼠在舞台上移動，平面圖跟著傾斜（--tx、--ty），柔光跟著走
+  var vStage=document.getElementById("venueStage");
+  if(vStage){
+    var vItems=[].slice.call(vStage.querySelectorAll(".vh-item")),vPlanes=[].slice.call(vStage.querySelectorAll(".vh-plane")),vOn=0,vT=0,vHold=false;
+    var vSet=function(i){vOn=i;vItems.forEach(function(a,k){a.classList.toggle("is-on",k===i);});vPlanes.forEach(function(p,k){p.classList.toggle("is-on",k===i);});};
+    var vNext=function(){clearTimeout(vT);if(reduce||vPlanes.length<2)return;vT=setTimeout(function(){if(!vHold&&!document.hidden)vSet((vOn+1)%vPlanes.length);vNext();},4200);};
+    vItems.forEach(function(a,k){
+      a.addEventListener("pointerenter",function(){vHold=true;vSet(k);});
+      a.addEventListener("focus",function(){vHold=true;vSet(k);});
+      a.addEventListener("pointerleave",function(){vHold=false;});
+      a.addEventListener("blur",function(){vHold=false;});
+    });
+    if(!reduce&&matchMedia("(hover: hover)").matches){
+      vStage.addEventListener("pointermove",function(e){
+        var r=vStage.getBoundingClientRect(),x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;
+        vStage.style.setProperty("--mx",(x*100).toFixed(1)+"%");vStage.style.setProperty("--my",(y*100).toFixed(1)+"%");
+        vStage.style.setProperty("--tx",((x-.5)*16).toFixed(2)+"deg");vStage.style.setProperty("--ty",((y-.5)*-12).toFixed(2)+"deg");
+      });
+      vStage.addEventListener("pointerleave",function(){vStage.style.setProperty("--tx","0deg");vStage.style.setProperty("--ty","0deg");});
+    }
+    vNext();
+  }
   if("serviceWorker"in navigator&&document.documentElement.dataset.lyrics){var r=document.documentElement.dataset.root||"";addEventListener("load",function(){navigator.serviceWorker.register(new URL(r+"sw.js",document.baseURI).href,{scope:new URL(r||"./",document.baseURI).pathname}).catch(function(){});});}
 })();
 </script>`;
@@ -2518,12 +2552,37 @@ ${fullMain.replace("<!-- vf:langs -->", langs)}
           rc, name: rName, items: listed.filter(x => x.v.country === code && x.v.region === rc).sort((a, b) => firstShow(a).localeCompare(firstShow(b)))
         })).filter(r => r.items.length)
       })).filter(g => g.regions.length);
+      // 主視覺：暗舞台上斜躺一張霓虹藍圖的場館平面圖，慢慢轉；每 4 秒換一個場館，滑到左邊的場館名就換成那一個；
+      // 滑鼠帶動平面圖傾斜，往下捲時攤平（跟其他頁同一套 .stage-hero：往下捲縮成圓角卡）
+      const heroVenues = listed.slice().sort((a, b) => firstShow(a).localeCompare(firstShow(b)));
+      const heroItem = ({ v, tour }, i) => {
+        const shows = showsOf(v, tour);
+        const dates = shows.map(sh => { const [, m, d] = sh.date.split("-").map(Number); return L.code === "en" ? `${["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][m - 1]} ${d}` : `${m}/${d}`; });
+        return `<li><a class="vh-item${i ? "" : " is-on"}" href="venue/${v.id}/" data-vh="${i}">
+            <span class="vh-n" aria-hidden="true">${String(i + 1).padStart(2, "0")}</span>
+            <span class="vh-name">${esc(v.name[L.code])}</span>
+            <span class="vh-meta">${esc(v.city[L.code])}・${esc(vf(VC.listShows, shows.length))}・${esc(dates.join(L.code === "en" ? ", " : "、"))}</span>
+            <svg class="vh-go" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+          </a></li>`;
+      };
+      const heroPlane = ({ v, tour }, i) => `<div class="vh-plane${i ? "" : " is-on"}" data-vh="${i}">${venueMapSvg(v, PRODUCTIONS[tour.production || tour.id], L.code, VC, { thumb: true })}</div>`;
       const listMain = `<main class="col venue-main venue-list-main" id="main">
-      <nav class="tour-crumb" aria-label="Breadcrumb">
-        <a href="./">${esc(L.name)}</a><span aria-hidden="true">/</span>
-        <span aria-current="page">${esc(VC.listH1)}</span>
-      </nav>
-      <h1 class="venue-list-h1">${esc(VC.listH1)}</h1>
+      <section class="stage-hero venue-hero" aria-labelledby="venueListH">
+        <div class="stage-band venue-band" id="venueStage">
+          <nav class="tour-crumb" aria-label="Breadcrumb">
+            <a href="./">${esc(L.name)}</a><span aria-hidden="true">/</span>
+            <span aria-current="page">${esc(VC.listH1)}</span>
+          </nav>
+          <div class="vh-txt">
+            <p class="home-eyebrow" aria-hidden="true">3D venues</p>
+            <h1 class="venue-list-h1" id="venueListH">${esc(VC.listH1)}</h1>
+            <p class="vh-lead">${esc(VC.listLead)}</p>
+            <ol class="vh-list">${heroVenues.map(heroItem).join("")}</ol>
+            <p class="vh-note">${esc(VC.listNote)}</p>
+          </div>
+          <div class="vh-scene" aria-hidden="true"><div class="vh-tilt"><div class="vh-tip"><div class="vh-spin">${heroVenues.map(heroPlane).join("")}</div></div></div></div>
+        </div>
+      </section>
       ${groups.map(g => `<section class="venue-country" aria-labelledby="vc-${g.code}">
         <h2 class="venue-country-h" id="vc-${g.code}">${esc(g.name)}</h2>
         <div class="venue-regions">${g.regions.map(r => `<section class="venue-region" aria-labelledby="vr-${g.code}-${r.rc}">
@@ -2531,18 +2590,13 @@ ${fullMain.replace("<!-- vf:langs -->", langs)}
           <ul class="venue-cards">${r.items.map(card).join("")}</ul>
         </section>`).join("")}</div>
       </section>`).join("")}
-      <section class="faq venue-faq" id="faq" aria-labelledby="venueFaqH">
-        <h2 id="venueFaqH">${esc(VC.faqTitle)}</h2>
-        <div class="faq-list">${VC.faqs.map(f => `<details class="faq-item"><summary>${esc(f.q)}</summary><p>${esc(f.a)}</p></details>`).join("")}</div>
-      </section>
     </main>`;
       const listLd = {
         "@context": "https://schema.org",
         "@graph": [
           { "@type": "CollectionPage", "@id": `${url}#webpage`, "url": url, "name": VC.listTitle, "description": VC.listDesc, "inLanguage": L.html, "isPartOf": { "@type": "WebSite", "@id": `${home}#website` }, "dateModified": UPDATED,
             "mainEntity": { "@type": "ItemList", "itemListElement": listed.map(({ v }, i) => ({ "@type": "ListItem", "position": i + 1, "name": v.name[L.code], "url": `${home}venue/${v.id}/` })) } },
-          { "@type": "BreadcrumbList", "itemListElement": [{ "@type": "ListItem", "position": 1, "name": L.name, "item": home }, { "@type": "ListItem", "position": 2, "name": VC.listH1, "item": url }] },
-          { "@type": "FAQPage", "@id": `${url}#faq`, "mainEntity": VC.faqs.map(f => ({ "@type": "Question", "name": f.q, "acceptedAnswer": { "@type": "Answer", "text": f.a } })) }
+          { "@type": "BreadcrumbList", "itemListElement": [{ "@type": "ListItem", "position": 1, "name": L.name, "item": home }, { "@type": "ListItem", "position": 2, "name": VC.listH1, "item": url }] }
         ]
       };
       let listHtml = page(tpl, L, T, { rest, base: "../", title: VC.listTitle, desc: VC.listDesc, ld: listLd });
@@ -2604,10 +2658,17 @@ ${fullMain.replace("<!-- vf:langs -->", langs)}
     // 主標：一張大卡（跟首頁「新手須知」入口卡同一把九色手燈扇，放大），左邊標題、一句話、兩顆按鈕
     const pm = (penKeys.length - 1) / 2;
     const fan = penKeys.map((k, i) => `<i style="--c:${PENC[k][1]};--i:${i};--r:${((i - pm) * 8).toFixed(1)}deg;--y:${((i - pm) ** 2 * 3.2).toFixed(1)}px"></i>`).join("");
-    const heroHtml = `<section class="guide-hero" aria-labelledby="guideH">
+    // 主視覺：滿版的暗舞台（跟巡演頁同一套 .stage-hero，往下捲縮成圓角卡）；九支手燈跟著滑鼠傾斜，點一下一起揮
+    const heroHtml = `<section class="stage-hero guide-hero" aria-labelledby="guideH">
+      <div class="stage-band guide-band" id="guideStage">
+        <nav class="tour-crumb" aria-label="Breadcrumb">
+          <a href="./">${esc(L.name)}</a>
+          <span aria-hidden="true">/</span>
+          <span aria-current="page">${esc(GC.shortName)}</span>
+        </nav>
         <div class="guide-hero-txt">
           <p class="home-eyebrow" aria-hidden="true">First live guide</p>
-          <h1 id="guideH">${esc(GC.h1)}</h1>
+          <h1 id="guideH">${GC.h1Lines && GC.h1Lines.join(L.code === "en" ? " " : "") === GC.h1 ? GC.h1Lines.map(l => `<span class="guide-h1-line">${esc(l)}</span>`).join(L.code === "en" ? " " : "") : esc(GC.h1)}</h1>
           <p class="guide-lead">${rich(GC.lead)}</p>
           <div class="guide-cta">
             <a class="btn primary guide-home-link" href="songs/">${esc(fill(GC.ctaHome, vars))}</a>
@@ -2615,6 +2676,7 @@ ${fullMain.replace("<!-- vf:langs -->", langs)}
           </div>
         </div>
         <span class="guide-fan" aria-hidden="true">${fan}</span>
+      </div>
       </section>`;
 
     // ① 現場規定：跟首頁同一種卡（禁令＝警示膠帶＋禁止標誌，其他＝發光圖示，手燈那張是會換色的手燈），但不是連結、用完整版文案
@@ -2731,11 +2793,6 @@ ${fullMain.replace("<!-- vf:langs -->", langs)}
         </section>`;
 
     const guideMainHtml = `<main class="col tour-main guide-main" id="main">
-      <nav class="tour-crumb" aria-label="Breadcrumb">
-        <a href="./">${esc(L.name)}</a>
-        <span aria-hidden="true">/</span>
-        <span aria-current="page">${esc(GC.shortName)}</span>
-      </nav>
       ${heroHtml}
       ${rulesHtml}
       ${checkHtml}

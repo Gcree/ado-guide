@@ -6082,11 +6082,90 @@ html[data-page="songs"] .list-bar .chips.is-stuck {
   padding-top: 6px;
 }
 
-#songList.tiles > li {
+#songList.tiles > li,
+.wall-yr-tiles > li {
   position: relative;
   display: block;
   min-width: 0;
   margin: 0;
+}
+
+/* 照推出順序：一年一組，像美術館一面牆一個年份。
+   電腦、平板：左邊一欄是年份（大數字＋幾首），捲動時黏在篩選列下面，捲到下一年就被推走；右邊是那一年的封面。
+   手機：年份變成一條橫的小標，一樣黏在篩選列下面 */
+#songList.tiles.is-years {
+  grid-template-columns: minmax(0, 1fr);
+  gap: clamp(36px, 4.5vw, 64px);
+}
+
+#songList.is-years > .wall-yr {
+  display: grid;
+  grid-template-columns: clamp(104px, 13vw, 184px) minmax(0, 1fr);
+  align-items: start;
+  column-gap: clamp(16px, 2.4vw, 32px);
+}
+
+.wall-yr-head {
+  position: sticky;
+  top: calc(var(--bar-stick, 56px) + var(--list-stick-h, 56px) + 16px);
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding-top: 14px;
+  border-top: 2px solid var(--text);
+}
+
+.wall-yr-head .wall-year-n {
+  color: var(--text);
+  -webkit-text-stroke: 0;
+  font-size: clamp(40px, 5vw, 76px);
+}
+
+.wall-yr-head .wall-year-c {
+  font-size: 13px;
+}
+
+.wall-yr-tiles {
+  /* 自成一層：封面上的標籤、按鈕不會蓋到黏住的年份 */
+  position: relative;
+  z-index: 0;
+  grid-column: 2;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* 手機：年份是黏住的一條橫標，封面一排三首 */
+@media (max-width: 600px) {
+  #songList.is-years > .wall-yr {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .wall-yr-head {
+    top: calc(var(--bar-stick, 92px) + var(--list-stick-h, 44px) - 1px);
+    flex-direction: row;
+    align-items: baseline;
+    gap: 10px;
+    margin: 0 -4px 6px;
+    padding: 8px 4px;
+    border-top: 0;
+    background: var(--ground);
+  }
+
+  .wall-yr-head .wall-year-n {
+    font-size: 26px;
+  }
+
+  .wall-yr-tiles {
+    grid-column: 1;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 5px;
+  }
 }
 
 .tile-a {
@@ -6360,23 +6439,7 @@ html[data-page="songs"] .list-bar .chips.is-stuck {
   color: var(--setlist-on-fg);
 }
 
-/* 年份格：空心大數字靠左下，底色是一點主色的光 */
-#songList.tiles > .wall-year {
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  gap: 8px;
-  aspect-ratio: 1;
-  padding: 14px;
-  box-sizing: border-box;
-  border-radius: 12px;
-  background:
-    radial-gradient(120% 90% at 0% 100%, color-mix(in srgb, var(--tint) 20%, transparent), transparent 70%),
-    color-mix(in srgb, var(--text) 4%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--line) 40%, transparent);
-  transition: opacity var(--dur-base) var(--ease);
-}
-
+/* 年份字樣（巡演頁「更多翻唱」那面牆的年份格也用）：空心大數字＋幾首 */
 .wall-year-n {
   color: transparent;
   -webkit-text-stroke: 1.5px var(--text);
@@ -6413,12 +6476,8 @@ html[data-page="songs"] .list-bar .chips.is-stuck {
     opacity: 1;
   }
 
-  #songList.tiles:hover > .tile:not(:hover) .cover {
+  #songList.tiles:hover :is(#songList > .tile, .wall-yr-tiles > .tile):not(:hover) .cover {
     filter: brightness(.5) saturate(.7);
-  }
-
-  #songList.tiles:hover > .wall-year {
-    opacity: .55;
   }
 
   #songList .tile:hover {
@@ -6476,8 +6535,7 @@ html[data-page="songs"] .list-bar .chips.is-stuck {
     gap: 5px;
   }
 
-  .tile-a .cover,
-  #songList .wall-year {
+  .tile-a .cover {
     border-radius: 9px;
   }
 
@@ -6535,11 +6593,6 @@ html[data-page="songs"] .list-bar .chips.is-stuck {
     font-size: 40px;
   }
 
-  #songList .wall-year {
-    gap: 4px;
-    padding: 9px;
-  }
-
   .wall-year-n {
     font-size: 30px;
     -webkit-text-stroke-width: 1.2px;
@@ -6554,8 +6607,7 @@ html[data-page="songs"] .list-bar .chips.is-stuck {
   .tile-a .cover,
   .tile-a .cover .thumb,
   .tile-a .cover-play,
-  #songList .tile .setlist-btn,
-  #songList .wall-year {
+  #songList .tile .setlist-btn {
     transition: none;
   }
 }
@@ -8447,6 +8499,119 @@ html[lang="ja"] .hero #heroH {
 .shelf .card:active .thumb {
   transform: scale(.97);
   filter: brightness(.9);
+}
+
+/* 最近幾首（歌曲練習頁）：一大五小。最新那首放大當主打（大封面＋大歌名），其餘五首在右邊一行一首（小封面＋歌名）；
+   不用橫向滑，箭頭和捲動條收起來 */
+#latestShelf.latest-wall {
+  grid-auto-flow: row;
+  grid-auto-columns: auto;
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+  gap: 0 clamp(20px, 3vw, 40px);
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+  scroll-snap-type: none;
+}
+
+.starter:has(.latest-wall) .shelf-nav {
+  display: none !important;
+}
+
+#latestShelf.latest-wall > li {
+  position: relative;
+  grid-column: 2;
+}
+
+#latestShelf.latest-wall > li:first-child {
+  grid-column: 1;
+  grid-row: 1 / span 5;
+}
+
+.latest-wall > li:first-child .card {
+  gap: 16px;
+}
+
+.latest-wall > li:first-child .thumb {
+  border-radius: 18px;
+}
+
+.latest-wall > li:first-child .card-date {
+  font-size: 13px;
+}
+
+.latest-wall > li:first-child .card-date::before {
+  content: "NEW";
+  margin-right: 10px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: var(--text);
+  color: var(--ground);
+  font-size: 11px;
+  letter-spacing: .1em;
+}
+
+.latest-wall > li:first-child .card-ja {
+  font-size: clamp(26px, 3vw, 40px);
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -.03em;
+  white-space: normal;
+}
+
+.latest-wall > li:first-child .card-sub {
+  font-size: 14px;
+}
+
+.latest-wall > li:not(:first-child) {
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 60%, transparent);
+}
+
+.latest-wall > li:nth-child(2) {
+  border-top: 1px solid color-mix(in srgb, var(--line) 60%, transparent);
+}
+
+.latest-wall > li:not(:first-child) .card {
+  display: grid;
+  grid-template-columns: clamp(112px, 11vw, 150px) minmax(0, 1fr);
+  align-items: center;
+  gap: 16px;
+  padding: 10px 0;
+}
+
+.latest-wall > li:not(:first-child) .thumb {
+  border-radius: 9px;
+}
+
+/* 小的那幾張不抽 CD（版面太窄），主打那張照舊 */
+.latest-wall > li:not(:first-child) .card-disc {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  #latestShelf.latest-wall {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  #latestShelf.latest-wall > li,
+  #latestShelf.latest-wall > li:first-child {
+    grid-column: 1;
+    grid-row: auto;
+  }
+
+  .latest-wall > li:first-child {
+    margin-bottom: 18px;
+  }
+
+  .latest-wall > li:not(:first-child) .card {
+    grid-template-columns: 112px minmax(0, 1fr);
+    gap: 12px;
+    padding: 8px 0;
+  }
+
+  .latest-wall > li:not(:first-child) .card-ja {
+    font-size: 15px;
+  }
 }
 
 /* 滑過封面：封面往左縮，CD 從封面後面往右抽出一點，跟著游標（--px、--py，-0.5～0.5）傾斜，反光角度也跟著轉（.cd 的 --a 讀同一組變數）
@@ -12109,8 +12274,8 @@ main.col.tour-main.tour-page {
   color: var(--text);
 }
 
-/* 頂欄停在主視覺上面時（還沒捲動）字改成淺色 */
-.on-tour .bar:not(.is-stuck) :is(.mark, .bar-nav, .bar-btn) {
+/* 頂欄停在暗舞台主視覺上面時（還沒捲動）字改成淺色；沒有暗舞台的頁面（舊的 3D 場館列表）不套 */
+:is(.on-tour:has(.tour-hero), body:has(.stage-hero)) .bar:not(.is-stuck) :is(.mark, .bar-nav, .bar-btn) {
   --text: #f8fafc;
   --muted: #cbd5e1;
   --faint: #94a3b8;
@@ -15546,50 +15711,124 @@ main.col.tour-main.guide-main {
   font-weight: 800;
 }
 
-/* ── 主標：一張大卡，左邊標題、一句話、兩顆按鈕；右邊九色手燈扇（首頁「新手須知」入口卡那把，放大、慢慢搖） ── */
-.on-guide .guide-hero {
+/* ── 共用的暗舞台主視覺（新手須知、3D 場館列表；巡演頁是同一套做法的 .tour-hero）──
+   滿版、往上拉到頁面最頂端讓頂欄蓋在上面（--hero-pull、--bar-h、--sbw 由頁面腳本量）；
+   往下捲時內縮成內容欄寬的圓角卡（--hp 0→1 由頁面腳本給）。不分深淺色都是暗的，裡面的 token 換成深色那一套 */
+.stage-hero {
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+  margin-top: calc(-1 * var(--hero-pull, 60px));
+  margin-inline: calc(50% - (100vw - var(--sbw, 0px)) / 2);
+}
+
+.stage-band {
+  --ground: #05070d;
+  --text: #f8fafc;
+  --muted: #cbd5e1;
+  --faint: #94a3b8;
+  --line: #334155;
+  --tint: #2dc7ff;
+  --paper: #f1f5f9;
+  --on-paper: #020617;
+  --chip-on-bg: #f1f5f9;
+  --chip-on-fg: #020617;
+  --chip-on-hover: #fff;
+  --fill: rgba(148, 163, 184, .16);
+  --fill-hover: rgba(148, 163, 184, .26);
+  --fill-press: rgba(148, 163, 184, .34);
+  --band: rgba(255, 255, 255, .05);
+  --hr: clamp(28px, 4vw, 48px);
+  /* --col：這頁內容欄的寬度。字的左緣對齊底下內容；往下捲縮成卡片時也縮到這一欄 */
+  --col: 1080px;
+  --hx: max(16px, calc((100vw - var(--sbw, 0px) - var(--col)) / 2 + 16px));
+  --pad-x: calc(max(0px, (100vw - var(--sbw, 0px) - var(--col)) / 2) + var(--home-pad, 24px));
+  color-scheme: dark;
   position: relative;
   isolation: isolate;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(240px, 36%);
-  align-items: center;
-  gap: 24px;
-  min-height: 400px;
-  padding: clamp(28px, 4.5vw, 56px);
-  box-sizing: border-box;
   overflow: hidden;
-  border-radius: 32px;
+  min-height: max(620px, min(100svh, 940px));
+  padding: calc(var(--bar-h, 60px) + clamp(20px, 4vh, 44px)) var(--pad-x) clamp(32px, 6vh, 64px);
+  box-sizing: border-box;
+  border-radius: 0 0 var(--hr) var(--hr);
+  clip-path: inset(calc(var(--hp, 0) * 12px) calc(var(--hp, 0) * var(--hx)) calc(var(--hp, 0) * 12px) round calc(var(--hp, 0) * 32px) calc(var(--hp, 0) * 32px) var(--hr) var(--hr));
+  background: #05070d;
+  color: var(--text);
+}
+
+/* 滑鼠在舞台上移動：一圈柔光跟著走（--mx、--my 由頁面腳本給） */
+.stage-band::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: radial-gradient(520px circle at var(--mx, 70%) var(--my, 60%), rgba(255, 255, 255, .07), transparent 65%);
+  pointer-events: none;
+}
+
+.stage-band .tour-crumb {
+  position: relative;
+  margin: 0;
+}
+
+.stage-band .tour-crumb a,
+.stage-band .tour-crumb {
+  color: var(--faint);
+}
+
+/* ── 新手須知主視覺：左下是大標題、一句話、兩顆按鈕；右邊一把放大的九色手燈扇，跟著滑鼠傾斜、點一下一起揮 ── */
+.on-guide .guide-band {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 42%);
+  grid-template-rows: auto minmax(0, 1fr);
+  column-gap: clamp(24px, 4vw, 64px);
+  cursor: default;
   background:
-    radial-gradient(55% 80% at 82% 105%, color-mix(in srgb, var(--tint) 26%, transparent), transparent 70%),
-    radial-gradient(40% 60% at 100% 0, color-mix(in srgb, #ff7aa8 14%, transparent), transparent 70%),
-    var(--band);
-  box-shadow: var(--tile-line);
+    radial-gradient(60% 55% at 78% 100%, color-mix(in srgb, var(--tint) 30%, transparent), transparent 72%),
+    radial-gradient(42% 50% at 100% 0, rgba(255, 122, 168, .2), transparent 70%),
+    radial-gradient(38% 40% at 0 100%, rgba(167, 139, 250, .16), transparent 70%),
+    #05070d;
+}
+
+.on-guide .guide-band .tour-crumb {
+  grid-column: 1 / -1;
 }
 
 .on-guide .guide-hero-txt {
+  position: relative;
+  z-index: 1;
+  grid-row: 2;
+  align-self: end;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 16px;
+  gap: 20px;
   min-width: 0;
+  translate: 0 calc(var(--hp, 0) * -28px);
 }
 
 .on-guide .guide-hero h1 {
-  max-width: 11em;
+  max-width: none;
   margin: 0;
   font-family: var(--font-ja);
-  font-size: clamp(36px, 5.4vw, 62px);
+  font-size: clamp(48px, 6.4vw, 96px);
   font-weight: 800;
-  line-height: 1.06;
-  letter-spacing: -.045em;
+  line-height: 1;
+  letter-spacing: -.05em;
   text-wrap: balance;
+}
+
+/* 每一行是一個詞組：窄的時候只在空格斷（中日文不從詞中間斷開） */
+.on-guide .guide-h1-line {
+  display: block;
+  word-break: keep-all;
 }
 
 .on-guide .guide-lead {
   max-width: 30em;
   margin: 0;
   color: var(--muted);
-  font-size: 17px;
+  font-size: 18px;
   line-height: 1.7;
   text-wrap: pretty;
 }
@@ -15601,32 +15840,59 @@ main.col.tour-main.guide-main {
   margin-top: 8px;
 }
 
+/* 手燈扇：--r 是每支的基本角度、--y 外側往下沉；--lean 是滑鼠帶動的傾斜（慢慢跟過去） */
 .on-guide .guide-fan {
+  grid-row: 2;
+  grid-column: 2;
+  align-self: end;
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  gap: clamp(10px, 1.4vw, 18px);
-  height: 280px;
-  align-self: end;
-  margin-bottom: -12px;
-  filter: drop-shadow(3px 0 0 rgba(255, 40, 200, .35)) drop-shadow(-3px 0 0 rgba(0, 220, 255, .35));
+  gap: clamp(14px, 1.9vw, 26px);
+  height: min(520px, 62vh);
+  margin-bottom: calc(-1 * clamp(32px, 6vh, 64px) - 10px);
+  translate: 0 calc(var(--hp, 0) * 56px);
+  cursor: pointer;
 }
 
 .on-guide .guide-fan i {
+  --ys: 2;
   flex: none;
-  width: 13px;
-  height: 176px;
-  border-radius: 7px;
-  background: linear-gradient(to top, var(--guide-grip) 0 24%, var(--c) 24%);
-  box-shadow: 0 -10px 30px -6px var(--c), 0 0 54px -14px var(--c);
-  transform: translateY(var(--y)) rotate(var(--r));
+  width: clamp(14px, 1.5vw, 20px);
+  height: clamp(240px, 38vh, 380px);
+  border-radius: 10px;
+  background: linear-gradient(to top, #1e2533 0 26%, var(--c) 26%);
+  box-shadow: 0 -16px 46px -6px var(--c), 0 0 90px -16px var(--c);
+  transform: translateY(calc(var(--y) * var(--ys))) rotate(var(--r));
   transform-origin: 50% 100%;
+  rotate: var(--lean, 0deg);
+  transition: rotate 1.1s cubic-bezier(.16, 1, .3, 1);
   animation: guide-fan 3.6s var(--ease-sine) calc(var(--i) * -.4s) infinite alternate;
 }
 
 @keyframes guide-fan {
   to {
-    transform: translateY(var(--y)) rotate(calc(var(--r) + 9deg));
+    transform: translateY(calc(var(--y) * var(--ys))) rotate(calc(var(--r) + 9deg));
+  }
+}
+
+/* 點一下：從左到右一支接一支往上揮 */
+.on-guide .guide-band.is-wave .guide-fan i {
+  animation:
+    guide-fan 3.6s var(--ease-sine) calc(var(--i) * -.4s) infinite alternate,
+    guide-wave .95s cubic-bezier(.3, 0, .2, 1) calc(var(--i) * 70ms) both;
+}
+
+@keyframes guide-wave {
+  0%,
+  100% {
+    translate: 0 0;
+    filter: none;
+  }
+
+  40% {
+    translate: 0 -44px;
+    filter: brightness(1.35);
   }
 }
 
@@ -16243,14 +16509,12 @@ main.col.tour-main.guide-main {
 }
 
 /* 淺色模式：白色手燈在淺底上看不見，加一圈細框 */
-:root[data-theme="light"] .on-guide .guide-fan i,
 :root[data-theme="light"] .on-guide .gc-stick {
   outline: 1px solid rgba(15, 23, 42, .14);
   outline-offset: -1px;
 }
 
 @media (prefers-color-scheme: light) {
-  :root:not([data-theme]) .on-guide .guide-fan i,
   :root:not([data-theme]) .on-guide .gc-stick {
     outline: 1px solid rgba(15, 23, 42, .14);
     outline-offset: -1px;
@@ -16264,19 +16528,18 @@ main.col.tour-main.guide-main {
     grid-column: 1 / -1;
   }
 
-  .on-guide .guide-hero {
-    grid-template-columns: minmax(0, 1fr) minmax(180px, 32%);
-    min-height: 340px;
+  .on-guide .guide-band {
+    grid-template-columns: minmax(0, 1fr) minmax(220px, 36%);
   }
 
   .on-guide .guide-fan {
-    gap: 8px;
-    height: 220px;
+    gap: 10px;
   }
 
   .on-guide .guide-fan i {
-    width: 10px;
-    height: 140px;
+    --ys: 1.4;
+    width: 12px;
+    height: 220px;
   }
 
   .on-guide .guide-try {
@@ -16290,29 +16553,40 @@ main.col.tour-main.guide-main {
 
 /* 手機：主標的手燈扇移到標題上面、縮小；動作卡兩欄；手燈顏色一欄 */
 @media (max-width: 600px) {
-  .on-guide .guide-hero {
+  /* 手機：手燈扇在上、標題在下，一個畫面內放得下；點舞台一樣會揮 */
+  .on-guide .guide-band {
     grid-template-columns: minmax(0, 1fr);
-    gap: 8px;
-    min-height: 0;
-    padding: 24px 20px 26px;
-    border-radius: 26px;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    min-height: min(100svh, 760px);
+    padding-bottom: 32px;
   }
 
-  /* 外側幾支往下沉（--y 減半），底下留 26px 讓它們沉進去，不壓到下面的英文小標 */
   .on-guide .guide-fan {
-    order: -1;
-    gap: 7px;
-    height: 128px;
-    margin: -4px 0 6px;
-    padding-bottom: 26px;
+    grid-column: 1;
+    grid-row: 2;
+    align-self: center;
+    gap: 11px;
+    height: auto;
+    min-height: 220px;
+    margin: 12px 0 0;
+    /* 外側幾支往下沉，底下留位置，握把才不會壓到英文小標 */
+    padding-bottom: 56px;
     box-sizing: border-box;
   }
 
   .on-guide .guide-fan i {
-    width: 8px;
-    height: 84px;
-    transform: translateY(calc(var(--y) / 2)) rotate(var(--r));
-    animation: none;
+    --ys: .9;
+    width: 11px;
+    height: 170px;
+  }
+
+  .on-guide .guide-hero-txt {
+    grid-row: 3;
+    gap: 14px;
+  }
+
+  .on-guide .guide-hero h1 {
+    font-size: clamp(40px, 12vw, 56px);
   }
 
   .on-guide .guide-lead {
@@ -16370,6 +16644,7 @@ main.col.tour-main.guide-main {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .on-guide .guide-band.is-wave .guide-fan i,
   .on-guide .guide-fan i,
   .on-guide .is-playing .try-arm,
   .on-guide .is-playing .try-body {
@@ -16378,7 +16653,7 @@ main.col.tour-main.guide-main {
 }
 
 @media (forced-colors: active) {
-  .on-guide .guide-hero,
+  .on-guide .guide-band,
   .on-guide .guide-try-stage,
   .on-guide .guide-try-btn,
   .on-guide .guide-color,
@@ -16806,27 +17081,305 @@ main.col.venue-main {
 .venue-map .vm-mark circle:first-child { fill: none; stroke: #f59e0b; stroke-width: 3; }
 .venue-map .vm-mark circle:last-child { fill: #f59e0b; }
 
-.venue-faq h2 {
-  margin: 0 0 12px;
-  font-size: clamp(20px, 2.4vw, 26px);
+/* 3D 場館列表（venue/）：主視覺（暗舞台＋斜躺轉動的霓虹平面圖）→ 國家（h2）→ 地區（h3）→ 場館卡。
+   卡片上半是場館平面圖（建置時的 SVG，見 build.mjs 的 venueMapSvg），下半是名稱、城市、場次；手機改成橫向小卡（左圖右字） */
+main.col.venue-list-main {
+  max-width: 1180px;
+  gap: clamp(56px, 7vw, 96px);
 }
 
+.venue-band {
+  --col: 1180px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  column-gap: clamp(16px, 3vw, 48px);
+  background:
+    radial-gradient(48% 60% at 72% 58%, rgba(45, 199, 255, .2), transparent 70%),
+    radial-gradient(30% 40% at 74% 52%, rgba(255, 79, 163, .14), transparent 70%),
+    #05070d;
+}
 
+/* 藍圖格線：只在舞台中間看得到，邊緣淡掉 */
+.venue-band::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-image:
+    linear-gradient(rgba(125, 211, 252, .07) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(125, 211, 252, .07) 1px, transparent 1px);
+  background-size: 56px 56px;
+  -webkit-mask-image: radial-gradient(70% 70% at 65% 55%, #000, transparent 75%);
+  mask-image: radial-gradient(70% 70% at 65% 55%, #000, transparent 75%);
+  pointer-events: none;
+}
 
+.venue-band .tour-crumb {
+  grid-row: 1;
+  grid-column: 1;
+}
 
+.vh-txt {
+  position: relative;
+  z-index: 1;
+  grid-row: 2;
+  align-self: end;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 18px;
+  min-width: 0;
+  translate: 0 calc(var(--hp, 0) * -28px);
+}
 
-
-
-
-/* 3D 場館列表（venue/）：國家（h2）→ 地區（h3）→ 場館卡；卡片上半是場館平面圖（建置時的 SVG，見 build.mjs 的 venueMapSvg），下半是名稱、城市、場次。
-   地區只有一兩個場館時並排在同一列，場館多了就自己換行；手機改成橫向小卡（左圖右字） */
-.venue-list-h1 {
+.venue-band .venue-list-h1 {
   margin: 0;
   font-family: var(--font-ja);
-  font-size: clamp(28px, 4.2vw, 46px);
+  font-size: clamp(56px, 9vw, 136px);
   font-weight: 800;
-  line-height: 1.1;
+  line-height: .95;
+  letter-spacing: -.055em;
+}
+
+.vh-lead {
+  max-width: 26em;
+  margin: 0;
+  color: var(--muted);
+  font-size: 18px;
+  line-height: 1.7;
+  text-wrap: pretty;
+}
+
+/* 場館清單：一行一個；亮著的那一個＝右邊正在轉的平面圖 */
+.vh-list {
+  display: grid;
+  align-self: stretch;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid rgba(148, 163, 184, .22);
+}
+
+.vh-item {
+  display: grid;
+  grid-template-columns: 2.4em minmax(0, 1fr) auto;
+  grid-template-rows: auto auto;
+  align-items: center;
+  column-gap: 12px;
+  padding: 14px 4px;
+  border-bottom: 1px solid rgba(148, 163, 184, .22);
+  color: var(--faint);
+  text-decoration: none;
+  transition: color .35s var(--ease), padding-left .45s cubic-bezier(.16, 1, .3, 1);
+}
+
+.vh-n {
+  grid-row: 1 / 3;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.vh-name {
+  color: inherit;
+  font-family: var(--font-ja);
+  font-size: clamp(18px, 1.7vw, 22px);
+  font-weight: 800;
   letter-spacing: -.02em;
+}
+
+.vh-meta {
+  grid-column: 2;
+  font-size: 13px;
+}
+
+.vh-go {
+  grid-column: 3;
+  grid-row: 1 / 3;
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0;
+  translate: -8px 0;
+  transition: opacity .3s var(--ease), translate .45s cubic-bezier(.16, 1, .3, 1);
+}
+
+.vh-item.is-on {
+  padding-left: 12px;
+  color: var(--text);
+}
+
+.vh-item.is-on .vh-n {
+  color: #7dd3fc;
+}
+
+.vh-item.is-on .vh-go {
+  opacity: 1;
+  translate: 0 0;
+}
+
+.vh-item:focus-visible {
+  outline: 2px solid var(--tint);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+.vh-note {
+  max-width: 34em;
+  margin: 0;
+  color: var(--faint);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+/* 平面圖：場景（透視）→ 傾斜（往下捲時攤平）→ 滑鼠帶動的小傾斜（慢慢跟過去）→ 慢慢自轉 → 三張平面圖疊著，亮著的那張浮上來 */
+.vh-scene {
+  grid-column: 2;
+  grid-row: 1 / 3;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  perspective: 1500px;
+  pointer-events: none;
+}
+
+.vh-tilt {
+  position: relative;
+  width: min(600px, 42vw);
+  aspect-ratio: 1;
+  transform-style: preserve-3d;
+  transform: rotateX(calc(58deg - var(--hp, 0) * 26deg));
+}
+
+.vh-tip {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  transform: rotateX(var(--ty, 0deg)) rotateZ(var(--tx, 0deg));
+  transition: transform 1.2s cubic-bezier(.16, 1, .3, 1);
+}
+
+.vh-spin {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  animation: vh-spin 90s linear infinite;
+}
+
+@keyframes vh-spin {
+  to {
+    rotate: z 360deg;
+  }
+}
+
+.vh-plane {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  opacity: 0;
+  translate: 0 0 -90px;
+  transition: opacity .9s var(--ease), translate 1.2s cubic-bezier(.16, 1, .3, 1);
+}
+
+.vh-plane.is-on {
+  opacity: 1;
+  translate: 0 0 0;
+}
+
+.vh-plane .venue-map {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  filter: drop-shadow(0 0 14px rgba(45, 199, 255, .45));
+}
+
+.venue-band .venue-map .vm-floor {
+  fill: rgba(45, 199, 255, .05);
+  stroke: rgba(125, 211, 252, .35);
+  stroke-width: 1;
+}
+
+.venue-band .venue-map :is(.vm-fixed, .vm-retractable, .vm-floor-seats) {
+  fill: rgba(45, 199, 255, .14);
+  stroke: rgba(125, 211, 252, .85);
+  stroke-width: 1;
+}
+
+.venue-band .venue-map .vm-block[data-level="3F"] .vm-fixed,
+.venue-band .venue-map .vm-block[data-level="4F"] .vm-fixed {
+  fill: rgba(45, 199, 255, .07);
+}
+
+.venue-band .venue-map .vm-stage {
+  fill: rgba(255, 79, 163, .45);
+  stroke: #ff8cc6;
+  stroke-width: 2;
+}
+
+.venue-band .venue-map .vm-partition {
+  stroke: rgba(125, 211, 252, .5);
+}
+
+/* 平板：平面圖縮小，清單照舊 */
+@media (max-width: 899px) {
+  .venue-band {
+    grid-template-columns: minmax(0, 1fr) minmax(0, .9fr);
+  }
+
+  .vh-tilt {
+    width: 44vw;
+  }
+}
+
+/* 手機：平面圖在上（斜躺、轉）、標題和清單在下 */
+@media (max-width: 600px) {
+  .venue-band {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto auto;
+    min-height: 0;
+  }
+
+  .vh-scene {
+    grid-column: 1;
+    grid-row: 2;
+    height: 300px;
+    margin: -24px 0 -40px;
+  }
+
+  .vh-tilt {
+    width: min(330px, 84vw);
+  }
+
+  .vh-txt {
+    grid-row: 3;
+  }
+
+  .venue-band .venue-list-h1 {
+    font-size: clamp(48px, 15vw, 64px);
+  }
+
+  .vh-lead {
+    font-size: 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vh-spin {
+    animation: none;
+  }
+
+  .vh-tip,
+  .vh-plane,
+  .vh-item,
+  .vh-go {
+    transition: none;
+  }
 }
 
 .venue-country-h {
