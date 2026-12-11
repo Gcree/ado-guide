@@ -1,4 +1,5 @@
-// 全站微互動：篩選膠囊、頂欄導覽、分段切換的滑動指示；按鈕原地「✓ 已完成」回饋；數字彈跳；區塊捲進畫面時依序浮現
+// 全站微互動：篩選膠囊、頂欄導覽、分段切換的滑動指示；按鈕原地「✓ 已完成」回饋；數字彈跳；區塊捲進畫面時依序浮現；
+// 電腦上的平滑捲動（smooth）；段落標題進場（heads）
 // 主站打包進 app.js，新手須知／巡演頁（不載主站腳本）由 scripts/build.mjs 內嵌同一份
 // 一律尊重「減少動態效果」：開著就只做最終狀態，不做動畫
 (function (root, factory) {
@@ -151,5 +152,105 @@
     });
   }
 
-  return { SPRING, reduce, pop, countTo, done, announce, seg, reveal };
+
+  // 平滑捲動（電腦的滑鼠滾輪、觸控板）：滾輪不直接跳，頁面帶一點慣性滑到目標位置；點同一頁的錨點連結用先快後慢的緩動滑過去。
+  // 仍是瀏覽器原生捲動（scrollY、黏著、捲軸照常）；鍵盤、拖捲軸、手機觸控不接管；游標在可以自己捲的框、對話框開著、
+  // 或 skip(e) 回傳 true（例如練歌頁）時交給瀏覽器；減少動態效果時不做。anchors:false 不接管錨點連結（主站的 # 路由自己處理）。
+  // 回傳 { to(y), toEl(el) }，不支援時回傳 null
+  let smoothApi = null;
+  function smooth({ skip, anchors = true } = {}) {
+    if (smoothApi) return smoothApi;
+    if (!hasWin || reduce() || !window.matchMedia || !matchMedia("(pointer: fine)").matches) return null;
+    let tgt = scrollY, cur = scrollY, run = false, raf = 0, last = 0, tw = null;
+    const max = () => document.documentElement.scrollHeight - innerHeight;
+    const inner = (el, dy) => {
+      for (; el && el.nodeType === 1 && el !== document.body && el !== document.documentElement; el = el.parentElement) {
+        const oy = getComputedStyle(el).overflowY;
+        if ((oy === "auto" || oy === "scroll") && el.scrollHeight > el.clientHeight + 1 && (dy > 0 ? el.scrollTop + el.clientHeight < el.scrollHeight - 1 : el.scrollTop > 0)) return true;
+      }
+      return false;
+    };
+    const step = now => {
+      raf = 0;
+      const dt = Math.min(64, now - (last || now));
+      last = now;
+      if (tw) {
+        const p = Math.min(1, (now - tw.t0) / tw.d), e = p >= 1 ? 1 : 1 - Math.pow(2, -10 * p);
+        cur = tw.a + (tw.b - tw.a) * e; tgt = cur;
+        if (p >= 1) tw = null;
+      } else {
+        cur += (tgt - cur) * (1 - Math.pow(.9, dt / 16.67));
+        if (Math.abs(tgt - cur) < .4) cur = tgt;
+      }
+      scrollTo(0, cur);
+      run = !!tw || cur !== tgt;
+      if (run) raf = requestAnimationFrame(step); else last = 0;
+    };
+    const kick = () => { run = true; if (!raf) raf = requestAnimationFrame(step); };
+    addEventListener("wheel", e => {
+      if (e.ctrlKey || e.defaultPrevented || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+      if ((skip && skip(e)) || document.querySelector("dialog[open]") || inner(e.target, e.deltaY)) return;
+      e.preventDefault();
+      if (!run) tgt = cur = scrollY;
+      tw = null;
+      tgt = Math.max(0, Math.min(max(), tgt + e.deltaY * (e.deltaMode === 1 ? 40 : e.deltaMode === 2 ? innerHeight : 1)));
+      kick();
+    }, { passive: false });
+    // 不是這裡在捲（鍵盤、拖捲軸、程式捲動）：目標跟著現在的位置
+    addEventListener("scroll", () => { if (!run) tgt = cur = scrollY; }, { passive: true });
+    addEventListener("resize", () => { tgt = Math.min(tgt, max()); });
+    const to = y => {
+      const b = Math.max(0, Math.min(max(), y)), a = scrollY;
+      tw = { a, b, t0: performance.now(), d: Math.min(1400, 600 + Math.abs(b - a) * .18) };
+      cur = a; kick();
+    };
+    const toEl = el => to(el.getBoundingClientRect().top + scrollY - (parseFloat(getComputedStyle(el).scrollMarginTop) || 0));
+    if (anchors) document.addEventListener("click", e => {
+      if (e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      const a = e.target.closest && e.target.closest('a[href*="#"]');
+      if (!a || a.target) return;
+      let u;
+      try { u = new URL(a.href, location.href); } catch (err) { return; }
+      if (u.origin !== location.origin || u.pathname !== location.pathname || u.search !== location.search || u.hash.length < 2) return;
+      let el = null;
+      try { el = document.getElementById(decodeURIComponent(u.hash.slice(1))); } catch (err) { return; }
+      if (!el || !el.getClientRects().length) return;
+      e.preventDefault();
+      history.pushState(null, "", u.href); // 用完整網址：頁面有 <base> 時只寫 #id 會跳到別的路徑
+      toEl(el);
+    });
+    smoothApi = { to, toEl };
+    return smoothApi;
+  }
+
+  // 段落標題進場：英文小標（.home-eyebrow）由左往右劃出來，大標題（h2）從一條看不見的線底下升上來，說明和旁邊的東西最後浮現。
+  // sel 是標題區塊的選擇器；巢狀的只算最外層。只有還在畫面下方的才收起來等（一進頁面就看得到的不動）；可重複呼叫，已處理過的會跳過
+  let hdIo = null;
+  function heads(sel) {
+    if (!hasWin || reduce() || !("IntersectionObserver" in window)) return;
+    if (!hdIo) hdIo = new IntersectionObserver(es => es.forEach(e => {
+      if (!e.isIntersecting) return;
+      e.target.classList.add("hd-in");
+      hdIo.unobserve(e.target);
+    }), { rootMargin: "0px 0px -12% 0px" });
+    const vh = innerHeight;
+    document.querySelectorAll(sel).forEach(el => {
+      if (el._hd || (el.parentElement && el.parentElement.closest(sel))) return;
+      const r = el.getBoundingClientRect();
+      if (!r.width) return;
+      el._hd = 1;
+      if (r.top < vh * .88) return;
+      const h = el.querySelector("h2");
+      if (h && !h.querySelector(".hd-t")) {
+        const s = document.createElement("span");
+        s.className = "hd-t";
+        while (h.firstChild) s.appendChild(h.firstChild);
+        h.appendChild(s);
+      }
+      el.classList.add("hd-pre");
+      hdIo.observe(el);
+    });
+  }
+
+  return { SPRING, reduce, pop, countTo, done, announce, seg, reveal, smooth, heads };
 });

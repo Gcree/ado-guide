@@ -50,6 +50,10 @@
   --secondary-border: var(--color-slate-700);
   /* 邊框線條：對比度 3.2:1 (WCAG 3:1 非文字規範) */
 
+  /* 全站段落節奏：段落與段落之間、段落標題到內容之間（首頁、巡演、新手須知共用） */
+  --sec-gap: clamp(104px, 12vw, 168px);
+  --head-gap: clamp(32px, 4vw, 48px);
+
   /* 介面層次基底 (Dark Stage Atmosphere) */
   --ground: #070a12;
   /* 帶藍的近黑：熄燈後的場館 */
@@ -3615,7 +3619,7 @@ html[data-page="home"] .home {
   --band: color-mix(in srgb, var(--text) 5%, var(--ground));
   --tile-line: inset 0 0 0 1px color-mix(in srgb, var(--line) 45%, transparent);
   --warn-ink: #ff8a5c;
-  gap: clamp(64px, 9vw, 112px);
+  gap: var(--sec-gap);
 }
 
 :root[data-theme="light"][data-page="home"] .home {
@@ -3661,10 +3665,10 @@ html[data-page="home"] .home {
 .on-guide .home-head h2,
 .on-tour .home-head h2 {
   margin: 0;
-  font-size: clamp(32px, 4.6vw, 48px);
+  font-size: clamp(40px, 5.6vw, 72px);
   font-weight: 800;
-  line-height: 1.04;
-  letter-spacing: -.045em;
+  line-height: 1;
+  letter-spacing: -.05em;
   white-space: normal;
   text-wrap: balance;
 }
@@ -3672,7 +3676,7 @@ html[data-page="home"] .home {
 .home-links {
   display: flex;
   flex-direction: column;
-  gap: 28px;
+  gap: var(--head-gap);
   min-width: 0;
   padding-top: 20px;
 }
@@ -11981,7 +11985,7 @@ main.col.tour-main {
 }
 
 main.col.tour-main.tour-page {
-  --tour-gap: clamp(104px, 12vw, 168px);
+  --tour-gap: var(--sec-gap);
   gap: var(--tour-gap);
 }
 
@@ -11992,7 +11996,7 @@ main.col.tour-main.tour-page {
 .tour-sec {
   display: flex;
   flex-direction: column;
-  gap: clamp(32px, 4vw, 48px);
+  gap: var(--head-gap);
   min-width: 0;
   scroll-margin-top: calc(var(--tour-bar) + var(--tour-nav) + 20px);
 }
@@ -13026,7 +13030,7 @@ main.col.tour-main.tour-page {
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: end;
   gap: 14px 40px;
-  margin-bottom: clamp(32px, 4vw, 48px);
+  margin-bottom: var(--head-gap);
 }
 
 .wu-head > :not(.wu-head-side) {
@@ -15486,13 +15490,13 @@ details[open] > summary .tour-day-reveal svg {
 }
 
 main.col.tour-main.guide-main {
-  gap: clamp(64px, 8vw, 104px);
+  gap: var(--sec-gap);
 }
 
 .on-guide .guide-sec {
   display: flex;
   flex-direction: column;
-  gap: 28px;
+  gap: var(--head-gap);
   min-width: 0;
   scroll-margin-top: 72px;
 }

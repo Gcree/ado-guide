@@ -1105,51 +1105,8 @@ function renderLang(L) {
   function syncBar(){if(bar)bar.classList.toggle("is-stuck",scrollY>4);}
   addEventListener("scroll",syncBar,{passive:true});syncBar();
   var reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
-  // 巡演頁的平滑捲動（電腦、滑鼠或觸控板）：滾輪不直接跳，而是讓頁面「滑」到目標位置，像得獎網站那樣有慣性；
-  // 點本頁導覽跳段落時用一段先快後慢的緩動。仍是瀏覽器原生捲動（scrollY、黏著、捲軸都照常），
-  // 鍵盤、拖捲軸、手機觸控都不接管；游標在可以自己捲的框（對話框、橫向卡片列）裡時交給那個框；減少動態時不做
-  var ss=null;
-  if(!reduce&&document.querySelector(".tour-page")&&matchMedia("(pointer: fine)").matches){
-    (function(){
-      var tgt=scrollY,cur=scrollY,run=false,raf=0,last=0,tw=null;
-      function max(){return document.documentElement.scrollHeight-innerHeight;}
-      function inner(el,dy){
-        for(;el&&el.nodeType===1&&el!==document.body&&el!==document.documentElement;el=el.parentElement){
-          var oy=getComputedStyle(el).overflowY;
-          if((oy==="auto"||oy==="scroll")&&el.scrollHeight>el.clientHeight+1&&(dy>0?el.scrollTop+el.clientHeight<el.scrollHeight-1:el.scrollTop>0))return true;
-        }
-        return false;
-      }
-      function step(now){
-        raf=0;
-        var dt=Math.min(64,now-(last||now));last=now;
-        if(tw){
-          var p=Math.min(1,(now-tw.t0)/tw.d),e=p>=1?1:1-Math.pow(2,-10*p);
-          cur=tw.a+(tw.b-tw.a)*e;tgt=cur;if(p>=1)tw=null;
-        }else{
-          cur+=(tgt-cur)*(1-Math.pow(.9,dt/16.67));
-          if(Math.abs(tgt-cur)<.4)cur=tgt;
-        }
-        scrollTo(0,cur);
-        run=!!tw||cur!==tgt;
-        if(run)raf=requestAnimationFrame(step);else last=0;
-      }
-      function kick(){run=true;if(!raf)raf=requestAnimationFrame(step);}
-      addEventListener("wheel",function(e){
-        if(e.ctrlKey||e.defaultPrevented||Math.abs(e.deltaX)>Math.abs(e.deltaY))return;
-        if(document.querySelector("dialog[open]")||inner(e.target,e.deltaY))return;
-        e.preventDefault();
-        if(!run){tgt=cur=scrollY;}
-        tw=null;
-        tgt=Math.max(0,Math.min(max(),tgt+e.deltaY*(e.deltaMode===1?40:e.deltaMode===2?innerHeight:1)));
-        kick();
-      },{passive:false});
-      // 不是我們在捲（鍵盤、拖捲軸、瀏覽器跳錨點）：目標跟著現在的位置
-      addEventListener("scroll",function(){if(!run){tgt=cur=scrollY;}},{passive:true});
-      addEventListener("resize",function(){tgt=Math.min(tgt,max());});
-      ss={to:function(y){var b=Math.max(0,Math.min(max(),y)),a=scrollY,d=Math.abs(b-a);tw={a:a,b:b,t0:performance.now(),d:Math.min(1400,600+d*.18)};cur=a;kick();}};
-    })();
-  }
+  // 電腦上的平滑捲動（js/micro.js 的 smooth；同一頁的錨點連結也會滑過去）
+  var ss=MI&&MI.smooth?MI.smooth():null;
   // 預熱書架：跟首頁「推薦練習」一樣，進度條跟著捲動走，箭頭一次捲 80%，到底就停用；放得下就不顯示
   document.querySelectorAll("[data-shelf]").forEach(function(shelf){
     var nav=shelf.nextElementSibling,thumb=nav.querySelector(".shelf-thumb"),track=nav.querySelector(".shelf-track");
@@ -1233,7 +1190,7 @@ function renderLang(L) {
     addEventListener("scroll",function(){if(!tick3)tick3=requestAnimationFrame(upd);},{passive:true});
     addEventListener("resize",function(){barH();curChip=undefined;upd();});
     chips.forEach(function(c){c.a.addEventListener("click",function(e){
-      e.preventDefault();if(ss)ss.to(c.el.getBoundingClientRect().top+scrollY-(parseFloat(getComputedStyle(c.el).scrollMarginTop)||0));else c.el.scrollIntoView({behavior:reduce?"auto":"smooth",block:"start"});
+      e.preventDefault();if(ss)ss.toEl(c.el);else c.el.scrollIntoView({behavior:reduce?"auto":"smooth",block:"start"});
       history.replaceState(null,"",location.pathname+location.search+"#"+c.el.id);
     });});
     if(document.fonts&&document.fonts.ready)document.fonts.ready.then(function(){curChip=undefined;upd();});
@@ -1757,13 +1714,8 @@ function renderLang(L) {
     document.querySelectorAll(".bar-nav").forEach(function(b){MI.seg(b,{item:".bar-nav-link",mode:"line",follow:true});});
     MI.reveal(document.querySelectorAll(".guide-rule,.guide-check,.guide-try-stage,.guide-try-btn,.guide-color,.on-guide .faq-q,.on-guide .faq-a,.wu-bh,.wu-li,.tour-tier-head,.tour-wall>li,.on-tour .faq-q,.on-tour .faq-a"));
   }
-  // 巡演頁段落標題進場：英文小標由左往右劃出來，大標題從一條看不見的線底下升上來，說明和右邊的東西最後浮現。
-  // 只有還在畫面下方的標題才收起來等（一進頁面就看得到的不動）；減少動態時不做
-  var hds=[].slice.call(document.querySelectorAll(".tour-page .tour-sec-head,.tour-page .wu-head"));
-  if(hds.length&&window.IntersectionObserver&&!reduce){
-    var io5=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.classList.add("hd-in");io5.unobserve(e.target);}});},{rootMargin:"0px 0px -12% 0px"});
-    hds.forEach(function(h){if(h.getBoundingClientRect().top>innerHeight*.88){h.classList.add("hd-pre");io5.observe(h);}});
-  }
+  // 段落標題進場（js/micro.js 的 heads）：巡演頁、新手須知、場館列表共用
+  if(MI&&MI.heads)MI.heads(".tour-sec-head,.wu-head,.home-head");
   if("serviceWorker"in navigator&&document.documentElement.dataset.lyrics){var r=document.documentElement.dataset.root||"";addEventListener("load",function(){navigator.serviceWorker.register(new URL(r+"sw.js",document.baseURI).href,{scope:new URL(r||"./",document.baseURI).pathname}).catch(function(){});});}
 })();
 </script>`;
