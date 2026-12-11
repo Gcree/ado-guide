@@ -1,5 +1,16 @@
 // 巡演專頁資料：由 scripts/build.mjs 讀取並自動生成中／英／日三語靜態頁（tour/<id>/、en/tour/<id>/、jp/tour/<id>/）
 // 歌曲資訊（歌名、縮圖、手燈色、應援重點）皆從 songs.js 自動連動，這裡只填巡演場次、預熱分組曲目 ID 與開演後各場的實際歌單。
+//
+// 巡演頁是固定模板：下一次巡演或演唱會照下面這一筆複製一份、改資料就好，版面不用動。頁面由上往下是
+//   滿版主視覺（MV 封面排成會翻滾的一圈、開練按鈕、開演倒數到秒）→ 本頁導覽
+//   → ① 場次（shows，一場一張通行證掛在吊繩上，翻面是加入行事曆、3D 看座位、開演後的歌單）
+//   → ② 預熱（groups 每組一排）＋站長私心想聽（wishlist）→ ③ 更多歌曲（more）→ ④ 現場小提醒（copy.tips）→ ⑤ 常見問題（copy.faqs）
+// 版面設定（都可以不寫）：
+//   theme  主視覺聚光燈、光暈的兩個顏色 { a, b }
+//   hero   主視覺轉盤上的歌（歌曲 ID）；沒寫就用預熱歌單前面有 MV 的歌
+//   more   「更多歌曲」那段放什麼：covers＝本站其他翻唱（扣掉預熱已列的）、originals＝其他原創曲；不寫就不放這段
+//   copy.<語言>.heroName  主視覺大標題，用 | 標出可以換行的地方（日文不會從詞中間斷開）；沒寫就用 name
+//   copy.<語言>.tips[].ico  小提醒卡上的圖：penlight（會換色的手燈）、call（麥克風）、play（播放鍵），沒寫用 i
 (function (root, factory) {
   if (typeof module === "object" && module.exports) module.exports = factory();
   else root.ADO_TOURS = factory();
@@ -13,10 +24,13 @@
       // 首頁入口橫幅顯示用（只顯示第一個 active: true 的巡演）
       active: true,
       officialUrl: "https://www.universal-music.co.jp/ado/",
+      theme: { a: "#3d8bff", b: "#ff5c9a" },
+      more: "covers",
       copy: {
         zh: {
           badge: "10 週年翻唱巡迴",
           name: "Adoの歌ってみたツアー2027",
+          heroName: "Adoの歌ってみた|ツアー2027",
           shortName: "翻唱巡迴 2027",
           bannerTag: "2027 巡迴預習",
           bannerTitle: "Ado 歌ってみた翻唱巡迴 2027 歌單預習",
@@ -24,27 +38,29 @@
           bannerCta: "預習",
           title: "Ado 歌ってみた巡迴 2027 歌單預習與應援指南｜翻唱專輯《その２》",
           desc: "Ado 歌い手活動 10 週年「Adoの歌ってみたツアー2027」（東京・大阪・愛知 6 公演）歌單預習：開演前照預熱歌單練兩張《歌ってみたアルバム》與 YouTube 上的翻唱，開演後照每一場（Day 1／Day 2）的實際歌單練，點一下就從第一首開始，不暴雷。",
-          heroLead: "紀念 Ado 歌い手活動 10 週年的「歌ってみた」巡演，2027/1/10 歌い手活動 10 週年紀念日開唱，東京・大阪・愛知共 6 場。開演前先練預熱歌單；開演後每一場的歌單會整理在下面，照你要去的那天練。",
+          heroLead: "紀念歌い手活動 10 週年的翻唱巡迴，1/10 紀念日當天開唱。開演前照預熱歌單練，開演後照你那一場的歌單練。",
           warmTitle: "預熱",
-          warmSub: "開演前還不知道實際歌單，站長預估會以《歌ってみたアルバム その２》為主軸，再搭配近期翻唱、翻唱專輯第 1 張與熱門翻唱曲，建議照這個順序練。",
-          showsTitle: "各場歌單",
-          showsSub: "每場歌單都可能不一樣，同一個場館的 Day 1、Day 2 也可能不同。點開你要去的那天就能照那場練，沒點開不會看到曲目。",
+          warmSub: "還不知道歌單，建議照這個順序練：《その２》→ 近期翻唱 → 第 1 張 → 熱門翻唱。",
+          showsTitle: "場次與歌單",
+          showsSub: "點通行證翻面：加入行事曆、3D 看座位；開演後也能照那一場的歌單練。",
           tipsTitle: "現場小提醒",
           tips: [
             {
+              ico: "penlight",
               title: "有開中控，手燈就不用自己切",
               body: "現場有開中控時，手燈顏色由會場統一控制，不用自己切。沒開中控時才需要自己切：有標示顏色的翻唱照本站顏色切即可；未標示顏色的曲目代表還沒有現場資料，跟著舞台燈光或周圍觀眾就好。"
             },
             {
+              ico: "call",
               title: "沒有固定 Call 就別硬喊",
               body: "本站沒標應援的歌，代表還沒有現場資料。跟著節奏搖手燈就好，副歌拍手或 Ado 帶動時再一起互動。"
             },
             {
+              ico: "play",
               title: "按「練這組」就直接開練",
               body: "會從清單第一首開始，上一首／下一首照清單走。回到首頁，這份清單還在，可以存成自己的待練清單；電腦版可搭配 PenlightSync 自動切手燈顏色。"
             }
           ],
-          backHomeBtn: "回 Ado 應援指南首頁",
           faqTitle: "常見問題",
           faqs: [
             {
@@ -79,27 +95,29 @@
           bannerCta: "Prep",
           title: "Ado Utattemita Tour 2027 Setlist Prep & Cover Guide | Lightstick Colors",
           desc: "Practice for Ado's 10th anniversary Utattemita Tour 2027 (Tokyo, Osaka, Aichi — 6 shows): a spoiler-free warm-up list from both Utattemita Albums and YouTube covers, then each show's actual setlist (Day 1 / Day 2) once the tour starts. One tap starts from the first song.",
-          heroLead: "Ado's \"Utattemita\" tour for her 10th anniversary as an utaite, opening on the anniversary itself (Jan 10, 2027): 6 shows across Tokyo, Osaka and Aichi. Warm up with the prep list before the tour; once shows start, each show's setlist goes below so you can practice the exact day you're going to.",
+          heroLead: "A cover tour for Ado's 10th anniversary as an utaite, opening on the anniversary itself. Warm up with the prep list now; once shows start, practice the exact setlist of your day.",
           warmTitle: "Warm-up",
-          warmSub: "Before the setlist is known, we expect Utattemita Album Vol. 2 to lead the show, rounded out with recent covers, picks from Album Vol. 1, and popular covers — practice in this order.",
-          showsTitle: "Setlists by Show",
-          showsSub: "Setlists can change from show to show, even between Day 1 and Day 2 at the same venue. Open the day you're attending to practice that setlist; nothing is shown until you open it.",
+          warmSub: "No setlist yet — practice in this order: Album Vol. 2, recent covers, Album Vol. 1, then popular covers.",
+          showsTitle: "Dates & Setlists",
+          showsSub: "Tap a pass to flip it: add it to your calendar, see your seat in 3D, and practice that show's setlist once it's played.",
           tipsTitle: "Quick Tips for the Show",
           tips: [
             {
+              ico: "penlight",
               title: "Central control on? Leave your lightstick alone",
               body: "When the venue runs central (wireless) control, lightstick colors change automatically, so there's nothing to switch. Only without it do you switch yourself: use the colors listed on this site where available, and follow the stage lighting or the crowd for covers without live color data yet."
             },
             {
+              ico: "call",
               title: "No set call? Don't force one",
               body: "If a song has no chants listed here, we don't have live data for it yet. Sway to the beat, and clap or join in when the chorus builds or Ado leads the crowd."
             },
             {
+              ico: "play",
               title: "“Practice this set” starts right away",
               body: "It opens the first song and Prev / Next follow the list. Back on the home page the list is still there to save as your own; on desktop, PenlightSync can switch lightstick colors for you."
             }
           ],
-          backHomeBtn: "Back to Ado Fan Chant Guide",
           faqTitle: "FAQ",
           faqs: [
             {
@@ -127,6 +145,7 @@
         ja: {
           badge: "歌い手10周年ツアー",
           name: "Adoの歌ってみたツアー2027",
+          heroName: "Adoの歌ってみた|ツアー2027",
           shortName: "歌ってみたツアー2027",
           bannerTag: "2027 ツアー予習",
           bannerTitle: "Adoの歌ってみたツアー2027 セトリ予習・応援ガイド",
@@ -134,27 +153,29 @@
           bannerCta: "予習",
           title: "Adoの歌ってみたツアー2027 セトリ予習・ペンライト色・コールまとめ",
           desc: "歌い手活動10周年記念「Adoの歌ってみたツアー2027」（東京・大阪・愛知 全6公演）の予習ガイド。開幕前は『歌ってみたアルバム』2作とYouTubeの歌ってみたの予習リスト、開幕後は公演ごと（DAY1／DAY2）の実際のセトリで、ワンタップで1曲目から練習できます。",
-          heroLead: "歌い手活動10周年の記念日・2027年1月10日に開幕する「歌ってみた」ツアー、東京・大阪・愛知の全6公演。開幕前は予習リストで、開幕後は参戦する公演のセトリでそのまま練習できます。",
+          heroLead: "歌い手活動10周年の記念日に開幕するカバーツアー。開幕前は予習リストで、開幕後は参戦する公演のセトリで練習できます。",
           warmTitle: "予習",
-          warmSub: "セトリがわからない開幕前は、『歌ってみたアルバム その２』を軸に、最近のカバー、アルバム第1弾からの選曲、人気の定番カバーが来ると予想。この順番で予習するのがおすすめです。",
-          showsTitle: "公演ごとのセトリ",
-          showsSub: "セトリは公演ごとに変わることがあり、同じ会場の DAY1・DAY2 でも変わる可能性があります。参戦する日を開くとその公演のセトリで練習できます。開くまで曲目は表示されません。",
+          warmSub: "セトリ発表前は、この順番での予習がおすすめ：『その２』→ 最近のカバー → 第1弾 → 定番カバー。",
+          showsTitle: "公演日程とセトリ",
+          showsSub: "パスをタップで裏返し：カレンダー追加、3Dで座席確認。終演後はその公演のセトリで練習できます。",
           tipsTitle: "当日のポイント",
           tips: [
             {
+              ico: "penlight",
               title: "無線制御があればペンライト操作は不要",
               body: "会場で無線制御（一斉制御）が入っているときは、ペンライトの色は自動で変わるので自分で切り替える必要はありません。制御がないときだけ自分で：当サイトに色が記載されている曲はその色に、未記載の曲はステージの照明や周りに合わせましょう。"
             },
             {
+              ico: "call",
               title: "決まったコールがない曲は無理に入れない",
               body: "当サイトで応援が未記載の曲は、まだライブの情報がない曲です。リズムに合わせてペンライトを振り、サビの手拍子やAdoの煽りに合わせて盛り上がりましょう。"
             },
             {
+              ico: "play",
               title: "「このリストで練習」ですぐ再生",
               body: "1曲目から開き、前の曲／次の曲もリスト順に進みます。トップに戻るとリストが残っているので、自分の練習リストとして保存もできます。PC版は PenlightSync でペンライト色の自動連動にも対応。"
             }
           ],
-          backHomeBtn: "Ado 応援ガイド トップへ",
           faqTitle: "よくある質問",
           faqs: [
             {
@@ -286,9 +307,9 @@
           id: "album-2",
           short: { zh: "翻唱專輯 その２", en: "Album Vol. 2", ja: "アルバム その２" },
           sub: {
-            zh: "預估會是這次巡演的主軸：《Adoの歌ってみたアルバム その２》（2026/12/23 發行）全 10 首（含 CD 限定 Bonus Track），已有 MV 的 3 首排在最前。",
-            en: "Expected to anchor the tour — Utattemita Album Vol. 2 (out Dec 23, 2026), all 10 tracks announced (including a CD-only bonus track); the 3 with MVs appear first.",
-            ja: "今ツアーの軸になると予想する『Adoの歌ってみたアルバム その２』（2026/12/23発売）の全10曲（CD限定ボーナス含む／MV公開済みの3曲を先頭に表示）。"
+            zh: "預估的巡演主軸，12/23 發行，全 10 首。",
+            en: "Likely the core of the tour — out Dec 23, all 10 tracks.",
+            ja: "ツアーの軸になると予想。12/23発売、全10曲。"
           },
           badges: {
             gerende: { zh: "CD 限定 Bonus", en: "CD Bonus Track", ja: "CD限定ボーナス" }
@@ -299,9 +320,9 @@
           id: "recent-covers",
           short: { zh: "近期翻唱歌曲", en: "Recent covers", ja: "最近のカバー" },
           sub: {
-            zh: "2025–2026 年在 YouTube 發表、未收進《その２》的近期翻唱，依發表日期由新到舊。",
-            en: "Recent YouTube covers from 2025–2026 not on Album Vol. 2, newest first.",
-            ja: "2025〜2026年にYouTubeで公開された『その２』未収録のカバー。新しい順。"
+            zh: "2025–2026 年的新翻唱，由新到舊。",
+            en: "2025–2026 covers, newest first.",
+            ja: "2025〜2026年の新しいカバー。新しい順。"
           },
           songs: [
             "brain",
@@ -325,9 +346,9 @@
           id: "album-1",
           short: { zh: "翻唱專輯 第 1 張", en: "Album Vol. 1", ja: "アルバム 第1弾" },
           sub: {
-            zh: "2023 年的《Adoの歌ってみたアルバム》，預估會從裡面挑幾首來唱——〈unravel〉〈愛して愛して愛して〉〈罪と罰〉〈ヴィラン〉等過去都唱過現場。",
-            en: "Utattemita Album (2023) — likely a few picks from here; unravel, Aishite, Tsumi to Batsu, Villain and others have been sung live before.",
-            ja: "2023年の『Adoの歌ってみたアルバム』からも数曲披露と予想。「unravel」「愛して愛して愛して」「罪と罰」「ヴィラン」などは過去ライブで披露済み。"
+            zh: "2023 年第 1 張翻唱專輯，很多首唱過現場。",
+            en: "The 2023 cover album — many already sung live.",
+            ja: "2023年の第1弾。ライブ披露済みの曲も多数。"
           },
           songs: ["unravel", "aishite", "kamippoina", "tsumitobatsu", "burikino", "villain", "kawaikute", "kazarijanai", "dryflower", "hotaru"]
         },
@@ -335,9 +356,9 @@
           id: "hot-covers",
           short: { zh: "熱門翻唱曲", en: "Popular covers", ja: "人気の定番カバー" },
           sub: {
-            zh: "過去演唱會高人氣或 YouTube 代表性的經典翻唱，預估會挑幾首穿插；有固定應援的曲目排在最前。",
-            en: "Fan-favorite live staples and signature YouTube covers likely to make appearances — covers with confirmed live chants come first.",
-            ja: "過去ライブで人気の曲やYouTubeの定番カバーからも数曲入ると予想。ライブ応援が定着している曲を先頭に並べています。"
+            zh: "現場常唱的經典翻唱，有固定應援的排前面。",
+            en: "Live staples — songs with set chants come first.",
+            ja: "ライブ定番のカバー。応援が定着した曲が先頭。"
           },
           songs: [
             "senbonzakura",
@@ -369,9 +390,9 @@
           ja: "管理人の個人的に聴きたい曲"
         },
         sub: {
-          zh: "純屬站長個人私心許願，跟實際歌單無關，希望這趟巡演有機會現場聽到這 6 首。",
-          en: "Purely the site author's personal wishlist — nothing to do with the actual setlist, just hoping to hear these 6 live.",
-          ja: "完全に管理人個人の願望リスト（実際のセトリとは無関係です）。今回のツアーで生で聴けたらうれしい6曲。"
+          zh: "純屬私心，跟實際歌單無關。",
+          en: "Purely personal — nothing to do with the real setlist.",
+          ja: "完全に個人的な願望です（実際のセトリとは無関係）。"
         },
         songs: [
           "anobando",

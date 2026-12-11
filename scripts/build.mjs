@@ -1122,82 +1122,425 @@ function renderLang(L) {
     [prev,next].forEach(function(b){b.addEventListener("click",function(){shelf.scrollBy({left:+b.getAttribute("data-dir")*shelf.clientWidth*.8,behavior:reduce?"auto":"smooth"});});});
     measure();
   });
-  // 本頁導覽（浮動進度側欄）：寬螢幕是黏在左邊的側欄，手機是底部浮動按鈕＋展開清單；捲到哪一段就亮哪一段，進度線跟著填滿
-  var rail=document.getElementById("tourRail"),fab=document.getElementById("tourFab");
-  if(rail){
-    var links=[].slice.call(rail.querySelectorAll("a[data-sec]"));
-    var items=links.map(function(a){return{a:a,el:document.getElementById(a.getAttribute("data-sec")),top:!a.closest(".tour-rail-sub"),li:a.closest(".tour-rail-item")};}).filter(function(x){return x.el;});
-    var tops=items.filter(function(x){return x.top;}),list=rail.querySelector(".tour-rail-list");
-    var pct=document.getElementById("tourRailPct"),hero=document.querySelector(".tour-hero"),fabLabel=document.getElementById("tourFabLabel"),ring=document.getElementById("tourFabRing"),C=2*Math.PI*9,tick2=0;
-    // 進度線的位置：精簡導覽有圓點時用圓點中心；完整導覽、手機清單不顯示圓點，進度線貼著每一項的左緣，從這一項上緣畫到它（含小段落）的下緣
-    function seg(it){var lt=list.getBoundingClientRect().top,d=it.a.querySelector(".tour-rail-dot");if(d&&d.offsetWidth){var r=d.getBoundingClientRect(),c=r.top-lt+r.height/2;return{a:c,b:c};}return{a:it.a.getBoundingClientRect().top-lt,b:(it.li||it.a).getBoundingClientRect().bottom-lt};}
-    function update(){
-      tick2=0;if(!tops.length)return;
-      var y=scrollY,vh=innerHeight,line=vh*.32,act=-1,sub=null;
-      tops.forEach(function(it,i){if(it.el.getBoundingClientRect().top<=line)act=i;});
-      var at=tops[act]||null;
-      items.forEach(function(it){if(!it.top&&at&&it.li===at.li&&it.el.getBoundingClientRect().top<=line)sub=it;});
-      items.forEach(function(it){var on=it===at||it===sub;it.a.classList.toggle("is-active",on);if(on)it.a.setAttribute("aria-current","location");else it.a.removeAttribute("aria-current");});
-      tops.forEach(function(it,i){it.a.classList.toggle("is-passed",i<=act);});
-      var ys=tops.map(seg),h=ys[0].a;
-      if(at){var r=at.el.getBoundingClientRect(),nx=tops[act+1],span=nx?nx.el.getBoundingClientRect().top-r.top:r.height,f=Math.max(0,Math.min(1,(line-r.top)/Math.max(1,span)));h=ys[act].a+f*((nx?ys[act+1].a:ys[act].b)-ys[act].a);}
-      list.style.setProperty("--rail-top",ys[0].a+"px");list.style.setProperty("--rail-len",(ys[ys.length-1].b-ys[0].a)+"px");list.style.setProperty("--rail-fill",Math.max(0,h-ys[0].a)+"px");
-      var start=tops[0].el.getBoundingClientRect().top+y-line,end=document.documentElement.scrollHeight-vh,p=Math.max(0,Math.min(1,(y-start)/Math.max(1,end-start)));
-      if(pct)pct.textContent=Math.round(p*100)+"%";
-      if(ring)ring.style.strokeDashoffset=String(C*(1-p));
-      if(fabLabel)fabLabel.textContent=(at||tops[0]).a.getAttribute("data-label");
-      if(fab)fab.classList.toggle("is-shown",!hero||hero.getBoundingClientRect().bottom<0);
-    }
-    function setOpen(o){rail.classList.toggle("is-open",o);if(fab)fab.setAttribute("aria-expanded",String(o));if(o)update();}
-    addEventListener("scroll",function(){if(!tick2)tick2=requestAnimationFrame(update);},{passive:true});
-    addEventListener("resize",function(){update();});
-    if(window.ResizeObserver)new ResizeObserver(function(){update();}).observe(document.body);
-    if(fab)fab.addEventListener("click",function(e){e.stopPropagation();setOpen(!rail.classList.contains("is-open"));});
-    document.addEventListener("click",function(e){if(rail.classList.contains("is-open")&&!e.target.closest("#tourRail")&&!e.target.closest("#tourFab"))setOpen(false);});
-    document.addEventListener("keydown",function(e){if(e.key==="Escape"&&rail.classList.contains("is-open")){setOpen(false);if(fab)fab.focus();}});
-    links.forEach(function(a){a.addEventListener("click",function(e){
-      var el=document.getElementById(a.getAttribute("data-sec"));if(!el)return;
-      e.preventDefault();setOpen(false);el.scrollIntoView({behavior:reduce?"auto":"smooth",block:"start"});history.replaceState(null,"",location.pathname+location.search+"#"+el.id);
-    });});
-    update();
+  // ── 巡演頁（tour/<id>/）──
+  var tourPage=document.querySelector(".tour-page");
+  function jstDay(ms){return Math.floor((ms+9*3600e3)/864e5);}
+  function put(el,t){if(el&&el.textContent!==t)el.textContent=t;}
+  var ENDED=4*3600e3,TD=null,tdEl=document.getElementById("tourCountData");
+  if(tdEl){try{TD=JSON.parse(tdEl.textContent);}catch(e){}}
+  // 主視覺滿版：往上拉到頁面最頂端、頂欄蓋在上面（跟首頁、歌曲練習頁一樣量 --hero-pull、--bar-h；--sbw 是捲軸寬，吊繩那排也用）
+  var heroSec=document.querySelector(".tour-hero");
+  function heroFit(){
+    var root=document.documentElement;
+    root.style.setProperty("--sbw",Math.max(0,innerWidth-root.clientWidth)+"px");
+    if(!heroSec)return;
+    heroSec.style.setProperty("--hero-pull","0px");
+    heroSec.style.setProperty("--hero-pull",Math.round(heroSec.getBoundingClientRect().top+scrollY)+"px");
+    if(bar)heroSec.style.setProperty("--bar-h",Math.round(bar.offsetHeight)+"px");
   }
-  // 開演倒數橫幅：自動倒數日期最近、還沒結束的那一場（開演後 4 小時內算正在開演）；全部演完就收起來
-  var cd=document.getElementById("tourCount"),cdData=document.getElementById("tourCountData");
-  if(cd&&cdData){
-    var CD=null;try{CD=JSON.parse(cdData.textContent);}catch(e){}
-    if(CD&&CD.shows&&CD.shows.length){
-      var ENDED=4*3600e3,cdShows=CD.shows.map(function(s){return{s:s,at:Date.parse(s.at)};}).sort(function(a,b){return a.at-b.at;});
-      var cdLead=document.getElementById("tourCountLead"),cdName=document.getElementById("tourCountName"),cdMeta=document.getElementById("tourCountMeta"),cdPre=document.getElementById("tourCountPre"),cdNum=document.getElementById("tourCountNum"),cdUnit=document.getElementById("tourCountUnit"),cdBar=document.getElementById("tourCountBar"),cdFill=document.getElementById("tourCountFill"),cdFirst=true,cdCounted=false;
-      // 進度條：從上一場開演（第一場則從開演前 100 天）走到這一場開演
-      var LEAD=100*864e5;
-      function jstDay(ms){return Math.floor((ms+9*3600e3)/864e5);}
-      function put(el,t){if(el.textContent!==t)el.textContent=t;}
-      function cdRender(){
-        var now=Date.now(),x=null,T=CD.t;
-        for(var i=0;i<cdShows.length;i++)if(now<cdShows[i].at+ENDED){x=cdShows[i];break;}
-        if(!x){cd.hidden=true;return;}
-        var xi=cdShows.indexOf(x),from=xi>0?cdShows[xi-1].at:x.at-LEAD,pct=Math.min(1,Math.max(0,(now-from)/(x.at-from)));
-        var dd=jstDay(x.at)-jstDay(now),state=now>=x.at?"live":dd<=0?"today":dd===1?"tomorrow":"days";
-        put(cdLead,x===cdShows[0]?T.first:T.next);
-        put(cdName,x.s.name);put(cdMeta,x.s.meta);
-        if(state==="days"){put(cdPre,T.pre);if(!cdCounted&&MI){cdCounted=true;MI.countTo(cdNum,dd,{from:Math.max(0,dd-30)});}else put(cdNum,String(dd));put(cdUnit,T.unit);}
-        else{put(cdPre,"");put(cdNum,state==="today"?T.today.replace("{0}",x.s.start):T[state]);put(cdUnit,"");}
-        cd.className="tour-count is-"+state;
-        cd.hidden=false;
-        if(cdBar&&cdFill){
-          // 第一次顯示先讓瀏覽器量過 0% 的樣子，進度條才會從左邊長出來
-          if(cdFirst){void cdFill.offsetWidth;cdFirst=false;}
-          cdFill.style.width=(pct*100).toFixed(2)+"%";
-          cdBar.setAttribute("aria-valuenow",String(Math.round(pct*100)));
-          cdBar.setAttribute("aria-valuetext",[cdPre.textContent,cdNum.textContent,cdUnit.textContent].join(" ").replace(/\s+/g," ").trim());
-        }
-      }
-      // 分頁放著過了午夜、從別頁按上一頁回來都要重算
-      document.addEventListener("visibilitychange",function(){if(!document.hidden)cdRender();});
-      addEventListener("pageshow",function(e){if(e.persisted)cdRender();});
-      setInterval(cdRender,60e3);
-      cdRender();
+  heroFit();addEventListener("resize",heroFit);
+  // 本頁導覽：電腦黏在頂欄下、捲過主視覺後變毛玻璃；手機捲過主視覺才從底部浮上來。捲到哪一段，底下那塊膠囊就滑過去，細線是整頁讀到哪
+  var local=document.getElementById("tourLocal");
+  if(local){
+    var chipBox=local.querySelector(".tl-chips"),ind=local.querySelector(".tl-ind"),bar2=local.querySelector(".tl-progress i"),heroEl=document.querySelector(".tour-hero-band");
+    var chips=[].slice.call(local.querySelectorAll(".tl-chip")).map(function(a){return{a:a,el:document.getElementById(a.getAttribute("data-sec"))};}).filter(function(x){return x.el;});
+    var curChip=null,tick3=0,indReady=false;
+    // 頂欄實際多高，本頁導覽就黏在那下面（段落捲到的位置也跟著扣）
+    function barH(){if(bar)document.body.style.setProperty("--tour-bar",bar.offsetHeight+"px");}
+    barH();
+    function moveInd(c){
+      if(!c){ind.style.opacity="0";return;}
+      ind.style.opacity="";
+      ind.style.setProperty("--x",c.a.offsetLeft+"px");ind.style.setProperty("--w",c.a.offsetWidth+"px");
+      if(!indReady){void ind.offsetWidth;indReady=true;ind.classList.add("is-ready");}
     }
+    function upd(){
+      tick3=0;
+      var line=innerHeight*.35,act=null;
+      chips.forEach(function(c){if(c.el.getBoundingClientRect().top<=line)act=c;});
+      if(act!==curChip){
+        curChip=act;
+        chips.forEach(function(c){var on=c===act;c.a.classList.toggle("is-active",on);if(on)c.a.setAttribute("aria-current","location");else c.a.removeAttribute("aria-current");});
+        moveInd(act);
+        // 手機上一排放不下：把亮起來的那顆捲到看得到（只捲這一排，不動整頁）
+        if(act&&chipBox.scrollWidth>chipBox.clientWidth){var l=act.a.offsetLeft-chipBox.clientWidth/2+act.a.offsetWidth/2;chipBox.scrollTo({left:Math.max(0,l),behavior:reduce?"auto":"smooth"});}
+      }
+      var hb=heroEl?heroEl.getBoundingClientRect().bottom:0;
+      local.classList.toggle("is-shown",hb<80);
+      var cs=getComputedStyle(local);
+      local.classList.toggle("is-stuck",cs.position==="sticky"&&local.getBoundingClientRect().top<=parseFloat(cs.top)+1);
+      var max=document.documentElement.scrollHeight-innerHeight;
+      if(bar2)bar2.style.transform="scaleX("+(max>0?Math.min(1,scrollY/max):0).toFixed(4)+")";
+    }
+    addEventListener("scroll",function(){if(!tick3)tick3=requestAnimationFrame(upd);},{passive:true});
+    addEventListener("resize",function(){barH();curChip=undefined;upd();});
+    chips.forEach(function(c){c.a.addEventListener("click",function(e){
+      e.preventDefault();c.el.scrollIntoView({behavior:reduce?"auto":"smooth",block:"start"});
+      history.replaceState(null,"",location.pathname+location.search+"#"+c.el.id);
+    });});
+    if(document.fonts&&document.fonts.ready)document.fonts.ready.then(function(){curChip=undefined;upd();});
+    upd();
+  }
+  // 主視覺：滑鼠移動時一圈柔光跟著走；捲出畫面就把聚光燈、光點停掉
+  var bandEl=document.querySelector(".tour-hero-band");
+  if(bandEl){
+    if(!reduce&&matchMedia("(hover: hover)").matches)bandEl.addEventListener("pointermove",function(e){
+      var r=bandEl.getBoundingClientRect();
+      bandEl.style.setProperty("--mx",(e.clientX-r.left)+"px");bandEl.style.setProperty("--my",(e.clientY-r.top)+"px");
+    });
+  }
+  // 翻滾轉環：一圈 MV 封面自己慢慢轉。左右拖是轉圈、上下拖（滑鼠）是整圈翻滾；放手後照甩的速度繼續轉，再慢慢回到原本的角度和速度。
+  // 點一張（沒拖動）進那首歌。往下捲時整圈往後仰。減少動態時不自己轉、放手就停
+  var tb=document.getElementById("tourTumble");
+  if(tb&&bandEl){
+    var ring=tb.querySelector(".tb-ring"),tbCur=tb.querySelector(".tb-cursor");
+    var VIEW=parseFloat(getComputedStyle(tb).getPropertyValue("--view"));if(isNaN(VIEW))VIEW=-13;
+    var IDLE=reduce?0:-5,ry=reduce?-14:0,rx=0,vy=IDLE,vx=0,tbDrag=null,tbMoved=0,tbSup=false,tbLast=0,tbRaf=0,tbOn=true,syP=0,tiltT=0,tiltP=0;
+    tb.classList.add("is-live");
+    function tbApply(){ring.style.transform="translateZ(calc(var(--R) * -.5)) rotateX("+(VIEW+rx-syP*26+tiltP*5).toFixed(2)+"deg) rotateY("+ry.toFixed(2)+"deg)";}
+    function tbStep(t){
+      tbRaf=0;
+      var dt=tbLast?Math.min(.05,(t-tbLast)/1000):.016;tbLast=t;
+      if(!tbDrag){
+        vy+=(IDLE-vy)*(1-Math.exp(-dt*1.1));
+        ry+=vy*dt;if(Math.abs(ry)>7200)ry%=360;
+        var goal=Math.round(rx/360)*360;
+        vx+=(-(rx-goal)*16-vx*5)*dt;rx+=vx*dt;
+        if(Math.abs(rx-goal)<.05&&Math.abs(vx)<.6){rx=0;vx=0;}
+      }
+      tiltP+=(tiltT-tiltP)*(1-Math.exp(-dt*4));
+      tbApply();
+      var idle=!tbDrag&&rx===0&&Math.abs(vy-IDLE)<.01&&Math.abs(tiltT-tiltP)<.002;
+      if(tbOn&&!document.hidden&&!(reduce&&idle))tbRaf=requestAnimationFrame(tbStep);else tbLast=0;
+    }
+    function tbKick(){if(!tbRaf&&tbOn&&!document.hidden)tbRaf=requestAnimationFrame(tbStep);}
+    function tbSync(){var r=bandEl.getBoundingClientRect();syP=Math.max(0,Math.min(1,-r.top/Math.max(1,r.height)));bandEl.classList.toggle("is-away",r.bottom<0);tbKick();}
+    tb.addEventListener("pointerdown",function(e){
+      tbSup=false;
+      if(e.button>0||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;
+      tbDrag={x:e.clientX,y:e.clientY,t:performance.now(),id:e.pointerId,mouse:e.pointerType==="mouse",a:e.target.closest("a.tb-card")};
+      tbMoved=0;vy=0;vx=0;
+      try{tb.setPointerCapture(e.pointerId);}catch(err){}
+      tb.classList.add("is-drag");tbKick();
+    });
+    tb.addEventListener("pointermove",function(e){
+      if(e.pointerType==="mouse"){
+        var r=tb.getBoundingClientRect();
+        tbCur.style.transform="translate3d("+Math.round(e.clientX-r.left)+"px,"+Math.round(e.clientY-r.top)+"px,0)";
+        if(!reduce){tiltT=(e.clientY-r.top)/r.height-.5;tbKick();}
+      }
+      if(!tbDrag||e.pointerId!==tbDrag.id)return;
+      var now=performance.now(),dx=e.clientX-tbDrag.x,dy=e.clientY-tbDrag.y,dt=Math.max(8,now-tbDrag.t)/1000,tumble=tbDrag.mouse&&!reduce;
+      tbMoved+=Math.abs(dx)+Math.abs(dy);
+      ry+=dx*.3;if(tumble)rx-=dy*.4;
+      vy=vy*.5+dx*.3/dt*.5;vx=tumble?vx*.5-dy*.4/dt*.5:0;
+      tbDrag.x=e.clientX;tbDrag.y=e.clientY;tbDrag.t=now;
+      tbKick();
+    });
+    function tbUp(e){
+      if(!tbDrag||e.pointerId!==tbDrag.id)return;
+      var a=tbDrag.a,cancel=e.type==="pointercancel";
+      if(performance.now()-tbDrag.t>90){vy=0;vx=0;}
+      vy=Math.max(-900,Math.min(900,vy));vx=Math.max(-1400,Math.min(1400,vx));
+      if(reduce||cancel){vy=cancel?IDLE:0;vx=0;}
+      tbDrag=null;tb.classList.remove("is-drag");tbKick();
+      tbSup=true;
+      if(!cancel&&tbMoved<6&&a)location.assign(a.href);
+    }
+    tb.addEventListener("pointerup",tbUp);tb.addEventListener("pointercancel",tbUp);
+    tb.addEventListener("click",function(e){if(tbSup){e.preventDefault();tbSup=false;}});
+    tb.addEventListener("pointerenter",function(e){if(e.pointerType==="mouse")tb.classList.add("is-hover");});
+    tb.addEventListener("pointerleave",function(){tb.classList.remove("is-hover");tiltT=0;tbKick();});
+    tb.addEventListener("dragstart",function(e){e.preventDefault();});
+    if(window.IntersectionObserver)new IntersectionObserver(function(es){tbOn=es[es.length-1].isIntersecting;tbKick();}).observe(bandEl);
+    document.addEventListener("visibilitychange",tbKick);
+    var tbTick=0;
+    addEventListener("scroll",function(){if(!tbTick)tbTick=requestAnimationFrame(function(){tbTick=0;tbSync();});},{passive:true});
+    tbSync();
+  }
+  // 開演倒數：挑最近、還沒結束的那場（開演後 4 小時內算正在開演），天、時、分、秒一格一格往上翻；全部演完就不顯示
+  var cd=document.getElementById("tourCount");
+  if(cd&&TD&&TD.shows&&TD.shows.length){
+    var cdShows=TD.shows.map(function(s){return{s:s,at:Date.parse(s.at)};}).sort(function(a,b){return a.at-b.at;});
+    var cdLead=document.getElementById("tourCountLead"),cdName=document.getElementById("tourCountName"),cdMeta=document.getElementById("tourCountMeta"),cdClock=document.getElementById("tourCountClock"),cdLive=document.getElementById("tourCountLive"),cdBar=document.getElementById("tourCountBar"),cdFill=document.getElementById("tourCountFill");
+    var odos={};[].forEach.call(cd.querySelectorAll(".tc-odo"),function(el){odos[el.getAttribute("data-u")]=el;});
+    var LEAD=100*864e5,cdFirst=true,spinning=false,cdTimer=0;
+    // 一格數字：變了的那一位，舊數字往上滑走、新數字從下面上來
+    function odo(el,str,force){
+      var old=el._v;if(old===str&&!force)return;el._v=str;
+      if(reduce||!old||old.length!==str.length){el.innerHTML=str.split("").map(function(c){return'<span class="od"><span class="od-c">'+c+'</span></span>';}).join("");return;}
+      for(var i=0;i<str.length;i++){
+        if(old.charAt(i)===str.charAt(i))continue;
+        var cell=el.children[i];
+        cell.innerHTML='<span class="od-c">'+old.charAt(i)+'</span><span class="od-c">'+str.charAt(i)+'</span>';
+        cell.classList.remove("is-roll");void cell.offsetWidth;cell.classList.add("is-roll");
+      }
+    }
+    function pad(n){return n<10?"0"+n:String(n);}
+    function cdRender(){
+      var now=Date.now(),x=null,T=TD.t;
+      for(var i=0;i<cdShows.length;i++)if(now<cdShows[i].at+ENDED){x=cdShows[i];break;}
+      if(!x){cd.hidden=true;clearInterval(cdTimer);return;}
+      var live=now>=x.at,dd=jstDay(x.at)-jstDay(now),state=live?"live":dd<=0?"today":"days";
+      put(cdLead,live?T.live:x===cdShows[0]?T.first:T.next);put(cdName,x.s.name);put(cdMeta,x.s.meta);
+      cdClock.hidden=live;cdLive.hidden=!live;
+      if(!live&&!spinning){
+        var left=Math.max(0,x.at-now),d=Math.floor(left/864e5),h=Math.floor(left/36e5)%24,m=Math.floor(left/6e4)%60,s=Math.floor(left/1e3)%60;
+        odo(odos.d,String(d).length<2?pad(d):String(d));odo(odos.h,pad(h));odo(odos.m,pad(m));odo(odos.s,pad(s));
+        cdClock.setAttribute("aria-label",T.sr.replace("{0}",x.s.name).replace("{1}",d).replace("{2}",h).replace("{3}",m));
+      }
+      cd.className="tour-count is-"+state;cd.hidden=false;
+      var xi=cdShows.indexOf(x),from=xi>0?cdShows[xi-1].at:x.at-LEAD,pct=Math.min(1,Math.max(0,(now-from)/(x.at-from)));
+      if(cdFirst){void cdFill.offsetWidth;cdFirst=false;}
+      cdFill.style.transform="scaleX("+pct.toFixed(4)+")";cdBar.setAttribute("aria-valuenow",String(Math.round(pct*100)));
+    }
+    // 第一次出現像拉霸一樣亂轉幾下再停在正確的數字
+    cdRender();
+    if(!reduce&&!cdClock.hidden){
+      spinning=true;var spins=0;
+      var spin=setInterval(function(){
+        spins++;
+        Object.keys(odos).forEach(function(u){var el=odos[u],len=(el._v||"00").length,r="";for(var i=0;i<len;i++)r+=Math.floor(Math.random()*10);odo(el,r);});
+        if(spins>=7){clearInterval(spin);spinning=false;cdRender();}
+      },90);
+    }
+    function cdStart(){clearInterval(cdTimer);cdTimer=setInterval(cdRender,1000);}
+    // 分頁放到背景就停，回來再接著跑；從別頁按上一頁回來也重算
+    document.addEventListener("visibilitychange",function(){if(document.hidden)clearInterval(cdTimer);else{cdRender();cdStart();}});
+    addEventListener("pageshow",function(e){if(e.persisted)cdRender();});
+    cdStart();
+  }
+  // 各場狀態：已結束的褪色，下一場（或今天、開演中）外框亮起來、標一顆膠囊
+  var showStart=-1;
+  if(TD&&TD.t&&TD.t.chip){
+    var now0=Date.now(),nextDone=false;
+    [].forEach.call(document.querySelectorAll(".ly-item[data-at]"),function(el,i){
+      var at=Date.parse(el.getAttribute("data-at")),chip=el.querySelector("[data-chip]"),st="";
+      if(now0>=at+ENDED)st="past";else if(now0>=at)st="live";else if(!nextDone){nextDone=true;st=jstDay(at)===jstDay(now0)?"today":"next";}
+      if(st==="live")nextDone=true;
+      if(st!=="past"&&showStart<0)showStart=i;
+      if(st){el.classList.add("is-"+st);if(chip){chip.textContent=TD.t.chip[st];chip.hidden=false;}}
+    });
+  }
+  // 吊繩通行證：照日期由左到右排（已結束的在左、還沒演的在右，不繞圈），卡片沿著下垂的繩子排，一次滑一張；換張時像鐘擺一樣晃、繩子跟著彈一下；滑鼠劃過也會被推得晃一晃。
+  // 點旁邊那張就滑過來，點正中間那張（或右下角的鈕）翻面。可以拖、甩；鍵盤左右鍵換張、Esc 翻回來。減少動態時不晃、直接跳
+  var ly=document.getElementById("tourLanyard");
+  if(ly){
+    var lyTrack=ly.querySelector(".ly-track"),lyItems=[].slice.call(ly.querySelectorAll(".ly-item")),LN=lyItems.length;
+    var lyPasses=lyItems.map(function(li){return li.querySelector(".tour-pass");}),lyDots=[].slice.call(ly.querySelectorAll(".ly-dot"));
+    var lyPath=ly.querySelector(".ly-wire path"),lyPrev=ly.querySelector(".ly-prev"),lyNext=ly.querySelector(".ly-next");
+    var LW=0,LSP=0,LPW=0,LCOL=0,LTOP=20,LSAG=40,lyRaf=0,lyLast=0,lyOn=false,lyDrag=null,lySup=false,lyCur=-1;
+    var start=+ly.getAttribute("data-start")||0;
+    if(showStart>=0)start=showStart;else if(TD&&lyItems.some(function(li){return li.classList.contains("is-past");}))start=LN-1;
+    lyItems.forEach(function(li,i){if(location.hash&&"#"+li.id===location.hash)start=i;});
+    var lpos=start,ltarget=start,lvel=0,cam=0,camV=0,ent=0,entV=0,sag=0,sagV=0;
+    var swing=lyItems.map(function(li,i){return{a:0,v:0,k:1+.12*Math.sin(i*1.9)};});
+    ly.classList.add("is-live");
+    lyPasses.forEach(function(p){var b=p.querySelector(".ps-back");if(b)b.inert=true;});
+    function lyActive(){return Math.max(0,Math.min(LN-1,Math.round(ltarget)));}
+    function lyMeasure(){
+      var cs=getComputedStyle(ly);
+      LW=lyTrack.clientWidth;LPW=lyItems[0].offsetWidth;LSP=LPW*(LW<600?1:1.04);
+      LCOL=ly.parentNode.getBoundingClientRect().left-lyTrack.getBoundingClientRect().left;
+      LTOP=parseFloat(cs.getPropertyValue("--ly-top"))||20;LSAG=parseFloat(cs.getPropertyValue("--ly-sag"))||40;
+    }
+    // 鏡頭（整排捲到哪）：跟著目前那張走，但頭尾不留空——第一張最多貼齊內容欄左緣、最後一張貼齊右緣；放得下全部就整排置中
+    function camOf(p){var a=(LW/2-LPW/2-LCOL)/LSP,b=LN-1-a;return b<a?(LN-1)/2:Math.max(a,Math.min(b,p));}
+    function wireY(x){var u=(x-LW/2)/(LW/2);return LTOP+(LSAG+sag)*(1-u*u);}
+    function lyLayout(){
+      var h=LSAG+sag;
+      lyPath.setAttribute("d","M0 "+LTOP.toFixed(1)+"Q"+(LW/2).toFixed(1)+" "+(LTOP+2*h).toFixed(1)+" "+LW.toFixed(1)+" "+LTOP.toFixed(1));
+      lyItems.forEach(function(li,i){
+        var x=LW/2+(i-cam)*LSP,ad=Math.abs(i-lpos),s=1-Math.min(1,ad)*.14,a=swing[i].a;
+        li.style.transform="translate3d("+x.toFixed(1)+"px,"+wireY(x).toFixed(1)+"px,0) rotate("+a.toFixed(2)+"deg) scale("+s.toFixed(3)+")";
+        li.style.zIndex=String(100-Math.round(ad*10));
+        li.style.setProperty("--tilt",(a/6).toFixed(3));
+      });
+      var act=lyActive();
+      if(act!==lyCur){
+        lyCur=act;
+        lyDots.forEach(function(d,i){var on=i===act;d.classList.toggle("is-on",on);if(on)d.setAttribute("aria-current","true");else d.removeAttribute("aria-current");});
+        lyPrev.disabled=act<=0;lyNext.disabled=act>=LN-1;
+      }
+    }
+    function lyStep(t){
+      lyRaf=0;
+      var dt=lyLast?Math.min(.05,(t-lyLast)/1000):.016;lyLast=t;
+      if(!lyDrag){
+        if(reduce){lpos=ltarget;lvel=0;}
+        else{lvel+=((ltarget-lpos)*70-lvel*15)*dt;lpos+=lvel*dt;}
+      }
+      if(reduce)ent=0;else{entV+=(-ent*40-entV*12.6)*dt;ent+=entV*dt;}
+      var nc=camOf(lpos)+ent,nv=(nc-cam)/dt,acc=(nv-camV)/dt;cam=nc;camV=nv;
+      var busy=Math.abs(ltarget-lpos)>.0005||Math.abs(lvel)>.002||Math.abs(ent)>.0005||Math.abs(entV)>.002||lyDrag;
+      if(!reduce){
+        swing.forEach(function(w){w.v+=(-w.a*42*w.k-w.v*2.6-acc*LSP*.012)*dt;w.a+=w.v*dt;w.a=Math.max(-24,Math.min(24,w.a));if(Math.abs(w.a)>.02||Math.abs(w.v)>.05)busy=true;});
+        sagV+=(-sag*60-sagV*5+Math.abs(acc)*LSP*.004)*dt;sag+=sagV*dt;sag=Math.max(-12,Math.min(26,sag));
+        if(Math.abs(sag)>.05||Math.abs(sagV)>.1)busy=true;
+      }
+      if(!busy){lpos=ltarget;lvel=0;ent=0;entV=0;camV=0;}
+      lyLayout();
+      if(busy&&lyOn&&!document.hidden)lyRaf=requestAnimationFrame(lyStep);else lyLast=0;
+    }
+    function lyKick(){if(!lyRaf)lyRaf=requestAnimationFrame(lyStep);}
+    function lyFlip(i,on){
+      lyPasses.forEach(function(p,j){
+        var o=j===i&&on,was=p.classList.contains("is-flipped");
+        if(o===was)return;
+        var f=p.querySelector(".ps-front"),b=p.querySelector(".ps-back"),had=p.contains(document.activeElement);
+        p.classList.toggle("is-flipped",o);f.inert=o;b.inert=!o;
+        var fb=f.querySelector(".ps-flip");if(fb)fb.setAttribute("aria-expanded",String(o));
+        if(had){var tgt=o?b.querySelector(".ps-unflip"):fb;if(tgt)tgt.focus({preventScroll:true});}
+      });
+    }
+    function lyGo(i){
+      var was=lyActive();ltarget=Math.max(0,Math.min(LN-1,i));
+      if(!reduce&&lyActive()!==was)swing[lyActive()].v+=lyActive()>was?-70:70;
+      lyFlip(-1,false);lyKick();
+    }
+    lyPrev.addEventListener("click",function(){lyGo(lyActive()-1);});
+    lyNext.addEventListener("click",function(){lyGo(lyActive()+1);});
+    lyDots.forEach(function(d,i){d.addEventListener("click",function(){lyGo(i);});});
+    ly.addEventListener("keydown",function(e){
+      if(e.key==="ArrowLeft"||e.key==="ArrowRight"){var n=lyActive()+(e.key==="ArrowLeft"?-1:1);if(n>=0&&n<LN){e.preventDefault();lyGo(n);}}
+      else if(e.key==="Escape"){var p=lyPasses[lyActive()];if(p&&p.classList.contains("is-flipped")){e.preventDefault();lyFlip(lyActive(),false);}}
+    });
+    ly.addEventListener("focusin",function(e){var li=e.target.closest(".ly-item");if(li){var i=lyItems.indexOf(li);if(i!==lyActive())lyGo(i);}});
+    lyTrack.addEventListener("pointerdown",function(e){
+      lySup=false;
+      if(e.button>0)return;
+      lyDrag={x0:e.clientX,x:e.clientX,t:performance.now(),id:e.pointerId,p0:lpos,moved:false};lvel=0;
+    });
+    lyTrack.addEventListener("pointermove",function(e){
+      if(e.pointerType==="mouse"&&!reduce&&!lyDrag){
+        var li=e.target.closest(".ly-item");
+        if(li&&e.movementX){var w=swing[lyItems.indexOf(li)];w.v-=Math.max(-40,Math.min(40,e.movementX*1.6));lyKick();}
+      }
+      if(!lyDrag||e.pointerId!==lyDrag.id)return;
+      var now=performance.now(),dx=e.clientX-lyDrag.x0;
+      if(!lyDrag.moved&&Math.abs(dx)>6){lyDrag.moved=true;ly.classList.add("is-drag");try{lyTrack.setPointerCapture(e.pointerId);}catch(err){}}
+      if(!lyDrag.moved)return;
+      var np=Math.max(-.35,Math.min(LN-.65,lyDrag.p0-dx/LSP));
+      var dt=Math.max(8,now-lyDrag.t)/1000;lvel=lvel*.4+(np-lpos)/dt*.6;lpos=np;
+      lyDrag.x=e.clientX;lyDrag.t=now;lyKick();
+    });
+    function lyUp(e){
+      if(!lyDrag||e.pointerId!==lyDrag.id)return;
+      var moved=lyDrag.moved;
+      if(performance.now()-lyDrag.t>90)lvel=0;
+      lyDrag=null;ly.classList.remove("is-drag");
+      if(moved){
+        lySup=true;
+        ltarget=Math.max(0,Math.min(LN-1,Math.round(lpos+Math.max(-3,Math.min(3,lvel*.22)))));lyFlip(-1,false);lyKick();
+      }
+    }
+    lyTrack.addEventListener("pointerup",lyUp);lyTrack.addEventListener("pointercancel",lyUp);
+    lyTrack.addEventListener("click",function(e){
+      if(lySup){lySup=false;e.preventDefault();e.stopPropagation();return;}
+      var li=e.target.closest(".ly-item");if(!li)return;
+      var i=lyItems.indexOf(li),p=lyPasses[i];
+      if(e.target.closest(".ps-flip")){e.preventDefault();if(i!==lyActive())lyGo(i);lyFlip(i,!p.classList.contains("is-flipped"));return;}
+      if(i!==lyActive()){e.preventDefault();lyGo(i);return;}
+      if(e.target.closest("a,button,summary,input,label"))return;
+      lyFlip(i,!p.classList.contains("is-flipped"));
+    });
+    lyTrack.addEventListener("dragstart",function(e){e.preventDefault();});
+    // 卡片位置全由腳本排：網址 #場次 或焦點移到卡片裡時，瀏覽器會偷偷把這排橫向捲走，捲回來
+    function lyUnscroll(){if(lyTrack.scrollLeft||lyTrack.scrollTop){lyTrack.scrollLeft=0;lyTrack.scrollTop=0;}}
+    lyTrack.addEventListener("scroll",lyUnscroll);lyUnscroll();
+    lyMeasure();cam=camOf(lpos);
+    // 第一次捲到：整排從右邊滑進來停在下一場，一路晃過來（減少動態時直接排好）
+    if(!reduce&&window.IntersectionObserver){ent=-1.8;cam=camOf(lpos)+ent;}
+    lyLayout();
+    if(window.IntersectionObserver){
+      new IntersectionObserver(function(es){lyOn=es[es.length-1].isIntersecting;if(lyOn){lyLast=0;lyKick();}},{rootMargin:"0px 0px -12% 0px"}).observe(ly);
+    }else{lyOn=true;}
+    if(window.ResizeObserver)new ResizeObserver(function(){lyMeasure();if(!lyRaf){cam=camOf(lpos);lyLayout();}}).observe(lyTrack);
+    document.addEventListener("visibilitychange",function(){if(!document.hidden)lyKick();});
+  }
+  // 看歌單：通行證背面那顆按下去，整張卡從繩子上飛到畫面中間放大、變成曲目卡（FLIP：先縮到通行證的位置、下一格再放開）；
+  // 關掉（×、Esc、點外面）時飛回原本那條吊帶上。曲目點了在新分頁開，不打斷看卡片。減少動態時直接淡入淡出
+  var sdDlg=document.getElementById("tourSetDlg");
+  if(sdDlg&&sdDlg.showModal){
+    var sdCard=sdDlg.querySelector(".tsd-card"),sdBody=document.getElementById("tourSetBody"),sdItem=null,sdBtn=null,sdBusy=false,sdT=0;
+    function sdRect(el){var r=el.getBoundingClientRect();return{x:r.left+r.width/2,y:r.top+r.height/2,w:r.width,h:r.height};}
+    function sdFrom(r){var to=sdRect(sdCard);return"translate("+(r.x-to.x).toFixed(1)+"px,"+(r.y-to.y).toFixed(1)+"px) scale("+(r.w/to.w).toFixed(4)+","+(r.h/to.h).toFixed(4)+")";}
+    function sdOpen(btn){
+      var tpl=document.getElementById(btn.getAttribute("data-set"));if(!tpl||sdBusy)return;
+      var kind=btn.getAttribute("data-kind"),play=btn.getAttribute("data-play")||"",pl=document.getElementById("tourSetPlay"),note=document.getElementById("tourSetNote");
+      put(document.getElementById("tourSetKind"),sdDlg.getAttribute(kind==="real"?"data-real":"data-pred"));
+      put(document.getElementById("tourSetNo"),btn.getAttribute("data-no"));
+      put(document.getElementById("tourSetH"),btn.getAttribute("data-title"));
+      put(document.getElementById("tourSetMeta"),btn.getAttribute("data-meta"));
+      note.hidden=kind==="real";if(kind!=="real")put(note,sdDlg.getAttribute(kind==="pend"?"data-later-note":"data-pred-note"));
+      var m=/list=([^?]*)/.exec(play);pl.hidden=!m;
+      if(m){pl.href=play;put(document.getElementById("tourSetCount"),String(m[1].split(",").length));}
+      sdBody.textContent="";sdBody.appendChild(tpl.content.cloneNode(true));sdBody.scrollTop=0;
+      sdItem=btn.closest(".ly-item");sdBtn=btn;
+      var pass=sdItem&&sdItem.querySelector(".tour-pass"),from=pass?sdRect(pass):null;
+      sdDlg.classList.remove("is-closing","is-open");
+      sdDlg.showModal();
+      if(reduce||!from){sdDlg.classList.add("is-open");return;}
+      sdCard.style.transition="none";sdCard.style.transform=sdFrom(from);
+      sdDlg.classList.add("is-from");sdItem.classList.add("is-lifted");
+      void sdCard.offsetWidth;
+      sdCard.style.transition="";sdCard.style.transform="";
+      sdDlg.classList.remove("is-from");sdDlg.classList.add("is-open");
+    }
+    function sdDone(){
+      clearTimeout(sdT);sdBusy=false;
+      if(sdDlg.open)sdDlg.close();
+      sdDlg.classList.remove("is-open","is-closing","is-from");sdCard.style.transform="";
+      if(sdItem)sdItem.classList.remove("is-lifted");
+      if(sdBtn&&document.activeElement!==sdBtn)sdBtn.focus({preventScroll:true});
+      sdItem=null;
+    }
+    function sdClose(){
+      if(!sdDlg.open||sdBusy)return;
+      var pass=sdItem&&sdItem.querySelector(".tour-pass");
+      if(reduce||!pass){sdDone();return;}
+      sdBusy=true;
+      sdDlg.classList.remove("is-open");sdDlg.classList.add("is-closing");
+      sdCard.style.transform=sdFrom(sdRect(pass));
+      sdT=setTimeout(sdDone,520);
+    }
+    document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest(".ps-setbtn");if(b){e.preventDefault();sdOpen(b);}});
+    document.getElementById("tourSetClose").addEventListener("click",sdClose);
+    sdDlg.addEventListener("cancel",function(e){e.preventDefault();sdClose();});
+    sdDlg.addEventListener("click",function(e){if(e.target===sdDlg)sdClose();});
+  }
+  // 大號碼：捲進畫面才由下往上填色（先加 .is-pre 收起來；沒有 JS 或減少動態時直接是填好的樣子）
+  if(window.IntersectionObserver&&!reduce){
+    var io2=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.classList.add("is-in");io2.unobserve(e.target);}});},{rootMargin:"0px 0px -12% 0px"});
+    [].forEach.call(document.querySelectorAll(".tour-shelf-no,.tour-tier-no"),function(el){el.classList.add("is-pre");io2.observe(el);});
+  }
+  // 練習進度：主站每練一首會記在這台裝置（practice-count），這裡數預熱歌單練過幾首，封面右上角打勾；每組練過的首數標在組名旁邊
+  if(tourPage){
+    var pc={};try{pc=JSON.parse(localStorage.getItem("practice-count")||"{}")||{};}catch(e){pc={};}
+    var played=function(id){return Number(pc[id])>0;};
+    [].forEach.call(document.querySelectorAll(".tour-page .tile[data-song]"),function(li){if(played(li.getAttribute("data-song")))li.classList.add("is-played");});
+    [].forEach.call(document.querySelectorAll(".tour-gprog[data-prog]"),function(el){
+      var ids=el.getAttribute("data-prog").split(",").filter(Boolean),n=ids.filter(played).length;
+      if(!n)return;
+      el.textContent=el.getAttribute("data-tpl").replace("{0}",n).replace("{1}",ids.length);
+      el.classList.toggle("is-done",n===ids.length);el.hidden=false;
+    });
+    var tp=document.getElementById("tourProg");
+    if(tp){
+      var all=tp.getAttribute("data-ids").split(",").filter(Boolean),n=all.filter(played).length,k=n===0?"data-t0":n===all.length?"data-tall":"data-tn";
+      tp.querySelector(".tp-t").textContent=tp.getAttribute(k).replace("{0}",n).replace("{1}",all.length);
+      tp.classList.toggle("is-done",n===all.length);tp.hidden=false;
+      var fill=tp.querySelector(".tp-fill");void fill.getBoundingClientRect();
+      requestAnimationFrame(function(){fill.style.strokeDashoffset=String(100-Math.round(n/all.length*100));});
+    }
+  }
+  // 網址帶 #段落 進來：主視覺往上拉、吊繩那排變高之後，瀏覽器原本捲到的位置會偏掉，這裡重新對準（場次卡片對準整排的中間）
+  if(tourPage&&location.hash.length>1){
+    var hashEl=null;try{hashEl=document.getElementById(decodeURIComponent(location.hash.slice(1)));}catch(e){}
+    if(hashEl)requestAnimationFrame(function(){
+      var lyH=hashEl.closest(".lanyard");
+      if(lyH)lyH.scrollIntoView({block:"center"});else hashEl.scrollIntoView({block:"start"});
+    });
   }
   // 出發檢查清單（guide/ 的門票）：勾選記在這台裝置，顯示完成幾項；全部勾完票根蓋「READY!」章（.is-ready）
   document.querySelectorAll("[data-check-key]").forEach(function(box){
@@ -1279,7 +1622,7 @@ function renderLang(L) {
   // 全站微互動：頂欄導覽底線、捲進畫面依序浮現（長歌單不做）
   if(MI){
     document.querySelectorAll(".bar-nav").forEach(function(b){MI.seg(b,{item:".bar-nav-link",mode:"line",follow:true});});
-    MI.reveal(document.querySelectorAll(".guide-rule,.guide-check,.guide-try-stage,.guide-try-btn,.guide-color,.on-guide .faq-q,.on-guide .faq-a,.tour-shelf .shelf>li,.tour-wish li,.tour-day,.tour-sec .guide-pill"));
+    MI.reveal(document.querySelectorAll(".guide-rule,.guide-check,.guide-try-stage,.guide-try-btn,.guide-color,.on-guide .faq-q,.on-guide .faq-a,.tour-shelf-head,.tour-shelf .shelf>li,.tour-wish-head,.tour-wish-list>li,.tour-tier-head,.tour-tip,.on-tour .faq-q,.on-tour .faq-a"));
   }
   if("serviceWorker"in navigator&&document.documentElement.dataset.lyrics){var r=document.documentElement.dataset.root||"";addEventListener("load",function(){navigator.serviceWorker.register(new URL(r+"sw.js",document.baseURI).href,{scope:new URL(r||"./",document.baseURI).pathname}).catch(function(){});});}
 })();
@@ -1380,25 +1723,27 @@ function renderLang(L) {
       ]
     };
 
-    // ── 版面：主標（直接開練）→ ① 預熱（開演前）→ ② 各場歌單（開演後，每天各自點開）→ 現場小提醒 → 常見問題 ──
+    // ── 版面（巡演頁模板，見 tours.js 開頭的說明）：整頁用首頁那一套——英文小標＋粗標題（.home-head）、--band 大圓角卡片、音樂牆封面、對話式常見問題。
+    //    由上往下：滿版主視覺（MV 封面排成一圈會翻滾的環、開練按鈕、開演倒數到秒）→ 本頁導覽（電腦黏在頂欄下、手機浮在底部）
+    //    → ① 場次（一場一張通行證掛在吊繩上，翻面是細節）→ ② 預熱（一組一排封面）＋站長私心想聽 → ③ 更多歌曲（音樂牆）→ ④ 現場小提醒 → ⑤ 常見問題
     const UI = {
-      zh: { covers: "更多翻唱", coversSub: "預熱沒列到的 {0} 首；加上預熱的 {1} 首，就是本站全部 {2} 首翻唱。", alsoIn: "{0}已列在 {1}", sep: "；", sep2: "", t1: "現場有固定應援", t1s: "過去演唱會已經有固定手燈色、拍手或喊聲，最值得先練", t2: "演唱會唱過", t2s: "Ado 在演唱會唱過，應援還在整理，先把旋律聽熟", t3: "翻唱專輯收錄", t3s: "兩張《歌ってみたアルバム》裡的其他歌", t4: "其他歌ってみた", t4s: "YouTube 上的歌ってみた，依投稿年份由新到舊", playTier: "練這層", older: "顯示更早的翻唱（{0} 首）", olderHide: "收合更早的翻唱", year: "{0} 年", nav: "本頁導覽", prev: "上一組", next: "下一組", play: "練這組", playAll: "開始練預熱歌單", toShows: "看各場歌單", step: "第 {0} 步", songs: "{0} 首", playable: "{0} 首可連播", day: "Day {0}", pending: "尚未開演", tba: "歌單整理中", published: "{0} 首・點開看歌單（含劇透）", playShow: "照這場練", source: "來源", encore: "安可", rotating: "替換曲", notOnSite: "本站尚未收錄", core: "每場都唱的歌", coreSub: "已公開 {0} 場都有唱，還沒公開的場次先練這些", coreSum: "{0} 首・點開看（含劇透）", status0: "還沒開演，先練預熱歌單", statusN: "已公開 {0}／{1} 場歌單", dates: "{0} – {1}・{2} 都市 {3} 場", jst: "時間皆為日本時間，以官方公告為準", view3d: "3D 視野參考", view3dOwn: "看你的座位（3D）", cdTitle: "開演倒數" },
-      en: { covers: "More Covers", coversSub: "The {0} covers not in the warm-up. Together with the {1} warm-up songs, that makes all {2} covers on this site.", alsoIn: "{0} is already in group {1}", sep: "; ", sep2: " ", t1: "Confirmed live chants", t1s: "Established lightstick colors, claps or calls from past concerts — practice these first", t2: "Sung live before", t2s: "Ado has sung these in concert; chants are still being confirmed, so learn the melody first", t3: "On the cover albums", t3s: "The rest of both Utattemita Albums", t4: "Other Utattemita covers", t4s: "Utattemita uploads on YouTube, newest first", playTier: "Practice this tier", older: "Show older covers ({0})", olderHide: "Hide older covers", year: "{0}", nav: "On this page", prev: "Previous group", next: "Next group", play: "Practice this set", playAll: "Start warm-up practice", toShows: "Setlists by show", step: "Step {0}", songs: "{0} songs", playable: "{0} playable", day: "Day {0}", pending: "Not yet", tba: "Setlist coming soon", published: "{0} songs · tap to reveal (spoilers)", playShow: "Practice this show", source: "Source", encore: "Encore", rotating: "Rotating", notOnSite: "Not on this site yet", core: "Played at every show", coreSub: "Sung at all {0} published shows — practice these for shows still to come", coreSum: "{0} songs · tap to reveal (spoilers)", status0: "Tour hasn't started — warm up first", statusN: "{0} of {1} setlists published", dates: "{0} – {1} · {2} cities, {3} shows", jst: "Times are JST; check official announcements", view3d: "3D Seat View", view3dOwn: "See your seat in 3D", cdTitle: "Countdown" },
-      ja: { covers: "その他のカバー", coversSub: "予習リストにない{0}曲。予習の{1}曲と合わせて、収録しているカバー全{2}曲です。", alsoIn: "{0}は{1}に掲載", sep: "／", sep2: "", t1: "ライブ応援が定着", t1s: "過去のライブでペンライト色・手拍子・コールが定着している曲。まずはここから", t2: "ライブで披露済み", t2s: "ライブで歌われたことがある曲。応援は確認中なので、まずメロディを覚えよう", t3: "カバーアルバム収録", t3s: "『歌ってみたアルバム』2作品のその他の収録曲", t4: "その他の歌ってみた", t4s: "YouTube の歌ってみた。新しい順", playTier: "この段を練習", older: "それ以前のカバーを表示（{0}曲）", olderHide: "以前のカバーを閉じる", year: "{0}年", nav: "このページの目次", prev: "前のグループ", next: "次のグループ", play: "このリストで練習", playAll: "予習リストで練習を始める", toShows: "公演ごとのセトリへ", step: "STEP {0}", songs: "{0}曲", playable: "{0}曲を連続再生", day: "DAY{0}", pending: "開催前", tba: "セトリ準備中", published: "{0}曲・タップで表示（ネタバレ注意）", playShow: "このセトリで練習", source: "出典", encore: "アンコール", rotating: "日替わり", notOnSite: "未収録", core: "全公演で披露", coreSub: "公開済み{0}公演すべてで披露。これからの公演はまずこの曲から", coreSum: "{0}曲・タップで表示（ネタバレ注意）", status0: "開幕前。まずは予習リストから", statusN: "{0}／{1}公演のセトリを公開中", dates: "{0} – {1}・{2}都市 {3}公演", jst: "時間はすべて日本時間。最新情報は公式でご確認ください", view3d: "3D 座席視界", view3dOwn: "3Dで座席を見る", cdTitle: "開演カウントダウン" }
+      zh: { covers: "更多翻唱", originals: "更多原創曲", moreSub: "預熱沒列到的 {0} 首", byYear: "依年份由新到舊", end: "。", sep: "；", sep2: "，", t1: "現場有固定應援", t1s: "過去演唱會已有固定手燈色、拍手或喊聲，最值得先練", t2: "演唱會唱過", t2s: "應援還在整理，先把旋律聽熟", t3: "翻唱專輯收錄", t3s: "兩張翻唱專輯裡的其他歌", t4: "其他歌ってみた", t4s: "依投稿年份由新到舊", t4o: "其他原創曲", t4os: "依發行年份由新到舊", playTier: "練這層", older: "顯示更早的（{0} 首）", olderHide: "收合", nav: "本頁導覽", navShows: "場次", navWarm: "預熱", navCovers: "更多翻唱", navOriginals: "更多歌曲", navTips: "小提醒", navFaq: "問答", prev: "上一組", next: "下一組", play: "練這組", playAll: "開始練預熱歌單", playShort: "開練", songs: "{0} 首", day: "Day {0}", tba: "歌單整理中", published: "{0} 首・點開看歌單（含劇透）", playShow: "照這場練", source: "來源", encore: "安可", rotating: "替換曲", notOnSite: "本站尚未收錄", core: "每場都唱的歌", coreSub: "已公開 {0} 場都有唱，還沒公開的場次先練這些", coreSum: "{0} 首・點開看（含劇透）", status0: "還沒開演", statusN: "已公開 {0}／{1} 場歌單", dates: "{0} – {1}・{2} 都市 {3} 場", jst: "時間皆為日本時間，以官方公告為準", view3d: "3D 視野參考", view3dOwn: "3D 看座位", cdTitle: "開演倒數", prog0: "還沒開始練", progN: "練過 {0}／{1} 首", progAll: "{1} 首全部練過了！", gprog: "練過 {0}", eWarm: "Warm-up", eShows: "Tour dates", eCovers: "Cover library", eOriginals: "Song library", eTips: "Show tips", eWish: "Wish list", flip: "翻面看詳情", unflip: "翻回正面", passPrev: "上一場", passNext: "下一場", drag: "拖曳", viewSet: "看歌單", setReal: "SETLIST", setPred: "PREDICTED SETLIST", setPredNote: "還沒公開，先照預熱的順序練", setPendNote: "歌單整理中，先照預熱的順序練", setPlay: "連播練習", setHint: "歌曲在新分頁開啟", newTab: "（新分頁）", close: "關閉", encoreH: "ENCORE" },
+      en: { covers: "More Covers", originals: "More Originals", moreSub: "The {0} songs not in the warm-up", byYear: "newest first", end: ".", sep: "; ", sep2: ", ", t1: "Confirmed live chants", t1s: "Established lightstick colors, claps or calls from past concerts — practice these first", t2: "Sung live before", t2s: "Chants still being confirmed — learn the melody first", t3: "On the cover albums", t3s: "The rest of both cover albums", t4: "Other Utattemita covers", t4s: "Newest first", t4o: "Other originals", t4os: "Newest first", playTier: "Practice this tier", older: "Show older ({0})", olderHide: "Hide", nav: "On this page", navShows: "Dates", navWarm: "Warm-up", navCovers: "More covers", navOriginals: "More songs", navTips: "Tips", navFaq: "FAQ", prev: "Previous group", next: "Next group", play: "Practice this set", playAll: "Start warm-up practice", playShort: "Practice", songs: "{0} songs", day: "Day {0}", tba: "Setlist coming soon", published: "{0} songs · tap to reveal (spoilers)", playShow: "Practice this show", source: "Source", encore: "Encore", rotating: "Rotating", notOnSite: "Not on this site yet", core: "Played at every show", coreSub: "Sung at all {0} published shows — practice these for shows still to come", coreSum: "{0} songs · tap to reveal (spoilers)", status0: "Not started yet", statusN: "{0} of {1} setlists published", dates: "{0} – {1} · {2} cities, {3} shows", jst: "Times are JST; check official announcements", view3d: "3D Seat View", view3dOwn: "Seat view in 3D", cdTitle: "Countdown", prog0: "Not started yet", progN: "{0} of {1} practiced", progAll: "All {1} practiced!", gprog: "{0} practiced", eWarm: "Warm-up", eShows: "Tour dates", eCovers: "Cover library", eOriginals: "Song library", eTips: "Show tips", eWish: "Wish list", flip: "Flip for details", unflip: "Flip back", passPrev: "Previous show", passNext: "Next show", drag: "Drag", viewSet: "View setlist", setReal: "SETLIST", setPred: "PREDICTED SETLIST", setPredNote: "Not out yet — practice in warm-up order", setPendNote: "Setlist coming soon — practice in warm-up order", setPlay: "Play all", setHint: "Songs open in a new tab", newTab: " (new tab)", close: "Close", encoreH: "ENCORE" },
+      ja: { covers: "その他のカバー", originals: "その他のオリジナル曲", moreSub: "予習リストにない{0}曲", byYear: "新しい順", end: "。", sep: "／", sep2: "、", t1: "ライブ応援が定着", t1s: "ペンライト色・手拍子・コールが定着している曲。まずはここから", t2: "ライブで披露済み", t2s: "応援は確認中。まずメロディを覚えよう", t3: "カバーアルバム収録", t3s: "カバーアルバム2作品のその他の収録曲", t4: "その他の歌ってみた", t4s: "新しい順", t4o: "その他のオリジナル曲", t4os: "新しい順", playTier: "この段を練習", older: "それ以前を表示（{0}曲）", olderHide: "閉じる", nav: "このページの目次", navShows: "日程", navWarm: "予習", navCovers: "その他のカバー", navOriginals: "その他の曲", navTips: "ポイント", navFaq: "FAQ", prev: "前のグループ", next: "次のグループ", play: "このリストで練習", playAll: "予習リストで練習", playShort: "練習", songs: "{0}曲", day: "DAY{0}", tba: "セトリ準備中", published: "{0}曲・タップで表示（ネタバレ注意）", playShow: "このセトリで練習", source: "出典", encore: "アンコール", rotating: "日替わり", notOnSite: "未収録", core: "全公演で披露", coreSub: "公開済み{0}公演すべてで披露。これからの公演はまずこの曲から", coreSum: "{0}曲・タップで表示（ネタバレ注意）", status0: "開幕前", statusN: "{0}／{1}公演のセトリを公開中", dates: "{0} – {1}・{2}都市 {3}公演", jst: "時間はすべて日本時間。最新情報は公式でご確認ください", view3d: "3D 座席視界", view3dOwn: "3Dで座席を見る", cdTitle: "開演カウントダウン", prog0: "まだ練習していません", progN: "{0}／{1}曲 練習済み", progAll: "{1}曲すべて練習済み！", gprog: "{0}曲 練習済み", eWarm: "Warm-up", eShows: "Tour dates", eCovers: "Cover library", eOriginals: "Song library", eTips: "Show tips", eWish: "Wish list", flip: "裏返して詳細を見る", unflip: "表に戻す", passPrev: "前の公演", passNext: "次の公演", drag: "ドラッグ", viewSet: "セトリを見る", setReal: "SETLIST", setPred: "PREDICTED SETLIST", setPredNote: "未公開。予習リストの順番で練習しよう", setPendNote: "セトリ準備中。予習リストの順番で練習しよう", setPlay: "連続再生で練習", setHint: "曲は新しいタブで開きます", newTab: "（新しいタブ）", close: "閉じる", encoreH: "ENCORE" }
     }[L.code];
     const fmt = (str, ...a) => str.replace(/\{(\d)\}/g, (m, i) => a[+i]);
-    // 開演倒數橫幅：畫面上的字由頁面腳本填，這裡只給字串
+    // 開演倒數（主視覺下緣）、通行證狀態膠囊：畫面上的字由頁面腳本填，這裡只給字串
     const COUNT_T = {
-      zh: { sep: "・", first: "距離首場", next: "距離下一場", pre: "還有", unit: "天", tomorrow: "明天開演", today: "今天 {0} 開演", live: "正在開演" },
-      en: { sep: " · ", first: "Opening night", next: "Next show", pre: "", unit: "days to go", tomorrow: "Tomorrow", today: "Today, {0}", live: "On stage now" },
-      ja: { sep: "・", first: "初日まで", next: "次の公演まで", pre: "あと", unit: "日", tomorrow: "明日開演", today: "本日 {0} 開演", live: "公演中" }
+      zh: { sep: "・", first: "距離首場開演", next: "距離下一場開演", live: "正在開演", sr: "距離{0}開演還有 {1} 天 {2} 小時 {3} 分", chip: { next: "下一場", today: "今天", live: "開演中", past: "已結束" } },
+      en: { sep: " · ", first: "Until opening night", next: "Until the next show", live: "On stage now", sr: "{1} days {2} hours {3} minutes until {0}", chip: { next: "Next", today: "Today", live: "On now", past: "Done" } },
+      ja: { sep: "・", first: "初日開演まで", next: "次の公演まで", live: "公演中", sr: "{0}開演まであと {1} 日 {2} 時間 {3} 分", chip: { next: "次の公演", today: "本日", live: "公演中", past: "終了" } }
     }[L.code];
     // 加入行事曆：還沒開演的場次各輸出一個 .ics（iPhone、Mac、Outlook 點了就能加）和 Google 日曆連結
     // 活動從開場到開演後 3 小時（結束時間是預估）；備註寫開場／開演時間、這場的預習網址和新手須知的出發檢查清單
     const CAL_T = {
-      zh: { add: "加入行事曆", gcal: "Google 日曆", ics: "Apple／Outlook（.ics）", time: "開場 {0}／開演 {1}（日本時間）", end: "結束時間為預估，以官方公告為準", prep: "應援預習", check: "出發前檢查清單" },
-      en: { add: "Add to calendar", gcal: "Google Calendar", ics: "Apple / Outlook (.ics)", time: "Doors {0} / Start {1} (JST)", end: "End time is an estimate; check official announcements", prep: "Chant practice", check: "Pre-show checklist" },
-      ja: { add: "カレンダーに追加", gcal: "Google カレンダー", ics: "Apple／Outlook（.ics）", time: "開場 {0}／開演 {1}（日本時間）", end: "終演時間は目安です。最新情報は公式でご確認ください", prep: "応援予習", check: "出発前チェックリスト" }
+      zh: { add: "加入行事曆", gcal: "Google", ics: "Apple／Outlook", time: "開場 {0}／開演 {1}（日本時間）", end: "結束時間為預估，以官方公告為準", prep: "應援預習", check: "出發前檢查清單" },
+      en: { add: "Add to calendar", gcal: "Google", ics: "Apple / Outlook", time: "Doors {0} / Start {1} (JST)", end: "End time is an estimate; check official announcements", prep: "Chant practice", check: "Pre-show checklist" },
+      ja: { add: "カレンダーに追加", gcal: "Google", ics: "Apple／Outlook", time: "開場 {0}／開演 {1}（日本時間）", end: "終演時間は目安です。最新情報は公式でご確認ください", prep: "応援予習", check: "出発前チェックリスト" }
     }[L.code];
     const calStamp = (date, hm, addMin = 0) => new Date(Date.parse(`${date}T${hm}:00+09:00`) + addMin * 60e3).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
     const icsText = str => String(str).replace(/\\/g, "\\\\").replace(/([,;])/g, "\\$1").replace(/\r?\n/g, "\\n");
@@ -1413,6 +1758,8 @@ function renderLang(L) {
       out.push(cur);
       return out.join("\r\n ");
     };
+    const svgIco = (d, cls = "") => `<svg${cls ? ` class="${cls}"` : ""} viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+    const calIco = svgIco('<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4M12 13v5M9.5 15.5h5"/>');
     const calFor = (sh, label) => {
       const title = `${tc.name} ${label}`, from = calStamp(sh.date, sh.open), to = calStamp(sh.date, sh.start, 180);
       const place = sh.venue[L.code], pageUrl = `${url}#show-${sh.id}`;
@@ -1423,8 +1770,7 @@ function renderLang(L) {
       const icsRel = `${rest}${sh.id}.ics`;
       write(`${L.dir}${icsRel}`, ics);
       const gcal = "https://calendar.google.com/calendar/render?" + new URLSearchParams({ action: "TEMPLATE", text: title, dates: `${from}/${to}`, location: place, details: notes, ctz: "Asia/Tokyo" });
-      const calIco = `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4M12 13v5M9.5 15.5h5"/></svg>`;
-      return `<div class="tour-cal" role="group" aria-label="${esc(`${CAL_T.add}：${label}`)}"><span class="tour-cal-h">${calIco}${esc(CAL_T.add)}</span><a class="tour-cal-link" href="${esc(icsRel)}" type="text/calendar">${esc(CAL_T.ics)}</a><a class="tour-cal-link" href="${esc(gcal)}" target="_blank" rel="noopener">${esc(CAL_T.gcal)} ↗</a></div>`;
+      return `<div class="tour-cal" role="group" aria-label="${esc(`${CAL_T.add}：${label}`)}"><span class="tour-cal-h">${calIco}<span>${esc(CAL_T.add)}</span></span><a class="tour-cal-link" href="${esc(icsRel)}" type="text/calendar">${esc(CAL_T.ics)}</a><a class="tour-cal-link" href="${esc(gcal)}" target="_blank" rel="noopener">${esc(CAL_T.gcal)} ↗</a></div>`;
     };
     const arrow = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 6l6 6-6 6"/></svg>`;
     const playIco = `<svg class="tour-play-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>`;
@@ -1435,96 +1781,117 @@ function renderLang(L) {
       const [y, m, dd] = d.split("-");
       return L.code === "en" ? `${["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][+m - 1]} ${+dd}${withYear ? `, ${y}` : ""}` : `${withYear ? y + "/" : ""}${m}/${dd}`;
     };
-    // 歌曲列跟首頁「全部歌曲」同一個樣子；no 有值時（實際歌單）在縮圖前加曲順
+    // 歌曲列（實際歌單用）：跟首頁「全部歌曲」清單同一個樣子；no 有值時在縮圖前加曲順
     const songRow = (s, tag = "", no = 0) => {
       const noHtml = no ? `<span class="tour-set-no">${String(no).padStart(2, "0")}</span>` : "";
       const tipHint = !s.hold && s.tips && s.tips.length ? `<span class="tour-song-tip">${esc(T(s.tips[0]))}</span>` : "";
       return `<li><a class="song" href="song/${s.id}/" data-id="${s.id}">${noHtml}${thumbHtml(s, 80, 45, true)}<span class="song-main"><span class="name"><span class="ja" lang="ja">${esc(s.ja)}</span><span class="sub"><span class="zh">${esc(subOf(s))}</span>${tag}${penDots(s)}</span>${tipHint}</span><span class="acts">${actIcons(s)}${s.free ? `<span class="free">${T("自由搖")}</span>` : ""}</span></span></a></li>`;
     };
+    // 封面格子：跟歌曲練習頁的音樂牆同一個樣子（封面、歌名疊在下緣、底邊一條手燈色光）；
+    // 這台裝置練過的歌（主站記的練習次數）由頁面腳本加 .is-played，封面右上角打勾
+    const tourTile = (s, badge = "") => {
+      const glow = tileGlow(s);
+      const cover = s.yt ? `<img class="thumb" src="https://i.ytimg.com/vi/${s.yt}/hqdefault.jpg" alt="" width="480" height="360" decoding="async" loading="lazy">` : thumbHtml(s, 480, 360, true);
+      const tags = badge ? `<span class="cover-tags"><span class="tier-tag is-t1">${esc(badge)}</span></span>` : "";
+      const acts = `${actIcons(s)}${s.free ? `<span class="free">${T("自由搖")}</span>` : ""}`;
+      return `<li class="tile" data-song="${s.id}"${glow ? ` style="--glow:${glow}"` : ""}><a class="tile-a" href="song/${s.id}/" data-id="${s.id}"><span class="tile-text"><span class="ja" lang="ja">${esc(s.ja)}</span><span class="sub"><span class="zh">${esc(subOf(s))}</span>${penDots(s)}</span></span><span class="cover">${cover}${tags}${acts ? `<span class="acts">${acts}</span>` : ""}<span class="tour-played" aria-hidden="true">${svgIco('<path d="M5 12.5l4.5 4.5L19 7.5"/>')}</span><span class="cover-play" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5.2v13.6L19 12z"/></svg></span></span></a></li>`;
+    };
     const playBtn = (ids, label, showCount = true) => ids.length
       ? `<a class="pill-btn tour-play" href="${esc(playHref(ids))}">${playIco}<span>${esc(label)}</span>${showCount ? `<span class="tour-play-n">${esc(fmt(UI.songs, ids.length))}</span>` : ""}</a>`
       : "";
+    const headHtml = (id, eyebrow, title, sub, side = "") => `<div class="tour-sec-head">
+            <div class="home-head">
+              <p class="home-eyebrow" aria-hidden="true">${esc(eyebrow)}</p>
+              <h2 id="${id}">${esc(title)}</h2>${sub ? `
+              <p class="sec-sub">${esc(sub)}</p>` : ""}
+            </div>${side ? `
+            <div class="tour-sec-side">${side}</div>` : ""}
+          </div>`;
 
-    // ① 預熱：每一組一排首頁書架（標題＋一句說明＋「練這組」，下面橫向滑動的歌曲卡片，再下面進度條和箭頭）
-    //    還沒有 MV 的預留曲排在最後，用首頁同款的「預留曲目」佔位圖
+    // ② 預熱：一組一張卡——左上大號碼、標題（幾首、練過幾首）、一句說明、「練這組」，底下一排橫向滑動的封面（進度條、箭頭沿用首頁書架）
+    //    同一首歌只在第一個出現的分組列出；還沒有 MV 的預留曲排在最後
     const warmPlayIds = uniqueTourSongs.filter(canPlay).map(s => s.id);
-    // 同一首歌只在第一個出現的分組列出，後面的分組在進度條旁註明「已列在 01」
     const placedIn = new Map();
     (tour.groups || []).forEach((g, gi) => (g.songs || []).forEach(id => { if (SONG_BY_ID.has(id) && !placedIn.has(id)) placedIn.set(id, gi); }));
     const groupNo = gi => String(gi + 1).padStart(2, "0");
     const groupCount = (tour.groups || []).length;
-    const shelfCard = (s, badge) => `<li><a class="card" href="song/${s.id}/" data-id="${s.id}">${thumbHtml(s, 320, 180, true)}${badge ? `<span class="tour-thumb-tag">${esc(badge)}</span>` : ""}<span class="card-text"><span class="card-ja" lang="ja">${esc(s.ja)}</span><span class="card-sub"><span>${esc(subOf(s))}</span><span class="acts">${actIcons(s)}</span></span></span></a></li>`;
+    const groupOrdered = (tour.groups || []).map((g, gi) => {
+      const own = (g.songs || []).map(id => SONG_BY_ID.get(id)).filter(s => s && placedIn.get(s.id) === gi);
+      return [...own.filter(s => !s.upcoming), ...own.filter(s => s.upcoming)];
+    });
     const shelvesHtml = (tour.groups || []).map((g, gi) => {
       const gSongs = (g.songs || []).map(id => SONG_BY_ID.get(id)).filter(Boolean);
-      const own = gSongs.filter(s => placedIn.get(s.id) === gi);
-      const ordered = [...own.filter(s => !s.upcoming), ...own.filter(s => s.upcoming)];
-      const elsewhere = gSongs.filter(s => placedIn.get(s.id) !== gi);
-      const note = [...new Set(elsewhere.map(s => placedIn.get(s.id)))].map(k => fmt(UI.alsoIn, elsewhere.filter(s => placedIn.get(s.id) === k).map(s => `〈${s.ja}〉`).join(""), groupNo(k))).join(UI.sep);
+      const ordered = groupOrdered[gi], own = ordered;
       const sid = `shelf-${g.id}`;
-      return `<section class="tour-shelf" id="group-${esc(g.id)}" aria-labelledby="groupH-${esc(g.id)}">
-          <div class="tour-shelf-head">
-            <div class="tour-shelf-copy">
-              <h3 id="groupH-${esc(g.id)}"><span class="tour-tier">${groupNo(gi)}</span>${esc(g.short[L.code])}<span class="count">${esc(fmt(UI.songs, own.length))}</span></h3>
-              <p class="sec-sub">${esc(g.sub[L.code])}</p>
+      const accent = ordered.map(tileGlow).find(Boolean) || "";
+      return `<section class="tour-shelf" id="group-${esc(g.id)}" aria-labelledby="groupH-${esc(g.id)}"${accent ? ` style="--gc:${accent}"` : ""}>
+            <div class="tour-shelf-head">
+              <span class="tour-shelf-no" aria-hidden="true">${groupNo(gi)}</span>
+              <div class="tour-shelf-copy">
+                <h3 id="groupH-${esc(g.id)}">${esc(g.short[L.code])}<span class="count">${esc(fmt(UI.songs, own.length))}</span><span class="tour-gprog" data-prog="${ordered.map(s => s.id).join(",")}" data-tpl="${esc(UI.gprog)}" hidden></span></h3>
+                <p class="sec-sub">${esc(g.sub[L.code])}</p>
+              </div>
+              ${playBtn(gSongs.filter(canPlay).map(s => s.id), UI.play, false)}
             </div>
-            ${playBtn(gSongs.filter(canPlay).map(s => s.id), UI.play, false)}
-          </div>
-          <ul class="shelf" id="${sid}" data-shelf>${ordered.map(s => shelfCard(s, g.badges && g.badges[s.id] && g.badges[s.id][L.code])).join("")}</ul>
-          <div class="shelf-nav">
-            <div class="shelf-hint">
-              <span class="shelf-track" aria-hidden="true"><span class="shelf-thumb"></span></span>
-              ${note ? `<span class="tour-shelf-note">${esc(note)}</span>` : ""}
+            <ul class="shelf tour-tiles" id="${sid}" data-shelf>${ordered.map(s => tourTile(s, g.badges && g.badges[s.id] && g.badges[s.id][L.code])).join("")}</ul>
+            <div class="shelf-nav">
+              <div class="shelf-hint"><span class="shelf-track" aria-hidden="true"><span class="shelf-thumb"></span></span></div>
+              <div class="shelf-btns">
+                <button type="button" class="round-btn" data-dir="-1" aria-label="${esc(UI.prev)}" aria-controls="${sid}" disabled><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 6l-6 6 6 6"/></svg></span></button>
+                <button type="button" class="round-btn" data-dir="1" aria-label="${esc(UI.next)}" aria-controls="${sid}"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 6l6 6-6 6"/></svg></span></button>
+              </div>
             </div>
-            <div class="shelf-btns">
-              <button type="button" class="round-btn" data-dir="-1" aria-label="${esc(UI.prev)}" aria-controls="${sid}" disabled><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 6l-6 6 6 6"/></svg></span></button>
-              <button type="button" class="round-btn" data-dir="1" aria-label="${esc(UI.next)}" aria-controls="${sid}"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 6l6 6-6 6"/></svg></span></button>
-            </div>
-          </div>
-        </section>`;
-    }).join("");
+          </section>`;
+    }).join("\n          ");
 
-    // ③ 更多翻唱：預熱沒列到的翻唱，接著預熱的編號往下分層（有固定應援 → 唱過現場 → 翻唱專輯 → 其他，依年份新到舊）
-    // 每首翻唱在整頁只出現一次：預熱＋這裡＝本站全部翻唱
-    const ALL_COVERS = SONGS.filter(s => s.cover);
-    const restCovers = ALL_COVERS.filter(s => !placedIn.has(s.id));
-    const warmCoverCnt = ALL_COVERS.length - restCovers.length;
-    const coverTier = s => (!s.hold ? 1 : hasLive(s) ? 2 : s.album ? 3 : 4);
+    // ③ 更多歌曲（tour.more）：預熱沒列到的翻唱／原創曲，排成音樂牆，分層（有固定應援 → 唱過現場 → 翻唱專輯 → 其他，依年份新到舊）
+    //    每首在整頁只出現一次：預熱＋這裡＝本站全部翻唱
+    const moreKind = tour.more === "covers" || tour.more === "originals" ? tour.more : "";
+    const POOL = moreKind === "covers" ? SONGS.filter(s => s.cover) : moreKind === "originals" ? SONGS.filter(s => !s.cover && !s.collab) : [];
+    const restSongs = POOL.filter(s => !placedIn.has(s.id));
+    const moreTier = s => (!s.hold ? 1 : hasLive(s) ? 2 : s.album && moreKind === "covers" ? 3 : 4);
     const tierDefs = [1, 2, 3, 4].map(n => ({
       n,
       id: `covers-t${n}`,
-      title: UI[`t${n}`],
-      sub: UI[`t${n}s`],
-      songs: restCovers.filter(s => coverTier(s) === n).sort((x, y) => (n === 4 ? y.date.localeCompare(x.date) : x.date.localeCompare(y.date)))
+      title: n === 4 && moreKind === "originals" ? UI.t4o : UI[`t${n}`],
+      sub: n === 4 && moreKind === "originals" ? UI.t4os : UI[`t${n}s`],
+      songs: restSongs.filter(s => moreTier(s) === n).sort((x, y) => (n === 4 ? y.date.localeCompare(x.date) : x.date.localeCompare(y.date)))
     })).filter(t => t.songs.length);
     tierDefs.forEach((t, i) => { t.no = String(groupCount + i + 1).padStart(2, "0"); });
-    // 只剩一層時不再多一個重複的小標題，說明和連播按鈕直接放在段落標題
     const singleTier = tierDefs.length === 1 ? tierDefs[0] : null;
-    const tierRows = list => list.map(s => songRow(s)).join("");
+    // 最後一層照年份：每年前面一格年份（跟音樂牆一樣），最近兩年直接排出來，更早的收在「顯示更早的」裡
+    const yearTile = (y, n) => `<li class="wall-year" aria-hidden="true"><span class="wall-year-n">${esc(y)}</span><span class="wall-year-c">${esc(fmt(UI.songs, n))}</span></li>`;
     const tierBody = t => {
-      if (t.n !== 4) return `<ul class="songs tour-songs">${tierRows(t.songs)}</ul>`;
+      if (t.n !== 4) return `<ul class="tour-wall">${t.songs.map(s => tourTile(s)).join("")}</ul>`;
       const years = [...new Set(t.songs.map(s => s.date.slice(0, 4)))];
-      const yearBlock = y => `<h4 class="tour-year">${esc(fmt(UI.year, y))}</h4><ul class="songs tour-songs">${tierRows(t.songs.filter(s => s.date.startsWith(y)))}</ul>`;
+      const wall = ys => ys.map(y => { const list = t.songs.filter(s => s.date.startsWith(y)); return yearTile(y, list.length) + list.map(s => tourTile(s)).join(""); }).join("");
       const recent = years.slice(0, 2), older = years.slice(2);
       const olderCnt = t.songs.filter(s => older.includes(s.date.slice(0, 4))).length;
-      return recent.map(yearBlock).join("") + (older.length
-        ? `<details class="tour-more tour-older"><summary><span class="tour-more-show">${esc(fmt(UI.older, olderCnt))}</span><span class="tour-more-hide">${esc(UI.olderHide)}</span></summary>${older.map(yearBlock).join("")}</details>`
-        : "");
+      return `<ul class="tour-wall">${wall(recent)}</ul>${older.length
+        ? `<details class="tour-more tour-older"><summary><span class="tour-more-show">${esc(fmt(UI.older, olderCnt))}</span><span class="tour-more-hide">${esc(UI.olderHide)}</span>${svgIco('<path d="M6 9.5l6 6 6-6"/>', "tour-more-chev")}</summary><ul class="tour-wall">${wall(older)}</ul></details>`
+        : ""}`;
     };
-    const coversHtml = tierDefs.map(t => `<section class="tour-cover-tier" id="${t.id}" aria-labelledby="${t.id}H">
-        <div class="tour-group-head">
-          <div class="tour-group-copy">
-            <span class="tour-tier" aria-hidden="true">${t.no}</span>
-            <div>
-              <h3 id="${t.id}H">${esc(t.title)}<span class="count">${esc(fmt(UI.songs, t.songs.length))}</span></h3>
-              <p class="sec-sub">${esc(t.sub)}</p>
+    const tiersHtml = singleTier ? `<div class="tour-cover-tier" id="${singleTier.id}">${tierBody(singleTier)}</div>` : tierDefs.map(t => `<section class="tour-cover-tier" id="${t.id}" aria-labelledby="${t.id}H">
+            <div class="tour-tier-head">
+              <span class="tour-tier-no" aria-hidden="true">${t.no}</span>
+              <div class="tour-tier-copy">
+                <h3 id="${t.id}H">${esc(t.title)}<span class="count">${esc(fmt(UI.songs, t.songs.length))}</span></h3>
+                <p class="sec-sub">${esc(t.sub)}</p>
+              </div>
+              ${playBtn(t.songs.filter(canPlay).map(s => s.id), UI.playTier, false)}
             </div>
+            ${tierBody(t)}
+          </section>`).join("\n          ");
+    const moreTitle = moreKind === "originals" ? UI.originals : UI.covers;
+    const moreSub = fmt(UI.moreSub, restSongs.length) + (singleTier ? UI.sep2 + UI.byYear : "") + UI.end;
+    const moreHtml = restSongs.length ? `<section class="tour-sec" id="covers" aria-labelledby="coversH">
+          ${headHtml("coversH", moreKind === "originals" ? UI.eOriginals : UI.eCovers, moreTitle, moreSub, singleTier ? playBtn(singleTier.songs.filter(canPlay).map(s => s.id), UI.play, false) : "")}
+          <div class="tour-cover-tiers">
+          ${tiersHtml}
           </div>
-          ${playBtn(t.songs.filter(canPlay).map(s => s.id), UI.playTier)}
-        </div>
-        ${tierBody(t)}
-      </section>`).join("");
+        </section>` : "";
 
-    // ② 各場歌單：歌單項目可以是歌曲 ID，或本站還沒收錄的 { ja: "曲名" }
+    // ① 場次：歌單項目可以是歌曲 ID，或本站還沒收錄的 { ja: "曲名" }
     const entryOf = x => typeof x === "string" ? { song: SONG_BY_ID.get(x), key: x } : { song: x.id ? SONG_BY_ID.get(x.id) : null, text: x.ja, key: x.id || `t:${x.ja}` };
     const showEntries = sh => [...(sh.songs || []), ...(sh.encore || [])].map(entryOf);
     const shows = tour.shows || [];
@@ -1540,107 +1907,220 @@ function renderLang(L) {
       if (e.song) return songRow(e.song, tag, no);
       return `<li><span class="song is-plain"><span class="tour-set-no">${String(no).padStart(2, "0")}</span><span class="thumb tour-thumb-empty" aria-hidden="true"></span><span class="song-main"><span class="name"><span class="ja" lang="ja">${esc(e.text)}</span><span class="sub"><span class="zh">${esc(UI.notOnSite)}</span>${tag}</span></span></span></span></li>`;
     };
-    // 同一個場館連續的場次歸成一組，依序標 Day 1、Day 2…
+    // 同一個場館連續的場次歸成一組，依序標 Day 1、Day 2…（首頁倒數、行事曆、通行證共用）
     const cityGroups = [];
     for (const sh of shows) {
       const last = cityGroups[cityGroups.length - 1];
       if (last && last.venue === sh.venue.ja) last.shows.push(sh);
-      else cityGroups.push({ venue: sh.venue.ja, city: sh.city[L.code], venueName: sh.venue[L.code], shows: [sh] });
+      else cityGroups.push({ venue: sh.venue.ja, city: sh.city[L.code], cityEn: sh.city.en, venueName: sh.venue[L.code], shows: [sh] });
     }
-    const dayHtml = (sh, di, multi) => {
-      const dateDisp = `${fmtDate(sh.date)}${L.code === "en" ? ` (${sh.day.en})` : `（${sh.day[L.code]}）`}`;
-      const label = multi ? `<span class="tour-day-label">${esc(fmt(UI.day, di + 1))}</span>` : "";
-      const note = sh.note && sh.note[L.code] ? `<span class="tour-show-note">${esc(sh.note[L.code])}</span>` : "";
-      const head = `<span class="tour-day-top">${label}<strong class="tour-day-date">${esc(dateDisp)}</strong>${note}</span><span class="tour-day-time">OPEN ${esc(sh.open)} / START ${esc(sh.start)}</span>`;
-      const main = (sh.songs || []).map(entryOf), enc = (sh.encore || []).map(entryOf);
-      const cal = sh.date >= todayIso ? calFor(sh, multi ? `${sh.city[L.code]} ${fmt(UI.day, di + 1)}` : sh.city[L.code]) : "";
-      if (!main.length) {
-        const state = sh.date >= todayIso ? UI.pending : UI.tba;
-        return `<div class="tour-day is-pending" id="show-${esc(sh.id)}">${head}<span class="tour-day-state">${esc(state)}</span>${cal}</div>`;
-      }
-      const ids = [...main, ...enc].filter(e => canPlay(e.song)).map(e => e.song.id);
-      const src = sh.source && sh.source.url ? `<a class="tour-source" href="${esc(sh.source.url)}" target="_blank" rel="noopener">${esc(UI.source)}：${esc(sh.source.name || sh.source.url)} ↗</a>` : "";
-      const encHtml = enc.length ? `<li class="tour-encore">${esc(UI.encore)}</li>${enc.map((e, i) => setlistItem(e, main.length + i + 1)).join("")}` : "";
-      return `<details class="tour-day" id="show-${esc(sh.id)}">
-        <summary>${head}<span class="tour-day-state is-ready">${esc(fmt(UI.published, main.length + enc.length))}</span></summary>
-        <div class="tour-day-body">
-          <div class="tour-day-actions">${playBtn(ids, UI.playShow)}${src}</div>${cal}
-          <ol class="songs tour-setlist">${main.map((e, i) => setlistItem(e, i + 1)).join("")}${encHtml}</ol>
-        </div>
-      </details>`;
+    const atOf = sh => `${sh.date}T${sh.start}:00+09:00`;
+    const showName = (cg, di) => cg.shows.length > 1 ? `${cg.city} ${fmt(UI.day, di + 1)}` : cg.city;
+    const passes = cityGroups.flatMap(cg => cg.shows.map((sh, di) => ({ sh, cg, di })));
+    // 通行證上的場館平面圖（有 3D 場館的才有；同一個場館只算一次）
+    const VC = VENUE_COPY[L.code], prodT = PRODUCTIONS[tour.production || tour.id];
+    const mapCache = new Map();
+    const passMap = sh => {
+      const v = sh.venue3d && VENUES.find(x => x.id === sh.venue3d);
+      if (!v || !prodT || !VC) return "";
+      if (!mapCache.has(v.id)) mapCache.set(v.id, venueMapSvg(v, prodT, L.code, VC, { thumb: true }));
+      return mapCache.get(v.id);
     };
-    const coreSongs = coreKeys.map(k => SONG_BY_ID.get(k)).filter(Boolean);
-    const coreHtml = coreSongs.length ? `<details class="tour-day tour-core" id="show-core">
-        <summary><span class="tour-day-top"><strong class="tour-day-date">${esc(UI.core)}</strong></span><span class="tour-day-time">${esc(fmt(UI.coreSub, publishedShows.length))}</span><span class="tour-day-state is-ready">${esc(fmt(UI.coreSum, coreSongs.length))}</span></summary>
-        <div class="tour-day-body">
-          <div class="tour-day-actions">${playBtn(coreSongs.filter(canPlay).map(s => s.id), UI.play)}</div>
-          <ul class="songs tour-songs">${coreSongs.map(s => songRow(s)).join("")}</ul>
-        </div>
-      </details>` : "";
     const VENUE_VIEW_URLS = {
       "有明アリーナ": "https://twconcertview.com/3d/ariake-arena-tokyo"
     };
-    const citiesHtml = cityGroups.map(cg => {
-      // 有自己的 3D 場館頁（場次的 venue3d）就連站內的，沒有才連外部的參考網站
-      const own = cg.shows.map(sh => sh.venue3d).find(Boolean);
+    const cubeIco = svgIco('<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/>');
+    const flipIco = svgIco('<path d="M4 12a8 8 0 0 1 13.7-5.6L20 8.7"/><path d="M20 4v4.7h-4.7"/><path d="M20 12a8 8 0 0 1-13.7 5.6L4 15.3"/><path d="M4 20v-4.7h4.7"/>');
+    const brand = String((tour.copy.en && tour.copy.en.shortName) || tc.shortName).toUpperCase();
+    const listIco = svgIco('<path d="M9 6.5h11M9 12h11M9 17.5h11"/><circle cx="4.6" cy="6.5" r="1.1"/><circle cx="4.6" cy="12" r="1.1"/><circle cx="4.6" cy="17.5" r="1.1"/>');
+    const outIco = svgIco('<path d="M8 16l8-8M10 8h6v6"/>', "tsd-out");
+    // 曲目卡（按「看歌單」後放大到畫面中間的那張）：一列一首，點了在新分頁開那首歌，不打斷看卡片
+    const pad2 = n => String(n).padStart(2, "0");
+    const trackRow = (s, no, tag = "") => {
+      const glow = tileGlow(s);
+      return `<li><a class="tsd-row" href="song/${s.id}/" target="_blank" rel="noopener" data-id="${s.id}"${glow ? ` style="--glow:${glow}"` : ""}><span class="tsd-no">${pad2(no)}</span>${thumbHtml(s, 64, 36, true)}<span class="tsd-main"><span class="tsd-ja" lang="ja">${esc(s.ja)}</span><span class="tsd-sub"><span>${esc(subOf(s))}</span>${tag}${penDots(s)}</span></span>${outIco}<span class="sr-only">${esc(UI.newTab)}</span></a></li>`;
+    };
+    const trackText = (text, no, tag = "") => `<li><span class="tsd-row is-plain"><span class="tsd-no">${pad2(no)}</span><span class="thumb tsd-ph" aria-hidden="true"></span><span class="tsd-main"><span class="tsd-ja" lang="ja">${esc(text)}</span><span class="tsd-sub"><span>${esc(UI.notOnSite)}</span>${tag}</span></span></span></li>`;
+    const trackOf = (e, no) => {
+      const tag = isRotating(e.key) ? `<span class="tier-tag is-t2">${esc(UI.rotating)}</span>` : "";
+      return e.song ? trackRow(e.song, no, tag) : trackText(e.text, no, tag);
+    };
+    let predCount = 0;
+    const predList = groupOrdered.map((list, gi) => list.length ? `<li class="tsd-group"><span>${groupNo(gi)}</span><b>${esc(tour.groups[gi].short[L.code])}</b><small>${esc(fmt(UI.songs, list.length))}</small></li>${list.map(s => trackRow(s, ++predCount)).join("")}` : "").join("");
+    const setTemplates = [`<template id="tourSet-pred"><ol class="tsd-list">${predList}</ol></template>`,
+      ...publishedShows.map(sh => {
+        const main = (sh.songs || []).map(entryOf), enc = (sh.encore || []).map(entryOf);
+        return `<template id="tourSet-${esc(sh.id)}"><ol class="tsd-list">${main.map((e, i) => trackOf(e, i + 1)).join("")}${enc.length ? `<li class="tsd-group is-encore"><b>${esc(UI.encoreH)}</b></li>${enc.map((e, i) => trackOf(e, main.length + i + 1)).join("")}` : ""}</ol></template>`;
+      })].join("");
+    const closeIco = svgIco('<path d="M6 6l12 12M18 6L6 18"/>');
+    const setDlgHtml = `<dialog class="tour-setdlg" id="tourSetDlg" aria-labelledby="tourSetH" data-real="${esc(UI.setReal)}" data-pred="${esc(UI.setPred)}" data-pred-note="${esc(UI.setPredNote)}" data-later-note="${esc(UI.setPendNote)}">
+        <article class="tsd-card">
+          <span class="tsd-skin" aria-hidden="true"></span>
+          <header class="tsd-head">
+            <p class="tsd-eyebrow"><span id="tourSetKind"></span><span id="tourSetNo"></span></p>
+            <h2 id="tourSetH"></h2>
+            <p class="tsd-meta" id="tourSetMeta"></p>
+            <p class="tsd-note" id="tourSetNote" hidden></p>
+            <button type="button" class="tsd-close" id="tourSetClose" aria-label="${esc(UI.close)}">${closeIco}</button>
+          </header>
+          <div class="tsd-body" id="tourSetBody"></div>
+          <footer class="tsd-foot">
+            <span class="tsd-hint">${outIco}${esc(UI.setHint)}</span>
+            <a class="pill-btn tour-play" id="tourSetPlay" href="songs/" target="_blank" rel="noopener">${playIco}<span>${esc(UI.setPlay)}</span><span class="tour-play-n" id="tourSetCount"></span></a>
+          </footer>
+        </article>
+      </dialog>
+      ${setTemplates}`;
+    // 一場一張通行證：正面是編號、場館平面圖、大大的日期、城市、Day 幾、開場開演；翻面是日期時間場館、3D 看座位、加入行事曆、開演後的歌單
+    const passHtml = ({ sh, cg, di }, i) => {
+      const multi = cg.shows.length > 1, name = showName(cg, di);
+      const [y, m, d] = sh.date.split("-");
+      const own = sh.venue3d;
       const viewUrl = own ? `venue/${own}/` : VENUE_VIEW_URLS[cg.venue];
-      const viewLink = own ? `<a class="tour-venue-3d" href="${esc(viewUrl)}">${esc(UI.view3dOwn)}</a>`
-        : viewUrl ? `<a class="tour-venue-3d" href="${esc(viewUrl)}" target="_blank" rel="noopener">${esc(UI.view3d)} ↗</a>` : "";
-      return `<section class="tour-city" id="city-${esc(cg.shows[0].id)}" aria-label="${esc(cg.city)}">
-        <h3 class="tour-city-h"><span class="tour-city-name">${esc(cg.city)}</span><span class="tour-city-venue" lang="ja">${esc(cg.venueName)}</span>${viewLink}</h3>
-        <div class="tour-days">${cg.shows.map((sh, di) => dayHtml(sh, di, cg.shows.length > 1)).join("")}</div>
-      </section>`;
-    }).join("");
+      const viewLink = own ? `<a class="tour-venue-3d" href="${esc(viewUrl)}">${cubeIco}<span>${esc(UI.view3dOwn)}</span></a>`
+        : viewUrl ? `<a class="tour-venue-3d" href="${esc(viewUrl)}" target="_blank" rel="noopener">${cubeIco}<span>${esc(UI.view3d)} ↗</span></a>` : "";
+      const map = passMap(sh);
+      const note = sh.note && sh.note[L.code] ? `<span class="tour-show-note">${esc(sh.note[L.code])}</span>` : "";
+      const published = (sh.songs || []).length > 0;
+      const ids = published ? showEntries(sh).filter(e => canPlay(e.song)).map(e => e.song.id) : warmPlayIds;
+      const setCount = published ? showEntries(sh).length : predCount;
+      const cal = sh.date >= todayIso ? calFor(sh, name) : "";
+      const wk = L.code === "en" ? `(${sh.day.en})` : `（${sh.day[L.code]}）`;
+      // 看歌單：已公開的是那場的歌單；還沒公開（或還在整理）先給預熱的練習順序，標成預估
+      const setKind = published ? "real" : sh.date < todayIso ? "pend" : "pred";
+      const setBtn = setCount ? `<button type="button" class="ps-setbtn" data-set="tourSet-${published ? esc(sh.id) : "pred"}" data-kind="${setKind}" data-no="#${String(i + 1).padStart(2, "0")}" data-title="${esc(name)}" data-meta="${esc(`${y}/${m}/${d}${wk}・${cg.venueName}`)}" data-play="${esc(ids.length ? playHref(ids) : "")}">${listIco}<span>${esc(UI.viewSet)}</span><span class="ps-setbtn-n">${esc(fmt(UI.songs, setCount))}</span></button>` : "";
+      return `<li class="ly-item" id="show-${esc(sh.id)}" data-at="${esc(atOf(sh))}">
+              <span class="ly-clip" aria-hidden="true"></span>
+              <article class="tour-pass" aria-labelledby="passH-${esc(sh.id)}">
+                <div class="ps-face ps-front">
+                  <div class="ps-top"><span class="ps-brand">${esc(brand)}</span><span class="tour-day-chip" data-chip hidden></span><span class="ps-no">#${String(i + 1).padStart(2, "0")}</span></div>
+                  <div class="ps-map${map ? "" : " is-empty"}" aria-hidden="true">${map || `<span>${esc(String(cg.cityEn || "").toUpperCase())}</span>`}</div>
+                  <p class="ps-when"><time class="ps-md" datetime="${esc(atOf(sh))}">${m}.${d}</time><span class="ps-wk">${esc(String(sh.day.en).toUpperCase().slice(0, 3))}</span></p>
+                  <h3 class="ps-city" id="passH-${esc(sh.id)}"><span>${esc(cg.city)}</span>${multi ? `<span class="tour-day-label">${esc(fmt(UI.day, di + 1))}</span>` : ""}</h3>
+                  <p class="ps-venue" lang="ja">${esc(cg.venueName)}</p>
+                  <div class="ps-foot"><span class="ps-time">OPEN ${esc(sh.open)}<i aria-hidden="true">/</i>START ${esc(sh.start)}</span><button type="button" class="ps-flip" aria-expanded="false" aria-controls="passBack-${esc(sh.id)}" aria-label="${esc(`${UI.flip}：${name}`)}">${flipIco}</button></div>
+                </div>
+                <div class="ps-face ps-back" id="passBack-${esc(sh.id)}">
+                  <div class="ps-top"><span class="ps-brand">${esc(name)}</span>${note}</div>
+                  <p class="ps-date">${esc(`${y}/${m}/${d}${wk}`)}<span>OPEN ${esc(sh.open)} / START ${esc(sh.start)}</span></p>
+                  <div class="ps-acts">${setBtn}${viewLink}${cal}</div>
+                  <button type="button" class="ps-flip ps-unflip">${flipIco}<span>${esc(UI.unflip)}</span></button>
+                </div>
+              </article>
+            </li>`;
+    };
+    const startIdx = Math.max(0, passes.findIndex(p => p.sh.date >= todayIso));
+    const lanyardHtml = passes.length ? `<div class="lanyard" id="tourLanyard" data-start="${startIdx}">
+          <svg class="ly-wire" aria-hidden="true" focusable="false"><path/></svg>
+          <ol class="ly-track">
+            ${passes.map(passHtml).join("\n            ")}
+          </ol>
+          <div class="ly-ctrl">
+            <button type="button" class="round-btn ly-prev" aria-label="${esc(UI.passPrev)}" aria-controls="tourLanyard"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 6l-6 6 6 6"/></svg></span></button>
+            <div class="ly-dots">${passes.map(({ sh, cg, di }, i) => `<button type="button" class="ly-dot" data-go="${i}" aria-label="${esc(`${showName(cg, di)}・${fmtDate(sh.date, false)}`)}"></button>`).join("")}</div>
+            <button type="button" class="round-btn ly-next" aria-label="${esc(UI.passNext)}" aria-controls="tourLanyard"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 6l6 6-6 6"/></svg></span></button>
+          </div>
+        </div>` : "";
+    // 開演後公開的歌單：收起來（含劇透），點開才看到；通行證翻面的「看歌單」連到這裡
+    const setlistDetails = ({ sh, cg, di }) => {
+      const main = (sh.songs || []).map(entryOf), enc = (sh.encore || []).map(entryOf);
+      const ids = [...main, ...enc].filter(e => canPlay(e.song)).map(e => e.song.id);
+      const src = sh.source && sh.source.url ? `<a class="tour-source" href="${esc(sh.source.url)}" target="_blank" rel="noopener">${esc(UI.source)}：${esc(sh.source.name || sh.source.url)} ↗</a>` : "";
+      const encHtml = enc.length ? `<li class="tour-encore">${esc(UI.encore)}</li>${enc.map((e, i) => setlistItem(e, main.length + i + 1)).join("")}` : "";
+      return `<details class="tour-day" id="setlist-${esc(sh.id)}">
+            <summary><span class="tour-day-name">${esc(showName(cg, di))}<small>${esc(fmtDate(sh.date, false))}</small></span><span class="tour-day-reveal">${esc(fmt(UI.published, main.length + enc.length))}${svgIco('<path d="M6 9.5l6 6 6-6"/>')}</span></summary>
+            <div class="tour-day-body">
+              <div class="tour-day-actions">${playBtn(ids, UI.playShow)}${src}</div>
+              <ol class="songs tour-setlist">${main.map((e, i) => setlistItem(e, i + 1)).join("")}${encHtml}</ol>
+            </div>
+          </details>`;
+    };
+    const coreSongs = coreKeys.map(k => SONG_BY_ID.get(k)).filter(Boolean);
+    const coreHtml = coreSongs.length ? `<details class="tour-day tour-core" id="show-core">
+            <summary><span class="tour-day-name">${esc(UI.core)}<small>${esc(fmt(UI.coreSub, publishedShows.length))}</small></span><span class="tour-day-reveal">${esc(fmt(UI.coreSum, coreSongs.length))}${svgIco('<path d="M6 9.5l6 6 6-6"/>')}</span></summary>
+            <div class="tour-day-body">
+              <div class="tour-day-actions">${playBtn(coreSongs.filter(canPlay).map(s => s.id), UI.play)}</div>
+              <ul class="songs tour-songs">${coreSongs.map(s => songRow(s)).join("")}</ul>
+            </div>
+          </details>` : "";
+    const setlistsHtml = publishedShows.length ? `<div class="tour-setlists">
+          ${coreHtml}
+          ${passes.filter(p => (p.sh.songs || []).length).map(setlistDetails).join("\n          ")}
+        </div>` : "";
 
-    const tipsHtml = (tc.tips || []).map(r => `<article class="guide-pill"><h3>${esc(r.title)}</h3><p>${esc(r.body)}</p></article>`).join("");
-    const faqHtml = (tc.faqs || []).map(f => `<details class="faq-item"><summary>${esc(f.q)}</summary><p>${esc(f.a)}</p></details>`).join("");
+    // ④ 現場小提醒：跟首頁、新手須知同一種卡（發光圖示＋英文小標＋標題＋說明）
+    const penKeysT = PEN_ORDER.filter(k => PENC[k] && k !== "彩");
+    const TIP_ART = {
+      penlight: ["CENTRAL CONTROL", `<span class="hl-lamp-stick hn-stick" style="${penKeysT.map((k, i) => `--c${i}:${PENC[k][1]}`).join(";")}"><i></i></span>`],
+      call: ["CALL & CLAP", `<span class="hn-ico">${svgIco(GUIDE_ICONS.mic)}</span>`],
+      play: ["PRACTICE", `<span class="hn-ico">${svgIco('<path d="M8 5.5v13l10.5-6.5z"/>')}</span>`]
+    };
+    const tipsHtml = (tc.tips || []).map(r => {
+      const [kicker, art] = TIP_ART[r.ico] || ["TIP", `<span class="hn-ico">${svgIco(GUIDE_ICONS.info)}</span>`];
+      return `<li class="home-note tour-tip">
+              <span class="hn-art" aria-hidden="true">${art}</span>
+              <p class="hn-kicker" aria-hidden="true">${kicker}</p>
+              <h3>${esc(r.title)}</h3>
+              <p class="hn-body">${esc(r.body)}</p>
+            </li>`;
+    }).join("\n            ");
+
+    // ⑤ 常見問題：跟首頁一樣排成對話（問題是右邊的藍色泡泡，回答是左邊站長的泡泡）
+    const ava = `<span class="faq-ava" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#02b4f5"/><path d="M12 5.2c-2.3 0-3.7 1.7-3.7 4 0 1.6-.5 3.4-1.2 5.2-.5 1.3-.6 2.6-.2 3.6h10.2c.4-1 .3-2.3-.2-3.6-.7-1.8-1.2-3.6-1.2-5.2 0-2.3-1.4-4-3.7-4z" fill="#070a12"/></svg></span>`;
+    const faqHtml = (tc.faqs || []).map(f => `
+            <div class="faq-item"><h3 class="faq-q">${esc(f.q)}</h3><div class="faq-a">${ava}<p>${esc(f.a)}</p></div></div>`).join("");
+
     const cityCount = new Set(shows.map(sh => sh.city.ja)).size;
     const metaLine = shows.length ? fmt(UI.dates, fmtDate(shows[0].date), fmtDate(shows[shows.length - 1].date, L.code === "en"), cityCount, shows.length) : "";
     const statusLine = publishedShows.length ? fmt(UI.statusN, publishedShows.length, shows.length) : UI.status0;
-    const stepHead = (n, id, title, sub, side = "") => `<div class="tour-step-head">
-          <span class="tour-step" aria-hidden="true">${n}</span>
-          <div class="tour-step-copy">
-            <h2 id="${id}"><span class="sr-only">${esc(fmt(UI.step, n))}：</span>${esc(title)}</h2>
-            <p class="sec-sub">${esc(sub)}</p>
-          </div>
-          ${side}
-        </div>`;
 
-    // 本頁導覽：大段落（預熱、各場歌單、全部翻唱…）＋小段落（城市、翻唱分層）；data-label 給手機浮動按鈕顯示目前在哪一段
-    const railLink = (id, label, top) => `<a href="${rest}#${id}" data-sec="${id}" data-label="${esc(label)}">${top ? `<span class="tour-rail-dot" aria-hidden="true"></span>` : ""}<span>${esc(label)}</span></a>`;
-    const railSub = subs => subs.length ? `<ol class="tour-rail-sub">${subs.map(([id, label]) => `<li>${railLink(id, label, false)}</li>`).join("")}</ol>` : "";
-    const railTop = (id, label, subs = []) => `<li class="tour-rail-item">${railLink(id, label, true)}${railSub(subs)}</li>`;
-    const railHtml = `<nav class="tour-rail" id="tourRail" aria-label="${esc(UI.nav)}">
-          <div class="tour-rail-head"><span>${esc(UI.nav)}</span><span class="tour-rail-pct" id="tourRailPct" aria-hidden="true">0%</span></div>
-          <ol class="tour-rail-list">
-            ${railTop("warmup", tc.warmTitle)}
-            ${railTop("shows", tc.showsTitle, cityGroups.map(cg => [`city-${cg.shows[0].id}`, cg.city]))}
-            ${railTop("covers", UI.covers)}
-            ${railTop("tips", tc.tipsTitle)}
-            ${railTop("faq", tc.faqTitle)}
-          </ol>
-        </nav>`;
-
-    // 開演倒數橫幅：場次資料放 JSON，由頁面腳本挑最近的一場；沒有 JS 或全部演完時不顯示
+    // 開演倒數（主視覺下緣的毛玻璃條）：場次資料放 JSON，由頁面腳本挑最近、還沒結束的那場，天、時、分、秒一格一格翻；沒有 JS 或全部演完時不顯示
     const countData = {
-      shows: cityGroups.flatMap(cg => cg.shows.map((sh, di) => ({
-        at: `${sh.date}T${sh.start}:00+09:00`,
-        start: sh.start,
-        name: cg.shows.length > 1 ? `${cg.city} ${fmt(UI.day, di + 1)}` : cg.city,
-        meta: [`${fmtDate(sh.date, false)}${L.code === "en" ? ` (${sh.day.en})` : `（${sh.day[L.code]}）`}`, sh.venue[L.code], `START\u00a0${sh.start}`].join(COUNT_T.sep)
-      }))),
+      shows: passes.map(({ sh, cg, di }) => ({
+        at: atOf(sh),
+        name: showName(cg, di),
+        meta: [`${fmtDate(sh.date, false)}${L.code === "en" ? ` (${sh.day.en})` : `（${sh.day[L.code]}）`}`, sh.venue[L.code], `START ${sh.start}`].join(COUNT_T.sep)
+      })),
       t: COUNT_T
     };
-    const countHtml = shows.length ? `<aside class="tour-count" id="tourCount" aria-label="${esc(UI.cdTitle)}" hidden>
-          <div class="tour-count-info">
-            <span class="tour-count-lead" id="tourCountLead"></span>
-            <strong class="tour-count-name" id="tourCountName"></strong>
-            <span class="tour-count-meta" id="tourCountMeta"></span>
+    const unitHtml = (u, label) => `<span class="tc-u"><b class="tc-odo" data-u="${u}">--</b><small>${label}</small></span>`;
+    const countHtml = shows.length ? `<aside class="tour-count" id="tourCount" aria-labelledby="tourCountLead" hidden>
+            <div class="tc-info">
+              <p class="tc-lead"><span class="tc-dot" aria-hidden="true"></span><span id="tourCountLead"></span></p>
+              <p class="tc-name" id="tourCountName"></p>
+              <p class="tc-meta" id="tourCountMeta"></p>
+            </div>
+            <div class="tc-clock" id="tourCountClock" role="timer">${unitHtml("d", "DAYS")}${unitHtml("h", "HRS")}${unitHtml("m", "MIN")}${unitHtml("s", "SEC")}</div>
+            <p class="tc-live" id="tourCountLive" hidden>${esc(COUNT_T.live)}</p>
+            <div class="tc-bar" id="tourCountBar" role="progressbar" aria-label="${esc(UI.cdTitle)}" aria-valuemin="0" aria-valuemax="100"><i id="tourCountFill"></i></div>
+            <script type="application/json" id="tourCountData">${json(countData)}</script>
+          </aside>` : "";
+
+    // 主視覺：滿版的暗舞台（不分深淺色），頂欄蓋在上面。三道聚光燈慢慢搖；中間是 MV 封面排成的一圈彎曲卡片，自己慢慢轉，
+    // 可以拖曳：左右甩是轉圈、上下甩是整圈翻滾，放手後慢慢回到原本的角度繼續轉；點一張封面進那首歌。往下捲時整圈往後翻倒
+    const ringBase = (tour.hero && tour.hero.length ? tour.hero.map(id => SONG_BY_ID.get(id)) : uniqueTourSongs).filter(s => s && s.yt).slice(0, 12);
+    // 少於 10 首就重複排滿一圈（太少張圈會破）
+    const ringSongs = ringBase.length && ringBase.length < 10 ? Array.from({ length: 10 }, (_, i) => ringBase[i % ringBase.length]) : ringBase;
+    // 每張卡切成 5 條直條，各自轉一個角度貼在圓柱上，看起來就是彎的；正反面都有圖（反面暗一點），翻滾到背面也好看
+    const RING_STRIPS = 5;
+    const ringHtml = ringSongs.map((s, i) => `<a class="tb-card" href="song/${s.id}/" tabindex="-1" draggable="false" style="--i:${i};--img:url(https://i.ytimg.com/vi/${s.yt}/hqdefault.jpg);--glow:${tileGlow(s) || "var(--ta)"}">${Array.from({ length: RING_STRIPS }, (_, k) => `<i style="--k:${k}"></i>`).join("")}</a>`).join("");
+    const theme = tour.theme || {};
+    const themeStyle = `--ta:${theme.a || "#3d8bff"};--tb:${theme.b || "#ff5c9a"}`;
+    // 預熱練了幾首（主站記的練習次數）：放在預熱那段標題旁邊
+    const progHtml = warmPlayIds.length ? `<p class="tour-prog" id="tourProg" data-ids="${warmPlayIds.join(",")}" data-t0="${esc(UI.prog0)}" data-tn="${esc(UI.progN)}" data-tall="${esc(UI.progAll)}" hidden><svg class="tp-ring" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15" pathLength="100"/><circle class="tp-fill" cx="18" cy="18" r="15" pathLength="100"/></svg><span class="tp-t"></span></p>` : "";
+
+    // 本頁導覽：電腦黏在頂欄下（捲過主視覺後變毛玻璃），手機浮在畫面底部；捲到哪一段，底下那塊膠囊就滑過去；最右邊一顆開練
+    const secs = [...(passes.length ? [["shows", UI.navShows]] : []), ["warmup", UI.navWarm], ...(moreHtml ? [["covers", moreKind === "originals" ? UI.navOriginals : UI.navCovers]] : []), ["tips", UI.navTips], ["faq", UI.navFaq]];
+    const localHtml = `<nav class="tour-local" id="tourLocal" aria-label="${esc(UI.nav)}">
+        <div class="tl-in">
+          <div class="tl-chips">
+            <span class="tl-ind" aria-hidden="true"></span>
+            ${secs.map(([id, label]) => `<a class="tl-chip" href="${rest}#${id}" data-sec="${id}">${esc(label)}</a>`).join("\n            ")}
           </div>
-          <p class="tour-count-big"><span class="tour-count-pre" id="tourCountPre"></span><strong class="tour-count-num" id="tourCountNum"></strong><span class="tour-count-unit" id="tourCountUnit"></span></p>
-          <div class="tour-count-bar" id="tourCountBar" role="progressbar" aria-label="${esc(UI.cdTitle)}" aria-valuemin="0" aria-valuemax="100"><span class="tour-count-fill" id="tourCountFill"></span></div>
-          <script type="application/json" id="tourCountData">${json(countData)}</script>
-        </aside>` : "";
+          ${warmPlayIds.length ? `<a class="tl-play" href="${esc(playHref(warmPlayIds))}">${playIco}<span>${esc(UI.playShort)}</span></a>` : ""}
+        </div>
+        <span class="tl-progress" aria-hidden="true"><i></i></span>
+      </nav>`;
 
     const wishCfg = tour.wishlist && Array.isArray(tour.wishlist.songs) && tour.wishlist.songs.length ? tour.wishlist : null;
     const wishEntries = wishCfg ? wishCfg.songs.map(x => {
@@ -1652,88 +2132,89 @@ function renderLang(L) {
       return { song: null, text: "", note: "" };
     }).filter(e => e.song || e.text) : [];
     const wishPlayIds = wishEntries.filter(e => canPlay(e.song)).map(e => e.song.id);
-    const wishItemHtml = e => {
+    // 站長私心想聽：一張粉色調的卡，六首排成小卡（編號、封面、歌名、一句話）
+    const wishItemHtml = (e, i) => {
+      const no = `<span class="tour-wish-no" aria-hidden="true">${String(i + 1).padStart(2, "0")}</span>`;
       if (e.song) {
         const s = e.song;
         const subText = e.note || subOf(s);
-        return `<li><a class="tour-wish-card" href="song/${s.id}/" data-wish-id="${s.id}">${thumbHtml(s, 80, 45, true)}<span class="tour-wish-meta"><span class="tour-wish-ja" lang="ja">${esc(s.ja)}</span><span class="tour-wish-sub"><span>${esc(subText)}</span>${penDots(s)}</span></span><span class="acts">${actIcons(s)}</span></a></li>`;
+        return `<li><a class="tour-wish-card" href="song/${s.id}/" data-wish-id="${s.id}">${no}${thumbHtml(s, 160, 90, true)}<span class="tour-wish-meta"><span class="tour-wish-ja" lang="ja">${esc(s.ja)}</span><span class="tour-wish-sub"><span>${esc(subText)}</span>${penDots(s)}</span></span><span class="acts">${actIcons(s)}</span></a></li>`;
       }
       const subText = e.note || UI.notOnSite;
-      return `<li><span class="tour-wish-card is-plain" data-wish-text="${esc(e.text)}"><span class="thumb thumb-ph" aria-hidden="true"><span>${esc(UI.notOnSite)}</span></span><span class="tour-wish-meta"><span class="tour-wish-ja">${esc(e.text)}</span><span class="tour-wish-sub"><span>${esc(subText)}</span></span></span></span></li>`;
+      return `<li><span class="tour-wish-card is-plain" data-wish-text="${esc(e.text)}">${no}<span class="thumb thumb-ph" aria-hidden="true" data-ch="${esc([...e.text][0] || "")}"><span>${esc(UI.notOnSite)}</span></span><span class="tour-wish-meta"><span class="tour-wish-ja">${esc(e.text)}</span><span class="tour-wish-sub"><span>${esc(subText)}</span></span></span></span></li>`;
     };
+    const heartIco = svgIco('<path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.3a4.3 4.3 0 0 1 7.5 2.5C19.5 15.4 12 20 12 20z"/>', "tour-wish-heart");
     const wishlistHtml = wishCfg && wishEntries.length ? `<aside class="tour-wish" id="tourWishlist" aria-labelledby="tourWishH">
-          <div class="tour-wish-head">
-            <div class="tour-wish-copy">
-              <h3 id="tourWishH">${esc(wishCfg.title[L.code])}<span class="count">${esc(fmt(UI.songs, wishEntries.length))}</span></h3>
-              <p class="sec-sub">${esc(wishCfg.sub[L.code])}</p>
+            <div class="tour-wish-head">
+              ${heartIco}
+              <div class="tour-wish-copy">
+                <h3 id="tourWishH">${esc(wishCfg.title[L.code])}<span class="count">${esc(fmt(UI.songs, wishEntries.length))}</span></h3>
+                <p class="sec-sub">${esc(wishCfg.sub[L.code])}</p>
+              </div>
+              ${playBtn(wishPlayIds, UI.play, false)}
             </div>
-            ${playBtn(wishPlayIds, UI.play)}
+            <ul class="tour-wish-list">${wishEntries.map(wishItemHtml).join("")}</ul>
+          </aside>` : "";
+
+    const heroTitle = tc.heroName || tc.name;
+    const tourMainHtml = `<main class="col tour-main tour-page" id="main" style="${themeStyle}">
+      <section class="tour-hero" id="tourHero" aria-labelledby="tourH">
+        <div class="tour-hero-band">
+          <div class="tour-stage" id="tourStage" aria-hidden="true">
+            <span class="ts-beam is-a"></span><span class="ts-beam is-b"></span><span class="ts-beam is-c"></span>
+            <span class="ts-floor"></span>
           </div>
-          <ul class="tour-wish-list">${wishEntries.map(wishItemHtml).join("")}</ul>
-        </aside>` : "";
-
-    const tourMainHtml = `<main class="col tour-main" id="main">
-      <nav class="tour-crumb" aria-label="Breadcrumb">
-        <a href="./">${esc(L.name)}</a>
-        <span aria-hidden="true">/</span>
-        <span aria-current="page">${esc(tc.shortName)}</span>
-      </nav>
-
-      <section class="tour-hero" aria-labelledby="tourH">
-        <span class="tour-badge">${esc(tc.badge)}</span>
-        <h1 id="tourH">${esc(tc.name)}</h1>
-        <p class="tour-meta">${esc(metaLine)}<span class="tour-meta-status">${esc(statusLine)}</span></p>
-        <p class="tour-lead">${esc(tc.heroLead)}</p>
-        <div class="tour-cta">
-          ${warmPlayIds.length ? `<a class="btn primary tour-cta-main" href="${esc(playHref(warmPlayIds))}">${playIco}<span>${esc(UI.playAll)}</span></a>` : ""}
-          <a class="tint-link" href="${rest}#shows">${esc(UI.toShows)}${arrow}</a>
+          <div class="tour-hero-copy">
+            <p class="home-eyebrow tour-eyebrow">${esc(tc.badge)}</p>
+            <h1 id="tourH"${[...heroTitle.replace(/\|/g, "")].length > 20 ? ' class="is-long"' : ""}>${heroTitle.split("|").map(p => `<span class="tour-h-part">${esc(p)}</span>`).join("<wbr>")}</h1>
+            <p class="tour-meta">${esc(metaLine)}<span class="tour-meta-status">${esc(statusLine)}</span></p>
+          </div>
+          <div class="tumble" id="tourTumble" aria-hidden="true" style="--n:${ringSongs.length};--S:${RING_STRIPS}">
+            <div class="tb-ring">${ringHtml}</div>
+            <span class="tb-cursor"><i></i><b>${esc(UI.drag)}</b></span>
+          </div>
+          <div class="tour-hero-foot">
+            ${warmPlayIds.length ? `<a class="btn primary tour-cta-main" href="${esc(playHref(warmPlayIds))}">${playIco}<span>${esc(UI.playAll)}</span><span class="tour-cta-n">${esc(fmt(UI.songs, warmPlayIds.length))}</span></a>` : ""}
+            ${countHtml}
+          </div>
         </div>
-        ${countHtml}
       </section>
 
-      <div class="tour-body">
-        ${railHtml}
-        <div class="tour-content">
-          <section class="tour-sec" id="warmup" aria-labelledby="warmH">
-            ${stepHead(1, "warmH", tc.warmTitle, tc.warmSub)}
-            <div class="tour-shelves">${shelvesHtml}</div>
-            ${wishlistHtml}
-          </section>
+      ${localHtml}
 
-          <section class="tour-sec" id="shows" aria-labelledby="showsH">
-            ${stepHead(2, "showsH", tc.showsTitle, tc.showsSub)}
-            ${coreHtml}
-            <div class="tour-cities">${citiesHtml}</div>
-            <p class="tour-note">${esc(UI.jst)}</p>
-          </section>
+      ${passes.length ? `<section class="tour-sec tour-shows" id="shows" aria-labelledby="showsH">
+        ${headHtml("showsH", UI.eShows, tc.showsTitle, tc.showsSub)}
+        ${lanyardHtml}
+        <p class="tour-note">${esc(UI.jst)}</p>
+        ${setlistsHtml}
+        ${setDlgHtml}
+      </section>` : ""}
 
-          <section class="tour-sec" id="covers" aria-labelledby="coversH">
-            <div class="sec-head"><div><h2 id="coversH">${esc(UI.covers)}<span class="count">${esc(fmt(UI.songs, restCovers.length))}</span></h2><p class="sec-sub">${esc(fmt(UI.coversSub, restCovers.length, warmCoverCnt, ALL_COVERS.length))}${singleTier ? esc(UI.sep2 + singleTier.sub) : ""}</p></div>${singleTier ? playBtn(singleTier.songs.filter(canPlay).map(s => s.id), UI.playTier) : ""}</div>
-            <div class="tour-cover-tiers">${singleTier ? `<div class="tour-cover-tier" id="${singleTier.id}">${tierBody(singleTier)}</div>` : coversHtml}</div>
-          </section>
-
-          <section class="tour-sec" id="tips" aria-labelledby="tipsH">
-            <div class="sec-head"><h2 id="tipsH">${esc(tc.tipsTitle)}</h2></div>
-            <div class="home-guide-grid">${tipsHtml}</div>
-            <a class="tint-link guide-entry-link" href="guide/">${esc(GC.linkTour)}${arrow}</a>
-          </section>
-
-          <section class="faq tour-sec" id="faq" aria-labelledby="faqH">
-            <h2 id="faqH">${esc(tc.faqTitle)}</h2>
-            <div class="faq-list">${faqHtml}</div>
-          </section>
-
-          <div class="tour-foot-cta">
-            <a class="tint-link" href="./">${esc(tc.backHomeBtn)}${arrow}</a>
-          </div>
+      <section class="tour-sec" id="warmup" aria-labelledby="warmH">
+        ${headHtml("warmH", UI.eWarm, tc.warmTitle, tc.warmSub, progHtml)}
+        <div class="tour-shelves">
+          ${shelvesHtml}
         </div>
-      </div>
+        ${wishlistHtml}
+      </section>
 
-      <button type="button" class="tour-fab" id="tourFab" aria-controls="tourRail" aria-expanded="false" aria-label="${esc(UI.nav)}">
-        <svg class="tour-fab-ring" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle id="tourFabRing" cx="12" cy="12" r="9" stroke-dasharray="56.55" stroke-dashoffset="56.55"/></svg>
-        <span class="tour-fab-label" id="tourFabLabel">${esc(tc.warmTitle)}</span>
-        <svg class="tour-fab-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 14l5-5 5 5"/></svg>
-      </button>
+      ${moreHtml}
+
+      <section class="tour-sec" id="tips" aria-labelledby="tipsH">
+        ${headHtml("tipsH", UI.eTips, tc.tipsTitle, "")}
+        <ul class="home-notes-list tour-tips">
+            ${tipsHtml}
+        </ul>
+        <a class="tint-link guide-entry-link" href="guide/">${esc(GC.linkTour)}${arrow}</a>
+      </section>
+
+      <section class="faq tour-sec" id="faq" aria-labelledby="faqH">
+        <div class="faq-side">
+          ${headHtml("faqH", "FAQ", tc.faqTitle, "")}
+        </div>
+        <div class="faq-list">${faqHtml}
+        </div>
+      </section>
     </main>`;
 
     let tourHtml = page(tpl, L, T, { rest, base: "../../", title: tc.title, desc: tc.desc, ld: tourLd });

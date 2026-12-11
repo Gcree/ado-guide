@@ -937,6 +937,10 @@ checkSync("建置產物檢查：多語 manifest、字型剝離、karaoke JSON、
     assert.equal(th.includes('"@type":"ItemList"'), true, `${rel} 應含 ItemList 結構化資料`);
     assert.equal(th.includes('id="warmup"') && th.includes('id="shows"'), true, `${rel} 應含「預熱」與「各場歌單」兩段`);
     assert.equal(/<details class="tour-day[^"]*"[^>]*\sopen/.test(th), false, `${rel} 各場歌單預設必須收合（不暴雷）`);
+    // 模板：滿版主視覺的翻滾轉環、開演倒數資料、本頁導覽、吊繩通行證（一場一張）；舊的膠帶、時間軸、側欄導覽、頁尾導流不再出現
+    for (const need of ['id="tourStage"', 'id="tourTumble"', 'id="tourCountData"', 'id="tourLocal"', 'id="tourLanyard"']) assert.equal(th.includes(need), true, `${rel} 應含 ${need}`);
+    assert.equal((th.match(/class="tour-pass"/g) || []).length, 6, `${rel} 應有 6 張通行證`);
+    for (const bad of ['id="tourRail"', 'id="tourFab"', "tour-foot-cta", 'class="tour-tape"', 'class="tour-route"', 'class="tour-crumb"']) assert.equal(th.includes(bad), false, `${rel} 不應再有 ${bad}`);
   }
   assert.equal(showSongHtml.includes('id="tourBanner"'), false, "歌曲頁不應夾帶隱藏的首頁巡演橫幅");
 });
@@ -1107,8 +1111,10 @@ await test("新收錄歌曲（#binks、#fairytale）：正常開啟且無 JS 錯
   }
 });
 
-await test("巡演專頁（tour/utattemita-2027/）：首頁橫幅導流、外觀切換、各場歌單分 Day、一鍵開練", async page => {
+await test("巡演專頁（tour/utattemita-2027/）：首頁橫幅導流、倒數到秒、練習進度、外觀切換、各場歌單分 Day、一鍵開練", async page => {
   await page.goto(BASE);
+  // 主站記的練習次數：巡演頁要數得出預熱練了幾首、封面打勾
+  await page.evaluate(() => localStorage.setItem("practice-count", JSON.stringify({ unravel: 2, aishite: 1 })));
   assert.equal(await page.isVisible("#tourBanner a.tour-banner"), true, "首頁應顯示巡演預習橫幅");
   // 開演倒數：天、時、分都有數字，不顯示秒；是主視覺右上角的浮空膠囊
   await page.waitForFunction(() => /^\d+$/.test(document.getElementById("tcdD").textContent) && /^\d\d$/.test(document.getElementById("tcdM").textContent));
@@ -1125,11 +1131,51 @@ await test("巡演專頁（tour/utattemita-2027/）：首頁橫幅導流、外�
   await page.click("#tourBanner a.tour-banner");
   await page.waitForURL("**/tour/utattemita-2027/");
   assert.match(await page.textContent("#tourH"), /歌ってみたツアー2027/);
-  assert.equal(await page.locator(".tour-day").count(), 6, "各場歌單應列出 6 場");
-  assert.equal(await page.locator(".tour-city").count(), 3, "6 場應依場館分成 3 組");
+  // 開演倒數：還有場次沒演完時顯示，天、時、分、秒都是數字（翻牌數字一位一格）
+  const hasUpcoming = await page.evaluate(() => JSON.parse(document.getElementById("tourCountData").textContent).shows.some(s => Date.now() < Date.parse(s.at) + 4 * 3600e3));
+  if (hasUpcoming) {
+    await page.waitForFunction(() => !document.getElementById("tourCount").hidden && /^\d{2,}$/.test(document.querySelector('.tc-odo[data-u="s"]').textContent));
+    assert.match(await page.textContent('.tc-odo[data-u="d"]'), /^\d{2,}$/, "倒數的天數應是數字");
+    assert.equal(await page.locator(".ly-item.is-next, .ly-item.is-today, .ly-item.is-live").count(), 1, "應只有一場標成下一場／今天／開演中");
+    // 吊繩那排一開始停在下一場（或今天、開演中那場）
+    assert.equal(await page.evaluate(() => document.querySelector(".ly-dot.is-on").dataset.go), await page.evaluate(() => String([...document.querySelectorAll(".ly-item")].findIndex(el => /is-(next|today|live)/.test(el.className)))), "吊繩那排應停在下一場");
+  }
+  // 練習進度：練過的歌封面打勾、這組練過幾首、主視覺上的預熱進度
+  await page.waitForFunction(() => document.querySelector('#group-album-1 .tile[data-song="unravel"]').classList.contains("is-played"));
+  assert.equal(await page.locator('#group-album-1 .tile[data-song="kamippoina"].is-played').count(), 0, "沒練過的歌不打勾");
+  assert.match(await page.textContent("#group-album-1 .tour-gprog"), /2/, "01 翻唱專輯應顯示練過 2 首");
+  assert.equal(await page.isVisible("#tourProg"), true, "預熱標題旁應顯示練了幾首");
+  assert.match(await page.textContent("#tourProg"), /2/);
+  assert.equal(await page.locator("#group-recent-covers .tour-gprog:not([hidden])").count(), 0, "一首都沒練的組不顯示練過幾首");
+  assert.equal(await page.locator("#tourLanyard .ly-item").count(), 6, "吊繩上應掛 6 場");
   assert.equal(await page.getAttribute(".tour-venue-3d", "href"), "venue/ariake-arena/", "東京有明場次應連到站內的 3D 場館頁");
   assert.equal(await page.getAttribute(".tour-venue-3d", "target"), null, "站內連結不開新分頁");
   assert.equal(await page.locator("#show-tokyo-2 .tour-day-label").textContent(), "Day 2", "同場館第二天應標 Day 2");
+  // 翻滾轉環：拖一下會轉（左右拖改變 rotateY），不會因為拖曳就進歌曲頁
+  const ringY = () => page.evaluate(() => +(/rotateY\((-?[\d.]+)deg\)/.exec(document.querySelector(".tb-ring").style.transform) || [0, 0])[1]);
+  const tbBox = await page.locator("#tourTumble").boundingBox();
+  const y0 = await ringY();
+  await page.mouse.move(tbBox.x + tbBox.width / 2, tbBox.y + tbBox.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(tbBox.x + tbBox.width / 2 + 160, tbBox.y + tbBox.height / 2, { steps: 8 });
+  await page.mouse.up();
+  assert.ok(Math.abs((await ringY()) - y0) > 20, "往右拖應轉動轉環");
+  assert.match(page.url(), /\/tour\/utattemita-2027\/$/, "拖曳轉環不應進歌曲頁");
+  // 通行證：點旁邊那張會滑到正中間；點正中間那張翻面（背面才可操作），Esc 翻回來
+  await page.evaluate(() => document.getElementById("tourLanyard").scrollIntoView({ block: "center" }));
+  await page.waitForTimeout(1200);
+  await page.click("#show-osaka-1 .tour-pass");
+  await page.waitForFunction(() => document.querySelectorAll(".ly-dot")[2].classList.contains("is-on"));
+  await page.click("#show-osaka-1 .ps-flip");
+  await page.waitForFunction(() => document.querySelector("#show-osaka-1 .tour-pass").classList.contains("is-flipped"));
+  assert.equal(await page.evaluate(() => document.querySelector("#show-osaka-1 .ps-back").inert), false, "翻面後背面可操作");
+  assert.equal(await page.evaluate(() => document.querySelector("#show-osaka-1 .ps-front").inert), true, "翻面後正面不可操作");
+  assert.equal(await page.evaluate(() => document.activeElement && document.activeElement.classList.contains("ps-unflip")), true, "用按鈕翻面後焦點應移到「翻回正面」");
+  assert.equal(await page.getAttribute("#show-osaka-1 .tour-venue-3d", "href"), "venue/asue-arena-osaka/", "大阪場次背面應連到 3D 場館頁");
+  await page.keyboard.press("Escape");
+  await page.waitForFunction(() => !document.querySelector("#show-osaka-1 .tour-pass").classList.contains("is-flipped"));
+  await page.click("#tourLanyard .ly-next");
+  await page.waitForFunction(() => document.querySelectorAll(".ly-dot")[3].classList.contains("is-on"));
   assert.equal(await page.locator("#warmup .tour-shelf").count(), 4, "預熱應有 4 排分組書架");
   const shelfIds = await page.evaluate(() => [...document.querySelectorAll("#warmup .tour-shelf")].map(el => el.id));
   assert.deepEqual(shelfIds, ["group-album-2", "group-recent-covers", "group-album-1", "group-hot-covers"], "預熱順序應為：翻唱專輯 2 → 近期翻唱 → 翻唱專輯 1 → 熱門翻唱");
@@ -1138,7 +1184,7 @@ await test("巡演專頁（tour/utattemita-2027/）：首頁橫幅導流、外�
   const maxWishSvg = await page.evaluate(() => Math.max(0, ...[...document.querySelectorAll("#tourWishlist .acts svg")].map(el => Math.max(el.getBoundingClientRect().width, el.getBoundingClientRect().height))));
   assert.ok(maxWishSvg > 0 && maxWishSvg <= 20, `站長私心想聽動作圖示尺寸應為 16px 左右，實際 ${maxWishSvg}px`);
   // 預熱＋更多翻唱＝本站全部翻唱，每首只出現一次
-  const coverIds = await page.evaluate(() => [...document.querySelectorAll("#warmup .card, #covers .song")].map(a => a.dataset.id));
+  const coverIds = await page.evaluate(() => [...document.querySelectorAll("#warmup .tile-a, #covers .tile-a")].map(a => a.dataset.id));
   assert.equal(coverIds.length >= 80, true, "預熱＋更多翻唱應涵蓋所有翻唱曲");
   assert.equal(new Set(coverIds).size, coverIds.length, "同一首翻唱在頁面上不應重複出現");
 
@@ -1146,12 +1192,14 @@ await test("巡演專頁（tour/utattemita-2027/）：首頁橫幅導流、外�
   await page.click('#group-recent-covers [data-dir="1"]');
   await page.waitForFunction(() => document.querySelector("#shelf-recent-covers").scrollLeft > 0 && !document.querySelector('#group-recent-covers [data-dir="-1"]').disabled);
   // 02 近期翻唱最前面應為最新的翻唱曲（brain、andjuly、staywithme）
-  const firstThree02 = await page.evaluate(() => [...document.querySelectorAll("#shelf-recent-covers .card")].slice(0, 3).map(a => a.dataset.id));
+  const firstThree02 = await page.evaluate(() => [...document.querySelectorAll("#shelf-recent-covers .tile-a")].slice(0, 3).map(a => a.dataset.id));
   assert.deepEqual(firstThree02, ["brain", "andjuly", "staywithme"], "02 應依日期由新到舊排在前面");
 
-  // 本頁導覽：點「全部翻唱」會捲到那段並亮起
-  await page.click('#tourRail a[data-sec="covers"]');
-  await page.waitForFunction(() => document.querySelector('#tourRail a[data-sec="covers"]').classList.contains("is-active"));
+  // 本頁導覽：點「更多翻唱」會捲到那段並亮起，黏在頂欄下（不蓋住段落標題）
+  await page.click('#tourLocal a[data-sec="covers"]');
+  await page.waitForFunction(() => document.querySelector('#tourLocal a[data-sec="covers"]').classList.contains("is-active"));
+  await page.waitForFunction(() => Math.abs(document.getElementById("covers").getBoundingClientRect().top - document.getElementById("tourLocal").getBoundingClientRect().bottom - 20) < 6);
+  assert.equal(await page.evaluate(() => document.getElementById("tourLocal").classList.contains("is-stuck")), true, "捲下來後本頁導覽應黏在頂欄下");
   assert.equal(await page.evaluate(() => [...document.querySelectorAll("details.tour-day")].some(d => d.open)), false, "各場歌單預設應收合");
 
   // 頂欄外觀與語言切換在巡演獨立頁正常運作
@@ -1188,20 +1236,23 @@ await test("巡演專頁（tour/utattemita-2027/）：首頁橫幅導流、外�
   await extPage.close();
 });
 
-await test("巡演專頁（手機版面）：無橫向捲動、浮動導覽按鈕", async page => {
+await test("巡演專頁（手機版面）：無橫向捲動、底部浮動導覽", async page => {
   for (const url of ["tour/utattemita-2027/", "en/tour/utattemita-2027/", "jp/tour/utattemita-2027/"]) {
     await page.goto(BASE + url);
     const [sw, cw] = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]);
     assert.ok(sw <= cw, `${url}：scrollWidth ${sw} > ${cw}`);
   }
-  // 手機：捲過主標後出現浮動導覽按鈕，點開是本頁導覽清單，點一段會收起並捲過去
+  // 手機：主視覺還在畫面上時本頁導覽藏起來；捲過主視覺才從底部浮上來，點一段就捲過去、那顆亮起
   await page.goto(BASE + "tour/utattemita-2027/");
+  assert.equal(await page.evaluate(() => document.getElementById("tourLocal").classList.contains("is-shown")), false, "一進頁面不應顯示底部導覽");
   await page.evaluate(() => document.getElementById("covers").scrollIntoView());
-  await page.waitForFunction(() => document.getElementById("tourFab").classList.contains("is-shown"));
-  await page.click("#tourFab");
-  await page.waitForFunction(() => getComputedStyle(document.getElementById("tourRail")).display !== "none");
-  await page.click('#tourRail a[data-sec="faq"]');
-  await page.waitForFunction(() => !document.getElementById("tourRail").classList.contains("is-open") && document.getElementById("faq").getBoundingClientRect().top < innerHeight);
+  await page.waitForFunction(() => document.getElementById("tourLocal").classList.contains("is-shown"));
+  // 等它滑上來（彈簧動畫）
+  await page.waitForFunction(() => innerHeight - document.getElementById("tourLocal").getBoundingClientRect().bottom >= 8);
+  const dock = await page.evaluate(() => { const r = document.getElementById("tourLocal").getBoundingClientRect(); return { bottom: innerHeight - r.bottom, left: r.left, right: innerWidth - r.right }; });
+  assert.ok(dock.bottom >= 8 && dock.left >= 8 && dock.right >= 8, `底部導覽應浮在畫面底部、兩邊留空：${JSON.stringify(dock)}`);
+  await page.click('#tourLocal a[data-sec="faq"]');
+  await page.waitForFunction(() => document.getElementById("faq").getBoundingClientRect().top < innerHeight / 2 && document.querySelector('#tourLocal a[data-sec="faq"]').classList.contains("is-active"));
 }, { viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true });
 
 await test("攻略＆手燈小抄（guide/）：首頁導流、規定在手燈顏色前、禁令卡、色卡可直接連結、無重複歌單工具、門票勾選蓋章、動作示範、膠囊進歌曲頁再返回、主標按鈕、外觀與語言", async page => {
