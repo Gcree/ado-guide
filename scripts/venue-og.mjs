@@ -35,11 +35,28 @@ const BASE = `http://127.0.0.1:${server.address().port}/`;
 const browser = await chromium.launch({ args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
 const ctx = await browser.newContext({ serviceWorkers: "block", viewport: { width: 1400, height: 900 }, deviceScaleFactor: 1, reducedMotion: "no-preference" });
 await ctx.route("**/*", route => (route.request().url().startsWith(BASE) ? route.continue() : route.abort()));
-const page = await ctx.newPage();
-page.on("pageerror", e => console.log("  頁面錯誤：", e.message));
+let page;
+async function freshPage() {
+  if (page) await page.close().catch(() => {});
+  page = await ctx.newPage();
+  page.on("pageerror", e => console.log("  頁面錯誤：", e.message));
+}
+await freshPage();
+
+// 一張連拍幾十張後，軟體算圖（swiftshader）偶爾會卡住、3D 一直沒載好：換一個新分頁再試，最多三次
+async function shoot(url, lines) {
+  for (let i = 1; ; i++) {
+    try { return await shootOnce(url, lines); }
+    catch (e) {
+      if (i >= 3 || e.name !== "TimeoutError") throw e;
+      process.stdout.write("↻");
+      await freshPage();
+    }
+  }
+}
 
 // 在頁面裡：3D 畫面放大成 1200×630、觀眾一次到齊，截圖後疊上字
-async function shoot(url, lines) {
+async function shootOnce(url, lines) {
   await page.goto(url);
   await page.waitForFunction(() => window.__venue3d, null, { timeout: 30000 });
   await page.evaluate(([w, h]) => {
