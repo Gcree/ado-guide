@@ -1,0 +1,156 @@
+{
+  "id": "taipei-dome",
+  "updated": "2026-12-11",
+  "note": "venues/taipei-dome.js 每個數字的出處。official＝場館官方；press＝新聞報導引述官方規格；chart＝演唱會售票座位圖（只拿來讀擺法）；secondary＝第三方整理；estimate＝推估。Ado 目前沒有在這個場館的場次，場館頁是示意（productions/utattemita-2027.js 的 demo 配置）。",
+  "sources": [
+    {
+      "id": "seating",
+      "kind": "official",
+      "title": "座位區域圖",
+      "publisher": "臺北大巨蛋（遠雄巨蛋事業）",
+      "url": "https://www.taipeidome.com.tw/Web/Dome/SeatingChart/",
+      "accessed": "2026-12-11",
+      "usedFor": "區號與位置（下層 102–124、131–146；中層 201–225、233–244；VIP 301–304、314–317、包廂 S01–S34；上層 L4 401–417、L5 503–515）、方位（外野在西、本壘在東、一壘側在北）、各層席數：下層 17,124、中層 14,063、VIP 座席 1,416＋包廂 468、上層 L4 2,252；註明不含分區座位數、無障礙座位席。L5 的數字圖例沒有寫"
+    },
+    {
+      "id": "overview",
+      "kind": "official",
+      "title": "臺北大巨蛋簡介",
+      "publisher": "臺北大巨蛋",
+      "url": "https://www.taipeidome.com.tw/Web/Dome/DomeOverview_717650123575787520/",
+      "accessed": "2026-12-11",
+      "usedFor": "室內 4 萬席、內野約 3 萬席、外野約 1 萬席，球場層在地下二樓"
+    },
+    {
+      "id": "spec-press",
+      "kind": "press",
+      "title": "大巨蛋球場規格報導（中外野 400 呎、兩翼 335 呎、天井高 74.5m）",
+      "publisher": "NOWnews",
+      "url": "https://www.nownews.com/news/6860709",
+      "accessed": "2026-12-11",
+      "usedFor": "中外野 122m、兩翼 102m、天井高 74.5m"
+    },
+    {
+      "id": "tiers-wiki",
+      "kind": "secondary",
+      "title": "大巨蛋內野看台分層席數（維基百科等多處轉載）",
+      "publisher": "公開整理",
+      "url": "https://zh.wikipedia.org/wiki/臺北大巨蛋",
+      "accessed": "2026-12-11",
+      "usedFor": "內野下層 13,423、中層 9,209、VIP 層 1,570、上層 7,179；外野 8,690；固定席 40,575"
+    },
+    {
+      "id": "gd-2025",
+      "kind": "chart",
+      "title": "G-DRAGON 2025 WORLD TOUR [Übermensch] IN TAIPEI : ENCORE 座位圖（擷取自售票頁面，部落格轉貼）",
+      "publisher": "啄食鳥的旅行足跡",
+      "url": "https://foodybirdtravel.com/archives/2646",
+      "accessed": "2026-12-11",
+      "usedFor": "演唱會擺法：舞台在外野、地板（B2）和內野看台面向外野、外野正後方不賣；L2 205／218 區 4 排、220 區 5 排、L5 508 區 11 排、B1 123 區 15 排的視野照"
+    },
+    {
+      "id": "fan-rows",
+      "kind": "secondary",
+      "title": "大巨蛋座位攻略（Threads 等）",
+      "publisher": "公開貼文",
+      "url": "https://www.threads.com/@liveking_is_life/post/DAAkbDdz96V",
+      "accessed": "2026-12-11",
+      "usedFor": "L4 都只有 6 排；B1 113 區有 38 排左右（另一則貼文提到 113 區 20–38 排）"
+    },
+    {
+      "id": "tokyodome-oricon",
+      "kind": "press",
+      "title": "【ライブレポート】Ado、気球で舞った東京ドーム（Ado DOME TOUR 2025「よだか」）",
+      "publisher": "ORICON NEWS",
+      "url": "https://www.oricon.co.jp/news/2420495/full/",
+      "accessed": "2026-12-11",
+      "usedFor": "示意舞台照 Ado 東京巨蛋場的擺法：Ado 在 LED 圓柱裡唱（不是箱子）、雷射打到巨蛋天花板、安可走出圓柱"
+    },
+    {
+      "id": "tokyodome-fans",
+      "kind": "secondary",
+      "title": "Adoライブ2025セトリ東京ドーム”よだか”感想レポ（現場心得整理）",
+      "publisher": "muhoric",
+      "url": "https://muhoric.com/ado2025yodaka-tokyo/",
+      "accessed": "2026-12-11",
+      "usedFor": "安可 Ado 吊在大氣球下繞場一圈、雷射約 200 道（觀眾心得）；舞台方位、地板分區沒有寫"
+    },
+    {
+      "id": "tokyodome-arena",
+      "kind": "secondary",
+      "title": "東京ドーム座席表 アリーナ席（東京巨蛋演唱會常見的地板分法）",
+      "publisher": "東京ドーム座席表.jp、mama-premama.com",
+      "url": "https://xn--gdk3b6d606ldhq5uae19bdh6d.jp/arena.php",
+      "accessed": "2026-12-11",
+      "usedFor": "地板字母從舞台往後 A–F、數字從左到右約 1–17、每區約 12 席 × 15 排；舞台後面那段看台很少用"
+    }
+  ],
+  "facts": [
+    {
+      "key": "official.levels.B1",
+      "value": "下層看台 17,124 席",
+      "source": "seating"
+    },
+    {
+      "key": "official.levels.L2",
+      "value": "中層看台 14,063 席",
+      "source": "seating"
+    },
+    {
+      "key": "official.levels.L3",
+      "value": "VIP 看台座席 1,416 席（包廂 468 席另計，沒有畫）",
+      "source": "seating"
+    },
+    {
+      "key": "official.levels.L4",
+      "value": "上層看台 L4 2,252 席",
+      "source": "seating"
+    },
+    {
+      "key": "official.levels.L5",
+      "value": "4,927 席",
+      "source": "tiers-wiki",
+      "note": "推估：內野上層 7,179 扣掉官方 L4 2,252；上層只在內野"
+    },
+    {
+      "key": "內外野分配",
+      "value": "內野下層 13,423、外野下層 3,701；內野中層 9,209、外野中層 4,854",
+      "source": "tiers-wiki",
+      "note": "內野照公開整理，外野＝官方各層總數扣掉內野"
+    },
+    {
+      "key": "floor",
+      "value": "中外野 122m、兩翼 102m 三點定全壘打牆圓弧；界外區寬 15m（推估）",
+      "source": "spec-press"
+    },
+    {
+      "key": "shell.roof.y0",
+      "value": "74.5m",
+      "source": "spec-press"
+    },
+    {
+      "key": "rows",
+      "value": "下層內野約 33 排、外野 9 排；中層內野 20 排、外野 12 排；VIP 8 排；L4 6 排；L5 13 排",
+      "source": "fan-rows",
+      "note": "L4 6 排是貼文寫的，其他是推估（照每區寬度、座位間距 0.46–0.5m 排）"
+    },
+    {
+      "key": "示意舞台（東京巨蛋的擺法）",
+      "value": "舞台在中外野、往內野退 7m；寬 60m、深 18m、高 2m；Ado 在直徑 4m 的圓柱裡；主螢幕 30×17m、兩側 10×15m；地板 A–F × 1–17、每區 15 排 × 12 席（球場外的裁掉）",
+      "source": "tokyodome-oricon",
+      "note": "圓柱照報導；尺寸是推估，地板分法照東京巨蛋常見的方式，Ado 那場的實際座位圖沒有公開"
+    }
+  ],
+  "checks": [
+    "各層座位數（scripts/check-data.mjs、shared/venue.test.mjs）：B1 17,124、L2 14,063、L3 1,416、L4 2,252、L5 4,927，合計 39,782"
+  ],
+  "open": [
+    "Ado 東京巨蛋那場的實際座位圖（舞台方位、寬度、地板分區）",
+    "每一區的席數（官方只有各層總數）",
+    "L5 的官方席數（官方圖例沒寫）",
+    "外野那一條細長的 VIP（官方圖上 334、343 兩端標號）有沒有座位、算不算在 1,416 裡",
+    "號碼方向（面向球場從左到右是推估）",
+    "入口：Gate 1–5、6・7、8・9 和各區的對應",
+    "Ado 公布台灣場次後，照主辦的座位圖改 productions/utattemita-2027.js 的配置，拿掉 demo"
+  ]
+}

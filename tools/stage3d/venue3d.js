@@ -20,14 +20,15 @@ import { createBeams } from "./fx/beams.js";
 import { crowdGeo, headMaterial, stickMaterial } from "./fx/penlights.js";
 
 const PEN = ["#5d9dfe", "#5fd4ff", "#f2efe8", "#ff4a5a", "#ff7ab8", "#a374ff", "#ffd84a", "#4ee08a"];
-const LEVEL_COLOR = { "1F": "#59647d", "2F": "#3f5f9e", "3F": "#4b4f93", "4F": "#5a4a8c" };
+// 樓層顏色：日本的場館寫 1F–4F；臺北大巨蛋照官方分層寫 B1（下層）、L2（中層）、L3（VIP）、L4、L5（上層）
+const LEVEL_COLOR = { "1F": "#59647d", "2F": "#3f5f9e", "3F": "#4b4f93", "4F": "#5a4a8c", B1: "#59647d", L2: "#3f5f9e", L3: "#7a5288", L4: "#4b4f93", L5: "#5a4a8c" };
 const PICKED = new Color("#f59e0b");
 const HFOV = 60;          // 座位視角預設的水平視角：肉眼模式，約人眼舒服看的範圍（計劃書 2.2）
 const HFOV_MIN = 28;      // 最多放大到「認真盯著看」，不做望遠鏡（Ado 的演唱會禁止帶望遠鏡）
 const OVER_POS = new Vector3(46, 52, 78);
 const OVER_TARGET = new Vector3(0, 4, -6);
 
-export function createVenue3D(container, { venue, prod, seats, targets, heights, screens, area, reduce = false, mobile = false, arrive = true, onPick, onZoom } = {}) {
+export function createVenue3D(container, { venue, prod, seats, targets, heights, screens, area, screenText = null, reduce = false, mobile = false, arrive = true, onPick, onZoom } = {}) {
   const lay = (prod.venues && prod.venues[venue.id]) || {};
   const behind = new Set(lay.behind || []);
   // 舞台框 → 場館座標：舞台不靠牆（製作的 front）時原點往裡面移，舞台後面是後台
@@ -41,8 +42,12 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
   // 俯瞰：一般場館用固定位置（有明、大阪）；展覽館只用一段（隔間牆、後台幕）時照用到的長度，
   //   從後面斜上方看進來（牆、幕只有朝觀眾那面看得到）：後段的地板和兩側看台也拍得到
   const used = zBack - z0, part = partZ != null || backstage;
-  const overPos = !part ? OVER_POS : new Vector3(venue.shell.walls.x * 0.9, used * 0.42, zBack - used * 0.05);
-  const overTarget = !part ? OVER_TARGET : new Vector3(0, 0, z0 + used * 0.45);
+  // 比有明大的場館（巨蛋、體育場）：俯瞰位置、霧、看得多遠照寬度放大
+  const big = Math.max(1, venue.shell.walls.x / 57);
+  //   大場館舞台不靠牆（世運的舞台往場內退）也用這個：照展覽館的算法鏡頭會在遠端看台裡面
+  const wide = !part || big > 1;
+  const overPos = wide ? OVER_POS.clone().multiplyScalar(big > 1 ? big * 1.1 : 1) : new Vector3(venue.shell.walls.x * 0.9, used * 0.42, zBack - used * 0.05);
+  const overTarget = wide ? OVER_TARGET.clone().multiplyScalar(big) : new Vector3(0, 0, z0 + used * 0.45);
   const scr = screens || prod.screens || [];
   const V3 = (p, dy = 0) => new Vector3(p[0], p[1] + dy, zStage(p[2]));
 
@@ -58,8 +63,8 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
 
   const scene = new Scene();
   scene.background = new Color("#070a12");
-  scene.fog = new Fog("#070a12", 90, 220);
-  const camera = new PerspectiveCamera(50, 1, 0.1, 500);
+  scene.fog = new Fog("#070a12", 90 * big, 220 * big);
+  const camera = new PerspectiveCamera(50, 1, 0.1, 500 * big);
   camera.position.copy(overPos);
   camera.lookAt(overTarget);
 
@@ -72,10 +77,10 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
   stageLight.position.set(0, 20, -40);
   scene.add(stageLight);
 
-  // ── 地板：官方 76 × 54m，四角切角 ──
-  const f = venue.floor, hw = f.w / 2, hd = f.d / 2, ch = f.chamfer;
+  // ── 地板：長方形四角切角（有明官方 76 × 54m）；球場、田徑場有自己的外形（floor.shape，跟 shared/venue.js 的 floorPoly 一樣）──
+  const f = venue.floor, hw = f.w / 2, hd = f.d / 2, ch = f.chamfer || 0;
   const floorShape = new Shape();
-  [[-hw + ch, -hd], [hw - ch, -hd], [hw, -hd + ch], [hw, hd - ch], [hw - ch, hd], [-hw + ch, hd], [-hw, hd - ch], [-hw, -hd + ch]]
+  (f.shape || [[-hw + ch, -hd], [hw - ch, -hd], [hw, -hd + ch], [hw, hd - ch], [hw - ch, hd], [-hw + ch, hd], [-hw, hd - ch], [-hw, -hd + ch]])
     .forEach(([x, z], i) => (i ? floorShape.lineTo(x, -z) : floorShape.moveTo(x, -z)));
   const floor = new Mesh(new ShapeGeometry(floorShape), new MeshLambertMaterial({ color: "#20263a" }));
   floor.rotation.x = -Math.PI / 2;
@@ -90,10 +95,13 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
   const roofY = (x, z) => roof.y0 + roof.k * (x * x + z * z);
   // 牆要高過屋頂最高的地方：屋頂內凹（有明）最高在角落、圓頂（大阪）最高在中間；牆頂那一面不然會變成一片低天花板
   const wallH = Math.max(roofY(wx, wz), roofY(0, 0), roofY(wx, 0), roofY(0, wz)) + 1;
-  const walls = new Mesh(new BoxGeometry(wx * 2, wallH, wz * 2), new MeshLambertMaterial({ color: "#0f1422", side: BackSide }));
-  walls.position.y = wallH / 2 - 0.05;
-  scene.add(walls);
-  {
+  // 露天（roof.open，世運）：沒有外牆和屋頂，看台外面就是夜空
+  if (!roof.open) {
+    const walls = new Mesh(new BoxGeometry(wx * 2, wallH, wz * 2), new MeshLambertMaterial({ color: "#0f1422", side: BackSide }));
+    walls.position.y = wallH / 2 - 0.05;
+    scene.add(walls);
+  }
+  if (!roof.open) {
     const pts = [], step = 4;
     for (let x = -wx; x <= wx + 0.01; x += step) for (let z = -wz; z < wz; z += step) pts.push(x, roofY(x, z), z, x, roofY(x, z + step), z + step);
     for (let z = -wz; z <= wz + 0.01; z += step) for (let x = -wx; x < wx; x += step) pts.push(x, roofY(x, z), z, x + step, roofY(x + step, z), z);
@@ -122,8 +130,10 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
       scene.add(m);
     }
     // 後台幕：舞台不靠牆時，舞台後面整面黑幕（只畫朝觀眾那面）；舞台後方的垂壁不畫
+    //   球場、田徑場（地板有外形、看台一圈）：幕跟舞台一樣寬、到 28m 高（再寬會插進舞台兩側的看台；露天也沒有屋頂可以掛）
     if (backstage) {
-      const top = roofY(0, z0), m = new Mesh(new PlaneGeometry(wx * 2, top), new MeshLambertMaterial({ color: "#05070c" }));
+      const ring = roof.open || !!f.shape;
+      const top = ring ? Math.min(28, roofY(0, z0)) : roofY(0, z0), m = new Mesh(new PlaneGeometry(ring ? Math.min(wx * 2, prod.stage.w) : wx * 2, top), new MeshLambertMaterial({ color: "#05070c" }));
       m.position.set(0, top / 2, z0);
       scene.add(m);
     }
@@ -191,7 +201,7 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
       g.n++; g.x += s.x; g.y = Math.max(g.y, s.y); g.z += s.z;
     }
     for (const [id, g] of groups) {
-      const sp = textSprite(id, g.floor ? 2.6 : 4);
+      const sp = textSprite((venue.names && venue.names[id]) || id, g.floor ? 2.6 : 4);   // 區名照票面（林口：黃2B-1）
       sp.position.set(g.x / g.n, g.y + (g.floor ? 3 : 5), g.z / g.n);
       labels.add(sp);
     }
@@ -213,6 +223,17 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
   const lip = new Mesh(new BoxGeometry(st.w, 0.12, 0.05), lipMat);
   lip.position.set(0, st.h - 0.08, zStage(st.setback + st.d) + 0.03);
   stage.add(lip);
+  // 上層平台（stage.riser，選填）：舞台後段再疊一層，正面整片 LED、籠子站在上面
+  //   （林口 Hibana：最下面原本的舞台、中間比籠子寬的 LED 平台、最上面籠子）。riser.z：從舞台後緣往前多少開始
+  const riser = st.riser;
+  if (riser) {
+    const rz0 = st.setback + (riser.z || 0), box = new Mesh(new BoxGeometry(riser.w, riser.h, riser.d), new MeshLambertMaterial({ color: "#161b28" }));
+    box.position.set(0, st.h + riser.h / 2, zStage(rz0 + riser.d / 2));
+    stage.add(box);
+    const face = new Mesh(new PlaneGeometry(riser.w, riser.h), wallMaterial(U));
+    face.position.set(0, st.h + riser.h / 2, zStage(rz0 + riser.d) + 0.03);
+    stage.add(face);
+  }
 
   // 籠子（參數見 productions/；形狀之後照官方 Live 截圖調）：欄杆平均分在四邊，上下各一圈框
   const cg = prod.cage, cagePos = V3(cg.at);
@@ -222,7 +243,13 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
   const metal = new MeshLambertMaterial({ color: "#c9d3e6", emissive: "#2a3550" });
   {
     const per = 2 * (cg.w + cg.d), n = cg.bars, barGeo = new CylinderGeometry(cg.bar, cg.bar, cg.h, 6);
-    for (let i = 0; i < n; i++) {
+    // 圓柱形（cg.shape: "round"，東京巨蛋那種 LED 圓柱）：欄杆排成一圈，上下各一圈環
+    if (cg.shape === "round") for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2, bar = new Mesh(barGeo, metal);
+      bar.position.set((Math.cos(a) * cg.w) / 2, cg.h / 2, (Math.sin(a) * cg.d) / 2);
+      cage.add(bar);
+    }
+    else for (let i = 0; i < n; i++) {
       let t = (i / n) * per, x, z;
       if (t < cg.w) { x = -cg.w / 2 + t; z = -cg.d / 2; }
       else if ((t -= cg.w) < cg.d) { x = cg.w / 2; z = -cg.d / 2 + t; }
@@ -232,7 +259,12 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
       bar.position.set(x, cg.h / 2, z);
       cage.add(bar);
     }
-    for (const y of [0.04, cg.h]) {
+    if (cg.shape === "round") for (const y of [0.04, cg.h]) {
+      const ring = new Mesh(new CylinderGeometry(cg.w / 2, cg.w / 2, 0.08, 32, 1, true), metal);
+      ring.position.y = y;
+      cage.add(ring);
+    }
+    else for (const y of [0.04, cg.h]) {
       for (const [w, d, x, z] of [[cg.w, 0.08, 0, -cg.d / 2], [cg.w, 0.08, 0, cg.d / 2], [0.08, cg.d, -cg.w / 2, 0], [0.08, cg.d, cg.w / 2, 0]]) {
         const beam = new Mesh(new BoxGeometry(w, 0.08, d), metal);
         beam.position.set(x, y, z);
@@ -240,7 +272,7 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
       }
     }
     if (cg.roof === "flat") {
-      const top = new Mesh(new PlaneGeometry(cg.w, cg.d), new MeshBasicMaterial({ color: "#101522", transparent: true, opacity: 0.6, side: DoubleSide }));
+      const top = new Mesh(cg.shape === "round" ? new CylinderGeometry(cg.w / 2, cg.w / 2, 0.01, 32).toNonIndexed() : new PlaneGeometry(cg.w, cg.d), new MeshBasicMaterial({ color: "#101522", transparent: true, opacity: 0.6, side: DoubleSide }));
       top.rotation.x = -Math.PI / 2;
       top.position.y = cg.h;
       cage.add(top);
@@ -265,7 +297,7 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
     const pos = V3(sc.at);
     frame.position.set(pos.x, pos.y, pos.z - 0.25);
     scene.add(frame);
-    const mat = sc.feed === "penlight" ? new MeshBasicMaterial({ map: penlightTexture(sc.w / sc.h), toneMapped: false }) : sideScreenMaterial(U, camMask(sc.w / sc.h));
+    const mat = sc.feed === "penlight" ? new MeshBasicMaterial({ map: penlightTexture(sc.w / sc.h, screenText), toneMapped: false }) : sideScreenMaterial(U, camMask(sc.w / sc.h));
     if (sc.feed !== "penlight") sideScreens.push(mat);
     const screen = new Mesh(new PlaneGeometry(sc.w, sc.h), mat);
     screen.position.copy(pos);
@@ -319,7 +351,7 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
   const FLAME_AT = [[-(st.w / 2 - 1.5), 1], [st.w / 2 - 1.5, 1], [-(st.w / 2 - 6), 1], [st.w / 2 - 6, 1], [-(mainW / 2 + 1), 0], [mainW / 2 + 1, 0]];
   flames.forEach((m, i) => {
     const [x, isFront] = FLAME_AT[i];
-    m.position.set(x, st.h, isFront ? front - 1 : zStage(st.setback + 1));
+    m.position.set(x, st.h + (!isFront && riser && Math.abs(x) < riser.w / 2 + 0.5 ? riser.h : 0), isFront ? front - 1 : zStage(st.setback + 1));
     m.scale.set(isFront ? 2.2 : 1.8, isFront ? 10 : 8, 1);
     m.visible = false;
     fx.add(m);
@@ -524,7 +556,7 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
   orbit.enableDamping = true;
   orbit.dampingFactor = 0.08;
   orbit.minDistance = 12;
-  orbit.maxDistance = 170;
+  orbit.maxDistance = 170 * big;
   orbit.maxPolarAngle = Math.PI / 2 - 0.04;
   orbit.update();
 
@@ -910,7 +942,11 @@ function textSprite(text, size) {
   g.fillStyle = "rgba(5,7,13,.72)";
   g.beginPath(); g.arc(64, 64, 56, 0, Math.PI * 2); g.fill();
   g.fillStyle = "#f8fafc";
-  g.font = `700 ${text.length > 1 ? 50 : 64}px system-ui, sans-serif`;
+  // 字太長（林口的「黃2B-1」）就縮小到放得進圓圈
+  let px = text.length > 1 ? 50 : 64;
+  g.font = `700 ${px}px system-ui, sans-serif`;
+  const w = g.measureText(text).width;
+  if (w > 104) { px = Math.floor(px * 104 / w); g.font = `700 ${px}px system-ui, sans-serif`; }
   g.textAlign = "center"; g.textBaseline = "middle";
   g.fillText(text, 64, 68);
   const tex = new CanvasTexture(c);
@@ -921,8 +957,9 @@ function textSprite(text, size) {
   return sp;
 }
 
-// 主螢幕的靜態畫面：深色底、散景的手燈光點（站上的手燈色）、中間一條 Ado 藍的光帶
-function penlightTexture(aspect) {
+// 主螢幕的靜態畫面：深色底、散景的手燈光點（站上的手燈色）、中間一條 Ado 藍的光帶，寫巡演名
+//   text（示意場館，頁面傳進來）：{ title, sub }——光帶換成粉紅（跟頁面上的「示意」標籤同色），巡演名換成「示意畫面」和照哪一場擺
+function penlightTexture(aspect, text = null) {
   const W = 1024, H = Math.round(W / aspect);
   const [c, g] = canvas(W, H);
   const bg = g.createLinearGradient(0, 0, 0, H);
@@ -940,16 +977,32 @@ function penlightTexture(aspect) {
   }
   g.globalAlpha = 1;
   const band = g.createLinearGradient(0, H * 0.3, 0, H * 0.5);
-  band.addColorStop(0, "transparent"); band.addColorStop(0.5, "rgba(2,180,245,.55)"); band.addColorStop(1, "transparent");
+  band.addColorStop(0, "transparent"); band.addColorStop(0.5, text ? "rgba(244,114,182,.55)" : "rgba(2,180,245,.55)"); band.addColorStop(1, "transparent");
   g.fillStyle = band; g.fillRect(0, H * 0.3, W, H * 0.2);
   g.globalCompositeOperation = "source-over";
   g.fillStyle = "#f8fafc";
   g.textAlign = "center"; g.textBaseline = "middle";
   g.font = `800 ${Math.round(H * 0.14)}px system-ui, sans-serif`;
   g.fillText("Ado", W / 2, H * 0.36);
-  g.font = `600 ${Math.round(H * 0.05)}px system-ui, sans-serif`;
-  g.fillStyle = "rgba(248,250,252,.8)";
-  g.fillText("UTATTEMITA TOUR 2027", W / 2, H * 0.47);
+  const font = '"Hiragino Sans", "PingFang TC", "Noto Sans CJK TC", system-ui, sans-serif';
+  if (text) {
+    g.font = `700 ${Math.round(H * 0.06)}px ${font}`;
+    g.fillStyle = "#fbcfe8";
+    g.fillText(text.title, W / 2, H * 0.48);
+    g.font = `500 ${Math.round(H * 0.036)}px ${font}`;
+    g.fillStyle = "rgba(248,250,252,.72)";
+    g.fillText(text.sub, W / 2, H * 0.56);
+    // 四角的取景框：一看就知道是放著示意的畫面
+    g.strokeStyle = "rgba(251,207,232,.55)"; g.lineWidth = Math.max(3, H * 0.008);
+    const m = H * 0.06, L = H * 0.12;
+    for (const [x, y, dx, dy] of [[m, m, 1, 1], [W - m, m, -1, 1], [m, H - m, 1, -1], [W - m, H - m, -1, -1]]) {
+      g.beginPath(); g.moveTo(x, y + dy * L); g.lineTo(x, y); g.lineTo(x + dx * L, y); g.stroke();
+    }
+  } else {
+    g.font = `600 ${Math.round(H * 0.05)}px system-ui, sans-serif`;
+    g.fillStyle = "rgba(248,250,252,.8)";
+    g.fillText("UTATTEMITA TOUR 2027", W / 2, H * 0.47);
+  }
   const tex = new CanvasTexture(c);
   tex.colorSpace = SRGBColorSpace;
   tex.anisotropy = 4;

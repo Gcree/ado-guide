@@ -7,7 +7,7 @@
   if (!V || !cfgEl) return;
   var cfg = JSON.parse(cfgEl.textContent);
   var T = cfg.t, lang = cfg.lang;
-  var venue = window.ADO_VENUES[cfg.venue], prod = window.ADO_PRODUCTIONS[cfg.prod];
+  var venue = window.ADO_VENUES[cfg.venue], prod = V.forVenue(window.ADO_PRODUCTIONS[cfg.prod], venue);
   var lay = V.layout(venue, prod);
   var seats = V.allSeats(venue, prod);
   var byCode = new Map(seats.map(function (s) { return [V.seatCode(s), s]; }));
@@ -60,14 +60,17 @@
   var levelKeys = ["floor"].concat(Object.keys(lvSets).map(function (b) { return levelOf[b]; }).filter(function (k, i, a) { return a.indexOf(k) === i; }).sort());
   var sel = $("venueBlock"), rowIn = $("venueRow"), numIn = $("venueNum"), codeIn = $("venueCode"), msg = $("venuePickMsg");
   levelKeys.forEach(function (lv) {
-    var ids = blockIds.filter(function (b) { return levelOf[b] === lv; }).sort();
+    var ids = blockIds.filter(function (b) { return levelOf[b] === lv; });
+    // 有 names 的場館（林口）照 venue.blocks 的順序（繞場一圈：橙 → 藍 → 黃），其他場館照字母排
+    if (venue.names) { var order = venue.blocks.map(function (x) { return x.id; }); ids.sort(function (a, c) { return order.indexOf(a) - order.indexOf(c); }); }
+    else ids.sort();
     if (!ids.length) return;
     var g = document.createElement("optgroup");
     g.label = lv === "floor" ? T.floor : lv;
     ids.forEach(function (b) {
       var o = document.createElement("option");
       o.value = b;
-      o.textContent = lv === "floor" ? T.floor + " " + b : lv + " " + b;
+      o.textContent = lv === "floor" ? T.floor + " " + b : lv + " " + V.blockName(venue, b);
       g.appendChild(o);
     });
     sel.appendChild(g);
@@ -88,7 +91,7 @@
   }
 
   // ── 資訊卡 ──
-  var label = function (s) { return fmt(s.kind === "floor" ? T.seatFloor : T.seatStand, s.block, s.row, s.num); };
+  var label = function (s) { return fmt(s.kind === "floor" ? T.seatFloor : T.seatStand, V.blockName(venue, s.block), s.row, s.num); };
   var turn = function (deg) { return Math.abs(deg) < 3 ? T.ahead : fmt(deg > 0 ? T.right : T.left, Math.abs(deg)); };
   var tilt = function (deg) { return Math.abs(deg) < 2 ? "" : fmt(deg < 0 ? T.down : T.up, Math.abs(deg)); };
   var tag = function (t) { return ' <span class="venue-tag">' + t + "</span>"; };
@@ -105,7 +108,8 @@
       blocked: { k: T.blocked, v: fmt(T.blockedVal, occ.typ, occ.worst), n: occ.typ, low: true },
       delay: { k: T.delay, v: fmt(T.delayVal, delay.toFixed(2)), n: +delay.toFixed(2), low: true },
       eyeH: { k: T.eyeH, v: fmt(T.eyeVal, (s.y + eye).toFixed(1)) },
-      ticket: { k: T.ticket, v: (tix.length ? tix.join("・") : T.noTicket) + "（" + T.predicted + "）" },
+      // 示意場館（Ado 沒有在這裡的場次）不顯示票種
+      ticket: lay.demo ? null : { k: T.ticket, v: (tix.length ? tix.join("・") : T.noTicket) + "（" + T.predicted + "）" },
       gate: gates.ids.length ? { k: T.gate, v: fmt(T.gateVal, gates.ids.join(lang === "en" ? ", " : "、")) } : null
     };
   }
@@ -136,7 +140,7 @@
       [T.blocked, esc(fmt(T.blockedVal, occ.typ, occ.worst)) + tag(T.approx)],
       [T.delay, esc(fmt(T.delayVal, delay.toFixed(2))) + tag(T.approx)],
       [T.eyeH, esc(fmt(T.eyeVal, (s.y + eye).toFixed(1)))],
-      [T.ticket, (tix.length ? esc(tix.join("・")) : esc(T.noTicket)) + tag(T.predicted)],
+      lay.demo ? null : [T.ticket, (tix.length ? esc(tix.join("・")) : esc(T.noTicket)) + tag(T.predicted)],
       gates.ids.length ? [T.gate, esc(fmt(T.gateVal, gates.ids.join(lang === "en" ? ", " : "、"))) + (gates.approx ? tag(T.approx) : "") +
         (v3d ? ' <button type="button" class="chip sm venue-walk-btn" data-walk>' + esc(T.walk) + "</button>" : "")] : null
     ].filter(Boolean);
@@ -168,7 +172,9 @@
     var p = [];
     p.push('<line class="vs-ground" x1="0" x2="' + W + '" y1="' + Y(0) + '" y2="' + Y(0) + '"/>');
     p.push('<rect class="vs-stage" x="' + X(-3) + '" y="' + Y(st.h) + '" width="' + ((front + 3) * k) + '" height="' + (st.h * k) + '"/>');
-    p.push('<rect class="vs-cage" x="' + X(-c.d / 2) + '" y="' + Y(st.h + c.h) + '" width="' + (c.d * k) + '" height="' + (c.h * k) + '"/>');
+    // 上層平台（stage.riser）：籠子站在上面
+    if (st.riser) { var rf = st.setback + (st.riser.z || 0) + st.riser.d - c.at[2]; p.push('<rect class="vs-stage" x="' + X(-3) + '" y="' + Y(st.h + st.riser.h) + '" width="' + ((rf + 3) * k) + '" height="' + (st.riser.h * k) + '"/>'); }
+    p.push('<rect class="vs-cage" x="' + X(-c.d / 2) + '" y="' + Y(c.at[1] + c.h) + '" width="' + (c.d * k) + '" height="' + (c.h * k) + '"/>');
     if (s.y > 0.5) p.push('<path class="vs-stand" d="M' + (ex - 10) + " " + Y(0) + "V" + Y(s.y) + "H" + (ex + 6) + "V" + Y(0) + 'Z"/>');
     p.push('<line class="vs-sight" x1="' + ex + '" y1="' + ey + '" x2="' + cx + '" y2="' + cy + '"/>');
     p.push('<circle class="vs-eye" cx="' + ex + '" cy="' + ey + '" r="4"/>');
@@ -462,7 +468,7 @@
     import(new URL(cfg.asset, document.baseURI).href).then(function (m) {
       v3d = m.createVenue3D(stage, {
         venue: venue, prod: prod, seats: seats, targets: tg, reduce: reduce,
-        screens: V.screens(venue, prod), area: V.area(venue, prod),
+        screens: V.screens(venue, prod), area: V.area(venue, prod), screenText: cfg.screenText || null,
         heights: seats.map(V.crowdHeight),
         mobile: matchMedia("(pointer: coarse)").matches,
         onPick: function (s) { choose(s, { fly: true }); },

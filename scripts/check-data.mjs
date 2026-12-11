@@ -489,19 +489,21 @@ for (const f of fs.existsSync(prodDir) ? fs.readdirSync(prodDir).filter(f => f.e
     if (!venueIds.has(vid)) { error(`${where}：venues 裡的 ${vid} 沒有 venues/${vid}.js`); continue; }
     const v = require(path.join(venueDir, `${vid}.js`));
     const floor = VENUE.buildFloorSeats(v, p);
-    const front = VENUE.origin(v, p) + p.stage.setback + p.stage.d;
+    const stg = VENUE.forVenue(p, v).stage;                  // 場館可以換舞台大小（forVenue）
+    const front = VENUE.origin(v, p) + stg.setback + stg.d;
     const seen = new Set();
     for (const s of floor) {
       const code = VENUE.seatCode(s);
       if (seen.has(code)) error(`${where}：${vid} 地板 ${code} 重複`);
       seen.add(code);
       if (s.z < front + 2) error(`${where}：${vid} 地板 ${code} 離舞台前緣不到 2m`);
-      if (Math.abs(s.x) > v.floor.w / 2 - 0.5 || Math.abs(s.z) > v.floor.d / 2 - 0.5) error(`${where}：${vid} 地板 ${code} 超出地板`);
+      if (Math.abs(s.x) > v.floor.w / 2 - 0.5 || Math.abs(s.z) > v.floor.d / 2 - 0.5 || (v.floor.shape && !VENUE.onFloor(v, s.x, s.z, 0.5))) error(`${where}：${vid} 地板 ${code} 超出地板`);
     }
     const standIds = new Set(v.blocks.map(b => b.id)), floorLetters = new Set((p.venues[vid].floor || {}).rows || []);
     const over = p.venues[vid].tickets || {};
     for (const id of Object.keys(over)) if (!(p.tickets || []).some(t => t.id === id)) error(`${where}：${vid} 的 tickets 有不存在的票種 ${id}`);
-    for (const t0 of p.tickets || []) {
+    // 示意場館（Ado 沒有在這裡的場次，demo）不顯示票種，不對票種的區
+    for (const t0 of p.venues[vid].demo ? [] : p.tickets || []) {
       const t = { ...t0, ...(over[t0.id] || {}) };
       // 看台區可以寫 "D"、"A:10-24"（這區這幾排）、"*:1-9"（每一區這幾排）
       for (const z of t.stand || []) {

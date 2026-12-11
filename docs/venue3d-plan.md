@@ -1,6 +1,6 @@
 # 3D 場館模式規劃：先做有明アリーナ
 
-> 狀態：P0–P3 完成；P4 的 Asue アリーナ大阪、Port Messe 名古屋完成，台北、Zepp 是之後的事（2026-12-10）。頁面在 `/venue/`（列表）、`/venue/ariake-arena/`、`/venue/asue-arena-osaka/`、`/venue/port-messe-nagoya/`；做的時候遇到、這份沒寫到的問題記在 `docs/venue3d-open-questions.md`。
+> 狀態：P0–P3 完成；P4 的 Asue アリーナ大阪、Port Messe 名古屋完成；臺北大巨蛋、高雄世運、林口體育館做成示意場館頁（2026-12-11），Zepp 是之後的事。頁面在 `/venue/`（列表）、`/venue/ariake-arena/`、`/venue/asue-arena-osaka/`、`/venue/port-messe-nagoya/`；做的時候遇到、這份沒寫到的問題記在 `docs/venue3d-open-questions.md`。
 > 目標日：Ado「歌ってみたツアー2027」首場 2027-01-10（日）17:00 有明アリーナ，距今 31 天。
 
 ---
@@ -340,7 +340,12 @@ export default {
   - [x] 舞台製作搬過去：舞台在展示ホールD 東牆、用 D＋C 兩廳（`partition: 105`，隔間牆）、C 兩側的 N／R 當側面看台、地板 5 排 × 10 區（A1–E10）；票種逐場館蓋掉
   - [x] 共用程式補上：製作可以只用場館的一部分（`partition`：3D 畫隔間牆、俯瞰鏡頭放牆前面、座位圖裁到牆、從牆前面進場）、垂壁（`shell.dropWalls`）、地板區名兩位數（A10）、沒有固定席的場館
   - [x] `tours.js` 愛知兩場加 `venue3d`；單元與冒煙測試；分享預覽圖
-- [ ] 之後：台北大巨蛋、Zepp（站區＋2 樓座位）——目前巡演沒有這兩個場館的場次，見 open questions #23
+- [x] 臺北大巨蛋、高雄世運主場館（示意場館：Ado 沒有台灣場次，舞台借巡演的配置，open questions #25）
+  - [x] `venues/taipei-dome.js`、`venues/kaohsiung-national-stadium.js`：一圈的看台用 `ringStands` 排；大巨蛋各層總數對上官方，世運各組對上粉絲整理；出處 `research/venue/*.json`
+  - [x] 共用程式：任意外形的地板、露天、逐場館蓋掉舞台；`build.mjs` 做沒有場次的示意場館頁（列表分台灣北部／南部）
+  - [x] 世運舞台照 Ado 日產體育場的擺法（大舞台、大螢幕、地板 A–I）；大巨蛋照 Ado 東京巨蛋的擺法（中外野舞台、LED 圓柱、地板 A–F × 1–17）
+  - [x] 林口體育館：照 Ado 2025 台北場的座位圖（區名、排號、平面特 A–D）和使用者的現場照片（舞台寬度、高度）；區名照票面顯示（`names`）
+- [ ] 之後：Zepp（站區＋2 樓座位）
 
 ---
 

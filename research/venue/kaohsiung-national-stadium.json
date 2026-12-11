@@ -1,0 +1,109 @@
+{
+  "id": "kaohsiung-national-stadium",
+  "updated": "2026-12-11",
+  "note": "venues/kaohsiung-national-stadium.js 每個數字的出處。official＝官方；chart＝演唱會售票座位圖（只拿來讀區號與位置）；secondary＝第三方整理；estimate＝推估。Ado 目前沒有在這個場館的場次，場館頁是示意（productions/utattemita-2027.js 的 demo 配置）。",
+  "sources": [
+    {
+      "id": "iplay",
+      "kind": "official",
+      "title": "高雄國家體育場 場館資訊",
+      "publisher": "體育部運動發展署 iPlay",
+      "url": "https://iplay.sports.gov.tw/gyminfo/index/11825",
+      "accessed": "2026-12-11",
+      "usedFor": "觀眾席約 40,000 席，加上預留的臨時看台空間共約 55,000 席（搜尋摘要；頁面本身這次連不上）"
+    },
+    {
+      "id": "wiki",
+      "kind": "secondary",
+      "title": "國家體育場 (高雄市)",
+      "publisher": "維基百科",
+      "url": "https://zh.wikipedia.org/zh/%E4%B8%96%E9%81%8B%E6%9C%83%E4%B8%BB%E5%A0%B4%E9%A4%A8",
+      "accessed": "2026-12-11",
+      "usedFor": "標準 40,350 席、保留 15,000 席"
+    },
+    {
+      "id": "eyeswd",
+      "kind": "secondary",
+      "title": "高雄世運主場館座位分析",
+      "publisher": "眼中的世界（部落格）",
+      "url": "https://eyeswd.blogspot.com/2024/03/blog-post.html",
+      "accessed": "2026-12-11",
+      "usedFor": "2020 年改版後的區號；各組席數（照網友整理的座位圖逐區算）：1F A01–A03 1,021、B01–B03 789、C01–C11 1,312、D01–D04 757、E01–E16 5,258、F01–F03 1,054、G01–G13 5,247、H01–H03 1,105、I01–I04 1,370、V1–V12 1,298；2F B04–B08 1,629、C12–C25 5,624、D05–D09 1,615、E17–E33 4,976、F04–F07 1,025、G14–G24 3,527、H04–H08 1,096；常見的三面台從哪幾區開始賣"
+    },
+    {
+      "id": "ed-2024",
+      "kind": "chart",
+      "title": "紅髮艾德 2024 高雄（四面台）座位圖（部落格轉貼）",
+      "publisher": "眼中的世界（部落格）",
+      "url": "https://eyeswd.blogspot.com/2024/03/blog-post.html",
+      "accessed": "2026-12-11",
+      "usedFor": "整圈區號的位置：開口右側 A→B→C（1F 前段、V、2F）→D→遠端 E→F→G→H→開口左側 I；每組號碼沿同一方向增加、1F 先編、2F 接著編；東側 2F 標到 G27"
+    },
+    {
+      "id": "nissan-realsound",
+      "kind": "secondary",
+      "title": "Adoが“自分の名前”のもとに解き放ったありのままの姿 日産スタジアムで鳴り響いた新たな物語の號砲",
+      "publisher": "Real Sound",
+      "url": "https://realsound.jp/2026/10/post-2454039.html",
+      "accessed": "2026-12-11",
+      "usedFor": "示意舞台（productions/utattemita-2027.js 的 kaohsiung-national-stadium）照 Ado STADIUM LIVE 2026「Ao」（日產體育場）的擺法：整片螢幕開場從中間分成兩半、舞台上下兩層（上層升起、底下是樂團）、Ado 從舞台中央升上來、前緣噴水和火柱、安可坐台車繞場一圈"
+    },
+    {
+      "id": "nissan-seatguide",
+      "kind": "secondary",
+      "title": "日産スタジアム ライブ座席表・見え方まとめ（多篇）",
+      "publisher": "公開整理",
+      "url": "https://minute.jp/articles/4975",
+      "accessed": "2026-12-11",
+      "usedFor": "日產體育場演唱會常見的地板分區：字母從舞台往後（A–J 左右）、數字面向舞台從左到右；Ado 那場的實際分區沒有公開"
+    }
+  ],
+  "facts": [
+    {
+      "key": "official.totalFixed",
+      "value": "38,703 席（各組加總）",
+      "source": "eyeswd",
+      "note": "官方約 40,000；差的可能是無障礙席、媒體席，沒有資料"
+    },
+    {
+      "key": "official.groups",
+      "value": "各組席數照部落格整理，每組平均分給組裡的區",
+      "source": "eyeswd"
+    },
+    {
+      "key": "G 2F 區號",
+      "value": "G14–G27（14 區）",
+      "source": "ed-2024",
+      "note": "部落格的統計寫 G14–G24，但座位圖上標到 G27；區號照座位圖，席數照部落格的 3,527"
+    },
+    {
+      "key": "floor",
+      "value": "標準 400m 跑道：直道 84.39m、彎道半徑 36.5m、8 道；看台前緣離中心 49m（推估）",
+      "source": "estimate"
+    },
+    {
+      "key": "開口",
+      "value": "開口那端彎道中線兩邊各 35° 沒有看台（推估，照座位圖的比例）",
+      "source": "estimate"
+    },
+    {
+      "key": "示意舞台（日產體育場的擺法）",
+      "value": "舞台寬 64m、深 18m、高 2m，往場內退 14m；主螢幕 32×18m、兩側 10×16m；地板 A–I × 1–7 區",
+      "source": "nissan-realsound",
+      "note": "擺法照報導；尺寸都是推估（報導沒有寫），地板分法照日產體育場常見的方式"
+    }
+  ],
+  "checks": [
+    "各組座位數（scripts/check-data.mjs、shared/venue.test.mjs）照部落格整理，合計 38,703"
+  ],
+  "open": [
+    "Ado 日產體育場那場的實際座位圖（舞台寬、地板分區、哪些看台沒賣）",
+    "官方各區席數",
+    "G 2F 到底是 G14–G24 還是 G14–G27",
+    "V 區在 1F 和 2F 之間的實際高度、排數",
+    "號碼方向（面向場內從左到右是推估）",
+    "入口和各區的對應",
+    "座位圖上的「西」在右：開口實際朝哪個方位沒有確認，所以頁面不寫方位",
+    "Ado 公布台灣場次後，照主辦的座位圖改 productions/utattemita-2027.js 的配置，拿掉 demo"
+  ]
+}

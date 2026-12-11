@@ -118,6 +118,16 @@
       if (sum(venue.official.fixed) !== venue.official.totalFixed) errors.push(`官方固定席各區加總 ${sum(venue.official.fixed)}，跟總數 ${venue.official.totalFixed} 不符`);
       if (venue.official.retractable && sum(venue.official.retractable) !== venue.official.totalRetractable) errors.push(`官方可動席各區加總跟總數不符`);
     } else {
+      // 只有各層（大巨蛋）或各組（世運：同一個字母的區）的數字：逐層、逐組對
+      const lv = venue.official.levels || {}, gr = venue.official.groups || {};
+      for (const L of Object.keys(lv)) {
+        const n = seats.filter(s => s.level === L).length;
+        if (n !== lv[L]) errors.push(`${L} 產生 ${n} 席，官方是 ${lv[L]} 席`);
+      }
+      for (const L of Object.keys(gr)) for (const g of Object.keys(gr[L])) {
+        const n = seats.filter(s => s.level === L && s.block.replace(/\d+$/, "") === g).length;
+        if (n !== gr[L][g]) errors.push(`${L} ${g} 區產生 ${n} 席，資料是 ${gr[L][g]} 席`);
+      }
       if (sum(c.fixed) !== venue.official.totalFixed) errors.push(`固定席產生 ${sum(c.fixed)} 席，官方總數是 ${venue.official.totalFixed} 席`);
       if (sum(c.retractable) !== (venue.official.totalRetractable || 0)) errors.push(`可動席產生 ${sum(c.retractable)} 席，官方總數是 ${venue.official.totalRetractable || 0} 席`);
     }
@@ -150,15 +160,10 @@
     }
     if (overlaps > 5) errors.push(`…另外還有 ${overlaps - 5} 組重疊`);
 
-    const { floor, shell } = venue;
-    // 地板範圍：四個角切掉 chamfer 的八邊形
-    const onFloor = (x, z) => {
-      const ax = Math.abs(x), az = Math.abs(z), hw = floor.w / 2, hd = floor.d / 2, ch = floor.chamfer || 0;
-      return ax < hw && az < hd && (ax - (hw - ch)) + (az - (hd - ch)) < ch;
-    };
+    const { shell } = venue;
     for (const s of seats) {
       const key = `${s.block} ${s.row} 排 ${s.num} 號`;
-      if (s.kind === "fixed" && onFloor(s.x, s.z)) errors.push(`${key} 是固定席卻在地板範圍內`);
+      if (s.kind === "fixed" && onFloor(venue, s.x, s.z)) errors.push(`${key} 是固定席卻在地板範圍內`);
       if (Math.abs(s.x) > shell.walls.x || Math.abs(s.z) > shell.walls.z) errors.push(`${key} 在外牆外面`);
       if (s.y + 2.2 > roofY(venue, s.x, s.z)) errors.push(`${key} 頭頂離屋頂不到 2.2m`);
     }
@@ -170,14 +175,136 @@
     return r.y0 + r.k * (x * x + z * z);
   }
 
+  // 地板的外形：[[x, z], …]。預設是 w × d、四個角切掉 chamfer 的八邊形；球場、田徑場（扇形、跑道）寫 floor.shape
+  function floorPoly(venue) {
+    const f = venue.floor;
+    if (f.shape) return f.shape;
+    const hw = f.w / 2, hd = f.d / 2, ch = f.chamfer || 0;
+    return [[-hw + ch, -hd], [hw - ch, -hd], [hw, -hd + ch], [hw, hd - ch], [hw - ch, hd], [-hw + ch, hd], [-hw, hd - ch], [-hw, -hd + ch]];
+  }
+  // 這一點在地板上嗎（inset：離地板邊緣至少幾公尺）
+  function onFloor(venue, x, z, inset = 0) {
+    const poly = floorPoly(venue);
+    let inside = false;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      const [xi, zi] = poly[i], [xj, zj] = poly[j];
+      if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) inside = !inside;
+    }
+    if (!inside || !inset) return inside;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      const [ax, az] = poly[j], [bx, bz] = poly[i], dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz || 1;
+      const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l2));
+      if (Math.hypot(x - ax - t * dx, z - az - t * dz) < inset) return false;
+    }
+    return true;
+  }
+
+  // ── 沿著一條前緣曲線排一圈看台（棒球場、田徑場：大巨蛋、世運）──
+  //   path(pts)：前緣折線 [[x, z], …]（照繞場的順序、取密一點，曲線每 1m 一點），回傳 { len, at(s, off) }：
+  //     s 是從起點量的弧長，off 是從前緣往外退幾公尺 → { p: [x, z], n: 往外的法線 }
+  //   section(P, spec)：一區＝一段直線上的座位，回傳 shared/venue.js 的區格式（parts 一段）
+  //     spec：{ id, level, label, s: [起, 迄]（弧長）, off, seats（這區幾席）, rows（排數，不寫就照寬度算）, dd, y0, dy, pitch（上限，預設 0.5）, aisle（區跟區之間留幾公尺，預設 1）,
+  //             rowStart（第一排的號碼，預設 1）, reverse（最前排號碼最大） }
+  //     每排席數＝席數 ÷ 排數（無條件進位），最後一排補不滿的放中間；號碼面向場內從左到右 1 號起（推估）
+  //     這一段：中點在退後的曲線上、沿弦的方向排（曲線往外凸，直線在曲線外側，不會切進場內）
+  //     回傳的 meta：{ width（這段多寬）, depth, back（最後一排的地板高）, pitch }，給下一層算從哪裡開始
+  function ringPath(pts) {
+    const n = pts.length, cum = [0];
+    for (let i = 1; i < n; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+    // 繞的方向：有號面積 > 0 是逆時針（x 往右、z 往上看），往外的法線在前進方向的右手邊
+    let area = 0;
+    for (let i = 0; i < n; i++) { const a = pts[i], b = pts[(i + 1) % n]; area += a[0] * b[1] - b[0] * a[1]; }
+    const sgn = area > 0 ? 1 : -1, len = cum[n - 1];
+    const tangent = i => {
+      const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+      return [(b[0] - a[0]) / l, (b[1] - a[1]) / l];
+    };
+    function at(s, off = 0) {
+      const L = Math.max(0, Math.min(len, s));
+      let lo = 0, hi = n - 1;
+      while (hi - lo > 1) { const m = (lo + hi) >> 1; if (cum[m] <= L) lo = m; else hi = m; }
+      const k = (L - cum[lo]) / (cum[hi] - cum[lo] || 1);
+      const t0 = tangent(lo), t1 = tangent(hi), tx = t0[0] + (t1[0] - t0[0]) * k, tz = t0[1] + (t1[1] - t0[1]) * k, tl = Math.hypot(tx, tz) || 1;
+      const nx = (sgn * tz) / tl, nz = (-sgn * tx) / tl;
+      const x = pts[lo][0] + (pts[hi][0] - pts[lo][0]) * k, z = pts[lo][1] + (pts[hi][1] - pts[lo][1]) * k;
+      return { p: [x + nx * off, z + nz * off], n: [nx, nz] };
+    }
+    return { len, at };
+  }
+  // 一圈看台的工具：put(ids, weights, total, s0, s1, spec, label) 把基準線上 s0–s1 這一段分給 ids 這幾區
+  //   每一層沿自己那一圈（前緣往外退 spec.off 公尺）照寬度權重分（本壘後面那種圓弧退得越遠越長，照基準線分的話上層會被拉得很寬）；
+  //   席數照「扣掉走道的寬度」分（窄的區少一點），加起來剛好是 total。回傳 { blocks, meta, put }
+  function ringStands(P) {
+    const blocks = [], meta = {}, tiers = {};
+    function tier(off) {
+      if (tiers[off]) return tiers[off];
+      const pts = [], cum = [0];
+      for (let s = 0; s <= P.len + 1e-6; s += 0.5) pts.push(P.at(s, off).p);
+      for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+      const at = s => { const i = Math.max(0, Math.min(cum.length - 2, Math.floor(s / 0.5))); return cum[i] + (cum[i + 1] - cum[i]) * (s / 0.5 - i); };
+      return (tiers[off] = { P: ringPath(pts), at });
+    }
+    function put(ids, weights, total, s0, s1, spec, label) {
+      const T = tier(spec.off), a = T.at(s0), b = T.at(s1);
+      const W = weights.reduce((x, y) => x + y, 0), lens = weights.map(w => ((b - a) * w) / W);
+      const use = lens.map(l => Math.max(0.5, l - (spec.aisle == null ? 1 : spec.aisle))), U = use.reduce((x, y) => x + y, 0);
+      let at = a, given = 0;
+      ids.forEach((id, i) => {
+        const seats = i === ids.length - 1 ? total - given : Math.round((total * use[i]) / U);
+        given += seats;
+        const r = ringSection(T.P, { ...spec, id, s: [at, at + lens[i]], seats, off: 0, label: label(id) });
+        blocks.push(r.block); meta[id] = r.meta;
+        at += lens[i];
+      });
+    }
+    return { blocks, meta, put };
+  }
+  function ringSection(P, sp) {
+    const [s0, s1] = sp.s, a = P.at(s0, sp.off).p, b = P.at(s1, sp.off).p, m = P.at((s0 + s1) / 2, sp.off);
+    const chord = Math.hypot(b[0] - a[0], b[1] - a[1]), width = chord - (sp.aisle == null ? 1 : sp.aisle);
+    // 排數：沒寫就照寬度算（每席至少 0.46m，排越少越好）
+    const rows = sp.rows || Math.ceil(sp.seats / (Math.floor(width / 0.46) + 1)), per = Math.ceil(sp.seats / rows);
+    const pitch = Math.min(sp.pitch || 0.5, width / Math.max(1, per - 1));
+    if (pitch < 0.42) throw new Error(`${sp.id} 太窄：${r2(width)}m 要排 ${per} 席（${rows} 排）`);
+    // 號碼面向場內從左到右：面向場內（-n）時右手邊是 (n.z, -n.x)
+    let dir = [(b[0] - a[0]) / chord, (b[1] - a[1]) / chord];
+    if (dir[0] * m.n[1] - dir[1] * m.n[0] < 0) dir = [-dir[0], -dir[1]];
+    const full = Math.floor(sp.seats / per), rem = sp.seats - full * per;
+    const nRows = full + (rem ? 1 : 0);
+    // 排號：從 rowStart 開始（預設 1；林口的 3F 從第 0 排）；reverse：最前排號碼最大、往後遞減（林口 2F 最前排是第 15 排）
+    const r0 = sp.rowStart == null ? 1 : sp.rowStart, rN = r0 + nRows - 1;
+    const rowNo = i => (sp.reverse ? rN - i : r0 + i);          // i：從前面數第幾排（0 起）
+    const rowSeats = {};
+    for (let i = 0; i < full; i++) rowSeats[rowNo(i)] = [[1, per]];
+    if (rem) { const lo = 1 + Math.floor((per - rem) / 2); rowSeats[rowNo(full)] = [[lo, lo + rem - 1]]; }
+    const back = (nRows - 1);
+    const band = sp.reverse
+      ? { rows: [r0, rN], d0: back * sp.dd, dd: -sp.dd, y0: sp.y0 + back * sp.dy, dy: -sp.dy }
+      : { rows: [r0, rN], d0: 0, dd: sp.dd, y0: sp.y0, dy: sp.dy };
+    const part = {
+      c: [r2(m.p[0]), r2(m.p[1])], dir: [dir[0], dir[1]], slots: [1, per], pitch: r2(pitch),
+      bands: [{ ...band, level: sp.level, seats: [], rowSeats }]
+    };
+    return {
+      block: { id: sp.id, level: sp.level, label: sp.label, parts: [part] },
+      meta: { width: r2(width), depth: r2(nRows * sp.dd), back: r2(sp.y0 + (nRows - 1) * sp.dy), pitch: r2(pitch), rows: nRows, per }
+    };
+  }
+
   // 找一個座位："D", 20, 70 → 座位資料（沒有就 null）
   function findSeat(seats, block, row, num) {
     return seats.find(s => s.block === block && s.row === +row && s.num === +num) || null;
   }
 
   // 解析「D-20-70」「D 20 70」「d20-70」
+  // 林口體育館的看台區名：顏色＋號碼＋層（A／B）＋分區，「黃2B-1」→ Y2B-1（黃 Y、橙 O、藍 L）
+  const HUE = { 黃: "Y", 黄: "Y", 橙: "O", 藍: "L", 蓝: "L", Y: "Y", O: "O", L: "L" };
   function parseSeat(str) {
-    const m = String(str || "").trim().toUpperCase().match(/^([A-Z]{1,2})\s*[-\s]?\s*(\d{1,2})\s*[-\s]\s*(\d{1,3})$/);   // 區名 1–2 個字母（大阪 RB）
+    // 區名 1–2 個字母（大阪 RB）；台灣的球場是三位數（大巨蛋 113）。票面的「113區 20排 12號」「平面特A區」「黃2B-1區」也接受
+    const t = String(str || "").trim().toUpperCase().replace(/^平面/, "").replace(/^特(?=[A-Z])/, "").replace(/\s*[區排号號]\s*/g, " ").trim();
+    const h = t.match(/^([黃黄橙藍蓝YOL])\s*(\d)\s*([AB])\s*-?\s*(\d)\s*[-\s]\s*(\d{1,2})\s*[-\s]\s*(\d{1,3})$/);
+    if (h) return { block: `${HUE[h[1]]}${h[2]}${h[3]}-${h[4]}`, row: +h[5], num: +h[6] };
+    const m = t.match(/^([A-Z]{1,2})\s*[-\s]?\s*(\d{1,2})\s*[-\s]\s*(\d{1,3})$/) || t.match(/^(\d{3})\s*[-\s]\s*(\d{1,2})\s*[-\s]\s*(\d{1,3})$/);
     return m ? { block: m[1], row: +m[2], num: +m[3] } : null;
   }
 
@@ -205,9 +332,7 @@
     const pad = 4;
     const W = venue.shell.walls.x + pad, D = venue.shell.walls.z + pad;
     const X = x => r2((x + W) * scale), Y = z => r2((z + D) * scale);
-    const f = venue.floor;
-    const hw = f.w / 2, hd = f.d / 2, ch = f.chamfer;
-    const floorPts = [[-hw + ch, -hd], [hw - ch, -hd], [hw, -hd + ch], [hw, hd - ch], [hw - ch, hd], [-hw + ch, hd], [-hw, hd - ch], [-hw, -hd + ch]];
+    const floorPts = floorPoly(venue);
     const pts = arr => arr.map(([x, z]) => `${X(x)},${Y(z)}`).join(" ");
     const parts = [];
     parts.push(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${r2(2 * W * scale)} ${r2(2 * D * scale)}" class="venue-map" role="img" aria-label="${opts.label || venue.name.zh}">`);
@@ -244,7 +369,7 @@
       // 區名放在固定席的中心（只有可動席的區用全部座位；被上層蓋住的區用資料裡的 mapLabel）
       const fixed = own.filter(s => s.kind === "fixed"), fx = fixed.length ? fixed : own;
       const [cx, cz] = block.mapLabel || [fx.reduce((a, s) => a + s.x, 0) / fx.length, fx.reduce((a, s) => a + s.z, 0) / fx.length];
-      parts.push(`<text class="vm-label" x="${X(cx)}" y="${Y(cz)}" text-anchor="middle" dominant-baseline="central">${block.id}</text>`);
+      parts.push(`<text class="vm-label" x="${X(cx)}" y="${Y(cz)}" text-anchor="middle" dominant-baseline="central">${blockName(venue, block.id)}</text>`);
       parts.push(`</g>`);
     }
     if (opts.dots) {
@@ -277,6 +402,13 @@
   function layout(venue, prod) {
     return (prod.venues && prod.venues[venue.id]) || {};
   }
+  // 這個場館用的舞台製作：場館配置可以蓋掉舞台（stage）、籠子（cage）的部分數值（體育場用比較大的舞台）；
+  //   頁面、建置、預覽圖一開始就換成這一份，後面的計算、3D 都讀 prod.stage／prod.cage
+  function forVenue(prod, venue) {
+    const lay = layout(venue, prod);
+    if (!lay.stage && !lay.cage) return prod;
+    return { ...prod, stage: { ...prod.stage, ...(lay.stage || {}) }, cage: { ...prod.cage, ...(lay.cage || {}) } };
+  }
 
   // 這個製作用到的場內範圍（場館座標的 z）：展覽館只用一部分時，製作寫 partition（舞台框的 z，隔間牆的位置）
   //   回傳 { z0, z1, wall }：z0 舞台框原點（舞台那端；有 front 時舞台後面是後台）、z1 觀眾最後面；wall 有隔間牆時是牆的 z，沒有是 null
@@ -293,7 +425,8 @@
     if (!f) return [];
     const out = [];
     const hw = venue.floor.w / 2, hd = venue.floor.d / 2, ch = venue.floor.chamfer || 0, m = f.fit || 0, z00 = origin(venue, prod);
-    const inside = (x, z) => !m || (Math.abs(x) <= hw - m + 1e-6 && Math.abs(z) <= hd - m + 1e-6 && Math.abs(x) + Math.abs(z) <= hw + hd - ch - m * Math.SQRT2 + 1e-6);
+    const inside = (x, z) => !m || (venue.floor.shape ? onFloor(venue, x, z, m)
+      : Math.abs(x) <= hw - m + 1e-6 && Math.abs(z) <= hd - m + 1e-6 && Math.abs(x) + Math.abs(z) <= hw + hd - ch - m * Math.SQRT2 + 1e-6);
     const widths = f.cols.map(n => (n - 1) * f.pitch);
     const total = widths.reduce((a, b) => a + b, 0) + f.colAisle * (f.cols.length - 1);
     const blockDepth = (f.rowsPer - 1) * f.dd;
@@ -301,7 +434,8 @@
       const zStart = f.z0 + ri * (blockDepth + f.dd + f.crossAisle);
       let x0 = -total / 2;
       f.cols.forEach((n, ci) => {
-        const block = `${letter}${ci + 1}`;
+        // 區名：預設「排的字母＋列的數字」；names 可以直接給每一格的名字（林口：特A、特B 在前，特C、特D 在後 → [["A","B"],["C","D"]]）
+        const block = f.names ? f.names[ri][ci] : `${letter}${ci + 1}`;
         for (let row = 1; row <= f.rowsPer; row++) {
           const z = z00 + zStart + (row - 1) * f.dd;
           for (let num = 1; num <= n; num++) {
@@ -346,6 +480,7 @@
   // 票種：製作的 tickets 是預設；場館配置的 tickets 可以逐票種蓋掉 floor／stand
   //   stand 的寫法："D"（整區）、"A:10-24"（這區這幾排）、"*:1-9"（每一區的這幾排）
   function ticketsFor(prod, seat, venueId) {
+    if (venueId && prod.venues && prod.venues[venueId] && prod.venues[venueId].demo) return [];   // 示意場館：沒有票種
     const over = (venueId && prod.venues && prod.venues[venueId] && prod.venues[venueId].tickets) || {};
     const standHas = list => (list || []).some(z => {
       const [b, rr] = String(z).split(":");
@@ -466,6 +601,9 @@
     return out;
   }
 
+  // 區在畫面上的名字：場館可以另外給（林口的 Y2B-1 在票面上是「黃2B-1」）；網址、檔名還是用 id
+  const blockName = (venue, id) => (venue && venue.names && venue.names[id]) || id;
+
   // 座位代號：「D-20-70」「A2-5-12」（網址、分享都用這個）
   const seatCode = s => `${s.block}-${s.row}-${s.num}`;
 
@@ -547,7 +685,7 @@
 
   // 解析座位代號：看台「D-20-70」「d 20 70」；地板「A2-5-12」；名古屋ブリージア「BE1-12-20」（兩個字母，跟地板 E1 分開）
   function parseAny(str) {
-    const t = String(str || "").trim().toUpperCase();
+    const t = String(str || "").trim().toUpperCase().replace(/^平面/, "").replace(/^特(?=[A-Z])/, "").replace(/\s*[區排号號]\s*/g, " ").trim();
     const fl = t.match(/^([A-Z]{1,2}\d{1,2})\s*[-\s]\s*(\d{1,2})\s*[-\s]\s*(\d{1,3})$/);
     if (fl) return { block: fl[1], row: +fl[2], num: +fl[3] };
     return parseSeat(t);
@@ -555,6 +693,7 @@
 
   return {
     buildSeats, countSeats, validate, findSeat, parseSeat, parseAny, view, mapSvg, roofY, blocks,
-    toVenue, layout, buildFloorSeats, allSeats, targets, ticketsFor, gatesFor, walkPath, notesFor, rowRanges, seatCode, blockSeat, area, crowdHeight, nakedEye, occlusion, screens, standSeatsIn, origin
+    toVenue, layout, forVenue, buildFloorSeats, allSeats, targets, ticketsFor, gatesFor, walkPath, notesFor, rowRanges, seatCode, blockSeat, area, crowdHeight, nakedEye, occlusion, screens, standSeatsIn, origin,
+    floorPoly, onFloor, ringPath, ringSection, ringStands, blockName
   };
 });

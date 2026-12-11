@@ -317,11 +317,21 @@ const venueOg = (vid, name) => {
   return fs.existsSync(f) ? `${SITE}assets/venue-og/${vid}/${name}.jpg?v=${hash(fs.readFileSync(f))}` : null;
 };
 const venueTour = v => [...TOURS].sort((a, b) => (b.active ? 1 : 0) - (a.active ? 1 : 0)).find(t => (t.shows || []).some(sh => sh.venue3d === v.id));
-// 有 3D 場館列表（venue/）嗎：兩個以上場館有舞台製作才做；頂欄、頁尾的連結跟著它
-const HAS_VENUE_LIST = VENUES.filter(v => { const t = venueTour(v); return t && PRODUCTIONS[t.production || t.id]; }).length > 1;
+// 場館頁用哪個巡演、哪個舞台製作：有場次的照 venueTour；沒有場次但主打巡演的製作寫了這個場館（demo）的是示意場館
+//   示意場館：頁面照樣做，舞台借那個製作；不連巡演頁、不顯示票種、不進首頁的「下一場」。沒有頁面回傳 null
+const venueSetup = v => {
+  const t = venueTour(v), p = t && PRODUCTIONS[t.production || t.id];
+  if (p) return { v, tour: t, prod: VENUE.forVenue(p, v), demo: false };
+  const d = TOURS.find(x => x.active && ((PRODUCTIONS[x.production || x.id] || {}).venues || {})[v.id] && PRODUCTIONS[x.production || x.id].venues[v.id].demo);
+  return d ? { v, tour: d, prod: VENUE.forVenue(PRODUCTIONS[d.production || d.id], v), demo: true } : null;
+};
+const VENUE_PAGES = VENUES.map(venueSetup).filter(Boolean);
+// 有 3D 場館列表（venue/）嗎：兩個以上場館有頁面才做；頂欄、頁尾的連結跟著它
+const HAS_VENUE_LIST = VENUE_PAGES.length > 1;
 // 場館平面圖 SVG：看台照這個配置（可動席收起來的不畫）＋地板區＋舞台；場館頁的迷你座位圖和場館列表的卡片縮圖共用
 //   thumb：列表縮圖，只看不點（不可聚焦、沒有區名和目前座位的點，整張對螢幕閱讀器隱藏，卡片文字就是說明）
-function venueMapSvg(venue, prod, lang, VC, { seats = VENUE.allSeats(venue, prod), label = "", thumb = false } = {}) {
+function venueMapSvg(venue, prod0, lang, VC, { seats = VENUE.allSeats(venue, prod0), label = "", thumb = false } = {}) {
+  const prod = VENUE.forVenue(prod0, venue);
   const S = 4, MW = venue.shell.walls.x + 4, MD = venue.shell.walls.z + 4;
   const mx = x => +((x + MW) * S).toFixed(1), mz = z => +((z + MD) * S).toFixed(1);
   const floorGroups = [...new Set(seats.filter(s => s.kind === "floor").map(s => s.block))].map(b => {
@@ -336,12 +346,14 @@ function venueMapSvg(venue, prod, lang, VC, { seats = VENUE.allSeats(venue, prod
   // 展覽館只用一部分（製作有 partition）：畫出隔間牆，圖裁到牆為止
   const ar = VENUE.area(venue, prod);
   //   舞台不靠牆（front）：舞台後面是後台，畫一條幕、圖從幕前面開始
+  //   球場、田徑場（地板有外形，看台一圈）：幕只畫舞台那麼寬，圖不裁（舞台後面還有看台）
+  const ring = !!venue.floor.shape;
   const backstage = ar.z0 > -venue.floor.d / 2 + 0.5;
-  const hline = z => `<line class="vm-partition" x1="${mx(-venue.shell.walls.x)}" y1="${mz(z)}" x2="${mx(venue.shell.walls.x)}" y2="${mz(z)}"/>`;
-  const wallSvg = (ar.wall != null ? hline(ar.wall) : "") + (backstage ? hline(ar.z0) : "");
+  const hline = (z, hw = venue.shell.walls.x) => `<line class="vm-partition" x1="${mx(-hw)}" y1="${mz(z)}" x2="${mx(hw)}" y2="${mz(z)}"/>`;
+  const wallSvg = (ar.wall != null ? hline(ar.wall) : "") + (backstage ? hline(ar.z0, ring ? prod.stage.w / 2 : undefined) : "");
   let svg = VENUE.mapSvg(venue, { seats, scale: S, lang, label: esc(label), extra: wallSvg + stageSvg + floorGroups + markSvg });
-  if (ar.wall != null || backstage) svg = svg.replace(/viewBox="0 0 ([\d.]+) ([\d.]+)"/, (m, w, h) => {
-    const y0 = backstage ? mz(ar.z0 - 2) : 0, y1 = ar.wall != null ? mz(ar.wall + 2) : +h;
+  if (ar.wall != null || (backstage && !ring)) svg = svg.replace(/viewBox="0 0 ([\d.]+) ([\d.]+)"/, (m, w, h) => {
+    const y0 = backstage && !ring ? mz(ar.z0 - 2) : 0, y1 = ar.wall != null ? mz(ar.wall + 2) : +h;
     return `viewBox="0 ${y0} ${w} ${+(y1 - y0).toFixed(1)}"`;
   });
   // 舞台後方的區（可能不賣）在圖上淡一點
@@ -2426,20 +2438,24 @@ function renderLang(L) {
 
   // ── 3D 場館頁（venue/<id>/）：獨立靜態頁，不載主站腳本；頁面腳本和資料內嵌，3D 另外載 ──
   //    版面：全螢幕，整頁就是場館畫面，按鈕、選單浮在上面（不套主站頂欄、頁尾）；介面元件在 scripts/venue-ui.mjs，這裡只準備資料
-  for (const venue of VENUES) {
-    const tour = venueTour(venue);
-    const prod = tour && PRODUCTIONS[tour.production || tour.id];
+  for (const { v: venue, tour, prod, demo } of VENUE_PAGES) {
     const VC = VENUE_COPY[L.code];
-    if (!prod || !VC) continue;
+    if (!VC) continue;
     const rest = `venue/${venue.id}/`;
     const url = home + rest;
     if (L.code === "zh") urls.push(rest);
     const vf = (str, ...a) => String(str).replace(/\{(\d)\}/g, (m, i) => a[+i]);
     const vName = venue.name[L.code], vCity = venue.city[L.code];
-    const title = vf(VC.title, vName), desc = vf(VC.desc, vName, vCity);
+    // 示意場館的舞台照 Ado 哪一場擺（製作裡的 demoBasis）
+    const basis = demo ? ((VENUE.layout(venue, prod).demoBasis || {})[L.code] || tour.copy[L.code].shortName) : "";
+    // Ado 以前在這裡開過、目前沒有新場次（製作配置寫 demoPast）：說明文字用過去式
+    const past = demo && !!VENUE.layout(venue, prod).demoPast;
+    // 中文的數字前面補空格：「在 2025 年 Hibana…」（Taipei／Kaohsiung 的 basis 不是數字開頭，不受影響）
+    const basisTpl = L.code === "zh" && /^\d/.test(basis) ? " " + basis : basis;
+    const title = vf(demo ? VC.demoTitle : VC.title, vName), desc = vf(demo ? (past ? VC.demoDescPast : VC.demoDesc) : VC.desc, vName, vCity, basisTpl);
     const tc = tour.copy[L.code];
     const tourRest = `tour/${tour.id}/`;
-    const shows = (tour.shows || []).filter(sh => sh.venue3d === venue.id);
+    const shows = demo ? [] : (tour.shows || []).filter(sh => sh.venue3d === venue.id);
 
     // 迷你座位圖（跟場館列表的縮圖同一張，見 venueMapSvg）
     const seats = VENUE.allSeats(venue, prod);
@@ -2466,7 +2482,7 @@ function renderLang(L) {
       })
     })).filter(g => g.songs.length);
     const cfg = {
-      brand: L.name, tourName: tc.shortName, venueName: vName,
+      brand: L.name, tourName: demo ? `${tc.shortName}・${VC.demoTag}` : tc.shortName, venueName: vName,
       // 座位心得（venues/notes/<id>.json，人工審核後才放）和投稿表單（同 app.js 的回報表單：歌曲欄放「座位心得＋座號」）
       notes: (() => { const f = path.join(root, "venues/notes", `${venue.id}.json`); return fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, "utf8")) : []; })(),
       form: { url: REPORT_FORM, entry: "1258710218" },
@@ -2480,13 +2496,15 @@ function renderLang(L) {
         return { date: sh.date, start: sh.start, label };
       }),
       asset: `${L.dir ? "../" : ""}assets/venue3d.js${VENUE3DV ? `?v=${VENUE3DV}` : ""}`,
+      // 示意場館：主螢幕不寫巡演名，改成「示意畫面」和舞台照 Ado 哪一場擺
+      screenText: demo ? { title: VC.demoScreen, sub: (VENUE.layout(venue, prod).demoScreenSub || {})[L.code] || vf(VC.demoScreenSub, basis) } : null,
       t: Object.fromEntries(RUNTIME_KEYS.map(k => [k, VC[k]]))
     };
 
     // 頁面本體：scripts/venue-ui.mjs 的元件組起來（每個場館同一套全螢幕版面）
     const fullMain = venueUi.venuePage({
-      L, VC, venue, vName, h1: vf(VC.h1, vName), mapHtml, shows, tc, tourRest, fmtShow, reportForm: REPORT_FORM, cfgJson: json(cfg),
-      venues: VENUES.filter(v => { const t = venueTour(v); return t && PRODUCTIONS[t.production || t.id]; })
+      L, VC, venue, vName, h1: vf(VC.h1, vName), mapHtml, shows, tc, tourRest, fmtShow, reportForm: REPORT_FORM, cfgJson: json(cfg), demo, demoNote: demo ? vf(past ? VC.demoNotePast : VC.demoNote, basisTpl) : "", demoShort: demo ? (past ? VC.demoShortPast : VC.demoShort) : "",
+      venues: VENUE_PAGES.map(x => x.v)
     });
 
     const venueLd = {
@@ -2495,7 +2513,7 @@ function renderLang(L) {
         {
           "@type": "WebPage", "@id": `${url}#webpage`, "url": url, "name": title, "description": desc, "inLanguage": L.html,
           "isPartOf": { "@type": "WebSite", "@id": `${home}#website` },
-          "about": { "@type": "StadiumOrArena", "name": venue.name.ja, "alternateName": [venue.name.en, venue.name.zh], "address": { "@type": "PostalAddress", "addressLocality": venue.city.en, "addressCountry": "JP" } },
+          "about": { "@type": "StadiumOrArena", "name": venue.country === "TW" ? venue.name.zh : venue.name.ja, "alternateName": venue.country === "TW" ? [venue.name.en, venue.name.ja] : [venue.name.en, venue.name.zh], "address": { "@type": "PostalAddress", "addressLocality": venue.city.en, "addressCountry": venue.country || "JP" } },
           "dateModified": venue.updated || UPDATED,
           "breadcrumb": { "@id": `${url}#breadcrumb` }
         },
@@ -2503,7 +2521,8 @@ function renderLang(L) {
           "@type": "BreadcrumbList", "@id": `${url}#breadcrumb`,
           "itemListElement": [
             { "@type": "ListItem", "position": 1, "name": L.name, "item": home },
-            { "@type": "ListItem", "position": 2, "name": tc.shortName, "item": home + tourRest },
+            // 示意場館沒有巡演可連：第二層是場館列表
+            demo ? { "@type": "ListItem", "position": 2, "name": VC.listH1, "item": home + "venue/" } : { "@type": "ListItem", "position": 2, "name": tc.shortName, "item": home + tourRest },
             { "@type": "ListItem", "position": 3, "name": VC.nav, "item": url }
           ]
         }
@@ -2566,28 +2585,32 @@ ${fullMain.replace("<!-- vf:langs -->", langs)}
   //    國家、地區的名稱和順序在 shared/venue-copy.js 的 countries；場館資料寫代碼（country、region）
   {
     const VC = VENUE_COPY[L.code];
-    const listed = VENUES.map(v => ({ v, tour: venueTour(v) })).filter(x => x.tour && PRODUCTIONS[x.tour.production || x.tour.id]);
+    const listed = VENUE_PAGES;
     if (VC && listed.length > 1) {
       const rest = "venue/", url = home + rest;
       if (L.code === "zh") urls.push(rest);
       const vf = (str, ...a) => String(str).replace(/\{(\d)\}/g, (m, i) => a[+i]);
       const showsOf = (v, tour) => tour.shows.filter(sh => sh.venue3d === v.id);
+      // 卡片、主視覺的場次那一行：示意場館寫「尚無場次・示意」
+      const showLine = ({ v, tour, prod, demo }) => {
+        if (demo) return VENUE.layout(v, prod).demoPast ? VC.listDemoPast : VC.listDemo;
+        const shows = showsOf(v, tour);
+        const dates = shows.map(sh => { const [, m, d] = sh.date.split("-").map(Number); return L.code === "en" ? `${["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][m - 1]} ${d}` : `${m}/${d}`; });
+        return `${vf(VC.listShows, shows.length)}・${dates.join(L.code === "en" ? ", " : "、")}`;
+      };
       for (const { v } of listed) {
         const c = VC.countries[v.country];
         if (!c || !c.regions[v.region]) throw new Error(`venue list: ${v.id} 的 country／region（${v.country}／${v.region}）不在 shared/venue-copy.js 的 countries（${L.code}）`);
       }
-      const card = ({ v, tour }) => {
-        const shows = showsOf(v, tour);
-        const dates = shows.map(sh => { const [, m, d] = sh.date.split("-").map(Number); return L.code === "en" ? `${["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][m - 1]} ${d}` : `${m}/${d}`; });
-        return `<li><a class="venue-card" href="venue/${v.id}/">
-          <span class="venue-card-map">${venueMapSvg(v, PRODUCTIONS[tour.production || tour.id], L.code, VC, { thumb: true })}</span>
+      const card = x => `<li><a class="venue-card${x.demo ? " is-demo" : ""}" href="venue/${x.v.id}/">
+          <span class="venue-card-map">${venueMapSvg(x.v, x.prod, L.code, VC, { thumb: true })}</span>
           <span class="venue-card-body">
-            <strong class="venue-card-name">${esc(v.name[L.code])}</strong>
-            <span class="venue-card-meta"><span>${esc(v.city[L.code])}</span><span>${esc(vf(VC.listShows, shows.length))}・${esc(dates.join(L.code === "en" ? ", " : "、"))}</span></span>
+            <strong class="venue-card-name">${esc(x.v.name[L.code])}</strong>
+            <span class="venue-card-meta"><span>${esc(x.v.city[L.code])}</span><span>${esc(showLine(x))}</span></span>
           </span>
         </a></li>`;
-      };
-      const firstShow = x => showsOf(x.v, x.tour).map(sh => sh.date).sort()[0] || "";
+      // 有場次的照第一場日期排，示意場館排最後
+      const firstShow = x => (x.demo ? "9999" : showsOf(x.v, x.tour).map(sh => sh.date).sort()[0] || "");
       const groups = Object.entries(VC.countries).map(([code, c]) => ({
         code, name: c.name,
         regions: Object.entries(c.regions).map(([rc, rName]) => ({
@@ -2597,17 +2620,16 @@ ${fullMain.replace("<!-- vf:langs -->", langs)}
       // 主視覺：暗舞台上斜躺一張霓虹藍圖的場館平面圖，慢慢轉；每 4 秒換一個場館，滑到左邊的場館名就換成那一個；
       // 滑鼠帶動平面圖傾斜，往下捲時攤平（跟其他頁同一套 .stage-hero：往下捲縮成圓角卡）
       const heroVenues = listed.slice().sort((a, b) => firstShow(a).localeCompare(firstShow(b)));
-      const heroItem = ({ v, tour }, i) => {
-        const shows = showsOf(v, tour);
-        const dates = shows.map(sh => { const [, m, d] = sh.date.split("-").map(Number); return L.code === "en" ? `${["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][m - 1]} ${d}` : `${m}/${d}`; });
+      const heroItem = (x, i) => {
+        const { v } = x;
         return `<li><a class="vh-item${i ? "" : " is-on"}" href="venue/${v.id}/" data-vh="${i}">
             <span class="vh-n" aria-hidden="true">${String(i + 1).padStart(2, "0")}</span>
             <span class="vh-name">${esc(v.name[L.code])}</span>
-            <span class="vh-meta">${esc(v.city[L.code])}・${esc(vf(VC.listShows, shows.length))}・${esc(dates.join(L.code === "en" ? ", " : "、"))}</span>
+            <span class="vh-meta">${esc(v.city[L.code])}・${esc(showLine(x))}</span>
             <svg class="vh-go" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
           </a></li>`;
       };
-      const heroPlane = ({ v, tour }, i) => `<div class="vh-plane${i ? "" : " is-on"}" data-vh="${i}">${venueMapSvg(v, PRODUCTIONS[tour.production || tour.id], L.code, VC, { thumb: true })}</div>`;
+      const heroPlane = ({ v, prod }, i) => `<div class="vh-plane${i ? "" : " is-on"}" data-vh="${i}">${venueMapSvg(v, prod, L.code, VC, { thumb: true })}</div>`;
       const listMain = `<main class="col venue-main venue-list-main" id="main">
       <section class="stage-hero venue-hero" aria-labelledby="venueListH">
         <div class="stage-band venue-band" id="venueStage">

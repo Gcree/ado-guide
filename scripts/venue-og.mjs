@@ -59,7 +59,7 @@ async function shoot(url, lines) {
     const grad = g.createLinearGradient(0, h * 0.45, 0, h);
     grad.addColorStop(0, "rgba(2,3,8,0)"); grad.addColorStop(1, "rgba(2,3,8,.88)");
     g.fillStyle = grad; g.fillRect(0, 0, w, h);
-    const font = 'system-ui, "Hiragino Sans", "Noto Sans JP", "PingFang TC", sans-serif';
+    const font = 'system-ui, "Hiragino Sans", "Noto Sans JP", "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif';
     g.fillStyle = "#fff"; g.textBaseline = "alphabetic";
     g.font = `800 64px ${font}`; g.fillText(lines[0], 56, h - 118);
     g.font = `600 30px ${font}`; g.globalAlpha = .86; g.fillText(lines[1], 56, h - 70);
@@ -73,8 +73,10 @@ let n = 0;
 for (const f of fs.readdirSync(path.join(root, "venues")).filter(f => f.endsWith(".js"))) {
   const venue = require(path.join(root, "venues", f));
   if (only.length && !only.includes(venue.id)) continue;
-  const tour = TOURS.find(t => (t.shows || []).some(sh => sh.venue3d === venue.id));
-  const prod = tour && PRODUCTIONS[tour.production || tour.id];
+  // 有場次的照場次的巡演；示意場館（沒有場次，主打巡演的製作寫了 demo）照那個製作
+  const real = TOURS.find(t => (t.shows || []).some(sh => sh.venue3d === venue.id));
+  const tour = real || TOURS.find(t => t.active && (((PRODUCTIONS[t.production || t.id] || {}).venues || {})[venue.id] || {}).demo);
+  const prod = tour && PRODUCTIONS[tour.production || tour.id] && V.forVenue(PRODUCTIONS[tour.production || tour.id], venue);
   if (!prod) continue;
   const out = path.join(root, "assets/venue-og", venue.id);
   fs.mkdirSync(out, { recursive: true });
@@ -83,9 +85,12 @@ for (const f of fs.readdirSync(path.join(root, "venues")).filter(f => f.endsWith
   const names = `${venue.name.ja} · ${venue.name.en}`, tag = "3D SEAT VIEW · ado.kuti.cc";
   fs.writeFileSync(path.join(out, "index.jpg"), await shoot(`${BASE}venue/${venue.id}/`, [venue.name.ja, venue.name.en, tag]));
   n++;
+  // 示意場館（沒有場次）只做總覽一張：大巨蛋、世運各有兩百多區，每區一張太慢、太佔空間（使用者 2026-12-11 決定）；
+  //   沒有分區圖的場館不做每區分享頁（build.mjs 的 shareBlocks 只挑有圖的區），分享座位連結時用總覽圖
+  if (!real) { console.log(` ${venue.id}（示意，只做總覽）`); continue; }
   for (const b of [...new Set(seats.map(s => s.block))]) {
     const s = V.blockSeat(seats, b), code = V.seatCode(s);
-    const label = s.kind === "floor" ? `ARENA ${b}` : `BLOCK ${b}`;
+    const label = s.kind === "floor" ? `ARENA ${b}` : `BLOCK ${V.blockName(venue, b)}`;
     fs.writeFileSync(path.join(out, `${b.toLowerCase()}.jpg`), await shoot(`${BASE}venue/${venue.id}/?seat=${code}`, [label, names, `${code} · ${tag}`]));
     n++;
     process.stdout.write(".");

@@ -617,16 +617,59 @@ await test("平地場館 Port Messe 名古屋：ブリージア座位、地板�
   }
 });
 
+await test("示意場館（臺北大巨蛋、世運、林口）：沒有場次也有頁面，標示示意、不連巡演頁、不顯示票種，三位數區號、英數區號、林口的顏色區號都找得到", async page => {
+  await page.goto(BASE + "venue/taipei-dome/?seat=113-20-10");
+  assert.match(await page.textContent("h1"), /臺北大巨蛋/);
+  assert.match(await page.textContent(".vf-venue .venue-tag"), /示意/);
+  assert.match(await page.textContent(".vf-demo-note"), /Ado 目前沒有在這裡的場次/);
+  assert.match(await page.textContent("#venueSeatName"), /113 區 20 排 10 號/);
+  assert.doesNotMatch(await page.textContent("#venueStats"), /票種|席（預測）/);
+  assert.equal(await page.locator('#vfMenu a[href^="tour/"]').count(), 0, "示意場館不連巡演頁");
+  assert.equal(await page.locator("#venueCountdown:not([hidden])").count(), 0, "沒有場次就沒有倒數");
+  assert.deepEqual(await page.$$eval("#venueBlock optgroup", gs => gs.map(g => g.label)), ["地板", "B1", "L2", "L3", "L4", "L5"]);
+  await page.fill("#venueCode", "509區8排15號");
+  await page.press("#venueCode", "Enter");
+  await page.waitForFunction(() => /509 區 8 排 15 號/.test(document.getElementById("venueSeatName").textContent));
+  await page.goto(BASE + "en/venue/kaohsiung-national-stadium/?seat=E08-10-6");
+  assert.match(await page.textContent(".vf-venue .venue-tag"), /Mock-up/);
+  assert.match(await page.textContent("#venueSeatName"), /E08/);
+  assert.equal(await page.locator('#vfMenu a[href^="tour/"]').count(), 0);
+  // 林口：區名照票面（黃2B-1），網址用英文代號；2F 最前排是第 15 排、3F 有第 0 排
+  await page.goto(BASE + "venue/ntsu-arena/?seat=Y2B-1-15-5");
+  assert.match(await page.textContent(".vf-venue .venue-tag"), /示意/);
+  assert.match(await page.textContent("#venueSeatName"), /黃2B-1 區 15 排 5 號/);
+  assert.deepEqual(await page.$$eval("#venueBlock optgroup", gs => gs.map(g => g.label)), ["地板", "2F", "3F"]);
+  assert.ok((await page.$$eval("#venueBlock option", os => os.map(o => o.textContent))).includes("2F 黃2B-1"));
+  assert.match(await page.textContent(".venue-map"), /藍3B-1/);
+  await page.fill("#venueCode", "藍3A-1區 0排 10號");
+  await page.press("#venueCode", "Enter");
+  await page.waitForFunction(() => /藍3A-1 區 0 排 10 號/.test(document.getElementById("venueSeatName").textContent));
+  assert.match(page.url(), /seat=L3A-1-0-10/);
+  await page.fill("#venueCode", "平面特C區 3排 20號");
+  await page.press("#venueCode", "Enter");
+  await page.waitForFunction(() => /地板 C 區 3 排 20 號/.test(document.getElementById("venueSeatName").textContent));
+  // 首頁「3D 場館」卡挑的是有場次的場館
+  await page.goto(BASE);
+  assert.equal(await page.locator(".hl-plan .venue-map-thumb").count(), 1);
+  assert.doesNotMatch(await page.innerHTML(".hl-plan"), /data-block="(113|E08|Y2B-1)"/);
+});
+
 await test("場館列表頁：照國家 → 地區分組、每個場館一張有平面圖的卡、三種語言、場館頁連回列表", async page => {
-  for (const [dir, h, country, regions] of [["", "沉浸導覽", "日本", ["關東", "中部", "關西"]], ["en/", "Immersive View", "Japan", ["Kanto", "Chubu", "Kansai"]], ["jp/", "没入ビュー", "日本", ["関東", "中部", "関西"]]]) {
+  for (const [dir, h, countries, regions, demo, demoPast] of [
+    ["", "沉浸導覽", ["日本", "台灣"], ["關東", "中部", "關西", "北部", "南部"], "尚無場次・示意", "沒有新場次・示意"],
+    ["en/", "Immersive View", ["Japan", "Taiwan"], ["Kanto", "Chubu", "Kansai", "Northern Taiwan", "Southern Taiwan"], "No shows yet · mock-up", "No new shows · mock-up"],
+    ["jp/", "没入ビュー", ["日本", "台湾"], ["関東", "中部", "関西", "北部", "南部"], "公演なし・イメージ", "新しい公演なし・イメージ"]
+  ]) {
     await page.goto(BASE + dir + "venue/");
     assert.equal((await page.textContent("h1")).trim(), h);
-    assert.deepEqual(await page.$$eval(".venue-country-h", hs => hs.map(x => x.textContent.trim())), [country]);
+    assert.deepEqual(await page.$$eval(".venue-country-h", hs => hs.map(x => x.textContent.trim())), countries);
     assert.deepEqual(await page.$$eval(".venue-region-h", hs => hs.map(x => x.textContent.trim())), regions);
     const hrefs = await page.$$eval(".venue-card", as => as.map(a => a.getAttribute("href")));
-    assert.deepEqual(hrefs, ["venue/ariake-arena/", "venue/port-messe-nagoya/", "venue/asue-arena-osaka/"]);
+    assert.deepEqual(hrefs, ["venue/ariake-arena/", "venue/port-messe-nagoya/", "venue/asue-arena-osaka/", "venue/ntsu-arena/", "venue/taipei-dome/", "venue/kaohsiung-national-stadium/"]);
     // 縮圖是場館平面圖：每張卡一張 SVG，有看台和舞台，不能被聚焦
-    assert.deepEqual(await page.$$eval(".venue-card", as => as.map(a => !!a.querySelector("svg.venue-map-thumb .vm-stage") && !a.querySelector("svg [tabindex]"))), [true, true, true]);
+    assert.ok((await page.$$eval(".venue-card", as => as.map(a => !!a.querySelector("svg.venue-map-thumb .vm-stage") && !a.querySelector("svg [tabindex]")))).every(Boolean));
+    // 台灣三個是示意場館（Ado 目前沒有排在那裡的場次）：卡片寫「尚無場次・示意」；林口 Ado 2025 年開過，寫「沒有新場次・示意」
+    assert.deepEqual(await page.$$eval(".venue-card.is-demo .venue-card-meta span:last-child", ss => ss.map(x => x.textContent.trim())), [demoPast, demo, demo]);
   }
   await page.click('.venue-card[href="venue/asue-arena-osaka/"]');
   await page.waitForURL(/asue-arena-osaka/);

@@ -4060,7 +4060,8 @@ a.home-link:focus-visible {
 }
 
 .hl-plan .venue-map .vm-block[data-level="3F"] .vm-fixed,
-.hl-plan .venue-map .vm-block[data-level="4F"] .vm-fixed {
+.hl-plan .venue-map .vm-block[data-level="4F"] .vm-fixed,
+.hl-plan .venue-map .vm-block:is([data-level="L3"], [data-level="L4"], [data-level="L5"]) .vm-fixed {
   fill: color-mix(in srgb, var(--text) 16%, transparent);
 }
 
@@ -17864,8 +17865,8 @@ main.col.venue-main {
 .venue-map .vm-retractable,
 .venue-map .vm-floor-seats { fill: color-mix(in srgb, var(--faint) 40%, transparent); stroke: var(--ground); stroke-width: 1; transition: fill .15s; }
 .venue-map .vm-block { cursor: pointer; outline: none; }
-.venue-map .vm-block[data-level="3F"] .vm-fixed { fill: color-mix(in srgb, var(--faint) 28%, transparent); }
-.venue-map .vm-block[data-level="4F"] .vm-fixed { fill: color-mix(in srgb, var(--faint) 18%, transparent); }
+.venue-map .vm-block:is([data-level="3F"], [data-level="L3"], [data-level="L4"]) .vm-fixed { fill: color-mix(in srgb, var(--faint) 28%, transparent); }
+.venue-map .vm-block:is([data-level="4F"], [data-level="L5"]) .vm-fixed { fill: color-mix(in srgb, var(--faint) 18%, transparent); }
 .venue-map .vm-block.is-behind { opacity: .45; }
 .venue-map .vm-block:hover .vm-fixed,
 .venue-map .vm-block:hover .vm-retractable,
@@ -18117,7 +18118,8 @@ main.col.venue-list-main {
 }
 
 .venue-band .venue-map .vm-block[data-level="3F"] .vm-fixed,
-.venue-band .venue-map .vm-block[data-level="4F"] .vm-fixed {
+.venue-band .venue-map .vm-block[data-level="4F"] .vm-fixed,
+.venue-band .venue-map .vm-block:is([data-level="L3"], [data-level="L4"], [data-level="L5"]) .vm-fixed {
   fill: rgba(45, 199, 255, .07);
 }
 
@@ -18959,6 +18961,29 @@ main.col.venue-list-main {
   flex: none;
   margin: 0;
   font-size: 10px;
+}
+
+/* 示意場館（Ado 沒有在這裡的場次）：座位卡場館名下面一行小字說明；標籤換成粉紅，跟「預測」分開 */
+.venue-tag.is-demo,
+.venue-disclaimer.is-demo strong {
+  background: color-mix(in srgb, #f472b6 22%, transparent);
+  color: #f9a8d4;
+}
+
+.vf-demo-note {
+  margin: 2px 8px 4px;
+  font-size: 11px;
+  line-height: 1.4;
+  color: #f9a8d4;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.vf-menu .vf-menu-demo {
+  padding: 8px 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: color-mix(in srgb, currentColor 80%, transparent);
 }
 
 .venue-full .vf-map {

@@ -73,7 +73,8 @@ export function seatCard(c) {
   // 座位卡很窄：場館有短名（venue.short）就用短名，完整名稱放 title
   const short = venue.short && venue.short[L.code];
   return `<section class="vf-card vf-seatcard" aria-label="${esc(VC.map)}">
-        <div class="vf-venue"><span${short ? ` title="${esc(vName)}"` : ""}>${esc(short || vName)}</span><span class="venue-tag">${esc(VC.predicted)}</span>${collapse("vfTlBtn", "vf-mini", UI.minTl, UI.maxTl, ICO.up)}</div>
+        <div class="vf-venue"><span${short ? ` title="${esc(vName)}"` : ""}>${esc(short || vName)}</span><span class="venue-tag${c.demo ? " is-demo" : ""}">${esc(c.demo ? VC.demoTag : VC.predicted)}</span>${collapse("vfTlBtn", "vf-mini", UI.minTl, UI.maxTl, ICO.up)}</div>
+        ${c.demo ? `<p class="vf-demo-note" role="note">${esc(c.demoShort || VC.demoShort)}</p>` : ""}
         <figure class="venue-map-wrap vf-map">
           ${c.mapHtml}
           <figcaption class="sr-only">${esc(VC.map)}</figcaption>
@@ -173,7 +174,7 @@ export function seatTab(c) {
   return `<section class="venue-info is-empty" id="venueInfo" aria-live="polite" aria-labelledby="venueSeatName">
             <dl class="venue-stats" id="venueStats"></dl>
             <div class="vf-steps">
-              ${stepBox(c, "venueRow", VC.row, "row", `<input id="venueRow" type="number" inputmode="numeric" min="1" max="99">`)}
+              ${stepBox(c, "venueRow", VC.row, "row", `<input id="venueRow" type="number" inputmode="numeric" min="0" max="99">`)}
               ${stepBox(c, "venueNum", VC.num, "num", `<input id="venueNum" type="number" inputmode="numeric" min="1" max="999">`)}
               ${stepBox(c, "vfZoom", UI.zoom, "zoom", `<output id="vfZoom" for="venueStage">1.0x</output>`)}
             </div>
@@ -193,6 +194,7 @@ export function seatTab(c) {
                 ${pill("venueCopy", ICO.link, VC.copy, "", "venue-copy")}
                 ${pill("venueCardBtn", ICO.camera, VC.card, " hidden", "venue-copy")}
               </div>
+              ${c.demo ? `<p class="venue-disclaimer is-demo"><strong>${esc(VC.demoTag)}</strong>${esc(c.demoNote)}</p>` : ""}
               <p class="venue-disclaimer" id="venueDisclaimer"><strong>${esc(VC.predicted)}</strong>${esc(VC.disclaimer)}</p>
             </div>
           </section>`;
@@ -282,8 +284,8 @@ export function menu(c) {
     <p class="venue-countdown" id="venueCountdown" aria-live="off" hidden></p>
     <h2>${esc(UI.thisVenue)}</h2>
     <ul>
-      ${shows.map(sh => `<li><a href="${tourRest}#show-${esc(sh.id)}"><b>${esc(c.fmtShow(sh))}</b><small>${esc(tc.name)}${sh.note && sh.note[L.code] ? `・${esc(sh.note[L.code])}` : ""}</small></a></li>`).join("")}
-      <li><a href="${tourRest}">${esc(VC.toTour)}</a></li>
+      ${c.demo ? `<li class="vf-menu-demo">${esc(c.demoNote)}</li>` : `${shows.map(sh => `<li><a href="${tourRest}#show-${esc(sh.id)}"><b>${esc(c.fmtShow(sh))}</b><small>${esc(tc.name)}${sh.note && sh.note[L.code] ? `・${esc(sh.note[L.code])}` : ""}</small></a></li>`).join("")}
+      <li><a href="${tourRest}">${esc(VC.toTour)}</a></li>`}
       <li><a href="guide/#check">${esc(VC.toCheck)}</a></li>
       ${venues.length > 1 ? `<li><a href="venue/">${esc(UI.venues)}</a></li>` : ""}
     </ul>
@@ -292,7 +294,7 @@ export function menu(c) {
       <li><a href="./">${esc(UI.home)}</a></li>
       <li><a href="songs/">${esc(UI.songs)}</a></li>
       <li><a href="guide/">${esc(UI.guide)}</a></li>
-      <li><a href="${tourRest}">${esc(tc.shortName)}</a></li>
+      ${c.demo ? "" : `<li><a href="${tourRest}">${esc(tc.shortName)}</a></li>`}
     </ul>
     <h2>${esc(UI.lang)}</h2>
     <p class="vf-langs"><!-- vf:langs --></p>
@@ -300,7 +302,7 @@ export function menu(c) {
 }
 
 // ── 整頁 <main>：上面幾塊組起來，最後放頁面腳本要的設定（cfgJson 是已經轉好的 JSON） ──
-// ctx：{ L, VC, venue, vName, mapHtml, venues（有 3D 頁的場館）, shows, tc, tourRest, fmtShow, reportForm, cfgJson }
+// ctx：{ L, VC, venue, vName, mapHtml, venues（有 3D 頁的場館）, shows, tc, tourRest, fmtShow, reportForm, cfgJson, demo（示意場館：沒有場次，不連巡演頁） }
 export function venuePage(ctx) {
   const c = { ...ctx, UI: ctx.VC.ui };
   return `<main class="vf venue-app" id="main">

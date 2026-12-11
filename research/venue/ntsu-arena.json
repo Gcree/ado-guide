@@ -1,0 +1,82 @@
+{
+  "id": "ntsu-arena",
+  "updated": "2026-12-11",
+  "note": "venues/ntsu-arena.js 每個數字的出處。official＝場館官方；press＝新聞報導；chart＝演唱會售票座位圖（只拿來讀擺法，圖不放上網站）；photo＝現場照片（只拿來讀擺法）；secondary＝第三方整理；estimate＝推估。Ado 目前沒有排在這個場館的場次，場館頁是示意，舞台照 Ado 2025 年在這裡的那一場擺（productions/utattemita-2027.js 的 demo 配置）。",
+  "sources": [
+    {
+      "id": "capacity",
+      "kind": "secondary",
+      "title": "林口體育館（國立體育大學綜合體育館）場館介紹",
+      "publisher": "演唱會視角（twconcertview）",
+      "url": "https://twconcertview.com/?venue=lta",
+      "accessed": "2026-12-11",
+      "usedFor": "容量：固定座位 11,000 席、活動座位 4,000 席、最多 15,000 人；場館分看台區、搖滾區；看台區名是顏色（黃、橙、藍）＋號碼＋層＋分區（例：橙1B-2、黃2A-2）"
+    },
+    {
+      "id": "aespa-tvbs",
+      "kind": "press",
+      "title": "aespa 林口體育館演唱會座位整理",
+      "publisher": "TVBS 新聞",
+      "url": "https://news.tvbs.com.tw/entertainment/2494025",
+      "accessed": "2026-12-11",
+      "usedFor": "容量同上（最大 15,000、固定約 11,000、活動約 4,000）；看台前方 3 排不等有欄杆；靠舞台的黃1B、橙1B 一帶視線受影響"
+    },
+    {
+      "id": "acon-bw",
+      "kind": "press",
+      "title": "ACON 2026 林口體育館座位圖懶人包",
+      "publisher": "商業周刊",
+      "url": "https://www.businessweekly.com.tw/style/blog/3021307",
+      "accessed": "2026-12-11",
+      "usedFor": "層名：3 樓看台（A 層）、2 樓看台（B 層）；排號：A 層從第 0 排往後遞增，B 層最前排是第 15 排、往後遞減到第 1 排；看台座號單號、雙號各自連號"
+    },
+    {
+      "id": "ado-chart",
+      "kind": "chart",
+      "title": "2025 Ado 世界巡迴演唱會 台北站 票價座位圖",
+      "publisher": "寬宏售票（轉載：CP值 cpok.tw）",
+      "url": "https://cpok.tw/56183",
+      "accessed": "2026-12-11",
+      "usedFor": "Ado WORLD TOUR 2025「Hibana」台北場（2025-05-11 18:00）的配置：舞台在一端；平面特 A、B 在前，特 C、D 在後，C、D 中間後面是控台；看台每一區的名字和位置（黃在面向舞台左手邊、橙在右手邊、藍在對面；B 層 4880 元在內圈、A 層 3880／2880 元在外圈）；緊貼舞台的黃1B-2、橙1B-1、黃1A-1、橙1A-2 是只標區名、沒有票價的白框；票價說明：4880 票區第 15 排是第 1 排、最靠近舞台；3880、2880 票區第 0 排最靠近舞台。圖只看不存"
+    },
+    {
+      "id": "ado-tvbs",
+      "kind": "press",
+      "title": "Ado 台灣演唱會 2025 林口體育館",
+      "publisher": "TVBS 新聞",
+      "url": "https://news.tvbs.com.tw/entertainment/2689538",
+      "accessed": "2026-12-11",
+      "usedFor": "日期、場館、票價 2,880／3,880／4,880／5,880、實名制入場"
+    },
+    {
+      "id": "ado-photo",
+      "kind": "photo",
+      "title": "現場照片（2F 側面看台，2025-05-11 開演前）",
+      "publisher": "本站使用者提供（iPhone 15 Pro，未公開）",
+      "accessed": "2026-12-11",
+      "usedFor": "舞台分三層（使用者看照片說明）：最下面原本的舞台底（鼓組、樂團在這層）、中間比籠子寬的 LED 平台、最上面籠子；地板排的是折疊椅（平面區是坐席），中間一條直走道；舞台很低（約 1.5m），兩側有鷹架塔、上面一排燈桁架，後面是黑幕；舞台後面沒有看台；對面 2F 看台最前排在地板上方約 2.5–3m 的牆上，2F、3F 之間有一圈走道；場館中間吊著一組喇叭。照片不放上網站"
+    }
+  ],
+  "facts": [
+    { "key": "official.totalFixed", "value": "11,000 席", "source": "capacity" },
+    { "key": "地板", "value": "4,104 席（特 A、B 各 1,120，特 C、D 各 932）", "source": "capacity", "note": "推估：官方活動座位約 4,000；每區 40 席寬、28 排，U 字底弧線外的裁掉" },
+    { "key": "看台的區", "value": "B 層（2F）22 區、A 層（3F）20 區，名字和順序照 Ado 座位圖", "source": "ado-chart" },
+    { "key": "兩層的席數", "value": "B 層 4,400、A 層 6,600", "source": "capacity", "note": "推估：官方只有固定座位總數；A 層排數多、繞得比較遠，分得比較多" },
+    { "key": "排號", "value": "B 層 15 排，最前排是第 15 排；A 層從第 0 排開始", "source": "acon-bw" },
+    { "key": "場館尺寸", "value": "看台前緣是 U 字：兩側直線相距 46m，對面是半圓；舞台端到對面約 72m", "source": "ado-chart", "note": "推估：照座位圖的比例，沒有官方尺寸" },
+    { "key": "levels", "value": "2F 最前排 2.6m、3F 最前排 11m", "source": "ado-photo", "note": "推估" },
+    { "key": "示意舞台（Ado 2025 台北場的擺法）", "value": "舞台三層：舞台底寬 36m、深 12m、高 1.5m，上面是 LED 平台（寬 20m、深 5m、高 4m，正面整片 LED），最上面是籠子；主螢幕 16×9m、兩側 4×8m；黃1B-2、橙1B-1、黃1A-1、橙1A-2 當作沒賣", "source": "ado-chart", "note": "舞台位置、地板分區、沒賣的區照座位圖；寬度照照片（舞台幾乎跟地板一樣寬），其他尺寸推估；那場的螢幕在照片上看不清楚，大小是推估" }
+  ],
+  "checks": [
+    "看台總數 11,000（scripts/check-data.mjs、shared/venue.test.mjs）；地板＋看台 15,104，接近官方最多 15,000 人"
+  ],
+  "open": [
+    "場館的官方尺寸（地板長寬、看台高度、屋頂高度）",
+    "每一區的席數、每排席數（只有總數）",
+    "號碼方向（面向場內從左到右是推估；看台單雙號各自連號沒有做）",
+    "那場的螢幕位置和大小、Ado 是不是在箱子裡唱",
+    "控台（特 C、D 中間後面）沒有挖掉",
+    "入口（座位圖上有黃一門、藍三門…）和各區的對應",
+    "舞台後面那端有沒有看台、有幾席（照片上看不到座位；目前當作沒有）"
+  ]
+}

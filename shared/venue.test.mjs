@@ -243,3 +243,55 @@ test("ポートメッセなごや（平地場館）：ブリージア照官方�
   const fl = find("H5-11-5"), path0 = V.walkPath(NGY, all, fl);
   assert.deepEqual(path0.slice(-1)[0].at, [fl.x, fl.y, fl.z]);
 });
+
+test("臺北大巨蛋、世運（示意場館）：各層、各組座位數對上官方和粉絲整理、資料檢查通過、舞台借巡演的配置、沒有票種", () => {
+  const TPE = require(path.join(root, "venues/taipei-dome.js")), KHH = require(path.join(root, "venues/kaohsiung-national-stadium.js"));
+  for (const v of [TPE, KHH]) assert.deepEqual(V.validate(v), [], v.id);
+  const by = (v, key) => V.buildSeats(v).reduce((o, s) => ((o[key(s)] = (o[key(s)] || 0) + 1), o), {});
+  assert.deepEqual(by(TPE, s => s.level), { B1: 17124, L2: 14063, L3: 1416, L4: 2252, L5: 4927 });
+  const g = by(KHH, s => `${s.level} ${s.block.replace(/\d+$/, "")}`);
+  for (const lv of ["1F", "2F"]) for (const [k, n] of Object.entries(KHH.official.groups[lv])) assert.equal(g[`${lv} ${k}`], n, `${lv} ${k}`);
+  assert.equal(V.buildSeats(KHH).length, 38703);
+  for (const v of [TPE, KHH]) {
+    const all = V.allSeats(v, PROD), floor = all.filter(s => s.kind === "floor");
+    assert.ok(floor.length > 8000, `${v.id} 有地板座位`);
+    assert.ok(floor.every(s => V.onFloor(v, s.x, s.z)), `${v.id} 地板座位都在場內`);
+    assert.equal(new Set(all.map(V.seatCode)).size, all.length, `${v.id} 座號不重複`);
+    assert.deepEqual(V.ticketsFor(PROD, floor[0], v.id), [], "示意場館沒有票種");
+  }
+  assert.deepEqual(V.parseAny("113區20排10號"), { block: "113", row: 20, num: 10 });
+  assert.deepEqual(V.parseAny("e08 10 6"), { block: "E08", row: 10, num: 6 });
+  // 號碼方向：面向場內從左到右；同一層相鄰的區接著排
+  const s113 = V.buildSeats(TPE).filter(s => s.block === "113" && s.row === 1);
+  assert.ok(Math.abs(s113[0].x - s113[s113.length - 1].x) > 5);
+});
+
+test("林口體育館（示意場館）：看台照 Ado 2025 台北場的區名和排號、地板特 A–D、票面寫法都認得", () => {
+  const LK = require(path.join(root, "venues/ntsu-arena.js"));
+  assert.deepEqual(V.validate(LK), []);
+  const stand = V.buildSeats(LK), all = V.allSeats(LK, PROD), floor = all.filter(s => s.kind === "floor");
+  assert.equal(stand.length, 11000);
+  assert.equal(new Set(stand.map(s => s.block)).size, 42);
+  assert.deepEqual([...new Set(floor.map(s => s.block))].sort(), ["A", "B", "C", "D"]);
+  assert.ok(floor.every(s => V.onFloor(LK, s.x, s.z)), "地板座位都在場內");
+  assert.equal(new Set(all.map(V.seatCode)).size, all.length, "座號不重複");
+  // 特 A、B 在前（A 在面向舞台的左手邊）；黃在左、橙在右
+  const cx = b => { const ss = all.filter(s => s.block === b); return ss.reduce((a, s) => a + s.x, 0) / ss.length; };
+  const cz = b => { const ss = all.filter(s => s.block === b); return ss.reduce((a, s) => a + s.z, 0) / ss.length; };
+  assert.ok(cx("A") < 0 && cx("B") > 0 && cz("A") < cz("C"));
+  assert.ok(cx("Y2B-1") < -15 && cx("O2B-1") > 15 && cz("L3B-1") > 20);
+  // 2F 最前排是第 15 排、3F 從第 0 排開始
+  const row = (b, r) => stand.filter(s => s.block === b && s.row === r);
+  assert.ok(row("O2B-1", 15)[0].y < row("O2B-1", 1)[0].y, "2F 第 15 排在最前面（最低）");
+  assert.ok(row("L3A-1", 0).length && row("L3A-1", 0)[0].y < row("L3A-1", 5)[0].y, "3F 第 0 排在最前面");
+  assert.equal(V.blockName(LK, "Y2B-1"), "黃2B-1");
+  // Ado 2025 年在這裡開過：製作配置標 demoPast，說明文字用過去式；venue.blocks 的順序是橙 → 藍 → 黃（下拉選單照這個排）
+  const lkLay = require(path.join(root, "productions/utattemita-2027.js")).venues["ntsu-arena"];
+  assert.ok(lkLay.demo && lkLay.demoPast);
+  const lkOrder = [...new Set(LK.blocks.map(b => b.id[0]))];
+  assert.deepEqual(lkOrder, ["O", "L", "Y"]);
+  assert.deepEqual(V.parseAny("黃2B-1區 10排 5號"), { block: "Y2B-1", row: 10, num: 5 });
+  assert.deepEqual(V.parseAny("藍5A-3 0 12"), { block: "L5A-3", row: 0, num: 12 });
+  assert.deepEqual(V.parseAny("平面特A區 3排 7號"), { block: "A", row: 3, num: 7 });
+  assert.deepEqual(V.ticketsFor(PROD, floor[0], LK.id), [], "示意場館沒有票種");
+});
