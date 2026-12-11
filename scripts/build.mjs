@@ -377,6 +377,23 @@ src = mustReplace(
   () => `<script defer src="app.js?v=${hash(appOut)}"></script>`,
   "index.html build:app-scripts"
 );
+// 歌曲頁的「沉浸」：到沉浸導覽的場館裡看這首（取代原本的沉浸模式）。練習頁要知道哪首能去哪裡：
+//   ok   有 MV、有逐句歌詞，沉浸導覽放得了的歌
+//   live 沉浸導覽有現場版（有現場影片的逐句歌詞）的歌；練習頁正在看現場版、這首卻沒有時，不帶秒數過去
+//   demo 示意場館：全部歌都能選；lock 有場次的場館只放這個巡演的預熱歌單（tours[巡演 id]）
+//   def  沒有記住的場館、或記住的場館沒有這首時去的地方（第一個示意場館）
+const IMM = (() => {
+  const ok = SONGS.filter(s => lyIndex[s.id] != null && s.yt).map(s => s.id), okSet = new Set(ok);
+  const demo = VENUE_PAGES.filter(x => x.demo).map(x => x.v.id);
+  const lock = {}, tours = {};
+  for (const x of VENUE_PAGES.filter(x => !x.demo)) {
+    lock[x.v.id] = x.tour.id;
+    tours[x.tour.id] = tours[x.tour.id] || [...new Set((x.tour.groups || []).flatMap(g => g.songs || []))].filter(id => okSet.has(id));
+  }
+  const live = ok.filter(id => SONG_BY_ID.get(id).liveVideo && liveHashes[id]);
+  return { def: demo.includes("taipei-dome") ? "taipei-dome" : demo[0] || Object.keys(lock)[0] || "", demo, lock, tours, ok, live };
+})();
+src = mustReplace(src, "</body>", `<script type="application/json" id="immData">${JSON.stringify(IMM).replace(/</g, "\\u003c")}</script>\n</body>`, "index.html </body> immData");
 src = mustReplace(src, '<html lang="zh-Hant-TW">', `<html lang="zh-Hant-TW" data-lyrics="${LYV}"${STAGE3DV ? ` data-stage3d="${STAGE3DV}"` : ""}>`, 'index.html <html lang="zh-Hant-TW">');
 
 // 每種語言的字典另存一個小檔，英文版只載英文、日文版只載日文；只保留執行期（app.js、共用模組與歌曲／歌詞資料）會用到的 key
@@ -2482,7 +2499,8 @@ function renderLang(L) {
       songs: g.list.filter(x => x && !seenSong.has(x.id) && lyIndex[x.id] != null && x.yt && seenSong.add(x.id)).map(x => {
         const np = namePart(x, L.code), b = LYRICS.find(y => y.id === x.id);
         // 現場版：有現場影片和它的逐句歌詞（lyrics-live/）就預設放現場版；live 是這首的主影片本身就是現場
-        const lv = x.liveVideo && liveHashes[x.id] ? { yt: x.liveVideo.yt, concert: x.liveVideo.concert || "", v: liveHashes[x.id] } : null;
+        // start／end：現場影片是整場演唱會的一段時，從哪一秒到哪一秒（逐句歌詞的時間從片段開頭算）
+        const lv = x.liveVideo && liveHashes[x.id] ? { yt: x.liveVideo.yt, concert: x.liveVideo.concert || "", v: liveHashes[x.id], start: +x.liveVideo.start > 0 ? +x.liveVideo.start : 0, end: +x.liveVideo.end > 0 ? +x.liveVideo.end : 0 } : null;
         return {
           id: x.id, name: np ? `${x.ja}（${np}）` : x.ja, ja: x.ja, sub: np || "", yt: x.yt, pen: penOf(x).cols, beat: BEAT[x.id] || null, climax: CLIMAX[x.id] ?? null,
           ballad: (x.acts || []).length === 1 && x.acts[0] === "listen", hold: !!x.hold, dur: (b && +b.duration) || lenSec(x.len), v: mvHashes[x.id],
@@ -2514,7 +2532,7 @@ function renderLang(L) {
     // 頁面本體：scripts/venue-ui.mjs 的元件組起來（每個場館同一套全螢幕版面）
     const fullMain = venueUi.venuePage({
       L, VC, venue, vName, h1: vf(VC.h1, vName), mapHtml, shows, tc, tourRest, fmtShow, reportForm: REPORT_FORM, cfgJson: json(cfg), demo, demoNote: demo ? vf(past ? VC.demoNotePast : VC.demoNote, basisTpl) : "", demoShort: demo ? (past ? VC.demoShortPast : VC.demoShort) : "",
-      venues: VENUE_PAGES.map(x => x.v)
+      venues: VENUE_PAGES.map(x => x.v), venueDemo: VENUE_PAGES.filter(x => x.demo).map(x => x.v.id)
     });
 
     const venueLd = {

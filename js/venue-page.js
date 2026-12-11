@@ -203,13 +203,36 @@
       if (s) mk.setAttribute("transform", "translate(" + (s.x + MW) * mapScale + " " + (s.z + MD) * mapScale + ")");
     }
   }
+  // 左上的座位圖很小：點一下（或角落的放大鈕）放大成畫面中間的視窗，在大圖上點區才選座位、選完自己關。
+  // 放大時把同一張圖搬進視窗、關掉再搬回來（亮哪一區、座位點都跟著同一張圖）
+  var mapDlg = $("vfMapDlg"), mapHome = $("vfMapHome");
+  var mapIsBig = function () { return !!(mapDlg && mapDlg.open); };
+  function openMap() {
+    if (!map || !mapDlg || mapIsBig()) return;
+    vf.closePops();
+    $("vfMapBody").appendChild(map);
+    mapDlg.showModal();
+  }
+  if (mapDlg && mapHome) mapDlg.addEventListener("close", function () { mapHome.insertBefore(map, mapHome.firstChild); });
+  if ($("vfMapOpen")) $("vfMapOpen").addEventListener("click", function (e) { e.stopPropagation(); openMap(); });
   if (map) {
-    var pickBlock = function (g) { var b = g.getAttribute("data-block"); if (b) choose(middleSeat(b), { fly: true }); };
-    map.addEventListener("click", function (e) { var g = e.target.closest(".vm-block"); if (g) pickBlock(g); });
+    var pickBlock = function (g) {
+      var b = g.getAttribute("data-block");
+      if (!b) return;
+      choose(middleSeat(b), { fly: true });
+      if (mapIsBig()) mapDlg.close();
+    };
+    map.addEventListener("click", function (e) {
+      var g = e.target.closest(".vm-block");
+      if (mapDlg && !mapIsBig()) { e.stopPropagation(); openMap(); return; }
+      if (g) pickBlock(g);
+    });
     map.addEventListener("keydown", function (e) {
       if (e.key !== "Enter" && e.key !== " ") return;
       var g = e.target.closest(".vm-block");
-      if (g) { e.preventDefault(); pickBlock(g); }
+      if (!g) return;
+      e.preventDefault();
+      if (mapDlg && !mapIsBig()) openMap(); else pickBlock(g);
     });
   }
 
@@ -224,7 +247,8 @@
   }
   function syncUrl() {
     var u = new URL(location.href);
-    if (state.seat) u.searchParams.set("seat", V.seatCode(state.seat)); else u.searchParams.delete("seat");
+    // 隨機帶入的座位不寫進網址：重新整理會換一個，分享出去也不會被當成誰的座位
+    if (state.seat && !state.randomSeat) u.searchParams.set("seat", V.seatCode(state.seat)); else u.searchParams.delete("seat");
     if (state.eye === "sit") u.searchParams.set("eye", "sit"); else u.searchParams.delete("eye");
     if (state.song) u.searchParams.set("song", state.song); else u.searchParams.delete("song");
     if (state.song && state.src === "mv" && songById[state.song] && songById[state.song].live) u.searchParams.set("src", "mv"); else u.searchParams.delete("src");
@@ -238,6 +262,8 @@
     opt = opt || {};
     if (!s) return;
     state.seat = s;
+    state.randomSeat = !!opt.random;
+    if ($("vfRandNote")) $("vfRandNote").hidden = !state.randomSeat;
     if (state.vs === s) { state.vs = null; vsIn.value = ""; if (v3d) v3d.setCompare(null); }
     say("");
     vf.closePops();
@@ -538,6 +564,7 @@
       if (song.data) v3d.setPen(song.data.pen);
       if (state.show) v3d.setShow(true, showFrame);
       if (state.vs) v3d.setCompare(state.vs);
+      tryAutoplay();
       if (state.seat) { v3d.setSeat(state.seat, eyeOf(), { fly: false, stand: state.eye !== "sit" }); setMode("seat"); renderInfo(); }
       else setMode("over");
       renderCompare();
@@ -588,17 +615,21 @@
   var UI = T.ui || {};
   var songById = {}, songList = [];
   (cfg.songs || []).forEach(function (g) { g.songs.forEach(function (x) { x.group = g.name; songById[x.id] = x; songList.push(x); }); });
-  var song = { data: null, show: null, src: "mv", playing: false, t0: 0, at: 0, lastWall: 0, line: -2, cue: "", tick: -1 };
+  var song = { data: null, show: null, src: "mv", playing: false, t0: 0, at: 0, lastWall: 0, line: -2, cue: "", tick: -1, rate: 1, loop: null };
   var playBtn = $("venueSongPlay"), climaxBtn = $("venueSongClimax");
   var miniPlay = $("vfMiniPlay"), seekIn = $("venueSongSeek");
   var mmss = function (t) { t = Math.max(0, Math.floor(t)); return Math.floor(t / 60) + ":" + ("0" + (t % 60)).slice(-2); };
   var vid = { kind: "", player: null, host: null, ready: false, rep: 0, repWall: 0, timer: 0, muteTimer: 0 };
   var srcOf = function (x) { return x && x.live && state.src !== "mv" ? "live" : "mv"; };
+  // 現場影片是整場演唱會的一段（live.start／end）：影片時間 = 歌的時間 + 片段開頭；逐句歌詞、拍點都用歌的時間
+  var clipOff = function () { return song.src === "live" && song.data && song.data.live ? song.data.live.start || 0 : 0; };
+  var clipDur = function () { var l = song.src === "live" && song.data && song.data.live; return l && l.end > l.start ? l.end - l.start : 0; };
   function songMsg(text, unmute) {
     var m = $("venueSongMsg");
     m.hidden = !text;
     m.querySelector("span").textContent = text || "";
     $("venueUnmute").hidden = !unmute;
+    if ($("vfUnmute")) $("vfUnmute").hidden = !unmute;
   }
   var ytWaiters = [];
   function loadYT(cb) {
@@ -654,17 +685,22 @@
       vid.host = host;
       v3d.setScreen("video", { el: host });
       var origin = location.protocol.indexOf("http") === 0 ? location.origin : undefined;
+      var pv = { rel: 0, playsinline: 1, modestbranding: 1, autoplay: 0, controls: 0, disablekb: 1, iv_load_policy: 3, enablejsapi: 1, origin: origin };
+      if (clipOff()) pv.start = Math.floor(clipOff());
+      if (clipDur()) pv.end = Math.ceil(clipOff() + clipDur());
       vid.player = new YT.Player(inner, {
         videoId: srcOf(x) === "live" ? x.live.yt : x.yt, width: "100%", height: "100%",
-        playerVars: { rel: 0, playsinline: 1, modestbranding: 1, autoplay: 0, controls: 0, disablekb: 1, iv_load_policy: 3, enablejsapi: 1, origin: origin },
+        playerVars: pv,
         events: {
           onReady: function () {
             if (song.data !== x) return;
             clearTimeout(vid.timer);
+            // 先用頁面自己的計時算出現在該在哪（影片還沒好之前拖過進度、從練習頁帶秒數過來），再換成看影片的時間
+            var at = songTime();
             vid.ready = true; vid.kind = "yt";
             songMsg("");
-            var at = songTime();
-            try { if (at > 0.5) vid.player.seekTo(at, true); } catch (e) {}
+            try { if (at > 0.5 || clipOff()) vid.player.seekTo(at + clipOff(), true); } catch (e) {}
+            try { if (song.rate !== 1) vid.player.setPlaybackRate(song.rate); } catch (e) {}
             vid.rep = at; vid.repWall = performance.now();
             if (song.playing) ytPlay();
             paintScreen(); paintDur();
@@ -681,7 +717,7 @@
       vid.timer = setTimeout(function () { if (!vid.ready) videoFail(); }, 12000);
     });
   }
-  function safeTime() { try { return vid.player.getCurrentTime() || 0; } catch (e) { return song.at; } }
+  function safeTime() { try { return Math.max(0, (vid.player.getCurrentTime() || 0) - clipOff()); } catch (e) { return song.at; } }
   // 有聲自動播放被擋（瀏覽器規則）：先靜音播，給一顆「開聲音」
   function ytPlay() {
     try { vid.player.playVideo(); } catch (e) { return; }
@@ -690,28 +726,35 @@
       if (!vid.ready || !song.playing) return;
       var st = -1; try { st = vid.player.getPlayerState(); } catch (e) {}
       if (st !== 1) { try { vid.player.mute(); vid.player.playVideo(); } catch (e) {} songMsg(T.muted, true); }
+      // 有在播但被靜音了（iPhone 有時自己靜音）也要說
+      else { try { if (vid.player.isMuted && vid.player.isMuted()) songMsg(T.muted, true); } catch (e) {} }
     }, 1500);
   }
   // 開聲音：影片沒有自己的控制列，靠這顆；iPhone 有時不讓網頁替影片開聲音，開不了就把提示留著
-  $("venueUnmute").addEventListener("click", function () {
-    try { vid.player.unMute(); } catch (e) {}
+  function unmute() {
+    try { vid.player.unMute(); vid.player.setVolume && vid.player.setVolume(100); } catch (e) {}
     songMsg("");
     setTimeout(function () { try { if (vid.player && vid.player.isMuted && vid.player.isMuted()) songMsg(T.muted, true); } catch (e) {} }, 700);
-  });
+  }
+  $("venueUnmute").addEventListener("click", unmute);
+  if ($("vfUnmute")) $("vfUnmute").addEventListener("click", function (e) { e.stopPropagation(); unmute(); });
 
   // 時鐘：影片好了用影片的時間（getCurrentTime 更新得慢，兩次之間用經過的時間補）；不然用頁面自己的計時
   function songTime() {
     if (vid.ready) {
       var now = performance.now(), t = safeTime();
       if (t !== vid.rep) { vid.rep = t; vid.repWall = now; }
-      return song.playing ? vid.rep + Math.min(1, (now - vid.repWall) / 1000) : t;
+      return song.playing ? vid.rep + Math.min(1, (now - vid.repWall) / 1000) * song.rate : t;
     }
-    return song.playing ? song.at + (performance.now() - song.t0) / 1000 : song.at;
+    return song.playing ? song.at + (performance.now() - song.t0) / 1000 * song.rate : song.at;
   }
   function seekSong(t) {
     t = Math.max(0, t);
     song.at = t; song.t0 = performance.now();
-    if (vid.ready) { try { vid.player.seekTo(t, true); } catch (e) {} vid.rep = t; vid.repWall = performance.now(); }
+    if (vid.ready) { try { vid.player.seekTo(t + clipOff(), true); } catch (e) {} vid.rep = t; vid.repWall = performance.now(); }
+    // 沒在播時畫面迴圈不會更新時間，這裡先寫上
+    $("venueSongTime").textContent = mmss(t);
+    if (seekIn && !seeking) seekIn.value = String(t);
     paintScreen();
   }
   // 播放鍵：選歌卡那顆（有字）和底下迷你播放鍵（只有圖示）一起換
@@ -744,11 +787,18 @@
     else if (!vid.kind) startVideo(song.data);
     if (matchMedia(NARROW).matches) vf.immerse();
   }
+  // 從練習頁按「沉浸」過來：歌和 3D 都好了就自己開始播。瀏覽器不讓有聲自動播放時，ytPlay 會改成靜音播、給一顆「開聲音」
+  function tryAutoplay() {
+    if (!autoPlay || !song.show || !v3d) return;
+    autoPlay = false;
+    playSong();
+  }
   function pauseSong() {
     song.at = songTime(); song.playing = false; paintPlay();
     if (vid.ready) { try { vid.player.pauseVideo(); } catch (e) {} }
   }
   function songDur() {
+    if (clipDur()) return clipDur();
     if (vid.ready) { try { var d = vid.player.getDuration(); if (d > 0) return d; } catch (e) {} }
     return song.dur || (song.data ? song.data.dur : 0);
   }
@@ -758,6 +808,8 @@
     var now = performance.now(), dt = song.lastWall ? Math.min(0.1, (now - song.lastWall) / 1000) : 0;
     song.lastWall = now;
     var t = songTime();
+    // 重複這句：播到句尾回到句首
+    if (song.loop && song.playing && t >= song.loop.end) { seekSong(song.loop.start); t = song.loop.start; }
     var dur = songDur();
     if (song.playing && !vid.ready && dur && t >= dur) { song.at = dur; song.playing = false; paintPlay(); t = song.at; }
     var s = song.show.step(t, song.playing, dt);
@@ -768,7 +820,7 @@
   // 拖進度條的時候不要每一幀把它拉回去
   var seeking = false;
   if (seekIn) {
-    seekIn.addEventListener("input", function () { seeking = true; seekSong(+seekIn.value); $("venueSongTime").textContent = mmss(+seekIn.value); });
+    seekIn.addEventListener("input", function () { seeking = true; setLoop(null); seekSong(+seekIn.value); $("venueSongTime").textContent = mmss(+seekIn.value); });
     seekIn.addEventListener("change", function () { seeking = false; });
   }
   // 應援字幕：一排——動作標籤＋現在這句（＋翻譯或羅馬拼音），換句時往上捲進來；太長就左右跑馬
@@ -857,6 +909,7 @@
     state.song = x ? id : null;
     paintPlay();
     playBtn.disabled = climaxBtn.disabled = true;
+    setLoop(null); paintTools();
     $("venueCaption").hidden = true;
     $("venueSongTime").textContent = "0:00";
     if (seekIn) { seekIn.value = "0"; seekIn.disabled = true; }
@@ -877,13 +930,22 @@
         song.show = SHOW.createShow({ pen: x.pen, beat: live ? null : x.beat, climax: live ? null : x.climax, ballad: x.ballad, hold: x.hold, lines: ly.lyrics || [] }, { still: reduce });
         playBtn.disabled = false;
         climaxBtn.disabled = live || x.climax == null;
-        paintDur();
+        paintDur(); paintTools();
+        // 從練習頁按「沉浸」過來：接著練習頁的秒數，打開歌曲設定（按播放才有聲音：瀏覽器不讓剛打開的頁面自己出聲）
+        if (startAt != null) {
+          seekSong(startAt); startAt = null;
+          if (vf && vf.openSong) vf.openSong();
+          // 秒數用過就從網址拿掉，重新整理不會又跳回去
+          try { var u = new URL(location.href); u.searchParams.delete("t"); u.searchParams.delete("from"); history.replaceState(null, "", u); } catch (e) {}
+        }
+        tryAutoplay();
       });
   }
   playBtn.addEventListener("click", function () { if (song.playing) pauseSong(); else playSong(); });
   if (miniPlay) miniPlay.addEventListener("click", function () { if (song.playing) pauseSong(); else playSong(); });
   climaxBtn.addEventListener("click", function () {
     if (!song.show || climaxBtn.disabled) return;
+    setLoop(null);
     seekSong(song.data.climax - 4);
     if (!song.playing) playSong();
   });
@@ -896,6 +958,55 @@
       selectSong(song.data.id);
     });
   });
+  // ── 練習工具（最少的幾樣，取代練習頁的沉浸模式）：重複這句、速度、回練習頁 ──
+  var loopBtn = $("venueLoop"), rateBtn = $("venueRate"), backA = $("venueBack");
+  var RATES = [1, 0.75, 0.5];
+  // 這句的範圍：前奏、間奏時是下一句；句首往前留 0.3 秒，句尾是下一句開頭（沒有下一句就照這句長度）
+  function lineRange() {
+    var lines = song.show && song.show.song.lines;
+    if (!lines || !lines.length) return null;
+    var t = songTime(), i = song.line;
+    if (i < 0 || !lines[i] || t > (lines[i + 1] ? lines[i + 1].t : Infinity)) {
+      i = lines.findIndex(function (l) { return l.t > t; });
+      if (i < 0) i = lines.length - 1;
+    }
+    var l = lines[i], next = lines[i + 1];
+    var end = next ? next.t : l.dur ? l.t + l.dur : (songDur() || l.t + 5);
+    return { start: Math.max(0, l.t - 0.3), end: Math.max(end, l.t + 1) };
+  }
+  function setLoop(r) {
+    song.loop = r;
+    if (loopBtn) loopBtn.setAttribute("aria-pressed", String(!!r));
+  }
+  function paintTools() {
+    var ok = !!song.show;
+    if (loopBtn) loopBtn.disabled = !ok;
+    if (rateBtn) { rateBtn.disabled = !song.data; rateBtn.querySelector("b").textContent = song.rate + "×"; rateBtn.setAttribute("aria-label", fmt(UI.rateNow, song.rate + "×")); }
+    if (backA) backA.hidden = !song.data;
+  }
+  if (loopBtn) loopBtn.addEventListener("click", function () {
+    if (song.loop) { setLoop(null); return; }
+    var r = lineRange();
+    if (!r) return;
+    setLoop(r);
+    seekSong(r.start);
+    if (!song.playing) playSong();
+  });
+  if (rateBtn) rateBtn.addEventListener("click", function () {
+    var r = RATES[(RATES.indexOf(song.rate) + 1) % RATES.length];
+    song.at = songTime(); song.t0 = performance.now();
+    song.rate = r;
+    if (vid.ready) { try { vid.player.setPlaybackRate(r); } catch (e) {} vid.rep = song.at; vid.repWall = performance.now(); }
+    paintTools();
+  });
+  // 回練習頁：同一首、同一秒、同一個影片版本（練習頁網址 song/<id>/#<id>@秒數?src=）
+  if (backA) backA.addEventListener("click", function () {
+    if (!song.data) return;
+    var t = Math.floor(songTime()), x = song.data;
+    var hash = "#" + x.id + (t > 0 ? "@" + t : "") + (x.live ? "?src=" + song.src : "");
+    backA.href = new URL("song/" + x.id + "/", document.baseURI).href + hash;
+  });
+
   // ── 選歌：打字搜尋歌名（日、中、英、羅馬拼音、別名，片假名平假名都算），方向鍵選、Enter 確定 ──
   var songPick = (function () {
     var qIn = $("venueSongQ"), list = $("venueSongList");
@@ -972,7 +1083,7 @@
   (function () {
     var ui = $("vfUi");
     if (!ui) return;
-    var pops = [["vfSeatBtn", "venuePick"], ["vfVenuesBtn", "vfVenues"], ["vfAdjustBtn", "vfAdjust"]]
+    var pops = [["vfSeatBtn", "venuePick"], ["vfAdjustBtn", "vfAdjust"]]
       .map(function (p) { return [$(p[0]), $(p[1])]; }).filter(function (p) { return p[0] && p[1]; });
     var menu = $("vfMenu"), menuBtn = $("vfMenuBtn"), scrim = $("vfScrim");
     function closePops(except) {
@@ -1080,9 +1191,48 @@
       openPick: function () { var p = pops[0]; openPop(p); codeIn.focus(); },
       // 開始播歌（窄畫面）：座位圖、視角按鈕、面板都收起來，只留螢幕、歌詞和底下的迷你播放列
       immerse: function () { setBlock(tl, tlBtn, false); setBlock(tr, trBtn, false); setSheet(false); },
+      // 從練習頁過來：打開面板的歌曲設定
+      openSong: function () { setTab(songTab); },
       zoom: paintZoom
     };
     paintZoom(1);
+  })();
+
+  // ── 畫面中間的視窗（放大座位圖、切換場館）：右上的 ×、點視窗外面、Esc 都關 ──
+  [].forEach.call(document.querySelectorAll("dialog.vf-modal"), function (d) {
+    d.addEventListener("click", function (e) {
+      if (e.target === d || e.target.closest("[data-close]")) d.close();
+    });
+  });
+  // 切換場館：搜尋場館名、城市（中英日的名字都算、大小寫和全半形不分），Enter 去第一個
+  (function () {
+    var dlg = $("vfVenues"), btn = $("vfVenuesBtn"), qi = $("vfVenueQ");
+    if (!dlg || !btn || !qi) return;
+    var norm = function (t) { return String(t || "").toLowerCase().normalize("NFKC").replace(/臺/g, "台").replace(/[\s\-_・·'’()（）]/g, ""); };
+    var items = [].slice.call(dlg.querySelectorAll("li[data-q]"));
+    function filter() {
+      var term = norm(qi.value), n = 0;
+      items.forEach(function (li) { var on = !term || norm(li.getAttribute("data-q")).indexOf(term) >= 0; li.hidden = !on; if (on) n++; });
+      [].forEach.call(dlg.querySelectorAll("[data-group]"), function (g) { g.hidden = !g.querySelector("li[data-q]:not([hidden])"); });
+      $("vfVenueEmpty").hidden = n > 0;
+    }
+    btn.addEventListener("click", function (e) {
+      e.stopPropagation();
+      vf.closePops();
+      qi.value = ""; filter();
+      dlg.showModal();
+      btn.setAttribute("aria-expanded", "true");
+      if (matchMedia("(pointer: fine)").matches) qi.focus(); else dlg.querySelector("[data-close]").focus();
+    });
+    dlg.addEventListener("close", function () { btn.setAttribute("aria-expanded", "false"); });
+    qi.addEventListener("input", filter);
+    qi.addEventListener("keydown", function (e) {
+      // 搜尋框按 Esc：瀏覽器預設只清掉字，這裡直接關視窗（跟其他視窗一樣按一次就關）
+      if (e.key === "Escape") { e.preventDefault(); dlg.close(); return; }
+      if (e.key !== "Enter") return;
+      var a = dlg.querySelector("li[data-q]:not([hidden]) a");
+      if (a) { e.preventDefault(); location.href = a.href; }
+    });
   })();
 
   var q = new URLSearchParams(location.search);
@@ -1094,12 +1244,28 @@
   var h0 = +q.get("h");
   if (h0 >= 120 && h0 <= 210) { state.height = h0 / 100; hIn.value = h0; }
   if (q.get("src") === "mv") state.src = "mv";
+  var startAt = +q.get("t") > 0 ? +q.get("t") : q.get("from") === "song" ? 0 : null;
+  var autoPlay = q.get("from") === "song" && !!q.get("song");
   if (q.get("song") && songById[q.get("song")]) selectSong(q.get("song"));
+  else startAt = null;
+  // 記住看的是哪個場館：練習頁按「沉浸」時先來這裡（這個場館有那首歌的話）
+  try { localStorage.setItem("venue-last", cfg.venue); } catch (e) {}
   var p0 = V.parseAny(q.get("seat"));
   var s0 = p0 && byCode.get(p0.block + "-" + p0.row + "-" + p0.num);
+  // 網址沒有座位：隨機帶一個位置坐下（一開始是俯瞰的話看不出來在做什麼）。
+  // 只從離籠子比較近的那一半挑（太遠只看得到很小的舞台）；舞台後面看不到的區不挑。?seat=none 維持俯瞰
+  var sr = null;
+  if (!s0 && q.get("seat") !== "none") {
+    var c0 = tg.cage, far = function (p) { var dx = p.x - c0[0], dz = p.z - c0[2]; return dx * dx + dz * dz; };
+    var pool = seats.filter(function (p) { return (lay.behind || []).indexOf(p.block) < 0; });
+    var ds = pool.map(far).sort(function (a, b) { return a - b; }), mid = ds[Math.floor(ds.length / 2)];
+    pool = pool.filter(function (p) { return far(p) <= mid; });
+    sr = pool.length ? pool[Math.floor(Math.random() * pool.length)] : null;
+  }
   if (s0) choose(s0, { fly: false });
+  else if (sr) choose(sr, { fly: false, random: true });
   else { sel.value = blockIds.indexOf("D") >= 0 ? "D" : blockIds[0]; renderInfo(); renderMap(); }
-  setMode(s0 ? "seat" : "over");
+  setMode(s0 || sr ? "seat" : "over");
   var pv = s0 && V.parseAny(q.get("vs")), sv = pv && byCode.get(pv.block + "-" + pv.row + "-" + pv.num);
   if (sv) setVs(sv);
 

@@ -67,6 +67,7 @@ async function pickSong(page, q) {
   await page.press("#venueSongQ", "Enter");
 }
 async function test(name, fn, ctxOpts = {}) {
+  if (process.env.VENUE_ONLY && !name.includes(process.env.VENUE_ONLY)) return;   // 只跑名字有這段字的測試
   const ctx = await browser.newContext({ serviceWorkers: "block", viewport: { width: 1280, height: 860 }, ...ctxOpts });
   await ctx.route("**/*", route => (route.request().url().startsWith(BASE) ? route.continue() : route.abort()));
   const page = await ctx.newPage(), errors = [];
@@ -98,8 +99,15 @@ const seatParam = page => new URL(page.url()).searchParams.get("seat");
 
 console.log("3D 場館頁");
 
-await test3d("載入：3D 畫出來、沒有座位時是俯瞰、準確度聲明在畫面上", async page => {
+await test3d("載入：3D 畫出來、網址沒座位就隨機帶一個（不寫進網址）、?seat=none 是俯瞰、準確度聲明在畫面上", async page => {
   await page.goto(BASE + PAGE);
+  await ready3d(page);
+  const rs = await state3d(page);
+  assert.equal(rs.mode, "seat", "沒指定座位：隨機坐一個位置");
+  assert.ok(rs.seat, "要有座位");
+  assert.equal(seatParam(page), null, "隨機的座位不寫進網址");
+  assert.ok(await page.isVisible("#vfRandNote"), "要說是隨機帶的");
+  await page.goto(BASE + PAGE + "?seat=none");
   await ready3d(page);
   const st = await state3d(page);
   assert.equal(st.mode, "over");
@@ -164,7 +172,10 @@ await test3d("排號加減、座位圖點區、坐站切換", async page => {
   assert.equal(seatParam(page), "D-20-71");
   await page.click('[data-step="row"][data-d="-1"]');
   assert.equal(seatParam(page), "D-19-71");
+  // 小座位圖點一下先放大成視窗，在大圖上點區才選
   await page.click('.venue-map [data-block="H"]');
+  assert.ok(await page.evaluate(() => document.getElementById("vfMapDlg").open), "點小座位圖要放大");
+  await page.click('#vfMapDlg [data-block="H"]');
   await settled(page);
   assert.match(seatParam(page), /^H-\d+-\d+$/, "點座位圖的 H 區要選到 H 區的座位");
   assert.equal(await page.getAttribute('.venue-map [data-block="H"]', "aria-pressed"), "true");
@@ -273,6 +284,32 @@ await test3d("跟著一首歌：選歌、播放會開演、字幕跟著句子、
   assert.equal(await page.textContent("#venueSongNowJa"), "unravel");
 });
 
+await test3d("從練習頁按「沉浸」過來：接著秒數自己播、打開歌曲設定、記住場館；重複這句、速度、回練習頁", async page => {
+  await page.goto(BASE + "venue/taipei-dome/?song=usseewa&t=40&from=song");
+  await ready3d(page);
+  // 接著 40 秒、自己開始播（瀏覽器不讓有聲自動播放時會靜音播＋開聲音鈕）
+  await page.waitForFunction(() => { var s = window.__venuePage.song; return s.playing && s.at >= 40 && s.at < 50; }, null, { timeout: 8000 });
+  assert.ok(await page.isVisible("#venueSong"), "要自動打開歌曲設定");
+  const u = new URL(page.url());
+  assert.equal(u.searchParams.get("t"), null, "秒數用過就從網址拿掉");
+  assert.equal(u.searchParams.get("song"), "usseewa");
+  assert.equal(await page.evaluate(() => localStorage.getItem("venue-last")), "taipei-dome", "記住看的是哪個場館");
+  // 速度：1× → 0.75×
+  await page.click("#venueRate");
+  assert.equal(await page.evaluate(() => window.__venuePage.song.rate), 0.75);
+  // 重複這句：開了會自己播，播到句尾回到句首
+  await page.click("#venueLoop");
+  const lp = await page.evaluate(() => window.__venuePage.song.loop);
+  assert.ok(lp && lp.end > lp.start, `重複的範圍不對：${JSON.stringify(lp)}`);
+  assert.equal(await page.getAttribute("#venueLoop", "aria-pressed"), "true");
+  await page.waitForFunction(() => window.__venuePage.song.playing, null, { timeout: 8000 });
+  await page.evaluate(l => window.__venuePage.seekSong(l.end - 0.1), lp);
+  await page.waitForFunction(l => window.__venuePage.song.at < l.end - 0.5, lp, { timeout: 8000 });
+  // 回練習頁：同一首、同一秒
+  await page.click("#venueBack");
+  await page.waitForURL(/\/song\/usseewa\/#usseewa@\d+/, { timeout: 8000 });
+});
+
 // 假的 YouTube 播放器：一塊洋紅色的「影片」，時間照真的走；用來驗證主螢幕挖洞、CSS3D 對位、影片時鐘
 const FAKE_YT = `window.YT = { PlayerState: { ENDED: 0, PLAYING: 1, PAUSED: 2 }, Player: function (el, o) {
   var self = this, t = 0, playing = false, last = performance.now(), muted = false;
@@ -282,10 +319,10 @@ const FAKE_YT = `window.YT = { PlayerState: { ENDED: 0, PLAYING: 1, PAUSED: 2 },
   self.getCurrentTime = function () { tick(); return t; };
   self.getDuration = function () { return 240; };
   self.getPlayerState = function () { return playing ? 1 : 2; };
-  self.playVideo = function () { tick(); playing = true; setTimeout(function () { fire(1); }, 30); };
+  self.playVideo = function () { if (window.__ytBlockSound && !muted) return; tick(); playing = true; setTimeout(function () { fire(1); }, 30); };
   self.pauseVideo = function () { tick(); playing = false; setTimeout(function () { fire(2); }, 30); };
   self.seekTo = function (x) { tick(); t = x; };
-  self.mute = function () { muted = true; }; self.unMute = function () { muted = false; };
+  self.mute = function () { muted = true; }; self.unMute = function () { muted = false; }; self.isMuted = function () { return muted; };
   self.destroy = function () { d.remove(); };
   setTimeout(function () { o.events.onReady({ target: self }); }, 50);
 } };
@@ -302,6 +339,22 @@ const magenta = async (page, sel) => {
     return n / (d.length / 4);
   }, png);
 };
+
+await test3d("從練習頁過來自己播；瀏覽器擋有聲自動播放時改靜音播，最外層出現「目前沒有聲音・開聲音」，介面收起來也在", async page => {
+  await page.route("https://www.youtube.com/iframe_api", r => r.fulfill({ contentType: "text/javascript", body: FAKE_YT }));
+  await page.addInitScript(() => { window.__ytBlockSound = true; });
+  await page.goto(BASE + "venue/taipei-dome/?song=usseewa&t=20&from=song&src=mv");
+  await ready3d(page);
+  await page.waitForFunction(() => window.__venuePage.song.playing, null, { timeout: 8000 });
+  await page.waitForSelector("#vfUnmute", { state: "visible", timeout: 5000 });
+  assert.match(await page.textContent("#vfUnmute"), /沒有聲音/);
+  await page.click("#vfSheetBtn");   // 底部面板收起來，提示還在
+  assert.ok(await page.isVisible("#vfUnmute"));
+  await page.click("#vfUnmute");
+  await page.waitForSelector("#vfUnmute", { state: "hidden" });
+  await page.waitForTimeout(900);
+  assert.equal(await page.isVisible("#vfUnmute"), false, "開了聲音就不再提示");
+});
 
 await test3d("影片放在 3D 舞台主螢幕框裡（挖洞、照位置有透視）、用影片的時間當時鐘、換歌拿掉影片", async page => {
   await page.route("https://www.youtube.com/iframe_api", r => r.fulfill({ contentType: "text/javascript", body: FAKE_YT }));
@@ -746,6 +799,7 @@ await test("2D 版：選三個座位、排號加減、座位圖點區、坐站�
   await page.click('[data-step="num"][data-d="1"]');
   assert.equal(seatParam(page), "A2-5-13");
   await page.click('.venue-map [data-block="H"]');
+  await page.click('#vfMapDlg [data-block="H"]');
   assert.match(seatParam(page), /^H-\d+-\d+$/);
   await page.click('label:has(input[value="sit"])');
   assert.equal(new URL(page.url()).searchParams.get("eye"), "sit");
@@ -785,10 +839,24 @@ await test("全螢幕版面（有明）：整頁就是場館，沒有主站頂�
   await page.keyboard.press("Escape");
   await page.waitForSelector("#vfMenu", { state: "hidden" });   // 滑出去的動畫結束才算關掉
   assert.equal(await page.getAttribute("#vfMenu", "aria-hidden"), "true");
-  // 切換場館：列出其他場館
+  // 切換場館：畫面中間的視窗，列出其他場館，可以搜尋（臺／台、全形都算），找不到要說
   await page.click("#vfVenuesBtn");
+  assert.ok(await page.evaluate(() => document.getElementById("vfVenues").open), "切換場館是視窗");
   assert.ok(await page.locator('#vfVenues a[href="venue/asue-arena-osaka/"]').isVisible());
+  await page.fill("#vfVenueQ", "大阪");
+  assert.equal(await page.locator("#vfVenues li[data-q]:visible").count(), 1);
+  await page.fill("#vfVenueQ", "台北");
+  assert.ok(await page.locator('#vfVenues a[href="venue/taipei-dome/"]').isVisible(), "打「台北」要找得到臺北大巨蛋");
+  await page.fill("#vfVenueQ", "zzzz");
+  assert.ok(await page.isVisible("#vfVenueEmpty"));
   await page.keyboard.press("Escape");
+  assert.equal(await page.evaluate(() => document.getElementById("vfVenues").open), false);
+  // 座位圖：點一下放大成畫面中間的視窗，在大圖上點一區就選那區、視窗自己關，圖搬回左上
+  await page.click("#vfMapOpen");
+  assert.ok(await page.evaluate(() => document.getElementById("vfMapDlg").open), "座位圖要放大成視窗");
+  await page.click('#vfMapDlg [data-block="D"]');
+  await page.waitForFunction(() => !document.getElementById("vfMapDlg").open);
+  assert.ok(await page.locator("#vfMapHome svg").count() === 1, "座位圖要搬回左上");
   // 底部面板收起再打開
   await page.click("#vfSheetBtn");
   assert.equal(await page.isVisible("#vfSheet"), false);

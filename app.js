@@ -2902,6 +2902,7 @@
       videoSourceOverride = null;
     }
     updateVideoSourceUi();
+    if (typeof syncImmersiveBtn === "function") syncImmersiveBtn();
     const curSrc = currentVideoSource(s);
     loadSongData(curSrc);
     // 上一首播不了留下的錯誤訊息，換歌時先收掉；播放器還沒好時保留載入動畫與提示
@@ -3861,9 +3862,36 @@
     return venueP;
   }
 
+  // 「沉浸」（按鈕、更多選單、F 鍵）：到沉浸導覽（venue/<場館>/），在場館的座位上看這首，帶著秒數和影片版本。
+  // 取代原本的沉浸模式。去哪個場館：上次在沉浸導覽看的那個（venue-last，沉浸導覽寫的）有這首就去那裡；
+  // 有場次的場館只放預熱歌單，沒有這首就去示意場館（建置時寫進 #immData，見 scripts/build.mjs）
+  const IMM = (() => { try { return JSON.parse(document.getElementById("immData").textContent); } catch (e) { return null; } })();
+  function immVenueFor(s) {
+    if (!IMM || !IMM.ok.includes(s.id)) return "";
+    const has = v => IMM.demo.includes(v) || (IMM.lock[v] && (IMM.tours[IMM.lock[v]] || []).includes(s.id));
+    let last = "";
+    try { last = localStorage.getItem("venue-last") || ""; } catch (e) {}
+    return last && has(last) ? last : IMM.def;
+  }
+  function syncImmersiveBtn() {
+    const ok = !!(S && immVenueFor(S));
+    [toolImmersive, toolImmersiveMenuBtn].forEach(b => { if (b) b.disabled = !ok; });
+  }
   function toggleImmersive() {
     if (!S || songV.hidden) return;
-    setImmersive(!isImmersive);
+    const v = immVenueFor(S);
+    if (!v) { toast(T("這首還不能在沉浸導覽播放")); return; }
+    const src = currentVideoSource(S), q = new URLSearchParams({ song: S.id });
+    const t = Math.floor(now());
+    // 沉浸導覽沒有這首的現場版時會放 MV，秒數對不上，從頭開始
+    if (src === "live" && !IMM.live.includes(S.id)) q.set("src", "mv");
+    else {
+      if (src === "mv" && S.liveVideo) q.set("src", "mv");
+      if (t > 0) q.set("t", String(t));
+    }
+    q.set("from", "song");
+    try { if (player && ready) player.pauseVideo(); } catch (e) {}
+    location.href = new URL(`venue/${v}/?${q}`, document.baseURI).href;
   }
 
   if (toolImmersive) toolImmersive.addEventListener("click", toggleImmersive);

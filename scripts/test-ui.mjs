@@ -615,26 +615,17 @@ await test("SPA 換歌：歌曲練習頁 → #usseewa → #show 更新 #songGuid
   assert.match(await page.textContent("#songGuideInline .guide-inline-h"), /唱/);
 });
 
-await test("淺色主題 + 沉浸模式：手機底部 .dock 維持深色半透明底", async page => {
+await test("沉浸導覽取代沉浸模式：手機底部工具列的「沉浸」帶著歌到場館頁；記住的場館沒有這首時去示意場館", async page => {
   await page.goto(BASE);
-  await page.click("#barMenuBtn");
-  await page.click('#themePop [data-theme-pick="light"]');
-  await page.waitForFunction(() =>
-    document.documentElement.dataset.theme === "light" &&
-    !document.documentElement.classList.contains("vt-theme")
-  );
+  await page.evaluate(() => localStorage.setItem("venue-last", "ariake-arena"));
   await page.evaluate(() => { location.hash = "usseewa"; });
   await page.waitForFunction(() => window.__yt && window.__ytReady && document.querySelectorAll("#lines .ln").length > 0);
-  await page.click("#dockMore");
-  await page.waitForFunction(() => document.getElementById("moreDlg").open);
-  await page.click("#toolImmersiveMenuBtn");
-  await page.waitForFunction(() => document.body.classList.contains("immersive-mode"));
-  const bg = await page.evaluate(() => getComputedStyle(document.getElementById("dock")).backgroundColor);
-  const m = bg.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/);
-  assert.ok(m, `應回傳有效的 rgba/rgb 顏色：${bg}`);
-  const [, r, g, b, a] = m.map(Number);
-  assert.ok(r < 30 && g < 30 && b < 40, `淺色主題沉浸模式手機 dock 應為深色底，實際：${bg}`);
-  assert.ok(a === undefined || (a > 0 && a < 1), `手機沉浸模式 dock 應為半透明，實際：${bg}`);
+  assert.ok(await page.isVisible("#tool-immersive"), "手機底部工具列要有「沉浸」");
+  assert.equal(await page.isDisabled("#tool-immersive"), false);
+  await page.click("#tool-immersive");
+  // 有明只放預熱歌單，〈うっせぇわ〉不在裡面，改去示意場館
+  await page.waitForURL(/\/venue\/taipei-dome\/\?song=usseewa/, { timeout: 8000 });
+  assert.equal(await page.evaluate(() => document.body.classList.contains("immersive-mode")), false);
 }, { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 
 await test("工作表關閉按鈕：#moreDlg 裡的 .sheet-close 可關閉 #moreDlg", async page => {

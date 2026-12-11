@@ -30,7 +30,11 @@ export const ICO = {
   x: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg>`,
   play: `<svg class="ico-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10-6.5z"/></svg><svg class="ico-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 5.5v13M15.5 5.5v13"/></svg>`,
   climax: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6l7 6-7 6zM13 6l7 6-7 6z"/></svg>`,
-  note: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></svg>`
+  note: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></svg>`,
+  loop: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3"/></svg>`,
+  back: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>`,
+  muted: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/></svg>`,
+  zoomIn: `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M20.5 20.5l-4.9-4.9M11 8v6M8 11h6"/></svg>`
 };
 
 // 文案裡的按鈕字（例如「▶ 播放」）拿掉前面的符號：圖示另外畫
@@ -75,11 +79,14 @@ export function seatCard(c) {
   return `<section class="vf-card vf-seatcard" aria-label="${esc(VC.map)}">
         <div class="vf-venue"><span${short ? ` title="${esc(vName)}"` : ""}>${esc(short || vName)}</span><span class="venue-tag${c.demo ? " is-demo" : ""}">${esc(c.demo ? VC.demoTag : VC.predicted)}</span>${collapse("vfTlBtn", "vf-mini", UI.minTl, UI.maxTl, ICO.up)}</div>
         ${c.demo ? `<p class="vf-demo-note" role="note">${esc(c.demoShort || VC.demoShort)}</p>` : ""}
-        <figure class="venue-map-wrap vf-map">
+        <figure class="venue-map-wrap vf-map" id="vfMapHome">
           ${c.mapHtml}
           <figcaption class="sr-only">${esc(VC.map)}</figcaption>
+          <!-- 點座位圖（或這顆）放大成畫面中間的視窗，在大圖上點區選座位（js/venue-page.js） -->
+          <button type="button" class="vf-mapzoom" id="vfMapOpen" aria-haspopup="dialog" aria-controls="vfMapDlg" aria-label="${esc(UI.mapOpen)}" title="${esc(UI.mapOpen)}">${ICO.zoomIn}<span>${esc(UI.mapZoom)}</span></button>
         </figure>
         <button type="button" class="vf-seatbtn" id="vfSeatBtn" aria-expanded="false" aria-controls="venuePick" title="${esc(UI.editSeat)}"><span id="venueSeatName">${esc(VC.pick)}</span>${ICO.edit}</button>
+        <p class="vf-rand-note" id="vfRandNote" hidden>${esc(UI.randSeat)}</p>
       </section>`;
 }
 
@@ -98,14 +105,39 @@ export function seatPicker(c) {
 }
 
 // 切換場館：兩個以上場館才有
+// 按鈕在左上；視窗（畫面正中間，可以搜尋場館名、城市，三種語言的名字都算）放在 venueDialogs()
 export function venueSwitch(c) {
-  const { UI, L, venue, venues } = c;
+  const { UI, venues } = c;
   if (venues.length < 2) return "";
-  return `${pill("vfVenuesBtn", ICO.swap, UI.switchVenue, ` aria-expanded="false" aria-controls="vfVenues"`)}
-      <div class="vf-pop vf-venues" id="vfVenues" hidden>
-        <ul>${venues.map(v => `<li><a href="venue/${v.id}/"${v.id === venue.id ? ' aria-current="page"' : ""}><b>${esc(v.name[L.code])}</b><small>${esc(v.city[L.code])}</small></a></li>`).join("")}</ul>
-        <a class="vf-pop-more" href="venue/">${esc(UI.venues)}</a>
-      </div>`;
+  return pill("vfVenuesBtn", ICO.swap, UI.switchVenue, ` aria-haspopup="dialog" aria-expanded="false" aria-controls="vfVenues"`);
+}
+
+// ── 畫面中間的視窗：放大的座位圖、切換場館（<dialog>，放在 #vfUi 外面，左上收起來時也打得開） ──
+export function venueDialogs(c) {
+  const { UI, VC, L, venue, venues, vName } = c;
+  const x = `<button type="button" class="vf-mini vf-modal-x" data-close aria-label="${esc(UI.close)}" title="${esc(UI.close)}">${ICO.x}</button>`;
+  const mapDlg = `<dialog class="vf-modal vf-mapdlg" id="vfMapDlg" aria-labelledby="vfMapH">
+    <div class="vf-modal-head"><h2 id="vfMapH">${esc(String(UI.mapTitle).replace("{0}", vName))}</h2>${x}</div>
+    <p class="vf-modal-sub">${esc(UI.mapHint)}</p>
+    <div class="vf-mapdlg-body" id="vfMapBody"></div>
+  </dialog>`;
+  if (venues.length < 2) return mapDlg;
+  const demo = new Set(c.venueDemo || []);
+  const q = v => [v.id, ...Object.values(v.name || {}), ...Object.values(v.city || {}), ...Object.values(v.short || {})].join(" ").toLowerCase();
+  const item = v => `<li data-q="${esc(q(v))}"><a href="venue/${v.id}/"${v.id === venue.id ? ' aria-current="page"' : ""}><b>${esc(v.name[L.code])}</b><small>${esc(v.city[L.code])}${demo.has(v.id) ? `<span class="venue-tag is-demo">${esc(VC.demoTag)}</span>` : ""}</small></a></li>`;
+  const groups = Object.entries(VC.countries || {}).map(([code, cn]) => {
+    const list = venues.filter(v => v.country === code);
+    return list.length ? `<li class="vf-venue-group" data-group><h3>${esc(cn.name)}</h3><ul>${list.map(item).join("")}</ul></li>` : "";
+  }).join("");
+  const rest = venues.filter(v => !(VC.countries || {})[v.country]);
+  return `${mapDlg}
+  <dialog class="vf-modal vf-venues" id="vfVenues" aria-labelledby="vfVenuesH">
+    <div class="vf-modal-head"><h2 id="vfVenuesH">${esc(UI.switchVenue)}</h2>${x}</div>
+    <div class="vf-search">${ICO.search}<input id="vfVenueQ" type="search" autocomplete="off" spellcheck="false" enterkeyhint="go" aria-label="${esc(UI.venueSearch)}" placeholder="${esc(UI.venueSearch)}"></div>
+    <ul class="vf-venue-list" id="vfVenueList">${groups}${rest.length ? `<li class="vf-venue-group" data-group><ul>${rest.map(item).join("")}</ul></li>` : ""}</ul>
+    <p class="vf-venue-empty" id="vfVenueEmpty" hidden>${esc(UI.venueEmpty)}</p>
+    <a class="vf-pop-more" href="venue/">${esc(UI.venues)}</a>
+  </dialog>`;
 }
 
 export function topLeft(c) {
@@ -234,6 +266,12 @@ export function songTab(c) {
                 <span class="vf-time"><span id="venueSongTime">0:00</span> / <span id="venueSongDur">0:00</span></span>
                 <button type="button" class="vf-pill" id="venueSongClimax" title="${esc(VC.toClimax)}" disabled>${ICO.climax}<span>${esc(UI.climax)}</span></button>
               </div>
+              <!-- 練習工具（最少的幾樣）：重複這句、速度、回練習頁（js/venue-page.js） -->
+              <div class="vf-tools" role="group" aria-label="${esc(UI.tools)}">
+                <button type="button" class="vf-pill" id="venueLoop" aria-pressed="false" title="${esc(UI.loopTip)}" disabled>${ICO.loop}<span>${esc(UI.loop)}</span></button>
+                <button type="button" class="vf-pill" id="venueRate" title="${esc(UI.rate)}" disabled><b>1×</b><span>${esc(UI.rate)}</span></button>
+                <a class="vf-pill vf-back" id="venueBack" href="songs/" hidden>${ICO.back}<span>${esc(UI.backSong)}</span></a>
+              </div>
               <p class="venue-song-msg" id="venueSongMsg" role="status" hidden><span></span> <button type="button" class="vf-pill" id="venueUnmute" hidden>${esc(VC.unmute)}</button></p>
             </div>
             <div class="vf-extra">
@@ -328,6 +366,11 @@ export function venuePage(ctx) {
 
     ${bottom(c)}
   </div>
+
+  <!-- 影片只能靜音播的時候（瀏覽器擋有聲自動播放）：最外層一顆「目前沒有聲音・開聲音」，介面收起來也看得到（js/venue-page.js songMsg） -->
+  <button type="button" class="vf-unmute" id="vfUnmute" hidden>${ICO.muted}<span><b>${esc(c.VC.ui.mutedNow)}</b><small>${esc(c.VC.unmute)}</small></span></button>
+
+  ${venueDialogs(c)}
 
   ${menu(c)}
   <script type="application/json" id="venueCfg">${c.cfgJson}</script>

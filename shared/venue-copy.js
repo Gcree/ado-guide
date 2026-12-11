@@ -160,7 +160,7 @@
         switchVenue: "切換場館", adjust: "調整", editSeat: "改座位", view: "視角",
         hideUi: "隱藏介面", showUi: "顯示介面", collapse: "收起", expand: "展開", more: "詳細", less: "精簡",
         tabSeat: "座位", tabSong: "歌曲設定", tabCmp: "比較", zoom: "倍數", share: "分享", now: "目前",
-        songSearch: "搜尋歌名（中、日、英、拼音）", songSearchLbl: "搜尋歌曲", songEmpty: "找不到這首，換個關鍵字試試", songClear: "不選這首",
+        songSearch: "搜尋歌名（中、日、英、拼音）", songSearchLbl: "搜尋歌曲", songEmpty: "找不到這首，換個關鍵字試試", songClear: "不選這首", tools: "練習工具", loop: "重複這句", loopTip: "重複這句：播到句尾回到句首", rate: "速度", rateNow: "播放速度 {0}（點一下切換）", backSong: "回練習頁", mapOpen: "放大座位圖", mapZoom: "放大", mutedNow: "目前沒有聲音", mapTitle: "{0} 座位圖", mapHint: "點一區，從那區的座位看出去", venueSearch: "搜尋場館、城市", venueEmpty: "找不到這個場館，換個關鍵字試試", randSeat: "先隨機帶你坐一個位置；按「改座位」輸入你的座號",
         src: "影片", srcLive: "現場", srcMv: "MV", seek: "播放進度", climax: "副歌",
         minTl: "收起座位圖", maxTl: "展開座位圖", minTr: "收起視角按鈕", maxTr: "展開視角按鈕",
         minSheet: "收起面板", maxSheet: "展開面板", minVideo: "縮小影片", maxVideo: "放大影片", openSong: "打開歌曲設定"
@@ -322,7 +322,7 @@
         switchVenue: "Switch venue", adjust: "Adjust", editSeat: "Change seat", view: "View",
         hideUi: "Hide controls", showUi: "Show controls", collapse: "Collapse", expand: "Expand", more: "Details", less: "Less",
         tabSeat: "Seat", tabSong: "Song", tabCmp: "Compare", zoom: "Zoom", share: "Share", now: "Current",
-        songSearch: "Search songs (Japanese, English, romaji)", songSearchLbl: "Search songs", songEmpty: "No match. Try another word.", songClear: "Clear song",
+        songSearch: "Search songs (Japanese, English, romaji)", songSearchLbl: "Search songs", songEmpty: "No match. Try another word.", songClear: "Clear song", tools: "Practice tools", loop: "Repeat line", loopTip: "Repeat this line: jump back to its start when it ends", rate: "Speed", rateNow: "Playback speed {0} (tap to change)", backSong: "Back to practice", mapOpen: "Enlarge seat map", mapZoom: "Zoom", mutedNow: "Sound is off", mapTitle: "{0} seat map", mapHint: "Tap a block to see the view from there", venueSearch: "Search venues or cities", venueEmpty: "No venue found. Try another word.", randSeat: "We put you in a random seat. Tap “Change seat” to enter yours.",
         src: "Video", srcLive: "Live", srcMv: "MV", seek: "Playback position", climax: "Chorus",
         minTl: "Hide seat map", maxTl: "Show seat map", minTr: "Hide view buttons", maxTr: "Show view buttons",
         minSheet: "Hide panel", maxSheet: "Show panel", minVideo: "Shrink video", maxVideo: "Enlarge video", openSong: "Open song settings"
@@ -484,7 +484,7 @@
         switchVenue: "会場を切り替え", adjust: "調整", editSeat: "座席を変更", view: "視点",
         hideUi: "UI を隠す", showUi: "UI を表示", collapse: "閉じる", expand: "開く", more: "詳細", less: "簡易",
         tabSeat: "座席", tabSong: "曲の設定", tabCmp: "比較", zoom: "倍率", share: "共有", now: "現在",
-        songSearch: "曲名で検索（日本語・英語・ローマ字）", songSearchLbl: "曲を検索", songEmpty: "見つかりません。別のキーワードで試してください", songClear: "曲の選択を解除",
+        songSearch: "曲名で検索（日本語・英語・ローマ字）", songSearchLbl: "曲を検索", songEmpty: "見つかりません。別のキーワードで試してください", songClear: "曲の選択を解除", tools: "練習ツール", loop: "この行をリピート", loopTip: "この行をリピート：行の終わりで行頭に戻る", rate: "速度", rateNow: "再生速度 {0}（タップで切り替え）", backSong: "練習ページへ", mapOpen: "座席図を拡大", mapZoom: "拡大", mutedNow: "いまは音が出ていません", mapTitle: "{0} 座席図", mapHint: "ブロックをタップすると、そこからの見え方に切り替わります", venueSearch: "会場名・都市で検索", venueEmpty: "見つかりません。別のキーワードで試してください", randSeat: "ひとまずランダムな席に案内しています。「座席を変更」で自分の座席番号を入力できます",
         src: "映像", srcLive: "ライブ", srcMv: "MV", seek: "再生位置", climax: "サビ",
         minTl: "座席図をたたむ", maxTl: "座席図を開く", minTr: "視点ボタンをたたむ", maxTr: "視点ボタンを開く",
         minSheet: "パネルをたたむ", maxSheet: "パネルを開く", minVideo: "映像を小さく", maxVideo: "映像を大きく", openSong: "曲の設定を開く"
