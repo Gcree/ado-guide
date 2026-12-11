@@ -19096,7 +19096,7 @@ li:has(> .pv-btn-pill) {
   color: var(--chip-on-fg);
 }
 
-/* 試聽條本體：一條細長膠囊（左歌名、中間 CD、右計時＋停止），CD 比條高、整張凸出條的上緣（不裁切） */
+/* 試聽條本體：一條細長膠囊（左歌名、中間 CD、右計時＋停止），CD 比條高：上緣凸出條外，下緣跟條的底邊切齊 */
 .pv-bar {
   --pv-c: ;
   --pv-acc: var(--pv-c, var(--tint));
@@ -19202,15 +19202,17 @@ li:has(> .pv-btn-pill) {
   position: relative;
   width: 100%;
   height: 100%;
+  /* 只切掉條底邊以下的部分，上面和左右照常凸出 */
+  clip-path: inset(-200px -200px 0 -200px);
 }
 
 .pv-cd-disc {
   position: absolute;
-  bottom: -8px;
+  bottom: -32px;
   left: 50%;
-  width: 120px;
-  height: 120px;
-  margin-left: -60px;
+  width: 128px;
+  height: 128px;
+  margin-left: -64px;
   overflow: hidden;
   border-radius: 50%;
   background: #1b1d22;
@@ -19436,10 +19438,10 @@ li:has(> .pv-btn-pill) {
   }
 
   .pv-cd-disc {
-    bottom: -6px;
-    width: 84px;
-    height: 84px;
-    margin-left: -42px;
+    bottom: -18px;
+    width: 92px;
+    height: 92px;
+    margin-left: -46px;
   }
 }
 
