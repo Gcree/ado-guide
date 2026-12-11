@@ -1,0 +1,478 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<title>Ado 應援指南｜縮圖</title>
+<!-- 作品集／投稿用縮圖（1600×1200）：?v=desktop 電腦版、?v=mobile 手機版。截圖在 shots/（capture.mjs 拍），render.mjs 輸出到 out/ -->
+<link rel="stylesheet" href="https://font.emtech.cc/css/LINESeedTW/400">
+<link rel="stylesheet" href="https://font.emtech.cc/css/LINESeedTW/700">
+<link rel="stylesheet" href="https://font.emtech.cc/css/LINESeedTW/800">
+<style>
+  :root {
+    --ink: #f8fafc;
+    --muted: #94a3b8;
+    --ground: #05070d;
+    --blue: #2dc7ff;
+    --pink: #ff7aa8;
+    --font: "LINESeedTW", "LINE Seed TW", "PingFang TC", "Hiragino Sans", sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { background: #111; }
+  .art {
+    position: relative;
+    width: 1600px;
+    height: 1200px;
+    overflow: hidden;
+    color: var(--ink);
+    font-family: var(--font);
+    background:
+      radial-gradient(48% 42% at 12% 6%, rgba(45, 199, 255, .30), transparent 70%),
+      radial-gradient(40% 40% at 96% 100%, rgba(255, 122, 168, .24), transparent 70%),
+      radial-gradient(60% 50% at 60% 60%, rgba(124, 92, 255, .10), transparent 70%),
+      var(--ground);
+    isolation: isolate;
+  }
+
+  /* 舞台燈：從上方斜斜打下來的光束 */
+  .beam {
+    position: absolute;
+    top: -200px;
+    width: 260px;
+    height: 1500px;
+    background: linear-gradient(to bottom, rgba(45, 199, 255, .22), transparent 70%);
+    filter: blur(28px);
+    transform-origin: top center;
+    z-index: -1;
+  }
+
+  /* 大字「應援」：只有描邊，被裝置切過去 */
+  .giant {
+    position: absolute;
+    font-weight: 800;
+    line-height: .86;
+    letter-spacing: -.06em;
+    white-space: nowrap;
+    color: transparent;
+    -webkit-text-stroke: 2px rgba(148, 163, 184, .28);
+    z-index: 0;
+  }
+
+  .giant.fill {
+    color: rgba(45, 199, 255, .07);
+    -webkit-text-stroke: 0;
+  }
+
+  /* 角落文字 */
+  .tl, .tr, .bl, .br {
+    position: absolute;
+    z-index: 20;
+  }
+  .brand { display: flex; align-items: center; gap: 14px; font-size: 26px; font-weight: 700; letter-spacing: -.01em; }
+  .brand svg { width: 40px; height: 40px; }
+  .kicker { margin-top: 14px; font-size: 14px; font-weight: 700; letter-spacing: .32em; color: var(--blue); }
+  .url { font-size: 18px; font-weight: 700; letter-spacing: .04em; color: var(--muted); }
+  .url b { color: var(--ink); }
+  .say { font-size: 64px; font-weight: 800; line-height: 1.02; letter-spacing: -.045em; }
+  .say em { font-style: normal; color: var(--blue); }
+  .note { margin-top: 18px; font-size: 19px; line-height: 1.55; color: #cbd5e1; }
+  .nums { display: flex; gap: 34px; margin-top: 26px; }
+  .nums b { display: block; font-size: 40px; font-weight: 800; letter-spacing: -.03em; line-height: 1; }
+  .nums span { display: block; margin-top: 6px; font-size: 13px; font-weight: 700; letter-spacing: .18em; color: var(--muted); }
+
+  /* 九色手燈條 */
+  .spectrum { display: flex; gap: 6px; margin-top: 22px; }
+  .spectrum i { width: 30px; height: 6px; border-radius: 3px; background: var(--c); box-shadow: 0 0 12px var(--c); }
+
+  /* 瀏覽器視窗 */
+  .win {
+    position: absolute;
+    border-radius: 16px;
+    overflow: hidden;
+    background: #0b0f18;
+    box-shadow:
+      0 0 0 1px rgba(148, 163, 184, .22),
+      0 50px 120px -20px rgba(0, 0, 0, .85),
+      0 0 80px -10px rgba(45, 199, 255, .18);
+  }
+  .win-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 38px;
+    padding: 0 16px;
+    background: #121826;
+    border-bottom: 1px solid rgba(148, 163, 184, .14);
+  }
+  .win-bar i { width: 11px; height: 11px; border-radius: 50%; background: #334155; }
+  .win-bar i:nth-child(1) { background: #ff5f57; }
+  .win-bar i:nth-child(2) { background: #febc2e; }
+  .win-bar i:nth-child(3) { background: #28c840; }
+  .win-bar span {
+    margin: 0 auto;
+    padding: 5px 60px;
+    border-radius: 7px;
+    background: rgba(148, 163, 184, .12);
+    color: #cbd5e1;
+    font-size: 13px;
+    letter-spacing: .02em;
+  }
+  .win img { display: block; width: 100%; }
+
+  /* 手機 */
+  .phone {
+    position: absolute;
+    width: 330px;
+    aspect-ratio: 390 / 844;
+    padding: 11px;
+    border-radius: 56px;
+    background: linear-gradient(145deg, #2a3140, #0c0f16 40%, #1c2230);
+    box-shadow:
+      inset 0 0 0 1.5px rgba(255, 255, 255, .16),
+      0 60px 110px -20px rgba(0, 0, 0, .9),
+      0 0 70px -10px rgba(45, 199, 255, .16);
+  }
+  .phone::after {
+    content: "";
+    position: absolute;
+    top: 22px;
+    left: 50%;
+    width: 96px;
+    height: 28px;
+    margin-left: -48px;
+    border-radius: 20px;
+    background: #000;
+  }
+  .phone .scr {
+    position: relative;
+    height: 100%;
+    padding-top: 44px;
+    border-radius: 46px;
+    overflow: hidden;
+    background: #070a12;
+  }
+  .phone .scr::before {
+    content: "9:41";
+    position: absolute;
+    top: 15px;
+    left: 34px;
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: .01em;
+  }
+  .phone .scr::after {
+    content: "";
+    position: absolute;
+    top: 19px;
+    right: 30px;
+    width: 24px;
+    height: 11px;
+    border: 1.5px solid rgba(248, 250, 252, .8);
+    border-radius: 3.5px;
+    background: linear-gradient(90deg, #f8fafc 70%, transparent 70%) 2px 2px / calc(100% - 4px) calc(100% - 4px) no-repeat;
+  }
+  .phone img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: top;
+  }
+
+  /* 手燈：亮的燈身＋深色握把 */
+  .stick {
+    position: absolute;
+    width: 46px;
+    height: 620px;
+    transform-origin: 50% 100%;
+    z-index: 15;
+  }
+  .stick::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    height: 430px;
+    border-radius: 23px 23px 8px 8px;
+    background: linear-gradient(90deg, color-mix(in srgb, var(--c) 70%, #fff) 0%, #fff 38%, color-mix(in srgb, var(--c) 55%, #fff) 62%, var(--c) 100%);
+    box-shadow: 0 0 30px 6px var(--c), 0 0 90px 20px color-mix(in srgb, var(--c) 55%, transparent), 0 0 200px 40px color-mix(in srgb, var(--c) 25%, transparent);
+  }
+  .stick::after {
+    content: "";
+    position: absolute;
+    left: 4px;
+    right: 4px;
+    bottom: 0;
+    height: 196px;
+    border-radius: 6px 6px 16px 16px;
+    background:
+      radial-gradient(circle at 50% 30px, #475569 0 7px, transparent 8px),
+      linear-gradient(90deg, #1e2533, #3b4456 45%, #151a24);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .14);
+  }
+
+  /* 票根 */
+  .ticket {
+    position: absolute;
+    display: grid;
+    grid-template-columns: 1fr 118px;
+    width: 470px;
+    height: 200px;
+    border-radius: 14px;
+    background: #f8fafc;
+    color: #0b0f18;
+    box-shadow: 0 40px 80px -20px rgba(0, 0, 0, .8);
+    z-index: 16;
+    -webkit-mask:
+      radial-gradient(circle at calc(100% - 118px) 0, #0000 13px, #000 14px) top / 100% 51% no-repeat,
+      radial-gradient(circle at calc(100% - 118px) 100%, #0000 13px, #000 14px) bottom / 100% 51% no-repeat;
+  }
+  .ticket .main { padding: 24px 26px; border-right: 2px dashed #cbd5e1; }
+  .ticket .t-k { font-size: 12px; font-weight: 700; letter-spacing: .24em; color: #0891b2; }
+  .ticket .t-h { margin-top: 10px; font-size: 27px; font-weight: 800; line-height: 1.08; letter-spacing: -.03em; }
+  .ticket .t-m { margin-top: 14px; font-size: 14px; font-weight: 700; color: #475569; }
+  .ticket .stub { display: grid; place-content: center; text-align: center; }
+  .ticket .stub b { font-size: 42px; font-weight: 800; letter-spacing: -.04em; line-height: 1; }
+  .ticket .stub span { margin-top: 6px; font-size: 11px; font-weight: 700; letter-spacing: .2em; color: #64748b; }
+  .ticket .stamp {
+    position: absolute;
+    right: 140px;
+    bottom: 20px;
+    padding: 6px 12px;
+    border: 3px solid #e11d48;
+    border-radius: 8px;
+    color: #e11d48;
+    font-size: 16px;
+    font-weight: 800;
+    letter-spacing: .08em;
+    transform: rotate(-12deg);
+    opacity: .85;
+  }
+
+  /* 光點（台下的手燈海） */
+  .sea { position: absolute; left: 0; right: 0; bottom: 0; height: 260px; z-index: 1; }
+  .sea i { position: absolute; width: 4px; height: 16px; border-radius: 2px; background: var(--c); box-shadow: 0 0 10px 2px var(--c); opacity: var(--o); transform: rotate(var(--r)); }
+
+  [data-v] { display: none; }
+  body[data-show="desktop"] [data-v="desktop"],
+  body[data-show="mobile"] [data-v="mobile"] { display: block; }
+  /* ── 網站分享預覽圖（1200×630，assets/og.jpg）：縮到 300–500px 寬也要讀得出來；只留大字、一句話、手燈扇，不放倒數和首數（會過期） ── */
+  .art.og {
+    width: 1200px;
+    height: 630px;
+    background:
+      radial-gradient(42% 60% at 80% 100%, rgba(45, 199, 255, .16), transparent 70%),
+      #05070d;
+  }
+  .og-title { font-size: 116px; font-weight: 800; line-height: .98; letter-spacing: -.05em; }
+  .og-title span { display: block; }
+  .og-title .ado { color: var(--blue); }
+  .og-sub { margin-top: 26px; font-size: 28px; font-weight: 700; letter-spacing: -.01em; color: #cbd5e1; }
+  .og-fan { font-size: 16px; font-weight: 700; color: var(--muted); letter-spacing: .04em; }
+  .og .url { font-size: 20px; letter-spacing: .03em; }
+  /* 九支手燈繞著畫面下方同一個點排成扇形 */
+  .og-fan-art { position: absolute; left: 860px; top: 700px; width: 0; height: 0; }
+  .og-fan-art i {
+    position: absolute;
+    left: -13px;
+    bottom: 0;
+    width: 26px;
+    height: 490px;
+    transform-origin: 50% 100%;
+    transform: rotate(var(--a));
+  }
+  .og-fan-art i::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    height: 230px;
+    border-radius: 13px 13px 5px 5px;
+    background: linear-gradient(90deg, color-mix(in srgb, var(--c) 75%, #fff), #fff 45%, var(--c));
+    box-shadow: 0 0 18px 2px color-mix(in srgb, var(--c) 80%, transparent), 0 0 60px 8px color-mix(in srgb, var(--c) 30%, transparent);
+  }
+  .og-fan-art i::after {
+    content: "";
+    position: absolute;
+    left: 3px;
+    right: 3px;
+    top: 232px;
+    height: 84px;
+    border-radius: 4px 4px 10px 10px;
+    background: linear-gradient(90deg, #1b2130, #343d4f 45%, #121722);
+  }
+  body[data-show="og"] [data-v="og"],
+  body[data-show="desktop-b"] [data-v="desktop-b"],
+  body[data-show="mobile-b"] [data-v="mobile-b"] { display: block; }
+  /* ── Awwwards 風格：暗場＋一盞聚光燈，裝置少、不加字 ── */
+  .art.stage { background: radial-gradient(80% 60% at 50% 0, #121a2b, #05070d 70%); }
+  .stage .spot {
+    position: absolute;
+    left: 50%;
+    top: -120px;
+    width: 1500px;
+    height: 1400px;
+    margin-left: -750px;
+    background: radial-gradient(50% 50% at 50% 50%, rgba(170, 220, 255, .16), transparent 70%);
+    clip-path: polygon(42% 0, 58% 0, 100% 100%, 0 100%);
+    filter: blur(30px);
+    z-index: 0;
+  }
+  .stage .floor {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 230px;
+    background: radial-gradient(45% 70% at 50% 0, rgba(45, 199, 255, .10), transparent 70%), linear-gradient(#0a0e17, #05070d);
+    border-top: 1px solid rgba(148, 163, 184, .08);
+  }
+  .display { position: absolute; z-index: 2; }
+  .display .glass {
+    position: relative;
+    padding: 14px;
+    border-radius: 22px;
+    background: #0b0d12;
+    box-shadow:
+      inset 0 0 0 1.5px rgba(255, 255, 255, .10),
+      0 0 0 3px #1f2431,
+      0 0 0 4px rgba(255, 255, 255, .12),
+      0 40px 120px -10px rgba(0, 0, 0, .9),
+      0 0 160px -20px rgba(45, 199, 255, .28);
+  }
+  .display .glass img { display: block; width: 100%; border-radius: 8px; }
+  .display .neck {
+    width: 180px;
+    height: 150px;
+    margin: -2px auto 0;
+    background: linear-gradient(90deg, #262c38, #4a5263 50%, #262c38);
+    clip-path: polygon(14% 0, 86% 0, 100% 100%, 0 100%);
+  }
+  .display .foot {
+    width: 360px;
+    height: 16px;
+    margin: 0 auto;
+    border-radius: 8px 8px 4px 4px;
+    background: linear-gradient(#5a6375, #2a303c);
+    box-shadow: 0 24px 40px -6px rgba(0, 0, 0, .9);
+  }
+  .phone.flat { width: 340px; box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .16), 0 50px 100px -20px rgba(0, 0, 0, .9), 0 0 120px -20px rgba(45, 199, 255, .22); }
+  /* ── B 版：筆電、放大的兩支手機 ── */
+  .laptop { position: absolute; width: 1200px; transform: perspective(2600px) rotateY(-16deg) rotateX(4deg); transform-style: preserve-3d; z-index: 2; }
+  .laptop .lid .glass {
+    padding: 16px 16px 26px;
+    border-radius: 22px 22px 6px 6px;
+    background: #0b0d12;
+    box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .10), 0 0 0 2px #2a303c, 0 0 180px -20px rgba(255, 122, 168, .25);
+  }
+  .laptop .lid img { display: block; width: 100%; border-radius: 6px; }
+  .laptop .base {
+    position: relative;
+    width: 112%;
+    height: 22px;
+    margin-left: -6%;
+    border-radius: 2px 2px 18px 18px;
+    background: linear-gradient(#6b7485, #3a4150 40%, #1c212b);
+    box-shadow: 0 40px 70px -10px rgba(0, 0, 0, .95);
+  }
+  .laptop .base::before {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 0;
+    width: 200px;
+    height: 8px;
+    margin-left: -100px;
+    border-radius: 0 0 8px 8px;
+    background: #2a303c;
+  }
+  .phone.big { width: 440px; }
+</style>
+</head>
+<body>
+
+<!-- ───────── 電腦版縮圖 ───────── -->
+<!-- 照 Awwwards 每日網站縮圖的慣例：只放一台螢幕、不加字，網站首屏自己的大標就是圖上的字；
+     暗場、頂上一盞聚光燈打在螢幕上，地板有淡淡的反光 -->
+<div class="art stage" data-v="desktop" id="desktop">
+  <div class="spot"></div>
+  <div class="floor"></div>
+  <div class="display" style="left:170px;top:150px;width:1260px">
+    <div class="glass"><img src="shots/d-home-dark.png" alt=""></div>
+    <div class="neck"></div>
+    <div class="foot"></div>
+  </div>
+</div>
+
+<!-- ───────── 手機版縮圖 ───────── -->
+<!-- 三支手機直立、等距，中間那支低一點；只有網站畫面，不加字 -->
+<div class="art stage" data-v="mobile" id="mobile">
+  <div class="spot" style="opacity:.8"></div>
+  <div class="phone flat" style="left:205px;top:190px"><div class="scr"><img src="shots/m-home-dark.png" alt=""></div></div>
+  <div class="phone flat" style="left:635px;top:290px"><div class="scr"><img src="shots/m-guide-dark.png" alt=""></div></div>
+  <div class="phone flat" style="left:1065px;top:190px"><div class="scr"><img src="shots/m-tour-dark.png" alt=""></div></div>
+</div>
+
+<!-- ───────── 電腦版縮圖 B ───────── -->
+<!-- 另一版：筆電斜放在舞台上，開翻唱巡迴頁（大標＋封面環，小圖也讀得出來）；左上一盞粉紅側光 -->
+<div class="art stage b" data-v="desktop-b" id="desktop-b">
+  <div class="spot" style="left:30%;transform:rotate(-18deg);background:radial-gradient(50% 50% at 50% 50%,rgba(255,122,168,.16),transparent 70%)"></div>
+  <div class="floor"></div>
+  <div class="laptop" style="left:200px;top:170px">
+    <div class="lid"><div class="glass"><img src="shots/d-tour-dark.png" alt=""></div></div>
+    <div class="base"></div>
+  </div>
+</div>
+
+<!-- ───────── 手機版縮圖 B ───────── -->
+<!-- 另一版：兩支手機放大、前後交疊，下緣出血；練歌頁＋唱片櫃 -->
+<div class="art stage b" data-v="mobile-b" id="mobile-b">
+  <div class="spot" style="opacity:.9"></div>
+  <div class="phone flat big" style="left:380px;top:170px;transform:rotate(-8deg);z-index:2"><div class="scr"><img src="shots/m-shelf-dark.png" alt=""></div></div>
+  <div class="phone flat big" style="left:770px;top:110px;transform:rotate(5deg);z-index:3"><div class="scr"><img src="shots/m-song-dark.png" alt=""></div></div>
+</div>
+
+<!-- ───────── 網站分享預覽圖 1200×630 ───────── -->
+<!-- 簡潔版：左邊大字＋一句話，右邊九色手燈扇（新手須知主視覺那把），其他都不放 -->
+<div class="art og" data-v="og" id="og">
+  <div class="tl" style="left:72px;top:60px">
+    <div class="brand" style="font-size:17px;gap:12px"><svg viewBox="0 0 24 24" aria-hidden="true" style="width:30px;height:30px"><circle cx="12" cy="12" r="11" fill="#02b4f5"/><path d="M12 5.2c-2.3 0-3.7 1.7-3.7 4 0 1.6-.5 3.4-1.2 5.2-.5 1.3-.6 2.6-.2 3.6h10.2c.4-1 .3-2.3-.2-3.6-.7-1.8-1.2-3.6-1.2-5.2 0-2.3-1.4-4-3.7-4z" fill="#070a12"/></svg><span class="og-fan">非官方粉絲製作</span></div>
+  </div>
+  <div class="tl" style="left:72px;top:172px">
+    <h1 class="og-title"><span class="ado">Ado</span><span>應援指南</span></h1>
+    <p class="og-sub">看 MV，跟著同步歌詞先把應援練熟</p>
+  </div>
+  <div class="bl" style="left:72px;bottom:58px"><p class="url"><b style="color:#94a3b8;font-weight:700">ado.kuti.cc</b></p></div>
+  <div class="og-fan-art" aria-hidden="true"></div>
+</div>
+
+<script>
+  // 分享圖的手燈扇：青 水 白 赤 桃 紫 橙 黄 緑，-40° 到 40°
+  ["#2d6bff", "#2dc7ff", "#f8fafc", "#ff3b4f", "#ff7ac0", "#9b6bff", "#ff9a2d", "#ffe14d", "#4ee37a"].forEach(function (c, i) {
+    var el = document.createElement("i");
+    el.style.setProperty("--c", c);
+    el.style.setProperty("--a", (-40 + i * 10) + "deg");
+    document.querySelectorAll(".og-fan-art").forEach(function (f) { f.appendChild(el.cloneNode()); });
+  });
+  document.body.dataset.show = new URLSearchParams(location.search).get("v") || "desktop";
+  // 台下的手燈海：固定亂數種子，每次輸出都一樣
+  var seed = 7;
+  function rnd() { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }
+  var cols = ["#2dc7ff", "#2dc7ff", "#2dc7ff", "#ff7ac0", "#f8fafc", "#9b6bff", "#2d6bff", "#ffe14d"];
+  document.querySelectorAll(".sea").forEach(function (sea) {
+    for (var i = 0; i < 220; i++) {
+      var el = document.createElement("i"), y = rnd();
+      el.style.left = (rnd() * 100) + "%";
+      el.style.bottom = (y * 240 - 10) + "px";
+      el.style.setProperty("--c", cols[Math.floor(rnd() * cols.length)]);
+      el.style.setProperty("--o", (0.25 + (1 - y) * 0.6).toFixed(2));
+      el.style.setProperty("--r", ((rnd() - .5) * 50).toFixed(0) + "deg");
+      var s = 0.6 + (1 - y) * 0.9;
+      el.style.width = (4 * s) + "px"; el.style.height = (16 * s) + "px";
+      sea.appendChild(el);
+    }
+  });
+</script>
+</body>
+</html>

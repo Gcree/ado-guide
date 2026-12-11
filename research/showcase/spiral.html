@@ -1,0 +1,376 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<title>Ado 應援指南｜螺旋縮圖</title>
+<!-- 螺旋版縮圖（1600×1200）：卡片沿著一條直立的螺旋排，順著圓柱彎曲，靠邊緣的被壓窄、帶一點色邊；淺灰底＋四角小標。
+     ?v=desktop 電腦版（橫的卡：MV、網站畫面、字卡），?v=mobile 手機版（直的卡：手機畫面）。
+     每張卡先用 canvas 畫好（裁切、字卡），再切成細條貼到圓柱上，所以要用 render.mjs（開了讀本機檔案的權限）輸出 -->
+<link rel="stylesheet" href="https://font.emtech.cc/css/LINESeedTW/400">
+<link rel="stylesheet" href="https://font.emtech.cc/css/LINESeedTW/700">
+<link rel="stylesheet" href="https://font.emtech.cc/css/LINESeedTW/800">
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  html, body { background: #111; }
+  .art {
+    position: relative;
+    width: 1600px;
+    height: 1200px;
+    overflow: hidden;
+    background: #ebebea;
+    color: #111318;
+    font-family: "LINESeedTW", "PingFang TC", sans-serif;
+  }
+  .scene {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    perspective: 1900px;
+    perspective-origin: 50% 45%;
+  }
+  .helix {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 0;
+    height: 0;
+    transform-style: preserve-3d;
+  }
+  .helix b {
+    position: absolute;
+    display: block;
+    backface-visibility: visible;
+    background-repeat: no-repeat;
+  }
+  /* 四角小標（編輯風） */
+  .lab {
+    position: absolute;
+    z-index: 10;
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+  /* 卡片會跑到角落底下，小標墊一塊底色，永遠讀得到 */
+  .lab:not(.tc) { padding: 6px 10px; margin: -6px -10px; background: #ebebea; }
+  .lab:empty { display: none; }
+  .lab small { font-weight: 400; color: #6b7280; letter-spacing: .06em; }
+  .lab.tl { left: 56px; top: 50px; }
+  .lab.tr { right: 56px; top: 50px; }
+  .lab.bl { left: 56px; bottom: 48px; }
+  .lab.br { right: 56px; bottom: 48px; }
+  .lab.bc { left: 50%; bottom: 48px; transform: translateX(-50%); font-weight: 400; }
+  .lab.tc { left: 50%; top: 42px; transform: translateX(-50%); font-size: 26px; font-weight: 400; letter-spacing: 0; }
+  /* 電腦版：站名放大當背景字，螺旋從前面繞過 */
+  /* 站名兩層：實心字在螺旋後面，同位置的邊框字在螺旋前面。卡片蓋到的地方只剩邊框。
+     兩層都用 canvas 畫，同一組座標，才會對得剛好 */
+  .bigt { position: absolute; left: 0; top: 0; width: 1600px; height: 1200px; z-index: 0; pointer-events: none; }
+  .bigt.line { z-index: 2; }
+  /* 拍遮罩那一趟：透明底、不畫站名 */
+  html:has(body.maskpass), body.maskpass, body.maskpass .art { background: transparent; }
+  body.maskpass .bigt { visibility: hidden; }
+  body:not([data-title]) .bigt { display: none; }
+  body[data-title] .lab, body[data-title] .ann, body[data-title] #lines { display: none; }
+  /* 資訊線（海報版）：從四角小標拉出去，指到幾張 MV，旁邊標真實的歌曲資料 */
+  #lines { position: absolute; inset: 0; z-index: 5; pointer-events: none; overflow: visible; }
+  .ann { position: absolute; z-index: 9; font-size: 12.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #111318; white-space: nowrap; line-height: 1.3; }
+  .ann .t { display: block; font-size: 17px; letter-spacing: 0; text-transform: none; }
+  .ann .m { display: block; margin-top: 3px; color: #4b5563; font-weight: 700; }
+  .ann .sw { display: inline-flex; gap: 3px; margin-left: 6px; vertical-align: -1px; }
+  .ann .sw i { width: 9px; height: 9px; border-radius: 50%; box-shadow: 0 0 0 1px rgba(17,19,24,.25); }
+  .ann .n { color: #02b4f5; }
+  .ann.r { text-align: right; }
+  .dot { display: inline-block; width: 9px; height: 9px; margin-right: 10px; border-radius: 50%; background: #02b4f5; vertical-align: 1px; }
+</style>
+</head>
+<body>
+<div class="art" id="art">
+  <canvas class="bigt solid" id="tSolid" width="1600" height="1200" aria-label="Ado 應援指南"></canvas>
+  <div class="scene"><div class="helix" id="helix"></div></div>
+  <canvas class="bigt line" id="tLine" width="1600" height="1200" aria-hidden="true"></canvas>
+  <svg id="lines" viewBox="0 0 1600 1200" width="1600" height="1200" aria-hidden="true"></svg>
+  <p class="lab tl"><span class="dot"></span>Ado 應援指南</p>
+  <p class="lab tr">Fan chant guide — <small>ado.kuti.cc</small></p>
+  <p class="lab tc">+</p>
+  <p class="lab bl">中文 · English · 日本語</p>
+  <p class="lab bc" id="count"></p>
+  <p class="lab br">Penlight / Call / Clap</p>
+</div>
+
+<script>
+(async function () {
+  var V = new URLSearchParams(location.search).get("v") || "desktop";
+  var mobile = V === "mobile";
+  document.body.dataset.v = V;
+  var TITLE_MODE = new URLSearchParams(location.search).get("title") === "1";
+  if (TITLE_MODE) document.body.dataset.title = "1";
+  await document.fonts.ready;
+  await Promise.all(["400", "700", "800"].map(function (w) { return document.fonts.load(w + " 100px LINESeedTW", "應援Ado"); }));
+
+  var BLUE = "#02b4f5", NAVY = "#0b1220", PINK = "#ff4f9a", WHITE = "#f7f7f5", INK = "#111318";
+  var LAMPS = ["#2d6bff", "#2dc7ff", "#f8fafc", "#ff3b4f", "#ff7ac0", "#9b6bff", "#ff9a2d", "#ffe14d", "#4ee37a"];
+
+  function load(src) {
+    return new Promise(function (ok, bad) { var i = new Image(); i.onload = function () { ok(i); }; i.onerror = bad; i.src = src; });
+  }
+
+  // 卡片的畫法：圖片（可指定裁切範圍，等比填滿）或字卡
+  async function draw(spec, W, H) {
+    var c = document.createElement("canvas"); c.width = W; c.height = H;
+    var g = c.getContext("2d");
+    if (spec.img) {
+      var im = await load(spec.img);
+      var cr = spec.crop || [0, 0, im.naturalWidth, im.naturalHeight];
+      var sx = cr[0], sy = cr[1], sw = cr[2], sh = cr[3];
+      var r = W / H;
+      if (sw / sh > r) { var nw = sh * r; sx += (sw - nw) / 2; sw = nw; } else { var nh = sw / r; sy += (sh - nh) * (spec.top ? 0 : .5); sh = nh; }
+      g.drawImage(im, sx, sy, sw, sh, 0, 0, W, H);
+      return c.toDataURL("image/jpeg", .92);
+    }
+    g.fillStyle = spec.bg || WHITE; g.fillRect(0, 0, W, H);
+    g.fillStyle = spec.fg || INK;
+    g.textBaseline = "alphabetic";
+    var u = Math.min(W, H) / 100;
+    if (spec.kind === "kanji") {
+      g.font = "800 " + (78 * u) + "px LINESeedTW";
+      g.textAlign = "center";
+      g.fillText(spec.t, W / 2, H / 2 + 28 * u);
+      if (spec.sub) { g.font = "700 " + (7 * u) + "px LINESeedTW"; g.textAlign = "left"; g.fillText(spec.sub, 7 * u, H - 8 * u); }
+      if (spec.mark) { g.beginPath(); g.arc(W - 12 * u, 12 * u, 5 * u, 0, 7); g.fillStyle = spec.mark; g.fill(); }
+    } else if (spec.kind === "num") {
+      g.font = "800 " + (44 * u) + "px LINESeedTW";
+      g.textAlign = "left";
+      g.fillText(spec.t, 9 * u, H / 2 + 6 * u);
+      g.font = "700 " + (8 * u) + "px LINESeedTW";
+      g.fillText(spec.sub, 10 * u, H / 2 + 24 * u);
+      LAMPS.forEach(function (col, i) { g.beginPath(); g.arc(W - 12 * u - (i % 3) * 9 * u, 14 * u + Math.floor(i / 3) * 9 * u, 3.4 * u, 0, 7); g.fillStyle = col; g.fill(); });
+    } else if (spec.kind === "word") {
+      g.font = "800 " + (spec.size || 34) * u + "px LINESeedTW";
+      g.textAlign = "left";
+      g.fillText(spec.t, 8 * u, H - 12 * u);
+      g.font = "700 " + (7 * u) + "px LINESeedTW";
+      g.fillText(spec.sub, 9 * u, 15 * u);
+    } else if (spec.kind === "lamps") {
+      var n = LAMPS.length, bw = W / (n * 1.9);
+      LAMPS.forEach(function (col, i) {
+        var x = W * .1 + i * (W * .8 - bw) / (n - 1), h = H * .56;
+        g.shadowColor = col; g.shadowBlur = 4 * u;
+        g.fillStyle = col; g.beginPath(); g.roundRect(x, H * .14, bw, h, bw / 2); g.fill();
+        g.shadowBlur = 0; g.fillStyle = "#2a3140"; g.fillRect(x + bw * .12, H * .14 + h, bw * .76, H * .16);
+      });
+    } else if (spec.kind === "lang") {
+      g.font = "800 " + (40 * u) + "px LINESeedTW";
+      g.textAlign = "left";
+      g.fillText("Aa", 8 * u, H / 2 + 10 * u);
+      g.font = "700 " + (9 * u) + "px LINESeedTW";
+      g.fillText("中 · En · 日", 9 * u, H - 10 * u);
+    }
+    return c.toDataURL("image/png");
+  }
+
+  var D = "shots/";
+  var Y = function (id) { return { img: "yt/" + id + ".jpg" }; };
+  // 卡片全部用 MV 縮圖；網站自己的東西（手燈扇、巡迴大標、字卡、手機畫面）只塞在轉到背面那半圈的幾格，不搶戲
+  var MV = ["usseewa", "odo", "show", "readymade", "rockstar", "brain", "ashura", "gyakkou", "freedom", "kurakura",
+    "kira", "pierrot", "radio", "ravensky", "rebellion", "shoka", "monstruo", "mirror", "magic", "missing",
+    "utakata", "saikyo", "shinka", "giragira", "kinmokusei", "kanjaa", "nukegara", "rule", "angelseek", "dnd",
+    "sekai", "staygold", "mondaisaku", "akuruhi", "himawari", "kittocoaster", "shikabanese", "haruni", "imodemoiijan", "sukideite"];
+  var specs, site, R, P, w, gap, ratio, slices, phase, tilt, count, persp;
+  if (!mobile) {
+    site = [
+      { img: D + "d-guide-dark.png", crop: [1500, 700, 1380, 1100] },
+      { img: D + "d-tour-dark.png", crop: [700, 120, 1500, 1080] },
+      { kind: "lamps", bg: NAVY },
+      { kind: "kanji", t: "援", bg: BLUE, fg: WHITE, sub: "FAN CHANT", mark: WHITE }
+    ];
+    specs = MV.slice(0, 36).map(Y);
+    R = 640; P = 560; w = 29; gap = 6; ratio = 1.6; slices = 10; phase = -205; tilt = [-15, -12]; persp = 1500;
+    count = "";
+  } else {
+    site = [
+      { img: D + "m-guide-dark.png", top: true },
+      { img: D + "m-song-dark.png", top: true },
+      { kind: "lamps", bg: NAVY },
+      { img: D + "m-tour-dark.png", top: true },
+      { kind: "kanji", t: "援", bg: BLUE, fg: WHITE, sub: "FAN CHANT", mark: WHITE }
+    ];
+    specs = MV.slice(4).concat(MV.slice(0, 4)).slice(0, 40).map(Y);
+    R = 540; P = 640; w = 15; gap = 4.5; ratio = 390 / 844; slices = 5; phase = -200; tilt = [12, -11]; persp = 2100;
+    count = "";
+  }
+  document.querySelector(".scene").style.perspective = persp + "px";
+  // 背面靠兩側的格子（朝後、但不在正中間）隔幾格換成網站元素
+  (function () {
+    var step = w + gap, n = 0, seen = 0;
+    for (var i = 0; i < specs.length && n < site.length; i++) {
+      var wa = ((i * step + phase) % 360 + 540) % 360 - 180;
+      var cf = Math.cos(wa * Math.PI / 180);
+      if (cf < -0.12 && cf > -0.7) { if (seen++ % 2 === 1) specs[i] = site[n++]; }
+    }
+  })();
+  document.getElementById("count").textContent = count;
+
+  var arcW = R * w * Math.PI / 180, tileH = arcW / ratio;
+  var TW = Math.round(arcW * 2), TH = Math.round(tileH * 2);
+  var urls = await Promise.all(specs.map(function (s) { return draw(s, TW, TH); }));
+
+  var helix = document.getElementById("helix");
+  helix.style.transform = "rotateZ(" + tilt[0] + "deg) rotateX(" + tilt[1] + "deg)";
+  var step = w + gap, sa = w / slices, sw = 2 * R * Math.sin(sa * Math.PI / 360);
+  var total = specs.length * step / 360 * P;
+  specs.forEach(function (s, i) {
+    var th0 = i * step;
+    var y = total / 2 - th0 / 360 * P - tileH / 2;
+    for (var k = 0; k < slices; k++) {
+      var a = th0 + (k + .5) * sa - w / 2;
+      var b = document.createElement("b");
+      // 每條多 3px 跟旁邊那條重疊，不然接縫會透出底色變成細直線
+      var ov = 3;
+      b.style.width = (sw + ov) + "px";
+      b.style.height = tileH + "px";
+      b.style.left = (-(sw + ov) / 2) + "px";
+      b.style.top = (y + (k / slices) * (sa / 360) * P * slices * 0) + "px";
+      b.dataset.i = i;
+      b.style.backgroundImage = "url(" + urls[i] + ")";
+      b.style.backgroundSize = arcW + "px " + tileH + "px";
+      // 世界座標的角度：朝鏡頭 = 0；越靠圓柱兩側越壓窄、加一點色邊和拖影；背面那半圈調暗
+      var wa = ((a + phase) % 360 + 540) % 360 - 180;
+      var face = Math.cos(wa * Math.PI / 180);
+      // 背面那半圈：細條轉過來朝鏡頭、內容順序倒過來，看起來才是正的（不會左右顛倒）
+      // 整張卡看中心朝前還是朝後一起決定，跨在交界上的卡才不會一半正一半反
+      var cwa = ((th0 + phase) % 360 + 540) % 360 - 180;
+      var back = Math.cos(cwa * Math.PI / 180) < 0;
+      b.style.backgroundPosition = (ov / 2 - (back ? slices - 1 - k : k) * (arcW / slices)) + "px 0";
+      b.style.transform = "rotateY(" + (a + phase) + "deg) translateZ(" + R + "px)" + (back ? " rotateY(180deg)" : "");
+      var edge = Math.max(0, 1 - Math.abs(face) / .38);
+      var f = [];
+      if (face < 0) f.push("brightness(" + (0.62 + 0.25 * (1 + face)).toFixed(2) + ") saturate(.8)");
+      if (edge > 0) {
+        var px = (edge * 5).toFixed(1), sgn = wa > 0 ? 1 : -1;
+        f.push("drop-shadow(" + (-sgn * px) + "px 0 0 rgba(255,40,110," + (edge * .55).toFixed(2) + "))");
+        f.push("drop-shadow(" + (sgn * px) + "px 0 0 rgba(0,170,255," + (edge * .55).toFixed(2) + "))");
+        f.push("blur(" + (edge * 1.2).toFixed(2) + "px)");
+      }
+      if (f.length) b.style.filter = f.join(" ");
+      helix.appendChild(b);
+    }
+  });
+  if (!mobile && TITLE_MODE) drawTitle();
+  if (!mobile && !TITLE_MODE) { await new Promise(requestAnimationFrame); drawLines(specs); }
+  document.body.dataset.ready = "1";
+})();
+
+var TITLE = null;
+function drawTitle() {
+  var SIZE = 236, TRACK = -0.05 * SIZE, GAP = 0.2 * SIZE;
+  var words = [{ t: "Ado", c: "#02b4f5" }, { t: "應援指南", c: "#111318" }];
+  var dpr = window.devicePixelRatio || 1;
+  function prep(id) {
+    var cv = document.getElementById(id); cv.width = 1600 * dpr; cv.height = 1200 * dpr;
+    var x = cv.getContext("2d"); x.scale(dpr, dpr);
+    x.font = "800 " + SIZE + "px LINESeedTW"; x.letterSpacing = TRACK + "px"; x.textBaseline = "alphabetic";
+    x.lineJoin = "round"; return x;
+  }
+  var a = prep("tSolid"), b = prep("tLine");
+  var ws = words.map(function (w) { return a.measureText(w.t); });
+  var total = ws.reduce(function (n, m) { return n + m.width; }, 0) + GAP;
+  var asc = Math.max.apply(null, ws.map(function (m) { return m.actualBoundingBoxAscent; }));
+  var dsc = Math.max.apply(null, ws.map(function (m) { return m.actualBoundingBoxDescent; }));
+  var y = 600 + (asc - dsc) / 2, x0 = 800 - total / 2;
+  var xs = [x0, x0 + ws[0].width + GAP];
+  words.forEach(function (w, i) { a.fillStyle = w.c; a.fillText(w.t, xs[i], y); });
+  TITLE = { b: b, words: words, xs: xs, y: y };
+}
+// 邊框字：白色外框墊底、字色細線在上，深淺卡片上都讀得到；再用卡片遮罩裁掉，只留壓在卡片上的部分
+window.applyMask = function (src) {
+  return new Promise(function (done) {
+    var img = new Image();
+    img.onload = function () {
+      var T = TITLE, b = T.b;
+      b.clearRect(0, 0, 1600, 1200);
+      T.words.forEach(function (w, i) {
+        b.strokeStyle = "#ffffff"; b.lineWidth = 9; b.strokeText(w.t, T.xs[i], T.y);
+      });
+      T.words.forEach(function (w, i) {
+        b.strokeStyle = w.c; b.lineWidth = 4; b.strokeText(w.t, T.xs[i], T.y);
+      });
+      b.globalCompositeOperation = "destination-in";
+      b.drawImage(img, 0, 0, 1600, 1200);
+      b.globalCompositeOperation = "source-over";
+      done();
+    };
+    img.src = src;
+  });
+};
+
+// ── 海報版資訊線 ─────────────────────────────────────────
+// 資料取自 tools/studio/cli.mjs show <id>（BPM = beat[0]，應援句 = lyrics.withActs）
+var PEN = { "青": "#2d6bff", "水": "#2dc7ff", "白": "#f8fafc", "赤": "#ff3b4f", "桃": "#ff7ac0", "紫": "#9b6bff", "橙": "#ff9a2d", "黄": "#ffe14d", "緑": "#4ee37a" };
+function sw(pen) {
+  return '<span class="sw">' + pen.split("").map(function (c) {
+    return c === "彩" ? '<i style="background:conic-gradient(#ff3b4f,#ffe14d,#4ee37a,#2dc7ff,#9b6bff,#ff3b4f)"></i>' : '<i style="background:' + PEN[c] + '"></i>';
+  }).join("") + "</span>";
+}
+function drawLines(specs) {
+  var NS = "http://www.w3.org/2000/svg", svg = document.getElementById("lines"), art = document.getElementById("art");
+  var box = art.getBoundingClientRect();
+  // 每張卡在畫面上的範圍：它所有細條的外框合起來
+  function rectOf(id) {
+    var i = specs.findIndex(function (s) { return s.img === "yt/" + id + ".jpg"; });
+    var r = null;
+    document.querySelectorAll('.helix b[data-i="' + i + '"]').forEach(function (b) {
+      var q = b.getBoundingClientRect();
+      r = r ? { l: Math.min(r.l, q.left), t: Math.min(r.t, q.top), r: Math.max(r.r, q.right), b: Math.max(r.b, q.bottom) } : { l: q.left, t: q.top, r: q.right, b: q.bottom };
+    });
+    return { x: (r.l + r.r) / 2 - box.left, y: (r.t + r.b) / 2 - box.top, w: r.r - r.l, h: r.b - r.t };
+  }
+  function el(tag, at) { var e = document.createElementNS(NS, tag); for (var k in at) e.setAttribute(k, at[k]); svg.appendChild(e); return e; }
+  // 線：白色寬線墊底（壓在圖上也看得到），上面一條細黑線
+  function path(d, dash) {
+    el("path", { d: d, fill: "none", stroke: "#ebebea", "stroke-width": 4, "stroke-linejoin": "round", opacity: .9 });
+    el("path", { d: d, fill: "none", stroke: "#111318", "stroke-width": 1.25, "stroke-linejoin": "round", "stroke-dasharray": dash || "none" });
+  }
+  function ring(x, y) {
+    el("circle", { cx: x, cy: y, r: 9, fill: "none", stroke: "#ebebea", "stroke-width": 4 });
+    el("circle", { cx: x, cy: y, r: 9, fill: "none", stroke: "#111318", "stroke-width": 1.25 });
+    el("circle", { cx: x, cy: y, r: 3, fill: "#02b4f5" });
+  }
+  function dot(x, y) { el("circle", { cx: x, cy: y, r: 3, fill: "#111318" }); }
+  function ann(x, y, html, right) {
+    var d = document.createElement("div"); d.className = "ann" + (right ? " r" : ""); d.innerHTML = html;
+    d.style.top = y + "px"; if (right) d.style.right = (1600 - x) + "px"; else d.style.left = x + "px";
+    art.appendChild(d);
+  }
+  function info(o) {
+    return '<span class="t">' + o.t + "</span>" +
+      '<span class="m">' + o.y + " · " + o.bpm + " BPM</span>" +
+      '<span class="m"><span class="n">' + o.a + "</span> / " + o.l + " 句有應援" + sw(o.pen) + "</span>";
+  }
+
+  // 右上：ウタカタララバイ
+  var A = rectOf("utakata"), ax = A.x - A.w * .05, ay = A.y + A.h * .05;
+  path("M1543 80 V176 H1258 L" + ax + " " + ay); dot(1543, 176); ring(ax, ay);
+  ann(1543, 96, info({ t: "ウタカタララバイ", y: 2022, bpm: 178, a: 6, l: 52, pen: "緑青赤" }), true);
+
+  // 左上：私は最強
+  var B = rectOf("saikyo");
+  // 左上的線走到中間的「+」轉彎往下，帶刻度
+  path("M204 61 H784"); path("M800 82 V170 L" + B.x + " " + B.y); dot(800, 170); ring(B.x, B.y);
+  for (var t = 96; t <= 160; t += 16) el("path", { d: "M" + (t % 32 === 0 ? 792 : 796) + " " + t + " H800", stroke: "#111318", "stroke-width": 1.25 });
+  ann(816, 84, info({ t: "私は最強", y: 2022, bpm: 96, a: 8, l: 53, pen: "彩橙" }));
+
+  // 左下：オールナイトレディオ
+  var C = rectOf("radio"), cx = C.x - C.w * .08, cy = C.y + C.h * .02;
+  path("M70 1118 V676 H460 L" + cx + " " + cy); dot(70, 676); ring(cx, cy);
+  ann(86, 586, info({ t: "オールナイトレディオ", y: 2023, bpm: 118, a: 13, l: 30, pen: "橙黄緑" }));
+
+  // 右下：モンストロ
+  var M = rectOf("monstruo"), mx = M.x + M.w * .12, my = M.y - M.h * .12;
+  path("M1530 1118 V1062 H1262 L" + mx + " " + my); dot(1530, 1062); ring(mx, my);
+  ann(1470, 978, info({ t: "モンストロ", y: 2026, bpm: 130, a: 15, l: 79, pen: "橙赤黄水" }), true);
+
+}
+</script>
+</body>
+</html>
