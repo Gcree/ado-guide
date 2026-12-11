@@ -20952,3 +20952,73 @@ li:has(> .pv-btn-pill) {
     font-size: 15px;
   }
 }
+
+/* 真實大小（調整面板）：信用卡直放的框（53.98 × 85.6mm），寬度跟著拉桿
+   框放在畫面正中間、蓋在所有東西上面（手機上卡片約 330px，比彈出框寬），點得穿 */
+.vf-life p {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--faint);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.vf-life-cal {
+  display: flex;
+  flex-basis: 100%;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.vf-life-cal[hidden] {
+  display: none;
+}
+
+.vf-life-cal > label {
+  color: var(--faint);
+  font-size: 13px;
+}
+
+.vf-life-card {
+  position: fixed;
+  z-index: 1000;
+  top: 50%;
+  left: 50%;
+  aspect-ratio: 53.98 / 85.6;
+  border: 2px dashed #fff;
+  border-radius: 3.18mm;
+  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.6), 0 0 0 9999px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+}
+
+.vf-life-card[hidden] {
+  display: none;
+}
+
+.vf-life-cal input[type="range"] {
+  width: 100%;
+}
+
+.vf-life-cal .venue-height {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--faint);
+  font-size: 13px;
+}
+
+.vf-life-cal .venue-height input {
+  width: 84px;
+  height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--ground);
+  color: inherit;
+}
+
+#vfZoom.is-life {
+  color: var(--accent, #9cf);
+}

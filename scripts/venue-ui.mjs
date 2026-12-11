@@ -128,6 +128,16 @@ export function adjust(c) {
           <p>${esc(VC.sitNote)}</p>
           <label class="venue-height"><span>${esc(VC.myHeight)}</span><input id="venueHeight" type="number" inputmode="numeric" min="120" max="210" step="1" placeholder="${esc(VC.heightPh)}"><span>${esc(VC.cm)}</span></label>
         </fieldset>
+        <div class="vf-adjust-row vf-life">
+          <button type="button" class="vf-pill" id="venueLife" aria-pressed="false">${esc(VC.life)}</button>
+          <p>${esc(VC.lifeNote)}</p>
+          <div class="vf-life-cal" id="venueLifeCal" hidden>
+            <label for="venueCard">${esc(VC.lifeCard)}</label>
+            <input id="venueCard" type="range" min="150" max="520" step="1">
+            <label class="venue-height"><span>${esc(VC.lifeDist)}</span><input id="venueDist" type="number" inputmode="numeric" min="15" max="200" step="1"><span>${esc(VC.cm)}</span></label>
+            <button type="button" class="vf-pill" id="venueLifeReset">${esc(VC.lifeReset)}</button>
+          </div>
+        </div>
         <div class="vf-adjust-row">
           <button type="button" class="vf-pill" id="venueClick" aria-pressed="false">${esc(VC.click)}</button>
           <span class="venue-click-note" id="venueClickNote" aria-live="polite"></span>

@@ -309,6 +309,56 @@
     syncUrl();
     if (v3d) v3d.setEye(eyeOf(), state.eye !== "sit");
   });
+  // 真實大小：畫面在眼前佔的角度＝3D 鏡頭的視角，Ado 看起來跟現場肉眼一樣大
+  //   一個 CSS 像素幾 mm、眼睛離螢幕多遠：先照裝置估（手機約 0.165mm、30cm；平板 0.19mm、40cm；電腦 0.22mm、60cm），
+  //   拿信用卡校正（直放，寬 53.98mm）；存在這台裝置（localStorage），不放網址（每台螢幕不一樣）
+  var CARD_MM = 53.98, LIFE_KEY = "ado-venue-life";
+  var lifeGuess = (function () {
+    var coarse = matchMedia("(pointer: coarse)").matches, short = Math.min(screen.width, screen.height);
+    return coarse && short < 600 ? { mm: 0.165, dist: 300 } : coarse ? { mm: 0.19, dist: 400 } : { mm: 0.22, dist: 600 };
+  })();
+  var life = (function () {
+    try { var j = JSON.parse(localStorage.getItem(LIFE_KEY) || "null"); if (j && j.mm > 0.05 && j.mm < 1 && j.dist >= 150 && j.dist <= 2000) return j; } catch (e) {}
+    return { on: false, mm: lifeGuess.mm, dist: lifeGuess.dist };
+  })();
+  var lifeBtn = $("venueLife"), cardIn = $("venueCard"), distIn = $("venueDist"), lifePop = lifeBtn.closest(".vf-pop");
+  // 卡片框：放在 body 上、畫面正中間（手機上比彈出框寬）；只在校正區看得到的時候出現
+  var cardBox = document.createElement("div");
+  cardBox.className = "vf-life-card";
+  cardBox.id = "venueCardBox";
+  cardBox.setAttribute("aria-hidden", "true");
+  cardBox.hidden = true;
+  document.body.appendChild(cardBox);
+  function showCard() { cardBox.hidden = !life.on || (lifePop && lifePop.hidden); }
+  if (lifePop) new MutationObserver(showCard).observe(lifePop, { attributes: true, attributeFilter: ["hidden"] });
+  function saveLife() { try { localStorage.setItem(LIFE_KEY, JSON.stringify(life)); } catch (e) {} }
+  function paintLife() {
+    lifeBtn.setAttribute("aria-pressed", life.on ? "true" : "false");
+    $("venueLifeCal").hidden = !life.on;
+    var px = Math.round(CARD_MM / life.mm);
+    cardIn.value = px;
+    cardBox.style.width = px + "px";
+    distIn.value = Math.round(life.dist / 10);
+    showCard();
+  }
+  function applyLife() {
+    paintLife();
+    saveLife();
+    if (!v3d) return;
+    // 打開時先坐回座位（俯瞰沒有「肉眼」可言）
+    if (life.on && state.mode !== "seat" && state.mode !== "ado" && state.seat) { setMode("seat"); v3d.setMode("seat", { fly: !reduce }); }
+    vf.zoom(v3d.lifeSize(life.on ? { mm: life.mm, dist: life.dist } : null), life.on);
+  }
+  lifeBtn.addEventListener("click", function () { life.on = !life.on; applyLife(); });
+  cardIn.addEventListener("input", function () { life.mm = CARD_MM / +cardIn.value; applyLife(); });
+  distIn.addEventListener("change", function () {
+    var v = +distIn.value;
+    if (v >= 15 && v <= 200) life.dist = v * 10;
+    applyLife();
+  });
+  $("venueLifeReset").addEventListener("click", function () { life.mm = lifeGuess.mm; life.dist = lifeGuess.dist; applyLife(); });
+  paintLife();
+
   // 從入口走到座位（2.6）：路線照 shared/venue.js 的 walkPath 推估
   $("venueStats").addEventListener("click", function (e) {
     if (!e.target.closest("[data-walk]") || !v3d || !state.seat) return;
@@ -472,11 +522,16 @@
         heights: seats.map(V.crowdHeight),
         mobile: matchMedia("(pointer: coarse)").matches,
         onPick: function (s) { choose(s, { fly: true }); },
-        onZoom: function (z) { vf.zoom(z); }
+        onZoom: function (z, isLife) {
+          // 自己拉倍數（雙指、滾輪、＋－）會離開真實大小；3D 剛建好、還沒套真實大小時（v3d 還是 null）的回報不算
+          if (!isLife && life.on && v3d) { life.on = false; paintLife(); saveLife(); }
+          vf.zoom(z, isLife);
+        }
       });
       $("venueLoading").hidden = true;
       app.classList.add("is-3d");
       window.__venue3d = v3d;
+      if (life.on) v3d.lifeSize({ mm: life.mm, dist: life.dist });
       v3d.setEye(eyeOf(), state.eye !== "sit");
       $("venueShow").hidden = false;
       $("venueSong").hidden = false;
@@ -996,9 +1051,10 @@
 
     // 倍數：座位、Ado 視角才有；俯瞰時按 + 先坐回座位
     var zoomOut = $("vfZoom"), zoomNow = 1, ZSTEP = 0.5;
-    function paintZoom(z) {
+    function paintZoom(z, isLife) {
       zoomNow = z;
       zoomOut.textContent = z.toFixed(1) + "x";
+      zoomOut.classList.toggle("is-life", !!isLife);
       var max = v3d ? v3d.zoomMax() : 1, look = state.mode === "seat" || state.mode === "ado";
       [].forEach.call(ui.querySelectorAll("[data-zoom]"), function (b) {
         var d = +b.getAttribute("data-zoom");
@@ -1017,7 +1073,7 @@
       });
     });
     var setMode0 = setMode;
-    setMode = function (m) { setMode0(m); if (v3d) paintZoom(v3d.getZoom()); else paintZoom(1); };
+    setMode = function (m) { setMode0(m); if (v3d) paintZoom(v3d.getZoom(), v3d.isLife()); else paintZoom(1); };
 
     vf = {
       closePops: function () { closePops(); },

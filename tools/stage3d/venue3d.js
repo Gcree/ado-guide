@@ -599,14 +599,25 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
 
   // 倍數：肉眼預設視角（座位 60°、Ado 視角 80°）÷ 現在的視角；俯瞰時是 1
   const zoomNow = () => (looking() ? +(hfovMax() / hfov).toFixed(2) : 1);
+  // 真實大小：畫面在你眼前佔多大角度，就給 3D 鏡頭多大的視角，畫面裡的東西跟現場看到的一樣大
+  //   life = { mm: 一個 CSS 像素幾 mm, dist: 眼睛離螢幕幾 mm }（頁面負責估、讓人校正）；轉手機、改視窗大小時跟著重算
+  //   這是「現場肉眼的大小」，不是望遠鏡，所以不受 HFOV_MIN 限制（手機上大約 4–5 倍）
+  let life = null;
+  const lifeHfov = () => {
+    const w = (cmp && !splitVert() ? container.clientWidth / 2 : container.clientWidth) * life.mm;
+    return MathUtils.clamp(MathUtils.radToDeg(2 * Math.atan(w / 2 / life.dist)), 3, hfovMax());
+  };
+  // 自己拉倍數（＋－、雙指、滾輪）就離開真實大小
+  const lifeOff = () => { if (life) { life = null; zoomSent = null; } };
   let zoomSent = null;
   function setFov() {
+    if (life && looking()) hfov = lifeHfov();
     const aspect = camera.aspect || 1;
     const h = looking() ? hfov : 62;
     camera.fov = Math.min(80, MathUtils.radToDeg(2 * Math.atan(Math.tan(MathUtils.degToRad(h) / 2) / aspect)));
     camera.updateProjectionMatrix();
     const z = zoomNow();
-    if (onZoom && z !== zoomSent) { zoomSent = z; onZoom(z); }
+    if (onZoom && z !== zoomSent) { zoomSent = z; onZoom(z, !!life); }
   }
   function lookDir() {
     return new Vector3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
@@ -766,7 +777,7 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
     if (!looking() || fly) return;
     if (pointers.size === 2) {
       const [a, b] = [...pointers.values()], d = Math.hypot(a.x - b.x, a.y - b.y);
-      if (pinch0 > 0) { hfov = MathUtils.clamp(hfov0 * pinch0 / d, HFOV_MIN, hfovMax()); setFov(); }
+      if (pinch0 > 0) { lifeOff(); hfov = MathUtils.clamp(hfov0 * pinch0 / d, HFOV_MIN, hfovMax()); setFov(); }
       return;
     }
     const k = MathUtils.degToRad(camera.fov) / (cmp && splitVert() ? el.clientHeight / 2 : el.clientHeight);
@@ -785,6 +796,7 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
   el.addEventListener("wheel", e => {
     if (!looking()) return;
     e.preventDefault();
+    lifeOff();
     hfov = MathUtils.clamp(hfov * Math.exp(e.deltaY * 0.0015), HFOV_MIN, hfovMax());
     setFov();
   }, { passive: false });
@@ -933,12 +945,22 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
     // 從入口走到座位：pts 是 walkPath 的結果（腳底座標），eye 視線高度，done 走到時呼叫
     // 倍數（1 = 肉眼）：只在座位、Ado 視角有用，最多放大到 HFOV_MIN（不做望遠鏡）；回傳實際的倍數
     zoom(k) {
+      lifeOff();
       if (!looking()) return 1;
       hfov = MathUtils.clamp(hfovMax() / Math.max(1, k), HFOV_MIN, hfovMax());
       setFov();
       return zoomNow();
     },
     zoomMax: () => +(HFOV / HFOV_MIN).toFixed(2),
+    // 真實大小：cfg = { mm, dist }（見上面 life），null 關掉回肉眼 1 倍；回傳現在的倍數
+    lifeSize(cfg) {
+      life = cfg && cfg.mm > 0 && cfg.dist > 0 ? { mm: cfg.mm, dist: cfg.dist } : null;
+      if (!life && looking()) hfov = hfovMax();
+      zoomSent = null;
+      setFov();
+      return zoomNow();
+    },
+    isLife: () => !!life,
     getZoom: zoomNow,
     walk(pts, eye, done) { if (seat && pts && pts.length > 1) startWalk(pts, eye, done); },
     // 座位視角轉頭看籠子（cage）或主螢幕（screen），視角回到肉眼預設

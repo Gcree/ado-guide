@@ -845,6 +845,37 @@ await test3d("全螢幕版面：倍數加減跟著鏡頭，俯瞰時按 + 先坐
   assert.equal(await page.textContent("#vfZoom"), "1.5x");
 }, { viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true });
 
+await test3d("真實大小：倍數照螢幕寬和距離算、拿卡片校正和改距離會變、記在這台裝置；自己按 − 就離開", async page => {
+  await page.goto(BASE + PAGE + "?seat=D-20-70");
+  await ready3d(page);
+  await settled(page);
+  const zoom = async () => +(await page.textContent("#vfZoom")).replace("x", "");
+  // 手機估：一個 CSS 像素 0.165mm、30cm；畫面 375px 寬 → 視角約 11.8°，60° ÷ 11.8° ≈ 5.1 倍
+  const expect = (mm, dist) => 60 / (2 * Math.atan((375 * mm) / 2 / dist) * 180 / Math.PI);
+  await page.click("#venueLife");
+  assert.equal(await page.getAttribute("#venueLife", "aria-pressed"), "true");
+  assert.ok(Math.abs(await zoom() - expect(0.165, 300)) < 0.15, `手機上約 5 倍：${await zoom()}`);
+  assert.ok(await page.evaluate(() => document.getElementById("vfZoom").classList.contains("is-life")));
+  // 卡片框拉寬（一個像素比較小）→ 畫面實際比較窄 → 倍數變大；距離拉遠也變大
+  await page.locator("#venueCard").fill("400");
+  const z1 = await zoom();
+  assert.ok(Math.abs(z1 - expect(53.98 / 400, 300)) < 0.15, `校正後：${z1}`);
+  assert.equal(await page.evaluate(() => document.getElementById("venueCardBox").getBoundingClientRect().width), 400);
+  await page.fill("#venueDist", "45");
+  await page.press("#venueDist", "Enter");
+  assert.ok(await zoom() > z1, "眼睛離遠一點，倍數要變大");
+  await page.reload();
+  await ready3d(page);
+  await settled(page);
+  assert.equal(await page.getAttribute("#venueLife", "aria-pressed"), "true", "記在這台裝置");
+  assert.equal(await page.inputValue("#venueCard"), "400");
+  assert.equal(await page.inputValue("#venueDist"), "45");
+  assert.equal(new URL(page.url()).searchParams.get("life"), null, "不放網址");
+  await page.click('[data-zoom="-1"]');
+  assert.equal(await page.getAttribute("#venueLife", "aria-pressed"), "false", "自己拉倍數就離開真實大小");
+  assert.ok(await zoom() <= 2.2);
+}, { viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true });
+
 await test("巡演頁和新手須知連到場館頁", async page => {
   await page.goto(BASE + "tour/utattemita-2027/");
   const href = await page.getAttribute('.tour-venue-3d[href^="venue/"]', "href");
