@@ -1014,6 +1014,37 @@ await test3d("截圖：手機版座位視角", async page => {
   assert.ok(over <= 1, `手機版橫向多出 ${over}px`);
 }, { viewport: { width: 375, height: 812 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
 
+await test3d("觸控誤觸：介面點兩下不放大、不能雙指縮放整頁、長按不選字；3D 自己處理手勢；輸入框照樣能選字而且至少 16px（iPhone 不自動放大）", async page => {
+  await page.goto(BASE + PAGE + "?seat=D-20-70");
+  await ready3d(page);
+  await settled(page);
+  const st = await page.evaluate(() => {
+    const cs = sel => getComputedStyle(document.querySelector(sel));
+    const inputs = [...document.querySelectorAll('.venue-full input:not([type="radio"]):not([type="range"]):not([type="checkbox"]), .venue-full select')];
+    const ev = new Event("gesturestart", { cancelable: true, bubbles: true });
+    document.body.dispatchEvent(ev);
+    return {
+      btn: cs("#venueSongPlay").touchAction, name: cs("#venueSeatName").touchAction, sheet: cs(".vf-sheet").touchAction,
+      canvas: cs("#venueStage canvas").touchAction, nameSel: cs("#venueSeatName").userSelect, inSel: cs("#venueRow").userSelect,
+      small: inputs.filter(e => parseFloat(getComputedStyle(e).fontSize) < 16).map(e => e.id || e.name), gesture: ev.defaultPrevented
+    };
+  });
+  for (const k of ["btn", "name", "sheet"]) assert.equal(st[k], "pan-x pan-y", `${k}：只能捲動，不能點兩下放大或雙指縮放整頁`);
+  assert.equal(st.canvas, "none", "3D 畫面的手勢自己處理");
+  assert.equal(st.nameSel, "none", "介面文字不會被長按選起來");
+  assert.equal(st.inSel, "text", "輸入框照樣能選字");
+  assert.deepEqual(st.small, [], "輸入框都至少 16px");
+  assert.ok(st.gesture, "iPhone 的雙指縮放整頁被擋掉");
+  // 連點兩下介面：畫面不放大、沒有選到字
+  const box = await page.locator("#venueSeatName").boundingBox();
+  await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+  await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+  await page.waitForTimeout(400);
+  const after = await page.evaluate(() => ({ scale: window.visualViewport ? window.visualViewport.scale : 1, sel: String(getSelection()) }));
+  assert.equal(after.scale, 1, "點兩下沒有放大");
+  assert.equal(after.sel, "", "點兩下沒有選到字");
+}, { viewport: { width: 375, height: 812 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+
 await test3d("截圖：桌機版俯瞰與座位視角", async page => {
   await page.goto(BASE + PAGE);
   await ready3d(page);

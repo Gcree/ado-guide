@@ -40,6 +40,16 @@
     return r;
   }
   var reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  // 觸控誤觸：iPhone Safari 不照 CSS 的 touch-action 擋雙指縮放整頁，這裡擋掉（3D 的雙指縮放走 pointer 事件，不受影響）；
+  // 輸入框收起鍵盤後 iPhone 可能把整頁留在捲走的位置，拉回原位
+  ["gesturestart", "gesturechange", "gestureend"].forEach(function (t) {
+    document.addEventListener(t, function (e) { e.preventDefault(); }, { passive: false });
+  });
+  var typing = function (el) { return !!el && /^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName); };
+  document.addEventListener("focusout", function (e) {
+    if (!typing(e.target)) return;
+    setTimeout(function () { if (!typing(document.activeElement) && (window.scrollY || window.scrollX)) window.scrollTo(0, 0); }, 80);
+  });
   var $ = function (id) { return document.getElementById(id); };
   var fmt = function (s) { var a = arguments; return String(s).replace(/\{(\d)\}/g, function (m, i) { return a[+i + 1]; }); };
   var state = { seat: null, eye: "stand", mode: "over", show: false, song: null, height: 0 };

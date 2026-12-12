@@ -18785,6 +18785,28 @@ main.col.venue-list-main {
   -webkit-tap-highlight-color: transparent;
 }
 
+/* 沉浸導覽整頁是操作介面：觸控時不要點兩下放大、雙指縮放整頁、長按選字或跳出選單（不然整頁被放大或捲走、介面跑掉）
+   可以捲動的面板照樣能捲；3D 畫面自己處理拖曳、雙指縮放（.vf-stage 是 none）；輸入框照樣能選字
+   用 :where() 讓這條權重是 0，各元件自己寫的 touch-action 還是優先 */
+:where(.venue-full),
+:where(.venue-full) * {
+  touch-action: pan-x pan-y;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.venue-full .vf-stage,
+.venue-full .vf-stage * {
+  touch-action: none;
+}
+
+:where(.venue-full) :is(input, textarea, select, [contenteditable]) {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+}
+
 .venue-full .vf-stage {
   position: absolute;
   inset: 0;
@@ -21361,6 +21383,7 @@ li:has(> .pv-btn-pill) {
   border-radius: 10px;
   background: var(--ground);
   color: inherit;
+  font-size: 16px;   /* 小於 16px 的輸入框 iPhone 會自己放大畫面，而且不縮回來 */
 }
 
 #vfZoom.is-life {
