@@ -701,7 +701,8 @@
       "參考原唱：開頭與副歌「yes!」「go!」「go go!」全場呼應喊聲": "Original anime live chants: shout every “yes!”, “go!”, and “go go!” response",
       "「one two three four five!」「five four three two one!」跟著倒數接唱": "Count along loudly on “one two three four five!” and “five four three two one!”",
       "參考初音未來現場原唱應援：開頭清唱先安靜聽，進鼓間奏拍手，副歌「ブラックロックシューター」高舉藍色手燈大力揮動": "Original Vocaloid live style: listen quietly at the intro, clap on the rock interludes, and wave blue penlights hard on the “Black Rock Shooter” choruses",
-      "參考初音未來現場原唱應援：開頭長間奏與副歌間奏跟著搖滾鼓點拍手或喊「Hey!」，副歌高舉手燈用力揮動": "Original Vocaloid live style: clap or shout “Hey!” to the rock beat during the interludes, and wave penlights hard in the choruses"
+      "參考初音未來現場原唱應援：開頭長間奏與副歌間奏跟著搖滾鼓點拍手或喊「Hey!」，副歌高舉手燈用力揮動": "Original Vocaloid live style: clap or shout “Hey!” to the rock beat during the interludes, and wave penlights hard in the choruses",
+      "現場只在 2022 年超パーティー唱過一次（開場曲，Ado 以剪影登場），查不到固定應援；副歌跟著節拍搖手燈就好": "Ado has sung this live only once (opening song at Cho Party 2022, appearing as a silhouette); no known fixed cheers, so just wave your penlight to the beat in the chorus"
     },
     ja: {
       "練這首": "練習する",
@@ -1399,7 +1400,8 @@
       "參考原唱：開頭與副歌「yes!」「go!」「go go!」全場呼應喊聲": "アニメライブ定番コール参考：「yes!」「go!」「go go!」の合いの手を元気よくコール",
       "「one two three four five!」「five four three two one!」跟著倒數接唱": "サビの「one two three four five!」「five four three two one!」のカウントを一緒に叫ぶ",
       "參考初音未來現場原唱應援：開頭清唱先安靜聽，進鼓間奏拍手，副歌「ブラックロックシューター」高舉藍色手燈大力揮動": "ボカロライブ原曲参考：冒頭は静かに聴き、疾走感ある間奏でクラップ、サビ「ブラックロックシューター」で青いペンライトを力強く振る",
-      "參考初音未來現場原唱應援：開頭長間奏與副歌間奏跟著搖滾鼓點拍手或喊「Hey!」，副歌高舉手燈用力揮動": "ボカロライブ原曲参考：長めのイントロ・間奏でロックのリズムに合わせてクラップや「Hey!」コール、サビはペンライトを突き上げて振る"
+      "參考初音未來現場原唱應援：開頭長間奏與副歌間奏跟著搖滾鼓點拍手或喊「Hey!」，副歌高舉手燈用力揮動": "ボカロライブ原曲参考：長めのイントロ・間奏でロックのリズムに合わせてクラップや「Hey!」コール、サビはペンライトを突き上げて振る",
+      "現場只在 2022 年超パーティー唱過一次（開場曲，Ado 以剪影登場），查不到固定應援；副歌跟著節拍搖手燈就好": "ライブで歌われたのは超パーティー2022の一度だけ（1曲目、シルエットで登場）。決まった応援は見つからないので、サビはリズムに合わせてペンライトを振ればOK"
     }
   };
 });
