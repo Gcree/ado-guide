@@ -624,7 +624,8 @@ await test("沉浸導覽取代沉浸模式：手機底部工具列的「沉浸�
   assert.equal(await page.isDisabled("#tool-immersive"), false);
   await page.click("#tool-immersive");
   // 有明只放預熱歌單，〈うっせぇわ〉不在裡面，改去示意場館
-  await page.waitForURL(/\/venue\/taipei-dome\/\?song=usseewa/, { timeout: 8000 });
+  // 只看網址有沒有跳對，不等 3D 場館頁載完（CI 沒有顯卡，載完常超過 8 秒）
+  await page.waitForURL(/\/venue\/taipei-dome\/\?song=usseewa/, { timeout: 8000, waitUntil: "commit" });
   assert.equal(await page.evaluate(() => document.body.classList.contains("immersive-mode")), false);
 }, { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 
