@@ -14,7 +14,8 @@ import {
 } from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { createUniforms, setPenUniforms, applyShowState } from "./fx/common.js";
-import { lipMaterial, parMaterial, wallMaterial, sideScreenMaterial } from "./fx/led.js";
+import { lipMaterial, parMaterial } from "./fx/led.js";
+import { createLedWall } from "./ledwall.js";
 import { createFlames, applyFire } from "./fx/fire.js";
 import { createBeams } from "./fx/beams.js";
 import { crowdGeo, headMaterial, stickMaterial } from "./fx/penlights.js";
@@ -223,6 +224,9 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
   const lip = new Mesh(new BoxGeometry(st.w, 0.12, 0.05), lipMat);
   lip.position.set(0, st.h - 0.08, zStage(st.setback + st.d) + 0.03);
   stage.add(lip);
+  // 所有 LED（側螢幕、外側大螢幕、燈柱、主螢幕兩旁的板子、平台正面、方塊）：登記角色，畫面由導播排（ledwall.js、shared/director.js）
+  const ledStage = { front: zStage(st.setback + st.d), top: st.h, truss: 16, back: zBack, width: venue.floor.w };
+  const led = createLedWall({ renderer, scene, U, reduce, mobile, seats, stage: ledStage });
   // 上層平台（stage.riser，選填）：舞台後段再疊一層，正面整片 LED、籠子站在上面
   //   （林口 Hibana：最下面原本的舞台、中間比籠子寬的 LED 平台、最上面籠子）。riser.z：從舞台後緣往前多少開始
   const riser = st.riser;
@@ -230,7 +234,8 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
     const rz0 = st.setback + (riser.z || 0), box = new Mesh(new BoxGeometry(riser.w, riser.h, riser.d), new MeshLambertMaterial({ color: "#161b28" }));
     box.position.set(0, st.h + riser.h / 2, zStage(rz0 + riser.d / 2));
     stage.add(box);
-    const face = new Mesh(new PlaneGeometry(riser.w, riser.h), wallMaterial(U));
+    const face = new Mesh(new PlaneGeometry(riser.w, riser.h));
+    led.add(face, "riser", { w: riser.w, h: riser.h, x: 0, y: st.h + riser.h / 2 });
     face.position.set(0, st.h + riser.h / 2, zStage(rz0 + riser.d) + 0.03);
     stage.add(face);
     // 平台上的 LED 方塊（riser.boxes，日產：籠子兩旁各一個藍色方塊）：x 是中心，z 是從平台後緣往前多少（不寫就置中）
@@ -239,9 +244,10 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
       const cube = new Mesh(new BoxGeometry(b.w, b.h, b.d), new MeshLambertMaterial({ color: "#161b28" }));
       cube.position.set(b.x, y0 + b.h / 2, zStage(bz));
       stage.add(cube);
-      const led = new Mesh(new PlaneGeometry(b.w, b.h), wallMaterial(U));
-      led.position.set(b.x, y0 + b.h / 2, zStage(bz + b.d / 2) + 0.03);
-      stage.add(led);
+      const face2 = new Mesh(new PlaneGeometry(b.w, b.h));
+      led.add(face2, "box", { w: b.w, h: b.h, x: b.x, y: y0 + b.h / 2 });
+      face2.position.set(b.x, y0 + b.h / 2, zStage(bz + b.d / 2) + 0.03);
+      stage.add(face2);
     }
   }
   // 吊著的喇叭柱（stage.hang，日產：中間螢幕兩旁）：[x, 底的高度, 寬, 高]，掛在舞台後緣往前 1m
@@ -304,10 +310,9 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
     cage.add(cone);
   }
 
-  // ── 螢幕：主螢幕先放靜態的手燈色畫面（P2 換成 MV），側螢幕是籠子特寫 ──
-  // 側螢幕（feed: cam）跟著主螢幕的顏色亮：這一句的手燈色、重拍、噴火（fx/led.js 的 sideScreenMaterial）
+  // ── 螢幕：主螢幕放靜態的手燈色畫面（選歌後換 MV），其他螢幕交給 LED 系統：feed cam 是側螢幕（role side）、wall 是外側大螢幕或燈柱
+  //   場館配置可以直接寫 role 指定角色（side／wall／strip／panel／riser／box）
   let mainScreen = null;
-  const sideScreens = [];
   for (const sc of scr) {
     const frame = new Mesh(new BoxGeometry(sc.w + 0.5, sc.h + 0.5, 0.4), new MeshLambertMaterial({ color: "#0b0e16" }));
     const pos = V3(sc.at), yaw = ((sc.yaw || 0) * Math.PI) / 180;
@@ -315,11 +320,8 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
     frame.position.set(pos.x - Math.sin(yaw) * 0.25, pos.y, pos.z - Math.cos(yaw) * 0.25);
     frame.rotation.y = yaw;
     scene.add(frame);
-    // feed：penlight 主螢幕、cam 籠子特寫（側螢幕）、wall 跟著這首手燈色流動的 LED 畫面（日產螢幕牆最外面的板子、燈柱）
-    const mat = sc.feed === "penlight" ? new MeshBasicMaterial({ map: penlightTexture(sc.w / sc.h, screenText), toneMapped: false })
-      : sc.feed === "wall" ? wallMaterial(U) : sideScreenMaterial(U, camMask(sc.w / sc.h));
-    if (sc.feed === "cam") sideScreens.push(mat);
-    const screen = new Mesh(new PlaneGeometry(sc.w, sc.h), mat);
+    const screen = new Mesh(new PlaneGeometry(sc.w, sc.h), sc.feed === "penlight" ? new MeshBasicMaterial({ map: penlightTexture(sc.w / sc.h, screenText), toneMapped: false }) : undefined);
+    if (sc.feed !== "penlight") led.add(screen, sc.role || (sc.feed === "cam" ? "side" : sc.w / sc.h < 0.3 ? "strip" : "wall"), { w: sc.w, h: sc.h, x: pos.x, y: pos.y });
     screen.position.copy(pos);
     screen.rotation.y = yaw;
     scene.add(screen);
@@ -340,6 +342,7 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
   // 燈架在主螢幕上緣再上去 1m（至少 16m）：螢幕架高之後（中間層平台）燈架才不會橫在螢幕前面
   //   有整面螢幕牆（日產）就在燈架底下最高的那塊上緣再上去 1m
   const TRUSS_Y = Math.max(16, ...scr.filter(sc => Math.abs(sc.at[0]) - sc.w / 2 < st.w / 2 + 2).map(sc => sc.at[1] + sc.h / 2 + 1));
+  ledStage.truss = TRUSS_Y;
   const truss = new Mesh(new BoxGeometry(st.w + 4, 0.5, 0.5), darkMat);
   truss.position.set(0, TRUSS_Y + 0.3, zStage(st.setback + 3));
   stage.add(truss);
@@ -353,7 +356,6 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
   const mainW = mainScreen ? mainScreen.sc.w : 20, mainTop = mainScreen ? mainScreen.pos.y + mainScreen.sc.h / 2 : 12.6;
   const mainZ = mainScreen ? mainScreen.pos.z : zStage(1);
   if (mainScreen) U.uCen.value = [mainScreen.pos.x, mainScreen.pos.y];
-  const wallMat = wallMaterial(U);
   const PANELS = [[2, 1.5, 0], [2.8, 4, 0.6], [1.4, 0.6, 0.3]];   // [寬, 高出螢幕頂多少, 往後退多少]
   // 看台貼著舞台的小場館（大阪）：插進看台的那幾塊不放
   const hitsStand = (x0, x1, z0, z1, y1) => seats.some(s => s.kind !== "floor" && s.y < y1 && s.x > x0 - 0.4 && s.x < x1 + 0.4 && s.z > z0 - 0.4 && s.z < z1 + 0.4);
@@ -365,13 +367,15 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
       if (hitsStand(px - w / 2, px + w / 2, pz - 0.2, pz + 0.2, mainTop + up)) break;
       // 屋頂低的場館（名古屋 20m）：板子頂到屋頂下 1m 為止（露天的場館不用管）
       const top = roof.open ? mainTop + up : Math.min(mainTop + up, roofY(px, pz) - 1);
-      const m = new Mesh(new PlaneGeometry(1, 1), wallMat);
+      const m = new Mesh(new PlaneGeometry(1, 1));
+      led.add(m, "panel", { w, h: top - st.h, x: px, y: (st.h + top) / 2, group: "panels" });   // 兩旁的板子共用一個畫面
       m.scale.set(w, top - st.h, 1);
       m.position.set(px, (st.h + top) / 2, pz);
       fx.add(m);
       x += w + 0.4;
     }
   }
+  led.finalize();
   // 火柱：舞台前緣四支、螢幕兩旁兩支，副歌高潮噴（fire()）
   const flames = createFlames(U, 6);
   const FLAME_AT = [[-(st.w / 2 - 1.5), 1], [st.w / 2 - 1.5, 1], [-(st.w / 2 - 6), 1], [st.w / 2 - 6, 1], [-(mainW / 2 + 1), 0], [mainW / 2 + 1, 0]];
@@ -422,13 +426,14 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
         : 0.22 + 0.78 * (1 - house);
       const on = showOn && k >= 1 ? Math.max(lvl, 1 - house * 0.78) : lvl;
       mainScreen.art.color.setScalar(on);
-      sideScreens.forEach(m => { m.uniforms.uLvl.value = on; });
+      led.setLevel(on);
     }
     if (arriveAt >= 0) crowdCount(now);
     fx.visible = sticks.visible = showOn || house < 0.98;
-    if (!fx.visible) return;
+    if (!fx.visible) { led.update(now, dt, null, false); return; }
     const t = now / 1000, s = (showSrc && showSrc(t)) || idleShow(t);
     applyShowState(U, s);
+    led.update(now, dt, s, showOn);
     if (s.fire) fireAt = s.t;
     if (fireAt > s.t + 0.5) fireAt = -99;                       // 倒帶到噴火之前：火柱收掉
     lastT = s.t;
@@ -573,6 +578,7 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
   pin2.traverse(o => { if (o.material) { o.material = o.material.clone(); o.material.color.set("#5fd4ff"); } });
   pin2.traverse(o => o.layers.set(1));                                 // B 的光柱只給 A 的鏡頭看（B 自己就站在光柱裡）
   camera.layers.enable(1);
+  camera.layers.enable(2); cam2.layers.enable(2);                       // LED 在第 2 層（觀眾鏡頭不拍）
   scene.add(pin2);
   const splitVert = () => container.clientHeight > container.clientWidth * 1.05;   // 直的畫面上下切
 
@@ -862,6 +868,7 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
     if (fly) stepFly(now);
     else if (walk) stepWalk(now);
     else if (mode === "over") orbit.update();
+    led.render(camera, container.clientHeight * pixelRatio, now - last, now);   // 觀眾鏡頭（有需要才畫）
     if (cmp) {
       // 並排時不放影片（只對得上一個鏡頭），主螢幕換回手燈色畫面
       const swap = screenMode === "video" && mainScreen;
@@ -892,6 +899,7 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
       U.uStand.value = (opts.stand ?? eye > 1.3) ? 1 : 0;
       highlight(seats.indexOf(s));
       fillCrowd(s, cmp && cmp.seat);
+      led.setSeat(s);
       pin.position.set(s.x, s.y, s.z);
       enterSeat({ fly: !!opts.fly });
     },
@@ -910,7 +918,8 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
       return { mode, flying: !!fly || !!walk, crowd: headGeoC.instanceCount, compare: cmp && `${cmp.seat.block}-${cmp.seat.row}-${cmp.seat.num}`,
         split: cmp ? (splitVert() ? "v" : "h") : null, cam2: cmp ? cam2.position.toArray().map(v => +v.toFixed(2)) : null, seat: seat && `${seat.block}-${seat.row}-${seat.num}`, camera: camera.position.toArray().map(v => +v.toFixed(2)), fov: +camera.fov.toFixed(1), pixelRatio,
         show: showOn, house: +house.toFixed(2), fire: U.uFireK.value > 0, screen: screenMode,
-        sides: sideScreens.map(m => +m.uniforms.uLvl.value.toFixed(2)),
+        led: led.state(),
+        sides: led.state().side.map(() => +led.level().toFixed(2)),
         dir: camera.getWorldDirection(new Vector3()).toArray().map(v => +v.toFixed(2)) };
     },
     // 演出：on 開演（場燈熄、燈光開）／散場；src(t 秒) 回傳這一幀的演出狀態（同沉浸模式 render() 的參數），沒有就空轉
@@ -972,9 +981,14 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
     setPen,
     setScreen,
     setScreenText,
+    // LED：這一句（{ idx, line, sub, pop, popLabel, kind }，null 清掉）、這首歌（{ lines, beat, climax, dur, ballad }，null 沒選歌）、
+    //   標籤文字（{ cues 動作名稱, youTitle「你在這裡」, you 座位 }）
+    setSideText: o => led.setLine(o),
+    setSideSong: o => led.setSong(o),
+    setSideInfo: o => led.setInfo(o),
     fire() { fireAt = lastT; },
     resize,
-    dispose() { cancelAnimationFrame(raf); ro.disconnect(); io.disconnect(); orbit.dispose(); renderer.dispose(); el.remove(); if (vLayer) vLayer.remove(); }
+    dispose() { cancelAnimationFrame(raf); ro.disconnect(); io.disconnect(); orbit.dispose(); renderer.dispose(); led.dispose(); el.remove(); if (vLayer) vLayer.remove(); }
   };
 }
 
@@ -1092,20 +1106,6 @@ function lyricsTexture(aspect) {
     tex.needsUpdate = true;
   }
   return { material, draw };
-}
-
-// 側螢幕的籠子特寫（給 sideScreenMaterial 疊色用）：r 剪影、g 籠子欄杆、b 掃描線；底色由 shader 照手燈色畫
-function camMask(aspect) {
-  const W = 256, H = Math.round(W / aspect);
-  const [c, g] = canvas(W, H);
-  g.fillStyle = "#000"; g.fillRect(0, 0, W, H);
-  g.globalCompositeOperation = "lighter";
-  drawSilhouette(g, W / 2, H * 0.2, H * 0.75, "#ff0000");
-  g.strokeStyle = "rgba(0,255,0,.6)"; g.lineWidth = 3;
-  for (let i = 0; i <= 6; i++) { const x = W * (0.12 + i * 0.127); g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); }
-  g.fillStyle = "#0000ff";
-  for (let y = 0; y < H; y += 4) g.fillRect(0, y, W, 1);
-  return new CanvasTexture(c);       // 遮罩是資料不是顏色：不設 sRGB
 }
 
 function silhouetteTexture() {

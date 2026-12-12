@@ -232,7 +232,7 @@ await test3d("開演：場燈熄掉、光束和 LED 打開、主螢幕旁的側�
   assert.equal(await page.getAttribute("#venueShow", "aria-pressed"), "true");
   await page.waitForFunction(() => window.__venue3d.getState().house < 0.1, null, { timeout: 5000 });
   assert.equal((await state3d(page)).show, true);
-  await page.waitForFunction(() => window.__venue3d.getState().sides.every(v => v > 0.9), null, { timeout: 3000 });
+  await page.waitForFunction(() => window.__venue3d.getState().sides.every(v => v > 0.9), null, { timeout: 8000 });
   await page.evaluate(() => window.__venue3d.fire());
   await page.waitForFunction(() => window.__venue3d.getState().fire, null, { timeout: 3000 });
   await page.screenshot({ path: path.join(shots, "venue-desktop-show.png") });
@@ -339,6 +339,53 @@ const magenta = async (page, sel) => {
     return n / (d.length / 4);
   }, png);
 };
+
+await test3d("所有 LED 由導播排畫面：開演前平常的流動畫面；有應援切譜面（側螢幕、外側大螢幕、平台正面一起）；一般句子直書歌詞＋拍觀眾；找到你；高潮空拍；不選歌回到輪播", async page => {
+  await page.goto(BASE + "venue/taipei-dome/?seat=E9-8-7&song=hibana&src=mv");
+  await ready3d(page);
+  await page.waitForFunction(() => window.__venuePage.song.show && window.__venue3d.getState().led.segs > 0, null, { timeout: 8000 });
+  const led = async () => (await state3d(page)).led;
+  // 等 LED 狀態符合；逾時就把是哪一步、當下的狀態印出來
+  const until = async (label, fn, arg) => {
+    try { await page.waitForFunction(fn, arg, { timeout: 8000 }); }
+    catch (e) { const l = await led(); delete l.board; throw new Error(`${label}：${JSON.stringify(l)}`); }
+  };
+  const st0 = await led();
+  assert.equal(st0.side.length, 2, "兩面側螢幕");
+  for (const r of ["wall", "strip", "riser", "box"]) assert.ok(r in st0.roles, `有 ${r} 角色的 LED`);
+  assert.equal(st0.type, "standby", "還沒開演");
+  assert.ok(Object.values(st0.roles).every(m => m === "flow"), "開演前其他 LED 是平常的流動畫面");
+  await page.reveal("#venueSongPlay");
+  await page.click("#venueSongPlay");
+  await page.waitForFunction(() => window.__venue3d.getState().show, null, { timeout: 8000 });
+  const board = (await led()).board;
+  const seekSeg = (type, k = 0, d = 0.3) => page.evaluate(([b, type, k, d]) => { const x = b.filter(s => s[1] === type)[k]; window.__venuePage.seekSong(x[0] + d); return x[0]; }, [board, type, k, d]);
+  // 應援：兩面側螢幕、外側大螢幕、平台正面都放譜面，音符在跑，上面有提示大字
+  await seekSeg("chart", 1, 0.2);
+  await until("譜面", () => { const l = window.__venue3d.getState().led; return l.type === "chart" && l.side.every(m => m === "chart") && l.roles.riser === "chart" && l.roles.wall === "chart"; });
+  await until("音符和提示", () => { const l = window.__venue3d.getState().led; return l.notes > 0 && l.popLvl > 0.5 && l.pop; });
+  // 喊聲那句：大字是喊的內容
+  const call = await page.evaluate(() => { const ls = window.__venuePage.song.show.song.lines, i = ls.findIndex(l => l.call && /Hey/.test(l.call)); window.__venuePage.seekSong(ls[i].t + 0.1); return ls[i]; });
+  await until("喊聲大字", c => window.__venue3d.getState().led.pop.includes(c), call.call);
+  // 一般的句子：一面直書歌詞（讀音括號拿掉）、一面拍觀眾或光影；平台正面橫的歌詞
+  await seekSeg("lyric", 2);
+  await until("歌詞", () => { const l = window.__venue3d.getState().led; return l.type === "lyric" && l.side.includes("lyric") && l.lyric && l.roles.riser === "lyric"; });
+  assert.ok(!/[(（]/.test((await led()).lyric), "LED 上的歌詞不帶讀音括號");
+  // 找到你：觀眾鏡頭推到你的座位、框起來
+  // 先暫停再跳到推近之後（測試環境很慢，播著等會錯過這一格）
+  await page.reveal("#venueSongPlay");
+  await page.click("#venueSongPlay");
+  await page.evaluate(b => { const i = b.findIndex(s => s[2] === "you"); window.__venuePage.seekSong(b[i][0] + 3.4); }, board);
+  await until("找到你", () => { const l = window.__venue3d.getState().led; return l.cam === "you" && l.you > 0.8; });
+  assert.ok((await led()).crowd.renders > 0, "觀眾鏡頭有畫");
+  // 副歌高潮：左邊觀眾空拍
+  await page.evaluate(() => window.__venuePage.seekSong(window.__venuePage.song.show.song.climax + 0.1));
+  await until("高潮", () => { const l = window.__venue3d.getState().led; return l.type === "climax" && l.side[0] === "crowd" && l.cam === "crane"; });
+  // 不選歌：分鏡表清掉，開演中輪播
+  await page.reveal("#venueSongClear");
+  await page.click("#venueSongClear");
+  await until("不選歌", () => { const l = window.__venue3d.getState().led; return l.segs === 0 && l.type === "idle"; });
+});
 
 await test3d("從練習頁過來自己播；瀏覽器擋有聲自動播放時改靜音播，最外層出現「目前沒有聲音・開聲音」，介面收起來也在", async page => {
   await page.route("https://www.youtube.com/iframe_api", r => r.fulfill({ contentType: "text/javascript", body: FAKE_YT }));

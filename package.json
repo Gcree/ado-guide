@@ -5,7 +5,7 @@
     "check": "node scripts/check-data.mjs",
     "test": "npm run check && npm run test:karaoke && npm run test:unit",
     "test:karaoke": "node scripts/test-karaoke.mjs",
-    "test:unit": "node --test tools/studio/studio.test.mjs tools/romaji/kana.test.mjs shared/modules.test.mjs shared/venue.test.mjs shared/show.test.mjs",
+    "test:unit": "node --test tools/studio/studio.test.mjs tools/romaji/kana.test.mjs shared/modules.test.mjs shared/venue.test.mjs shared/show.test.mjs shared/director.test.mjs",
     "test:ui": "node scripts/test-ui.mjs dist",
     "test:venue": "node scripts/test-venue.mjs dist",
     "romaji": "node tools/romaji/romaji.mjs",

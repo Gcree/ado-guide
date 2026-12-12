@@ -132,6 +132,7 @@
     if ((lay.behind || []).indexOf(s.block) >= 0) notes.push(T.behind);
     if (s.kind === "floor") notes.push(T.floorNote);
     $("venueSeatName").textContent = label(s);
+    sideInfo();
     var rows = [
       [T.toCage, "≈ " + Math.round(vc.dist) + " m"],
       [T.dir, esc(turn(vc.yaw)) + (tilt(vc.pitch) ? "・" + esc(tilt(vc.pitch)) : "")],
@@ -557,6 +558,8 @@
       $("venueLoading").hidden = true;
       app.classList.add("is-3d");
       window.__venue3d = v3d;
+      sideInfo(); sideSong();
+      if (v3d.setSideText) v3d.setSideText(sideNow);
       if (life.on) v3d.lifeSize({ mm: life.mm, dist: life.dist });
       v3d.setEye(eyeOf(), state.eye !== "sit");
       $("venueShow").hidden = false;
@@ -838,6 +841,7 @@
     var cap = $("venueCaption"), on = !!(song.playing || song.at > 0) && s.line >= 0;
     cap.hidden = !on;
     paintScreen();
+    sideText(on ? l : null, cueKey, s.line);
     if (!on) return;
     var cue = $("venueCue"), label = cueKey && T.cues[cueKey] ? T.cues[cueKey] : "";
     cue.textContent = label + (l && l.call && cueKey === "call" ? "「" + l.call + "」" : "");
@@ -854,6 +858,25 @@
       if (over > 4) { tk.style.setProperty("--over", -over + "px"); tk.classList.add("is-long"); }
     }
     screenText();
+  }
+  // 3D 側螢幕的字：上方打這句歌詞（＋翻譯或拼音），該喊、拍手、跳、揮手燈、做動作時中間閃大字（喊聲就閃喊的內容）
+  var sideNow = null, POP = { call: 1, clap: 1, offbeat: 1, jump: 1, wave: 1, gesture: 1 };
+  function sideText(l, cueKey, idx) {
+    var label = cueKey && T.cues[cueKey] ? T.cues[cueKey] : "", pop = "", small = "";
+    if (l && POP[cueKey]) {
+      if (cueKey === "call" && l.call) { pop = String(l.call); small = label; } else pop = label;
+    }
+    sideNow = l ? { idx: idx, line: l.jp || "", sub: subOf(l), pop: pop, popLabel: small, kind: pop ? cueKey : "", pen: song.data && song.data.pen } : null;
+    if (v3d && v3d.setSideText) v3d.setSideText(sideNow);
+  }
+  // 整首歌給 LED 的導播排分鏡（拍點、副歌高潮跟演出時鐘用同一份）；動作名稱、「你在這裡」的座位給 LED 上的字
+  function sideSong() {
+    if (!v3d || !v3d.setSideSong) return;
+    var x = song.data, live = song.src === "live";
+    v3d.setSideSong(song.show && x ? { lines: song.show.song.lines, beat: live ? null : x.beat, climax: live ? null : x.climax, ballad: x.ballad, dur: song.dur || 0 } : null);
+  }
+  function sideInfo() {
+    if (v3d && v3d.setSideInfo) v3d.setSideInfo({ cues: T.cues, youTitle: (T.ui && T.ui.youHere) || "", you: state.seat ? label(state.seat) : "" });
   }
   // ── 拍點聲：舞台燈亮的那一下是拍點，「咚」照你的位置晚幾秒才聽到（2.5 聲音的時間差） ──
   var click = { on: false, ac: null, beat: null };
@@ -905,6 +928,7 @@
     dropVideo();
     if (v3d) v3d.setScreen("art");
     song.playing = false; song.at = 0; song.show = null; song.data = x || null; song.line = -2; song.cue = ""; song.tick = -1; song.dur = 0;
+    sideText(null); sideSong();
     song.src = srcOf(x);
     state.song = x ? id : null;
     paintPlay();
@@ -928,6 +952,7 @@
         if (song.data !== x || song.src !== (live ? "live" : "mv")) return;
         song.dur = +ly.duration || 0;
         song.show = SHOW.createShow({ pen: x.pen, beat: live ? null : x.beat, climax: live ? null : x.climax, ballad: x.ballad, hold: x.hold, lines: ly.lyrics || [] }, { still: reduce });
+        sideSong();
         playBtn.disabled = false;
         climaxBtn.disabled = live || x.climax == null;
         paintDur(); paintTools();

@@ -1,0 +1,776 @@
+// 場館頁所有 LED 的畫面：側螢幕、外側大螢幕、燈柱、主螢幕兩旁的 LED 板、第二層平台正面、平台上的方塊（主螢幕放影片，不歸這裡）
+//
+// 管理方式：
+//   每塊 LED 用 add(mesh, 角色, 尺寸) 登記，全部用同一個 shader（ledMaterial），差別只在幾個數值（角色、大小、在群組裡的位置）
+//   放什麼由導播決定（shared/director.js）：分鏡表排好每一格側螢幕左右兩面、其他各角色的畫面（director 的 LOOK 表）
+//   同一個 group 的幾塊（主螢幕兩旁的 LED 板）共用一個畫面，各自取自己那一塊
+// 五種畫面：flow 平常的手燈色流動、crowd 從舞台拍觀眾（即時）、chart 應援譜面、lyric 歌詞動態排版（直的螢幕直書）、vj 抽象光影（五種）
+// 轉場：cut、glitch（方塊錯位＋色差）、flash（閃白）、wipe（斜切）、fade；外側的 LED 照離中間多遠晚一點才換，像一波傳出去
+//
+// 順的關鍵：
+//   - 分鏡表載歌時排好，每一幀只二分搜尋
+//   - 字只在換句、換提示時重畫（畫布貼圖），逐字動畫、譜面、光影都在 shader 裡算
+//   - 觀眾鏡頭另外畫一張小畫面（render target）：只有某塊螢幕正在放、而且你看得到時才畫；
+//     螢幕在你畫面上越小、解析度越低（160–640 px 高），最近幾幀越慢、一秒畫越少次（30 → 8 次），手機上限更低
+import {
+  ShaderMaterial, WebGLRenderTarget, PerspectiveCamera, Vector3, Vector4, CanvasTexture, SRGBColorSpace,
+  Sprite, SpriteMaterial, AdditiveBlending, Frustum, Matrix4, LinearFilter
+} from "three";
+import DIR from "../../shared/director.js";
+
+const MODE = { flow: 0, crowd: 1, chart: 2, lyric: 3, vj: 4 };
+const MODE_NAME = ["flow", "crowd", "chart", "lyric", "vj"];
+const TR = { cut: 0, glitch: 1, flash: 2, wipe: 3, fade: 4 };
+const TR_MS = [0, 280, 420, 480, 700];
+const KIND = { call: 0, clap: 1, offbeat: 2, jump: 3, wave: 4, gesture: 5 };
+const NOTE_MAX = 16;
+const FONT = `"Hiragino Sans", "Noto Sans JP", "PingFang TC", "Noto Sans TC", system-ui, sans-serif`;
+const easeIO = k => k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+const hash = i => { let h = Math.imul((i | 0) ^ 0x9e3779b9, 0x85ebca6b); h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+
+// stage：{ front 舞台前緣 z, top 舞台面高度, truss 燈架高度, back 觀眾最後面 z, width 場館寬 }
+export function createLedWall({ renderer, scene, U, reduce = false, mobile = false, seats = [], stage }) {
+  const surfaces = [];
+  // ── 所有 LED 共用的數值（同一個物件掛到每個材質上，改一次全部跟著變）──
+  const S = {
+    uLvl: { value: 0.22 }, uReduce: { value: reduce ? 1 : 0 },
+    uCrowd: { value: null }, uCrowdAsp: { value: 0.56 }, uYou: { value: new Vector4(0.5, 0.5, 0, 0) }, uYouTex: { value: null }, uYouAsp: { value: 3.2 },
+    uPopTex: { value: null }, uPop: { value: 0 }, uPopDim: { value: 1 },
+    uNotes: { value: Array.from({ length: NOTE_MAX }, () => new Vector4(99, 0, 0, 0)) }, uNoteN: { value: 0 },
+    uSpan: { value: 2.5 }, uBeatX: { value: -1 }, uBeatP: { value: 0.5 }, uIcons: { value: null }
+  };
+  const typoV = lyricTypo(0.6, true), typoH = lyricTypo(5, false);
+  const popTex = popTexture(), youTag = youTexture();
+  S.uPopTex.value = popTex.tex; S.uYouTex.value = youTag.tex; S.uIcons.value = iconAtlas();
+
+  // ── 登記一塊 LED ──
+  // role：side／wall／strip／panel／riser／box；o：{ w, h, x, y（中心的世界座標）, group 共用畫面的群組, side "L"|"R" }
+  function add(mesh, role, o) {
+    const asp = o.w / o.h, typo = asp < 1 ? typoV : typoH;
+    const mat = new ShaderMaterial({
+      uniforms: {
+        ...U, ...S,
+        uLyTex: typo.u.tex, uLyG: typo.u.g, uLyN: typo.u.n, uLyS: typo.u.s, uLyT: typo.u.t,
+        uFrame: { value: new Vector4(0, 0, 1, 1) }, uGAsp: { value: asp }, uAsp: { value: asp }, uMirror: { value: 0 },
+        uModeA: { value: 0 }, uModeB: { value: 0 }, uVjA: { value: 0 }, uVjB: { value: 0 }, uTr: { value: 1 }, uTrType: { value: 0 },
+        uScreen: { value: role === "side" || role === "wall" ? 1 : 0 }, uDots: { value: role === "side" ? 0 : 1 }, uSeed: { value: surfaces.length * 1.7 }
+      },
+      vertexShader: VERT, fragmentShader: FRAG
+    });
+    mesh.material = mat;
+    mesh.layers.set(2);                         // 觀眾鏡頭不拍 LED（不然自己拍自己）
+    const sf = { mesh, mat, role, side: o.side || (o.x > 0.5 ? "R" : "L"), w: o.w, h: o.h, x: o.x, y: o.y, group: o.group || null, cur: { m: "flow" }, from: { m: "flow" }, trAt: -1e9, trDur: 0, delay: 0 };
+    surfaces.push(sf);
+    return mat;
+  }
+  // 群組裡每塊在共用畫面的位置；外側的晚一點換畫面
+  function finalize() {
+    const groups = new Map();
+    for (const sf of surfaces) if (sf.group) { if (!groups.has(sf.group)) groups.set(sf.group, []); groups.get(sf.group).push(sf); }
+    for (const list of groups.values()) {
+      const x0 = Math.min(...list.map(s => s.x - s.w / 2)), x1 = Math.max(...list.map(s => s.x + s.w / 2));
+      const y0 = Math.min(...list.map(s => s.y - s.h / 2)), y1 = Math.max(...list.map(s => s.y + s.h / 2));
+      for (const s of list) {
+        s.mat.uniforms.uFrame.value.set((s.x - s.w / 2 - x0) / (x1 - x0), (s.y - s.h / 2 - y0) / (y1 - y0), s.w / (x1 - x0), s.h / (y1 - y0));
+        s.mat.uniforms.uGAsp.value = (x1 - x0) / (y1 - y0);
+      }
+    }
+    for (const s of surfaces) {
+      s.mat.uniforms.uMirror.value = !s.group && s.x > 0.5 ? 1 : 0;
+      s.delay = s.role === "side" ? 0 : Math.min(260, Math.abs(s.x) * 5);
+    }
+    const side = surfaces.find(s => s.role === "side");
+    S.uCrowdAsp.value = ccam.aspect = side ? side.w / side.h : 0.6;
+    ccam.updateProjectionMatrix();
+  }
+
+  // ── 歌：分鏡表、譜面音符 ──
+  let board = null, notes = [], sh = null, cues = {}, youTitle = "", youSeat = "";
+  function setSong(info) {
+    if (!info || !info.lines) { board = null; notes = []; sh = null; segKey = null; return; }
+    sh = { lines: info.lines, beat: info.beat || null, climax: info.climax != null ? +info.climax : null, ballad: !!info.ballad };
+    board = DIR.plan(sh, { dur: info.dur });
+    notes = DIR.notes(sh, board.dur);
+    const g = sh.beat ? 60 / sh.beat[0] : 0;
+    S.uSpan.value = g ? Math.min(3.2, Math.max(1.6, 4 * g)) : 2.5;
+    segKey = null;
+  }
+  function setInfo(o) {
+    o = o || {};
+    if (o.cues) cues = o.cues;
+    if (o.youTitle != null) youTitle = o.youTitle;
+    if (o.you != null) youSeat = o.you;
+    youTag.draw(youTitle, youSeat);
+    S.uYouAsp.value = youTag.asp;
+    popKey = "";
+  }
+
+  // ── 這一句：歌詞（換句才重畫）、中間的大字提示 ──
+  let lyKey = "", lyT0 = 0, lyDur = 4, lyText = "", popKey = "", popOn = false, popNow = "", popAt = -1e9;
+  function setLine(o) {
+    if (o && o.line) {
+      const k = (o.idx != null ? o.idx : "") + "|" + o.line + "|" + (o.sub || "");
+      if (k !== lyKey) {
+        // 歌詞檔的讀音標在括號裡（乗(の)り込(こ)め），LED 上只放漢字
+        lyKey = k; lyText = o.line.replace(/[(（][ぁ-ゖァ-ヺー・]+[)）]/g, "");
+        const l = sh && o.idx != null && sh.lines[o.idx];
+        lyT0 = l ? l.t : 0;
+        lyDur = l ? Math.max(0.8, DIR.lineEnd(sh, o.idx, board ? board.dur : 1e9) - l.t) : 4;
+        const calm = sh && (sh.ballad || DIR.kindOf(l) === "listen");
+        const style = reduce ? 3 : calm ? 3 : Math.floor(hash((o.idx || 0) * 13 + 5) * 3);
+        typoV.draw(lyText, o.sub || "", style); typoH.draw(lyText, o.sub || "", style);
+      }
+    }
+    popOn = !!(o && o.pop);
+    if (popOn) showPop(o.pop, o.popLabel || "", 1);
+  }
+  function showPop(big, small, dim) {
+    const k = big + "|" + small + "|" + dim;
+    if (k === popKey) return;
+    popKey = k; popNow = big;
+    popTex.draw(big, small);
+    S.uPopDim.value = dim;
+    if (dim >= 1) popAt = performance.now();
+  }
+
+  // ── 觀眾鏡頭（render target）──
+  const ccam = new PerspectiveCamera(60, 0.6, 0.5, 900);
+  ccam.layers.set(0); ccam.layers.enable(3);
+  let rt = null, rtH = 0, rtWant = 0, rtWantAt = 0, lastRender = -1e9, renders = 0, hz = 0, frameEMA = 16.7;
+  let camShot = "", camT0 = 0, camLen = 8, camSeed = 0, wantCrowd = false;
+  const camPos = new Vector3(), camLook = new Vector3(), tmp = new Vector3(), seatPos = new Vector3(), lookFrom = new Vector3();
+  let seat = null;
+  // 你的座位：只有觀眾鏡頭看得到的一團光（你自己的位置是空的）
+  const youMark = new Sprite(new SpriteMaterial({ map: glowTexture(), color: "#ffd27a", transparent: true, depthWrite: false, blending: AdditiveBlending }));
+  youMark.layers.set(3); youMark.visible = false; youMark.scale.set(2.2, 2.2, 1);
+  scene.add(youMark);
+  function setSeat(s) {
+    seat = s || null;
+    youMark.visible = !!s;
+    if (s) { seatPos.set(s.x, s.y + 1.25, s.z); youMark.position.copy(seatPos); }
+  }
+  // 推近時對準的區：整首固定挑幾個座位（hash），每次推近輪流
+  const people = seats.length ? Array.from({ length: 6 }, (_, i) => seats[Math.floor(hash(i * 97 + 11) * seats.length)]) : [];
+  function shotPose(type, u, len) {
+    const st = stage, mid = (st.front + st.back) / 2, depth = st.back - st.front, W = st.width;
+    const ease = k => easeIO(Math.min(1, Math.max(0, k)));
+    let fov = 60;
+    if (type === "crane") {
+      const k = ease(u / 3.5);
+      camPos.set(Math.sin(u * 0.12) * 4, st.top + 3 + (st.truss + 6 - st.top - 3) * k, st.front - 1 - 4 * k);
+      camLook.set(0, 0, st.front + depth * (0.35 + 0.15 * k));
+      fov = 72 - 8 * k;
+    } else if (type === "low") {
+      const sx = camSeed > 0.5 ? 1 : -1;
+      camPos.set(sx * (5 + u * 0.4), 1.25, st.front + 1.2);
+      camLook.set(-sx * (2 + u * 0.6), 2.4, st.front + Math.min(28, depth * 0.4));
+      fov = 74;
+    } else if (type === "push" && people.length) {
+      const p = people[Math.floor(camSeed * people.length)], k = ease(u / Math.max(4, len));
+      camPos.set(p.x * 0.15, st.top + 2.6 + k * 0.5, st.front + 0.5 + 3 * k);
+      camLook.set(p.x, p.y + 1.2, p.z);
+      fov = 46 - 18 * k;
+    } else {     // pan（"you" 的起點也是這個）
+      const a = Math.sin(camSeed * 6.28 + u * 0.16);
+      camPos.set(0, st.top + 2.4, st.front + 0.6);
+      camLook.set(a * W * 0.32, 2.5 + depth * 0.04, mid);
+      fov = 58;
+    }
+    if (type === "you" && seat) {
+      // 先橫搖 1 秒，再轉過去對準你的座位、推近到大約 7 公尺高的範圍
+      shotPose("pan", u, len);
+      lookFrom.copy(camLook);
+      const k1 = ease((u - 0.6) / 1.1), k2 = ease((u - 1.2) / 1.8), d = camPos.distanceTo(seatPos);
+      camLook.lerpVectors(lookFrom, seatPos, k1);
+      fov = 58 + ((2 * Math.atan(3.5 / d)) * 180 / Math.PI - 58) * k2;
+      youK = k2;
+      return fov;
+    }
+    return fov;
+  }
+  let youK = 0;
+  function poseCam(now, t, hit) {
+    const u = Math.max(0, t - camT0);
+    youK = 0;
+    const fov = shotPose(camShot, reduce ? 4 : u, camLen);   // 減少動態：鏡頭不動，直接停在推近後的位置
+    if (!reduce) {      // 手持感：一點點晃，重拍時震一下
+      camPos.x += Math.sin(now * 0.0011) * 0.05; camPos.y += Math.sin(now * 0.0017) * 0.04 + hit * 0.04;
+      camLook.x += Math.sin(now * 0.0007) * 0.15;
+    }
+    ccam.position.copy(camPos);
+    ccam.fov = fov;
+    ccam.updateProjectionMatrix();
+    ccam.lookAt(camLook);
+    // 找到你：座位投影到觀眾畫面上的位置，框起來
+    if (camShot === "you" && seat && youK > 0.05) {
+      tmp.copy(seatPos).project(ccam);
+      const ok = tmp.z < 1 && Math.abs(tmp.x) < 1.2 && Math.abs(tmp.y) < 1.2;
+      S.uYou.value.set((tmp.x + 1) / 2, (tmp.y + 1) / 2, youK, ok ? 1 : 0);
+    } else S.uYou.value.w = 0;
+  }
+
+  // ── 每一幀：現在在分鏡表哪一格、轉場、提示、譜面 ──
+  let segKey = null, seg = null, segIdx = -1;
+  function apply(sg, now, t) {
+    seg = sg;
+    if (sg.cam && (camShot !== sg.cam || camT0 !== sg.t0)) { camShot = sg.cam; camT0 = sg.t0; camLen = sg.t1 - sg.t0; camSeed = hash(Math.round(sg.t0 * 10) + 3); }
+    if (!sg.cam) camShot = "";
+    let type = TR[sg.tr] || 0;
+    if (reduce && type) type = TR.fade;
+    for (const sf of surfaces) {
+      const want = sf.role === "side" ? (sf.side === "R" ? sg.R : sg.L) : (sg.looks && sg.looks[sf.role]) || { m: "flow" };
+      if (want.m === sf.cur.m && (want.vj || 0) === (sf.cur.vj || 0)) continue;
+      // 還在轉場就從現在的畫面接著換
+      sf.from = sf.cur; sf.cur = want;
+      const u = sf.mat.uniforms;
+      u.uModeA.value = MODE[sf.from.m]; u.uVjA.value = sf.from.vj || 0;
+      u.uModeB.value = MODE[want.m]; u.uVjB.value = want.vj || 0;
+      u.uTrType.value = type;
+      sf.trAt = now; sf.trDur = TR_MS[type];
+      u.uTr.value = sf.trDur ? 0 : 1;
+    }
+  }
+  function update(now, dt, s, show) {
+    const t = s && s.t != null ? s.t : now / 1000;
+    let sg, key;
+    if (!show) { sg = DIR.standby(); key = "standby"; }
+    else if (board && s) { segIdx = DIR.at(board, t); sg = board.segs[segIdx]; key = "b" + segIdx; }
+    else { sg = DIR.idle(now / 1000); key = "i" + sg.key; segIdx = -1; }
+    if (key !== segKey) { segKey = key; apply(sg, now, t); }
+    for (const sf of surfaces) {
+      if (!sf.trDur) continue;
+      const k = (now - sf.trAt - sf.delay) / sf.trDur;
+      sf.mat.uniforms.uTr.value = Math.min(1, Math.max(0, k));
+      if (k >= 1) sf.trDur = 0;
+    }
+    wantCrowd = surfaces.some(sf => sf.cur.m === "crowd" || (sf.trDur && sf.from.m === "crowd"));
+    if (wantCrowd) poseCam(now, board && s ? t : now / 1000, (s && s.hit) || 0);
+    else S.uYou.value.w = 0;
+    // 譜面：接下來 uSpan 秒內的音符
+    const bt = sh && sh.beat;
+    S.uBeatX.value = bt ? (t - bt[1]) / (60 / bt[0]) : -1;
+    S.uBeatP.value = bt ? 60 / bt[0] : 0.5;
+    let n = 0, next = null;
+    if (notes.length && board && s) {
+      let lo = 0, hi = notes.length;
+      while (lo < hi) { const m = (lo + hi) >> 1; if (notes[m].t + notes[m].len < t - 0.35) lo = m + 1; else hi = m; }
+      for (let i = lo; i < notes.length && n < NOTE_MAX; i++) {
+        const nt = notes[i];
+        if (nt.t > t + S.uSpan.value * 1.05) break;
+        S.uNotes.value[n++].set(nt.t - t, KIND[nt.kind] || 0, nt.len, nt.first ? 1 : 0);
+        if (!next && nt.t > t) next = nt;
+      }
+    }
+    S.uNoteN.value = n;
+    // 中間的大字：這句的提示；還沒到就預告下一個（暗一點）
+    if (!popOn && next && cues[next.kind]) showPop(next.kind === "call" && next.label ? next.label : cues[next.kind], "NEXT", 0.55);
+    const target = popOn ? 1 : next ? 0.85 : 0;
+    S.uPop.value += (target - S.uPop.value) * Math.min(1, dt * (target > S.uPop.value ? 12 : 5));
+    if (!reduce && popOn) S.uPop.value = Math.max(S.uPop.value, 1 + 0.25 * Math.max(0, 1 - (now - popAt) / 300));
+    // 歌詞：這句過了多久
+    typoV.u.t.value.x = typoH.u.t.value.x = board && s ? t - lyT0 : 99;
+    typoV.u.t.value.y = typoH.u.t.value.y = lyDur;
+  }
+
+  // ── 畫觀眾鏡頭（畫面迴圈在畫主畫面之前呼叫）──
+  const frustum = new Frustum(), pm = new Matrix4(), wp = new Vector3();
+  const BUCKETS = mobile ? [160, 240, 360] : [160, 240, 360, 480, 640];
+  function render(camera, vpH, frameMs, now) {
+    frameEMA += ((frameMs || 16.7) - frameEMA) * 0.08;
+    if (!wantCrowd) return;
+    pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    frustum.setFromProjectionMatrix(pm);
+    let px = 0;
+    for (const sf of surfaces) {
+      if (sf.cur.m !== "crowd" && !(sf.trDur && sf.from.m === "crowd")) continue;
+      sf.mesh.getWorldPosition(wp);
+      if (!sf.mesh.geometry.boundingSphere) sf.mesh.geometry.computeBoundingSphere();
+      const r = sf.mesh.geometry.boundingSphere.radius * Math.max(sf.mesh.scale.x, sf.mesh.scale.y);
+      if (!frustum.intersectsSphere({ center: wp, radius: r })) continue;
+      const d = Math.max(1, camera.position.distanceTo(wp));
+      px = Math.max(px, sf.h / (2 * d * Math.tan((camera.fov * Math.PI) / 360)) * vpH);
+    }
+    if (px < 24) return;                                          // 看不到（或小到看不出來）就不畫
+    // 解析度：螢幕在畫面上多高就畫多高（分幾檔），換檔要穩定 1 秒才換
+    const want = BUCKETS.find(b => b >= px * 1.1) || BUCKETS[BUCKETS.length - 1];
+    if (want !== rtWant) { rtWant = want; rtWantAt = now; }
+    if (!rt || (want !== rtH && now - rtWantAt > 1000)) {
+      rtH = want;
+      const w = Math.round(rtH * S.uCrowdAsp.value);
+      if (!rt) { rt = new WebGLRenderTarget(w, rtH, { minFilter: LinearFilter, magFilter: LinearFilter, depthBuffer: true }); S.uCrowd.value = rt.texture; }
+      else rt.setSize(w, rtH);
+    }
+    // 一秒畫幾次：照最近幾幀多慢
+    hz = frameEMA < 18 ? (mobile ? 20 : 30) : frameEMA < 24 ? (mobile ? 15 : 24) : frameEMA < 33 ? 12 : 8;
+    if (px < 140) hz = Math.min(hz, 15);
+    if (now - lastRender < 1000 / hz - 2) return;
+    lastRender = now;
+    const prev = renderer.getRenderTarget();
+    renderer.setRenderTarget(rt);
+    renderer.render(scene, ccam);
+    renderer.setRenderTarget(prev);
+    renders++;
+  }
+
+  function setLevel(v) { S.uLvl.value = v; }
+  const level = () => S.uLvl.value;
+  function state() {
+    const bySide = r => surfaces.filter(s => s.role === r);
+    const roles = {};
+    for (const sf of surfaces) if (sf.role !== "side" && !(sf.role in roles)) roles[sf.role] = sf.cur.m + (sf.cur.m === "vj" ? sf.cur.vj : "");
+    return {
+      seg: segIdx, type: seg ? seg.type : "", cam: camShot,
+      side: bySide("side").map(s => s.cur.m + (s.cur.m === "vj" ? s.cur.vj : "")),
+      roles, count: surfaces.length, tr: surfaces.map(s => +s.mat.uniforms.uTr.value.toFixed(2)),
+      you: S.uYou.value.w > 0 ? +S.uYou.value.z.toFixed(2) : 0,
+      crowd: { renders, hz, res: rt ? [rt.width, rt.height] : null },
+      notes: S.uNoteN.value, pop: popNow, popLvl: +S.uPop.value.toFixed(2), lyric: lyText, segs: board ? board.segs.length : 0,
+      board: board ? board.segs.map(x => [+x.t0.toFixed(2), x.type, x.cam]) : null
+    };
+  }
+  function dispose() { if (rt) rt.dispose(); }
+  return { add, finalize, setSong, setInfo, setLine, setSeat, setLevel, level, update, render, state, dispose, MODE_NAME };
+}
+
+// ── 畫布貼圖 ──
+function canvas(w, h) {
+  const c = document.createElement("canvas");
+  c.width = w; c.height = h;
+  return [c, c.getContext("2d")];
+}
+
+// 歌詞排版：字排在一格一格的方格裡（日文本來就是方塊字），shader 照方格算每個字的動畫
+//   直書（直的螢幕）：一欄一欄由右往左，每欄從上往下；橫書（平台正面那種很寬的）：一行或兩行置中
+//   u.g = (格子大小, 欄距／行距, 第一格的 y（直書）或第一行的 y, 幾欄／幾行)、u.n 每欄／每行幾個字、u.s = (寬, 高, 1 直書)
+//   u.t = (這句過了幾秒, 這句多長, 動畫樣式, 總字數)；樣式 0 長大、1 落下、2 故障閃爍、3 淡入（安靜的歌、減少動態）
+const ROTATE = new Set(Array.from("ー－—―〜～…‥（）()「」『』【】[]〈〉<>-~=＝"));
+const SMALL = new Set(Array.from("、。，．,."));
+function lyricTypo(aspect, vertical) {
+  const W = vertical ? 600 : 1600, H = Math.round(W / aspect);
+  const [c, g] = canvas(W, H);
+  const tex = new CanvasTexture(c);
+  tex.anisotropy = 4;
+  const u = {
+    tex: { value: tex }, g: { value: new Vector4(1, 1, 0, 0) }, n: { value: new Vector4(0, 0, 0, 0) },
+    s: { value: new Vector3(W, H, vertical ? 1 : 0) }, t: { value: new Vector4(99, 4, 0, 0) }
+  };
+  function groups(text) {
+    const tokens = text.trim().split(/\s+/).filter(Boolean);
+    const chars = Array.from(tokens.join(""));
+    const N = chars.length;
+    if (vertical) {
+      if (tokens.length >= 2 && tokens.length <= 4 && Math.max(...tokens.map(x => Array.from(x).length)) <= 11) return tokens.map(x => Array.from(x));
+      const cols = N <= 7 ? 1 : N <= 16 ? 2 : N <= 27 ? 3 : 4, per = Math.ceil(N / cols), out = [];
+      for (let i = 0; i < N; i += per) out.push(chars.slice(i, i + per));
+      return out;
+    }
+    if (N <= 12 || tokens.length < 2 && N <= 16) return [chars];
+    // 兩行：在最靠近中間的空白切（沒有空白就切一半）
+    let best = Math.ceil(N / 2), acc = 0, bd = 1e9;
+    for (let i = 0; i < tokens.length - 1; i++) { acc += Array.from(tokens[i]).length; if (Math.abs(acc - N / 2) < bd) { bd = Math.abs(acc - N / 2); best = acc; } }
+    if (bd > N * 0.25) best = Math.ceil(N / 2);
+    return [chars.slice(0, best), chars.slice(best)];
+  }
+  function draw(text, tr, style) {
+    g.clearRect(0, 0, W, H);
+    const gr = groups(text).slice(0, 4), N = gr.reduce((a, x) => a + x.length, 0), maxN = Math.max(1, ...gr.map(x => x.length));
+    let cell, pitch, y0;
+    if (vertical) {
+      cell = Math.min(H * 0.8 / maxN, W * 0.9 / (gr.length * 1.16), W * 0.42);
+      pitch = cell * 1.16; y0 = H * 0.06;
+    } else {
+      cell = Math.min(H * 0.66 / gr.length / 1.1, W * 0.94 / maxN);
+      pitch = cell * 1.1; y0 = Math.max(H * 0.04, (H * 0.8 - gr.length * pitch) / 2 + (pitch - cell) / 2);
+    }
+    g.textAlign = "center"; g.textBaseline = "middle";
+    g.font = `800 ${Math.round(cell * 0.86)}px ${FONT}`;
+    g.fillStyle = "#fff";
+    gr.forEach((col, ci) => col.forEach((ch, j) => {
+      let cx, cy;
+      if (vertical) { cx = W / 2 + (gr.length - 1) / 2 * pitch - ci * pitch; cy = y0 + (j + 0.5) * cell; }
+      else { cx = (W - col.length * cell) / 2 + (j + 0.5) * cell; cy = y0 + ci * pitch + cell / 2; }
+      g.save(); g.translate(cx, cy);
+      if (vertical && ROTATE.has(ch)) g.rotate(Math.PI / 2);
+      if (vertical && SMALL.has(ch)) g.translate(cell * 0.3, -cell * 0.3);
+      g.fillText(ch, 0, cell * 0.04);
+      g.restore();
+    }));
+    if (tr) {
+      let size = Math.round(vertical ? W * 0.06 : H * 0.11);
+      for (;;) { g.font = `700 ${size}px ${FONT}`; if (g.measureText(tr).width <= W * 0.92 || size <= 14) break; size -= 2; }
+      g.fillStyle = "rgba(226,232,240,.92)";
+      g.fillText(tr, W / 2, vertical ? H * 0.93 : H * 0.91, W * 0.94);
+    }
+    u.g.value.set(cell, pitch, y0, gr.length);
+    u.n.value.set(gr[0] ? gr[0].length : 0, gr[1] ? gr[1].length : 0, gr[2] ? gr[2].length : 0, gr[3] ? gr[3].length : 0);
+    u.t.value.z = style; u.t.value.w = N;
+    tex.needsUpdate = true;
+  }
+  return { u, draw };
+}
+
+// 中間的大字（喊聲內容、「拍手」）：一張橫的貼圖，各塊 LED 照自己的比例縮放放進去（不變形）
+function popTexture() {
+  const W = 1024, H = 256;
+  const [c, g] = canvas(W, H);
+  const tex = new CanvasTexture(c);
+  function draw(big, small) {
+    g.clearRect(0, 0, W, H);
+    g.textAlign = "center"; g.textBaseline = "middle";
+    let size = 150;
+    for (;;) { g.font = `900 ${size}px ${FONT}`; if (g.measureText(big).width <= W * 0.94 || size <= 40) break; size -= 6; }
+    g.lineJoin = "round";
+    g.shadowColor = "rgba(0,0,0,.9)"; g.shadowBlur = 18;
+    g.lineWidth = size * 0.09; g.strokeStyle = "rgba(2,3,8,.8)";
+    g.strokeText(big, W / 2, H * 0.62);
+    g.fillStyle = "#fff"; g.fillText(big, W / 2, H * 0.62);
+    if (small) { g.font = `800 46px ${FONT}`; g.fillStyle = "#ffe08a"; g.fillText(small, W / 2, H * 0.15); }
+    g.shadowBlur = 0;
+    tex.needsUpdate = true;
+  }
+  return { tex, draw };
+}
+
+// 「你在這裡」的標籤：觀眾鏡頭找到你時框旁邊那塊
+function youTexture() {
+  const W = 640, H = 200;
+  const [c, g] = canvas(W, H);
+  const tex = new CanvasTexture(c);
+  tex.colorSpace = SRGBColorSpace;
+  function draw(title, seat) {
+    g.clearRect(0, 0, W, H);
+    g.fillStyle = "rgba(255,196,64,.95)";
+    const r = 40;
+    g.beginPath(); g.moveTo(r, 8); g.arcTo(W - 8, 8, W - 8, H - 8, r); g.arcTo(W - 8, H - 8, 8, H - 8, r); g.arcTo(8, H - 8, 8, 8, r); g.arcTo(8, 8, W - 8, 8, r); g.fill();
+    g.fillStyle = "#1a1200"; g.textAlign = "center"; g.textBaseline = "middle";
+    g.font = `900 78px ${FONT}`; g.fillText(title || "YOU", W / 2, seat ? H * 0.38 : H / 2, W * 0.9);
+    if (seat) { g.font = `700 44px ${FONT}`; g.fillText(seat, W / 2, H * 0.74, W * 0.9); }
+    tex.needsUpdate = true;
+  }
+  draw("YOU", "");
+  return { tex, draw, asp: W / H };
+}
+
+// 譜面音符的圖示：喊聲、拍手、反拍、跳、揮手燈、做動作（一排六格）
+function iconAtlas() {
+  const S = 128;
+  const [c, g] = canvas(S * 6, S);
+  g.textAlign = "center"; g.textBaseline = "middle";
+  const emoji = (ch, i, size = 78) => { g.font = `${size}px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif`; g.fillText(ch, i * S + S / 2, S / 2 + 4); };
+  emoji("📣", 0); emoji("👏", 1); emoji("👏", 2, 64);
+  g.font = `900 30px ${FONT}`; g.fillStyle = "#fff"; g.fillText("2·4", 2 * S + S / 2, S * 0.86);
+  // 跳：兩個往上的箭頭
+  g.strokeStyle = "#fff"; g.lineWidth = 13; g.lineCap = "round"; g.lineJoin = "round";
+  for (const dy of [12, -18]) { g.beginPath(); g.moveTo(3 * S + 32, S / 2 + dy + 14); g.lineTo(3 * S + 64, S / 2 + dy - 14); g.lineTo(3 * S + 96, S / 2 + dy + 14); g.stroke(); }
+  // 揮手燈：斜的一支光棒＋弧線
+  g.save(); g.translate(4 * S + S / 2, S / 2 + 6); g.rotate(-0.5);
+  g.fillStyle = "#fff"; g.fillRect(-9, -44, 18, 62); g.fillStyle = "#9aa3b2"; g.fillRect(-11, 18, 22, 26);
+  g.restore();
+  g.lineWidth = 7; g.beginPath(); g.arc(4 * S + S / 2, S * 0.95, 52, Math.PI * 1.2, Math.PI * 1.8); g.stroke();
+  emoji("🙌", 5);
+  const tex = new CanvasTexture(c);
+  tex.colorSpace = SRGBColorSpace;
+  return tex;
+}
+
+function glowTexture() {
+  const [c, g] = canvas(128, 128);
+  const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  gr.addColorStop(0, "rgba(255,255,255,1)"); gr.addColorStop(0.18, "rgba(255,220,140,.95)"); gr.addColorStop(0.5, "rgba(255,170,60,.35)"); gr.addColorStop(1, "rgba(255,140,40,0)");
+  g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+  const t = new CanvasTexture(c);
+  t.colorSpace = SRGBColorSpace;
+  return t;
+}
+
+// ── 所有 LED 共用的 shader ──
+const VERT = /* glsl */`
+  varying vec2 vUv; varying vec3 vW;
+  void main() { vUv = uv; vW = (modelMatrix * vec4(position, 1.0)).xyz; gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.0); }`;
+
+const FRAG = /* glsl */`
+  varying vec2 vUv; varying vec3 vW;
+  uniform vec3 uPal[8], uC1, uC2, uC3; uniform float uNCol, uColIdx, uTime, uSwing, uHit, uRaise, uFireK; uniform vec2 uCen;
+  uniform vec4 uFrame; uniform float uGAsp, uAsp, uMirror, uModeA, uModeB, uVjA, uVjB, uTr, uTrType, uScreen, uDots, uSeed;
+  uniform float uLvl, uReduce;
+  uniform sampler2D uCrowd; uniform float uCrowdAsp; uniform vec4 uYou; uniform sampler2D uYouTex; uniform float uYouAsp;
+  uniform sampler2D uPopTex; uniform float uPop, uPopDim;
+  uniform vec4 uNotes[${NOTE_MAX}]; uniform float uNoteN, uSpan, uBeatX, uBeatP; uniform sampler2D uIcons;
+  uniform sampler2D uLyTex; uniform vec4 uLyG, uLyN, uLyT; uniform vec3 uLyS;
+
+  float h11(float n) { return fract(sin(n * 127.1) * 43758.5453); }
+  float h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+  float noise(vec2 p) {
+    vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y);
+  }
+  vec3 palAt(float i) {
+    int k = int(mod(floor(i + .5), max(uNCol, 1.0)));
+    vec3 c = uPal[0];
+    for (int j = 1; j < 8; j++) if (j == k) c = uPal[j];
+    return c;
+  }
+  float inside(vec2 q) { return step(0.0, q.x) * step(q.x, 1.0) * step(0.0, q.y) * step(q.y, 1.0); }
+  // 貼圖照比例放進這塊（contain）、填滿（cover）；unCover 是反過來
+  vec2 fitIn(vec2 uv, float a, float ta) { vec2 p = uv - .5; if (a > ta) p.x *= a / ta; else p.y *= ta / a; return p + .5; }
+  vec2 fitCover(vec2 uv, float a, float ta) { vec2 p = uv - .5; if (a > ta) p.y *= ta / a; else p.x *= a / ta; return p + .5; }
+  vec2 unCover(vec2 q, float a, float ta) { vec2 p = q - .5; if (a > ta) p.y /= ta / a; else p.x /= a / ta; return p + .5; }
+
+  // 平常的 LED 畫面：手燈色沿著整面牆流動（世界座標，相鄰的板子接得起來）
+  vec3 flow() {
+    vec2 p = vW.xy - uCen;
+    float ph = uTime * .04 * 6.2832;
+    float w1 = .5 + .5 * sin(ph), w2 = .5 + .5 * sin(ph + 2.094), w3 = .5 + .5 * sin(ph + 4.189);
+    float m1 = .5 + .5 * sin(p.x * .32 - uTime * .9 + sin(p.y * .25 + uTime * .35) * 1.6);
+    float m2 = .5 + .5 * sin(length(p * vec2(1.0, 1.25)) * .55 - uTime * 1.6);
+    float m3 = smoothstep(.3, .7, fract(p.y * .22 - uTime * .35));
+    float m = (m1 * w1 + m2 * w2 + m3 * w3) / (w1 + w2 + w3);
+    vec3 c = mix(uC1, uC2, m);
+    c = mix(c, uC3, smoothstep(.7, 1.0, m) * .5);
+    c = mix(c, vec3(1.0, .96, .9), uRaise * .3);
+    c = mix(c, vec3(1.0, .42, .1), uFireK * .55);
+    return c * (.07 + m * .1 + uHit * .28 + uRaise * .28 + uFireK * .35);
+  }
+
+  // 抽象光影：0 隧道、1 萬花筒、2 雷射、3 爆開（高潮）、4 等化器；g 是群組畫面座標（0–1）
+  vec3 vj(float k, vec2 g) {
+    vec2 p = (g - .5) * vec2(uGAsp, 1.0);
+    float t = uTime * (uReduce > .5 ? .25 : 1.0), hit = uReduce > .5 ? 0.0 : uHit;
+    vec3 c1 = palAt(uColIdx), c2 = palAt(uColIdx + 1.0), c3 = uC2, c = vec3(0.0);
+    float r = length(p) + 1e-3, a = atan(p.y, p.x);
+    if (k < .5) {
+      float z = .32 / r + t * 1.1 + hit * .2;
+      float rings = pow(1.0 - abs(fract(z * 1.5) - .5) * 2.0, 7.0);
+      float spokes = pow(.5 + .5 * cos(a * 8.0 + t * .6), 20.0);
+      c = mix(c1, c2, step(.5, fract(z * .75))) * (rings * 1.3 + spokes * .35) * smoothstep(.0, .3, r);
+      c += c3 * exp(-r * 7.0) * (.35 + hit);
+    } else if (k < 1.5) {
+      float seg = 6.2832 / 6.0, aa = abs(mod(a + t * .08, seg) - seg * .5);
+      vec2 q = r * vec2(cos(aa), sin(aa)) * 3.0;
+      float n = noise(q + vec2(t * .3, -t * .2)) * .6 + noise(q * 2.1 - t * .25) * .4;
+      float band = .5 + .5 * sin(n * 9.0 - t * 1.5 + r * 4.0);
+      c = mix(c1, c2, band) * (.22 + .78 * smoothstep(.35, .95, band)) * (1.0 - smoothstep(.3, 1.4, r) * .5);
+      c += c3 * pow(band, 14.0) * .7 * (.5 + hit);
+    } else if (k < 2.5) {
+      for (int i = 0; i < 6; i++) {
+        float fi = float(i);
+        float ang = sin(t * (.45 + fi * .13) + fi * 1.7 + uSeed) * .95;
+        vec2 o = vec2((fi / 5.0 - .5) * uGAsp * .8, -.55);
+        vec2 d = vec2(sin(ang), cos(ang)), rel = p - o;
+        float along = dot(rel, d), dist = abs(rel.x * d.y - rel.y * d.x);
+        float beam = exp(-dist * dist * 700.0) * step(0.0, along) * (1.0 - smoothstep(.5, 1.7, along));
+        c += mix(c1, c2, mod(fi, 2.0)) * beam * 1.5;
+      }
+      c += c1 * .07 * (1.0 - g.y);
+      c *= .65 + hit * .9;
+    } else if (k < 3.5) {
+      float rays = pow(.5 + .5 * cos(a * 14.0 - t * 2.2), 6.0) * exp(-r * 1.1);
+      vec2 pg = vec2(a * 4.0, log(r) * 3.0 - t * 2.6), cell = floor(pg), f = fract(pg) - .5;
+      float rnd = h21(cell + uSeed);
+      float dots = smoothstep(.28, .0, length(f)) * step(.55, rnd);
+      c = mix(c2, c1, rnd) * dots * 1.6 + mix(c1, c3, .3) * rays * (.6 + hit) + c3 * exp(-r * 4.0) * (.6 + hit * 1.3);
+      c += vec3(1.0, .8, .6) * uFireK * .35;
+    } else {
+      float n = max(2.0, floor(9.0 * uGAsp + 1.0)), bx = floor(g.x * n), fx = fract(g.x * n);
+      float beat = floor(uSwing * 2.0), hgt = mix(h11(bx * 7.1 + beat), h11(bx * 7.1 + beat + 1.0), fract(uSwing * 2.0));
+      hgt = .12 + .78 * hgt * (.45 + .55 * hit) + uRaise * .12;
+      float on = step(g.y, hgt) * smoothstep(.0, .1, fx) * smoothstep(1.0, .9, fx) * step(.28, fract(g.y * 28.0));
+      c = mix(c1, c2, clamp(g.y / max(hgt, .01), 0.0, 1.0)) * on * 1.25 + c1 * .04;
+    }
+    return c;
+  }
+
+  // 觀眾鏡頭：直播的樣子（暗角、LIVE 紅點），找到你時框起來、旁邊掛標籤、其他地方暗一點
+  vec3 crowd(vec2 uv) {
+    vec2 q = fitCover(uv, uAsp, uCrowdAsp);
+    vec3 c = texture2D(uCrowd, q).rgb;
+    c.r = mix(c.r, texture2D(uCrowd, q + vec2(.003, 0.0)).r, .6);
+    c = c * 1.3 + .015;
+    c *= .7 + .3 * (1.0 - smoothstep(.35, .75, length(uv - .5)));
+    vec2 dp = (uv - vec2(.1, .95)) * vec2(uAsp, 1.0);
+    c = mix(c, vec3(1.0, .15, .15), smoothstep(.016, .01, length(dp)) * step(.45, fract(uTime * .8)));
+    if (uYou.w > .5) {
+      vec2 f = unCover(uYou.xy, uAsp, uCrowdAsp);
+      float k = uYou.z, h0 = .075 + .12 * (1.0 - k);
+      vec2 half_ = vec2(h0 / uAsp, h0), d = abs(uv - f) / half_;
+      float inBox = step(max(d.x, d.y), 1.0);
+      c *= mix(1.0, .45, (1.0 - inBox) * k);
+      float edge = step(.86, max(d.x, d.y)) * inBox * step(.55, min(d.x, d.y));
+      vec3 amber = vec3(1.0, .78, .25);
+      c = mix(c, amber * (1.1 + .4 * sin(uTime * 8.0)), edge * smoothstep(.2, .6, k));
+      // 標籤：框的正上方（太上面就放下面）
+      float th = .065, tw = th * uYouAsp / uAsp;
+      vec2 tc = vec2(clamp(f.x, tw * .5 + .02, 1.0 - tw * .5 - .02), f.y + h0 + th * .75);
+      if (tc.y > 1.0 - th * .6) tc.y = f.y - h0 - th * .75;
+      vec2 tu = (uv - tc) / vec2(tw, th) + .5;
+      vec4 tg = texture2D(uYouTex, tu) * inside(tu);
+      c = mix(c, tg.rgb, tg.a * smoothstep(.5, .9, k));
+    }
+    return c;
+  }
+
+  // 應援譜面：直的螢幕音符往下掉、橫的往左跑；三軌（拍手類／喊聲、動作／跳、揮手燈），判定線碰到時閃
+  vec3 chart(vec2 uv) {
+    bool vert = uAsp < 1.0;
+    vec2 P = vec2(uv.x * uAsp, uv.y);
+    float Al = vert ? 1.0 : uAsp, Bl = vert ? uAsp : 1.0;
+    float A = vert ? P.y : P.x, B = vert ? P.x : P.y;
+    float Aj = Al * (vert ? .34 : .12), As = Al * (vert ? .8 : .98);
+    vec3 c1 = palAt(uColIdx), c2 = palAt(uColIdx + 1.0);
+    vec3 col = vec3(.01, .012, .03) + c1 * .05;
+    float lb = fract(B / Bl * 3.0);
+    float lane = smoothstep(.0, .02, lb) * smoothstep(1.0, .98, lb);
+    col += c1 * .035 * lane * step(Aj - .02, A) * step(A, As);
+    col += c1 * .25 * (1.0 - lane) * step(A, As);
+    // 拍線：小節線亮一點
+    if (uBeatX > -.5) {
+      float kb = ceil(uBeatX);
+      for (int i = 0; i < 12; i++) {
+        float kk = kb + float(i), Ak = Aj + (kk - uBeatX) * uBeatP / uSpan * (As - Aj);
+        if (Ak > As) break;
+        float bar = mod(kk, 4.0) < .5 ? 1.0 : .35;
+        col += c2 * bar * .25 * exp(-pow((A - Ak) * 180.0, 2.0));
+      }
+    }
+    float R = min(Bl / 3.0 * .34, (As - Aj) * .1), hitK = 0.0;
+    for (int i = 0; i < ${NOTE_MAX}; i++) {
+      if (float(i) >= uNoteN) break;
+      vec4 nt = uNotes[i];
+      float kind = nt.y, ln = kind > .5 && kind < 2.5 ? 0.0 : kind > 2.5 && kind < 4.5 ? 2.0 : 1.0;
+      float Bc = Bl * (ln + .5) / 3.0, An = Aj + nt.x / uSpan * (As - Aj);
+      vec2 cc = vert ? vec2(Bc, An) : vec2(An, Bc);
+      vec3 nc = kind < .5 ? vec3(1.0, .8, .3) : kind > 2.5 && kind < 3.5 ? vec3(1.0, .45, .55) : mix(c1, vec3(1.0), .25);
+      if (nt.x < 0.0) {
+        hitK = max(hitK, exp(nt.x * 10.0) * step(-.3, nt.x));
+        float rr = R * (1.0 + -nt.x * 7.0), dd = abs(length(P - (vert ? vec2(Bc, Aj) : vec2(Aj, Bc))) - rr);
+        col += nc * exp(-dd * dd * 9000.0) * max(0.0, 1.0 + nt.x * 3.3) * 1.5;
+      }
+      // 長按（喊聲、動作）：拖一條尾巴
+      if (nt.z > 0.05) {
+        float a0 = max(An, Aj), a1 = Aj + (nt.x + nt.z) / uSpan * (As - Aj);
+        float on = step(a0, A) * step(A, min(a1, As)) * step(abs(B - Bc), R * .32);
+        col = mix(col, nc * .55, on * .8);
+      }
+      if (nt.x < -.06 || An > As + R) continue;
+      float d = length(P - cc), fade = smoothstep(As + R, As - R * .5, An);
+      float disc = smoothstep(R, R * .9, d), ring = smoothstep(R * .14, .0, abs(d - R * .93));
+      vec2 iu = (P - cc) / (R * 1.5) + .5;
+      vec4 ic = texture2D(uIcons, vec2((kind + clamp(iu.x, 0.0, 1.0)) / 6.0, clamp(iu.y, 0.0, 1.0))) * inside(iu);
+      vec3 nb = mix(vec3(.02, .025, .05), nc * .35, .7) * (kind > 1.5 && kind < 2.5 ? .4 : 1.0);
+      col = mix(col, nb, disc * fade);
+      col = mix(col, ic.rgb, ic.a * disc * fade);
+      col += nc * ring * fade * 1.3 + nc * exp(-pow(d / R - 1.0, 2.0) * 6.0) * .25 * fade;
+    }
+    // 判定線
+    float jl = exp(-pow((A - Aj) * 120.0, 2.0));
+    col += mix(c1, vec3(1.0), .35 + hitK * .5) * jl * (.8 + hitK * 2.0);
+    col += c1 * hitK * .25 * exp(-abs(A - Aj) * 12.0);
+    // 直的螢幕：最上面一條放提示大字
+    if (vert) {
+      vec2 band0 = vec2(0.02, As + .015), band1 = vec2(.98, .99);
+      vec2 bu = (uv - band0) / (band1 - band0);
+      float bAsp = (band1.x - band0.x) * uAsp / (band1.y - band0.y);
+      vec2 pu = fitIn(bu, bAsp, 4.0);
+      vec4 p = texture2D(uPopTex, pu) * inside(pu) * inside(bu);
+      col = mix(col, p.rgb * uPopDim, p.a * min(uPop, 1.0));
+      col += c1 * p.a * max(0.0, uPop - 1.0) * 2.0;
+    }
+    return col;
+  }
+
+  // 歌詞：每個字一格，照這句過了多久一個一個出來（樣式見 lyricTypo），唱到的字亮起來，句尾散開
+  vec3 lyric(vec2 uv) {
+    vec3 c1 = palAt(uColIdx), c2 = palAt(uColIdx + 1.0);
+    vec3 bg = vec3(.012, .014, .03) + mix(c1, c2, uv.y) * .13 * (1.0 - uv.y);
+    bg += c1 * .04 * step(.5, fract((uv.x * uAsp + uv.y) * 4.0 - uTime * .12));
+    bg *= .85 + uHit * .3;
+    vec2 q = fitIn(uv, uAsp, uLyS.x / uLyS.y);
+    if (inside(q) < .5) return bg;
+    vec2 px = vec2(q.x * uLyS.x, (1.0 - q.y) * uLyS.y);
+    float cell = uLyG.x, pitch = uLyG.y, ngr = uLyG.w, grp, idx, gN = 0.0, pre = 0.0;
+    vec2 o;
+    bool ok;
+    if (uLyS.z > .5) {
+      float right = uLyS.x * .5 + (ngr - 1.0) * .5 * pitch;
+      grp = floor((right - px.x) / pitch + .5);
+      float cx = right - grp * pitch;
+      idx = floor((px.y - uLyG.z) / cell);
+      o = vec2(cx - cell * .5, uLyG.z + idx * cell);
+      ok = abs(px.x - cx) < cell * .5;
+    } else {
+      grp = floor((px.y - uLyG.z + (pitch - cell) * .5) / pitch);
+      o.y = uLyG.z + grp * pitch;
+      ok = px.y >= o.y && px.y < o.y + cell;
+    }
+    if (grp > -.5 && grp < 3.5) {
+      gN = grp < .5 ? uLyN.x : grp < 1.5 ? uLyN.y : grp < 2.5 ? uLyN.z : uLyN.w;
+      pre = grp < .5 ? 0.0 : grp < 1.5 ? uLyN.x : grp < 2.5 ? uLyN.x + uLyN.y : uLyN.x + uLyN.y + uLyN.z;
+    }
+    if (uLyS.z < .5) { float x0 = (uLyS.x - gN * cell) * .5; idx = floor((px.x - x0) / cell); o.x = x0 + idx * cell; }
+    float echo = texture2D(uLyTex, (q - .5) * .42 + vec2(.5, .62)).a;
+    bg += c1 * echo * .07;
+    ok = ok && grp > -.5 && grp < ngr - .5 && idx > -.5 && idx < gN - .5;
+    if (!ok) { vec4 tr = texture2D(uLyTex, q); return mix(bg, tr.rgb, tr.a * clamp(uLyT.x * 2.0, 0.0, 1.0)); }
+    float k = pre + idx, N = max(uLyT.w, 1.0), el = uLyT.x, du = max(uLyT.y, .6), style = uLyT.z;
+    vec2 L = (px - o) / cell - .5;
+    float stag = min(.09, du * .55 / N), r = clamp((el - k * stag) / .32, 0.0, 1.0);
+    float fill = clamp(el / (du * .92) * N - k, 0.0, 1.0);
+    float e = clamp((el - du + .25) / .35, 0.0, 1.0) * step(el, 98.0);
+    float a = r, s = 1.0;
+    if (uReduce > .5 || style > 2.5) { a = r; }
+    else if (style < .5) { s = r < 1.0 ? mix(.15, 1.0, 1.0 - pow(1.0 - r, 3.0)) * (1.0 + .12 * sin(r * 3.1416)) : 1.0; }
+    else if (style < 1.5) { L.y += (1.0 - (1.0 - pow(1.0 - r, 3.0))) * 1.0; a = step(.01, r); }
+    else { L.x += (h21(vec2(k, floor(uTime * 24.0))) - .5) * .45 * (1.0 - r); a = step(h21(vec2(k * 3.1, floor(uTime * 30.0))), r * 1.4); }
+    if (uReduce < .5) { L += vec2(h11(k) - .5, h11(k + 7.0) - .9) * e * .9; s *= 1.0 - e * .4; }
+    a *= 1.0 - e;
+    L /= s * (1.0 + uHit * .05 * (1.0 - uReduce));
+    if (abs(L.x) > .5 || abs(L.y) > .5) return bg;
+    vec2 tp = (o + (L + .5) * cell) / uLyS.xy;
+    tp.y = 1.0 - tp.y;
+    float gA = texture2D(uLyTex, tp).a, glow = texture2D(uLyTex, tp, 3.5).a;
+    vec3 txt = mix(vec3(.62, .66, .74), vec3(1.0), fill);
+    vec3 col = bg + mix(c1, c2, .3) * glow * a * (.35 + .9 * fill);
+    return mix(col, txt, gA * a);
+  }
+
+  vec3 content(float m, float k, vec2 uv, vec2 g) {
+    vec3 c;
+    if (m < .5) return flow();
+    if (m < 1.5) c = crowd(uv);
+    else if (m < 2.5) c = chart(uv);
+    else if (m < 3.5) c = lyric(uv);
+    else c = vj(k, g);
+    return c * (uScreen > .5 ? uLvl : .8);
+  }
+
+  void main() {
+    vec2 g = uFrame.xy + vUv * uFrame.zw;
+    if (uMirror > .5) g.x = 1.0 - g.x;
+    vec3 c = content(uModeB, uVjB, vUv, g);
+    if (uTr < 1.0) {
+      float t = uTr;
+      if (uTrType < 1.5) {
+        // 故障：方塊錯位、色差，方塊一塊塊換成新畫面
+        vec2 blk = floor(vUv * vec2(10.0, 14.0));
+        float rnd = h21(blk + floor(uTime * 30.0)), w = 1.0 - abs(t * 2.0 - 1.0);
+        vec2 off = vec2((rnd - .5) * .2 * w, 0.0);
+        vec3 a = content(uModeA, uVjA, vUv + off, g + off), b = content(uModeB, uVjB, vUv - off, g - off);
+        c = h21(blk) < t ? b : a;
+        c.r = mix(c.r, content(uModeB, uVjB, vUv + vec2(.012 * w, 0.0), g).r, w * .6);
+      } else if (uTrType < 2.5) {
+        vec3 a = content(uModeA, uVjA, vUv, g);
+        c = mix(a, c, step(.45, t)) + vec3(1.0) * (1.0 - abs(t * 2.2 - 1.0)) * 1.3 * (uScreen > .5 ? uLvl : .6);
+      } else if (uTrType < 3.5) {
+        float e = vUv.x * .7 + vUv.y * .3, x = t * 1.25 - .1;
+        vec3 a = content(uModeA, uVjA, vUv, g);
+        c = e < x ? c : a;
+        c += palAt(uColIdx) * exp(-pow((e - x) * 60.0, 2.0)) * (uScreen > .5 ? uLvl : .6);
+      } else c = mix(content(uModeA, uVjA, vUv, g), c, t);
+    }
+    if (uDots > .5) {
+      float led = smoothstep(.48, .22, length(fract(vW.xy / .13) - .5));
+      c *= .3 + .7 * led;
+    } else c *= .93 + .07 * step(.5, fract(vUv.y * 160.0));
+    float edge = min(min(vUv.x, 1.0 - vUv.x), min(vUv.y, 1.0 - vUv.y));
+    gl_FragColor = vec4(c * smoothstep(0.0, .01, edge), 1.0);
+  }`;

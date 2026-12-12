@@ -19085,6 +19085,8 @@ main.col.venue-list-main {
   box-shadow: 0 10px 36px rgba(0, 0, 0, .5), 0 0 0 6px color-mix(in srgb, var(--vf-accent) 14%, transparent);
   color: var(--vf-text);
   font: inherit;
+  width: max-content;
+  max-width: calc(100vw - 32px);
   text-align: left;
   cursor: pointer;
   transform: translateX(-50%);
@@ -19113,6 +19115,7 @@ main.col.venue-list-main {
 }
 
 .vf-unmute b {
+  white-space: nowrap;
   font-size: 14px;
   font-weight: 800;
 }
@@ -19127,6 +19130,52 @@ main.col.venue-list-main {
   .vf-unmute:hover {
     border-color: var(--vf-accent);
   }
+}
+
+/* 「點這裡」提示：外圈一直往外擴散（像水波），右邊手指一下一下點；減少動態時都不動 */
+.vf-unmute::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border: 2px solid var(--vf-accent);
+  border-radius: inherit;
+  pointer-events: none;
+  animation: vf-unmute-ring 1.6s var(--ease-out, ease-out) infinite;
+}
+
+@keyframes vf-unmute-ring {
+  from { opacity: .7; transform: scale(1); }
+  to { opacity: 0; transform: scale(1.18, 1.45); }
+}
+
+.vf-unmute-tap {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  margin-left: 2px;
+  border-radius: 50%;
+  background: var(--vf-accent);
+  color: var(--vf-accent-ink);
+  animation: vf-unmute-tap 1.6s ease-in-out infinite;
+}
+
+.vf-unmute .vf-unmute-tap svg {
+  width: 18px;
+  height: 18px;
+  stroke-width: 1.8;
+}
+
+@keyframes vf-unmute-tap {
+  0%, 55%, 100% { transform: translateY(0) scale(1); }
+  20% { transform: translateY(-3px) scale(1.05); }
+  35% { transform: translateY(1px) scale(.88); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vf-unmute::after,
+  .vf-unmute-tap { animation: none; }
+  .vf-unmute::after { opacity: 0; }
 }
 
 .vf-unmute:focus-visible {
