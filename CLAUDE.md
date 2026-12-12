@@ -36,6 +36,7 @@ node tools/studio/cli.mjs lyrics <id> --live --json  # 現場版
 ## 發布
 
 - 在使用者電腦上（工作站所在的地方）：`node tools/studio/cli.mjs publish -m "…"`，會檢查後只 commit 歌曲資料並推上 `main`。
+- 3D 場館測試（`npm run test:venue`）CI 不跑（沒有顯卡太慢）：改到 `venues/`、`productions/`、`tools/stage3d/`、`assets/venue3d.js`、`js/venue-page.js`、`scripts/venue-*.mjs`、`shared/` 時，推之前在本機跑 `npm run build && npm run test:venue`。
 - 在雲端 session：照 session 指定的分支 commit、push，不要推 `main`；使用者合併後網站才會更新。
 - commit 訊息照現有習慣：`fix(songs): …`、`feat(songs): …`、`fix(lyrics): …`，中文寫。
 - 網站上看得到的改動要寫 `CHANGELOG.md`（規則見 `README.md` 第 5 節）：用 `publish --changelog "…"` 或 `changelog "…"`，會自動判斷併進當天那一版或開新版；工作站、工具的改動不用寫。
