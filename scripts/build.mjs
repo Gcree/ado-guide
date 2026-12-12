@@ -386,7 +386,7 @@ src = mustReplace(
 //   demo 示意場館：全部歌都能選；lock 有場次的場館只放這個巡演的預熱歌單（tours[巡演 id]）
 //   def  沒有記住的場館、或記住的場館沒有這首時去的地方（第一個示意場館）
 const IMM = (() => {
-  const ok = SONGS.filter(s => lyIndex[s.id] != null && s.yt).map(s => s.id), okSet = new Set(ok);
+  const ok = SONGS.filter(s => lyIndex[s.id] != null && (s.yt || s.nico)).map(s => s.id), okSet = new Set(ok);
   const demo = VENUE_PAGES.filter(x => x.demo).map(x => x.v.id);
   const lock = {}, tours = {};
   for (const x of VENUE_PAGES.filter(x => !x.demo)) {
@@ -1606,9 +1606,9 @@ function renderLang(L) {
     function wuMeasure(){var y=scrollY;wuTops=wuRows.map(function(a){var r=a.getBoundingClientRect();return r.top+y+r.height/2;});}
     function wuFromScroll(){var line=scrollY+innerHeight*.52,i=0,k;for(k=0;k<wuN;k++){if(wuTops[k]<=line)i=k;else break;}return i;}
     function wuShowPeek(a){
-      var yt=a.getAttribute("data-yt");
-      wuPeek.classList.toggle("is-ph",!yt);
-      if(yt)wuPeekImg.src="https://i.ytimg.com/vi/"+yt+"/mqdefault.jpg";
+      var th=a.getAttribute("data-thumb");
+      wuPeek.classList.toggle("is-ph",!th);
+      if(th)wuPeekImg.src=th;
       put(wuPeekB,wuLab(a,"M"+wpad(+a.getAttribute("data-n"))));
       if(!pk.on){pk.x=pk.tx;pk.y=pk.ty;pk.r=0;}
       pk.on=true;pk.w=wuPeek.offsetWidth;pk.h=wuPeek.offsetHeight;
@@ -2039,7 +2039,7 @@ function renderLang(L) {
     const warmRow = (s, badge) => {
       const no = ++warmNo, p = sharedPenOf(s, PEN, T);
       const thumb = thumbSrc(s) ? `<img class="wu-thumb" src="${thumbSrc(s)}" alt="" width="320" height="180" loading="lazy" decoding="async">` : `<span class="wu-thumb is-ph" aria-hidden="true"></span>`;
-      return `<li class="wu-li" data-song="${s.id}"><a class="wu-row" href="song/${s.id}/" data-id="${s.id}" data-n="${no}"${s.yt ? ` data-yt="${s.yt}"` : ""} data-cols="${p.cols.join(",")}" data-glow="${esc(p.shortText)}" style="--rc:${p.cols[0]}"><span class="wu-no">${pad2(no)}</span>${thumb}<span class="wu-t" lang="ja">${esc(s.ja)}</span><span class="wu-meta"><span class="wu-sub">${esc(subOf(s))}</span>${badge ? `<span class="tier-tag is-t1">${esc(badge)}</span>` : ""}</span><span class="wu-pen">${penDots(s)}</span><span class="wu-check" aria-hidden="true">${svgIco('<path d="M5 12.5l4.5 4.5L19 7.5"/>')}</span>${outArrow}</a>${pvBtn(s, "pv-btn-row")}</li>`;
+      return `<li class="wu-li" data-song="${s.id}"><a class="wu-row" href="song/${s.id}/" data-id="${s.id}" data-n="${no}"${thumbSrc(s) ? ` data-thumb="${thumbSrc(s)}"` : ""} data-cols="${p.cols.join(",")}" data-glow="${esc(p.shortText)}" style="--rc:${p.cols[0]}"><span class="wu-no">${pad2(no)}</span>${thumb}<span class="wu-t" lang="ja">${esc(s.ja)}</span><span class="wu-meta"><span class="wu-sub">${esc(subOf(s))}</span>${badge ? `<span class="tier-tag is-t1">${esc(badge)}</span>` : ""}</span><span class="wu-pen">${penDots(s)}</span><span class="wu-check" aria-hidden="true">${svgIco('<path d="M5 12.5l4.5 4.5L19 7.5"/>')}</span>${outArrow}</a>${pvBtn(s, "pv-btn-row")}</li>`;
     };
     const blocksHtml = (tour.groups || []).map((g, gi) => {
       const ordered = groupOrdered[gi];
@@ -2310,12 +2310,12 @@ function renderLang(L) {
 
     // 主視覺：滿版的暗舞台（不分深淺色），頂欄蓋在上面。三道聚光燈慢慢搖；中間是 MV 封面排成的一圈彎曲卡片，自己慢慢轉，
     // 可以拖曳：左右甩是轉圈、上下甩是整圈翻滾，放手後慢慢回到原本的角度繼續轉；點一張封面進那首歌。往下捲時整圈往後翻倒
-    const ringBase = (tour.hero && tour.hero.length ? tour.hero.map(id => SONG_BY_ID.get(id)) : uniqueTourSongs).filter(s => s && s.yt).slice(0, 12);
+    const ringBase = (tour.hero && tour.hero.length ? tour.hero.map(id => SONG_BY_ID.get(id)) : uniqueTourSongs).filter(s => s && thumbSrc(s, true)).slice(0, 12);
     // 少於 10 首就重複排滿一圈（太少張圈會破）
     const ringSongs = ringBase.length && ringBase.length < 10 ? Array.from({ length: 10 }, (_, i) => ringBase[i % ringBase.length]) : ringBase;
     // 每張卡切成 5 條直條，各自轉一個角度貼在圓柱上，看起來就是彎的；正反面都有圖（反面暗一點），翻滾到背面也好看
     const RING_STRIPS = 5;
-    const ringHtml = ringSongs.map((s, i) => `<a class="tb-card" href="song/${s.id}/" tabindex="-1" draggable="false" style="--i:${i};--img:url(https://i.ytimg.com/vi/${s.yt}/hqdefault.jpg);--glow:${tileGlow(s) || "var(--ta)"}">${Array.from({ length: RING_STRIPS }, (_, k) => `<i style="--k:${k}"></i>`).join("")}</a>`).join("");
+    const ringHtml = ringSongs.map((s, i) => `<a class="tb-card" href="song/${s.id}/" tabindex="-1" draggable="false" style="--i:${i};--img:url(${thumbSrc(s, true)});--glow:${tileGlow(s) || "var(--ta)"}">${Array.from({ length: RING_STRIPS }, (_, k) => `<i style="--k:${k}"></i>`).join("")}</a>`).join("");
     const theme = tour.theme || {};
     const themeStyle = `--ta:${theme.a || "#3d8bff"};--tb:${theme.b || "#ff5c9a"}`;
     // 預熱練了幾首（主站記的練習次數）：放在預熱那段標題旁邊
@@ -2347,7 +2347,7 @@ function renderLang(L) {
     const wishRow = (e, i) => {
       const lab = `EN${i + 1}`, s = e.song, p = sharedPenOf(s, PEN, T);
       const sub = e.note || (s ? subOf(s) : UI.notOnSite);
-      const attrs = `data-n="${lab}"${s && s.yt ? ` data-yt="${s.yt}"` : ""} data-cols="${p.cols.join(",")}" data-glow="${esc(p.shortText)}" style="--rc:${p.cols[0]}"`;
+      const attrs = `data-n="${lab}"${s && thumbSrc(s) ? ` data-thumb="${thumbSrc(s)}"` : ""} data-cols="${p.cols.join(",")}" data-glow="${esc(p.shortText)}" style="--rc:${p.cols[0]}"`;
       const thumb = s && s.yt ? `<img class="wu-thumb" src="https://i.ytimg.com/vi/${s.yt}/mqdefault.jpg" alt="" width="320" height="180" loading="lazy" decoding="async">` : `<span class="wu-thumb is-ph" aria-hidden="true"></span>`;
       const inner = `<span class="wu-no">${lab}</span>${thumb}<span class="wu-t" lang="ja">${esc(s ? s.ja : e.text)}</span><span class="wu-meta"><span class="wu-sub">${esc(sub)}</span></span><span class="wu-pen">${s ? penDots(s) : ""}</span>`;
       if (!s) return `<li class="wu-li"><span class="wu-row tour-wish-card is-plain" data-wish-text="${esc(e.text)}" ${attrs}>${inner}</span></li>`;
@@ -2499,13 +2499,13 @@ function renderLang(L) {
       : (tour.groups || []).map(g => ({ name: (g.short && (g.short[L.code] || g.short.zh)) || g.id, list: (g.songs || []).map(id => SONG_BY_ID.get(id)) }));
     const songGroups = groupSrc.map(g => ({
       name: g.name,
-      songs: g.list.filter(x => x && !seenSong.has(x.id) && lyIndex[x.id] != null && x.yt && seenSong.add(x.id)).map(x => {
+      songs: g.list.filter(x => x && !seenSong.has(x.id) && lyIndex[x.id] != null && (x.yt || x.nico) && seenSong.add(x.id)).map(x => {
         const np = namePart(x, L.code), b = LYRICS.find(y => y.id === x.id);
         // 現場版：有現場影片和它的逐句歌詞（lyrics-live/）就預設放現場版；live 是這首的主影片本身就是現場
         // start／end：現場影片是整場演唱會的一段時，從哪一秒到哪一秒（逐句歌詞的時間從片段開頭算）
         const lv = x.liveVideo && liveHashes[x.id] ? { yt: x.liveVideo.yt, concert: x.liveVideo.concert || "", v: liveHashes[x.id], start: +x.liveVideo.start > 0 ? +x.liveVideo.start : 0, end: +x.liveVideo.end > 0 ? +x.liveVideo.end : 0 } : null;
         return {
-          id: x.id, name: np ? `${x.ja}（${np}）` : x.ja, ja: x.ja, sub: np || "", yt: x.yt, pen: penOf(x).cols, beat: BEAT[x.id] || null, climax: CLIMAX[x.id] ?? null,
+          id: x.id, name: np ? `${x.ja}（${np}）` : x.ja, ja: x.ja, sub: np || "", yt: x.yt, ...(x.yt ? {} : { nico: x.nico }), pen: penOf(x).cols, beat: BEAT[x.id] || null, climax: CLIMAX[x.id] ?? null,
           ballad: (x.acts || []).length === 1 && x.acts[0] === "listen", hold: !!x.hold, dur: (b && +b.duration) || lenSec(x.len), v: mvHashes[x.id],
           q: [x.ja, x.zh, x.en, x.ro, x.id, ...(x.alias || [])].filter(Boolean).join("\n").toLowerCase(),
           live: lv, liveMain: !!x.live

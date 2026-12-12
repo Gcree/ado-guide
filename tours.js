@@ -18,7 +18,7 @@
   const TOURS = [
     {
       id: "utattemita-2027",
-      updated: "2026-12-09",
+      updated: "2026-12-13",
       startDate: "2027-01-10",
       endDate: "2027-02-28",
       // 首頁入口橫幅顯示用（只顯示第一個 active: true 的巡演）
@@ -325,6 +325,7 @@
             ja: "2025〜2026年の新しいカバー。新しい順。"
           },
           songs: [
+            "badapple",
             "brain",
             "andjuly",
             "staywithme",

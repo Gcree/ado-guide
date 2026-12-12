@@ -1201,9 +1201,9 @@ await test("巡演專頁（tour/utattemita-2027/）：首頁橫幅導流、倒�
   await page.mouse.move(5, 5);
   // 主視覺往下捲會內縮（--hp > 0）
   assert.ok(await page.evaluate(() => parseFloat(document.querySelector(".tour-hero-band").style.getPropertyValue("--hp")) > .9), "捲過主視覺後應內縮完");
-  // 02 近期翻唱最前面應為最新的翻唱曲（brain、andjuly、staywithme）
+  // 02 近期翻唱最前面應為最新的翻唱曲（badapple、brain、andjuly）
   const firstThree02 = await page.evaluate(() => [...document.querySelectorAll("#shelf-recent-covers a.wu-row")].slice(0, 3).map(a => a.dataset.id));
-  assert.deepEqual(firstThree02, ["brain", "andjuly", "staywithme"], "02 應依日期由新到舊排在前面");
+  assert.deepEqual(firstThree02, ["badapple", "brain", "andjuly"], "02 應依日期由新到舊排在前面");
 
   // 本頁導覽：點「更多翻唱」會捲到那段並亮起，黏在頂欄下（不蓋住段落標題）
   await page.click('#tourLocal a[data-sec="covers"]');

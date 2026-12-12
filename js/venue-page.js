@@ -658,6 +658,65 @@
     document.head.appendChild(sc);
     setTimeout(function () { if (ytWaiters.length) done(!!(window.YT && window.YT.Player)); }, 10000);
   }
+  // niconico 嵌入播放器（只在 niconico 的歌，songs.js 的 nico）：包成 YT.Player 同一組方法，下面的播放邏輯不用分兩套
+  // 規則跟練習頁 app.js 的 NicoPlayer 一樣（embed.nicovideo.jp 的 postMessage，非官方文件，2026-12 實測）：
+  // 時間是毫秒、約 0.27 秒回報一次（中間用時鐘補，最多 0.4 秒）；playerStatus 2 播放、3 暫停、4 播完；
+  // 影片真的開始走之前送 seek 會被吃掉，先記著，等回報的時間 > 0 才跳；不能調速度
+  var NICO = "https://embed.nicovideo.jp";
+  function isNicoSong(x) { return !!(x && !x.yt && x.nico && srcOf(x) !== "live"); }
+  function NicoPlayer(el, o) {
+    var ev = o.events || {}, st = -1, cur = 0, curAt = performance.now(), dur = 0, loaded = false, started = false;
+    var pendSeek = null, seekT = null, seekAt = 0, wantPlay = false, muted = false, dead = false;
+    var f = document.createElement("iframe");
+    f.title = "niconico"; f.allow = "autoplay; fullscreen; encrypted-media";
+    f.referrerPolicy = "strict-origin-when-cross-origin";   // niconico 沒有來源網址就不啟動
+    f.style.cssText = "width:100%;height:100%;border:0;display:block";
+    f.src = NICO + "/watch/" + encodeURIComponent(o.videoId) + "?jsapi=1&playerId=1";
+    el.replaceWith(f);
+    function send(name, data) { if (f.contentWindow) f.contentWindow.postMessage(Object.assign({ eventName: name, playerId: "1", sourceConnectorType: 1 }, data ? { data: data } : {}), NICO); }
+    function doSeek(ms) { send("seek", { time: Math.round(ms) }); cur = seekT = ms; curAt = seekAt = performance.now(); }
+    function setSt(v) { if (v === st) return; st = v; if (ev.onStateChange) ev.onStateChange({ data: v }); }
+    function onMsg(e) {
+      if (dead || e.origin !== NICO || e.source !== f.contentWindow) return;
+      var d = e.data || {}, x = d.data || {};
+      if (d.eventName === "loadComplete") {
+        loaded = true;
+        if (x.videoInfo && x.videoInfo.lengthInSeconds) dur = x.videoInfo.lengthInSeconds * 1000;
+        send("commentVisibilityChange", { commentVisibility: false });   // 彈幕會蓋住大螢幕
+        if (muted) send("mute", { mute: true });
+        setSt(5);
+        if (ev.onReady) ev.onReady({ target: api });
+        if (wantPlay) send("play");
+      } else if (d.eventName === "playerMetadataChange") {
+        if (x.duration > 0) dur = x.duration;
+        if (!started && st === 1 && x.currentTime > 0) { started = true; if (pendSeek != null) { doSeek(pendSeek); pendSeek = null; return; } }
+        if (pendSeek != null || !isFinite(x.currentTime)) return;
+        if (seekT != null && performance.now() - seekAt < 1200 && Math.abs(x.currentTime - seekT) > 1500) return;   // 跳轉後一秒內的舊時間不採用
+        seekT = null; cur = x.currentTime; curAt = performance.now();
+      } else if (d.eventName === "playerStatusChange") {
+        var ps = x.playerStatus;
+        if (ps === 2) setSt(1);
+        else if (ps === 3) { cur = api.getCurrentTime() * 1000; curAt = performance.now(); setSt(2); }
+        else if (ps === 4) setSt(0);
+      } else if (d.eventName === "error" && ev.onError) ev.onError({ data: x });
+    }
+    addEventListener("message", onMsg);
+    var api = {
+      getCurrentTime: function () { var t = cur + (st === 1 ? Math.min(400, performance.now() - curAt) : 0); return Math.max(0, dur ? Math.min(dur, t) : t) / 1000; },
+      getDuration: function () { return dur / 1000; },
+      getPlayerState: function () { return st; },
+      seekTo: function (sec) { var ms = Math.max(0, sec) * 1000; cur = ms; curAt = performance.now(); if (started) doSeek(ms); else pendSeek = ms; },
+      playVideo: function () { wantPlay = true; if (loaded) send("play"); },
+      pauseVideo: function () { wantPlay = false; if (loaded) send("pause"); },
+      mute: function () { muted = true; send("mute", { mute: true }); },
+      unMute: function () { muted = false; send("mute", { mute: false }); },
+      isMuted: function () { return muted; },
+      setVolume: function () {},
+      setPlaybackRate: function () {},
+      destroy: function () { dead = true; removeEventListener("message", onMsg); f.remove(); }
+    };
+    return api;
+  }
   // 3D 主螢幕：有影片時是手燈色畫面（影片在畫面上那塊），影片載不到時畫歌詞
   function screenText() {
     if (!v3d || !song.data || vid.kind !== "fail") return;
@@ -689,7 +748,8 @@
     vid.kind = "loading";
     songMsg(T.videoLoading);
     paintScreen();
-    loadYT(function (ok) {
+    var nico = isNicoSong(x);
+    (nico ? function (cb) { cb(true); } : loadYT)(function (ok) {
       if (song.data !== x || vid.kind !== "loading") return;
       if (!ok) { videoFail(); return; }
       var host = document.createElement("div"), inner = document.createElement("div");
@@ -701,8 +761,8 @@
       var pv = { rel: 0, playsinline: 1, modestbranding: 1, autoplay: 0, controls: 0, disablekb: 1, iv_load_policy: 3, enablejsapi: 1, origin: origin };
       if (clipOff()) pv.start = Math.floor(clipOff());
       if (clipDur()) pv.end = Math.ceil(clipOff() + clipDur());
-      vid.player = new YT.Player(inner, {
-        videoId: srcOf(x) === "live" ? x.live.yt : x.yt, width: "100%", height: "100%",
+      vid.player = new (nico ? NicoPlayer : YT.Player)(inner, {
+        videoId: nico ? x.nico : srcOf(x) === "live" ? x.live.yt : x.yt, width: "100%", height: "100%",
         playerVars: pv,
         events: {
           onReady: function () {
@@ -727,7 +787,7 @@
           onError: videoFail
         }
       });
-      vid.timer = setTimeout(function () { if (!vid.ready) videoFail(); }, 12000);
+      vid.timer = setTimeout(function () { if (!vid.ready) videoFail(); }, nico ? 15000 : 12000);
     });
   }
   function safeTime() { try { return Math.max(0, (vid.player.getCurrentTime() || 0) - clipOff()); } catch (e) { return song.at; } }
@@ -741,7 +801,7 @@
       if (st !== 1) { try { vid.player.mute(); vid.player.playVideo(); } catch (e) {} songMsg(T.muted, true); }
       // 有在播但被靜音了（iPhone 有時自己靜音）也要說
       else { try { if (vid.player.isMuted && vid.player.isMuted()) songMsg(T.muted, true); } catch (e) {} }
-    }, 1500);
+    }, isNicoSong(song.data) ? 7000 : 1500);   // niconico 從按播放到真的開始播要 4 秒多，太早判斷會誤把有聲播放改成靜音
   }
   // 開聲音：影片沒有自己的控制列，靠這顆；iPhone 有時不讓網頁替影片開聲音，開不了就把提示留著
   function unmute() {
@@ -940,6 +1000,7 @@
     song.playing = false; song.at = 0; song.show = null; song.data = x || null; song.line = -2; song.cue = ""; song.tick = -1; song.dur = 0;
     sideText(null); sideSong();
     song.src = srcOf(x);
+    if (isNicoSong(x)) song.rate = 1;
     state.song = x ? id : null;
     paintPlay();
     playBtn.disabled = climaxBtn.disabled = true;
@@ -1016,6 +1077,7 @@
   function paintTools() {
     var ok = !!song.show;
     if (loopBtn) loopBtn.disabled = !ok;
+    if (rateBtn) rateBtn.hidden = isNicoSong(song.data);   // niconico 不能調速度
     if (rateBtn) { rateBtn.disabled = !song.data; rateBtn.querySelector("b").textContent = song.rate + "×"; rateBtn.setAttribute("aria-label", fmt(UI.rateNow, song.rate + "×")); }
     if (backA) backA.hidden = !song.data;
   }
