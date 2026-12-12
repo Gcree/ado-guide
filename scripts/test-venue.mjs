@@ -33,6 +33,21 @@ const browser = await chromium.launch({
   args: process.env.VENUE_NO_GL ? ["--disable-webgl", "--disable-webgl2"] : ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"]
 });
 let failed = 0, passed = 0, skipped = 0;
+// CI（GitHub Actions）沒有顯卡：SwiftShader 用 CPU 算 3D，一幀要好幾百毫秒；3D 的動畫每幀最多走 0.1 秒（場燈、鏡頭、LED 轉場），
+// 所以要很多幀才走完。CI 上畫面用一半的像素密度算（像素只剩四分之一），等待時間全部乘 SLOW；檢查的內容不變
+// 本機想模擬：VENUE_SLOW=3 VENUE_DPR=0.5 npm run test:venue
+const SLOW = +(process.env.VENUE_SLOW || (process.env.CI ? 3 : 1));
+const DPR = +(process.env.VENUE_DPR || (process.env.CI ? 0.5 : 1));
+function slowPage(page) {
+  if (SLOW === 1 || page.__slow) return;
+  page.__slow = true;
+  const scale = o => (o && o.timeout ? { ...o, timeout: o.timeout * SLOW } : o);
+  const wf = page.waitForFunction.bind(page), ws = page.waitForSelector.bind(page), wu = page.waitForURL.bind(page), wt = page.waitForTimeout.bind(page);
+  page.waitForFunction = (fn, arg, o) => wf(fn, arg, scale(o));
+  page.waitForSelector = (sel, o) => ws(sel, scale(o));
+  page.waitForURL = (url, o) => wu(url, scale(o));
+  page.waitForTimeout = ms => wt(ms * SLOW);
+}
 // 這台機器開不開得了 WebGL：開不了的話（例如沒有 SwiftShader 的 CI），只跑 2D 的項目，3D 的項目標「略過」，不擋發布
 const HAS_GL = await (async () => {
   const p = await browser.newPage();
@@ -68,9 +83,12 @@ async function pickSong(page, q) {
 }
 async function test(name, fn, ctxOpts = {}) {
   if (process.env.VENUE_ONLY && !name.includes(process.env.VENUE_ONLY)) return;   // 只跑名字有這段字的測試
-  const ctx = await browser.newContext({ serviceWorkers: "block", viewport: { width: 1280, height: 860 }, ...ctxOpts });
+  const ctx = await browser.newContext({ serviceWorkers: "block", viewport: { width: 1280, height: 860 }, ...ctxOpts, deviceScaleFactor: (ctxOpts.deviceScaleFactor || 1) * DPR });
+  ctx.setDefaultTimeout(30000 * SLOW);
+  ctx.on("page", slowPage);
   await ctx.route("**/*", route => (route.request().url().startsWith(BASE) ? route.continue() : route.abort()));
-  const page = await ctx.newPage(), errors = [];
+  const page = await ctx.newPage(), errors = [], t0 = Date.now();
+  slowPage(page);
   for (const m of ["fill", "click", "press", "selectOption", "check"]) {
     const orig = page[m].bind(page);
     page[m] = async (sel, ...a) => { if (typeof sel === "string") await reveal(page, sel); return orig(sel, ...a); };
@@ -80,9 +98,9 @@ async function test(name, fn, ctxOpts = {}) {
   try {
     await fn(page, ctx);
     assert.deepEqual(errors, [], "頁面不應該有 JavaScript 錯誤");
-    console.log(`  ✓ ${name}`); passed++;
+    console.log(`  ✓ ${name}（${((Date.now() - t0) / 1000).toFixed(1)}s）`); passed++;
   } catch (e) {
-    console.log(`  ✗ ${name}\n    ${String(e.message).split("\n").join("\n    ")}`); failed++;
+    console.log(`  ✗ ${name}（${((Date.now() - t0) / 1000).toFixed(1)}s）\n    ${String(e.message).split("\n").join("\n    ")}`); failed++;
   } finally { await ctx.close(); }
 }
 
@@ -306,8 +324,9 @@ await test3d("從練習頁按「沉浸」過來：接著秒數自己播、打開
   await page.evaluate(l => window.__venuePage.seekSong(l.end - 0.1), lp);
   await page.waitForFunction(l => window.__venuePage.song.at < l.end - 0.5, lp, { timeout: 8000 });
   // 回練習頁：同一首、同一秒
-  await page.click("#venueBack");
-  await page.waitForURL(/\/song\/usseewa\/#usseewa@\d+/, { timeout: 8000 });
+  // 只等網址跳過去（commit），不等 3D 頁面卸載、新頁面載完：CI 用軟體算 3D 時會拖很久
+  await page.click("#venueBack", { noWaitAfter: true });
+  await page.waitForURL(/\/song\/usseewa\/#usseewa@\d+/, { timeout: 8000, waitUntil: "commit" });
 });
 
 // 假的 YouTube 播放器：一塊洋紅色的「影片」，時間照真的走；用來驗證主螢幕挖洞、CSS3D 對位、影片時鐘
@@ -778,8 +797,8 @@ await test("場館列表頁：照國家 → 地區分組、每個場館一張有
   await page.waitForURL(/asue-arena-osaka/);
   assert.match(await page.getAttribute("#venueCode", "placeholder"), /^例：J 18 20、アリーナ A2 5 12$/);
   await page.click("#vfMenuBtn");
-  await page.click('#vfMenu a[href="venue/"]');
-  await page.waitForURL(/\/venue\/$/);
+  await page.click('#vfMenu a[href="venue/"]', { noWaitAfter: true });
+  await page.waitForURL(/\/venue\/$/, { waitUntil: "commit" });
 });
 
 await test("每區分享頁：複製連結給這區的網址，預覽圖是這區看出去的畫面，打開轉回同一個座位", async (page, ctx) => {

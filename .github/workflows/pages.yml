@@ -65,10 +65,8 @@ jobs:
       - name: UI test
         run: npm run test:ui
       # 3D 場館頁冒煙測試：載入、選座位、網址還原、2D 版；這台開不了 WebGL 時 3D 的項目會略過
-      # 暫時不擋發布（2026-12-12）：CI 沒有顯卡、用軟體算 3D，開演／LED／影片這類有時間限制的項目會逾時，
-      # 本機跑是全過的。失敗照樣顯示在這一步，放寬等待時間之後再把 continue-on-error 拿掉
+      # CI 沒有顯卡、用軟體算 3D：測試在 CI 上會用一半像素密度算圖、等待時間乘 3（scripts/test-venue.mjs 的 SLOW、DPR）
       - name: Venue test
-        continue-on-error: true
         run: npm run test:venue
       - name: Upload Pages artifact
         if: github.event_name != 'pull_request'
