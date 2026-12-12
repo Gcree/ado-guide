@@ -287,7 +287,7 @@ export default {
 - [x] 2D 降級版：沒有 WebGL 時用平面座位圖＋側面視線圖，距離角度照算；減少動態效果時先給 2D，可以再開 3D
 - [x] 巡演頁有明場次連到場館頁（`tours.js` 場次的 `venue3d`）；新手須知出發檢查清單加「看過座位和入口」一項
 - [x] Playwright 冒煙測試（`scripts/test-venue.mjs`）：載入、選 3 個座位、網址還原、2D 版、三語；手機版、桌機版截圖
-  - [x] 接進 npm（`npm run test:venue`）與 CI（`pages.yml` 在 UI test 之後，沒過不發布）
+  - [x] 接進 npm（`npm run test:venue`）；CI 不跑（沒有顯卡太慢，2026-12-12 拿掉，見 venue3d-open-questions.md 第 5 項），改到場館、3D 時在本機跑
   - [x] 沒有 WebGL 的機器：3D 的項目自動略過、不擋發布；選座位、網址還原、坐站、三語另有一項 2D 檢查，有沒有 WebGL 都跑。用 `VENUE_NO_GL=1 npm run test:venue` 模擬驗證過（3 項通過、9 項略過；有 WebGL 時 12 項全過）
 - 舞台製作的資料：`productions/<巡演>.js`（舞台、籠子、螢幕、地板分區、票種，全部標預測），依據在 `research/production/`；`npm run check` 會檢查
 - 地板分區、可動席收起來、票種分區都是推測，見 `docs/venue3d-open-questions.md`

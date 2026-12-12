@@ -64,10 +64,8 @@ jobs:
       # 畫面冒煙測試：開建置好的網站走一遍首頁、歌曲頁、分享、測驗模式、離線；沒過就不發布
       - name: UI test
         run: npm run test:ui
-      # 3D 場館頁冒煙測試：載入、選座位、網址還原、2D 版；這台開不了 WebGL 時 3D 的項目會略過
-      # CI 沒有顯卡、用軟體算 3D：測試在 CI 上會用一半像素密度算圖、等待時間乘 3（scripts/test-venue.mjs 的 SLOW、DPR）
-      - name: Venue test
-        run: npm run test:venue
+      # 3D 場館頁冒煙測試（npm run test:venue）不在這裡跑：CI 沒有顯卡、用軟體算 3D，一幀要將近一秒，
+      # 開演、LED、影片這類有時間限制的項目一直逾時。改到場館、3D 時在本機跑（見 CLAUDE.md「發布」）
       - name: Upload Pages artifact
         if: github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@v5

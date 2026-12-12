@@ -33,10 +33,10 @@ const browser = await chromium.launch({
   args: process.env.VENUE_NO_GL ? ["--disable-webgl", "--disable-webgl2"] : ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"]
 });
 let failed = 0, passed = 0, skipped = 0;
-// CI（GitHub Actions）沒有顯卡：SwiftShader 用 CPU 算 3D，一幀要好幾百毫秒；3D 的動畫每幀最多走 0.1 秒（場燈、鏡頭、LED 轉場），
-// 所以要很多幀才走完。CI 上畫面用一半的像素密度算（像素只剩四分之一），等待時間全部乘 SLOW；檢查的內容不變
-// 本機想模擬：VENUE_SLOW=3 VENUE_DPR=0.5 npm run test:venue
-const SLOW = +(process.env.VENUE_SLOW || (process.env.CI ? 3 : 1));
+// SwiftShader 用 CPU 算 3D，本機開演時一幀也要 0.5 秒上下、偶爾卡好幾秒；3D 的動畫每幀最多走 0.1 秒（場燈、鏡頭、LED 轉場），
+// 所以要很多幀才走完。等待時間全部乘 SLOW（本機 2、CI 3）；CI 上畫面再用一半的像素密度算（像素只剩四分之一）。檢查的內容不變
+// 機器比較慢時：VENUE_SLOW=3 VENUE_DPR=0.5 npm run test:venue
+const SLOW = +(process.env.VENUE_SLOW || (process.env.CI ? 3 : 2));
 const DPR = +(process.env.VENUE_DPR || (process.env.CI ? 0.5 : 1));
 function slowPage(page) {
   if (SLOW === 1 || page.__slow) return;
@@ -86,6 +86,8 @@ async function test(name, fn, ctxOpts = {}) {
   const ctx = await browser.newContext({ serviceWorkers: "block", viewport: { width: 1280, height: 860 }, ...ctxOpts, deviceScaleFactor: (ctxOpts.deviceScaleFactor || 1) * DPR });
   ctx.setDefaultTimeout(30000 * SLOW);
   ctx.on("page", slowPage);
+  // 記錄最近的畫面幀間隔：失敗時印出來，看是不是太慢（CI 的軟體算圖）
+  await ctx.addInitScript(() => { const ft = window.__ft = []; const f = t => { ft.push(t); if (ft.length > 60) ft.shift(); requestAnimationFrame(f); }; requestAnimationFrame(f); });
   await ctx.route("**/*", route => (route.request().url().startsWith(BASE) ? route.continue() : route.abort()));
   const page = await ctx.newPage(), errors = [], t0 = Date.now();
   slowPage(page);
@@ -95,11 +97,14 @@ async function test(name, fn, ctxOpts = {}) {
   }
   page.reveal = sel => reveal(page, sel);
   page.on("pageerror", e => errors.push(e.message));
+  const frameStat = () => page.evaluate(() => { const ft = window.__ft || [], d = ft.slice(1).map((t, i) => t - ft[i]); return d.length ? `幀 ${Math.round(d.reduce((a, b) => a + b, 0) / d.length)}／最長 ${Math.round(Math.max(...d))}ms` : ""; }).catch(() => "");
   try {
     await fn(page, ctx);
     assert.deepEqual(errors, [], "頁面不應該有 JavaScript 錯誤");
-    console.log(`  ✓ ${name}（${((Date.now() - t0) / 1000).toFixed(1)}s）`); passed++;
+    const fs1 = SLOW > 1 ? await frameStat() : "";
+    console.log(`  ✓ ${name}（${((Date.now() - t0) / 1000).toFixed(1)}s${fs1 ? "，" + fs1 : ""}）`); passed++;
   } catch (e) {
+    e.message = `${e.message}\n（${await frameStat() || "沒有幀"}；網址 ${page.url()}）`;
     console.log(`  ✗ ${name}（${((Date.now() - t0) / 1000).toFixed(1)}s）\n    ${String(e.message).split("\n").join("\n    ")}`); failed++;
   } finally { await ctx.close(); }
 }
@@ -326,7 +331,8 @@ await test3d("從練習頁按「沉浸」過來：接著秒數自己播、打開
   // 回練習頁：同一首、同一秒
   // 只等網址跳過去（commit），不等 3D 頁面卸載、新頁面載完：CI 用軟體算 3D 時會拖很久
   await page.click("#venueBack", { noWaitAfter: true });
-  await page.waitForURL(/\/song\/usseewa\/#usseewa@\d+/, { timeout: 8000, waitUntil: "commit" });
+  await page.waitForURL(/\/song\/usseewa\/#usseewa@\d+/, { timeout: 8000, waitUntil: "commit" })
+    .catch(async e => { throw new Error(`${e.message.split("\n")[0]}：回練習頁連結 ${await page.getAttribute("#venueBack", "href").catch(() => "?")}`); });
 });
 
 // 假的 YouTube 播放器：一塊洋紅色的「影片」，時間照真的走；用來驗證主螢幕挖洞、CSS3D 對位、影片時鐘
