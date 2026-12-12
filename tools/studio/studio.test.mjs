@@ -162,6 +162,10 @@ test("LyricsStore: validate 檢查 time 有限數、duration > 0 與非空 sing"
     lyrics: [{ time: 10, jp: "歌おう", tr: "唱吧", duration: 2.5, acts: ["sing"], sing: ["歌おう"] }]
   };
   assert.deepEqual(LyricsStore.validate(baseEntry, song).errors, []);
+  // 只在 niconico 的歌：youtubeId 填 nico 的 ID，跟 songs.js 的 nico 比
+  const nicoSong = { id: "alpha", yt: "", nico: "sm47153146", len: "3:00" };
+  assert.deepEqual(LyricsStore.validate({ ...baseEntry, youtubeId: "sm47153146" }, nicoSong).errors, []);
+  assert.ok(LyricsStore.validate(baseEntry, nicoSong).errors.some(e => e.includes("影片 ID")));
 
   assert.ok(LyricsStore.validate({ ...baseEntry, lyrics: [{ time: Infinity, jp: "a", tr: "b" }] }, song).errors.length > 0);
   assert.ok(LyricsStore.validate({ ...baseEntry, lyrics: [{ time: 10, jp: "a", tr: "b", duration: 0 }] }, song).errors.some(e => e.includes("duration")));
@@ -656,7 +660,7 @@ test("預留曲目（upcoming: true, yt: '', len: ''）：SongMetaStore、Lyrics
 
   assert.ok(LyricsStore.validate({ id: "delta", youtubeId: "xxxxxxxxxxx", duration: 0, lyrics: [] }, { id: "delta", yt: "xxxxxxxxxxx", len: "3:00" }).errors.some(e => e.includes("duration")));
   assert.ok(LyricsStore.validate({ id: "delta", youtubeId: "", duration: 0, lyrics: [{ time: 1, jp: "あ", tr: "a" }] }, placeholderSong).errors.some(e => e.includes("duration")));
-  assert.ok(LyricsStore.validate(placeholderEntry, { id: "delta", yt: "xxxxxxxxxxx", len: "3:00" }).errors.some(e => e.includes("YouTube ID")));
+  assert.ok(LyricsStore.validate(placeholderEntry, { id: "delta", yt: "xxxxxxxxxxx", len: "3:00" }).errors.some(e => e.includes("影片 ID")));
 
   // 3. core.mjs：songsIndex、songDetail、saveLyrics 與 addSong 處理 yt: "" / len: ""
   const db = core.loadFrom({
@@ -680,6 +684,19 @@ test("預留曲目（upcoming: true, yt: '', len: ''）：SongMetaStore、Lyrics
 
   const added = core.addSong({ id: "epsilon", yt: "eeeeeeeeeee", ja: "イプシロン", len: "3:15", date: "2026-11-20" }, db);
   assert.ok(added.files["songs.js"]);
+
+  // 只在 niconico 的歌：yt 留空、記 nico 和縮圖，歌詞的 youtubeId 填 nico 的 ID
+  const thumb = "https://nicovideo.cdn.nimg.jp/thumbnails/47153146/47153146.30076801";
+  const nicoAdd = core.addSong({ id: "zeta", nico: "https://www.nicovideo.jp/watch/sm47153146", nicoThumb: thumb, ja: "ゼータ", len: "3:40", date: "2026-12-12", cover: true }, db);
+  const nicoSong = SongMetaStore.evalUmd(nicoAdd.files["songs.js"]).SONGS.find(s => s.id === "zeta");
+  assert.equal(nicoSong.yt, "");
+  assert.equal(nicoSong.nico, "sm47153146");
+  assert.equal(nicoSong.nicoThumb, thumb);
+  assert.match(Object.values(nicoAdd.files).find(t => t.includes('"zeta"') && t.includes("youtubeId")), /"youtubeId": ?"sm47153146"/);
+  assert.throws(() => core.addSong({ id: "eta", nico: "sm47153146", ja: "エータ", len: "3:40" }, db), /縮圖/);
+  assert.throws(() => core.addSong({ id: "eta", nico: "sm47153146", yt: "eeeeeeeeeee", nicoThumb: thumb, ja: "エータ", len: "3:40" }, db), /只能給一個/);
+  assert.equal(core.niconicoId("https://www.nicovideo.jp/watch/sm47153146?ref=share"), "sm47153146");
+  assert.equal(core.niconicoId("https://youtu.be/eeeeeeeeeee"), null);
 
   // 4. SongMetaStore.applyMeta 保留 collab: true（含純合作與合作翻唱）
   const collabSongsJs = `(function (root, factory) {

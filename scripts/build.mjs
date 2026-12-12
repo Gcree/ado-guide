@@ -142,6 +142,9 @@ const INDEXABLE_SONGS = SONGS.filter(isIndexableSong);
 const SONG_BY_ID = new Map(SONGS.map(s => [s.id, s]));
 const TOUR_BY_ID = new Map(TOURS.map(t => [t.id, t]));
 const hasLiveVideo = s => Boolean(s.liveVideo || (s.live && s.yt));
+// 縮圖、影片連結：YouTube 沒有官方版、只在 niconico 的歌（songs.js 的 nico／nicoThumb）用 niconico 的；跟 app.js 的 thumbSrc 一致
+const thumbSrc = (s, big) => s.yt ? `https://i.ytimg.com/vi/${s.yt}/${big ? "hq" : "mq"}default.jpg` : s.nico && s.nicoThumb ? `${s.nicoThumb}.${big ? "L" : "M"}` : "";
+const videoUrl = s => s.yt ? `https://www.youtube.com/watch?v=${s.yt}` : s.nico ? `https://www.nicovideo.jp/watch/${s.nico}` : "";
 const hasLiveAudio = s => Boolean((s.lives && s.lives.length > 0) && !s.liveVideo && !s.live);
 const hasLive = s => Boolean((s.lives && s.lives.length > 0) || s.liveVideo || s.live);
 const LIVE_ALL_CNT = SONGS.filter(hasLive).length;
@@ -398,7 +401,7 @@ src = mustReplace(src, '<html lang="zh-Hant-TW">', `<html lang="zh-Hant-TW" data
 
 // 每種語言的字典另存一個小檔，英文版只載英文、日文版只載日文；只保留執行期（app.js、共用模組與歌曲／歌詞資料）會用到的 key
 const runtimeKeySet = new Set([
-  "歌ネット ↗", "在 YouTube 開啟 ↗", "尚未公開", "預留曲目", "尚無 MV", "即將發行", "合作",
+  "歌ネット ↗", "在 YouTube 開啟 ↗", "在 niconico 開啟 ↗", "尚未公開", "預留曲目", "尚無 MV", "即將發行", "合作",
   ...Object.values(TIER_LABEL),
   ...Object.values(PENC).map(([name]) => name),
   "彩色",
@@ -532,9 +535,9 @@ function langLinks(html, L, rest) {
 function page(tpl, L, T, { rest, title, desc, ld, base, song, robots, og, extra = "" }) {
   const url = SITE + L.dir + rest;
   // og：頁面自己的預覽圖 { img, alt }（1200×630），例如 3D 場館頁
-  const ogImg = og ? og.img : song && song.yt ? `https://i.ytimg.com/vi/${song.yt}/hqdefault.jpg` : OG_IMG;
-  const ogW = !og && song && song.yt ? 480 : 1200;
-  const ogH = !og && song && song.yt ? 360 : 630;
+  const ogImg = og ? og.img : song && thumbSrc(song, true) ? thumbSrc(song, true) : OG_IMG;
+  const ogW = !og && song && thumbSrc(song, true) ? (song.yt ? 480 : 360) : 1200;
+  const ogH = !og && song && thumbSrc(song, true) ? (song.yt ? 360 : 270) : 630;
   const ogAlt = og ? og.alt : song ? title : T("Ado 應援指南：看 MV，跟著同步歌詞先把應援練熟");
   const seoBlock = [
     `<link rel="canonical" href="${url}">`,
@@ -605,8 +608,8 @@ function renderLang(L) {
   const arrowIco = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 6l6 6-6 6"/></svg>`;
   // 頁尾「網站」那組在歌曲練習後面加 3D 場館（有列表頁才有）和攻略頁連結，順序跟頂欄一樣；文字放 NAV_COPY、guide-data.js，不進執行期字典
   const tpl = mustReplace(langTemplate(L, T), "<!-- build:foot-pages -->", () => `${HAS_VENUE_LIST ? `<a href="venue/">${esc((NAV_COPY[L.code] || NAV_COPY.zh).venue)}</a>\n            ` : ""}<a href="guide/">${esc(GC.linkFoot)}</a>`, "footer pages");
-  const thumbHtml = (s, w, h, lazy) => s.yt
-    ? `<img class="thumb" src="https://i.ytimg.com/vi/${s.yt}/mqdefault.jpg" alt="" width="${w}" height="${h}" decoding="async"${lazy ? ' loading="lazy"' : ""}>`
+  const thumbHtml = (s, w, h, lazy) => thumbSrc(s)
+    ? `<img class="thumb" src="${thumbSrc(s)}" alt="" width="${w}" height="${h}" decoding="async"${lazy ? ' loading="lazy"' : ""}>`
     : `<span class="thumb thumb-ph" aria-hidden="true" data-ch="${esc([...s.ja][0] || "")}"><span>${esc(s.upcoming ? T("預留曲目") : T("尚無 MV"))}</span></span>`;
   const icon = a => `<svg class="a-${a}" role="img" aria-label="${esc(T(ACT_MAP[a]?.name || a))}"><use href="#${ACT_MAP[a]?.icon || "i-sing"}"/></svg>`;
   const penDots = s => sharedPenDots(s, PEN, T);
@@ -629,7 +632,7 @@ function renderLang(L) {
   };
   const tileHtml = s => {
     const glow = tileGlow(s);
-    const cover = s.yt ? `<img class="thumb" src="https://i.ytimg.com/vi/${s.yt}/hqdefault.jpg" alt="" width="480" height="360" decoding="async" loading="lazy">` : thumbHtml(s, 480, 360, true);
+    const cover = thumbSrc(s, true) ? `<img class="thumb" src="${thumbSrc(s, true)}" alt="" width="480" height="360" decoding="async" loading="lazy">` : thumbHtml(s, 480, 360, true);
     const live = s.liveVideo || (s.live && s.yt) ? `<span class="live-tag is-video">${T("Live 影片")}</span>` : "";
     const tags = live;
     const acts = `${actIcons(s)}${s.free ? `<span class="free">${T("自由搖")}</span>` : ""}`;
@@ -640,7 +643,7 @@ function renderLang(L) {
   ORIGINAL_SONGS.forEach(s => { const y = (s.date || "").slice(0, 4); let g = yearGroups[yearGroups.length - 1]; if (!g || g.y !== y) yearGroups.push(g = { y, items: [] }); g.items.push(s); });
   const homeSongListHtml = yearGroups.map(g => `<li class="wall-yr"${g.y ? ` data-year="${g.y}"` : ""}>${g.y ? `<h3 class="wall-yr-head"><span class="wall-year-n">${g.y}</span><span class="wall-year-c">${esc(T("{0} 首", g.items.length))}</span></h3>` : ""}<ul class="wall-yr-tiles">${g.items.map(tileHtml).join("")}</ul></li>`).join("");
   // 最近幾首＝唱片櫃最前面的展示位：封套＋抽出一點的黑膠（圈心是手燈色）；樣子跟 app.js 的 setupShelf 一致
-  const shelfHtml = (list, lazy = false) => list.map((s, i) => { const glow = tileGlow(s); return `<li${glow ? ` style="--glow:${glow}"` : ""}><a class="card" href="song/${s.id}/" data-id="${s.id}"><span class="lw-rec"><span class="lw-vinyl" aria-hidden="true"></span><span class="lw-sleeve">${s.yt ? `<img class="thumb" src="https://i.ytimg.com/vi/${s.yt}/hqdefault.jpg" alt="" width="480" height="360" decoding="async"${lazy && i ? ' loading="lazy"' : ""}>` : thumbHtml(s, 480, 360, lazy)}</span></span><span class="card-text">${s.date ? `<span class="card-date">${esc(s.date.replace(/-/g, "."))}</span>` : ""}<span class="card-ja" lang="ja">${esc(s.ja)}</span><span class="card-sub"><span>${esc(subOf(s))}</span><span class="acts">${actIcons(s)}</span></span></span></a></li>`; }).join("");
+  const shelfHtml = (list, lazy = false) => list.map((s, i) => { const glow = tileGlow(s); return `<li${glow ? ` style="--glow:${glow}"` : ""}><a class="card" href="song/${s.id}/" data-id="${s.id}"><span class="lw-rec"><span class="lw-vinyl" aria-hidden="true"></span><span class="lw-sleeve">${thumbSrc(s, true) ? `<img class="thumb" src="${thumbSrc(s, true)}" alt="" width="480" height="360" decoding="async"${lazy && i ? ' loading="lazy"' : ""}>` : thumbHtml(s, 480, 360, lazy)}</span></span><span class="card-text">${s.date ? `<span class="card-date">${esc(s.date.replace(/-/g, "."))}</span>` : ""}<span class="card-ja" lang="ja">${esc(s.ja)}</span><span class="card-sub"><span>${esc(subOf(s))}</span><span class="acts">${actIcons(s)}</span></span></span></a></li>`; }).join("");
   // 歌曲練習頁主視覺：推薦練習 9 首（底下那排小縮圖＝歌單連結，滑過或聚焦會把那首轉到正中間）＋正中間那首的說明，先預渲染第一首
   const PAPER = STARTERS.filter(s => s.yt);
   const paperPicksHtml = PAPER.map((s, i) => `<li><a class="sh-pick" href="song/${s.id}/" data-id="${s.id}"${i ? "" : ' aria-current="true"'}><span class="card-text"><span class="card-ja" lang="ja">${esc(s.ja)}</span></span></a></li>`).join("");
@@ -974,7 +977,7 @@ function renderLang(L) {
           "isPartOf": { "@type": "WebSite", "@id": `${home}#website` },
           "about": { "@id": `${url}#song` },
           "dateModified": songUpdated(s.id),
-          "primaryImageOfPage": { "@type": "ImageObject", "url": s.yt ? `https://i.ytimg.com/vi/${s.yt}/hqdefault.jpg` : OG_IMG },
+          "primaryImageOfPage": { "@type": "ImageObject", "url": thumbSrc(s, true) || OG_IMG },
           "author": { "@type": "Person", "@id": `${SITE}#author`, "name": "Kuti", "sameAs": [THREADS, INSTAGRAM] },
           "breadcrumb": { "@id": `${url}#breadcrumb` }
         },
@@ -997,13 +1000,13 @@ function renderLang(L) {
           ...(s.len ? { "duration": isoDuration(s.len) } : {}),
           "url": url,
           "inLanguage": "ja",
-          ...(s.yt ? {
+          ...(s.yt || s.nico ? {
             "video": {
               "@type": "VideoObject",
               "name": T("Ado〈{0}〉官方 MV", s.ja),
               "description": T("Ado〈{0}〉官方音樂錄影帶 MV", s.ja),
-              "thumbnailUrl": `https://i.ytimg.com/vi/${s.yt}/hqdefault.jpg`,
-              "embedUrl": `https://www.youtube.com/embed/${s.yt}`,
+              "thumbnailUrl": thumbSrc(s, true),
+              "embedUrl": s.yt ? `https://www.youtube.com/embed/${s.yt}` : `https://embed.nicovideo.jp/watch/${s.nico}`,
               "uploadDate": `${s.date}T00:00:00+09:00`
             }
           } : {})
@@ -1059,7 +1062,7 @@ function renderLang(L) {
     const akaText = L.code === "zh" ? [...new Set([...otherNames(s), s.en && s.en !== s.ja ? s.en : ""].filter(Boolean))].join("・") : L.code === "en" ? (s.ro && s.ro !== s.en ? s.ro : "") : "";
     const tie = s.tie ? T(s.tie) : "";
     const album = s.album ? T(s.album) : "";
-    const cardInnerDl = `<dl class="card-dl"><dt id="cardAkaDt"${akaText ? "" : " hidden"}>${T("也叫")}</dt><dd id="cardAkaDd"${akaText ? "" : " hidden"}>${esc(akaText)}</dd><dt id="cardTieDt"${tie ? "" : " hidden"}>${T("出處")}</dt><dd id="cardTieDd"${tie ? "" : " hidden"}>${esc(tie)}</dd><dt id="cardAlbumDt"${album ? "" : " hidden"}>${T("收錄專輯")}</dt><dd id="cardAlbumDd"${album ? "" : " hidden"}>${esc(album)}</dd><dt id="cardDateDt">${T("發布日期")}</dt><dd id="cardDateDd">${esc(s.date.replace(/-/g, "/"))}</dd><dt>${T("推薦手燈")}</dt><dd id="cardPen">${esc(pen.text)}</dd><dt>${T("應援重點")}</dt><dd id="cardTips">${esc(tips.length ? tips.join(T("；")) : (s.free ? T("沒有固定應援，自由跟著節奏搖手燈。") : T("應援還在整理，先熟悉旋律。")))}</dd><dt>${T("官方 MV")}</dt><dd>${s.yt ? `<a id="cardYt" href="https://www.youtube.com/watch?v=${s.yt}" target="_blank" rel="noopener">${T("在 YouTube 開啟 ↗")}</a>` : `<a id="cardYt">${T("尚未公開")}</a>`}</dd><dt>${T("正版歌詞")}</dt><dd><a id="cardLyrics" href="${s.ut}" target="_blank" rel="noopener">${T("歌ネット ↗")}</a></dd><dt>${T("串流平台")}</dt><dd id="cardStream">${s.stream.map(x => `<a href="${x.url}" class="live-chip" target="_blank" rel="noopener">${esc(x.name)} ↗</a>`).join(" ")}</dd>${liveRows}</dl>`;
+    const cardInnerDl = `<dl class="card-dl"><dt id="cardAkaDt"${akaText ? "" : " hidden"}>${T("也叫")}</dt><dd id="cardAkaDd"${akaText ? "" : " hidden"}>${esc(akaText)}</dd><dt id="cardTieDt"${tie ? "" : " hidden"}>${T("出處")}</dt><dd id="cardTieDd"${tie ? "" : " hidden"}>${esc(tie)}</dd><dt id="cardAlbumDt"${album ? "" : " hidden"}>${T("收錄專輯")}</dt><dd id="cardAlbumDd"${album ? "" : " hidden"}>${esc(album)}</dd><dt id="cardDateDt">${T("發布日期")}</dt><dd id="cardDateDd">${esc(s.date.replace(/-/g, "/"))}</dd><dt>${T("推薦手燈")}</dt><dd id="cardPen">${esc(pen.text)}</dd><dt>${T("應援重點")}</dt><dd id="cardTips">${esc(tips.length ? tips.join(T("；")) : (s.free ? T("沒有固定應援，自由跟著節奏搖手燈。") : T("應援還在整理，先熟悉旋律。")))}</dd><dt>${T("官方 MV")}</dt><dd>${videoUrl(s) ? `<a id="cardYt" href="${videoUrl(s)}" target="_blank" rel="noopener">${T(s.yt ? "在 YouTube 開啟 ↗" : "在 niconico 開啟 ↗")}</a>` : `<a id="cardYt">${T("尚未公開")}</a>`}</dd><dt>${T("正版歌詞")}</dt><dd><a id="cardLyrics" href="${s.ut}" target="_blank" rel="noopener">${T("歌ネット ↗")}</a></dd><dt>${T("串流平台")}</dt><dd id="cardStream">${s.stream.map(x => `<a href="${x.url}" class="live-chip" target="_blank" rel="noopener">${esc(x.name)} ↗</a>`).join(" ")}</dd>${liveRows}</dl>`;
 
     const c = s.credit;
     const who = list => list.map(n => `<span lang="ja">${esc(n)}</span>`).join("、");
@@ -1982,7 +1985,7 @@ function renderLang(L) {
     const arrow = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 6l6 6-6 6"/></svg>`;
     const playIco = `<svg class="tour-play-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>`;
     // 連播只排有 MV 的歌（預留曲沒有影片可以練）
-    const canPlay = s => Boolean(s && s.yt);
+    const canPlay = s => Boolean(s && (s.yt || s.nico));
     const playHref = ids => `songs/#list=${ids.join(",")}?play=1`;
     const fmtDate = (d, withYear = true) => {
       const [y, m, dd] = d.split("-");
@@ -1998,7 +2001,7 @@ function renderLang(L) {
     // 這台裝置練過的歌（主站記的練習次數）由頁面腳本加 .is-played，封面右上角打勾
     const tourTile = (s, badge = "") => {
       const glow = tileGlow(s);
-      const cover = s.yt ? `<img class="thumb" src="https://i.ytimg.com/vi/${s.yt}/hqdefault.jpg" alt="" width="480" height="360" decoding="async" loading="lazy">` : thumbHtml(s, 480, 360, true);
+      const cover = thumbSrc(s, true) ? `<img class="thumb" src="${thumbSrc(s, true)}" alt="" width="480" height="360" decoding="async" loading="lazy">` : thumbHtml(s, 480, 360, true);
       const tags = badge ? `<span class="cover-tags"><span class="tier-tag is-t1">${esc(badge)}</span></span>` : "";
       const acts = `${actIcons(s)}${s.free ? `<span class="free">${T("自由搖")}</span>` : ""}`;
       return `<li class="tile" data-song="${s.id}"${glow ? ` style="--glow:${glow}"` : ""}><a class="tile-a" href="song/${s.id}/" data-id="${s.id}"><span class="tile-text"><span class="ja" lang="ja">${esc(s.ja)}</span><span class="sub"><span class="zh">${esc(subOf(s))}</span>${penDots(s)}</span></span><span class="cover">${cover}${tags}${acts ? `<span class="acts">${acts}</span>` : ""}<span class="tour-played" aria-hidden="true">${svgIco('<path d="M5 12.5l4.5 4.5L19 7.5"/>')}</span><span class="cover-play" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5.2v13.6L19 12z"/></svg></span></span></a>${pvBtn(s)}</li>`;
@@ -2035,7 +2038,7 @@ function renderLang(L) {
     const outArrow = svgIco('<path d="M8 16l8-8M10 8h6v6"/>', "wu-go");
     const warmRow = (s, badge) => {
       const no = ++warmNo, p = sharedPenOf(s, PEN, T);
-      const thumb = s.yt ? `<img class="wu-thumb" src="https://i.ytimg.com/vi/${s.yt}/mqdefault.jpg" alt="" width="320" height="180" loading="lazy" decoding="async">` : `<span class="wu-thumb is-ph" aria-hidden="true"></span>`;
+      const thumb = thumbSrc(s) ? `<img class="wu-thumb" src="${thumbSrc(s)}" alt="" width="320" height="180" loading="lazy" decoding="async">` : `<span class="wu-thumb is-ph" aria-hidden="true"></span>`;
       return `<li class="wu-li" data-song="${s.id}"><a class="wu-row" href="song/${s.id}/" data-id="${s.id}" data-n="${no}"${s.yt ? ` data-yt="${s.yt}"` : ""} data-cols="${p.cols.join(",")}" data-glow="${esc(p.shortText)}" style="--rc:${p.cols[0]}"><span class="wu-no">${pad2(no)}</span>${thumb}<span class="wu-t" lang="ja">${esc(s.ja)}</span><span class="wu-meta"><span class="wu-sub">${esc(subOf(s))}</span>${badge ? `<span class="tier-tag is-t1">${esc(badge)}</span>` : ""}</span><span class="wu-pen">${penDots(s)}</span><span class="wu-check" aria-hidden="true">${svgIco('<path d="M5 12.5l4.5 4.5L19 7.5"/>')}</span>${outArrow}</a>${pvBtn(s, "pv-btn-row")}</li>`;
     };
     const blocksHtml = (tour.groups || []).map((g, gi) => {
@@ -3030,7 +3033,7 @@ function generateLlmsTxt() {
       `### [${s.ja}${s.zh !== s.ja ? `（${s.zh}）` : ""}](${SITE}song/${s.id}/)`,
       `- **發行日期**：${s.date}`,
       `- **推薦手燈顏色**：${pen.text}`,
-      `- **官方 MV**：${s.yt ? `https://www.youtube.com/watch?v=${s.yt}${s.len ? ` (${s.len})` : ""}` : "尚未公開"}`,
+      `- **官方 MV**：${videoUrl(s) ? `${videoUrl(s)}${s.len ? ` (${s.len})` : ""}` : "尚未公開"}`,
       ...(lives.length ? [`- **官方現場音源**：${lives.map(l => `${l.concert} (https://www.youtube.com/watch?v=${l.yt})`).join("、")}`] : []),
       `- **應援重點**：${tips}`,
       ``
@@ -3066,7 +3069,7 @@ function generateLlmsFullTxt() {
       `- 推薦手燈顏色：${pen.text}`,
       `- 應援動作：${s.acts.map(a => ACT_MAP[a]?.name || a).join("、") || "自由跟隨節奏"}`,
       `- 應援重點指南：${tips}`,
-      `- 官方 MV 連結：${s.yt ? `https://www.youtube.com/watch?v=${s.yt}` : "尚未公開"}`,
+      `- 官方 MV 連結：${videoUrl(s) || "尚未公開"}`,
       ...(s.lives.length ? [`- 官方現場音源：${s.lives.map(l => `${l.concert} (https://www.youtube.com/watch?v=${l.yt})`).join("、")}`] : []),
       `- 正版歌詞連結：${s.ut}`,
       ``

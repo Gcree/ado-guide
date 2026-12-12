@@ -23,6 +23,9 @@ const parseLen = str => str.split(":").reduce((a, b) => a * 60 + +b, 0);
 const ALLOWED_ACTS = new Set(["sing", "clap", "wave", "jump", "call", "gesture", "listen"]);
 const ALLOWED_PENS = new Set([..."青水白赤桃紫橙黄緑彩"]);
 const YT_RE = /^[\w-]{11}$/;
+// niconico 影片（YouTube 沒有官方版時才用，例如只投稿在 niconico 的歌ってみた）：nico 是影片 ID，nicoThumb 是縮圖網址（不含 .M／.L 尾碼）
+const NICO_RE = /^(sm|so|nm)\d+$/;
+const NICO_THUMB_RE = /^https:\/\/nicovideo\.cdn\.nimg\.jp\/thumbnails\/\d+\/\d+\.\d+$/;
 const LEN_RE = /^\d+:[0-5]\d$/;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -64,7 +67,12 @@ for (const b of LYRICS_LIVE) {
 // 1. songs.js 基本欄位與 song-lyrics.js 一致性檢查
 for (const s of SONGS) {
   const allowEmpty = Boolean(s.upcoming || s.hold);
-  if (s.yt === "" ? !allowEmpty : !YT_RE.test(s.yt || "")) error(`[${s.id}] songs.js 的 yt 格式不對（應為 11 碼）: ${s.yt}`);
+  if (s.nico !== undefined) {
+    if (!NICO_RE.test(s.nico)) error(`[${s.id}] songs.js 的 nico 格式不對（應為 sm／so／nm 開頭加數字）: ${s.nico}`);
+    if (s.yt) error(`[${s.id}] 有 YouTube 影片（yt）就不要再填 nico：nico 只給 YouTube 沒有官方版的歌`);
+    if (!NICO_THUMB_RE.test(s.nicoThumb || "")) error(`[${s.id}] 有 nico 就要有 nicoThumb（https://nicovideo.cdn.nimg.jp/thumbnails/…，不含 .M／.L）: ${s.nicoThumb}`);
+  } else if (s.nicoThumb !== undefined) error(`[${s.id}] 有 nicoThumb 但沒有 nico`);
+  if (s.nico === undefined && (s.yt === "" ? !allowEmpty : !YT_RE.test(s.yt || ""))) error(`[${s.id}] songs.js 的 yt 格式不對（應為 11 碼）: ${s.yt}`);
   if (s.len === "" ? !allowEmpty : !LEN_RE.test(s.len || "")) error(`[${s.id}] songs.js 的 len 格式不對（應為 M:SS）: ${s.len}`);
   if (!isValidDate(s.date)) error(`[${s.id}] songs.js 的 date 格式不對（應為 YYYY-MM-DD）: ${s.date}`);
   if (!lyricsMap.has(s.id)) error(`[${s.id}] 在 songs.js 存在，但在 song-lyrics.js 找不到對應項目`);
@@ -114,7 +122,9 @@ for (const tour of TOURS) {
 for (const s of SONGS) {
   const b = lyricsMap.get(s.id);
   if (!b) continue;
-  if (!s.yt) {
+  // song-lyrics.js 的 youtubeId 是歌詞時間對的那支影片：niconico 的歌填 nico 的 ID
+  const vidId = s.yt || s.nico || "";
+  if (!vidId) {
     if (b.youtubeId !== "") {
       error(`[${s.id}] yt 為空時，song-lyrics.js 的 youtubeId 也必須為空（目前: ${b.youtubeId}）`);
     }
@@ -125,8 +135,8 @@ for (const s of SONGS) {
       error(`[${s.id}] yt 為空時，song-lyrics.js 的 lyrics 必須為空陣列`);
     }
   } else {
-    if (s.yt !== b.youtubeId) {
-      error(`[${s.id}] YouTube ID 不一致: songs.js=${s.yt}, song-lyrics.js=${b.youtubeId}`);
+    if (vidId !== b.youtubeId) {
+      error(`[${s.id}] 影片 ID 不一致: songs.js=${vidId}, song-lyrics.js=${b.youtubeId}`);
     }
     if (LEN_RE.test(s.len || "")) {
       const sDur = parseLen(s.len);
@@ -143,7 +153,7 @@ const emptyLyricsUpcoming = [];
 // 共用歌詞區塊檢查（MV 與現場版）
 function validateLyricsBlock(b, dur, { label, song = null, isLive = false }) {
   const prefix = isLive ? `[${b.id} (${label})]` : `[${b.id}]`;
-  const isEmptyPlaceholder = !isLive && song && !song.yt && (song.upcoming || song.hold) && b.youtubeId === "" && b.duration === 0 && (!Array.isArray(b.lyrics) || b.lyrics.length === 0);
+  const isEmptyPlaceholder = !isLive && song && !song.yt && !song.nico && (song.upcoming || song.hold) && b.youtubeId === "" && b.duration === 0 && (!Array.isArray(b.lyrics) || b.lyrics.length === 0);
   if (!isEmptyPlaceholder && (typeof b.duration !== "number" || !Number.isFinite(b.duration) || b.duration <= 0)) {
     error(`${prefix} duration 不是有效的正數 (${b.duration})`);
   }

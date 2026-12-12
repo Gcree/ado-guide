@@ -206,8 +206,10 @@
   let filter = "original", sort = store.get("list-sort") === "cheer" ? "cheer" : "date";
   // 目前排序下的歌曲順序；切換上一首、下一首也照這個
   const ordered = () => sort === "cheer" ? [...SONGS].sort((a, b) => b.cheer - a.cheer || a.no - b.no) : SONGS;
-  const thumb = (s, w, h, lazy) => s.yt
-    ? `<img class="thumb" src="https://i.ytimg.com/vi/${s.yt}/mqdefault.jpg" alt="" width="${w}" height="${h}" decoding="async"${lazy ? ' loading="lazy"' : ""}>`
+  // 縮圖網址：YouTube 的 mq（320×180）／hq（480×360）；只在 niconico 的歌用 niconico 的 .M（320×180）／.L（360×270）
+  const thumbSrc = (s, big) => s.yt ? `https://i.ytimg.com/vi/${s.yt}/${big ? "hq" : "mq"}default.jpg` : s.nico && s.nicoThumb ? `${s.nicoThumb}.${big ? "L" : "M"}` : "";
+  const thumb = (s, w, h, lazy) => thumbSrc(s)
+    ? `<img class="thumb" src="${thumbSrc(s)}" alt="" width="${w}" height="${h}" decoding="async"${lazy ? ' loading="lazy"' : ""}>`
     : `<span class="thumb thumb-ph" aria-hidden="true" data-ch="${esc([...s.ja][0] || "")}"><span>${esc(s.upcoming ? T("預留曲目") : T("尚無 MV"))}</span></span>`;
   // 歌名下面那行：中文名（和日文一樣時用英文名）、是不是翻唱
   // 歌名下面那行：中文版放官方中文名，英文版放英文名，日文版不放；翻唱／合作曲加註
@@ -403,8 +405,8 @@
   // 全部歌曲（音樂牆）：一格一首的封面，歌名疊在封面下緣；現場／常唱標籤、應援動作、待練書籤、播放鍵滑過才出現（手機一直顯示書籤和動作）。
   // 封面底邊一條光是這首的手燈色。照推出順序時一年一組（yearGroupHtml）；樣子跟 scripts/build.mjs 的 tileHtml 一致
   const tileGlow = s => { const c = cardColors(s); return c.find(x => x !== "rainbow") || (c[0] === "rainbow" ? "#a374ff" : ""); };
-  const coverHtml = s => s.yt
-    ? `<img class="thumb" src="https://i.ytimg.com/vi/${s.yt}/hqdefault.jpg" alt="" width="480" height="360" decoding="async" loading="lazy">`
+  const coverHtml = s => thumbSrc(s, true)
+    ? `<img class="thumb" src="${thumbSrc(s, true)}" alt="" width="480" height="360" decoding="async" loading="lazy">`
     : thumb(s, 480, 360, true);
   // 試聽鍵（js/preview.js 的底部試聽條）：Apple Music 有試聽的歌才有（apple-previews.js）
   const pvBtn = (s, cls) => (SHARED.previewBtn ? SHARED.previewBtn(s, window.ADO_APPLE, LANG, cls) : "");
@@ -1003,7 +1005,7 @@
     const shelfNext = document.getElementById(`${prefix}Next`);
     if (!shelf) return;
     // 唱片櫃最前面的展示位：每首是一張唱片（封套＋從封套抽出一點的黑膠，圈心是這首的手燈色）；樣子跟 scripts/build.mjs 的 shelfHtml 一致
-    shelf.innerHTML = songs.map((s, i) => { const glow = tileGlow(s); return `<li${glow ? ` style="--glow:${glow}"` : ""}><a class="card" href="song/${s.id}/" data-id="${s.id}"><span class="lw-rec"><span class="lw-vinyl" aria-hidden="true"></span><span class="lw-sleeve">${s.yt ? `<img class="thumb" src="https://i.ytimg.com/vi/${s.yt}/hqdefault.jpg" alt="" width="480" height="360" decoding="async"${i ? ' loading="lazy"' : ""}>` : thumb(s, 480, 360, false)}</span></span><span class="card-text">${s.date ? `<span class="card-date">${esc(s.date.replace(/-/g, "."))}</span>` : ""}<span class="card-ja" lang="ja">${esc(s.ja)}</span><span class="card-sub"><span>${esc(subOf(s))}</span><span class="acts">${actIcons(s)}</span></span></span></a>${pvBtn(s, "pv-btn-card")}</li>`; }).join("");
+    shelf.innerHTML = songs.map((s, i) => { const glow = tileGlow(s); return `<li${glow ? ` style="--glow:${glow}"` : ""}><a class="card" href="song/${s.id}/" data-id="${s.id}"><span class="lw-rec"><span class="lw-vinyl" aria-hidden="true"></span><span class="lw-sleeve">${thumbSrc(s, true) ? `<img class="thumb" src="${thumbSrc(s, true)}" alt="" width="480" height="360" decoding="async"${i ? ' loading="lazy"' : ""}>` : thumb(s, 480, 360, false)}</span></span><span class="card-text">${s.date ? `<span class="card-date">${esc(s.date.replace(/-/g, "."))}</span>` : ""}<span class="card-ja" lang="ja">${esc(s.ja)}</span><span class="card-sub"><span>${esc(subOf(s))}</span><span class="acts">${actIcons(s)}</span></span></span></a>${pvBtn(s, "pv-btn-card")}</li>`; }).join("");
     let shelfTick = 0;
     function measureShelf() {
       shelfTick = 0;
@@ -2103,6 +2105,80 @@
     lineEls.forEach((el, i) => el.classList.toggle("dim", !!focusAct && !LINES[i].acts.includes(focusAct)));
   });
 
+  // ── niconico 嵌入播放器：包成跟 YT.Player 一樣的方法（getCurrentTime、seekTo、playVideo…），下面的播放邏輯不用分兩套
+  // 只給 YouTube 沒有官方版的歌（songs.js 的 nico）。用 embed.nicovideo.jp 的 postMessage 介面（非官方文件，2026-12 實測）：
+  // 時間單位是毫秒、約每 0.27 秒回報一次目前時間（中間用時鐘補）；playerStatus 1 待機、2 播放、3 暫停、4 播完；不能調速度
+  const NICO_ORIGIN = "https://embed.nicovideo.jp";
+  let nicoSeq = 0;
+  function NicoPlayer(elId, { videoId, startSeconds = 0, autoplay = true, events = {} }) {
+    const pid = String(++nicoSeq);
+    // started：影片真的開始走了沒。還沒開始走之前送 seek 會被吃掉（loadComplete、isVideoMetaDataLoaded、剛回報播放中的那一刻都一樣），
+    // 所以先記在 pendSeek（毫秒），等播放中、回報的時間大於 0 才跳
+    let frame = null, st = -1, cur = 0, curAt = 0, dur = 0, loaded = false, started = false, pendSeek = null, seekT = null, seekAt = 0, pending = null, dead = false, readyFired = false;
+    // 跳轉後一秒內，播放器可能還回報一兩次舊時間：離目標太遠的先不採用，免得歌詞亮的那句跳回去又跳回來
+    const doSeek = ms => { send("seek", { time: Math.round(ms) }); cur = seekT = ms; curAt = seekAt = performance.now(); };
+    const send = (eventName, data) => { if (frame && frame.contentWindow) frame.contentWindow.postMessage(Object.assign({ eventName, playerId: pid, sourceConnectorType: 1 }, data ? { data } : {}), NICO_ORIGIN); };
+    const setSt = v => { if (v === st) return; st = v; if (events.onStateChange) events.onStateChange({ data: v }); };
+    const mount = (id, from, play) => {
+      const old = document.getElementById(elId), f = document.createElement("iframe");
+      f.id = elId; f.title = "niconico"; f.allow = "autoplay; fullscreen; encrypted-media"; f.allowFullscreen = true;
+      f.src = `${NICO_ORIGIN}/watch/${encodeURIComponent(id)}?jsapi=1&playerId=${pid}`;
+      if (old) old.replaceWith(f); frame = f;
+      loaded = false; started = false; pendSeek = from > 0 ? from * 1000 : null; cur = Math.max(0, from) * 1000; curAt = performance.now(); dur = 0; st = -1; pending = { play };
+    };
+    const onMsg = e => {
+      if (dead || e.origin !== NICO_ORIGIN || !frame || e.source !== frame.contentWindow) return;
+      const d = e.data || {}; if (d.playerId && d.playerId !== pid) return;
+      const x = d.data || {};
+      if (d.eventName === "loadComplete") {
+        loaded = true;
+        if (x.videoInfo && x.videoInfo.lengthInSeconds) dur = x.videoInfo.lengthInSeconds * 1000;
+        send("commentVisibilityChange", { commentVisibility: false });   // 彈幕會蓋住畫面，練歌時先關掉
+        const pd = pending; pending = null;
+        if (!readyFired) { readyFired = true; setSt(5); if (events.onReady) events.onReady({ target: api }); }
+        else setSt(5);
+        if (pd && pd.play) send("play");
+      } else if (d.eventName === "playerMetadataChange") {
+        if (x.duration > 0) dur = x.duration;
+        if (!started && st === 1 && x.currentTime > 0) { started = true; if (pendSeek != null) { doSeek(pendSeek); pendSeek = null; return; } }
+        // 還沒跳到要的位置前，播放器回報的是舊時間：不要拿來蓋掉
+        if (pendSeek != null || !Number.isFinite(x.currentTime)) return;
+        if (seekT != null && performance.now() - seekAt < 1200 && Math.abs(x.currentTime - seekT) > 1500) return;
+        seekT = null; cur = x.currentTime; curAt = performance.now();
+      } else if (d.eventName === "playerStatusChange" || d.eventName === "statusChange") {
+        const ps = x.playerStatus;
+        if (d.eventName === "statusChange" && ps === 2 && x.seekStatus) setSt(3);
+        else if (ps === 2) setSt(1);
+        else if (ps === 3) setSt(2);
+        else if (ps === 4) setSt(0);
+      } else if (d.eventName === "error") {
+        if (events.onError) events.onError({ data: x });
+      }
+    };
+    addEventListener("message", onMsg);
+    const api = {
+      kind: "nico",
+      // 兩次回報之間用時鐘補；最多補 0.4 秒（緩衝卡住時回報的時間不動，不要一直往前算）
+      getCurrentTime: () => { const t = cur + (st === 1 ? Math.min(400, performance.now() - curAt) : 0); return Math.max(0, dur ? Math.min(dur, t) : t) / 1000; },
+      getDuration: () => dur / 1000,
+      getPlayerState: () => st,
+      seekTo: sec => { const ms = Math.max(0, sec) * 1000; cur = ms; curAt = performance.now(); if (started) doSeek(ms); else pendSeek = ms; },
+      playVideo: () => { if (loaded) send("play"); else if (pending) pending.play = true; },
+      pauseVideo: () => { if (loaded) send("pause"); else if (pending) pending.play = false; },
+      mute: () => send("mute", { mute: true }),
+      unMute: () => send("mute", { mute: false }),
+      setPlaybackRate: () => {},
+      loadVideoById: o => { const id = typeof o === "string" ? o : o.videoId; mount(id, (o && o.startSeconds) || 0, true); },
+      cueVideoById: o => { const id = typeof o === "string" ? o : o.videoId; mount(id, (o && o.startSeconds) || 0, false); },
+      destroy: () => { dead = true; removeEventListener("message", onMsg); if (frame) frame.remove(); frame = null; }
+    };
+    mount(videoId, startSeconds, autoplay);
+    return api;
+  }
+  const specVid = spec => (spec && (spec.yt || spec.nico)) || "";
+  const specKind = spec => spec && !spec.yt && spec.nico ? "nico" : "yt";
+  const playerKind = () => player && player.kind === "nico" ? "nico" : "yt";
+
   // 播放：同 Vaundy 版，YouTube 播放器只建立一次，換歌用 cueVideoById 換影片
   // 直接點開檔案（file://）時瀏覽器不送來源網址，YouTube 會拒絕嵌入，所以改顯示提示
   let player = null, ready = false, vid = "", readyTimer = 0, playerRetries = 0, ytScriptEl = null, START = 0, muteTimer = 0, vloadTimer = 0;
@@ -2120,13 +2196,13 @@
   }
 
   function activeVideoSpec(s = S, src = currentVideoSource(s)) {
-    if (!s) return { yt: "", start: 0, end: 0 };
+    if (!s) return { yt: "", nico: "", start: 0, end: 0 };
     if (src === "live" && s.liveVideo) {
       const st = Number.isFinite(s.liveVideo.start) && s.liveVideo.start > 0 ? s.liveVideo.start : 0;
       const en = Number.isFinite(s.liveVideo.end) && s.liveVideo.end > st ? s.liveVideo.end : 0;
-      return { yt: s.liveVideo.yt || "", start: st, end: en };
+      return { yt: s.liveVideo.yt || "", nico: "", start: st, end: en };
     }
-    return { yt: s.yt || "", start: 0, end: 0 };
+    return { yt: s.yt || "", nico: s.yt ? "" : s.nico || "", start: 0, end: 0 };
   }
 
   function isClipSpec(spec) {
@@ -2134,11 +2210,12 @@
   }
 
   function activeVideoKey(spec) {
-    return spec && spec.yt ? `${spec.yt}:${spec.start}:${spec.end}` : "";
+    return specVid(spec) ? `${specVid(spec)}:${spec.start}:${spec.end}` : "";
   }
 
   function activeVideoUrl(spec) {
-    if (!spec || !spec.yt) return "";
+    if (!specVid(spec)) return "";
+    if (specKind(spec) === "nico") return `https://www.nicovideo.jp/watch/${spec.nico}`;
     return `https://www.youtube.com/watch?v=${spec.yt}${spec.start > 0 ? `&t=${Math.floor(spec.start)}s` : ""}`;
   }
 
@@ -2150,7 +2227,7 @@
   }
 
   function activeVideoId(s = S) {
-    return activeVideoSpec(s).yt;
+    return specVid(activeVideoSpec(s));
   }
 
   function updateVideoSourceUi() {
@@ -2184,7 +2261,7 @@
       el.href = url;
       el.target = "_blank";
       el.rel = "noopener";
-      el.textContent = T("在 YouTube 開啟 ↗");
+      el.textContent = typeof specOrYt !== "string" && specKind(specOrYt) === "nico" ? T("在 niconico 開啟 ↗") : T("在 YouTube 開啟 ↗");
     } else {
       el.removeAttribute("href");
       el.removeAttribute("target");
@@ -2242,7 +2319,7 @@
 
       const targetSpec = activeVideoSpec(song, targetSource);
       const targetKey = activeVideoKey(targetSpec);
-      if (player && ready && targetSpec.yt) {
+      if (player && ready && specVid(targetSpec) && playerKind() === specKind(targetSpec)) {
         let targetStart = 0;
         if (opts && typeof opts.startSeconds === "number") {
           targetStart = opts.startSeconds;
@@ -2493,7 +2570,7 @@
   function pause() { clearTimeout(muteTimer); if (ready && player) try { player.pauseVideo(); } catch (e) {} }
   function seek(t) {
     const spec = activeVideoSpec(S);
-    if (!ready || !player || !S || !spec.yt || !vid) return;
+    if (!ready || !player || !S || !specVid(spec) || !vid) return;
     resetClipGuard(1000);
     try { player.seekTo(spec.start + Math.max(0, Math.min(DUR(), t)), true); player.playVideo(); } catch (e) {}
   }
@@ -2508,7 +2585,8 @@
     rateNow.textContent = document.getElementById("rateBtnVal").textContent = `${RATE}×`;
     rateCycle.setAttribute("aria-label", T("播放速度：{0}（點一下切換）", `${RATE}×`));
   }
-  function setRate(r) { RATE = r; store.set("mv-rate", RATE === 1 ? null : String(RATE)); if (ready) applyRate(); paintRate(); }
+  const nicoRateNote = () => { if (RATE !== 1 && S && specKind(activeVideoSpec(S)) === "nico") toast(T("niconico 的影片不能調整播放速度，會用原速播放")); };
+  function setRate(r) { RATE = r; store.set("mv-rate", RATE === 1 ? null : String(RATE)); if (ready) applyRate(); paintRate(); nicoRateNote(); }
   document.querySelectorAll("[data-rate]").forEach(b => b.addEventListener("click", () => setRate(+b.dataset.rate)));
   rateCycle.addEventListener("click", () => setRate(RATES[(RATES.indexOf(RATE) + 1) % RATES.length]));
   paintRate();
@@ -2626,7 +2704,7 @@
       if (playerRetries < 2) {
         playerRetries++;
         resetPlayer();
-        if (window.YT && YT.Player) {
+        if ((window.YT && YT.Player) || specKind(activeVideoSpec(S)) === "nico") {
           const spec = activeVideoSpec(S);
           vid = activeVideoKey(spec);
           createPlayer(spec, true);
@@ -2637,17 +2715,18 @@
         }
       } else {
         setVideoLoading(false);
-        videoMsg(T("影片連線延遲，請到 YouTube 觀看。"));
+        videoMsg(specKind(activeVideoSpec(S)) === "nico" ? T("影片連線延遲，請到 niconico 觀看。") : T("影片連線延遲，請到 YouTube 觀看。"));
       }
     }, 4500);
   }
 
   function createPlayer(spec, startPlaying = true) {
-    if (player || !window.YT || !YT.Player || !spec || !spec.yt) return;
+    const nico = specKind(spec) === "nico";
+    if (player || !specVid(spec) || (!nico && (!window.YT || !YT.Player))) return;
     const origin = location.protocol.startsWith("http") ? location.origin : undefined;
     const startAt = START;
-    player = new YT.Player("ytp", {
-      videoId: spec.yt,
+    const opts = {
+      videoId: specVid(spec),
       playerVars: {
         rel: 0,
         playsinline: 1,
@@ -2705,9 +2784,12 @@
             }
           }
         },
-        onError: () => { clearTimeout(muteTimer); setVideoLoading(false); videoMsg(T("無法播放影片，請到 YouTube 觀看。")); }
+        onError: () => { clearTimeout(muteTimer); setVideoLoading(false); videoMsg(nico ? T("無法播放影片，請到 niconico 觀看。") : T("無法播放影片，請到 YouTube 觀看。")); }
       }
-    });
+    };
+    player = nico
+      ? NicoPlayer("ytp", { videoId: spec.nico, startSeconds: spec.start + START, autoplay: startPlaying, events: Object.assign({}, opts.events, { onReady: e => { opts.events.onReady(e); nicoRateNote(); } }) })
+      : new YT.Player("ytp", opts);
     scheduleReadyCheck();
   }
 
@@ -2715,7 +2797,7 @@
     if (!S || songV.hidden) return;
     const targetSpec = activeVideoSpec(S);
     const targetKey = activeVideoKey(targetSpec);
-    if (!targetSpec.yt) {
+    if (!specVid(targetSpec)) {
       clearTimeout(readyTimer);
       clearTimeout(muteTimer);
       if (ready && player && typeof player.pauseVideo === "function") {
@@ -2729,7 +2811,9 @@
         : T("這首目前沒有官方 YouTube 影片，可透過下方串流平台收聽。"));
       return;
     }
-    if (!window.YT || !YT.Player) {
+    // YouTube 和 niconico 換來換去：播放器換一種，舊的拆掉重建
+    if (player && playerKind() !== specKind(targetSpec)) resetPlayer();
+    if (specKind(targetSpec) !== "nico" && (!window.YT || !YT.Player)) {
       if (navigator.onLine && location.protocol !== "file:") {
         if (!ytScriptEl && typeof reloadYT === "function") reloadYT();
         scheduleReadyCheck();
@@ -2795,12 +2879,14 @@
     const src = targetSong === S ? currentVideoSource(targetSong) : (targetSong.liveVideo && TOOL["prefer-live"] ? "live" : "mv");
     const targetSpec = activeVideoSpec(targetSong, src);
     const targetKey = activeVideoKey(targetSpec);
-    if (!targetSpec.yt) {
+    if (!specVid(targetSpec)) {
       if (player && ready && typeof player.pauseVideo === "function") {
         try { player.pauseVideo(); } catch (err) {}
       }
       return;
     }
+    // 換到另一個平台的影片：播放器要重建，交給 openSong → loadVideo
+    if (player && playerKind() !== specKind(targetSpec)) { try { player.pauseVideo(); } catch (err) {} return; }
     if (player && ready) {
       try {
         player.unMute();
@@ -2829,7 +2915,7 @@
         player.mute(); player.playVideo(); autoMuted = true;
         toast(T("瀏覽器不讓影片自動出聲，先靜音播放；點一下畫面就有聲音"));
       } catch (e) {}
-    }, 3000);
+    }, playerKind() === "nico" ? 7000 : 3000);  // niconico 載好到真的開始播要 4 秒多，3 秒就判斷會誤把有聲播放改成靜音
   }
   // 被迫靜音之後，使用者在頁面上點的第一下（任何地方）就順便開聲音：點擊當下叫 unMute 才算數
   let autoMuted = false;
@@ -4493,7 +4579,7 @@
     if (!TOOL.autonext || !S) return;
     if (!TOOL.shuffle && !TOOL.related) {
       const seq = navSeq(S), at = seq.indexOf(S);
-      const nx = at >= 0 ? seq.slice(at + 1).find(x => Boolean(x && x.yt)) : null;
+      const nx = at >= 0 ? seq.slice(at + 1).find(x => Boolean(x && (x.yt || x.nico))) : null;
       if (nx) goSong(nx.id);
       return;
     }

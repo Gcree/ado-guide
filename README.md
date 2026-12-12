@@ -167,7 +167,7 @@ npm run build && npm run test:ui
 
 - **原創曲應援動作整理**：[じゅん🌝ぴ 在 note 的整理](https://note.com/jun1217imokenp/n/nda2715681fcd)
 - **網站架構與歌詞格式靈感**：[Vaundy 台北場應援指南](https://vaundy.tiaui.co/)（[GitHub](https://github.com/watain666/Vaundy-Taiwan-2026)，fork 自 [SEOUL 응원가이드](https://vaundy-seoul-2026.pages.dev/)）
-- **官方 MV 與現場影片**：Ado 官方 YouTube 頻道
+- **官方 MV 與現場影片**：Ado 官方 YouTube 頻道；只在 niconico 投稿的翻唱（如〈Bad Apple!!〉）用 Ado 的 niconico 官方投稿
 - **正版歌詞連結**：[Uta-Net](https://www.uta-net.com/artist/29298/)
 - **藍牙手燈連動工具**：[PenlightSync](https://github.com/Gcree/penlight-sync)
 

@@ -60,7 +60,9 @@
     }
     if (!entry.lyrics.length && !isPlaceholder) errors.push("一句有時間的歌詞都沒有");
     if (!live && song) {
-      if ((entry.youtubeId || "") !== (song.yt || "")) errors.push(`YouTube ID 跟 songs.js 不一致（${entry.youtubeId} / ${song.yt}）`);
+      // youtubeId 是歌詞時間對的那支影片：只在 niconico 的歌填 nico 的 ID
+      const vid = song.yt || song.nico || "";
+      if ((entry.youtubeId || "") !== vid) errors.push(`影片 ID 跟 songs.js 不一致（${entry.youtubeId} / ${vid}）`);
       const sDur = lenToSec(song.len);
       if (Number.isFinite(dur) && Number.isFinite(sDur) && Math.abs(sDur - dur) > 2) errors.push(`曲長跟 songs.js 差超過 2 秒（${dur}s / ${song.len}）`);
     }

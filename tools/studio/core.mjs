@@ -99,7 +99,7 @@ export function show(id, db = load()) {
   const lines = l ? l.lyrics : [];
   const work = path.join(here, "work", id);
   return {
-    id, ja: s.ja, zh: s.zh, en: s.en, ro: s.ro, yt: s.yt || "", len: s.len || "", date: s.date, cover: !!s.cover, upcoming: !!s.upcoming,
+    id, ja: s.ja, zh: s.zh, en: s.en, ro: s.ro, yt: s.yt || "", ...(s.nico ? { nico: s.nico } : {}), len: s.len || "", date: s.date, cover: !!s.cover, upcoming: !!s.upcoming,
     status: meta.status, statusName: STATUS_NAME[meta.status], acts: meta.acts, tips: meta.tips,
     pen: meta.pen, penGuess: meta.penGuess, climax: meta.climax, liveVideo: meta.liveVideo,
     beat: db.songs.BEAT[id] || null, ut: db.songs.UT[id] || null,
@@ -180,23 +180,30 @@ export function setMeta(id, opts, db = load()) {
 }
 
 // 新增一首歌（整理中）：songs.js 加一行、song-lyrics.js 加一筆空歌詞
+// YouTube 沒有官方版、只在 niconico 的歌（例如 niconico 限定的歌ってみた）：給 nico（網址或 sm ID）和 nicoThumb，yt 留空
 export function addSong(o, db = load()) {
-  const yt = youtubeId(o.yt);
+  const nico = o.nico ? niconicoId(o.nico) : null;
+  if (o.nico && !nico) throw new Error("--nico 要是 niconico 網址或 sm／so／nm 開頭的 ID");
+  if (nico && o.yt) throw new Error("--yt 和 --nico 只能給一個：nico 只給 YouTube 沒有官方版的歌");
+  if (nico && !/^https:\/\/nicovideo\.cdn\.nimg\.jp\/thumbnails\/\d+\/\d+\.\d+$/.test(o.nicoThumb || "")) throw new Error("niconico 的歌要有縮圖網址（nicoThumb）");
+  const yt = nico ? "" : youtubeId(o.yt);
   assertSongId(o.id);
-  if (!yt) throw new Error("--yt 要是 YouTube 網址或 11 碼 ID");
+  if (!yt && !nico) throw new Error("--yt 要是 YouTube 網址或 11 碼 ID（只在 niconico 的歌改用 --nico）");
   if (!o.ja) throw new Error("要有 --ja（日文歌名）");
   if (!/^\d+:\d\d$/.test(o.len || "")) throw new Error("--len 要寫成 m:ss，例如 3:20");
   const date = o.date || new Date().toISOString().slice(0, 10);
   if (!/^\d{4}-\d\d-\d\d$/.test(date)) throw new Error("--date 要寫成 YYYY-MM-DD");
   if (yt && db.songs.SONGS.some(s => s.yt && s.yt === yt)) throw new Error(`這支影片已經在歌單裡了（${db.songs.SONGS.find(s => s.yt && s.yt === yt).id}）`);
-  const song = { id: o.id, ja: o.ja, zh: o.zh || o.ja, en: o.en || o.ro || o.ja, ro: o.ro || o.en || o.ja, date, yt, len: o.len, hold: true };
+  if (nico && db.songs.SONGS.some(s => s.nico === nico)) throw new Error(`這支影片已經在歌單裡了（${db.songs.SONGS.find(s => s.nico === nico).id}）`);
+  const song = { id: o.id, ja: o.ja, zh: o.zh || o.ja, en: o.en || o.ro || o.ja, ro: o.ro || o.en || o.ja, date, yt, ...(nico ? { nico, nicoThumb: o.nicoThumb } : {}), len: o.len, hold: true };
   if (o.cover) song.cover = true;
   const songsOut = MetaStore.addSong(db.src["songs.js"], song);
-  const entry = { id: o.id, title: song.zh !== song.ja ? `${song.ja} (${song.zh})` : song.ja, youtubeId: yt, duration: lenToSec(o.len), lyrics: [] };
+  // youtubeId 是歌詞時間對的那支影片：niconico 的歌填 nico 的 ID
+  const entry = { id: o.id, title: song.zh !== song.ja ? `${song.ja} (${song.zh})` : song.ja, youtubeId: yt || nico, duration: lenToSec(o.len), lyrics: [] };
   const ly = LyricsStore.merge(db.src["song-lyrics.js"], entry);
   return {
     files: { "songs.js": songsOut, [ly.file]: ly.text },
-    changes: [`新增〈${o.ja}〉（${o.id}，${yt}，${o.len}），狀態：整理中`, "song-lyrics.js 加一筆空歌詞"],
+    changes: [`新增〈${o.ja}〉（${o.id}，${yt || `niconico ${nico}`}，${o.len}），狀態：整理中`, "song-lyrics.js 加一筆空歌詞"],
     warnings: ["還沒有歌詞：發布前要先匯入歌詞（lyrics-import）並對時"]
   };
 }
@@ -260,7 +267,7 @@ export function importLyrics(id, input, { live = false, liveMeta = null, keepAct
       e = JSON.parse(JSON.stringify(curLive));
     }
   } else {
-    e = (() => { try { return lyricsEntry(db, id, false); } catch { return { id, title: song.ja, youtubeId: song.yt || "", duration: lenToSec(song.len), lyrics: [] }; } })();
+    e = (() => { try { return lyricsEntry(db, id, false); } catch { return { id, title: song.ja, youtubeId: song.yt || song.nico || "", duration: lenToSec(song.len), lyrics: [] }; } })();
     prevLyrics = e.lyrics || [];
   }
   let untimed = false;
@@ -589,6 +596,16 @@ async function ytdlp(args, opts) {
   return r;
 }
 
+export const niconicoId = url => String(url || "").match(/(?:^|\/watch\/|^)((?:sm|so|nm)\d+)(?:[?#/]|$)/)?.[1] || null;
+// niconico 影片資訊（標題、長度、縮圖）：公開的 getthumbinfo API，給 add --nico 自動帶入
+export async function niconicoInfo(idOrUrl) {
+  const id = niconicoId(idOrUrl); if (!id) throw new Error("不是 niconico 網址或 ID");
+  const res = await fetch(`https://ext.nicovideo.jp/api/getthumbinfo/${id}`);
+  const xml = await res.text(), tag = k => (xml.match(new RegExp(`<${k}>([^<]*)</${k}>`)) || [])[1] || "";
+  if (!/status="ok"/.test(xml)) throw new Error(`niconico 查不到 ${id}（可能是不公開或已刪除）`);
+  if (tag("embeddable") !== "1") throw new Error(`${id} 不允許嵌入播放，網站放不了`);
+  return { id, title: tag("title"), len: tag("length"), thumb: tag("thumbnail_url"), date: tag("first_retrieve").slice(0, 10), user: tag("user_nickname") };
+}
 export const youtubeId = url => String(url || "").match(/(?:v=|youtu\.be\/|\/embed\/|\/shorts\/|\/live\/|^)([\w-]{11})(?:[&?#/]|$)/)?.[1] || null;
 
 // 影片標題 → 日文歌名：拿掉【Ado】、Ado -、(Music Video)、MV 這些；「歌ってみた」視為翻唱
@@ -799,7 +816,7 @@ function track(map, id, run) {
 export async function fetchAudio(id, { onLog = () => {} } = {}) {
   assertSongId(id);
   const s = songOrThrow(load(), id);
-  if (!s.yt) throw new Error(`〈${s.ja}〉（${id}）還沒有官方 YouTube 影片`);
+  if (!s.yt && !s.nico) throw new Error(`〈${s.ja}〉（${id}）還沒有官方影片`);
   const existing = audioFile(id);
   if (existing) return existing;
   const running = fetching.get(id);
@@ -810,7 +827,7 @@ export async function fetchAudio(id, { onLog = () => {} } = {}) {
     const dir = path.join(WORK, id);
     fs.mkdirSync(dir, { recursive: true });
     onLog(`下載〈${s.ja}〉的音訊…\n`);
-    await ytdlp(["-f", "bestaudio", "-o", path.join(dir, "audio.%(ext)s"), `https://www.youtube.com/watch?v=${s.yt}`], { onLog });
+    await ytdlp(["-f", "bestaudio", "-o", path.join(dir, "audio.%(ext)s"), s.yt ? `https://www.youtube.com/watch?v=${s.yt}` : `https://www.nicovideo.jp/watch/${s.nico}`], { onLog });
     return audioFile(id);
   });
 }
@@ -819,7 +836,7 @@ export async function fetchAudio(id, { onLog = () => {} } = {}) {
 export async function runAnalysis(id, { fresh = false, onLog = () => {} } = {}) {
   assertSongId(id);
   const audio = audioFile(id);
-  if (!audio) throw new Error(`還沒有 ${id} 的音訊：先跑 fetch-audio ${id}（要能連 YouTube）`);
+  if (!audio) throw new Error(`還沒有 ${id} 的音訊：先跑 fetch-audio ${id}（要能連 YouTube／niconico）`);
   const running = analyzing.get(id);
   if (running) return running;
   const out = path.join(WORK, id, "analysis.json");
@@ -1031,7 +1048,7 @@ const r2t = v => Math.round(v * 100) / 100;
 export async function separateVocals(id, { fresh = false, onLog = () => {} } = {}) {
   assertSongId(id);
   const audio = audioFile(id);
-  if (!audio) throw new Error(`還沒有 ${id} 的音訊：先跑 fetch-audio ${id}（要能連 YouTube）`);
+  if (!audio) throw new Error(`還沒有 ${id} 的音訊：先跑 fetch-audio ${id}（要能連 YouTube／niconico）`);
   const out = path.join(WORK, id, "vocals.wav");
   // 已經有人在分離就等它：它寫到一半的 vocals.wav 不能當快取讀；fresh 也一樣，剛跑完的就是新的
   const running = separating.get(id);

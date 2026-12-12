@@ -18,6 +18,7 @@ const HELP = `新歌工作站命令列：node tools/studio/cli.mjs <指令> [參
                                             貼網址匯入新歌：讀影片資訊、官方日文／繁中字幕當歌詞初稿、音訊存到 tools/studio/work/<id>/
                                             日文歌名要給 --id（網址用的英文）；--dry-run 只下載資訊和字幕來看，不改歌單
   add --id <id> --yt <網址或ID> --ja <日文歌名> --len m:ss [--zh 中文] [--en 英文] [--ro 羅馬拼音] [--date YYYY-MM-DD] [--cover]
+  add --id <id> --nico <niconico 網址或 sm ID> --ja <日文歌名> [--cover] …   只在 niconico 的歌（長度、日期、縮圖自動從 niconico 帶入）
                                             新增一首「整理中」的歌（songs.js＋空的歌詞）
 
 拍點與副歌高潮（音訊分析）
@@ -240,8 +241,15 @@ async function main() {
       return write(core.editLines(id, sug.map(x => ({ n: x.n, acts: x.acts })), {}, db));
     }
 
-    case "add":
-      return write(core.addSong({ id: opt.id, yt: opt.yt, ja: opt.ja, zh: opt.zh, en: opt.en, ro: opt.ro, len: opt.len, date: opt.date, cover: !!opt.cover }));
+    case "add": {
+      // --nico：只在 niconico 的歌。縮圖網址一定從 niconico 查；歌名、長度、日期沒給就用查到的
+      let nicoThumb, len = opt.len, date = opt.date;
+      if (opt.nico) {
+        const info = await core.niconicoInfo(opt.nico);
+        nicoThumb = info.thumb; len = len || info.len; date = date || info.date;
+      }
+      return write(core.addSong({ id: opt.id, yt: opt.yt, nico: opt.nico, nicoThumb, ja: opt.ja, zh: opt.zh, en: opt.en, ro: opt.ro, len, date, cover: !!opt.cover }));
+    }
 
     case "meta": {
       need(id, "要給 id");

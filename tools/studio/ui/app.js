@@ -98,9 +98,64 @@
   const lvlOf = l => (l._lvl === "none" ? "low" : l._lvl);
   const isRed = l => !isGap(l) && (l._lvl === "low" || l._lvl === "none");
 
-  // ── 播放器：YouTube，載不到就用模擬時鐘（還是可以編輯時間軸） ──
+  // ── niconico 嵌入播放器（只在 niconico 的歌，songs.js 的 nico）──
+  // embed.nicovideo.jp 的 postMessage 介面（非官方文件，2026-12 實測，跟網站 app.js 的 NicoPlayer 同一套規則）：
+  // 時間是毫秒、約 0.27 秒回報一次（中間用時鐘補，最多補 0.4 秒）；playerStatus 2 播放、3 暫停、4 播完；
+  // 影片真的開始走之前送 seek 會被吃掉，所以先記著，等回報的時間 > 0 才跳；不能調速度
+  const NICO_ORIGIN = "https://embed.nicovideo.jp";
+  const isNicoId = id => /^(sm|so|nm)\d+$/.test(id || "");
+  function nicoPlayer(host, videoId, { onReady, onError } = {}) {
+    let st = 0, cur = 0, curAt = performance.now(), dur = 0, loaded = false, started = false, pendSeek = null, seekT = null, seekAt = 0, wantPlay = false, dead = false, lastSend = 0, seekTimer = 0;
+    const f = document.createElement("iframe");
+    f.id = "yt"; f.title = "niconico"; f.allow = "autoplay; fullscreen; encrypted-media";
+    // 工作站整頁是 no-referrer，但 niconico 的嵌入播放器沒有來源就不啟動（不回任何訊息）：這個 iframe 只送來源網域（不含路徑）
+    f.referrerPolicy = "strict-origin-when-cross-origin";
+    f.src = `${NICO_ORIGIN}/watch/${encodeURIComponent(videoId)}?jsapi=1&playerId=1`;
+    host.replaceWith(f);
+    const send = (eventName, data) => { if (f.contentWindow) f.contentWindow.postMessage(Object.assign({ eventName, playerId: "1", sourceConnectorType: 1 }, data ? { data } : {}), NICO_ORIGIN); };
+    const doSeek = ms => { send("seek", { time: Math.round(ms) }); cur = seekT = ms; curAt = seekAt = performance.now(); };
+    const onMsg = e => {
+      if (dead || e.origin !== NICO_ORIGIN || e.source !== f.contentWindow) return;
+      const d = e.data || {}, x = d.data || {};
+      if (d.eventName === "loadComplete") {
+        loaded = true;
+        if (x.videoInfo && x.videoInfo.lengthInSeconds) dur = x.videoInfo.lengthInSeconds * 1000;
+        send("commentVisibilityChange", { commentVisibility: false });  // 彈幕會蓋住畫面
+        if (wantPlay) send("play");
+        if (onReady) onReady();
+      } else if (d.eventName === "playerMetadataChange") {
+        if (x.duration > 0) dur = x.duration;
+        if (!started && st === 2 && x.currentTime > 0) { started = true; if (pendSeek != null) { doSeek(pendSeek); pendSeek = null; return; } }
+        if (pendSeek != null || !Number.isFinite(x.currentTime)) return;
+        if (seekT != null && performance.now() - seekAt < 1200 && Math.abs(x.currentTime - seekT) > 1500) return;
+        seekT = null; cur = x.currentTime; curAt = performance.now();
+      } else if (d.eventName === "playerStatusChange") {
+        if ([2, 3, 4].includes(x.playerStatus)) { if (st === 2) cur += Math.min(400, performance.now() - curAt); curAt = performance.now(); st = x.playerStatus; }
+      } else if (d.eventName === "error" && onError) onError();
+    };
+    addEventListener("message", onMsg);
+    return {
+      time: () => Math.max(0, Math.min(dur || Infinity, cur + (st === 2 ? Math.min(400, performance.now() - curAt) : 0))) / 1000,
+      playing: () => st === 2,
+      play: () => { wantPlay = true; if (loaded) send("play"); },
+      pause: () => { wantPlay = false; if (loaded) send("pause"); },
+      // 拖曳時間軸會一直叫 seek：放開（final）或隔 0.15 秒才真的送，中間只更新顯示的時間
+      seek: (sec, final) => {
+        const ms = Math.max(0, sec) * 1000; cur = ms; curAt = performance.now();
+        if (!started) { pendSeek = ms; return; }
+        clearTimeout(seekTimer);
+        const now = performance.now();
+        if (final || now - lastSend > 150) { lastSend = now; doSeek(ms); }
+        else seekTimer = setTimeout(() => { lastSend = performance.now(); doSeek(ms); }, 150);
+      },
+      duration: () => dur / 1000,
+      destroy: () => { dead = true; clearTimeout(seekTimer); removeEventListener("message", onMsg); const d = document.createElement("div"); d.id = "yt"; f.replaceWith(d); }
+    };
+  }
+
+  // ── 播放器：YouTube（只在 niconico 的歌用 niconico），載不到就用模擬時鐘（還是可以編輯時間軸） ──
   const player = (() => {
-    let yt = null, ready = false, mode = "none", rate = 1;
+    let yt = null, ready = false, mode = "none", rate = 1, nico = null;
     const fake = { t: 0, playing: false, last: 0 };
     const tick = () => { if (fake.playing) { const n = performance.now(); fake.t = Math.min(DUR(), fake.t + ((n - fake.last) / 1000) * rate); fake.last = n; if (fake.t >= DUR()) fake.playing = false; } };
     let apiP = null;
@@ -126,6 +181,17 @@
     async function load(videoId) {
       fake.t = 0; fake.playing = false;
       want = videoId;
+      if (nico) { nico.destroy(); nico = null; if (mode === "nico") mode = "none"; }
+      if (isNicoId(videoId)) {
+        // YouTube 播放器先拆掉（它會留一個 iframe），換成 niconico 的
+        want = null;
+        if (yt) { try { yt.destroy(); } catch (e) {} yt = null; ready = false; }
+        if (!$("yt")) { const d = document.createElement("div"); d.id = "yt"; $("video").prepend(d); }
+        if (mode === "yt") mode = "none";
+        nico = nicoPlayer($("yt"), videoId, { onReady: () => { mode = "nico"; $("video").classList.add("ready"); if (rate !== 1) toast("niconico 的影片不能調整播放速度，會用原速播放"); }, onError: () => { $("video").classList.remove("ready"); useFake(true); } });
+        setTimeout(() => { if (nico && mode !== "nico") useFake(); }, 8000);
+        return;
+      }
       await loadApi();
       if (want !== videoId) return; // 等 API 的時候又切歌了，交給最後一次
       if (!(window.YT && window.YT.Player)) { useFake(); return; }
@@ -145,21 +211,21 @@
       } // 還沒 ready：want 留著，onReady 時載入
     }
     function useFake(force) {
-      if (mode === "yt" && !force) return;
+      if ((mode === "yt" || mode === "nico") && !force) return;
       mode = "fake";
-      $("ph").innerHTML = `<div style="text-align:center;font-size:15px;font-weight:500;line-height:1.7;padding:20px;letter-spacing:normal">YouTube 載入不了<br><span style="opacity:.7;font-size:13px">先用模擬時鐘：時間軸、打點照常可以用，只是沒有畫面和聲音</span></div>`;
+      $("ph").innerHTML = `<div style="text-align:center;font-size:15px;font-weight:500;line-height:1.7;padding:20px;letter-spacing:normal">${nico ? "niconico" : "YouTube"} 載入不了<br><span style="opacity:.7;font-size:13px">先用模擬時鐘：時間軸、打點照常可以用，只是沒有畫面和聲音</span></div>`;
     }
     return {
       load,
       mode: () => mode,
-      time() { if (mode === "yt") { try { return yt.getCurrentTime() || 0; } catch (e) { return 0; } } tick(); return fake.t; },
-      playing() { if (mode === "yt") { try { return yt.getPlayerState() === 1; } catch (e) { return false; } } return fake.playing; },
-      play() { if (mode === "yt") { try { yt.playVideo(); } catch (e) {} } else { fake.last = performance.now(); fake.playing = true; } },
-      pause() { if (mode === "yt") { try { yt.pauseVideo(); } catch (e) {} } else { tick(); fake.playing = false; } },
-      seek(t, final = true) { t = Math.max(0, Math.min(DUR(), t)); if (mode === "yt") { try { yt.seekTo(t, final); } catch (e) {} } else { fake.t = t; fake.last = performance.now(); } },
+      time() { if (mode === "nico") return nico.time(); if (mode === "yt") { try { return yt.getCurrentTime() || 0; } catch (e) { return 0; } } tick(); return fake.t; },
+      playing() { if (mode === "nico") return nico.playing(); if (mode === "yt") { try { return yt.getPlayerState() === 1; } catch (e) { return false; } } return fake.playing; },
+      play() { if (mode === "nico") { nico.play(); return; } if (mode === "yt") { try { yt.playVideo(); } catch (e) {} } else { fake.last = performance.now(); fake.playing = true; } },
+      pause() { if (mode === "nico") { nico.pause(); return; } if (mode === "yt") { try { yt.pauseVideo(); } catch (e) {} } else { tick(); fake.playing = false; } },
+      seek(t, final = true) { t = Math.max(0, Math.min(DUR(), t)); if (mode === "nico") { nico.seek(t, final); return; } if (mode === "yt") { try { yt.seekTo(t, final); } catch (e) {} } else { fake.t = t; fake.last = performance.now(); } },
       jump(t) { this.seek(t, true); this.play(); }, // 點到哪就從哪播
-      rate(r) { rate = r; if (mode === "yt") { try { yt.setPlaybackRate(r); } catch (e) {} } },
-      duration() { if (mode === "yt") { try { return yt.getDuration() || 0; } catch (e) { return 0; } } return 0; }
+      rate(r) { rate = r; if (mode === "nico") { if (r !== 1) toast("niconico 的影片不能調整播放速度，會用原速播放"); return; } if (mode === "yt") { try { yt.setPlaybackRate(r); } catch (e) {} } },
+      duration() { if (mode === "nico") return nico.duration(); if (mode === "yt") { try { return yt.getDuration() || 0; } catch (e) { return 0; } } return 0; }
     };
   })();
 
@@ -236,7 +302,7 @@
       sel = new Set(L.length ? [Math.max(0, first)] : []); anchor = Math.max(0, first);
       $("video").classList.remove("ready");
       $("ph").textContent = d.song.ja;
-      player.load(ver ? ver.yt : d.song.yt);
+      player.load(ver ? ver.yt : d.song.yt || d.song.nico || "");
     } else {
       for (const i of [...sel]) if (i >= L.length) sel.delete(i);
       if (!sel.size && L.length) sel.add(Math.min(anchor, L.length - 1));
@@ -284,7 +350,7 @@
     sel = new Set(L.length ? [0] : []); anchor = 0;
     $("video").classList.remove("ready");
     $("ph").textContent = D.song.ja;
-    player.load(ver ? ver.yt : D.song.yt);
+    player.load(ver ? ver.yt : D.song.yt || D.song.nico || "");
     checkDraft();
     if (ver && !L.length && $("banner").hidden) {
       const other = D.live.youtubeId && D.live.youtubeId !== ver.yt ? `這首的現場版目前是「${D.live.concert || D.live.youtubeId}」，存檔會換成這一場。` : "";
