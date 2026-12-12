@@ -1,0 +1,436 @@
+<!doctype html><html><head><meta charset="utf-8">
+<style>html,body{margin:0;background:#070b16}canvas{display:block}</style>
+<script src="data.js"></script></head><body>
+<canvas id="c" width="1920" height="1080"></canvas>
+<script>
+// ── Ado 應援指南 資訊視覺化 motion graphic：render(t) 只看時間，逐幀輸出 ──
+const W = 1920, H = 1080, BPM = 120, BEAT = 60 / BPM, DUR = 44;
+const cv = document.getElementById("c"), g = cv.getContext("2d");
+const D = window.DATA;
+const C = {
+  bg: "#070b16", ink: "#f4f6fb", dim: "#8d97ad", faint: "#2a3550", line: "rgba(140,160,200,.14)",
+  orig: "#02b4f5", collab: "#ffd84a", cover: "#ff7aa8",
+};
+const ACT = [ // 網站的動作色與名稱
+  ["sing", "大合唱", "#02b4f5"], ["clap", "拍手", "#7fd8ff"], ["wave", "舉手揮動", "#ffd84a"],
+  ["call", "喊聲", "#ff7aa8"], ["listen", "安靜聽", "#9aa5bd"], ["gesture", "手勢", "#b88cff"], ["jump", "跳躍", "#5fd68a"],
+];
+const ACTC = Object.fromEntries(ACT.map(a => [a[0], a[2]]));
+const PENS = [ // 主色首數（songs.js PEN，排除 ? 預測）
+  ["赤", "紅", 16, "#ff3b4a"], ["青", "藍", 14, "#2f6bff"], ["水", "水藍", 10, "#4fd8ff"], ["白", "白", 10, "#f2f4f8"],
+  ["桃", "粉紅", 5, "#ff7ab8"], ["橙", "橘", 5, "#ff9a2e"], ["紫", "紫", 4, "#a46bff"], ["黄", "黃", 3, "#ffe14a"],
+  ["緑", "綠", 3, "#3ee07a"], ["彩", "彩色", 3, "rainbow"],
+];
+// ── 工具
+const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+const lerp = (a, b, k) => a + (b - a) * k;
+const prog = (t, t0, d) => clamp((t - t0) / d);
+const eo3 = k => 1 - Math.pow(1 - k, 3);
+const eo5 = k => 1 - Math.pow(1 - k, 5);
+const eio = k => k < .5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+const eback = k => { const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(k - 1, 3) + c1 * Math.pow(k - 1, 2); };
+const fmt = n => Math.round(n).toLocaleString("en-US");
+function font(size, w = 700) { return `${w === 800 ? "800" : w === 400 ? "400" : "700"} ${size}px LS, sans-serif`; }
+function txt(s, x, y, { size = 40, w = 700, color = C.ink, align = "left", alpha = 1, ls = 0, base = "alphabetic" } = {}) {
+  if (alpha <= 0) return 0;
+  g.save(); g.globalAlpha *= alpha; g.font = font(size, w); g.fillStyle = color; g.textAlign = align; g.textBaseline = base;
+  g.letterSpacing = ls + "px"; g.fillText(s, x, y); const m = g.measureText(s).width; g.restore(); return m;
+}
+function measure(s, size, w = 700, ls = 0) { g.save(); g.font = font(size, w); g.letterSpacing = ls + "px"; const m = g.measureText(s).width; g.restore(); return m; }
+function rr(x, y, w, h, r) { g.beginPath(); g.roundRect(x, y, w, h, r); }
+// 進場：淡入＋上移；出場：淡出＋上移
+function inout(t, t0, t1, din = .5, dout = .35) {
+  const a = eo3(prog(t, t0, din)), b = eio(prog(t, t1 - dout, dout));
+  return { a: a * (1 - b), dy: (1 - a) * 36 - b * 28 };
+}
+const SCENES = [ // 起訖、章節
+  [0, 10, "01", "曲庫"], [10, 16, "02", "歌詞"], [16, 22, "03", "應援動作"], [22, 27, "04", "手燈"],
+  [27, 32, "05", "BPM"], [32, 37, "06", "座位"], [37, 41, "07", "持續更新"], [41, 44, "", ""],
+];
+// ── 預先算好的版面
+const songs = D.songs.slice().sort((a, b) => a.date < b.date ? -1 : 1);
+const TYPEC = { orig: C.orig, collab: C.collab, cover: C.cover };
+// 場景 1：20×8 格
+const G1 = { x: 940, y: 390, p: 42, s: 34, cols: 20 };
+songs.forEach((s, i) => { s.gx = G1.x + (i % G1.cols) * G1.p; s.gy = G1.y + Math.floor(i / G1.cols) * G1.p; s.i = i; });
+// 場景 2：年份堆疊（每年 3 格寬，原創在下）
+const YEARS = [2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025, 2026];
+const G2 = { x0: 330, dx: 168, base: 880, p: 30, s: 25 };
+const yc = {};
+YEARS.forEach(y => { yc[y] = { orig: 0, collab: 0, cover: 0, n: 0 }; });
+const order = { orig: 0, collab: 1, cover: 2 };
+YEARS.forEach((y, yi) => {
+  const list = songs.filter(s => s.y === y).sort((a, b) => order[a.t] - order[b.t]);
+  list.forEach((s, k) => { s.bx = G2.x0 + yi * G2.dx + (k % 3) * G2.p - G2.p; s.by = G2.base - G2.p - Math.floor(k / 3) * G2.p; yc[y][s.t]++; yc[y].n++; });
+});
+// 場景 3：歌詞條碼
+const BC = { x0: 150, x1: 1770, y0: 410, pitch: 4.4 };
+const bcW = (BC.x1 - BC.x0) / songs.length;
+// 場景 6：BPM 蜂群圖
+const BX = b => lerp(230, 1690, (b - 70) / 140);
+const bpmSongs = songs.filter(s => s.bpm).sort((a, b) => a.bpm - b.bpm);
+{ const placed = []; const R = 13;
+  bpmSongs.forEach(s => { const x = BX(s.bpm); let off = 0;
+    for (let k = 0; k < 40; k++) { const cand = k === 0 ? 0 : (k % 2 ? 1 : -1) * Math.ceil(k / 2) * (R * 2 + 3);
+      if (!placed.some(p => Math.hypot(p.x - x, p.y - cand) < R * 2 + 2)) { off = cand; break; } }
+    s.sx = x; s.sy = off; placed.push({ x, y: off }); });
+  bpmSongs.forEach((s, i) => s.rank = i); }
+// 場景 7：有明座位圖（舞台在上）
+const AR = D.venues["ariake-arena"];
+const pts = AR.pts; let minx = 1e9, maxx = -1e9, minz = 1e9, maxz = -1e9;
+pts.forEach(p => { minx = Math.min(minx, p[0]); maxx = Math.max(maxx, p[0]); minz = Math.min(minz, p[1]); maxz = Math.max(maxz, p[1]); });
+const stageTop = AR.cage[1] < (minz + maxz) / 2; // 籠子在 z 小的那端 → 放上面
+const SM = { cx: 1260, cy: 585, scale: Math.min(820 / (maxx - minx), 760 / (maxz - minz)) };
+const mapXY = (x, z) => { const zz = stageTop ? z : -z, mz = stageTop ? (minz + maxz) / 2 : -(minz + maxz) / 2;
+  return [SM.cx + (x - (minx + maxx) / 2) * SM.scale, SM.cy + (zz - mz) * SM.scale]; };
+const seatXY = pts.map(p => mapXY(p[0], p[1]));
+const distCol = d => { const k = clamp(d / 100); // 近：青 → 中：紫 → 遠：深藍
+  const a = [79, 227, 255], b = [122, 92, 255], c = [44, 50, 120];
+  const m = k < .45 ? a.map((v, i) => lerp(v, b[i], k / .45)) : b.map((v, i) => lerp(v, c[i], (k - .45) / .55));
+  return `rgb(${m[0] | 0},${m[1] | 0},${m[2] | 0})`; };
+const seatCol = pts.map(p => distCol(p[2]));
+const DS = pts.map(p => p[2]).sort((a, b) => a - b);
+const A2 = pts.findIndex(p => p[3] === "A2" && p[4] === 3 && p[5] === 20), DD = pts.findIndex(p => p[3] === "D" && p[4] === 16 && p[5] === 48);
+// ── 背景與常駐元素
+const GLOW = [[0, "#0a6fd8"], [10, "#3a2aa8"], [16, "#0a6fd8"], [22, "#b0204a"], [27, "#0a8f9a"], [32, "#4a2ad8"], [37, "#0a6fd8"], [41, "#1a4fd8"]];
+function background(t) {
+  g.fillStyle = C.bg; g.fillRect(0, 0, W, H);
+  let col = GLOW[0][1]; GLOW.forEach(([t0, c]) => { if (t >= t0) col = c; });
+  const gr = g.createRadialGradient(1500, 180, 0, 1500, 180, 1100);
+  gr.addColorStop(0, col + "38"); gr.addColorStop(1, col + "00"); g.fillStyle = gr; g.fillRect(0, 0, W, H);
+  const gr2 = g.createRadialGradient(200, 1000, 0, 200, 1000, 800);
+  gr2.addColorStop(0, "#02b4f514"); gr2.addColorStop(1, "#02b4f500"); g.fillStyle = gr2; g.fillRect(0, 0, W, H);
+  // 點陣格
+  g.fillStyle = "rgba(160,180,220,.07)";
+  for (let x = 60; x < W; x += 60) for (let y = 60; y < H; y += 60) g.fillRect(x - 1, y - 1, 2, 2);
+}
+function chrome(t) {
+  const a = 1 - eio(prog(t, 40.7, .4));
+  const a0 = eo3(prog(t, .1, .6));
+  g.save(); g.globalAlpha = a * a0;
+  g.fillStyle = C.orig; g.beginPath(); g.arc(88, 74, 9, 0, 7); g.fill();
+  txt("ADO 應援指南", 108, 84, { size: 26, w: 800, ls: 2 });
+  txt("ado.kuti.cc", W - 80, 84, { size: 26, w: 700, color: C.dim, align: "right", ls: 1 });
+  // 章節
+  const sc = SCENES.find(s => t >= s[0] && t < s[1]);
+  if (sc && sc[2]) {
+    const k = eo3(prog(t, sc[0] + .1, .4));
+    txt(sc[2], 80, H - 70, { size: 26, w: 800, color: C.orig, alpha: k });
+    txt(sc[3], 124, H - 70, { size: 26, w: 700, color: C.dim, alpha: k });
+  }
+  // 進度條
+  g.fillStyle = "rgba(255,255,255,.08)"; g.fillRect(80, H - 46, W - 160, 3);
+  g.fillStyle = C.orig; g.fillRect(80, H - 46, (W - 160) * clamp(t / 40.7), 3);
+  g.restore();
+}
+// ── 場景 1＋2：159 個色塊 → 年表
+function scene12(t) {
+  if (t > 10.2) return;
+  // 左側文字（場景 1）
+  { const io = inout(t, .25, 5.0);
+    g.save(); g.translate(0, io.dy); g.globalAlpha = io.a;
+    txt("ADO FAN CHANT GUIDE", 150, 330, { size: 26, w: 800, color: C.orig, ls: 6 });
+    const shown = songs.filter(s => t >= .35 + s.i * .011).length;
+    const bump = 1 + .07 * Math.sin(Math.PI * prog(t, 2.12, .3));
+    g.save(); g.translate(142, 600); g.scale(bump, bump);
+    const nw = txt(fmt(shown), 0, 0, { size: 250, w: 800, ls: -6, color: shown === 159 ? C.ink : "#dfe5f2" });
+    txt("首", 8 + nw + 6, 0, { size: 80, w: 800 });
+    g.restore();
+    const s2 = eo3(prog(t, 2.3, .5));
+    txt("Ado 的原創、合作、翻唱", 150, 690, { size: 42, w: 700, alpha: s2, color: "#dfe5f2" });
+    txt("整理成一個應援練習網站", 150, 750, { size: 42, w: 700, alpha: eo3(prog(t, 2.5, .5)), color: "#dfe5f2" });
+    g.restore(); }
+  // 圖例
+  { const io = inout(t, 2.7, 9.9);
+    const items = [["orig", "原創", 58], ["collab", "合作", 16], ["cover", "翻唱", 85]];
+    const morph = eio(prog(t, 5.0, 1.0));
+    const lx = lerp(G1.x, 1220, morph), ly = lerp(G1.y + 8 * G1.p + 40, 250, morph);
+    let x = lx;
+    items.forEach(([k, name, n], j) => {
+      const a = io.a * eo3(prog(t, 2.7 + j * .12, .4));
+      g.save(); g.globalAlpha = a; g.fillStyle = TYPEC[k]; rr(x, ly - 24, 26, 26, 6); g.fill(); g.restore();
+      const w1 = txt(name, x + 38, ly, { size: 30, w: 700, alpha: a, color: "#dfe5f2" });
+      const w2 = txt(String(n), x + 46 + w1, ly, { size: 30, w: 800, alpha: a, color: TYPEC[k] });
+      x += 46 + w1 + w2 + 42;
+    }); }
+  // 色塊
+  const ex = 1 - eio(prog(t, 9.6, .5));
+  songs.forEach(s => {
+    const ap = prog(t, .35 + s.i * .011, .28); if (ap <= 0) return;
+    const m = eio(prog(t, 5.0 + (s.i % 40) * .006 + (s.y - 2018) * .03, 1.0));
+    const x = lerp(s.gx, s.bx, m), y = lerp(s.gy, s.by, m), sz = lerp(G1.s, G2.s, m);
+    const sc = eback(ap) * (0.7 + 0.3 * ex);
+    // 2022 強調
+    const hl = s.y === 2022 && s.t === "orig" ? eo3(prog(t, 7.0, .4)) : 0;
+    const dimOther = (s.y !== 2022 || s.t !== "orig") ? 1 - .55 * eo3(prog(t, 7.0, .4)) * (1 - eio(prog(t, 9.0, .4))) : 1;
+    g.save(); g.globalAlpha = clamp(ap * 3) * ex * dimOther;
+    g.translate(x + sz / 2, y + sz / 2 - (1 - ex) * 40); g.scale(sc, sc);
+    g.fillStyle = TYPEC[s.t]; if (hl) { g.shadowColor = C.orig; g.shadowBlur = 18 * hl; }
+    rr(-sz / 2, -sz / 2, sz, sz, 5 + (1 - m) * 2); g.fill(); g.restore();
+  });
+  // 場景 2 的文字與軸
+  { const io = inout(t, 5.5, 9.9);
+    g.save(); g.translate(0, io.dy); g.globalAlpha = io.a;
+    txt("2018 → 2026", 150, 270, { size: 92, w: 800, ls: -2 });
+    txt("每一年的 Ado：原創・合作・翻唱", 152, 336, { size: 36, w: 700, color: C.dim });
+    g.restore();
+    const ax = eo3(prog(t, 5.6, .7));
+    g.save(); g.globalAlpha = io.a; g.fillStyle = "rgba(200,210,235,.25)"; g.fillRect(250, G2.base + 6, 1460 * ax, 2); g.restore();
+    YEARS.forEach((y, yi) => {
+      const x = G2.x0 + yi * G2.dx + G2.s / 2;
+      const a = io.a * eo3(prog(t, 5.8 + yi * .05, .4));
+      txt(String(y), x, G2.base + 50, { size: 26, w: 700, color: y === 2022 ? C.ink : C.dim, align: "center", alpha: a });
+      const top = G2.base - G2.p - Math.floor((yc[y].n - 1) / 3) * G2.p;
+      txt(String(yc[y].n), x, top - 18, { size: 28, w: 800, align: "center", alpha: io.a * eo3(prog(t, 6.3 + yi * .05, .4)) });
+    });
+    // 2022 標註
+    const k = eo3(prog(t, 7.1, .5)) * (1 - eio(prog(t, 9.0, .4)));
+    if (k > 0) {
+      const x = G2.x0 + 4 * G2.dx + G2.s / 2, top = G2.base - G2.p - Math.floor((yc[2022].n - 1) / 3) * G2.p - 70;
+      g.save(); g.globalAlpha = k; g.strokeStyle = C.orig; g.lineWidth = 3;
+      g.beginPath(); g.moveTo(x, top); g.lineTo(x, top - 60 * k); g.lineTo(x + 70 * k, top - 60 * k); g.stroke(); g.restore();
+      txt("2022", x + 86, top - 70, { size: 30, w: 800, color: C.orig, alpha: k });
+      txt("一年 18 首原創", x + 86, top - 30, { size: 30, w: 700, alpha: k });
+    }
+  }
+}
+// ── 場景 3：歌詞條碼
+function scene3(t) {
+  if (t < 9.8 || t > 16.2) return;
+  const io = inout(t, 10.0, 16.0);
+  const sweep = eio(prog(t, 10.1, 1.6)), hlS = eio(prog(t, 12.4, 1.8));
+  g.save(); g.globalAlpha = io.a;
+  songs.forEach((s, i) => {
+    const x = BC.x0 + i * bcW, colK = clamp((sweep * songs.length - i) / 6); if (colK <= 0) return;
+    const L = D.lyr[s.id] || []; const hk = clamp((hlS * songs.length - i) / 4);
+    for (let j = 0; j < L.length; j++) {
+      const y = BC.y0 + j * BC.pitch * (0.6 + 0.4 * colK); if (y > 960) break;
+      const a = L[j];
+      if (a && hk > 0) { g.fillStyle = ACTC[a] || C.orig; g.globalAlpha = io.a * (0.35 + 0.65 * hk); g.fillRect(x, y, bcW - 3, 3.4); }
+      else { g.fillStyle = "#3a4766"; g.globalAlpha = io.a * colK * (a ? 1 : .85); g.fillRect(x, y, bcW - 3, 2.2); }
+    }
+  });
+  g.restore();
+  // 文字
+  g.save(); g.translate(0, io.dy); g.globalAlpha = io.a;
+  const n = 6732 * sweep;
+  const w = txt(fmt(n), 150, 280, { size: 120, w: 800, ls: -3 });
+  txt("句歌詞", 162 + w, 280, { size: 52, w: 800 });
+  txt("每一句都有中文翻譯", 152, 345, { size: 36, w: 700, color: C.dim, alpha: eo3(prog(t, 11.0, .5)) });
+  const k = eo3(prog(t, 12.4, .5));
+  if (k > 0) {
+    const n2 = 517 * eo5(prog(t, 12.4, 1.8));
+    const x0 = 1180;
+    txt("其中", x0, 280, { size: 44, w: 700, alpha: k });
+    const w2 = txt(fmt(n2), x0 + 100, 280, { size: 96, w: 800, color: C.orig, alpha: k, ls: -2 });
+    txt("句要跟著應援", x0 + 112 + w2, 280, { size: 44, w: 700, alpha: k });
+    txt("分布在 48 首歌", x0, 345, { size: 36, w: 700, color: C.dim, alpha: eo3(prog(t, 13.2, .5)) });
+  }
+  g.restore();
+}
+// ── 場景 4：7 種動作
+const ACTN = { sing: 201, clap: 137, wave: 119, call: 45, listen: 21, gesture: 18, jump: 2 };
+function scene4(t) {
+  if (t < 15.8 || t > 22.2) return;
+  const io = inout(t, 16.0, 22.0);
+  g.save(); g.translate(0, io.dy); g.globalAlpha = io.a;
+  const w = txt("517", 150, 250, { size: 92, w: 800, ls: -2, color: C.orig });
+  txt("句，7 種動作", 160 + w, 250, { size: 64, w: 800 });
+  txt("網站把每一句要做的動作標成不同顏色", 152, 314, { size: 34, w: 700, color: C.dim });
+  ACT.forEach(([k, name, col], i) => {
+    const t0 = 16.5 + i * .28, y = 400 + i * 86, a = eo3(prog(t, t0, .45)), gw = eo5(prog(t, t0 + .1, .9));
+    if (a <= 0) return;
+    g.save(); g.globalAlpha = io.a * a; g.translate(-30 * (1 - a), 0);
+    g.fillStyle = col; g.beginPath(); g.arc(172, y - 14, 13, 0, 7); g.fill();
+    txt(name, 200, y, { size: 40, w: 800 });
+    const bw = 1080 * ACTN[k] / 201 * gw, bx = 470;
+    g.fillStyle = "rgba(255,255,255,.05)"; rr(bx, y - 40, 1080, 40, 20); g.fill();
+    if (bw > 1) { const gr = g.createLinearGradient(bx, 0, bx + bw, 0); gr.addColorStop(0, col + "99"); gr.addColorStop(1, col);
+      g.fillStyle = gr; rr(bx, y - 40, Math.max(bw, 40 * gw), 40, 20); g.fill(); }
+    txt(fmt(ACTN[k] * gw), bx + Math.max(bw, 40 * gw) + 22, y - 6, { size: 40, w: 800, color: col });
+    g.restore();
+  });
+  g.restore();
+}
+// ── 場景 5：手燈
+function scene5(t) {
+  if (t < 21.8 || t > 27.2) return;
+  const io = inout(t, 22.0, 27.0);
+  g.save(); g.translate(0, io.dy); g.globalAlpha = io.a;
+  txt("手燈該亮什麼顏色", 150, 250, { size: 80, w: 800 });
+  txt("73 首有出處的手燈顏色（主色）", 152, 314, { size: 34, w: 700, color: C.dim });
+  g.restore();
+  const px = 1180, py = 1010, N = PENS.length;
+  const sway = Math.sin(2 * Math.PI * (t - 22) / (BEAT * 4)) * 0.05;
+  PENS.forEach(([ch, name, n, col], i) => {
+    const t0 = 22.4 + i * .09, gk = eback(prog(t, t0, .7)), a = eo3(prog(t, t0, .3)) * io.a; if (a <= 0) return;
+    const ang = lerp(-0.92, 0.92, i / (N - 1)) + sway * (1 - Math.abs(i - 4.5) / 9);
+    const len = (170 + n * 30) * gk;
+    g.save(); g.translate(px, py); g.rotate(ang); g.globalAlpha = a;
+    // 握把
+    g.fillStyle = "#1c2233"; rr(-15, -150, 30, 150, 8); g.fill();
+    g.fillStyle = "#2b3348"; rr(-15, -150, 30, 18, 6); g.fill();
+    // 光管
+    let fill = col;
+    if (col === "rainbow") { const gr = g.createLinearGradient(0, -150, 0, -150 - len);
+      ["#ff3b4a", "#ff9a2e", "#ffe14a", "#3ee07a", "#4fd8ff", "#2f6bff", "#a46bff"].forEach((c, j) => gr.addColorStop(j / 6, c)); fill = gr; }
+    g.shadowColor = col === "rainbow" ? "#ff7ab8" : col; g.shadowBlur = 36;
+    g.fillStyle = fill; rr(-12, -150 - len, 24, len, 12); g.fill();
+    g.shadowBlur = 0; g.fillStyle = "rgba(255,255,255,.55)"; rr(-4, -146 - len, 6, len - 10, 3); g.fill();
+    g.restore();
+    // 標籤（在光管頂端外側）
+    const tipR = 150 + len + 46, tx = px + Math.sin(ang) * tipR, ty = py - Math.cos(ang) * tipR;
+    const la = eo3(prog(t, t0 + .45, .35)) * io.a;
+    txt(String(n), tx, ty - 6, { size: 38, w: 800, align: "center", alpha: la });
+    txt(name, tx, ty + 28, { size: 24, w: 700, align: "center", color: C.dim, alpha: la });
+  });
+}
+// ── 場景 6：BPM
+function scene6(t) {
+  if (t < 26.8 || t > 32.2) return;
+  const io = inout(t, 27.0, 32.0);
+  g.save(); g.translate(0, io.dy); g.globalAlpha = io.a;
+  const lo = Math.round(lerp(140, 76, eo5(prog(t, 27.3, 1.0)))), hi = Math.round(lerp(140, 200, eo5(prog(t, 27.3, 1.0))));
+  const w1 = txt("BPM", 150, 250, { size: 64, w: 800, color: C.dim });
+  txt(`${lo} → ${hi}`, 170 + w1, 250, { size: 92, w: 800, ls: -2 });
+  txt("79 首歌的速度：每個點都照自己的 BPM 跳", 152, 314, { size: 34, w: 700, color: C.dim });
+  g.restore();
+  const ay = 650, ak = eo3(prog(t, 27.2, .7));
+  g.save(); g.globalAlpha = io.a;
+  g.fillStyle = "rgba(200,210,235,.22)"; g.fillRect(BX(70), ay + 170, (BX(210) - BX(70)) * ak, 2);
+  for (let b = 70; b <= 210; b += 10) { const a = ak * eo3(prog(t, 27.3 + (b - 70) / 140 * .5, .3));
+    g.globalAlpha = io.a * a; g.fillRect(BX(b) - 1, ay + 164, 2, 12);
+    txt(String(b), BX(b), ay + 206, { size: 22, w: 700, color: C.dim, align: "center", alpha: io.a * a }); }
+  // 中位數
+  const mk = eo3(prog(t, 29.0, .5));
+  if (mk > 0) { g.globalAlpha = io.a * mk * .7; g.setLineDash([6, 8]); g.strokeStyle = C.ink; g.lineWidth = 2;
+    g.beginPath(); g.moveTo(BX(140), ay - 190); g.lineTo(BX(140), ay + 160); g.stroke(); g.setLineDash([]);
+    txt("中位數 140", BX(140), ay - 205, { size: 26, w: 800, align: "center", alpha: io.a * mk }); }
+  g.restore();
+  bpmSongs.forEach(s => {
+    const t0 = 27.4 + s.rank * .014, ap = prog(t, t0, .35); if (ap <= 0) return;
+    const ph = ((t - t0) * s.bpm / 60) % 1, pulse = 1 + .45 * Math.pow(1 - ph, 6);
+    const r = 11 * eback(ap) * pulse;
+    g.save(); g.globalAlpha = io.a * clamp(ap * 3);
+    g.fillStyle = TYPEC[s.t]; g.shadowColor = TYPEC[s.t]; g.shadowBlur = 14 * Math.pow(1 - ph, 4);
+    g.beginPath(); g.arc(s.sx, ay + s.sy, Math.max(0, r), 0, 7); g.fill(); g.restore();
+  });
+  // 兩端標註
+  const ends = [[bpmSongs[0], "世界のつづき", "最慢"], [bpmSongs[bpmSongs.length - 1], "ヒバナ", "最快"]];
+  ends.forEach(([s, name, tag], j) => {
+    const k = eo3(prog(t, 28.6 + j * .25, .5)) * io.a; if (k <= 0) return;
+    const x = s.sx, y = ay + s.sy, dir = j ? -1 : 1;
+    g.save(); g.globalAlpha = k; g.strokeStyle = C.ink; g.lineWidth = 2;
+    g.beginPath(); g.arc(x, y, 20, 0, 7); g.stroke();
+    g.beginPath(); g.moveTo(x, y - 20); g.lineTo(x, y - 110); g.stroke(); g.restore();
+    txt(`${tag} ${s.bpm}`, x, y - 160, { size: 30, w: 800, align: "center", alpha: k, color: TYPEC[s.t] });
+    txt(name, x, y - 124, { size: 26, w: 700, align: "center", alpha: k });
+  });
+  // 圖例
+  { let x = 1240; const ly = 314; [["orig", "原創"], ["collab", "合作"], ["cover", "翻唱"]].forEach(([k, n], j) => {
+      const a = io.a * eo3(prog(t, 27.6 + j * .1, .4));
+      g.save(); g.globalAlpha = a; g.fillStyle = TYPEC[k]; g.beginPath(); g.arc(x + 11, ly - 11, 11, 0, 7); g.fill(); g.restore();
+      x += 34 + txt(n, x + 30, ly, { size: 28, w: 700, alpha: a, color: "#dfe5f2" }) + 30; }); }
+}
+// ── 場景 7：有明座位
+function scene7(t) {
+  if (t < 31.8 || t > 37.2) return;
+  const io = inout(t, 32.0, 37.0);
+  const R = lerp(0, 110, eio(prog(t, 32.05, 1.6)));
+  g.save(); g.globalAlpha = io.a;
+  for (let i = 0; i < pts.length; i++) {
+    const d = pts[i][2]; if (d > R) continue;
+    const edge = clamp((R - d) / 6);
+    g.fillStyle = edge < 1 ? "#ffffff" : seatCol[i];
+    const [x, y] = seatXY[i]; g.fillRect(x - 1.1, y - 1.1, 2.2, 2.2);
+  }
+  // 籠子
+  const [cx, cy] = mapXY(AR.cage[0], AR.cage[1]);
+  const pr = (t * 2) % 1;
+  g.strokeStyle = "#ffffff"; g.lineWidth = 2; g.globalAlpha = io.a * (1 - pr) * eo3(prog(t, 32.0, .3));
+  g.beginPath(); g.arc(cx, cy, 10 + pr * 40, 0, 7); g.stroke();
+  g.globalAlpha = io.a; g.fillStyle = "#fff"; g.beginPath(); g.arc(cx, cy, 8, 0, 7); g.fill();
+  txt("Ado", cx, cy - 22, { size: 26, w: 800, align: "center", alpha: io.a * eo3(prog(t, 32.2, .3)) });
+  // 兩個座位
+  [[A2, "地板 A2 區 3 排 20 號", 34.0, -1], [DD, "D 區 16 排 48 號", 34.6, 1]].forEach(([idx, name, t0, side]) => {
+    const k = eo3(prog(t, t0, .5)); if (k <= 0) return;
+    const [x, y] = seatXY[idx], p = pts[idx];
+    g.save(); g.globalAlpha = io.a * k;
+    g.strokeStyle = "rgba(255,255,255,.75)"; g.setLineDash([5, 7]); g.lineDashOffset = -t * 30; g.lineWidth = 2;
+    g.beginPath(); g.moveTo(cx, cy); g.lineTo(lerp(cx, x, k), lerp(cy, y, k)); g.stroke(); g.setLineDash([]);
+    g.fillStyle = "#fff"; g.beginPath(); g.arc(x, y, 9, 0, 7); g.fill();
+    g.strokeStyle = "#fff"; g.lineWidth = 3; g.beginPath(); g.arc(x, y, 18 + 4 * Math.sin(t * 6), 0, 7); g.stroke();
+    // 標籤卡
+    const lx = side < 0 ? x - 360 : x + 46, ly = side < 0 ? y + 40 : y - 70;
+    g.fillStyle = "rgba(7,11,22,.82)"; rr(lx, ly, 320, 104, 16); g.fill();
+    g.strokeStyle = "rgba(255,255,255,.18)"; g.lineWidth = 1.5; rr(lx, ly, 320, 104, 16); g.stroke();
+    g.restore();
+    txt(name, lx + 22, ly + 38, { size: 24, w: 700, color: C.dim, alpha: io.a * k });
+    const dv = Math.round(p[2] * eo5(prog(t, t0, 1.0)));
+    const w = txt("≈" + dv, lx + 20, ly + 88, { size: 52, w: 800, alpha: io.a * k, color: distCol(p[2]) === "" ? C.ink : C.ink });
+    txt("m", lx + 26 + w, ly + 88, { size: 30, w: 800, alpha: io.a * k, color: C.dim });
+  });
+  g.restore();
+  // 左側文字
+  g.save(); g.translate(0, io.dy); g.globalAlpha = io.a;
+  let lo = 0, hi = DS.length; while (lo < hi) { const m = (lo + hi) >> 1; if (DS[m] <= R) lo = m + 1; else hi = m; } const n = lo;
+  txt(fmt(n), 150, 400, { size: 120, w: 800, ls: -3 });
+  txt("個座位", 152, 470, { size: 52, w: 800 });
+  txt("有明競技場 3D 模型", 152, 540, { size: 34, w: 700, color: C.dim, alpha: eo3(prog(t, 32.6, .4)) });
+  txt("輸入座號", 152, 640, { size: 46, w: 800, alpha: eo3(prog(t, 33.2, .4)) });
+  txt("算你離 Ado 多遠", 152, 702, { size: 46, w: 800, color: C.orig, alpha: eo3(prog(t, 33.4, .4)) });
+  // 距離色階
+  const lk = eo3(prog(t, 33.0, .5));
+  if (lk > 0) { const lx = 152, ly = 790; for (let i = 0; i < 300; i++) { g.fillStyle = distCol(i / 3); g.globalAlpha = io.a * lk; g.fillRect(lx + i, ly, 1.2, 12); }
+    txt("近", lx, ly + 44, { size: 22, w: 700, color: C.dim, alpha: io.a * lk });
+    txt("100 m", lx + 300, ly + 44, { size: 22, w: 700, color: C.dim, align: "right", alpha: io.a * lk }); }
+  txt("巡迴三個場館共 39,962 席（模型推估）", 152, 900, { size: 26, w: 700, color: C.dim, alpha: eo3(prog(t, 35.4, .5)) });
+  g.restore();
+}
+// ── 場景 8：數字卡
+function scene8(t) {
+  if (t < 36.8 || t > 41.2) return;
+  const io = inout(t, 37.0, 41.0);
+  g.save(); g.translate(0, io.dy); g.globalAlpha = io.a;
+  txt("持續更新中", 150, 250, { size: 80, w: 800 });
+  g.restore();
+  const cards = [[3, "種語言", "中文・English・日本語", C.orig], [28, "支官方現場影片", "MV／Live 一鍵切換", C.cover], [48, "天", "從第一版上線到現在", C.collab], [266, "次更新", "每一版都記在更新紀錄", "#5fd68a"]];
+  cards.forEach(([n, unit, sub, col], i) => {
+    const t0 = 37.3 + i * .22, k = eback(prog(t, t0, .6)), a = eo3(prog(t, t0, .35)) * io.a; if (a <= 0) return;
+    const x = 150 + i * 412, y = 360 + (1 - k) * 60;
+    g.save(); g.globalAlpha = a;
+    g.fillStyle = "rgba(255,255,255,.045)"; rr(x, y, 380, 420, 28); g.fill();
+    g.strokeStyle = "rgba(255,255,255,.1)"; g.lineWidth = 1.5; rr(x, y, 380, 420, 28); g.stroke();
+    g.fillStyle = col; rr(x + 36, y + 40, 46, 6, 3); g.fill();
+    g.restore();
+    const v = n * eo5(prog(t, t0, 1.1));
+    txt(fmt(v), x + 34, y + 220, { size: 140, w: 800, ls: -4, alpha: a });
+    txt(unit, x + 38, y + 290, { size: 40, w: 800, alpha: a, color: col });
+    txt(sub, x + 38, y + 360, { size: 26, w: 700, alpha: a, color: C.dim });
+  });
+}
+// ── 場景 9：收尾
+function scene9(t) {
+  if (t < 40.8) return;
+  const k = eo3(prog(t, 41.0, .7));
+  // 背景回到 159 色塊（淡）
+  songs.forEach(s => { const a = eo3(prog(t, 41.0 + s.i * .004, .5)) * .16; if (a <= 0) return;
+    const x = 96 + (s.i % 20) * 88, y = 170 + Math.floor(s.i / 20) * 88;
+    g.save(); g.globalAlpha = a; g.fillStyle = TYPEC[s.t]; rr(x, y, 72, 72, 10); g.fill(); g.restore(); });
+  g.save(); g.fillStyle = "rgba(7,11,22,.55)"; g.globalAlpha = k; g.fillRect(0, 0, W, H); g.restore();
+  const dy = (1 - k) * 30;
+  g.save(); g.globalAlpha = k; g.fillStyle = C.orig; g.beginPath(); g.arc(W / 2 - measure("Ado 應援指南", 128, 800) / 2 - 44, 470 + dy, 20, 0, 7); g.fill(); g.restore();
+  txt("Ado 應援指南", W / 2 + 20, 516 + dy, { size: 128, w: 800, align: "center", alpha: k, ls: -1 });
+  txt("ado.kuti.cc", W / 2, 616 + dy, { size: 56, w: 800, align: "center", color: C.orig, alpha: eo3(prog(t, 41.3, .6)), ls: 2 });
+  txt("非官方粉絲製作・中文 / English / 日本語", W / 2, 700 + dy, { size: 28, w: 700, align: "center", color: C.dim, alpha: eo3(prog(t, 41.6, .6)) });
+}
+window.render = t => {
+  g.save(); background(t);
+  scene12(t); scene3(t); scene4(t); scene5(t); scene6(t); scene7(t); scene8(t); scene9(t);
+  chrome(t);
+  g.restore();
+};
+// 字型
+const faces = [["Rg", 400], ["Bd", 700], ["Eb", 800]].map(([f, w]) => new FontFace("LS", `url(file:///Users/kuti/Library/Fonts/LINESeedTW_TTF_${f}.ttf)`, { weight: String(w) }));
+Promise.all(faces.map(f => f.load())).then(fs => { fs.forEach(f => document.fonts.add(f)); window.READY = true; render(0); });
+</script></body></html>

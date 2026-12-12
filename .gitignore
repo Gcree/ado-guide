@@ -25,3 +25,10 @@ tools/studio/config.json
 
 # 新歌工作站的 Python 環境
 tools/studio/py/.venv/
+
+# 網站展示影片：成片、配樂、音效和中間檔另外保存，不進 repo（research/showcase/）
+research/showcase/**/*.mp4
+research/showcase/**/*.mov
+research/showcase/**/*.wav
+research/showcase/**/*.mp3
+research/showcase/**/src/out/

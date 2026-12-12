@@ -1,0 +1,16 @@
+import { launch, mobileCtx, BASE, HIDE } from "./lib.mjs"; import { startRec } from "./rec.mjs";
+const b = await launch(); const c = await mobileCtx(b); const p = await c.newPage();
+p.on("pageerror", e => console.log("ERR", e.message));
+const click = sel => p.evaluate(s => document.querySelector(s)?.click(), sel);
+await p.goto(BASE + "venue/ariake-arena/?seat=A2-3-20&song=senbonzakura&src=mv&from=song&t=48", { waitUntil: "load" });
+await p.addStyleTag({ content: HIDE });
+await p.waitForTimeout(6000);
+await click('[data-mode="ado"]');
+await p.waitForTimeout(500);
+const r = await startRec(p, "venue-modes");
+await p.waitForTimeout(6000); r.mark("over");
+await click('[data-mode="over"]');
+await p.waitForTimeout(5000); r.mark("seat");
+await click('[data-mode="seat"]');
+await p.waitForTimeout(5000);
+await r.stop(); await b.close();

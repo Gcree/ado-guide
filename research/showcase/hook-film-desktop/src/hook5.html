@@ -1,0 +1,479 @@
+<!doctype html><html><head><meta charset="utf-8">
+<style>html,body{margin:0;background:#070b16}canvas{display:block}</style>
+<script src="data.js"></script></head><body>
+<canvas id="c" width="1920" height="1080"></canvas>
+<script>
+// ── Ado 應援指南「只有你亮錯色」：render(t) 只看時間，逐幀輸出 ──
+const W = 1920, H = 1080, BEAT = 0.5, DUR = 38;
+const cv = document.getElementById("c"), g = cv.getContext("2d");
+const D = window.DATA;
+const C = { bg: "#070b16", ink: "#f4f6fb", dim: "#8d97ad", blue: "#02b4f5", pen: "#2f6bff", orange: "#ff9a2e", yellow: "#ffd84a", pink: "#ff7aa8", red: "#ff4d5e", green: "#5fd68a" };
+const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+const lerp = (a, b, k) => a + (b - a) * k;
+const prog = (t, t0, d) => clamp((t - t0) / d);
+const eo3 = k => 1 - Math.pow(1 - k, 3), eo5 = k => 1 - Math.pow(1 - k, 5);
+const eio = k => k < .5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+const ei3 = k => k * k * k;
+const eback = k => { const c1 = 1.9, c3 = c1 + 1; return 1 + c3 * Math.pow(k - 1, 3) + c1 * Math.pow(k - 1, 2); };
+const fmt = n => Math.round(n).toLocaleString("en-US");
+const font = (size, w = 700) => `${w} ${size}px LS, sans-serif`;
+function txt(s, x, y, { size = 40, w = 700, color = C.ink, align = "left", alpha = 1, ls = 0 } = {}) {
+  if (alpha <= 0) return 0;
+  g.save(); g.globalAlpha *= alpha; g.font = font(size, w); g.fillStyle = color; g.textAlign = align; g.textBaseline = "alphabetic";
+  g.letterSpacing = ls + "px"; g.fillText(s, x, y); const m = g.measureText(s).width; g.restore(); return m;
+}
+function measure(s, size, w = 700, ls = 0) { g.save(); g.font = font(size, w); g.letterSpacing = ls + "px"; const m = g.measureText(s).width; g.restore(); return m; }
+function rr(x, y, w, h, r) { g.beginPath(); g.roundRect(x, y, w, h, r); }
+// 逐字彈出（每個字從下方遮罩升起），t1 之後往上收
+function ktxt(s, x, y, t, t0, { size = 80, w = 800, color = C.ink, stagger = .028, dur = .32, t1 = 1e9, align = "left", alpha = 1, colors = null, cut = false } = {}) {
+  if (t < t0) return 0; const opts_cut = cut;
+  const chars = [...s]; const total = measure(s, size, w);
+  let cx = align === "center" ? x - total / 2 : align === "right" ? x - total : x;
+  const out = opts_cut ? (t >= t1 ? 1 : 0) : eio(prog(t, t1, .28));
+  if (out >= 1) return total;
+  g.save(); g.font = font(size, w); g.textBaseline = "alphabetic";
+  g.beginPath(); g.rect(cx - 40, y - size * 1.15, total + 80, size * 1.45); g.clip();
+  chars.forEach((ch, i) => {
+    const k = eo5(prog(t, t0 + i * stagger, dur)); const cw = g.measureText(ch).width;
+    if (k > 0) { g.globalAlpha = alpha * Math.min(1, k * 1.5); g.fillStyle = colors ? (colors[i] || color) : color;
+      g.fillText(ch, cx, y + (1 - k) * size * .9 - out * size * 1.2); }
+    cx += cw;
+  });
+  g.restore(); return total;
+}
+const beatPulse = t => Math.exp(-((t % BEAT) / BEAT) * 5);
+let SHAKE = 0;
+// ── 有明競技場人海
+const AR = D.venues["ariake-arena"], pts = AR.pts;
+let minx = 1e9, maxx = -1e9, minz = 1e9, maxz = -1e9;
+pts.forEach(p => { minx = Math.min(minx, p[0]); maxx = Math.max(maxx, p[0]); minz = Math.min(minz, p[1]); maxz = Math.max(maxz, p[1]); });
+const stageTop = AR.cage[1] < (minz + maxz) / 2;
+const BS = Math.max(1800 / (maxx - minx), 1000 / (maxz - minz));
+const base = (x, z) => [960 + (x - (minx + maxx) / 2) * BS, 520 + ((stageTop ? z : -z) - (stageTop ? (minz + maxz) / 2 : -(minz + maxz) / 2)) * BS];
+const SXY = pts.map(p => base(p[0], p[1]));
+const SCOL = pts.map((p, i) => ((i * 2654435761) >>> 0) % 7 < 4 ? 0 : 1);
+const YOU = pts.findIndex(p => p[3] === "A2" && p[4] === 3 && p[5] === 20);
+const [YX, YY] = SXY[YOU];
+const [CGX, CGY] = base(AR.cage[0], AR.cage[1]);
+const PEN = ["#3d7bff", "#ff3b55"];   // うっせぇわ：青赤
+function heyK(t, hs) { let k = 0; for (const h of hs) { if (t >= h - .06 && t < h + .9) k = Math.max(k, t < h ? (t - h + .06) / .06 : Math.exp(-(t - h) * 4.5)); } return k; }
+function crowd(t, cam, { bright = 1, you = "sway", heys = [] } = {}) {
+  const s = cam.s, ox = 960 - cam.x * s, oy = 540 - cam.y * s;
+  g.fillStyle = "#04060d"; g.fillRect(0, 0, W, H);
+  g.save(); g.setTransform(s, 0, 0, s, ox, oy);
+  // 舞台光
+  const gr = g.createRadialGradient(CGX, CGY, 0, CGX, CGY, 130); gr.addColorStop(0, "rgba(190,215,255,.4)"); gr.addColorStop(1, "rgba(255,255,255,0)");
+  g.fillStyle = gr; g.fillRect(CGX - 300, CGY - 300, 600, 600);
+  g.fillStyle = "rgba(255,255,255,.9)"; g.fillRect(CGX - 9, CGY - 9, 18, 18);
+  // 可見範圍
+  const vx0 = -ox / s - 20, vx1 = (W - ox) / s + 20, vy0 = -oy / s - 20, vy1 = (H - oy) / s + 20;
+  const L = 5.2, ph = t / (2 * BEAT) * Math.PI * 2, hk = heyK(t, heys);
+  const pulse = .7 + .3 * beatPulse(t);
+  g.lineCap = "round"; g.globalCompositeOperation = "lighter";
+  for (const pass of [0, 1]) {
+    for (const ci of [0, 1]) {
+      g.beginPath();
+      for (let i = 0; i < SXY.length; i++) {
+        if (SCOL[i] !== ci || i === YOU) continue; const [x, y] = SXY[i];
+        if (x < vx0 || x > vx1 || y < vy0 || y > vy1) continue;
+        const a = .55 * Math.sin(ph - x * .006 + y * .002) * (1 - .85 * hk), l = L * (1 + .75 * hk), yy = y - 1.6 * hk;
+        g.moveTo(x, yy); g.lineTo(x + Math.sin(a) * l, yy - Math.cos(a) * l);
+      }
+      g.strokeStyle = PEN[ci];
+      g.globalAlpha = Math.min(1, (pass ? .95 : .16) * pulse * bright * (1 + .6 * hk)); g.lineWidth = pass ? 1.7 : 5.5 + 2 * hk; g.stroke();
+    }
+  }
+  // 你
+  { const down = you === "down", join = you === "join";
+    const k = join ? hk : 0;
+    const a = down ? 2.45 + .04 * Math.sin(t * 1.3) : .55 * Math.sin(ph - YX * .006 + YY * .002) * (1 - .85 * k);
+    const l = L * (down ? .85 : 1 + .75 * k), yy = YY - 1.6 * k;
+    for (const pass of [0, 1]) { g.beginPath(); g.moveTo(YX, yy); g.lineTo(YX + Math.sin(a) * l, yy - Math.cos(a) * l);
+      g.strokeStyle = down ? "#6f86b8" : PEN[0]; g.globalAlpha = down ? (pass ? .9 : .18) : (pass ? 1 : .35 * (1 + k)); g.lineWidth = pass ? 1.9 : 7 + 3 * k; g.stroke(); } }
+  g.restore();
+  g.globalCompositeOperation = "source-over";
+  // 邊緣暗角
+  const vg = g.createRadialGradient(960, 560, 300, 960, 560, 1150); vg.addColorStop(0, "rgba(4,6,13,0)"); vg.addColorStop(1, "rgba(4,6,13,.85)");
+  g.fillStyle = vg; g.fillRect(0, 0, W, H);
+  return [(YX - cam.x) * s + 960, (YY - cam.y) * s + 540];
+}
+const HEYPOS = [[250, 200], [640, 150], [1180, 170], [1640, 260], [1760, 560], [1460, 420], [330, 470], [120, 640], [1700, 820], [560, 330], [1380, 140], [900, 110]];
+function heyPops(t, hs, { avoid = null, n = 12 } = {}) {
+  hs.forEach((h, hi) => { if (t < h - .02 || t > h + .75) return;
+    for (let j = 0; j < n; j++) { const [x0, y0] = HEYPOS[(j + hi * 5) % HEYPOS.length]; const x = x0 + ((j * 53 + hi * 97) % 80) - 40, y = y0 + ((j * 31 + hi * 61) % 60) - 30;
+      if (avoid && Math.hypot(x - avoid[0], y - avoid[1]) < 260) continue;
+      const tj = h + (j % 4) * .012, k = eback(prog(t, tj, .18)), a = clamp(prog(t, tj, .05)) * (1 - prog(t, h + .42, .3));
+      if (a <= 0) continue; const sz = 46 + (j * 37 % 5) * 9;
+      g.save(); g.translate(x, y - 30 * prog(t, tj, .7)); g.rotate(((j % 5) - 2) * .06); g.scale(k, k);
+      txt("Hey!", 0, 0, { size: sz, w: 800, color: j % 3 ? C.ink : (j % 2 ? "#ff8a9b" : "#8fb3ff"), align: "center", alpha: a * .92 }); g.restore(); } });
+}
+function youRing(x, y, t, k, col = C.pen, label = "你") {
+  if (k <= 0) return;
+  const r = 30 + 6 * beatPulse(t);
+  g.save(); g.globalAlpha = k; g.strokeStyle = col; g.lineWidth = 3;
+  g.beginPath(); g.arc(x, y - 14, r, 0, 7); g.stroke();
+  g.globalAlpha = k * .35; g.beginPath(); g.arc(x, y - 14, r + 14 + 10 * ((t * 2) % 1), 0, 7); g.stroke();
+  g.restore();
+  txt(label, x + r + 16, y - 2, { size: 40, w: 800, color: col, alpha: k });
+}
+function bottomShade(a = 1) {
+  const gr = g.createLinearGradient(0, 560, 0, H); gr.addColorStop(0, "rgba(4,6,13,0)"); gr.addColorStop(1, `rgba(4,6,13,${.88 * a})`);
+  g.fillStyle = gr; g.fillRect(0, 560, W, H - 560);
+}
+// ── 網站實錄畫面（Reel 版錄的手機畫面，1080×1920）
+const IMG = new Map();
+function loadImg(src) { if (IMG.has(src)) return IMG.get(src); const im = new Image(); const p = new Promise(r => { im.onload = () => r(im); im.onerror = () => r(null); }); im.src = src; IMG.set(src, p); return p; }
+const CARD = { cx: 1262, cy: 585, w: 1160, h: 652 };   // 桌面版 16:9
+async function card(t, seq, nFrames, t0, src, { k = 1, accent = C.blue, dy = 0, scale = 1 } = {}) {
+  const fi = clamp(Math.round((t - t0) * 60), 0, nFrames - 1) + 1;
+  const im = await loadImg(`cf/${seq}/${String(fi).padStart(4, "0")}.jpg`);
+  const w = CARD.w * scale, h = CARD.h * scale, x = CARD.cx - w / 2, y = CARD.cy - h / 2 + dy;
+  g.save(); g.globalAlpha = k;
+  g.shadowColor = accent + "66"; g.shadowBlur = 70; g.fillStyle = "#0b1020"; rr(x - 10, y - 10, w + 20, h + 20, 44); g.fill(); g.shadowBlur = 0;
+  g.save(); rr(x, y, w, h, 34); g.clip();
+  if (im) g.drawImage(im, src[0], src[1], src[2], src[3], x, y, w, h);
+  g.restore();
+  g.strokeStyle = "rgba(255,255,255,.16)"; g.lineWidth = 2; rr(x - 10, y - 10, w + 20, h + 20, 44); g.stroke();
+  g.restore();
+}
+// 鏡頭：對準 (cx,cy)，寬 w 的取景框（1080:1340）
+const view = (cx, cy, w) => { const h = w * 1340 / 1080; return [clamp(cx - w / 2, 0, 1080 - w), clamp(cy - h / 2, 0, 1920 - h), w, h]; };
+const vlerp = (a, b, k) => a.map((v, i) => lerp(v, b[i], k));
+// ── 背景（問題／解答段）
+function navy(t, glow = "#0a6fd8") {
+  g.fillStyle = C.bg; g.fillRect(0, 0, W, H);
+  const gr = g.createRadialGradient(1400, 300, 0, 1400, 300, 1100); gr.addColorStop(0, glow + "40"); gr.addColorStop(1, glow + "00"); g.fillStyle = gr; g.fillRect(0, 0, W, H);
+  const p = beatPulse(t);
+  g.fillStyle = `rgba(160,180,220,${.06 + .05 * p})`;
+  for (let x = 60; x < W; x += 60) for (let y = 60; y < H; y += 60) g.fillRect(x - 1, y - 1, 2, 2);
+}
+function chrome(t) {
+  const a = (1 - eio(prog(t, 35.7, .3))) * eo3(prog(t, .2, .4));
+  g.save(); g.globalAlpha = a * .85;
+  g.fillStyle = C.blue; g.beginPath(); g.arc(78, 66, 8, 0, 7); g.fill();
+  txt("ADO 應援指南", 96, 75, { size: 24, w: 800, ls: 2 });
+  txt("ado.kuti.cc", W - 72, 75, { size: 24, w: 700, color: "#b8c2d8", align: "right", ls: 1 });
+  g.restore();
+}
+// ════ 1. HOOK 0–4
+function camHook(t) {
+  let s = 1.4, x = 960, y = 600;
+  const k1 = eio(prog(t, 1.1, 1.0));       // 慢推
+  s = lerp(1.4, 2.6, k1) + .25 * prog(t, 2.0, .5);
+  const k2 = eo5(prog(t, 2.5, .28));       // 落拍猛推
+  s = lerp(s, 9.5, k2) + 1.2 * prog(t, 2.8, 1.2);
+  const kk = Math.min(1, k1 + k2); x = lerp(960, YX, kk); y = lerp(600, YY - 4, kk);
+  return { s, x, y };
+}
+function hook(t) {
+  if (t >= 4.0) return;
+  const cam = camHook(t);
+  const HEY = [1.0, 1.5, 2.5, 3.0];
+  const [ux, uy] = crowd(t, cam, { bright: t > 2.5 ? .8 : 1, you: "down", heys: HEY });
+  bottomShade();
+  heyPops(t, HEY, { avoid: t > 2.4 ? [ux, uy - 40] : null });
+  // 你：靜音那半拍閃
+  const blink = t >= 2.0 && t < 2.5 ? (Math.floor(t * 12) % 2 ? 1 : .2) : 1;
+  youRing(ux + 1.4 * cam.s, uy + 1.7 * cam.s, t, eo3(prog(t, 1.4, .3)) * blink, C.ink, t > 2.5 ? "" : "你");
+  // 你頭上的問號
+  if (t >= 2.5) { const k = eback(prog(t, 2.55, .3)); g.save(); g.translate(ux + 70, uy - 120 + 6 * Math.sin(t * 6)); g.rotate(.12); g.scale(k, k);
+    txt("？", 0, 0, { size: 120, w: 800, color: C.ink, align: "center" }); g.restore(); }
+  // 字
+  const o1 = 2.5;
+  g.save(); g.fillStyle = "rgba(255,59,85,.16)"; g.globalAlpha = eo3(prog(t, .0, .25)) * (t < o1 ? 1 : 0); rr(120, 742, 290, 50, 25); g.fill(); g.restore();
+  txt("♪  うっせぇわ・間奏", 146, 778, { size: 28, w: 800, color: "#ff8a9b", alpha: eo3(prog(t, 0, .25)) * (t < o1 ? 1 : 0) });
+  ktxt("間奏一到，全場一起喊——", 120, 880, t, .05, { size: 76, w: 800, t1: o1, cut: true, stagger: .035, colors: Object.assign([], { 9: "#ff8a9b" }) });
+  ktxt("只有你——", 120, 980, t, 1.5, { size: 76, w: 800, t1: o1, cut: true, stagger: .06 });
+  // payoff
+  if (t >= 2.5) {
+    const k = eback(prog(t, 2.5, .35));
+    g.save(); g.translate(960, 900); g.scale(lerp(1.5, 1, k), lerp(1.5, 1, k));
+    g.globalAlpha = eo3(prog(t, 2.5, .12));
+    const full = "不知道要幹嘛。", x0 = -measure(full, 150, 800) / 2, w0 = measure("不知道", 150, 800);
+    txt("不知道", x0, 0, { size: 150, w: 800 });
+    txt("要幹嘛。", x0 + w0, 0, { size: 150, w: 800, color: "#ff8a9b" });
+    g.restore();
+    txt("（大家在喊 Hey!，你在看大家。）", 960, 990, { size: 34, w: 700, color: "#b8c2d8", align: "center", alpha: eo3(prog(t, 3.0, .3)) });
+    SHAKE = Math.max(SHAKE, 14 * (1 - prog(t, 2.5, .3)));
+  }
+  // 往下一段：藍光從你那支燈漲滿畫面
+  const f = ei3(prog(t, 3.72, .28));
+  if (f > 0) { g.save(); g.fillStyle = C.bg; g.beginPath(); g.arc(ux, uy - 14, 2400 * f, 0, 7); g.fill();
+    g.strokeStyle = C.pen; g.lineWidth = 18; g.globalAlpha = 1 - f; g.stroke(); g.restore(); }
+}
+// ════ 2. 三個問題 4–10
+const QS = [
+  ["01", "副歌要喊什麼？", 4.0],
+  ["02", "什麼時候拍手？", 6.0],
+  ["03", "我的位子，看得到 Ado 嗎？", 8.0],
+];
+function qHead(t, i) {
+  const [n, q, t0] = QS[i]; const t1 = t0 + 2;
+  if (t < t0 || t > t1 + .3) return;
+  const last = i === 2;
+  txt(n, 150, 250, { size: 34, w: 800, color: C.red, alpha: eo3(prog(t, t0, .2)) * (last ? 1 - prog(t, 9.8, .2) : 1 - prog(t, t1 - .2, .2)) });
+  ktxt(q, 150, 360, t, t0 + .02, { size: 100, w: 800, t1: last ? 9.75 : t1 - .25, stagger: .03 });
+}
+function problems(t) {
+  if (t < 4.0 || t >= 10.0) return;
+  navy(t, "#b0204a");
+  // P1：歌詞列捲動＋？？？泡泡
+  if (t < 6.1) {
+    const out = eio(prog(t, 5.75, .3)), a = eo3(prog(t, 4.0, .3)) * (1 - out);
+    const scroll = (t - 4) * 140;
+    g.save(); g.globalAlpha = a; g.beginPath(); g.rect(0, 430, W, 560); g.clip();
+    for (let r = -2; r < 12; r++) {
+      const y = 470 + r * 86 - (scroll % 86); const idx = r + Math.floor(scroll / 86);
+      const cur = Math.abs(y - 700) < 43; const wv = 360 + ((idx * 9301 + 49297) % 233280) / 233280 * 520;
+      g.fillStyle = cur ? "rgba(255,255,255,.22)" : "rgba(255,255,255,.07)"; rr(150, y, wv, 40, 12); g.fill();
+      g.fillStyle = cur ? "rgba(255,255,255,.12)" : "rgba(255,255,255,.04)"; rr(150, y + 48, wv * .6, 18, 9); g.fill();
+    }
+    g.restore();
+    // 泡泡
+    const kb = eback(prog(t, 4.45, .4)), wob = Math.sin(t * 18) * 4 * (1 - prog(t, 4.45, 1));
+    if (kb > 0) { g.save(); g.globalAlpha = a; g.translate(1300, 690); g.scale(kb, kb); g.rotate(wob * .01);
+      g.fillStyle = "rgba(255,77,94,.14)"; g.strokeStyle = C.red; g.lineWidth = 4; rr(-230, -110, 460, 220, 40); g.fill(); g.stroke();
+      g.beginPath(); g.moveTo(-160, 108); g.lineTo(-210, 170); g.lineTo(-100, 108); g.fill();
+      g.restore();
+      txt("？？？", 1300, 735, { size: 120, w: 800, color: C.red, align: "center", alpha: a * clamp(kb) });
+      txt("喊聲", 1300, 560, { size: 30, w: 800, color: "#ff98a3", align: "center", alpha: a * clamp(kb) }); }
+  }
+  // P2：拍點軌道，你的拍手慢半拍
+  if (t >= 5.9 && t < 8.1) {
+    const a = eo3(prog(t, 6.0, .25)) * (1 - eio(prog(t, 7.75, .3)));
+    const px = 760, yT = 720, sp = 240; // 每拍 240px
+    g.save(); g.globalAlpha = a;
+    g.fillStyle = "rgba(255,255,255,.08)"; g.fillRect(0, yT - 3, W, 6);
+    for (let b = -4; b < 16; b++) { const bt = 6 + b * BEAT; const x = px + (bt - t) * sp / BEAT;
+      if (x < -50 || x > W + 50) continue; g.fillStyle = "rgba(255,255,255,.55)"; g.beginPath(); g.arc(x, yT, 14, 0, 7); g.fill(); }
+    // 判定線
+    g.fillStyle = "rgba(95,214,138,.9)"; g.fillRect(px - 2, yT - 120, 4, 240);
+    txt("拍點", px, yT - 140, { size: 28, w: 800, color: C.green, align: "center" });
+    g.restore();
+    for (let b = 1; b <= 3; b++) { const tc = 6 + b * BEAT + .17; if (t < tc) continue; // 你按下去的時候
+      const x = px + (tc - t) * sp / BEAT; const k = eback(prog(t, tc, .25));
+      g.save(); g.globalAlpha = a; g.translate(x, yT); g.scale(k, k); g.fillStyle = C.red; g.beginPath(); g.arc(0, 0, 30, 0, 7); g.fill(); g.restore();
+      txt("拍", x, yT + 14, { size: 34, w: 800, align: "center", alpha: a * clamp(k) });
+      txt("慢半拍", x, yT + 90, { size: 30, w: 800, color: "#ff98a3", align: "center", alpha: a * eo3(prog(t, tc, .2)) * (1 - prog(t, tc + .45, .2)) });
+      SHAKE = Math.max(SHAKE, 6 * (1 - prog(t, tc, .12)));
+    }
+  }
+  // P3：票根＋？？m
+  if (t >= 7.9) {
+    const k = eback(prog(t, 8.05, .45)), a = eo3(prog(t, 8.0, .25));
+    const out = eio(prog(t, 9.45, .3));
+    g.save(); g.globalAlpha = a; g.translate(lerp(960, 960, 0), 690 + out * 600); g.scale(lerp(.8, 1, k), lerp(.8, 1, k)); g.rotate(-.03 + out * .2);
+    g.fillStyle = "#f2efe6"; rr(-430, -150, 860, 300, 22); g.fill();
+    g.strokeStyle = "rgba(0,0,0,.25)"; g.setLineDash([10, 10]); g.lineWidth = 3; g.beginPath(); g.moveTo(190, -140); g.lineTo(190, 140); g.stroke(); g.setLineDash([]);
+    g.restore();
+    g.save(); g.globalAlpha = a; g.translate(960, 690 + out * 600); g.scale(lerp(.8, 1, k), lerp(.8, 1, k)); g.rotate(-.03 + out * .2);
+    txt("有明競技場", -390, -70, { size: 32, w: 800, color: "#5a6070" });
+    txt("地板 A2 區", -390, 10, { size: 64, w: 800, color: "#141824" });
+    txt("3 排 20 號", -390, 90, { size: 64, w: 800, color: "#141824" });
+    txt("到 Ado", 310, -50, { size: 28, w: 800, color: "#5a6070", align: "center" });
+    const blink = Math.floor(t * 4) % 2 ? 1 : .35;
+    txt("？？m", 310, 40, { size: 64, w: 800, color: C.red, align: "center", alpha: blink });
+    g.restore();
+  }
+  for (let i = 0; i < 3; i++) qHead(t, i);
+  // 上揚：三個問題縮成小卡疊在左邊（9.5–10）
+  const kq = eio(prog(t, 9.55, .4));
+  if (kq > 0) QS.forEach(([n, q], i) => {
+    const y = lerp(1200, 600 + i * 92, eo5(prog(t, 9.55 + i * .07, .35)));
+    g.save(); g.globalAlpha = 1; g.fillStyle = "rgba(255,77,94,.12)"; g.strokeStyle = "rgba(255,77,94,.6)"; g.lineWidth = 2;
+    rr(150, y - 52, measure(q, 40, 800) + 110, 72, 20); g.fill(); g.stroke(); g.restore();
+    txt(n, 176, y - 4, { size: 30, w: 800, color: C.red }); txt(q, 236, y - 4, { size: 40, w: 800 });
+  });
+}
+// ════ 3. 轉折＋產品快切 10–13
+const SHOTS = [ // [序列, 開始秒, 轉場, 標籤, 取景中心 x, y, 寬]
+  ["m0", 10.5, "pop", "首頁：MV 輪播，點了就練", 960, 540, 1920],
+  ["m1", 11.5, "whip", "歌曲練習：159 首都在", 960, 540, 1920],
+  ["m2", 12.5, "iris", "新手須知：第一次去先看", 960, 540, 1920],
+  ["m3", 13.5, "zoom", "2027 巡迴：場次、預習歌單", 960, 500, 1920],
+  ["m4", 14.5, "split", "沉浸導覽：從你的座位看舞台", 960, 540, 1920],
+];
+const MONT = { cx: 960, cy: 532, w: 1540, h: 866 };
+const view16 = (cx, cy, w) => { const h = w * 9 / 16; return [clamp(cx - w / 2, 0, 1920 - w), clamp(cy - h / 2, 0, 1080 - h), w, h]; };
+async function shotImg(seq, n, t0, t) { const fi = clamp(Math.round((t - t0) * 60), 0, n - 1) + 1; return loadImg(`df/${seq}/${String(fi).padStart(4, "0")}.jpg`); }
+function drawShot(im, src, cx, cy, w, h, { a = 1, rot = 0, r = 26, glow = C.blue } = {}) {
+  if (!im || a <= 0) return;
+  g.save(); g.globalAlpha = a; g.translate(cx, cy); g.rotate(rot);
+  g.shadowColor = glow + "55"; g.shadowBlur = 60; g.fillStyle = "#0b1020"; rr(-w / 2 - 8, -h / 2 - 8, w + 16, h + 16, r + 8); g.fill(); g.shadowBlur = 0;
+  g.save(); rr(-w / 2, -h / 2, w, h, r); g.clip(); g.drawImage(im, src[0], src[1], src[2], src[3], -w / 2, -h / 2, w, h); g.restore();
+  g.strokeStyle = "rgba(255,255,255,.18)"; g.lineWidth = 2; rr(-w / 2 - 8, -h / 2 - 8, w + 16, h + 16, r + 8); g.stroke();
+  g.restore();
+}
+function shotLabel(s, t, t0) {
+  const k = eo5(prog(t, t0 + .06, .2)); if (k <= 0) return;
+  const w = measure(s, 30, 800) + 48, x = MONT.cx - w / 2, y = MONT.cy + MONT.h / 2 + 18 + (1 - k) * 20;
+  g.save(); g.globalAlpha = k; g.fillStyle = "rgba(7,11,22,.82)"; rr(x, y, w, 56, 28); g.fill(); g.restore();
+  txt(s, x + 24, y + 39, { size: 30, w: 800, alpha: k });
+}
+async function montage(t) {
+  if (t < 10.0 || t >= 17.0) return;
+  navy(t, "#0a6fd8");
+  // 10.0–10.5：轉折句
+  ktxt("所以我做了一個網站，", 960, 600, t, 10.0, { size: 104, w: 800, align: "center", t1: 10.42, stagger: .026, cut: true });
+  if (t < 10.5) return;
+  const i = SHOTS.reduce((m, s, j) => t >= s[1] ? j : m, 0);
+  // 12.6 之後：最後一張縮到解答卡的位置
+  const shrink = eio(prog(t, 15.5, .5));
+  const draw = async (j, k, mode, prev) => {
+    const s = SHOTS[j]; const im = await shotImg(s[0], j === SHOTS.length - 1 ? 156 : 84, s[1], t);
+    const src = view16(s[4], s[5], s[6] / (1 + .08 * prog(t, s[1], 1.2)));   // 慢推
+    let cx = MONT.cx, cy = MONT.cy, w = MONT.w, h = MONT.h, a = 1, rot = 0;
+    if (j === SHOTS.length - 1 && shrink > 0) { cx = lerp(cx, CARD.cx, shrink); cy = lerp(cy, CARD.cy, shrink); w = lerp(w, CARD.w, shrink); h = lerp(h, CARD.h, shrink); }
+    if (prev) { // 被換掉的那張
+      if (mode === "whip") cx -= eio(k) * 2100, rot = -.04 * k;
+      else if (mode === "zoom") { const z = 1 + 1.4 * ei3(k); w *= z; h *= z; a = 1 - k; }
+      else if (mode === "split") a = 1 - k;
+      else if (mode === "pop") a = 1;
+    } else {
+      if (mode === "pop") { const z = lerp(.55, 1, eback(k)); w *= z; h *= z; rot = (1 - k) * .08; a = clamp(k * 3); }
+      else if (mode === "whip") cx += (1 - eo5(k)) * 2100, rot = .04 * (1 - k);
+      else if (mode === "zoom") { const z = lerp(.7, 1, eo5(k)); w *= z; h *= z; a = clamp(k * 2); }
+    }
+    if (!prev && mode === "iris") { g.save(); g.beginPath(); g.arc(cx, cy, 1150 * eo3(k), 0, 7); g.clip(); drawShot(im, src, cx, cy, w, h, { a, rot }); g.restore(); return; }
+    if (!prev && mode === "split") { // 上下兩半從相反方向滑進來
+      for (const half of [0, 1]) { g.save(); g.beginPath(); g.rect(0, half ? cy : 0, W, half ? H - cy : cy); g.clip();
+        drawShot(im, src, cx + (half ? 1 : -1) * (1 - eo5(k)) * 1900, cy, w, h, { a, rot }); g.restore(); } return; }
+    drawShot(im, src, cx, cy, w, h, { a, rot });
+  };
+  const s = SHOTS[i], k = prog(t, s[1], .3);
+  if (k < 1 && i > 0) await draw(i - 1, k, s[2], true);
+  await draw(i, k, s[2], false);
+  if (shrink <= 0) shotLabel(s[3], t, s[1]);
+  // 拍點閃白
+  const fl = 1 - prog(t, s[1], .08); if (fl > 0) { g.save(); g.globalAlpha = fl * .35; g.fillStyle = "#fff"; g.fillRect(0, 0, W, H); g.restore(); }
+  { const pb = 1 + .05 * Math.sin(Math.PI * prog(t, 16.0, .25)) + .04 * Math.sin(Math.PI * prog(t, 16.5, .25));
+    g.save(); g.translate(110, 500); g.scale(pb, pb);
+    ktxt("全部", 0, -60, t, 15.55, { size: 120, w: 800, t1: 16.72, stagger: .06 });
+    ktxt("標好了。", 0, 80, t, 15.75, { size: 120, w: 800, color: C.blue, t1: 16.72, stagger: .06 });
+    g.restore(); }
+}
+// ════ 4. 三個解答 13–26
+const SOL = [
+  { t0: 16.0, t1: 20.0, tag: "01 喊聲", q: "副歌要喊什麼？", a: ["該喊的地方，", "畫面直接跳給你看。"], n: 517, unit: "句應援", note: "48 首歌，跟著歌詞逐句標好", col: C.pink, glow: "#b0205a" },
+  { t0: 20.0, t1: 24.0, tag: "02 拍手・手燈", q: "什麼時候拍手？亮什麼色？", a: ["拍手、合唱、手燈，", "一首一首標好。"], n: 73, unit: "首手燈色", note: "每首都附來源，唱 是橘、黃", col: C.orange, glow: "#a8501a" },
+  { t0: 24.0, t1: 29.0, tag: "03 座位", q: "我的位子，看得到 Ado 嗎？", a: ["輸入座號，", "直接帶你坐過去。"], n: 17, unit: "m", pre: "≈", nd: 2.3, note: "有明 15,288 席都算好距離（模型推估）", col: C.blue, glow: "#0a6fd8" },
+];
+function solText(t, s, last) {
+  const { t0, t1 } = s; const out = last ? 28.85 : t1 - .25;
+  if (t < t0 || t > out + .4) return;
+  const ao = 1 - eio(prog(t, out, .3)), X = 110;
+  g.save(); g.fillStyle = s.col + "22"; g.globalAlpha = eo3(prog(t, t0, .2)) * ao; rr(X, 236, measure(s.tag, 26, 800) + 40, 46, 23); g.fill(); g.restore();
+  txt(s.tag, X + 20, 268, { size: 26, w: 800, color: s.col, alpha: eo3(prog(t, t0, .2)) * ao });
+  const qw = txt(s.q, X, 352, { size: 38, w: 700, color: C.dim, alpha: eo3(prog(t, t0 + .05, .25)) * ao });
+  const ks = eio(prog(t, t0 + .35, .3)); if (ks > 0) { g.save(); g.globalAlpha = ao; g.fillStyle = C.red; g.fillRect(X - 4, 338, (qw + 8) * ks, 4); g.restore(); }
+  ktxt(s.a[0], X, 460, t, t0 + .5, { size: 60, w: 800, t1: out, stagger: .03 });
+  ktxt(s.a[1], X, 540, t, t0 + .75, { size: 60, w: 800, t1: out, stagger: .03, color: s.col });
+  const nd = s.nd || 1.3; const kn = eo5(prog(t, t0 + nd, s.nd ? .5 : 1.0)), an = eo3(prog(t, t0 + nd, .25)) * ao;
+  if (an > 0) {
+    let x = X;
+    if (s.pre) x += txt(s.pre, x, 750, { size: 110, w: 800, alpha: an, color: s.col });
+    x += txt(fmt(s.n * kn), x, 750, { size: 130, w: 800, ls: -4, alpha: an });
+    txt(s.unit, x + 12, 750, { size: 46, w: 800, alpha: an, color: s.col });
+    txt(s.note, X + 2, 812, { size: 28, w: 700, color: "#b8c2d8", alpha: eo3(prog(t, t0 + nd + .3, .3)) * ao });
+  }
+}
+async function solutions(t) {
+  if (t < 16.0 || t >= 29.3) return;
+  const s = SOL.find(s => t >= s.t0 && t < s.t1) || SOL[2];
+  navy(t, s.glow);
+  SOL.forEach((x, i) => solText(t, x, i === 2));
+  const fly = ei3(prog(t, 28.95, .35));
+  const bump = SOL.reduce((m, x) => Math.max(m, x.t0 > 16.0 ? Math.sin(Math.PI * prog(t, x.t0, .3)) : 0), 0);
+  const sc = 1 + .035 * bump, dx = fly * 1500, rot = fly * .12;
+  let seq, n, t0, v, acc;
+  if (t < 20.0) { seq = "U"; n = 252; t0 = 16.0; acc = C.pink;
+    v = vlerp(view16(960, 540, 1920), view16(630, 875, 760), eio(prog(t, 16.55, .5)));
+  } else if (t < 24.0) { seq = "S"; n = 252; t0 = 20.0; acc = C.orange;
+    v = vlerp(view16(960, 540, 1920), view16(330, 790, 560), eio(prog(t, 20.25, .45)));
+    v = vlerp(v, view16(640, 880, 800), eio(prog(t, 21.6, .45)));
+  } else { seq = "T"; n = 318; t0 = 24.0; acc = C.blue;
+    v = vlerp(view16(420, 330, 1100), view16(960, 540, 1920), eio(prog(t, 25.6, .6)));
+    v = vlerp(v, view16(1580, 640, 820), eio(prog(t, 27.2, .5)));
+  }
+  const im = await shotImg(seq, n, t0, t);
+  drawShot(im, v, CARD.cx + dx, CARD.cy, CARD.w * sc, CARD.h * sc, { a: 1 - fly * .3, rot, glow: acc });
+}
+// ════ 5. 證據：數字疊在產品畫面上 26–30
+const songs = D.songs.slice().sort((a, b) => a.date < b.date ? -1 : 1);
+const PROOF = [
+  [29.0, 159, "首", "Ado 的原創、合作、翻唱都在", "p0", [960, 600, 1920]],
+  [30.0, 6732, "句", "每一句歌詞都有中文翻譯", "p1", [1400, 520, 1000]],
+  [31.0, 3, "種語言", "中文・English・日本語", "lang", null],
+  [32.0, 28, "支", "官方現場影片，MV／Live 一鍵切換", "p3", [640, 380, 1100]],
+];
+async function proof(t) {
+  if (t < 29.0 || t >= 33.0) return;
+  navy(t, "#1a4fd8");
+  const i = PROOF.reduce((m, p, j) => t >= p[0] ? j : m, 0);
+  const [t0, n, unit, note, seq, vw] = PROOF[i];
+  const k = prog(t, t0, .25);
+  // 背景產品畫面：從右邊推進來，整張壓暗
+  const bx = (1 - eo5(k)) * 600, bz = 1 + .05 * prog(t, t0, 1);
+  g.save(); g.globalAlpha = .55;
+  if (seq === "lang") {
+    for (const [j, sq] of ["pz", "pe", "pj"].entries()) { const kj = eo5(prog(t, t0 + j * .08, .3)); const im = await shotImg(sq, 72, t0, t);
+      g.save(); g.beginPath(); g.rect(j * 640, 0, 640, H); g.clip(); drawShot(im, view16(560, 540, 1400), j * 640 + 320, 540 + (1 - kj) * (j % 2 ? -1200 : 1200), 1500, 844, { r: 0, a: 1 }); g.restore();
+      g.fillStyle = "rgba(7,11,22,.6)"; g.fillRect(j * 640 + 638, 0, 4, H); }
+  } else { const im = await shotImg(seq, 72, t0, t); drawShot(im, view16(vw[0], vw[1], vw[2] / bz), 960 + bx, 540, 1920 * 1.02, 1080 * 1.02, { r: 0 }); }
+  g.restore();
+  const vg = g.createRadialGradient(960, 760, 100, 960, 760, 1000); vg.addColorStop(0, "rgba(7,11,22,.85)"); vg.addColorStop(1, "rgba(7,11,22,.35)"); g.fillStyle = vg; g.fillRect(0, 0, W, H);
+  if (seq === "lang") ["中文", "English", "日本語"].forEach((w, j) => txt(w, j * 640 + 320, 200, { size: 56, w: 800, align: "center", color: [C.blue, C.yellow, C.pink][j], alpha: eo3(prog(t, t0 + .1 + j * .1, .25)) }));
+  const kk = eback(k), scl = lerp(1.8, 1, kk);
+  const val = i === 1 ? n * eo5(prog(t, t0, .7)) : n;
+  const ns = 280, nw = measure(fmt(n), ns, 800, -8), uw = measure(unit, 84, 800);
+  g.save(); g.translate(960, 760); g.scale(scl, scl); g.globalAlpha = eo3(prog(t, t0, .1));
+  txt(fmt(val), -(nw + uw + 20) / 2, 0, { size: ns, w: 800, ls: -8 });
+  txt(unit, -(nw + uw + 20) / 2 + nw + 20, 0, { size: 84, w: 800, color: C.blue });
+  g.restore();
+  txt(note, 960, 880, { size: 40, w: 700, color: "#dfe5f2", align: "center", alpha: eo3(prog(t, t0 + .45, .25)) });
+  const fl = 1 - prog(t, t0, .08); if (fl > 0) { g.save(); g.globalAlpha = fl * .3; g.fillStyle = "#fff"; g.fillRect(0, 0, W, H); g.restore(); }
+  SHAKE = Math.max(SHAKE, 16 * (1 - prog(t, t0, .18)));
+}
+// ════ 6. 收尾 30–34
+function camEnd(t) {
+  const k = eio(prog(t, 33.5, 1.8));
+  const s = Math.exp(lerp(Math.log(10.5), Math.log(1.4), k));
+  return { s, x: lerp(YX, 960, k), y: lerp(YY - 4, 600, k) };
+}
+function ending(t) {
+  if (t < 33.0) return;
+  const HEY = [33.5, 34.0];
+  const cam = camEnd(t);
+  const [ux, uy] = crowd(t, cam, { bright: t < 33.5 ? .45 : 1, you: t < 33.5 ? "down" : "join", heys: HEY });
+  bottomShade();
+  heyPops(t, HEY, { avoid: [ux, uy - 40], n: t < 34.5 ? 8 : 12 });
+  // 你也喊了
+  HEY.forEach(h => { if (t < h || t > h + .8) return; const k = eback(prog(t, h, .2)), a = 1 - prog(t, h + .45, .3);
+    g.save(); g.translate(ux, Math.max(110, uy - 110 - 40 * prog(t, h, .8))); g.scale(k * 1.2, k * 1.2); txt("Hey!", 0, 0, { size: 84, w: 800, color: C.blue, align: "center", alpha: a }); g.restore(); });
+  if (t >= 33.5) { const k = eo3(prog(t, 33.5, .7)); g.save(); g.globalAlpha = 1 - k; g.strokeStyle = C.blue; g.lineWidth = 10 * (1 - k) + 2;
+    g.beginPath(); g.arc(ux, uy - 14, 40 + 900 * k, 0, 7); g.stroke(); g.restore(); SHAKE = Math.max(SHAKE, 12 * (1 - prog(t, 33.5, .25))); }
+  const dn = t < 33.5 ? 1 : 0;
+  youRing(ux + 1.4 * cam.s * dn, uy + 1.7 * cam.s * dn, t, t < 33.5 ? eo3(prog(t, 33.0, .2)) : 1 - prog(t, 34.1, .4), t < 33.5 ? C.ink : C.blue, t < 33.5 ? "你" : "");
+  ktxt("這一次——", 960, 940, t, 33.0, { size: 110, w: 800, align: "center", t1: 33.5, stagger: .05, cut: true });
+  ktxt("換你一起喊。", 120, 880, t, 33.55, { size: 96, w: 800, t1: 34.7, stagger: .05, colors: Object.assign([], { 2: C.blue, 3: C.blue, 4: C.blue }) });
+  const kb = eo5(prog(t, 34.8, .5));
+  if (kb > 0) {
+    g.save(); g.globalAlpha = kb; g.fillStyle = C.blue; g.beginPath(); g.arc(150, 846 + (1 - kb) * 30, 18, 0, 7); g.fill(); g.restore();
+    txt("Ado 應援指南", 186, 870 + (1 - kb) * 30, { size: 80, w: 800, alpha: kb });
+    txt("ado.kuti.cc", 124, 965 + (1 - kb) * 30, { size: 60, w: 800, color: C.blue, alpha: eo5(prog(t, 35.0, .5)), ls: 1 });
+    txt("非官方粉絲製作・中文 / English / 日本語", 128, 1022, { size: 28, w: 700, color: "#b8c2d8", alpha: eo3(prog(t, 35.3, .5)) });
+  }
+}
+window.render = async t => {
+  SHAKE = 0;
+  g.save();
+  const u = t >= 17.0 ? t - 1 : -1;   // 17 秒之後沿用舊時間軸（多插了 1 秒給「全部標好了」）
+  hook(t); problems(t); await montage(t); await solutions(u); await proof(u); ending(u);
+  g.restore();
+  if (SHAKE > .5) { const dx = Math.sin(t * 97) * SHAKE, dy = Math.cos(t * 83) * SHAKE * .6;
+    const tmp = g.getImageData(0, 0, W, H); g.fillStyle = C.bg; g.fillRect(0, 0, W, H); g.putImageData(tmp, dx | 0, dy | 0); }
+  chrome(t);
+};
+const faces = [["Rg", 400], ["Bd", 700], ["Eb", 800]].map(([f, w]) => new FontFace("LS", `url(file:///Users/kuti/Library/Fonts/LINESeedTW_TTF_${f}.ttf)`, { weight: String(w) }));
+Promise.all(faces.map(f => f.load())).then(fs => { fs.forEach(f => document.fonts.add(f)); window.READY = true; render(0); });
+</script></body></html>

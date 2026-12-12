@@ -1,0 +1,11 @@
+import { launch, mobileCtx, BASE, HIDE } from "./lib.mjs"; import { startRec } from "./rec.mjs";
+const [, , name, url, pre = "3000", dur = "14000"] = process.argv;
+const b = await launch(); const c = await mobileCtx(b); const p = await c.newPage();
+p.on("pageerror", e => console.log("ERR", e.message));
+p.on("console", m => { if (m.type() === "error") console.log("console:", m.text().slice(0, 120)); });
+await p.goto(BASE + url, { waitUntil: "load" });
+await p.addStyleTag({ content: HIDE });
+await p.waitForTimeout(+pre);
+const r = await startRec(p, name);
+await p.waitForTimeout(+dur);
+await r.stop(); await b.close();
