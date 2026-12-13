@@ -5720,7 +5720,7 @@
       const cx = want && currentVideoSource(want) !== "live" ? CLIMAX[want.id] : null;
       if (cx != null) {
         if (t < cx - .3) blasted = false;
-        else if (playing && !blasted && t >= cx - .05 && t < cx + .8 && OPT.light !== false) { blasted = true; blast(penOf(want).cols); if (venueOn && venue && venue.fire) venue.fire(); }
+        else if (playing && !blasted && t >= cx - .05 && t < cx + .8 && isImmersive && OPT.light !== false) { blasted = true; blast(penOf(want).cols); if (venueOn && venue && venue.fire) venue.fire(); }
       }
       // 「交給觀眾」：沉浸模式播到大合唱的句子，舞台螢幕退暗、字幕和手燈海亮起來
       const cl = isImmersive && playing && LINES.length ? lineAt(t) : -1;
@@ -5761,7 +5761,7 @@
           venue.render({ t: ms / 1000, swing: b ? b.x : ms / 1000 * (playing ? 1.6 : .35), amp: playing ? (look.cue === "listen" && !crowd ? .14 : .42) : .08,
             hit: playing && !reduce ? hit : 0, raise: venueRaise, px: pointer.x, py: pointer.y, still: reduce,
             colIdx: look.idx, bright: look.bright, clap: venueClap, clapPulse, jump: venueJump });
-        } else if (playing || !idleDrawn) { bg(stageT, playing ? Math.max(energy, crowd ? .9 : 0) : energy, hit, cue && cue.listen && !crowd, playing, beat, dt); idleDrawn = !playing && Math.abs(bg.raise - raiseTo) <= .005; }
+        } else if (isImmersive && (playing || !idleDrawn)) { bg(stageT, playing ? Math.max(energy, crowd ? .9 : 0) : energy, hit, cue && cue.listen && !crowd, playing, beat, dt); idleDrawn = !playing && Math.abs(bg.raise - raiseTo) <= .005; }
       } else {
         lastMs = ms;
         if (venueOn) { venueOn = false; document.body.classList.remove("has-venue"); }

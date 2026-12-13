@@ -7393,8 +7393,9 @@ body,
   overflow-x: clip;
 }
 
-/* 首頁不放舞台燈光，底色乾淨 */
-html:not(.on-song) #fx {
+/* 首頁與一般練習頁不放舞台燈光，底色乾淨；僅沉浸模式使用 */
+body:not(.immersive-mode) #fx,
+body:not(.immersive-mode) #confetti {
   display: none;
 }
 
@@ -22306,6 +22307,8 @@ body.on-song:not(.immersive-mode) .guide-cue-acts b {
   body.on-song:not(.immersive-mode) .song-guide-inline {
     grid-template-columns: minmax(0, 1fr);
     padding-top: 48px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
   }
 
   body.on-song:not(.immersive-mode) .song-guide-inline :is(.guide-cues, .song-guide-card) {
