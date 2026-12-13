@@ -17894,14 +17894,43 @@ main.col.venue-list-main {
 
 .venue-band {
   --col: 1180px;
+  --vh-c: #38c6ff;
+  --px: 0;
+  --py: 0;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr);
   grid-template-rows: auto minmax(0, 1fr);
   column-gap: clamp(16px, 3vw, 48px);
+  overflow: hidden;
   background:
-    radial-gradient(48% 60% at 72% 58%, rgba(45, 199, 255, .2), transparent 70%),
-    radial-gradient(30% 40% at 74% 52%, rgba(255, 79, 163, .14), transparent 70%),
+    radial-gradient(50% 62% at var(--mx, 72%) var(--my, 56%), color-mix(in srgb, var(--vh-c) 24%, transparent), transparent 70%),
+    radial-gradient(32% 42% at 74% 52%, rgba(255, 79, 163, .13), transparent 70%),
     #05070d;
+}
+
+/* z-far：動態舞台光束＋手燈星海 Canvas（0.35× 遠景視差） */
+.vh-fx {
+  position: absolute;
+  inset: -4%;
+  z-index: 0;
+  width: 108%;
+  height: 108%;
+  pointer-events: none;
+  transform: translate3d(calc(var(--px) * -10px), calc(var(--py) * -8px + var(--hp, 0) * -22px), 0);
+  transition: transform 900ms cubic-bezier(.16, 1, .3, 1);
+}
+
+/* z-near：前景桁架線框（2.2× 反向視差，外圍出血不遮擋文字與藍圖） */
+.vh-near {
+  position: absolute;
+  inset: -3%;
+  z-index: 2;
+  width: 106%;
+  height: 106%;
+  color: var(--vh-c);
+  pointer-events: none;
+  transform: translate3d(calc(var(--px) * 22px), calc(var(--py) * 16px + var(--hp, 0) * -54px), 0) scale(calc(1 + var(--hp, 0) * .04));
+  transition: transform 700ms cubic-bezier(.16, 1, .3, 1), color 420ms ease;
 }
 
 /* 藍圖格線：只在舞台中間看得到，邊緣淡掉 */
@@ -17968,26 +17997,35 @@ main.col.venue-list-main {
 }
 
 .vh-item {
+  position: relative;
   display: grid;
-  grid-template-columns: 2.4em minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   grid-template-rows: auto auto;
   align-items: center;
   column-gap: 12px;
-  padding: 14px 4px;
-  border-bottom: 1px solid rgba(148, 163, 184, .22);
+  padding: 13px 4px 13px 14px;
+  border-bottom: 1px solid rgba(148, 163, 184, .18);
   color: var(--faint);
   text-decoration: none;
-  transition: color .35s var(--ease), padding-left .45s cubic-bezier(.16, 1, .3, 1);
+  transition: color .28s var(--ease), padding-left .36s cubic-bezier(.16, 1, .3, 1);
 }
 
-.vh-n {
-  grid-row: 1 / 3;
-  font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
+.vh-item::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 22%;
+  bottom: 22%;
+  width: 2.5px;
+  border-radius: 999px;
+  background: var(--vh-c);
+  opacity: 0;
+  transform: scaleY(.35);
+  transition: opacity .26s var(--ease), transform .32s cubic-bezier(.16, 1, .3, 1), background-color .3s ease;
 }
 
 .vh-name {
+  grid-column: 1;
   color: inherit;
   font-family: var(--font-ja);
   font-size: clamp(18px, 1.7vw, 22px);
@@ -17996,12 +18034,13 @@ main.col.venue-list-main {
 }
 
 .vh-meta {
-  grid-column: 2;
+  grid-column: 1;
   font-size: 13px;
+  font-variant-numeric: tabular-nums;
 }
 
 .vh-go {
-  grid-column: 3;
+  grid-column: 2;
   grid-row: 1 / 3;
   width: 20px;
   height: 20px;
@@ -18012,21 +18051,23 @@ main.col.venue-list-main {
   stroke-linejoin: round;
   opacity: 0;
   translate: -8px 0;
-  transition: opacity .3s var(--ease), translate .45s cubic-bezier(.16, 1, .3, 1);
+  transition: opacity .26s var(--ease), translate .36s cubic-bezier(.16, 1, .3, 1);
 }
 
 .vh-item.is-on {
-  padding-left: 12px;
+  padding-left: 18px;
   color: var(--text);
 }
 
-.vh-item.is-on .vh-n {
-  color: #7dd3fc;
+.vh-item.is-on::before {
+  opacity: 1;
+  transform: scaleY(1);
 }
 
 .vh-item.is-on .vh-go {
   opacity: 1;
   translate: 0 0;
+  color: var(--vh-c);
 }
 
 .vh-item:focus-visible {
@@ -18043,8 +18084,10 @@ main.col.venue-list-main {
   line-height: 1.6;
 }
 
-/* 平面圖：場景（透視）→ 傾斜（往下捲時攤平）→ 滑鼠帶動的小傾斜（慢慢跟過去）→ 慢慢自轉 → 三張平面圖疊著，亮著的那張浮上來 */
+/* z-mid：平面圖（透視）→ 全息光環＋傾斜（往下捲時攤平）→ 滑鼠帶動的小傾斜 → 慢慢自轉 */
 .vh-scene {
+  position: relative;
+  z-index: 1;
   grid-column: 2;
   grid-row: 1 / 3;
   display: grid;
@@ -18059,7 +18102,37 @@ main.col.venue-list-main {
   width: min(600px, 42vw);
   aspect-ratio: 1;
   transform-style: preserve-3d;
-  transform: rotateX(calc(58deg - var(--hp, 0) * 26deg));
+  transform: translate3d(calc(var(--px) * 8px), calc(var(--py) * 6px + var(--hp, 0) * -14px), 0) rotateX(calc(62deg - var(--hp, 0) * 30deg));
+}
+
+.vh-halo {
+  position: absolute;
+  inset: 8%;
+  border: 1px solid color-mix(in srgb, var(--vh-c) 38%, transparent);
+  border-radius: 50%;
+  box-shadow: 0 0 42px color-mix(in srgb, var(--vh-c) 24%, transparent), inset 0 0 34px color-mix(in srgb, var(--vh-c) 14%, transparent);
+  transform: translateZ(-28px);
+  transition: border-color 420ms ease, box-shadow 420ms ease;
+}
+
+.vh-halo::after {
+  content: "";
+  position: absolute;
+  inset: 14%;
+  border: 1px dashed color-mix(in srgb, var(--vh-c) 28%, transparent);
+  border-radius: 50%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vh-fx,
+  .vh-near,
+  .vh-tilt {
+    transform: none;
+    transition: none;
+  }
+  .vh-tilt {
+    transform: rotateX(52deg);
+  }
 }
 
 .vh-tip {
@@ -18102,7 +18175,8 @@ main.col.venue-list-main {
   width: 100%;
   height: 100%;
   overflow: visible;
-  filter: drop-shadow(0 0 14px rgba(45, 199, 255, .45));
+  filter: drop-shadow(0 0 16px color-mix(in srgb, var(--vh-c) 52%, transparent));
+  transition: filter 420ms ease;
 }
 
 .venue-band .venue-map .vm-floor {

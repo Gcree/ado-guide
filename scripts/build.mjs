@@ -1810,13 +1810,20 @@ function renderLang(L) {
     addEventListener("resize",gsSync);
     gsSync();
   }
-  // 3D 場館列表主視覺：每 4.2 秒換下一個場館的平面圖；滑到（或 Tab 到）左邊的場館名就換成那一個、停在那裡；
-  // 滑鼠在舞台上移動，平面圖跟著傾斜（--tx、--ty），柔光跟著走
+  // 3D 場館列表主視覺（方案 A：三層純向量 2.5D 視差＋動態舞台光束 Canvas）：
+  //   z-far（#vhFx 舞台光束＋手燈星海，隨場館換色）、z-mid（.vh-scene 立體建築藍圖＋全息光環）、z-near（.vh-near 前景桁架 2.2× 視差）
   var vStage=document.getElementById("venueStage");
   if(vStage){
     var vItems=[].slice.call(vStage.querySelectorAll(".vh-item")),vPlanes=[].slice.call(vStage.querySelectorAll(".vh-plane")),vOn=0,vT=0,vHold=false;
-    var vSet=function(i){vOn=i;vItems.forEach(function(a,k){a.classList.toggle("is-on",k===i);});vPlanes.forEach(function(p,k){p.classList.toggle("is-on",k===i);});};
-    var vNext=function(){clearTimeout(vT);if(reduce||vPlanes.length<2)return;vT=setTimeout(function(){if(!vHold&&!document.hidden)vSet((vOn+1)%vPlanes.length);vNext();},4200);};
+    var vAccent=["#38c6ff","#7c8cff","#2dd4bf","#60a5fa","#f472b6","#fb7185"],vCol=vAccent[0];
+    var vSet=function(i){
+      vOn=i;
+      vCol=(vItems[i]&&vItems[i].getAttribute("data-accent"))||vAccent[i%vAccent.length];
+      vStage.style.setProperty("--vh-c",vCol);
+      vItems.forEach(function(a,k){a.classList.toggle("is-on",k===i);});
+      vPlanes.forEach(function(p,k){p.classList.toggle("is-on",k===i);});
+    };
+    var vNext=function(){clearTimeout(vT);if(reduce||vPlanes.length<2)return;vT=setTimeout(function(){if(!vHold&&!document.hidden)vSet((vOn+1)%vPlanes.length);vNext();},4600);};
     vItems.forEach(function(a,k){
       a.addEventListener("pointerenter",function(){vHold=true;vSet(k);});
       a.addEventListener("focus",function(){vHold=true;vSet(k);});
@@ -1827,11 +1834,50 @@ function renderLang(L) {
       vStage.addEventListener("pointermove",function(e){
         var r=vStage.getBoundingClientRect(),x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;
         vStage.style.setProperty("--mx",(x*100).toFixed(1)+"%");vStage.style.setProperty("--my",(y*100).toFixed(1)+"%");
+        vStage.style.setProperty("--px",((x-.5)*2).toFixed(3));vStage.style.setProperty("--py",((y-.5)*2).toFixed(3));
         vStage.style.setProperty("--tx",((x-.5)*16).toFixed(2)+"deg");vStage.style.setProperty("--ty",((y-.5)*-12).toFixed(2)+"deg");
       });
-      vStage.addEventListener("pointerleave",function(){vStage.style.setProperty("--tx","0deg");vStage.style.setProperty("--ty","0deg");});
+      vStage.addEventListener("pointerleave",function(){
+        vStage.style.setProperty("--px","0");vStage.style.setProperty("--py","0");
+        vStage.style.setProperty("--tx","0deg");vStage.style.setProperty("--ty","0deg");
+      });
     }
+    vSet(0);
     vNext();
+    // z-far 動態光束＋手燈星海 Canvas（離開視窗或減少動態時自動停止，零圖片負擔）
+    var vCv=document.getElementById("vhFx");
+    if(vCv&&vCv.getContext){
+      var vCtx=vCv.getContext("2d"),vVis=true,vRaf=0,vW=0,vH=0;
+      var vDots=[];for(var di=0;di<68;di++){var s1=Math.sin(di*12.9898)*43758.5453,s2=Math.sin(di*78.233)*43758.5453,s3=Math.sin(di*39.425)*43758.5453;vDots.push({x:s1-Math.floor(s1),y:.48+(s2-Math.floor(s2))*.52,r:1.1+(s3-Math.floor(s3))*2.8,ph:di*1.37});}
+      var vResize=function(){var dpr=Math.min(devicePixelRatio||1,2),r=vStage.getBoundingClientRect();vW=Math.max(1,Math.round(r.width));vH=Math.max(1,Math.round(r.height));vCv.width=Math.round(vW*dpr);vCv.height=Math.round(vH*dpr);vCtx.setTransform(dpr,0,0,dpr,0,0);};
+      var vHex=function(h){var n=parseInt(h.slice(1),16);return[(n>>16)&255,(n>>8)&255,n&255];};
+      var vDraw=function(now){
+        vRaf=0;
+        if(!vW||!vH)vResize();
+        var t=(now||0)*.0006,rgb=vHex(vCol),c="rgba("+rgb[0]+","+rgb[1]+","+rgb[2]+",";
+        vCtx.clearRect(0,0,vW,vH);
+        vCtx.globalCompositeOperation="lighter";
+        for(var b=0;b<5;b++){
+          var bx=vW*(.18+b*.18),ang=Math.sin(t*(.65+b*.11)+b*1.4)*.28+(b-2)*.09;
+          var len=Math.max(vW,vH)*1.15,ex=bx+Math.sin(ang)*len,ey=Math.cos(ang)*len,bw=vW*.11;
+          var g=vCtx.createLinearGradient(bx,-20,ex,ey);
+          g.addColorStop(0,c+".14)");g.addColorStop(.55,c+".045)");g.addColorStop(1,c+"0)");
+          vCtx.fillStyle=g;vCtx.beginPath();vCtx.moveTo(bx-14,-20);vCtx.lineTo(bx+14,-20);vCtx.lineTo(ex+bw,ey);vCtx.lineTo(ex-bw,ey);vCtx.closePath();vCtx.fill();
+        }
+        for(var j=0;j<vDots.length;j++){
+          var d=vDots[j],al=.18+.32*(.5+.5*Math.sin(t*2.4+d.ph));
+          vCtx.fillStyle=j%4===0?"rgba(244,114,182,"+(al*.75)+")":c+al+")";
+          vCtx.beginPath();vCtx.arc(d.x*vW,d.y*vH-Math.sin(t+d.ph)*4,d.r,0,6.283);vCtx.fill();
+        }
+        vCtx.globalCompositeOperation="source-over";
+        if(!reduce&&vVis&&!document.hidden)vRaf=requestAnimationFrame(vDraw);
+      };
+      vResize();
+      if(typeof ResizeObserver!=="undefined")new ResizeObserver(function(){vResize();if(reduce)vDraw(0);}).observe(vStage);
+      if(typeof IntersectionObserver!=="undefined")new IntersectionObserver(function(es){vVis=es[0].isIntersecting;if(vVis&&!reduce&&!vRaf)vRaf=requestAnimationFrame(vDraw);}).observe(vStage);
+      document.addEventListener("visibilitychange",function(){if(!document.hidden&&vVis&&!reduce&&!vRaf)vRaf=requestAnimationFrame(vDraw);});
+      vDraw(0);
+    }
   }
   if("serviceWorker"in navigator&&document.documentElement.dataset.lyrics){var r=document.documentElement.dataset.root||"";addEventListener("load",function(){navigator.serviceWorker.register(new URL(r+"sw.js",document.baseURI).href,{scope:new URL(r||"./",document.baseURI).pathname}).catch(function(){});});}
 })();
@@ -2648,30 +2694,42 @@ ${fullMain.replace("<!-- vf:langs -->", langs)}
           rc, name: rName, items: listed.filter(x => x.v.country === code && x.v.region === rc).sort((a, b) => firstShow(a).localeCompare(firstShow(b)))
         })).filter(r => r.items.length)
       })).filter(g => g.regions.length);
-      // 主視覺：暗舞台上斜躺一張霓虹藍圖的場館平面圖，慢慢轉；每 4 秒換一個場館，滑到左邊的場館名就換成那一個；
-      // 滑鼠帶動平面圖傾斜，往下捲時攤平（跟其他頁同一套 .stage-hero：往下捲縮成圓角卡）
+      // 主視覺（方案 A：三層純向量 2.5D 視差舞台，零 4K 圖檔）：
+      //   z-far 動態光束＋手燈星海 Canvas、z-mid 立體建築藍圖＋全息光環、z-near 前景桁架線框
+      const VENUE_ACCENT = { "ariake-arena": "#38c6ff", "asue-arena-osaka": "#7c8cff", "port-messe-nagoya": "#2dd4bf", "taipei-dome": "#60a5fa", "kaohsiung-national-stadium": "#f472b6", "ntsu-arena": "#fb7185" };
       const heroVenues = listed.slice().sort((a, b) => firstShow(a).localeCompare(firstShow(b)));
       const heroItem = (x, i) => {
         const { v } = x;
-        return `<li><a class="vh-item${i ? "" : " is-on"}" href="venue/${v.id}/" data-vh="${i}">
-            <span class="vh-n" aria-hidden="true">${String(i + 1).padStart(2, "0")}</span>
+        const accent = VENUE_ACCENT[v.id] || "#38c6ff";
+        return `<li><a class="vh-item${i ? "" : " is-on"}" href="venue/${v.id}/" data-vh="${i}" data-accent="${accent}">
             <span class="vh-name">${esc(v.name[L.code])}</span>
             <span class="vh-meta">${esc(v.city[L.code])}・${esc(showLine(x))}</span>
             <svg class="vh-go" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
           </a></li>`;
       };
       const heroPlane = ({ v, prod }, i) => `<div class="vh-plane${i ? "" : " is-on"}" data-vh="${i}">${venueMapSvg(v, prod, L.code, VC, { thumb: true })}</div>`;
+      const nearTruss = `<svg class="vh-near" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <g fill="none" stroke="currentColor" stroke-width="1.2" opacity=".32">
+          <path d="M-40 42 H1480 M-40 76 H1480"/>
+          <path d="M0 42 L34 76 L68 42 L102 76 L136 42 L170 76 L204 42 L238 76 L272 42 L306 76 L340 42 M1100 42 L1134 76 L1168 42 L1202 76 L1236 42 L1270 76 L1304 42 L1338 76 L1372 42 L1406 76 L1440 42"/>
+          <path d="M1386 76 V840 M1414 76 V840 M1386 140 L1414 180 L1386 220 L1414 260 L1386 300 L1414 340 M24 76 V840 M52 76 V840 M24 620 L52 660 L24 700 L52 740"/>
+        </g>
+        <g fill="currentColor" opacity=".18">
+          <circle cx="132" cy="76" r="5"/><circle cx="268" cy="76" r="5"/><circle cx="1172" cy="76" r="5"/><circle cx="1308" cy="76" r="5"/>
+        </g>
+      </svg>`;
       const listMain = `<main class="col venue-main venue-list-main" id="main">
       <section class="stage-hero venue-hero" aria-labelledby="venueListH">
         <div class="stage-band venue-band" id="venueStage">
+          <canvas class="vh-fx" id="vhFx" aria-hidden="true"></canvas>
+          ${nearTruss}
           <div class="vh-txt">
-            <p class="home-eyebrow" aria-hidden="true">Immersive view</p>
             <h1 class="venue-list-h1" id="venueListH">${esc(VC.listH1)}</h1>
             <p class="vh-lead">${esc(VC.listLead)}</p>
-            <ol class="vh-list">${heroVenues.map(heroItem).join("")}</ol>
+            <ul class="vh-list">${heroVenues.map(heroItem).join("")}</ul>
             <p class="vh-note">${esc(VC.listNote)}</p>
           </div>
-          <div class="vh-scene" aria-hidden="true"><div class="vh-tilt"><div class="vh-tip"><div class="vh-spin">${heroVenues.map(heroPlane).join("")}</div></div></div></div>
+          <div class="vh-scene" aria-hidden="true"><div class="vh-tilt"><div class="vh-halo"></div><div class="vh-tip"><div class="vh-spin">${heroVenues.map(heroPlane).join("")}</div></div></div></div>
         </div>
       </section>
       ${groups.map(g => `<section class="venue-country" aria-labelledby="vc-${g.code}">
