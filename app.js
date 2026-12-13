@@ -3416,12 +3416,7 @@
     if (!S || songV.hidden) return null;
     const t = now(), playing = isPlaying();
     paintCueMore(t);
-    if (mobPlayBtn) {
-      const icoPlay = mobPlayBtn.querySelector(".ico-play"), icoPause = mobPlayBtn.querySelector(".ico-pause");
-      if (icoPlay) icoPlay.hidden = playing;
-      if (icoPause) icoPause.hidden = !playing;
-      mobPlayBtn.setAttribute("aria-pressed", String(playing));
-    }
+    if (mobPlayBtn) mobPlayBtn.setAttribute("aria-pressed", String(playing));
     // Phase 2 行內間奏倒數節點：在歌詞流裡高亮當下前奏／間奏、更新倒數秒數與進度線，並自動置中
     if (gapEls.length) {
       const curL = lineAt(t);
@@ -3849,6 +3844,12 @@
       inlineEl.dataset.song = s.id;
       const dn = otherName(s), p = penOf(s), tipText = s.tips && s.tips.length ? s.tips.join(T("；")) : (s.free ? T("沒有固定應援，自由跟著節奏搖手燈。") : T("應援還在整理，先熟悉旋律。"));
       const cloned = card.cloneNode(true);
+      // 內嵌詳情表移除已寫在上方速覽與標題的重複欄位（也叫／發布日期／推薦燈色／應援重點），只留查閱型資料
+      ["cardAkaDt", "cardAkaDd", "cardDateDt", "cardDateDd"].forEach(id => { const el = cloned.querySelector("#" + id); if (el) el.remove(); });
+      ["cardPen", "cardTips"].forEach(id => {
+        const dd = cloned.querySelector("#" + id);
+        if (dd) { const dt = dd.previousElementSibling; if (dt && dt.tagName === "DT") dt.remove(); dd.remove(); }
+      });
       cloned.removeAttribute("id");
       cloned.querySelectorAll("[id]").forEach(el => el.removeAttribute("id"));
       const h3 = cloned.querySelector(".card-title"); if (h3) h3.remove();

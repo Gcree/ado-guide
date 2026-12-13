@@ -11747,7 +11747,7 @@ html[lang="ja"] body {
     bottom: 0;
     justify-self: stretch;
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 0;
     padding: 4px max(8px, env(safe-area-inset-right, 0px)) max(6px, env(safe-area-inset-bottom, 0px)) max(8px, env(safe-area-inset-left, 0px));
     border-radius: 0;
@@ -11827,6 +11827,18 @@ html[lang="ja"] body {
   .dock-btn[aria-pressed="true"] svg {
     background: var(--chip-on-bg);
     color: var(--chip-on-fg);
+  }
+
+  /* 修正手機播放鍵圖示：由 aria-pressed 單一來源切換 play/pause，並明確填色避免圖示消失 */
+  #mobPlayBtn .ico-play path,
+  #mobPlayBtn .ico-pause path {
+    fill: currentColor;
+    stroke: none;
+  }
+
+  #mobPlayBtn[aria-pressed="true"] .ico-play,
+  #mobPlayBtn[aria-pressed="false"] .ico-pause {
+    display: none;
   }
 
   .dock-btn[aria-expanded="true"] svg {
@@ -12294,32 +12306,89 @@ body.immersive-mode .dock.autohide {
 }
 
 .rel-block .rel-list {
-  grid-template-columns: repeat(auto-fill, minmax(176px, 1fr));
-  gap: 8px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+  gap: 10px;
 }
 
+/* 關聯曲改為與歌曲練習音樂牆一致的 1:1 方形封面卡片 */
 .rel-block .rel-link {
-  padding: 8px 10px;
-  border-radius: 14px;
-  background: color-mix(in srgb, var(--fill) 78%, transparent);
-  border: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
-  -webkit-backdrop-filter: saturate(140%) blur(10px);
-  backdrop-filter: saturate(140%) blur(10px);
-  transition: transform var(--dur-quick) var(--ease), border-color var(--dur-quick) var(--ease), background-color var(--dur-quick) var(--ease);
+  position: relative;
+  display: grid;
+  aspect-ratio: 1;
+  padding: 0;
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--card);
+  border: 1px solid color-mix(in srgb, var(--line) 60%, transparent);
+  isolation: isolate;
+  color: #fff;
+  transition: transform var(--dur-quick) var(--ease), border-color var(--dur-quick) var(--ease), box-shadow var(--dur-quick) var(--ease);
 }
 
 .rel-block .rel-link:hover,
 .rel-block .rel-link:focus-visible {
-  border-color: color-mix(in srgb, var(--primary) 55%, var(--line));
-  background: color-mix(in srgb, var(--primary) 10%, var(--fill));
-  transform: translateY(-1px);
+  border-color: color-mix(in srgb, var(--primary) 70%, transparent);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, .28);
+  transform: translateY(-2px);
 }
 
-.rel-block .rel-link img,
-.rel-block .rel-link .thumb {
-  border-radius: 8px;
+.rel-block .rel-link > .thumb,
+.rel-block .rel-link > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+  margin: 0;
+  z-index: 0;
+}
+
+.rel-block .rel-link img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scale(1.34);
+}
+
+.rel-block .rel-t {
+  position: relative;
+  z-index: 2;
+  align-self: end;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 24px 9px 8px;
+  background: linear-gradient(to top, rgba(4, 6, 12, .92) 0%, rgba(4, 6, 12, .56) 62%, transparent 100%);
+  min-width: 0;
+}
+
+.rel-block .rel-t b {
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.3;
   overflow: hidden;
-  flex: none;
+  text-overflow: ellipsis;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.rel-block .rel-t small {
+  color: rgba(226, 232, 240, .78);
+  font-size: 11px;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (max-width: 600px) {
+  .rel-block .rel-list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
 }
 
 .song-guide-card dd a.live-chip {
