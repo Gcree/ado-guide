@@ -2535,6 +2535,7 @@ function renderLang(L) {
     // 頁面本體：scripts/venue-ui.mjs 的元件組起來（每個場館同一套全螢幕版面）
     const fullMain = venueUi.venuePage({
       L, VC, venue, vName, h1: vf(VC.h1, vName), mapHtml, shows, tc, tourRest, fmtShow, reportForm: REPORT_FORM, cfgJson: json(cfg), demo, demoNote: demo ? vf(past ? VC.demoNotePast : VC.demoNote, basisTpl) : "", demoShort: demo ? (past ? VC.demoShortPast : VC.demoShort) : "",
+      roam: ((VENUE.layout(venue, prod) || {}).fx || {}).roam || "",
       venues: VENUE_PAGES.map(x => x.v), venueDemo: VENUE_PAGES.filter(x => x.demo).map(x => x.v.id)
     });
 

@@ -165,7 +165,8 @@
         minTl: "收起座位圖", maxTl: "展開座位圖", minTr: "收起視角按鈕", maxTr: "展開視角按鈕",
         minSheet: "收起面板", maxSheet: "展開面板", minVideo: "縮小影片", maxVideo: "放大影片", openSong: "打開歌曲設定",
         heat: "熱區色圖", heatLevel: "樓層", heatDist: "距離", heatOcc: "遮擋", heatTicket: "票種",
-        heatNear: "近 {0}m", heatFar: "遠 {0}m", heatClear: "無擋", heatBlocked: "高遮擋"
+        heatNear: "近 {0}m", heatFar: "遠 {0}m", heatClear: "無擋", heatBlocked: "高遮擋",
+        roamBalloon: "大氣球繞場", roamCart: "台車繞場", roamNote: "開演時模擬安可繞場經過看台前方的視角（播歌後段也會自動啟動）"
       },
       faqTitle: "常見問題",
       faqs: [
@@ -329,7 +330,8 @@
         minTl: "Hide seat map", maxTl: "Show seat map", minTr: "Hide view buttons", maxTr: "Show view buttons",
         minSheet: "Hide panel", maxSheet: "Show panel", minVideo: "Shrink video", maxVideo: "Enlarge video", openSong: "Open song settings",
         heat: "Seat heatmap", heatLevel: "Level", heatDist: "Distance", heatOcc: "Blocked", heatTicket: "Ticket",
-        heatNear: "Near {0}m", heatFar: "Far {0}m", heatClear: "Clear", heatBlocked: "Blocked"
+        heatNear: "Near {0}m", heatFar: "Far {0}m", heatClear: "Clear", heatBlocked: "Blocked",
+        roamBalloon: "Balloon roam", roamCart: "Cart roam", roamNote: "Simulates the encore flyby / torokko lap past the stands during showtime (also triggers near the end of a song)"
       },
       faqTitle: "FAQ",
       faqs: [
@@ -493,7 +495,8 @@
         minTl: "座席図をたたむ", maxTl: "座席図を開く", minTr: "視点ボタンをたたむ", maxTr: "視点ボタンを開く",
         minSheet: "パネルをたたむ", maxSheet: "パネルを開く", minVideo: "映像を小さく", maxVideo: "映像を大きく", openSong: "曲の設定を開く",
         heat: "ヒートマップ", heatLevel: "階", heatDist: "距離", heatOcc: "視界", heatTicket: "券種",
-        heatNear: "近 {0}m", heatFar: "遠 {0}m", heatClear: "良好", heatBlocked: "隠れ大"
+        heatNear: "近 {0}m", heatFar: "遠 {0}m", heatClear: "良好", heatBlocked: "隠れ大",
+        roamBalloon: "気球フロート", roamCart: "トロッコ周回", roamNote: "開演中のアンコール周回を再現（曲の終盤でも自動で回ります）"
       },
       faqTitle: "よくある質問",
       faqs: [

@@ -987,6 +987,12 @@
     var now = performance.now(), dt = song.lastWall ? Math.min(0.1, (now - song.lastWall) / 1000) : 0;
     song.lastWall = now;
     var t = songTime();
+    // 繞場聯動：大場館（大巨蛋氣球／世運台車）在歌曲最後 25% 自動啟動安可繞場（若未手動鎖定）
+    if (roamBtn && roamManual === null && v3d && v3d.setRoam) {
+      var d0 = songDur();
+      var wantRoam = d0 > 30 && t >= d0 * 0.75;
+      if (wantRoam !== roamOn) setRoamState(wantRoam, false);
+    }
     // 重複這句：播到句尾回到句首
     if (song.loop && song.playing && t >= song.loop.end) { seekSong(song.loop.start); t = song.loop.start; }
     var dur = songDur();
@@ -1055,15 +1061,35 @@
     if (v3d && v3d.setSideInfo) v3d.setSideInfo({ cues: T.cues, youTitle: (T.ui && T.ui.youHere) || "", you: state.seat ? label(state.seat) : "" });
   }
   // ── 拍點聲：舞台燈亮的那一下是拍點，「咚」照你的位置晚幾秒才聽到（2.5 聲音的時間差） ──
-  var click = { on: false, ac: null, beat: null };
+  // 附場館空間殘響差異（Web Audio 合成脈衝響應，不載音訊檔）：巨蛋長回音、林口偏低頻、一般室內體育館中度殘響、露天場館乾脆無回音
+  var click = { on: false, ac: null, beat: null, rev: null };
   var clickBtn = $("venueClick");
+  function buildReverb(ac) {
+    if (venue.shell && venue.shell.roof && venue.shell.roof.open) return null; // 露天場館（世運）：乾脆無室內回音
+    var prof = venue.id === "taipei-dome" ? { sec: 1.65, wet: 0.42, lp: 2600 }
+      : venue.id === "ntsu-arena" ? { sec: 0.95, wet: 0.36, lp: 950 }
+      : { sec: 0.8, wet: 0.26, lp: 2200 };
+    try {
+      var sr = ac.sampleRate || 44100, len = Math.round(sr * prof.sec), buf = ac.createBuffer(1, len, sr), ch = buf.getChannelData(0);
+      for (var i = 0; i < len; i++) ch[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.6);
+      var conv = ac.createConvolver(), lp = ac.createBiquadFilter(), wet = ac.createGain();
+      conv.buffer = buf;
+      lp.type = "lowpass"; lp.frequency.value = prof.lp;
+      wet.gain.value = prof.wet;
+      conv.connect(lp); lp.connect(wet); wet.connect(ac.destination);
+      return conv;
+    } catch (e) { return null; }
+  }
   function paintClick() {
     clickBtn.setAttribute("aria-pressed", String(click.on));
     $("venueClickNote").textContent = click.on ? fmt(T.clickNote, (state.delay || 0).toFixed(2)) : "";
   }
   clickBtn.addEventListener("click", function () {
     click.on = !click.on;
-    if (click.on && !click.ac) { try { click.ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { click.on = false; } }
+    if (click.on && !click.ac) {
+      try { click.ac = new (window.AudioContext || window.webkitAudioContext)(); click.rev = buildReverb(click.ac); }
+      catch (e) { click.on = false; }
+    }
     if (click.ac && click.ac.state === "suspended") click.ac.resume();
     click.beat = null;
     paintClick();
@@ -1078,11 +1104,24 @@
       var o = ac.createOscillator(), g = ac.createGain();
       o.frequency.value = k % 4 === 0 ? 1320 : 880;
       g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.4, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.07);
-      o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + 0.08);
+      o.connect(g); g.connect(ac.destination);
+      if (click.rev) g.connect(click.rev);
+      o.start(t); o.stop(t + 0.08);
       click.count = (click.count || 0) + 1;
     }
     click.beat = k;
   }
+
+  // ── 大場館安可繞場（大巨蛋氣球／世運台車）手動開關 ──
+  var roamBtn = $("venueRoam"), roamOn = false, roamManual = null;
+  function setRoamState(on, manual) {
+    roamOn = !!on;
+    if (manual) roamManual = roamOn;
+    if (roamBtn) roamBtn.setAttribute("aria-pressed", String(roamOn));
+    if (v3d && v3d.setRoam) v3d.setRoam(roamOn);
+    if (roamOn && !state.show) setShow(true);
+  }
+  if (roamBtn) roamBtn.addEventListener("click", function () { setRoamState(!roamOn, true); });
 
   // 選了哪首：選歌卡上的歌名、現場／MV、底下迷你播放列
   function paintSongNow() {

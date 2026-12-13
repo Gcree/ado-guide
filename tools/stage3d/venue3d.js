@@ -18,6 +18,7 @@ import { lipMaterial, parMaterial } from "./fx/led.js";
 import { createLedWall } from "./ledwall.js";
 import { createFlames, applyFire } from "./fx/fire.js";
 import { createBeams } from "./fx/beams.js";
+import { createVenueFx } from "./fx/venue-fx.js";
 import { crowdGeo, headMaterial, stickMaterial } from "./fx/penlights.js";
 
 const PEN = ["#5d9dfe", "#5fd4ff", "#f2efe8", "#ff4a5a", "#ff7ab8", "#a374ff", "#ffd84a", "#4ee08a"];
@@ -368,11 +369,12 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
       cage.add(top);
     }
     // 籠子裡的 Ado：動態背光光暈＋高解析剪影（隨節奏與副歌微微律動）
-    var adoGlow = new Sprite(new SpriteMaterial({ map: glowSpriteTexture(), color: "#5fd4ff", transparent: true, opacity: 0.55, blending: AdditiveBlending, depthWrite: false }));
+    var adoGlowTex = glowSpriteTexture(), adoSilTex = silhouetteTexture();
+    var adoGlow = new Sprite(new SpriteMaterial({ map: adoGlowTex, color: "#5fd4ff", transparent: true, opacity: 0.55, blending: AdditiveBlending, depthWrite: false }));
     adoGlow.scale.set(2.8, 3.2, 1);
     adoGlow.position.set(0, 1.25, -0.05);
     cage.add(adoGlow);
-    var ado = new Sprite(new SpriteMaterial({ map: silhouetteTexture(), transparent: true, depthWrite: false }));
+    var ado = new Sprite(new SpriteMaterial({ map: adoSilTex, transparent: true, depthWrite: false }));
     ado.scale.set(1.25, 2.1, 1);
     ado.position.set(0, 1.05, 0);
     cage.add(ado);
@@ -472,6 +474,11 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
     }
   });
   BEAMS.placeLenses();
+  // 大場館專屬特效（世運對開門／噴水柱／台車繞場；大巨蛋交叉雷射扇／大氣球繞場）
+  const venueFx = createVenueFx({
+    scene, stage, U, st, mainScreen, cagePos, front, trussY: TRUSS_Y, zBack, venue,
+    fxCfg: lay.fx, mobile, reduce, silhouetteTex: adoSilTex, glowTex: adoGlowTex
+  });
   let fireAt = -99, lastT = 0, house = 1, houseTo = 1, showOn = false, showSrc = null, bootAt = -1;
   function setPen(cols) {
     const c = setPenUniforms(U, cols && cols.length ? cols : ["#02b4f5", "#f8fafc"]);
@@ -512,6 +519,8 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
       coneMat.color.set("#7cc8ff"); coneMat.opacity = 0.07;
       adoGlow.material.color.set("#5fd4ff"); adoGlow.material.opacity = 0.45;
       ado.position.set(0, 1.05, 0); ado.scale.set(1.25, 2.1, 1);
+      venueFx.update(dt, showOn, null, house);
+      if (mode !== "ado") { ado.visible = true; adoGlow.visible = true; }
       led.update(now, dt, null, false);
       return;
     }
@@ -523,6 +532,13 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
     lastT = s.t;
     const life = s.t - fireAt, flameOn = applyFire(U, life);
     flames.forEach(m => { m.visible = flameOn; });
+    venueFx.update(dt, showOn, s, house);
+    // 繞場中 Ado 走出籠子（在氣球／台車上），籠子裡暫時不重複顯示剪影
+    if (mode !== "ado") {
+      const inCage = !venueFx.isRoam();
+      ado.visible = inCage;
+      adoGlow.visible = inCage;
+    }
     // 動態舞台反光：籠子金屬自發光、舞台主光、頂部光錐與 Ado 背光跟著手燈主色＋拍點＋火柱即時染色
     const fk = U.uFireK.value, hit = s.hit || 0, raise = s.raise || 0;
     dynCol.copy(U.uC1.value).lerp(FIRE_COL, fk * 0.78);
@@ -1036,6 +1052,7 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
       return { mode, flying: !!fly || !!walk, crowd: headGeoC.instanceCount, compare: cmp && `${cmp.seat.block}-${cmp.seat.row}-${cmp.seat.num}`,
         split: cmp ? (splitVert() ? "v" : "h") : null, cam2: cmp ? cam2.position.toArray().map(v => +v.toFixed(2)) : null, seat: seat && `${seat.block}-${seat.row}-${seat.num}`, camera: camera.position.toArray().map(v => +v.toFixed(2)), fov: +camera.fov.toFixed(1), pixelRatio,
         show: showOn, house: +house.toFixed(2), fire: U.uFireK.value > 0, screen: screenMode, heat: heatMode,
+        venueFx: venueFx.state(),
         led: led.state(),
         sides: led.state().side.map(() => +led.level().toFixed(2)),
         dir: camera.getWorldDirection(new Vector3()).toArray().map(v => +v.toFixed(2)) };
@@ -1098,6 +1115,7 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
     },
     setPen,
     setHeat,
+    setRoam: on => venueFx.setRoam(on),
     setScreen,
     setScreenText,
     // LED：這一句（{ idx, line, sub, pop, popLabel, kind }，null 清掉）、這首歌（{ lines, beat, climax, dur, ballad }，null 沒選歌）、
@@ -1105,7 +1123,7 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
     setSideText: o => led.setLine(o),
     setSideSong: o => led.setSong(o),
     setSideInfo: o => led.setInfo(o),
-    fire() { fireAt = lastT; },
+    fire() { fireAt = lastT > 0 ? lastT : performance.now() / 1000; venueFx.triggerWater(); },
     resize,
     dispose() { cancelAnimationFrame(raf); ro.disconnect(); io.disconnect(); orbit.dispose(); renderer.dispose(); led.dispose(); el.remove(); if (vLayer) vLayer.remove(); }
   };

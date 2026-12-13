@@ -1,0 +1,284 @@
+// 大場館專屬演出特效（只在 productions/ 的場館配置有寫 fx 時啟用，不影響其他場館）：
+//   splitScreen：開場主螢幕前方兩片門扉從中間左右滑開（世運／日產 Ao）
+//   water：副歌高潮舞台前緣噴發光水柱（世運／日產 Ao，輕量 additive shader）
+//   lasers：高空交叉雷射扇掃過巨蛋天花板（大巨蛋／東京巨蛋 よだか）
+//   roam："balloon"（大巨蛋高空大氣球繞場）或 "cart"（世運跑道台車繞場）
+import {
+  Group, Mesh, PlaneGeometry, BoxGeometry, CylinderGeometry, SphereGeometry, Sprite, SpriteMaterial,
+  MeshStandardMaterial, MeshBasicMaterial, ShaderMaterial, Color, AdditiveBlending, DoubleSide, MathUtils
+} from "three";
+import { FOG } from "./common.js";
+
+const WATER_VERT = /* glsl */`
+  varying vec2 vUv; varying float vD;
+  void main() {
+    vUv = uv;
+    vec4 mv = modelViewMatrix * vec4(position, 1.0);
+    vD = -mv.z;
+    gl_Position = projectionMatrix * mv;
+  }`;
+
+const WATER_FRAG = /* glsl */`
+  varying vec2 vUv; varying float vD;
+  uniform vec3 uC1, uC2; uniform float uTime, uWater, uHit;
+  ${FOG}
+  float h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+  float noise(vec2 p) {
+    vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y);
+  }
+  void main() {
+    if (uWater <= 0.01) discard;
+    float x = abs(vUv.x - 0.5) * 2.0;
+    float h = vUv.y;
+    float maxH = 0.25 + 0.75 * uWater;
+    float width = mix(0.24, 0.72, h) * (0.85 + 0.25 * uWater);
+    float core = smoothstep(width, width * 0.18, x);
+    float topFade = smoothstep(maxH, maxH * 0.55, h);
+    float botFade = smoothstep(0.0, 0.08, h);
+    float spray = noise(vec2(vUv.x * 10.0, h * 9.0 - uTime * 7.5)) * 0.65 + noise(vec2(vUv.x * 22.0, h * 18.0 - uTime * 12.0)) * 0.35;
+    float a = core * topFade * botFade * (0.35 + 0.65 * spray) * uWater * 0.82 * mix(0.45, 1.0, fogK(vD));
+    vec3 col = mix(mix(uC1, vec3(0.72, 0.92, 1.0), 0.55), vec3(1.0), smoothstep(0.45, 0.95, spray) * 0.7 + uHit * 0.2);
+    gl_FragColor = vec4(col, a);
+  }`;
+
+const LASER_VERT = /* glsl */`
+  varying float vT; varying float vD;
+  void main() {
+    vT = clamp(-position.y / 140.0, 0.0, 1.0);
+    vec4 mv = modelViewMatrix * vec4(position, 1.0);
+    vD = -mv.z;
+    gl_Position = projectionMatrix * mv;
+  }`;
+
+const LASER_FRAG = /* glsl */`
+  varying float vT; varying float vD;
+  uniform vec3 uCol; uniform float uI;
+  ${FOG}
+  void main() {
+    float a = uI * pow(1.0 - vT, 1.15) * smoothstep(0.0, 0.02, vT) * mix(0.4, 1.0, fogK(vD));
+    gl_FragColor = vec4(uCol, a);
+  }`;
+
+export function createVenueFx({ scene, stage, U, st, mainScreen, cagePos, front, trussY, zBack, venue, fxCfg = {}, mobile = false, reduce = false, silhouetteTex, glowTex }) {
+  const cfg = fxCfg || {};
+  const root = new Group();
+  scene.add(root);
+
+  // ── 1. 開場主螢幕對開門（splitScreen：世運／日產 Ao）──
+  let doors = null, doorOpen = 0;
+  if (cfg.splitScreen && mainScreen) {
+    const { sc, pos } = mainScreen;
+    const hw = sc.w / 2 + 0.15;
+    const doorMat = new MeshStandardMaterial({ color: "#0b101d", roughness: 0.42, metalness: 0.55, emissive: "#152544", emissiveIntensity: 0.5 });
+    const seamMat = new MeshBasicMaterial({ color: "#5fd4ff", transparent: true, opacity: 0.8, blending: AdditiveBlending });
+    const makeDoor = side => {
+      const g = new Group();
+      const panel = new Mesh(new BoxGeometry(hw, sc.h + 0.2, 0.14), doorMat);
+      g.add(panel);
+      const seam = new Mesh(new PlaneGeometry(0.18, sc.h), seamMat);
+      seam.position.set(-side * (hw / 2 - 0.09), 0, 0.09);
+      g.add(seam);
+      g.position.set(pos.x + side * (hw / 2), pos.y, pos.z + 0.12);
+      stage.add(g);
+      return { g, side, x0: pos.x + side * (hw / 2), travel: hw + 1.4 };
+    };
+    doors = { list: [makeDoor(-1), makeDoor(1)], seamMat, doorMat };
+  }
+
+  // ── 2. 副歌前緣噴水柱（water：世運／日產 Ao）──
+  const waterU = { uWater: { value: 0 } };
+  let waterJets = [], waterLevel = 0, waterHold = 0;
+  if (cfg.water) {
+    const wMat = new ShaderMaterial({
+      uniforms: { ...U, ...waterU },
+      transparent: true, depthWrite: false, blending: AdditiveBlending, side: DoubleSide,
+      vertexShader: WATER_VERT, fragmentShader: WATER_FRAG
+    });
+    const wGeo = new PlaneGeometry(1, 1);
+    wGeo.translate(0, 0.5, 0);
+    const n = mobile ? 4 : 6;
+    for (let i = 0; i < n; i++) {
+      const k = (i + 0.5) / n - 0.5;
+      const m = new Mesh(wGeo, wMat);
+      m.position.set(k * (st.w * 0.78), st.h, front - 0.45);
+      m.scale.set(2.8, 12.5, 1);
+      m.visible = false;
+      root.add(m);
+      waterJets.push(m);
+    }
+  }
+
+  // ── 3. 高空交叉雷射扇（lasers：大巨蛋／東京巨蛋 よだか）──
+  let lasers = [];
+  if (cfg.lasers) {
+    const n = mobile ? 12 : 20;
+    const lGeo = new CylinderGeometry(0.035, 0.18, 140, 6, 1, true);
+    lGeo.translate(0, -70, 0);
+    for (let i = 0; i < n; i++) {
+      const k = (i / (n - 1)) * 2 - 1; // -1..1
+      const mat = new ShaderMaterial({
+        uniforms: { ...U, uCol: { value: new Color("#38c6ff") }, uI: { value: 0 } },
+        transparent: true, depthWrite: false, blending: AdditiveBlending, side: DoubleSide,
+        vertexShader: LASER_VERT, fragmentShader: LASER_FRAG
+      });
+      const m = new Mesh(lGeo, mat);
+      m.position.set(k * (st.w * 0.44), trussY - 0.2, cagePos.z + 1.5);
+      m.userData = { k, i, mat };
+      m.visible = false;
+      root.add(m);
+      lasers.push(m);
+    }
+  }
+
+  // ── 4. 安可繞場（roam: "balloon" 大氣球 / "cart" 台車）──
+  let roamGroup = null, roamOn = false, roamPhase = 0, roamGlow = null, roamShellMat = null;
+  const roamKind = cfg.roam || "";
+  if (roamKind === "balloon") {
+    roamGroup = new Group();
+    // 發光巨型氣球＋下方吊籃＋Ado 剪影
+    roamShellMat = new MeshStandardMaterial({ color: "#dbeafe", emissive: "#38c6ff", emissiveIntensity: 0.7, roughness: 0.35, metalness: 0.15, transparent: true, opacity: 0.92 });
+    const sphere = new Mesh(new SphereGeometry(4.2, 20, 14), roamShellMat);
+    sphere.position.y = 6.2;
+    roamGroup.add(sphere);
+    roamGlow = new Sprite(new SpriteMaterial({ map: glowTex, color: "#5fd4ff", transparent: true, opacity: 0.5, blending: AdditiveBlending, depthWrite: false }));
+    roamGlow.scale.set(14, 14, 1);
+    roamGlow.position.y = 6.2;
+    roamGroup.add(roamGlow);
+    const ropeMat = new MeshBasicMaterial({ color: "#cbd5e1" });
+    for (const [rx, rz] of [[-0.85, -0.85], [0.85, -0.85], [-0.85, 0.85], [0.85, 0.85]]) {
+      const rope = new Mesh(new CylinderGeometry(0.03, 0.03, 3.2, 4), ropeMat);
+      rope.position.set(rx, 2.5, rz);
+      roamGroup.add(rope);
+    }
+    const basket = new Mesh(new BoxGeometry(2.1, 1.1, 2.1), new MeshStandardMaterial({ color: "#1e293b", emissive: "#1e3a5f", emissiveIntensity: 0.5, roughness: 0.5 }));
+    basket.position.y = 0.55;
+    roamGroup.add(basket);
+    const adoSp = new Sprite(new SpriteMaterial({ map: silhouetteTex, transparent: true, depthWrite: false }));
+    adoSp.scale.set(1.25, 2.1, 1);
+    adoSp.position.set(0, 1.55, 0);
+    roamGroup.add(adoSp);
+    roamGroup.visible = false;
+    scene.add(roamGroup);
+  } else if (roamKind === "cart") {
+    roamGroup = new Group();
+    // 跑道發光台車（トロッコ）＋圍欄＋Ado 剪影
+    roamShellMat = new MeshStandardMaterial({ color: "#172033", emissive: "#38c6ff", emissiveIntensity: 0.55, roughness: 0.4, metalness: 0.5 });
+    const base = new Mesh(new BoxGeometry(3.6, 1.4, 2.6), roamShellMat);
+    base.position.y = 0.7;
+    roamGroup.add(base);
+    const trim = new Mesh(new BoxGeometry(3.75, 0.16, 2.75), new MeshBasicMaterial({ color: "#7dd3fc" }));
+    trim.position.y = 1.42;
+    roamGroup.add(trim);
+    roamGlow = new Sprite(new SpriteMaterial({ map: glowTex, color: "#5fd4ff", transparent: true, opacity: 0.45, blending: AdditiveBlending, depthWrite: false }));
+    roamGlow.scale.set(8, 8, 1);
+    roamGlow.position.y = 2.4;
+    roamGroup.add(roamGlow);
+    const adoSp = new Sprite(new SpriteMaterial({ map: silhouetteTex, transparent: true, depthWrite: false }));
+    adoSp.scale.set(1.25, 2.1, 1);
+    adoSp.position.set(0, 2.45, 0);
+    roamGroup.add(adoSp);
+    roamGroup.visible = false;
+    scene.add(roamGroup);
+  }
+
+  function placeRoam(phase) {
+    if (!roamGroup) return;
+    if (roamKind === "balloon") {
+      // 大巨蛋內野高空橢圓弧線（面向 L2–L4 看台高度約 21–24m）
+      const a = phase * Math.PI * 2;
+      const rx = Math.min(48, venue.floor.w * 0.42);
+      const rz = Math.min(54, (zBack - front) * 0.42);
+      const cz = front + rz + 8;
+      roamGroup.position.set(Math.sin(a) * rx, 22 + Math.sin(a * 2) * 1.8, cz - Math.cos(a) * rz);
+    } else if (roamKind === "cart") {
+      // 世運 400m 跑道外圈平穩繞場
+      const a = phase * Math.PI * 2;
+      const rx = 41, rz = Math.min(62, (zBack - front) * 0.44);
+      const cz = front + rz + 6;
+      roamGroup.position.set(Math.sin(a) * rx, 0.05, cz - Math.cos(a) * rz);
+      roamGroup.rotation.y = a + Math.PI / 2;
+    }
+  }
+
+  function setRoam(on) {
+    if (!roamGroup) return false;
+    roamOn = !!on;
+    if (roamOn) placeRoam(roamPhase);
+    return roamOn;
+  }
+
+  const tmpCol = new Color();
+  function update(dt, showOn, s, house) {
+    // 1. 對開門：開演打開、散場關回
+    if (doors) {
+      const target = showOn ? 1 : 0;
+      doorOpen += (target - doorOpen) * Math.min(1, dt * (reduce ? 40 : 1.8));
+      const e = doorOpen < 0.5 ? 2 * doorOpen * doorOpen : 1 - Math.pow(-2 * doorOpen + 2, 2) / 2;
+      doors.list.forEach(d => {
+        d.g.position.x = d.x0 + d.side * d.travel * e;
+        d.g.visible = doorOpen < 0.995;
+      });
+      doors.seamMat.color.copy(U.uC1.value);
+      doors.seamMat.opacity = (1 - e) * (0.45 + 0.45 * (1 - house));
+    }
+
+    const active = showOn || house < 0.98;
+    // 2. 噴水柱：副歌高潮（fire／uFireK）持續噴射約 2.4 秒，或大合唱高舉（raise > 0.65）時噴射
+    if (waterJets.length) {
+      if (active && U.uFireK.value > 0.1) waterHold = Math.max(waterHold, 2.4);
+      if (waterHold > 0) waterHold = Math.max(0, waterHold - dt);
+      const want = active && s ? Math.max(U.uFireK.value, waterHold > 0 ? Math.min(1, waterHold * 0.8) : 0, s.raise > 0.65 ? (s.raise - 0.55) * 1.6 : 0) : 0;
+      waterLevel += (want - waterLevel) * Math.min(1, dt * (want > waterLevel ? 7 : 2.6));
+      waterU.uWater.value = waterLevel;
+      const vis = waterLevel > 0.02;
+      for (let i = 0; i < waterJets.length; i++) waterJets[i].visible = vis;
+    }
+
+    // 3. 高空交叉雷射扇
+    if (lasers.length) {
+      const on = active && s;
+      const t = (s && s.t) || 0, hit = (s && s.hit) || 0, raise = (s && s.raise) || 0, fk = U.uFireK.value;
+      const intensity = on ? MathUtils.clamp(0.16 + hit * 0.34 + raise * 0.36 + fk * 0.45, 0, 0.95) : 0;
+      for (let i = 0; i < lasers.length; i++) {
+        const b = lasers[i], { k, mat } = b.userData;
+        b.visible = intensity > 0.04;
+        if (!b.visible) continue;
+        // 往巨蛋高空屋頂掃射的幾何扇面（正 z 往觀眾上方斜射）
+        const sweep = reduce ? 0 : Math.sin(t * 0.9 + k * 2.2) * 0.28;
+        const pitch = -Math.PI * 0.68 - Math.cos(t * 0.55 + Math.abs(k) * 1.6) * 0.16;
+        b.rotation.set(pitch, k * 0.55 + sweep, k * 0.38);
+        tmpCol.copy(i % 2 ? U.uC2.value : U.uC1.value);
+        mat.uniforms.uCol.value.copy(tmpCol);
+        mat.uniforms.uI.value = intensity;
+      }
+    }
+
+    // 4. 安可繞場
+    if (roamGroup) {
+      const showRoam = roamOn && active;
+      roamGroup.visible = showRoam;
+      if (showRoam) {
+        if (!reduce) roamPhase = (roamPhase + dt / 46) % 1;
+        placeRoam(roamPhase);
+        const col = U.uC1.value;
+        if (roamShellMat) roamShellMat.emissive.copy(col);
+        if (roamGlow) roamGlow.material.color.copy(col);
+      }
+    }
+  }
+
+  return {
+    update,
+    setRoam,
+    triggerWater() { if (waterJets.length) waterHold = 2.4; },
+    isRoam: () => roamOn && !!roamGroup,
+    roamKind: () => roamKind,
+    state: () => ({
+      doors: doors ? +doorOpen.toFixed(2) : null,
+      water: waterJets.length ? +waterLevel.toFixed(2) : null,
+      lasers: lasers.length ? lasers.filter(b => b.visible).length : 0,
+      roam: roamOn && !!roamGroup ? roamKind : null
+    })
+  };
+}

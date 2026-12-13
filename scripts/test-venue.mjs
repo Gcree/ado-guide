@@ -796,6 +796,22 @@ await test("示意場館（臺北大巨蛋、世運、林口）：沒有場次�
   await page.fill("#venueCode", "平面特C區 3排 20號");
   await page.press("#venueCode", "Enter");
   await page.waitForFunction(() => /地板 C 區 3 排 20 號/.test(document.getElementById("venueSeatName").textContent));
+  // 3D 大場館專屬特效：大巨蛋高空交叉雷射扇＋大氣球繞場；世運開場螢幕對開門＋噴水柱＋台車繞場
+  if (HAS_GL) {
+    await page.goto(BASE + "venue/taipei-dome/?seat=208-5-10");
+    await ready3d(page);
+    await settled(page);
+    await page.click("#venueRoam");
+    await page.waitForFunction(() => { const f = window.__venue3d.getState().venueFx; return f && f.roam === "balloon" && f.lasers > 0; }, null, { timeout: 8000 });
+    await page.goto(BASE + "venue/kaohsiung-national-stadium/?seat=E16-8-10");
+    await ready3d(page);
+    await settled(page);
+    assert.equal((await state3d(page)).venueFx.doors, 0, "開演前對開門關閉");
+    await page.click("#venueRoam");
+    await page.waitForFunction(() => { const f = window.__venue3d.getState().venueFx; return f && f.roam === "cart" && f.doors > 0.3; }, null, { timeout: 8000 });
+    await page.evaluate(() => window.__venue3d.fire());
+    await page.waitForFunction(() => { const f = window.__venue3d.getState().venueFx; return f && f.water > 0.1; }, null, { timeout: 8000 });
+  }
   // 首頁「3D 場館」卡挑的是有場次的場館
   await page.goto(BASE);
   assert.equal(await page.locator(".hl-plan .venue-map-thumb").count(), 1);
