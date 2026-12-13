@@ -536,6 +536,44 @@ main.col {
   transition: opacity var(--dur-base) var(--ease-out), transform var(--dur-slow) var(--ease-out);
 }
 
+/* 自動靜音時的互動開聲膠囊：對齊 3D 場館頁毛玻璃語言，浮在底部工具列上方、不遮擋按鈕 */
+.unmute-pill {
+  position: fixed;
+  z-index: 29;
+  left: 50%;
+  bottom: max(84px, calc(76px + env(safe-area-inset-bottom, 0px)));
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  max-width: min(380px, calc(100vw - 32px));
+  padding: 8px 16px;
+  border: 1px solid color-mix(in srgb, var(--primary) 55%, rgba(255, 255, 255, .18));
+  border-radius: 22px;
+  background: rgba(10, 13, 22, .88);
+  -webkit-backdrop-filter: saturate(160%) blur(16px);
+  backdrop-filter: saturate(160%) blur(16px);
+  color: #f8fafc;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+  text-align: center;
+  text-wrap: balance;
+  cursor: pointer;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, .5), 0 0 0 1px rgba(2, 180, 245, .18);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.unmute-pill[hidden] {
+  display: none;
+}
+
+.unmute-pill:active {
+  transform: translateX(-50%) scale(.97);
+}
+
 /* 加入主畫面提示 Toast（PWA Toast） */
 .pwa-toast {
   display: flex;
@@ -2642,21 +2680,10 @@ main.col {
 
 @media (max-width: 900px) {
 
-  /* 手機：影片下面不放提示框（現在的動作看歌詞顏色和大字提醒），歌詞標題也拿掉，歌詞區大一點；大字提醒開關移到練習工具 */
+  /* 手機：影片下面不放桌機大提示框（改用影片下緣的迷你應援時間軸 #miniCueTrack），歌詞標題也拿掉；桌機專用 PenlightSync 按鈕隱藏 */
   .cue,
-  .lyrics-top h2 {
-    display: none;
-  }
-
+  .lyrics-top h2,
   .songbar .lamp-btn {
-    width: 40px;
-    padding: 0;
-    justify-content: center;
-    border-radius: 50%;
-  }
-
-  .songbar .lamp-btn .lamp-lbl,
-  .songbar .lamp-btn .tool-sub {
     display: none;
   }
 
@@ -2675,47 +2702,87 @@ main.col {
     max-height: none;
   }
 
-  /* 提示縮成一列：現在的動作、下一個 */
-  .cue {
-    grid-template-columns: minmax(0, 1fr) auto;
-    padding: 10px 14px;
-    gap: 4px 12px;
+  /* 手機版迷你應援時間軸：8px 細長色塊進度條，不佔高度即可一眼看穿全曲應援點並點擊跳段 */
+  .mini-cue-track {
+    display: block;
+    height: 8px;
+    margin: 2px 14px 6px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, .09);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .08);
   }
 
-  .cue .top {
-    display: contents;
-  }
-
-  .cue h2,
-  .cue .how,
-  .cue .summary {
+  .mini-cue-track[hidden] {
     display: none;
   }
 
-  .cue .now {
-    order: 1;
-    gap: 8px;
+  .mini-cue-track .segs {
+    border-radius: 999px;
   }
 
-  .cue .next {
-    order: 2;
+  .mini-cue-track .head {
+    top: -4px;
+    bottom: -4px;
+    width: 3px;
+    background: #f8fafc;
+    box-shadow: 0 0 6px rgba(2, 180, 245, .75);
   }
 
-  .cue .now svg {
-    width: 22px;
-    height: 22px;
+  /* 手機版控制列視覺對齊 3D 場館頁毛玻璃膠囊（使用語意色變數，深淺色主題皆高對比），同時壓縮上下留白幫歌詞多釋放高度 */
+  .mvbar {
+    padding: 5px 14px;
+    gap: 6px 10px;
   }
 
-  .cue .now strong {
-    font-size: 18px;
+  .video-source-pill {
+    padding: 2px;
+    background: color-mix(in srgb, var(--fill) 86%, transparent);
+    border: 1px solid color-mix(in srgb, var(--line) 85%, transparent);
   }
 
-  .cue .next b {
-    font-size: 14px;
+  .video-source-pill button {
+    min-height: 30px;
+    padding: 2px 11px;
+    font-size: 12px;
   }
 
-  .cue.idle .next {
-    grid-column: 1 / 3;
+  .video-source-pill button[aria-pressed="true"] {
+    background: var(--primary);
+    color: #04101d;
+  }
+
+  .lyrics-top {
+    padding: 5px 14px;
+    gap: 6px;
+  }
+
+  .lyrics-top .jump {
+    background: color-mix(in srgb, var(--fill) 86%, transparent);
+    border: 1px solid color-mix(in srgb, var(--line) 85%, transparent);
+  }
+
+  .lyrics-top .ly-btn {
+    min-height: 32px;
+    padding: 0 12px;
+    background: color-mix(in srgb, var(--fill) 86%, transparent);
+    border: 1px solid color-mix(in srgb, var(--line) 85%, transparent);
+    font-size: 12.5px;
+  }
+
+  .lyrics-top #lyLoopBtn::after {
+    content: none;
+  }
+
+  .lyrics-top .ly-btn[aria-pressed="true"] {
+    background: var(--chip-on-bg);
+    border-color: color-mix(in srgb, var(--primary) 65%, transparent);
+    color: var(--chip-on-fg);
+  }
+
+  .legend {
+    padding: 2px 14px 4px;
+    gap: 4px 10px;
+    font-size: 11.5px;
   }
 
   .lyrics {
@@ -11428,6 +11495,14 @@ html[lang="ja"] body {
     display: flex;
   }
 
+  .mv .mini-cue-track:not([hidden]) {
+    display: block;
+  }
+
+  .lyrics-top .compact-only {
+    display: inline-flex;
+  }
+
   .lyrics-top #dispBtn {
     display: none;
   }
@@ -11450,11 +11525,21 @@ html[lang="ja"] body {
     background: var(--bar-bg);
     -webkit-backdrop-filter: saturate(180%) blur(20px);
     backdrop-filter: saturate(180%) blur(20px);
-    box-shadow: inset 0 1px 0 color-mix(in srgb, var(--text) 10%, transparent);
+    box-shadow: inset 0 1px 0 color-mix(in srgb, var(--line) 85%, transparent), 0 -8px 24px rgba(0, 0, 0, .14);
   }
 
+  /* 手機直拿：#song 底部預留 .dock 高度，最後一句歌詞不被工具列蓋住；.toast 抬高避讓 .dock 且改為毛玻璃深底 */
   .on-song #song {
-    padding-bottom: 16px;
+    padding-bottom: calc(68px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .on-song .toast {
+    bottom: calc(76px + env(safe-area-inset-bottom, 0px));
+    background: rgba(10, 13, 22, .9);
+    color: #f8fafc;
+    border: 1px solid rgba(255, 255, 255, .14);
+    -webkit-backdrop-filter: saturate(160%) blur(14px);
+    backdrop-filter: saturate(160%) blur(14px);
   }
 
   .on-song footer {

@@ -2904,26 +2904,35 @@
     }
   }
 
-  // 瀏覽器不讓有聲音的影片自己播時（直接打開網址、還沒點過畫面，iPhone 常見），改成靜音播放並提醒
+  // 瀏覽器不讓有聲音的影片自己播時（直接打開網址、還沒點過畫面，iPhone 常見），改成靜音播放並顯示浮動開聲膠囊（不擋底部工具列）
+  const unmutePill = document.getElementById("unmutePill");
+  function showUnmutePill(on) {
+    if (!unmutePill) return;
+    unmutePill.hidden = !on;
+    if (on) unmutePill.textContent = T("瀏覽器不讓影片自動出聲，先靜音播放；點一下畫面就有聲音");
+  }
   function ensurePlaying() {
     clearTimeout(muteTimer);
+    showUnmutePill(false);
     muteTimer = setTimeout(() => {
       if (!ready || !player || songV.hidden) return;
       try {
         const st = player.getPlayerState();
         if (st === 1 || st === 2 || st === 3) return;  // 在播、使用者自己暫停了、或還在緩衝
         player.mute(); player.playVideo(); autoMuted = true;
-        toast(T("瀏覽器不讓影片自動出聲，先靜音播放；點一下畫面就有聲音"));
+        showUnmutePill(true);
       } catch (e) {}
     }, playerKind() === "nico" ? 7000 : 3000);  // niconico 載好到真的開始播要 4 秒多，3 秒就判斷會誤把有聲播放改成靜音
   }
-  // 被迫靜音之後，使用者在頁面上點的第一下（任何地方）就順便開聲音：點擊當下叫 unMute 才算數
+  // 被迫靜音之後，使用者在頁面上點的第一下（任何地方或開聲膠囊）就順便開聲音：點擊當下叫 unMute 才算數
   let autoMuted = false;
   const unmuteOnTap = () => {
     if (!autoMuted || !ready) return;
     autoMuted = false;
+    showUnmutePill(false);
     try { player.unMute(); } catch (e) {}
   };
+  if (unmutePill) unmutePill.addEventListener("click", unmuteOnTap);
   ["click", "keydown"].forEach(t => document.addEventListener(t, unmuteOnTap, true));
   let reloadYT = null;
   if (location.protocol === "file:") {
@@ -3284,15 +3293,19 @@
   // 畫面更新
   const cueBox = document.querySelector(".cue"), cueIcon = document.getElementById("cueIcon"), cueName = document.getElementById("cueName"), cueHow = document.getElementById("cueHow"), cueNext = document.getElementById("cueNext");
   // ── 電腦版提示框下半部：「接下來」清單＋整首應援時間軸。框夠高才顯示，框矮時只留大字提醒 ──
-  const cueMore = document.getElementById("cueMore"), cueUpWrap = document.getElementById("cueUpWrap"), cueUp = document.getElementById("cueUp"), cueTrack = document.getElementById("cueTrack");
+  const cueMore = document.getElementById("cueMore"), cueUpWrap = document.getElementById("cueUpWrap"), cueUp = document.getElementById("cueUp"), cueTrack = document.getElementById("cueTrack"), miniCueTrack = document.getElementById("miniCueTrack");
   let trackSig = "", trackDur = 0, upHtml = "";
-  // 時間軸：每段動作依歌詞時間畫成色塊（同一個動作連續的句子併成一段）
+  // 時間軸：每段動作依歌詞時間畫成色塊（同一個動作連續的句子併成一段）；同步寫入桌機 #cueTrack 與手機迷你 #miniCueTrack
   function buildTrack() {
     const d = DUR();
     const sig = S && LINES.length && TAGGED && d > 0 ? `${S.id}|${Math.round(d)}|${LINES.length}|${LINES[0].t}|${LINES[LINES.length - 1].t}` : "";
     if (sig === trackSig) return;
     trackSig = sig; trackDur = d;
-    if (!sig) { cueTrack.innerHTML = ""; return; }
+    if (!sig) {
+      cueTrack.innerHTML = "";
+      if (miniCueTrack) { miniCueTrack.innerHTML = ""; miniCueTrack.hidden = true; }
+      return;
+    }
     const segs = [];
     LINES.forEach((l, i) => {
       const a = mainAct(l.acts);
@@ -3300,7 +3313,12 @@
       const end = Math.min(d, lineEnd(i, l.t + 4)), last = segs[segs.length - 1];
       if (last && last.a === a && Math.abs(last.e - l.t) < .05) last.e = end; else segs.push({ a, s: l.t, e: end });
     });
-    cueTrack.innerHTML = `<div class="segs">${segs.map(g => `<i class="a-${g.a}" style="left:${(g.s / d * 100).toFixed(2)}%;width:${Math.max(.5, (g.e - g.s) / d * 100).toFixed(2)}%"></i>`).join("")}</div><b class="head"></b>`;
+    const html = `<div class="segs">${segs.map(g => `<i class="a-${g.a}" style="left:${(g.s / d * 100).toFixed(2)}%;width:${Math.max(.5, (g.e - g.s) / d * 100).toFixed(2)}%"></i>`).join("")}</div><b class="head"></b>`;
+    cueTrack.innerHTML = html;
+    if (miniCueTrack) {
+      miniCueTrack.innerHTML = html;
+      miniCueTrack.hidden = segs.length === 0;
+    }
   }
   // 依提示框剩下的高度決定顯示幾樣：上面留給標題和現在的動作（或大字提醒字卡）
   function fitCueMore() {
@@ -3309,21 +3327,26 @@
     cueMore.hidden = room < 30;
     cueUpWrap.hidden = room < 170;
     cueBox.dataset.more = cueUpWrap.hidden ? (cueMore.hidden ? "" : "track") : "up";
+    buildTrack();
   }
   if (window.ResizeObserver) new ResizeObserver(() => fitCueMore()).observe(cueBox);
   function paintCueMore(t) {
-    if (cueMore.hidden) return;
+    const hasMini = !!(miniCueTrack && S && LINES.length && TAGGED);
+    if (cueMore.hidden && !hasMini) return;
     buildTrack();
     if (trackDur) {
       const p = Math.min(1, Math.max(0, t / trackDur));
-      cueTrack.style.setProperty("--p", p.toFixed(4));
+      const pStr = p.toFixed(4);
+      if (!cueMore.hidden) cueTrack.style.setProperty("--p", pStr);
+      if (miniCueTrack && !miniCueTrack.hidden) miniCueTrack.style.setProperty("--p", pStr);
       const pct = Math.round(p * 100);
       if (pct !== lastTrackPct) {
         lastTrackPct = pct;
-        cueTrack.setAttribute("aria-valuenow", String(pct));
+        if (!cueMore.hidden) cueTrack.setAttribute("aria-valuenow", String(pct));
+        if (miniCueTrack && !miniCueTrack.hidden) miniCueTrack.setAttribute("aria-valuenow", String(pct));
       }
     }
-    if (cueUpWrap.hidden) return;
+    if (cueMore.hidden || cueUpWrap.hidden) return;
     const html = nextChanges(t, 3).map(x => {
       const left = x.t - t;
       return `<li><button type="button" data-t="${x.t}" title="${esc(T("跳到 {0}", fmt(x.t)))}"><span class="when">${left <= 60 ? T("{0} 秒後", Math.max(1, Math.ceil(left))) : fmt(x.t)}</span><b class="a-${mainAct(x.acts)}">${esc(x.name)}</b></button></li>`;
@@ -3332,29 +3355,25 @@
   }
   // 點「接下來」的項目或時間軸：跳到那裡（動作前 2 秒，來得及準備）
   cueUp.addEventListener("click", e => { const b = e.target.closest("[data-t]"); if (b) seek(Math.max(0, +b.dataset.t - 2)); });
-  cueTrack.addEventListener("click", e => {
-    if (!trackDur) return;
-    const r = cueTrack.getBoundingClientRect();
-    seek(Math.max(0, (e.clientX - r.left) / r.width * trackDur - 1));
-  });
-  cueTrack.addEventListener("keydown", e => {
-    if (!trackDur || !ready) return;
-    const step = e.shiftKey ? 15 : 5;
-    if (e.key === "ArrowLeft" || e.key === "ArrowDown") {
-      e.preventDefault();
-      e.stopPropagation();
-      seek(Math.max(0, now() - step));
-    } else if (e.key === "ArrowRight" || e.key === "ArrowUp") {
-      e.preventDefault();
-      e.stopPropagation();
-      seek(Math.min(DUR(), now() + step));
-    } else if (e.key === "Home") {
-      e.preventDefault();
-      seek(0);
-    } else if (e.key === "End") {
-      e.preventDefault();
-      seek(DUR());
-    }
+  [cueTrack, miniCueTrack].filter(Boolean).forEach(tr => {
+    tr.addEventListener("click", e => {
+      if (!trackDur) return;
+      const r = tr.getBoundingClientRect();
+      seek(Math.max(0, (e.clientX - r.left) / r.width * trackDur - 1));
+    });
+    tr.addEventListener("keydown", e => {
+      if (!trackDur || !ready) return;
+      const step = e.shiftKey ? 15 : 5;
+      if (e.key === "ArrowLeft" || e.key === "ArrowDown") {
+        e.preventDefault(); e.stopPropagation(); seek(Math.max(0, now() - step));
+      } else if (e.key === "ArrowRight" || e.key === "ArrowUp") {
+        e.preventDefault(); e.stopPropagation(); seek(Math.min(DUR(), now() + step));
+      } else if (e.key === "Home") {
+        e.preventDefault(); seek(0);
+      } else if (e.key === "End") {
+        e.preventDefault(); seek(DUR());
+      }
+    });
   });
 
   function update() {

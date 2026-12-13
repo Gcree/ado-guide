@@ -359,6 +359,7 @@
                 <button type="button" class="source-opt" data-video-source="live" aria-pressed="false">Live</button>
               </div>
             </div>
+            <div class="cue-track mini-cue-track compact-only" id="miniCueTrack" hidden role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="整首應援時間軸（點一下跳到那裡）"></div>
           </section>
 
           <section class="cue">
@@ -385,6 +386,7 @@
               <button type="button" id="singPrev" aria-label="上一段大合唱"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 6l-6 6 6 6"/></svg></button><button type="button" class="mid" id="singOnly" aria-pressed="false" title="只看大合唱的句子">大合唱</button><button type="button" id="singNext" aria-label="下一段大合唱"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 6l6 6-6 6"/></svg></button>
             </div>
             <!-- 應援速覽：手燈色、應援重點、出處、現場音源…，不用捲到歌詞最後才看得到 -->
+            <button type="button" class="ly-btn compact-only" data-loop id="lyLoopBtn" aria-pressed="false" title="重複這句">重複</button>
             <button type="button" class="ly-btn" id="guideBtn" aria-haspopup="dialog" aria-expanded="false" aria-controls="guideDlg">速覽</button>
             <button type="button" class="ly-btn" id="dispBtn" aria-haspopup="dialog" aria-expanded="false" aria-controls="dispDlg">顯示</button>
           </div>
@@ -457,6 +459,7 @@
 </div>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
+<button type="button" class="unmute-pill" id="unmutePill" hidden></button>
 <div class="toast pwa-toast" id="pwaToast" hidden role="status" aria-live="polite">
   <span class="pwa-toast-text" id="pwaToastText">將網站加到主畫面練習？</span>
   <button type="button" class="pwa-toast-btn" id="pwaActionBtn">加入主畫面</button>
