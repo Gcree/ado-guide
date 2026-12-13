@@ -9,8 +9,8 @@
 import {
   WebGLRenderer, Scene, PerspectiveCamera, Color, Fog, Mesh, Group, InstancedMesh, Object3D, Vector3, Vector2, Raycaster,
   BoxGeometry, PlaneGeometry, CylinderGeometry, ConeGeometry, BufferGeometry, Float32BufferAttribute, Shape, ShapeGeometry,
-  MeshLambertMaterial, MeshBasicMaterial, LineBasicMaterial, LineSegments, SpriteMaterial, Sprite,
-  HemisphereLight, DirectionalLight, CanvasTexture, SRGBColorSpace, AdditiveBlending, NoBlending, DoubleSide, BackSide, MathUtils, Matrix4
+  MeshLambertMaterial, MeshStandardMaterial, MeshBasicMaterial, ShaderMaterial, LineBasicMaterial, LineSegments, SpriteMaterial, Sprite,
+  Points, PointsMaterial, HemisphereLight, DirectionalLight, PointLight, CanvasTexture, RepeatWrapping, SRGBColorSpace, AdditiveBlending, NoBlending, DoubleSide, BackSide, MathUtils, Matrix4
 } from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { createUniforms, setPenUniforms, applyShowState } from "./fx/common.js";
@@ -79,11 +79,13 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
   scene.add(stageLight);
 
   // ── 地板：長方形四角切角（有明官方 76 × 54m）；球場、田徑場有自己的外形（floor.shape，跟 shared/venue.js 的 floorPoly 一樣）──
+  const floorTex = arenaFloorTexture();
+  floorTex.repeat.set(0.18, 0.18);
   const f = venue.floor, hw = f.w / 2, hd = f.d / 2, ch = f.chamfer || 0;
   const floorShape = new Shape();
   (f.shape || [[-hw + ch, -hd], [hw - ch, -hd], [hw, -hd + ch], [hw, hd - ch], [hw - ch, hd], [-hw + ch, hd], [-hw, hd - ch], [-hw, -hd + ch]])
     .forEach(([x, z], i) => (i ? floorShape.lineTo(x, -z) : floorShape.moveTo(x, -z)));
-  const floor = new Mesh(new ShapeGeometry(floorShape), new MeshLambertMaterial({ color: "#20263a" }));
+  const floor = new Mesh(new ShapeGeometry(floorShape), new MeshStandardMaterial({ color: "#283047", map: floorTex, roughness: 0.5, metalness: 0.2 }));
   floor.rotation.x = -Math.PI / 2;
   scene.add(floor);
   const ground = new Mesh(new PlaneGeometry(venue.shell.walls.x * 2, venue.shell.walls.z * 2), new MeshLambertMaterial({ color: "#0d111c" }));
@@ -96,11 +98,24 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
   const roofY = (x, z) => roof.y0 + roof.k * (x * x + z * z);
   // 牆要高過屋頂最高的地方：屋頂內凹（有明）最高在角落、圓頂（大阪）最高在中間；牆頂那一面不然會變成一片低天花板
   const wallH = Math.max(roofY(wx, wz), roofY(0, 0), roofY(wx, 0), roofY(0, wz)) + 1;
-  // 露天（roof.open，世運）：沒有外牆和屋頂，看台外面就是夜空
+  // 露天（roof.open，世運）：沒有外牆和屋頂，看台外面就是夜空星點
   if (!roof.open) {
-    const walls = new Mesh(new BoxGeometry(wx * 2, wallH, wz * 2), new MeshLambertMaterial({ color: "#0f1422", side: BackSide }));
+    const wallTex = wallPanelTexture();
+    wallTex.repeat.set(Math.max(6, Math.round(wx / 6)), Math.max(3, Math.round(wallH / 8)));
+    const walls = new Mesh(new BoxGeometry(wx * 2, wallH, wz * 2), new MeshStandardMaterial({ color: "#141b2e", map: wallTex, roughness: 0.85, metalness: 0.1, side: BackSide }));
     walls.position.y = wallH / 2 - 0.05;
     scene.add(walls);
+  } else {
+    const starPts = [];
+    for (let i = 0; i < (mobile ? 180 : 320); i++) {
+      const a = Math.sin(i * 12.9898) * 43758.5453, b = Math.sin(i * 78.233) * 43758.5453;
+      const th = (a - Math.floor(a)) * Math.PI * 2, ph = 0.14 + (b - Math.floor(b)) * 0.42;
+      const R = 210 * big;
+      starPts.push(Math.cos(th) * Math.cos(ph) * R, Math.sin(ph) * R + 20, Math.sin(th) * Math.cos(ph) * R);
+    }
+    const sg = new BufferGeometry();
+    sg.setAttribute("position", new Float32BufferAttribute(starPts, 3));
+    scene.add(new Points(sg, new PointsMaterial({ color: "#cfdcf5", size: 1.4 * big, transparent: true, opacity: 0.55, fog: false })));
   }
   if (!roof.open) {
     const pts = [], step = 4;
@@ -213,9 +228,35 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
   const st = prod.stage;
   const stage = new Group();
   scene.add(stage);
-  const deck = new Mesh(new BoxGeometry(st.w, st.h, st.d), new MeshLambertMaterial({ color: "#1b2030" }));
+  const deckTex = stageDeckTexture();
+  deckTex.repeat.set(Math.max(4, Math.round(st.w / 4)), Math.max(2, Math.round(st.d / 4)));
+  const deckMat = new MeshStandardMaterial({ color: "#232a3e", map: deckTex, roughness: 0.34, metalness: 0.45 });
+  const deck = new Mesh(new BoxGeometry(st.w, st.h, st.d), deckMat);
   deck.position.set(0, st.h / 2, zStage(st.setback + st.d / 2));
   stage.add(deck);
+  // 舞台前緣監聽喇叭（wedge）與下層樂團剪影（鼓、吉他、貝斯、鍵盤），讓下層舞台有真實現場層次
+  {
+    const wedgeMat = new MeshStandardMaterial({ color: "#10141f", roughness: 0.65, metalness: 0.25 });
+    const wedgeGeo = new BoxGeometry(0.95, 0.36, 0.55);
+    const wzFront = zStage(st.setback + st.d - 0.7);
+    const wn = st.w > 45 ? 8 : 6;
+    for (let i = 0; i < wn; i++) {
+      const k = (i + 0.5) / wn - 0.5;
+      const w = new Mesh(wedgeGeo, wedgeMat);
+      w.position.set(k * (st.w * 0.72), st.h + 0.18, wzFront);
+      w.rotation.x = 0.28;
+      stage.add(w);
+    }
+    const bandZ = zStage(st.setback + Math.min(st.d - 2.4, (st.riser ? (st.riser.z || 0) + st.riser.d + 2.2 : st.d * 0.55)));
+    const span = Math.min(st.w * 0.36, 14);
+    const roles = [["guitar", -span], ["drums", -span * 0.34], ["bass", span * 0.34], ["keys", span]];
+    for (const [role, bx] of roles) {
+      const sp = new Sprite(new SpriteMaterial({ map: bandSilhouetteTexture(role), transparent: true, depthWrite: false, opacity: 0.88 }));
+      sp.scale.set(role === "drums" ? 2.1 : 1.4, 1.95, 1);
+      sp.position.set(bx, st.h + 0.98, bandZ);
+      stage.add(sp);
+    }
+  }
   // 演出效果共用的數值（fx/common.js，跟沉浸模式同一套著色器）
   const U = createUniforms();
   U.uFog.value = 0.011;                                         // 場館大：80 公尺外的燈剩四成
@@ -232,7 +273,7 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
   //   （林口 Hibana：最下面原本的舞台、中間比籠子寬的 LED 平台、最上面籠子）。riser.z：從舞台後緣往前多少開始
   const riser = st.riser;
   if (riser) {
-    const rz0 = st.setback + (riser.z || 0), box = new Mesh(new BoxGeometry(riser.w, riser.h, riser.d), new MeshLambertMaterial({ color: "#161b28" }));
+    const rz0 = st.setback + (riser.z || 0), box = new Mesh(new BoxGeometry(riser.w, riser.h, riser.d), deckMat);
     box.position.set(0, st.h + riser.h / 2, zStage(rz0 + riser.d / 2));
     stage.add(box);
     const face = new Mesh(new PlaneGeometry(riser.w, riser.h));
@@ -242,7 +283,7 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
     // 平台上的 LED 方塊（riser.boxes，日產：籠子兩旁各一個藍色方塊）：x 是中心，z 是從平台後緣往前多少（不寫就置中）
     for (const b of riser.boxes || []) {
       const bz = rz0 + (b.z == null ? (riser.d - b.d) / 2 : b.z) + b.d / 2, y0 = st.h + riser.h;
-      const cube = new Mesh(new BoxGeometry(b.w, b.h, b.d), new MeshLambertMaterial({ color: "#161b28" }));
+      const cube = new Mesh(new BoxGeometry(b.w, b.h, b.d), deckMat);
       cube.position.set(b.x, y0 + b.h / 2, zStage(bz));
       stage.add(cube);
       const face2 = new Mesh(new PlaneGeometry(b.w, b.h));
@@ -263,7 +304,33 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
   const cage = new Group();
   cage.position.copy(cagePos);
   stage.add(cage);
-  const metal = new MeshLambertMaterial({ color: "#c9d3e6", emissive: "#2a3550" });
+  const metal = new MeshStandardMaterial({ color: "#e2eaf8", metalness: 0.84, roughness: 0.22, emissive: "#243454", emissiveIntensity: 0.65 });
+  // 動態舞台主光（PointLight）：隨手燈主色、拍點與火柱照亮舞台底板、籠子金屬欄杆與前排地板
+  const cageLight = new PointLight("#5fd4ff", 16, 95 * big, 1.35);
+  cageLight.position.set(cagePos.x, cagePos.y + 3.2, cagePos.z + 5);
+  scene.add(cageLight);
+  // 舞台前地板的動態 LED／火柱反光泛光（AdditiveBlending，吃效能極低）
+  const spillD = Math.min(34, Math.max(18, used * 0.42));
+  const spillMat = new ShaderMaterial({
+    uniforms: { ...U },
+    transparent: true, depthWrite: false, blending: AdditiveBlending,
+    vertexShader: /* glsl */`varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: /* glsl */`
+      varying vec2 vUv;
+      uniform vec3 uC1, uC2; uniform float uHit, uRaise, uFireK, uHouse;
+      void main() {
+        vec2 p = vec2((vUv.x - 0.5) * 2.0, vUv.y);
+        float glow = exp(-p.x * p.x * 2.2) * pow(1.0 - p.y, 1.85) * smoothstep(0.0, 0.08, p.y);
+        vec3 col = mix(uC1, uC2, smoothstep(0.15, 0.85, vUv.x));
+        col = mix(col, vec3(1.0, 0.44, 0.12), uFireK * 0.72);
+        float k = mix(0.28 + uHit * 0.24 + uRaise * 0.18 + uFireK * 0.42, 0.08, uHouse);
+        gl_FragColor = vec4(col, glow * k);
+      }`
+  });
+  const spill = new Mesh(new PlaneGeometry(st.w * 1.45, spillD), spillMat);
+  spill.rotation.x = -Math.PI / 2;
+  spill.position.set(0, 0.025, zStage(st.setback + st.d) + spillD / 2 - 1);
+  scene.add(spill);
   {
     const per = 2 * (cg.w + cg.d), n = cg.bars, barGeo = new CylinderGeometry(cg.bar, cg.bar, cg.h, 6);
     // 圓柱形（cg.shape: "round"，東京巨蛋那種 LED 圓柱）：欄杆排成一圈，上下各一圈環
@@ -300,13 +367,18 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
       top.position.y = cg.h;
       cage.add(top);
     }
-    // 籠子裡的 Ado：背光的剪影（她不露臉，現場也是這個樣子），永遠轉向鏡頭
+    // 籠子裡的 Ado：動態背光光暈＋高解析剪影（隨節奏與副歌微微律動）
+    var adoGlow = new Sprite(new SpriteMaterial({ map: glowSpriteTexture(), color: "#5fd4ff", transparent: true, opacity: 0.55, blending: AdditiveBlending, depthWrite: false }));
+    adoGlow.scale.set(2.8, 3.2, 1);
+    adoGlow.position.set(0, 1.25, -0.05);
+    cage.add(adoGlow);
     var ado = new Sprite(new SpriteMaterial({ map: silhouetteTexture(), transparent: true, depthWrite: false }));
     ado.scale.set(1.25, 2.1, 1);
     ado.position.set(0, 1.05, 0);
     cage.add(ado);
     // 頭頂打下來的光錐
-    var cone = new Mesh(new ConeGeometry(cg.w * 0.75, 12, 24, 1, true), new MeshBasicMaterial({ color: "#7cc8ff", transparent: true, opacity: 0.08, blending: AdditiveBlending, depthWrite: false, side: DoubleSide }));
+    var coneMat = new MeshBasicMaterial({ color: "#7cc8ff", transparent: true, opacity: 0.08, blending: AdditiveBlending, depthWrite: false, side: DoubleSide });
+    var cone = new Mesh(new ConeGeometry(cg.w * 0.75, 12, 24, 1, true), coneMat);
     cone.position.set(0, 6, 0);
     cage.add(cone);
   }
@@ -413,6 +485,7 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
     return { t, swing, amp: 0.42, hit: reduce ? 0 : Math.exp(-f * 3.2), raise: 0.35, colIdx: Math.floor(swing / 2), bright: 1, clap: 0, clapPulse: 0, jump: 0 };
   }
   const HOUSE_BG = new Color("#070a12"), SHOW_BG = new Color("#020308");
+  const FIRE_COL = new Color("#ff6b2b"), CAGE_BASE = new Color("#243454"), dynCol = new Color();
   function updateShow(now, dt) {
     house += (houseTo - house) * Math.min(1, dt * (reduce ? 60 : 2.5));
     hemi.intensity = 0.18 + 1.42 * house;
@@ -432,7 +505,16 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
     if (arriveAt >= 0) crowdCount(now);
     heads.visible = !(mode === "over" && heatMode !== "level" && !showOn);
     fx.visible = sticks.visible = showOn || house < 0.98;
-    if (!fx.visible) { led.update(now, dt, null, false); return; }
+    if (!fx.visible) {
+      stageLight.color.set("#7cc8ff"); stageLight.intensity = 1.15;
+      cageLight.color.set("#5fd4ff"); cageLight.intensity = 14;
+      metal.emissive.copy(CAGE_BASE); metal.emissiveIntensity = 0.55;
+      coneMat.color.set("#7cc8ff"); coneMat.opacity = 0.07;
+      adoGlow.material.color.set("#5fd4ff"); adoGlow.material.opacity = 0.45;
+      ado.position.set(0, 1.05, 0); ado.scale.set(1.25, 2.1, 1);
+      led.update(now, dt, null, false);
+      return;
+    }
     const t = now / 1000, s = (showSrc && showSrc(t)) || idleShow(t);
     applyShowState(U, s);
     led.update(now, dt, s, showOn);
@@ -441,8 +523,28 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
     lastT = s.t;
     const life = s.t - fireAt, flameOn = applyFire(U, life);
     flames.forEach(m => { m.visible = flameOn; });
+    // 動態舞台反光：籠子金屬自發光、舞台主光、頂部光錐與 Ado 背光跟著手燈主色＋拍點＋火柱即時染色
+    const fk = U.uFireK.value, hit = s.hit || 0, raise = s.raise || 0;
+    dynCol.copy(U.uC1.value).lerp(FIRE_COL, fk * 0.78);
+    stageLight.color.copy(dynCol);
+    stageLight.intensity = 1.1 + hit * 1.1 + raise * 0.6 + fk * 1.6;
+    cageLight.color.copy(dynCol);
+    cageLight.intensity = 18 + hit * 18 + raise * 10 + fk * 28;
+    metal.emissive.copy(CAGE_BASE).lerp(dynCol, 0.55 + hit * 0.35 + fk * 0.4);
+    metal.emissiveIntensity = 0.65 + hit * 0.55 + raise * 0.25 + fk * 0.9;
+    coneMat.color.copy(dynCol);
+    coneMat.opacity = 0.08 + hit * 0.07 + raise * 0.05 + fk * 0.1;
+    adoGlow.material.color.copy(dynCol);
+    adoGlow.material.opacity = 0.5 + hit * 0.32 + raise * 0.18 + fk * 0.3;
+    if (!reduce) {
+      const sway = Math.sin(s.swing * Math.PI * 0.5) * (0.06 + raise * 0.05);
+      const bob = hit * 0.055 + (s.jump || 0) * Math.abs(Math.sin(s.swing * Math.PI)) * 0.14;
+      ado.position.set(sway, 1.05 + bob, 0);
+      ado.scale.set(1.25 * (1 + hit * 0.025), 2.1 * (1 + hit * 0.03), 1);
+      adoGlow.position.set(sway, 1.25 + bob, -0.05);
+    }
     BEAMS.update(s, {
-      floorY: 0, fk: U.uFireK.value,
+      floorY: 0, fk,
       follow: (b, st2, out) => out.set(cagePos.x + Math.sin(st2.t * 0.21 + b.userData.ph) * 2, cagePos.y + 1.6, cagePos.z + Math.sin(st2.t * 0.17 + b.userData.ph) * 0.8)
     });
   }
@@ -662,8 +764,8 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
     if (k >= 1) { const d = fly.done; fly = null; d(); }
   }
 
-  // 籠子裡的剪影和光錐：Ado 視角時藏起來（鏡頭就在那裡）
-  function showAdo(on) { ado.visible = on; cone.visible = on; }
+  // 籠子裡的剪影、背光和光錐：Ado 視角時藏起來（鏡頭就在那裡）
+  function showAdo(on) { ado.visible = on; adoGlow.visible = on; cone.visible = on; }
   function enterAdo(opts = {}) {
     walk = null;
     mode = "ado";
@@ -1126,11 +1228,120 @@ function lyricsTexture(aspect) {
 }
 
 function silhouetteTexture() {
-  const [c, g] = canvas(128, 216);
-  const glow = g.createRadialGradient(64, 80, 6, 64, 90, 110);
-  glow.addColorStop(0, "rgba(124,200,255,.75)"); glow.addColorStop(1, "rgba(124,200,255,0)");
-  g.fillStyle = glow; g.fillRect(0, 0, 128, 216);
-  drawSilhouette(g, 64, 10, 200, "#020308");
+  const [c, g] = canvas(256, 432);
+  drawSilhouette(g, 128, 20, 400, "#020308");
+  const tex = new CanvasTexture(c);
+  tex.colorSpace = SRGBColorSpace;
+  return tex;
+}
+
+function glowSpriteTexture() {
+  const [c, g] = canvas(128, 128);
+  const gr = g.createRadialGradient(64, 64, 4, 64, 64, 64);
+  gr.addColorStop(0, "rgba(255,255,255,.9)");
+  gr.addColorStop(0.35, "rgba(255,255,255,.4)");
+  gr.addColorStop(1, "rgba(255,255,255,0)");
+  g.fillStyle = gr;
+  g.fillRect(0, 0, 128, 128);
+  const tex = new CanvasTexture(c);
+  tex.colorSpace = SRGBColorSpace;
+  return tex;
+}
+
+// 程序化場館地板貼圖（深灰板塊拼接＋細微顆粒，避免單色塑膠感）
+function arenaFloorTexture() {
+  const [c, g] = canvas(256, 256);
+  g.fillStyle = "#b8c2d8";
+  g.fillRect(0, 0, 256, 256);
+  g.fillStyle = "rgba(0,0,0,.08)";
+  for (let i = 0; i < 420; i++) {
+    const x = (Math.sin(i * 12.9898) * 43758.5453 % 1 + 1) % 1 * 256;
+    const y = (Math.sin(i * 78.233) * 43758.5453 % 1 + 1) % 1 * 256;
+    g.fillRect(x, y, 2, 2);
+  }
+  g.strokeStyle = "rgba(10,14,26,.28)";
+  g.lineWidth = 2;
+  for (let p = 0; p < 256; p += 64) {
+    g.beginPath(); g.moveTo(p, 0); g.lineTo(p, 256); g.stroke();
+    g.beginPath(); g.moveTo(0, p); g.lineTo(256, p); g.stroke();
+  }
+  const tex = new CanvasTexture(c);
+  tex.wrapS = tex.wrapT = RepeatWrapping;
+  tex.colorSpace = SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
+
+// 程序化舞台底板貼圖（舞台鋁框木板接縫＋微金屬拉絲感）
+function stageDeckTexture() {
+  const [c, g] = canvas(256, 256);
+  g.fillStyle = "#b2bdd4";
+  g.fillRect(0, 0, 256, 256);
+  for (let y = 0; y < 256; y += 32) {
+    g.fillStyle = (y / 32) % 2 ? "rgba(255,255,255,.04)" : "rgba(0,0,0,.05)";
+    g.fillRect(0, y, 256, 32);
+  }
+  g.strokeStyle = "rgba(6,8,16,.45)";
+  g.lineWidth = 2;
+  for (let p = 0; p < 256; p += 64) {
+    g.beginPath(); g.moveTo(p, 0); g.lineTo(p, 256); g.stroke();
+    g.beginPath(); g.moveTo(0, p); g.lineTo(256, p); g.stroke();
+  }
+  const tex = new CanvasTexture(c);
+  tex.wrapS = tex.wrapT = RepeatWrapping;
+  tex.colorSpace = SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
+
+// 程序化場館內牆貼圖（吸音板直條紋理）
+function wallPanelTexture() {
+  const [c, g] = canvas(128, 128);
+  g.fillStyle = "#b8c2d8";
+  g.fillRect(0, 0, 128, 128);
+  g.fillStyle = "rgba(0,0,0,.16)";
+  for (let x = 0; x < 128; x += 16) g.fillRect(x, 0, 3, 128);
+  g.fillStyle = "rgba(255,255,255,.05)";
+  g.fillRect(0, 62, 128, 3);
+  const tex = new CanvasTexture(c);
+  tex.wrapS = tex.wrapT = RepeatWrapping;
+  tex.colorSpace = SRGBColorSpace;
+  return tex;
+}
+
+// 下層樂團剪影（鼓、吉他、貝斯、鍵盤）＋低調背光
+function bandSilhouetteTexture(role) {
+  const [c, g] = canvas(160, 180);
+  const gr = g.createRadialGradient(80, 110, 8, 80, 110, 74);
+  gr.addColorStop(0, "rgba(110,180,255,.28)");
+  gr.addColorStop(1, "rgba(110,180,255,0)");
+  g.fillStyle = gr;
+  g.fillRect(0, 0, 160, 180);
+  g.fillStyle = "#060912";
+  g.strokeStyle = "#060912";
+  g.lineCap = "round";
+  if (role === "drums") {
+    g.beginPath(); g.arc(80, 140, 26, 0, Math.PI * 2); g.fill();
+    g.fillRect(42, 118, 22, 44); g.fillRect(96, 118, 22, 44);
+    g.lineWidth = 5;
+    g.beginPath(); g.moveTo(32, 92); g.lineTo(54, 96); g.moveTo(106, 94); g.lineTo(128, 90); g.stroke();
+    g.beginPath(); g.arc(80, 78, 11, 0, Math.PI * 2); g.fill();
+    g.fillRect(66, 92, 28, 30);
+  } else if (role === "keys") {
+    g.beginPath(); g.arc(80, 56, 11, 0, Math.PI * 2); g.fill();
+    g.fillRect(66, 70, 28, 52);
+    g.fillRect(36, 106, 88, 12);
+    g.lineWidth = 6;
+    g.beginPath(); g.moveTo(46, 118); g.lineTo(66, 168); g.moveTo(114, 118); g.lineTo(94, 168); g.stroke();
+  } else {
+    g.beginPath(); g.arc(80, 48, 11, 0, Math.PI * 2); g.fill();
+    g.fillRect(67, 62, 26, 54);
+    g.lineWidth = 9;
+    g.beginPath(); g.moveTo(73, 116); g.lineTo(66, 168); g.moveTo(87, 116); g.lineTo(96, 168); g.stroke();
+    g.lineWidth = 6;
+    const dir = role === "guitar" ? 1 : -1;
+    g.beginPath(); g.moveTo(80 - dir * 18, 98); g.lineTo(80 + dir * 34, 72); g.stroke();
+  }
   const tex = new CanvasTexture(c);
   tex.colorSpace = SRGBColorSpace;
   return tex;
