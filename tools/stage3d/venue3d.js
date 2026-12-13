@@ -268,7 +268,7 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
   lip.position.set(0, st.h - 0.08, zStage(st.setback + st.d) + 0.03);
   stage.add(lip);
   // 所有 LED（側螢幕、外側大螢幕、燈柱、主螢幕兩旁的板子、平台正面、方塊）：登記角色，畫面由導播排（ledwall.js、shared/director.js）
-  const ledStage = { front: zStage(st.setback + st.d), top: st.h, truss: 16, back: zBack, width: venue.floor.w };
+  const ledStage = { front: zStage(st.setback + st.d), top: st.h, truss: 16, back: zBack, width: venue.floor.w, cage: V3(prod.cage.at) };
   const led = createLedWall({ renderer, scene, U, reduce, mobile, seats, stage: ledStage });
   // 上層平台（stage.riser，選填）：舞台後段再疊一層，正面整片 LED、籠子站在上面
   //   （林口 Hibana：最下面原本的舞台、中間比籠子寬的 LED 平台、最上面籠子）。riser.z：從舞台後緣往前多少開始
@@ -388,11 +388,17 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
   // ── 螢幕：主螢幕放靜態的手燈色畫面（選歌後換 MV），其他螢幕交給 LED 系統：feed cam 是側螢幕（role side）、wall 是外側大螢幕或燈柱
   //   場館配置可以直接寫 role 指定角色（side／wall／strip／panel／riser／box）
   let mainScreen = null;
+  const screenHalos = [];
+  const bezelMat = new MeshStandardMaterial({ color: "#0b0f1a", roughness: 0.45, metalness: 0.65 });
+  const rigMat = new MeshStandardMaterial({ color: "#151c2c", roughness: 0.38, metalness: 0.78 });
+  const cableMat = new MeshBasicMaterial({ color: "#28324a" });
+  const haloTex = glowSpriteTexture();
   for (const sc of scr) {
-    const frame = new Mesh(new BoxGeometry(sc.w + 0.5, sc.h + 0.5, 0.4), new MeshLambertMaterial({ color: "#0b0e16" }));
     const pos = V3(sc.at), yaw = ((sc.yaw || 0) * Math.PI) / 180;
+    const sinY = Math.sin(yaw), cosY = Math.cos(yaw);
+    const frame = new Mesh(new BoxGeometry(sc.w + 0.5, sc.h + 0.5, 0.42), bezelMat);
     // 斜擺的螢幕（yaw）：框往螢幕背面退 0.25m 也要照轉過的方向
-    frame.position.set(pos.x - Math.sin(yaw) * 0.25, pos.y, pos.z - Math.cos(yaw) * 0.25);
+    frame.position.set(pos.x - sinY * 0.25, pos.y, pos.z - cosY * 0.25);
     frame.rotation.y = yaw;
     scene.add(frame);
     const screen = new Mesh(new PlaneGeometry(sc.w, sc.h), sc.feed === "penlight" ? new MeshBasicMaterial({ map: penlightTexture(sc.w / sc.h, screenText), toneMapped: false }) : undefined);
@@ -401,10 +407,47 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
     screen.rotation.y = yaw;
     scene.add(screen);
     if (sc.feed === "penlight" && !mainScreen) mainScreen = { sc, mesh: screen, pos, art: screen.material };
-    // 腳架
-    const leg = new Mesh(new BoxGeometry(0.4, pos.y - sc.h / 2, 0.4), new MeshLambertMaterial({ color: "#111520" }));
-    leg.position.set(pos.x, (pos.y - sc.h / 2) / 2, pos.z - 0.3);
-    scene.add(leg);
+    // 螢幕上方吊掛桁架橫樑（bumper bar）
+    const topY = pos.y + sc.h / 2 + 0.38;
+    const bumper = new Mesh(new BoxGeometry(sc.w + 0.6, 0.32, 0.52), rigMat);
+    bumper.position.set(pos.x - sinY * 0.22, topY, pos.z - cosY * 0.22);
+    bumper.rotation.y = yaw;
+    scene.add(bumper);
+    // 室內場館：雙鋼索由桁架橫樑懸吊至屋頂；露天場館：背面雙桁架落地柱支撐（取代原本插在畫面底部的單根細腳架）
+    const offX = Math.max(0.55, sc.w * 0.34);
+    for (const sgn of [-1, 1]) {
+      const rx = pos.x + cosY * (sgn * offX) - sinY * 0.24;
+      const rz = pos.z - sinY * (sgn * offX) - cosY * 0.24;
+      if (!roof.open) {
+        const ceilY = roofY(rx, rz);
+        const cableH = ceilY - topY;
+        if (cableH > 0.4) {
+          const cable = new Mesh(new CylinderGeometry(0.04, 0.04, cableH, 5), cableMat);
+          cable.position.set(rx, topY + cableH / 2, rz);
+          scene.add(cable);
+        }
+      } else {
+        const legH = pos.y + sc.h / 2;
+        if (legH > 0.4) {
+          const lx = pos.x + cosY * (sgn * offX) - sinY * 0.56;
+          const lz = pos.z - sinY * (sgn * offX) - cosY * 0.56;
+          const leg = new Mesh(new BoxGeometry(0.36, legH, 0.36), rigMat);
+          leg.position.set(lx, legH / 2, lz);
+          leg.rotation.y = yaw;
+          scene.add(leg);
+        }
+      }
+    }
+    // 螢幕四周空氣感溢光光暈（AdditiveBlending，隨燈光與畫面亮度呼吸，放第 2 層不干擾觀眾鏡頭）
+    if (sc.w >= 3 && sc.h >= 2.5) {
+      const hMat = new MeshBasicMaterial({ map: haloTex, color: "#3898e8", transparent: true, opacity: 0.06, blending: AdditiveBlending, depthWrite: false, side: DoubleSide });
+      const halo = new Mesh(new PlaneGeometry(sc.w * 1.48, sc.h * 1.42), hMat);
+      halo.position.set(pos.x - sinY * 0.52, pos.y, pos.z - cosY * 0.52);
+      halo.rotation.y = yaw;
+      halo.layers.set(2);
+      scene.add(halo);
+      screenHalos.push({ mat: hMat, isMain: sc.feed === "penlight" });
+    }
   }
 
   // ── 演出：場燈熄掉後才開的燈光——光束、LED 板、圓形燈、火柱（fx/，跟沉浸模式共用） ──
@@ -519,6 +562,8 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
       coneMat.color.set("#7cc8ff"); coneMat.opacity = 0.07;
       adoGlow.material.color.set("#5fd4ff"); adoGlow.material.opacity = 0.45;
       ado.position.set(0, 1.05, 0); ado.scale.set(1.25, 2.1, 1);
+      const preHalo = 0.055 * (0.4 + 0.6 * led.level());
+      for (const h of screenHalos) { h.mat.color.set("#3898e8"); h.mat.opacity = preHalo; }
       venueFx.update(dt, showOn, null, house);
       if (mode !== "ado") { ado.visible = true; adoGlow.visible = true; }
       led.update(now, dt, null, false);
@@ -552,6 +597,11 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
     coneMat.opacity = 0.08 + hit * 0.07 + raise * 0.05 + fk * 0.1;
     adoGlow.material.color.copy(dynCol);
     adoGlow.material.opacity = 0.5 + hit * 0.32 + raise * 0.18 + fk * 0.3;
+    const ledLvl = led.level();
+    for (const h of screenHalos) {
+      h.mat.color.copy(dynCol);
+      h.mat.opacity = (h.isMain ? 0.22 : 0.28) * ledLvl + hit * 0.14 + raise * 0.07 + fk * 0.12;
+    }
     if (!reduce) {
       const sway = Math.sin(s.swing * Math.PI * 0.5) * (0.06 + raise * 0.05);
       const bob = hit * 0.055 + (s.jump || 0) * Math.abs(Math.sin(s.swing * Math.PI)) * 0.14;
@@ -1116,6 +1166,7 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
     setPen,
     setHeat,
     setRoam: on => venueFx.setRoam(on),
+    setLedChart: on => led.setChartMode(on),
     setScreen,
     setScreenText,
     // LED：這一句（{ idx, line, sub, pop, popLabel, kind }，null 清掉）、這首歌（{ lines, beat, climax, dur, ballad }，null 沒選歌）、

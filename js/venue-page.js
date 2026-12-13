@@ -683,6 +683,7 @@
       if (state.show) v3d.setShow(true, showFrame);
       if (state.vs) v3d.setCompare(state.vs);
       if (heatMode !== "level") applyHeat(heatMode);
+      if (ledChartOn && v3d.setLedChart) v3d.setLedChart(true);
       tryAutoplay();
       if (state.seat) { v3d.setSeat(state.seat, eyeOf(), { fly: false, stand: state.eye !== "sit" }); setMode("seat"); renderInfo(); }
       else setMode("over");
@@ -1111,6 +1112,14 @@
     }
     click.beat = k;
   }
+
+  // ── 側螢幕應援譜面開關（預設關閉：走真實演唱會導播畫面；開啟才顯示應援練習譜面）──
+  var ledChartBtn = $("venueLedChart"), ledChartOn = false;
+  if (ledChartBtn) ledChartBtn.addEventListener("click", function () {
+    ledChartOn = !ledChartOn;
+    ledChartBtn.setAttribute("aria-pressed", String(ledChartOn));
+    if (v3d && v3d.setLedChart) v3d.setLedChart(ledChartOn);
+  });
 
   // ── 大場館安可繞場（大巨蛋氣球／世運台車）手動開關 ──
   var roamBtn = $("venueRoam"), roamOn = false, roamManual = null;

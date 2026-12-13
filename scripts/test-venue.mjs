@@ -401,9 +401,14 @@ await test3d("所有 LED 由導播排畫面：開演前平常的流動畫面；�
   await page.waitForFunction(() => window.__venue3d.getState().show, null, { timeout: 8000 });
   const board = (await led()).board;
   const seekSeg = (type, k = 0, d = 0.3) => page.evaluate(([b, type, k, d]) => { const x = b.filter(s => s[1] === type)[k]; window.__venuePage.seekSong(x[0] + d); return x[0]; }, [board, type, k, d]);
-  // 應援：兩面側螢幕、外側大螢幕、平台正面都放譜面，音符在跑，上面有提示大字
+  // 預設真實演唱會模式：應援段不把側螢幕切去音遊譜面，而是保持 IMAG 舞台特寫＋現代燈牆
+  assert.equal(st0.chartMode, false, "預設關閉側螢幕應援譜（真實演唱會模式）");
   await seekSeg("chart", 1, 0.2);
-  await until("譜面", () => { const l = window.__venue3d.getState().led; return l.type === "chart" && l.side.every(m => m === "chart") && l.roles.riser === "chart" && l.roles.wall === "chart"; });
+  await until("真實演唱會模式不顯示譜面", () => { const l = window.__venue3d.getState().led; return l.type === "chart" && !l.chartMode && l.side.every(m => m !== "chart") && l.roles.riser !== "chart"; });
+  // 在「調整」裡手動開啟「側螢幕顯示應援譜」後，兩面側螢幕、外側大螢幕、平台正面都切到譜面
+  await page.reveal("#venueLedChart");
+  await page.click("#venueLedChart");
+  await until("譜面", () => { const l = window.__venue3d.getState().led; return l.chartMode && l.type === "chart" && l.side.every(m => m === "chart") && l.roles.riser === "chart" && l.roles.wall === "chart"; });
   await until("音符和提示", () => { const l = window.__venue3d.getState().led; return l.notes > 0 && l.popLvl > 0.5 && l.pop; });
   // 喊聲那句：大字是喊的內容
   const call = await page.evaluate(() => { const ls = window.__venuePage.song.show.song.lines, i = ls.findIndex(l => l.call && /Hey/.test(l.call)); window.__venuePage.seekSong(ls[i].t + 0.1); return ls[i]; });

@@ -133,12 +133,13 @@ export function createLedWall({ renderer, scene, U, reduce = false, mobile = fal
     if (dim >= 1) popAt = performance.now();
   }
 
-  // ── 觀眾鏡頭（render target）──
+  // ── 觀眾與舞台多機位轉播（IMAG render target）──
   const ccam = new PerspectiveCamera(60, 0.6, 0.5, 900);
   ccam.layers.set(0); ccam.layers.enable(3);
   let rt = null, rtH = 0, rtWant = 0, rtWantAt = 0, lastRender = -1e9, renders = 0, hz = 0, frameEMA = 16.7;
-  let camShot = "", camT0 = 0, camLen = 8, camSeed = 0, wantCrowd = false;
+  let camShot = "", camT0 = 0, camLen = 8, camSeed = 0, wantCrowd = false, chartMode = false;
   const camPos = new Vector3(), camLook = new Vector3(), tmp = new Vector3(), seatPos = new Vector3(), lookFrom = new Vector3();
+  const cageAt = stage && stage.cage ? new Vector3(stage.cage.x, stage.cage.y, stage.cage.z) : new Vector3(0, 5, (stage ? stage.front : -20) - 8);
   let seat = null;
   // 你的座位：只有觀眾鏡頭看得到的一團光（你自己的位置是空的）
   const youMark = new Sprite(new SpriteMaterial({ map: glowTexture(), color: "#ffd27a", transparent: true, depthWrite: false, blending: AdditiveBlending }));
@@ -155,7 +156,26 @@ export function createLedWall({ renderer, scene, U, reduce = false, mobile = fal
     const st = stage, mid = (st.front + st.back) / 2, depth = st.back - st.front, W = st.width;
     const ease = k => easeIO(Math.min(1, Math.max(0, k)));
     let fov = 60;
-    if (type === "crane") {
+    if (type === "cageLow") {
+      // Ado 招牌低角度仰拍籠子背光剪影＋後方燈柱穿透（IMAG 主力鏡頭）
+      const sx = camSeed > 0.5 ? 1 : -1, k = ease(u / Math.max(3.5, len));
+      camPos.set(cageAt.x + sx * (3.2 - k * 1.4), cageAt.y - 0.6 + k * 0.4, cageAt.z + 6.5 - k * 1.2);
+      camLook.set(cageAt.x, cageAt.y + 1.65, cageAt.z);
+      fov = 40 - 6 * k;
+    } else if (type === "cageOrbit") {
+      // 繞籠子側面慢推環拍，背光剪影置中、後方光束與觀眾燈海帶出景深
+      const dir = camSeed > 0.5 ? 1 : -1, a = dir * (0.42 + u * 0.09);
+      const R = 7.4;
+      camPos.set(cageAt.x + Math.sin(a) * R, cageAt.y + 1.4 + Math.sin(u * 0.25) * 0.35, cageAt.z + Math.cos(a) * R);
+      camLook.set(cageAt.x, cageAt.y + 1.55, cageAt.z);
+      fov = 38;
+    } else if (type === "bandLow") {
+      // 舞台下層樂團剪影特寫＋微仰角掃過舞台燈光
+      const sx = camSeed > 0.5 ? 1 : -1, k = ease(u / Math.max(4, len));
+      camPos.set(sx * (8.5 - k * 5.0), st.top + 1.35, st.front - 0.6);
+      camLook.set(-sx * 3.5, st.top + 1.9, cageAt.z + 2.5);
+      fov = 44;
+    } else if (type === "crane") {
       const k = ease(u / 3.5);
       camPos.set(Math.sin(u * 0.12) * 4, st.top + 3 + (st.truss + 6 - st.top - 3) * k, st.front - 1 - 4 * k);
       camLook.set(0, 0, st.front + depth * (0.35 + 0.15 * k));
@@ -210,15 +230,38 @@ export function createLedWall({ renderer, scene, U, reduce = false, mobile = fal
   }
 
   // ── 每一幀：現在在分鏡表哪一格、轉場、提示、譜面 ──
+  // 真實演唱會模式（chartMode = false，預設）：不顯示音遊譜面，改為多機位舞台特寫 IMAG（籠子仰拍／環拍／樂團）＋高反差現代 LED 視覺
+  const IMAG_SHOTS = ["cageLow", "cageOrbit", "bandLow"];
   let segKey = null, seg = null, segIdx = -1;
+  function resolveLook(sf, sg) {
+    let want = sf.role === "side" ? (sf.side === "R" ? sg.R : sg.L) : (sg.looks && sg.looks[sf.role]) || { m: "flow" };
+    if (!chartMode && want.m === "chart") {
+      if (sf.role === "side") want = sf.side === "L" ? { m: "crowd" } : { m: "vj", vj: 0 };
+      else if (sf.role === "wall") want = { m: "vj", vj: 2 };
+      else if (sf.role === "riser") want = { m: "vj", vj: 0 };
+      else want = { m: "flow" };
+    }
+    return want;
+  }
+  function resolveCam(sg) {
+    if (!sg) return "";
+    if (!chartMode && sg.type === "chart") return IMAG_SHOTS[Math.floor(hash(Math.round(sg.t0 * 10) + 17) * IMAG_SHOTS.length)];
+    // 一般段落的 crowd 鏡頭：非「找到你」與高潮空拍時，有一半機率切舞台籠子／樂團特寫，更像真實演唱會導播
+    if (!chartMode && sg.cam && sg.cam !== "you" && sg.cam !== "crane") {
+      const h = hash(Math.round(sg.t0 * 10) + 29);
+      if (h < 0.55) return IMAG_SHOTS[Math.floor((h / 0.55) * IMAG_SHOTS.length)];
+    }
+    return sg.cam || "";
+  }
   function apply(sg, now, t) {
     seg = sg;
-    if (sg.cam && (camShot !== sg.cam || camT0 !== sg.t0)) { camShot = sg.cam; camT0 = sg.t0; camLen = sg.t1 - sg.t0; camSeed = hash(Math.round(sg.t0 * 10) + 3); }
-    if (!sg.cam) camShot = "";
+    const nextCam = resolveCam(sg);
+    if (nextCam && (camShot !== nextCam || camT0 !== sg.t0)) { camShot = nextCam; camT0 = sg.t0; camLen = sg.t1 - sg.t0; camSeed = hash(Math.round(sg.t0 * 10) + 3); }
+    if (!nextCam) camShot = "";
     let type = TR[sg.tr] || 0;
     if (reduce && type) type = TR.fade;
     for (const sf of surfaces) {
-      const want = sf.role === "side" ? (sf.side === "R" ? sg.R : sg.L) : (sg.looks && sg.looks[sf.role]) || { m: "flow" };
+      const want = resolveLook(sf, sg);
       if (want.m === sf.cur.m && (want.vj || 0) === (sf.cur.vj || 0)) continue;
       // 還在轉場就從現在的畫面接著換
       sf.from = sf.cur; sf.cur = want;
@@ -229,6 +272,10 @@ export function createLedWall({ renderer, scene, U, reduce = false, mobile = fal
       sf.trAt = now; sf.trDur = TR_MS[type];
       u.uTr.value = sf.trDur ? 0 : 1;
     }
+  }
+  function setChartMode(on) {
+    chartMode = !!on;
+    segKey = null; // 下一幀立刻重套分鏡畫面
   }
   function update(now, dt, s, show) {
     const t = s && s.t != null ? s.t : now / 1000;
@@ -319,7 +366,7 @@ export function createLedWall({ renderer, scene, U, reduce = false, mobile = fal
     const roles = {};
     for (const sf of surfaces) if (sf.role !== "side" && !(sf.role in roles)) roles[sf.role] = sf.cur.m + (sf.cur.m === "vj" ? sf.cur.vj : "");
     return {
-      seg: segIdx, type: seg ? seg.type : "", cam: camShot,
+      seg: segIdx, type: seg ? seg.type : "", cam: camShot, chartMode,
       side: bySide("side").map(s => s.cur.m + (s.cur.m === "vj" ? s.cur.vj : "")),
       roles, count: surfaces.length, tr: surfaces.map(s => +s.mat.uniforms.uTr.value.toFixed(2)),
       you: S.uYou.value.w > 0 ? +S.uYou.value.z.toFixed(2) : 0,
@@ -329,7 +376,7 @@ export function createLedWall({ renderer, scene, U, reduce = false, mobile = fal
     };
   }
   function dispose() { if (rt) rt.dispose(); }
-  return { add, finalize, setSong, setInfo, setLine, setSeat, setLevel, level, update, render, state, dispose, MODE_NAME };
+  return { add, finalize, setSong, setInfo, setLine, setSeat, setLevel, level, setChartMode, update, render, state, dispose, MODE_NAME };
 }
 
 // ── 畫布貼圖 ──
@@ -485,11 +532,18 @@ function glowTexture() {
 
 // ── 所有 LED 共用的 shader ──
 const VERT = /* glsl */`
-  varying vec2 vUv; varying vec3 vW;
-  void main() { vUv = uv; vW = (modelMatrix * vec4(position, 1.0)).xyz; gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.0); }`;
+  varying vec2 vUv; varying vec3 vW; varying vec3 vN; varying vec3 vV;
+  void main() {
+    vUv = uv;
+    vec4 wp = modelMatrix * vec4(position, 1.0);
+    vW = wp.xyz;
+    vN = normalize(mat3(modelMatrix) * normal);
+    vV = normalize(cameraPosition - wp.xyz);
+    gl_Position = projectionMatrix * viewMatrix * wp;
+  }`;
 
 const FRAG = /* glsl */`
-  varying vec2 vUv; varying vec3 vW;
+  varying vec2 vUv; varying vec3 vW; varying vec3 vN; varying vec3 vV;
   uniform vec3 uPal[8], uC1, uC2, uC3; uniform float uNCol, uColIdx, uTime, uSwing, uHit, uRaise, uFireK; uniform vec2 uCen;
   uniform vec4 uFrame; uniform float uGAsp, uAsp, uMirror, uModeA, uModeB, uVjA, uVjB, uTr, uTrType, uScreen, uDots, uSeed;
   uniform float uLvl, uReduce;
@@ -516,79 +570,102 @@ const FRAG = /* glsl */`
   vec2 fitCover(vec2 uv, float a, float ta) { vec2 p = uv - .5; if (a > ta) p.y *= ta / a; else p.x *= a / ta; return p + .5; }
   vec2 unCover(vec2 q, float a, float ta) { vec2 p = q - .5; if (a > ta) p.y /= ta / a; else p.x /= a / ta; return p + .5; }
 
-  // 平常的 LED 畫面：手燈色沿著整面牆流動（世界座標，相鄰的板子接得起來）
+  // 平常的 LED 畫面：Ado 招牌高反差冷藍深黑基底＋緩慢流動的舞台光幕（世界座標，相鄰板子連成一整面）
   vec3 flow() {
     vec2 p = vW.xy - uCen;
-    float ph = uTime * .04 * 6.2832;
-    float w1 = .5 + .5 * sin(ph), w2 = .5 + .5 * sin(ph + 2.094), w3 = .5 + .5 * sin(ph + 4.189);
-    float m1 = .5 + .5 * sin(p.x * .32 - uTime * .9 + sin(p.y * .25 + uTime * .35) * 1.6);
-    float m2 = .5 + .5 * sin(length(p * vec2(1.0, 1.25)) * .55 - uTime * 1.6);
-    float m3 = smoothstep(.3, .7, fract(p.y * .22 - uTime * .35));
-    float m = (m1 * w1 + m2 * w2 + m3 * w3) / (w1 + w2 + w3);
-    vec3 c = mix(uC1, uC2, m);
-    c = mix(c, uC3, smoothstep(.7, 1.0, m) * .5);
-    c = mix(c, vec3(1.0, .96, .9), uRaise * .3);
-    c = mix(c, vec3(1.0, .42, .1), uFireK * .55);
-    return c * (.07 + m * .1 + uHit * .28 + uRaise * .28 + uFireK * .35);
+    vec3 coldBlue = vec3(0.01, 0.48, 0.96);
+    vec3 base1 = mix(uC1, coldBlue, 0.35);
+    float n1 = noise(p * 0.14 + vec2(uTime * 0.14, -uTime * 0.08));
+    float n2 = noise(p * 0.32 - vec2(uTime * 0.11, uTime * 0.18));
+    float wave = smoothstep(0.28, 0.85, n1 * 0.6 + n2 * 0.4);
+    float band = exp(-pow((p.y * 0.14 + sin(p.x * 0.12 - uTime * 0.55) * 0.7), 2.0) * 3.2);
+    vec3 c = vec3(0.006, 0.012, 0.028) + base1 * (wave * 0.16 + band * 0.32);
+    c += mix(uC2, vec3(0.85, 0.95, 1.0), 0.45) * pow(band, 4.0) * (0.28 + uHit * 0.45 + uRaise * 0.35);
+    c = mix(c, vec3(1.0, 0.38, 0.1), uFireK * 0.62);
+    return c * (0.65 + uHit * 0.42 + uRaise * 0.35 + uFireK * 0.45);
   }
 
-  // 抽象光影：0 隧道、1 萬花筒、2 雷射、3 爆開（高潮）、4 等化器；g 是群組畫面座標（0–1）
+  // 現代日系大型演唱會 LED 視覺（Ado 高反差冷藍美學）：
+  //   0 高反差頻閃光柵（Strobe Columns）、1 流動暗黑冷煙（Obsidian Mist）、
+  //   2 掃描光幕（Horizon Light Curtains）、3 高潮爆裂光束（Climax Nova）、4 極簡矩陣脈動（Pulse Matrix）
   vec3 vj(float k, vec2 g) {
     vec2 p = (g - .5) * vec2(uGAsp, 1.0);
-    float t = uTime * (uReduce > .5 ? .25 : 1.0), hit = uReduce > .5 ? 0.0 : uHit;
-    vec3 c1 = palAt(uColIdx), c2 = palAt(uColIdx + 1.0), c3 = uC2, c = vec3(0.0);
+    float t = uTime * (uReduce > .5 ? .2 : 1.0), hit = uReduce > .5 ? 0.0 : uHit;
+    vec3 adoBlue = vec3(0.01, 0.58, 1.0);
+    vec3 c1 = mix(palAt(uColIdx), adoBlue, 0.38);
+    vec3 c2 = mix(palAt(uColIdx + 1.0), vec3(0.88, 0.96, 1.0), 0.35);
+    vec3 bg = vec3(0.005, 0.009, 0.022), c = bg;
     float r = length(p) + 1e-3, a = atan(p.y, p.x);
     if (k < .5) {
-      float z = .32 / r + t * 1.1 + hit * .2;
-      float rings = pow(1.0 - abs(fract(z * 1.5) - .5) * 2.0, 7.0);
-      float spokes = pow(.5 + .5 * cos(a * 8.0 + t * .6), 20.0);
-      c = mix(c1, c2, step(.5, fract(z * .75))) * (rings * 1.3 + spokes * .35) * smoothstep(.0, .3, r);
-      c += c3 * exp(-r * 7.0) * (.35 + hit);
+      // 0: Architectural Strobe Columns — 高反差直條頻閃光柱
+      float cols = max(4.0, floor(7.0 * uGAsp + 2.0));
+      float cx = floor(g.x * cols), fx = fract(g.x * cols);
+      float bar = smoothstep(0.08, 0.22, fx) * smoothstep(0.92, 0.78, fx);
+      float ph = sin(cx * 1.35 - t * 3.6 + uSeed);
+      float pulse = smoothstep(0.25, 0.95, 0.5 + 0.5 * ph);
+      float strobe = step(0.62, h11(cx * 3.7 + floor(uSwing * 2.0))) * hit;
+      float vGrad = smoothstep(0.0, 0.35, g.y) * smoothstep(1.0, 0.15, g.y);
+      c += c1 * bar * (0.12 + pulse * 0.58) * vGrad + c2 * bar * (pow(pulse, 5.0) * 0.65 + strobe * 1.15);
+      c += c1 * exp(-abs(g.y - 0.5) * 14.0) * (0.2 + hit * 0.55);
     } else if (k < 1.5) {
-      float seg = 6.2832 / 6.0, aa = abs(mod(a + t * .08, seg) - seg * .5);
-      vec2 q = r * vec2(cos(aa), sin(aa)) * 3.0;
-      float n = noise(q + vec2(t * .3, -t * .2)) * .6 + noise(q * 2.1 - t * .25) * .4;
-      float band = .5 + .5 * sin(n * 9.0 - t * 1.5 + r * 4.0);
-      c = mix(c1, c2, band) * (.22 + .78 * smoothstep(.35, .95, band)) * (1.0 - smoothstep(.3, 1.4, r) * .5);
-      c += c3 * pow(band, 14.0) * .7 * (.5 + hit);
+      // 1: Liquid Obsidian Mist — 暗黑深藍冷煙與冷白輪廓光（抒情／前奏質感）
+      vec2 q = p * 1.9;
+      float w1 = noise(q + vec2(t * 0.16, -t * 0.11));
+      float w2 = noise(q * 1.8 + vec2(w1 * 1.6 - t * 0.14, w1 * 1.2 + t * 0.09));
+      float mist = smoothstep(0.32, 0.82, w2);
+      float edge = smoothstep(0.54, 0.62, w2) * smoothstep(0.74, 0.64, w2);
+      c += c1 * mist * 0.42 * (1.0 - smoothstep(0.2, 1.25, r) * 0.65);
+      c += c2 * edge * (0.95 + hit * 0.85);
     } else if (k < 2.5) {
-      for (int i = 0; i < 6; i++) {
+      // 2: Horizon Light Curtains — 銳利斜向舞台掃描光幕
+      for (int i = 0; i < 4; i++) {
         float fi = float(i);
-        float ang = sin(t * (.45 + fi * .13) + fi * 1.7 + uSeed) * .95;
-        vec2 o = vec2((fi / 5.0 - .5) * uGAsp * .8, -.55);
+        float ang = sin(t * (0.38 + fi * 0.09) + fi * 1.9 + uSeed) * 0.65;
+        vec2 o = vec2((fi / 3.0 - 0.5) * uGAsp * 0.72, -0.58);
         vec2 d = vec2(sin(ang), cos(ang)), rel = p - o;
         float along = dot(rel, d), dist = abs(rel.x * d.y - rel.y * d.x);
-        float beam = exp(-dist * dist * 700.0) * step(0.0, along) * (1.0 - smoothstep(.5, 1.7, along));
-        c += mix(c1, c2, mod(fi, 2.0)) * beam * 1.5;
+        float beam = exp(-dist * dist * 520.0) * step(0.0, along) * (1.0 - smoothstep(0.45, 1.65, along));
+        c += mix(c1, c2, step(1.5, fi)) * beam * (1.15 + hit * 0.9);
       }
-      c += c1 * .07 * (1.0 - g.y);
-      c *= .65 + hit * .9;
+      float horizon = exp(-abs(g.y - 0.18) * 18.0);
+      c += c1 * horizon * (0.25 + hit * 0.45);
     } else if (k < 3.5) {
-      float rays = pow(.5 + .5 * cos(a * 14.0 - t * 2.2), 6.0) * exp(-r * 1.1);
-      vec2 pg = vec2(a * 4.0, log(r) * 3.0 - t * 2.6), cell = floor(pg), f = fract(pg) - .5;
-      float rnd = h21(cell + uSeed);
-      float dots = smoothstep(.28, .0, length(f)) * step(.55, rnd);
-      c = mix(c2, c1, rnd) * dots * 1.6 + mix(c1, c3, .3) * rays * (.6 + hit) + c3 * exp(-r * 4.0) * (.6 + hit * 1.3);
-      c += vec3(1.0, .8, .6) * uFireK * .35;
+      // 3: Climax Nova Flash — 副歌高潮強烈放射光束＋熾熱火光點綴
+      float rays = pow(0.5 + 0.5 * cos(a * 12.0 - t * 1.8), 10.0) * exp(-r * 0.95);
+      float sub = pow(0.5 + 0.5 * cos(a * 6.0 + t * 1.1), 16.0) * exp(-r * 0.6);
+      float core = exp(-r * 5.2);
+      c += c1 * rays * (0.9 + hit * 1.1) + c2 * (sub * 0.85 + core * (0.75 + hit * 1.3));
+      c += vec3(1.0, 0.45, 0.16) * uFireK * (0.35 + rays * 0.85);
     } else {
-      float n = max(2.0, floor(9.0 * uGAsp + 1.0)), bx = floor(g.x * n), fx = fract(g.x * n);
-      float beat = floor(uSwing * 2.0), hgt = mix(h11(bx * 7.1 + beat), h11(bx * 7.1 + beat + 1.0), fract(uSwing * 2.0));
-      hgt = .12 + .78 * hgt * (.45 + .55 * hit) + uRaise * .12;
-      float on = step(g.y, hgt) * smoothstep(.0, .1, fx) * smoothstep(1.0, .9, fx) * step(.28, fract(g.y * 28.0));
-      c = mix(c1, c2, clamp(g.y / max(hgt, .01), 0.0, 1.0)) * on * 1.25 + c1 * .04;
+      // 4: Minimalist Pulse Matrix — 極簡高反差橫向光帶脈動
+      float rows = 14.0, ry = floor(g.y * rows), fy = fract(g.y * rows);
+      float thin = smoothstep(0.18, 0.45, fy) * smoothstep(0.82, 0.55, fy);
+      float wave = 0.5 + 0.5 * sin(ry * 0.75 - t * 3.2 + abs(g.x - 0.5) * 4.5);
+      float mask = smoothstep(0.45, 0.96, wave) * (1.0 - abs(g.x - 0.5) * 1.1);
+      c += mix(c1, c2, pow(wave, 3.0)) * thin * max(0.0, mask) * (0.8 + hit * 0.95 + uRaise * 0.35);
     }
     return c;
   }
 
-  // 觀眾鏡頭：直播的樣子（暗角、LIVE 紅點），找到你時框起來、旁邊掛標籤、其他地方暗一點
+  // 舞台／觀眾即時轉播鏡頭（IMAG）：Ado 高反差冷藍電影級調色＋高光微泛光＋細緻暗角＋極微膠片顆粒
   vec3 crowd(vec2 uv) {
     vec2 q = fitCover(uv, uAsp, uCrowdAsp);
-    vec3 c = texture2D(uCrowd, q).rgb;
-    c.r = mix(c.r, texture2D(uCrowd, q + vec2(.003, 0.0)).r, .6);
-    c = c * 1.3 + .015;
-    c *= .7 + .3 * (1.0 - smoothstep(.35, .75, length(uv - .5)));
-    vec2 dp = (uv - vec2(.1, .95)) * vec2(uAsp, 1.0);
-    c = mix(c, vec3(1.0, .15, .15), smoothstep(.016, .01, length(dp)) * step(.45, fract(uTime * .8)));
+    vec3 raw = texture2D(uCrowd, q).rgb;
+    // 微弱橫向變形鏡頭光暈（Anamorphic highlight streak）：高光處拉出一絲冷藍光絲
+    vec3 sL = texture2D(uCrowd, q - vec2(0.012, 0.0)).rgb;
+    vec3 sR = texture2D(uCrowd, q + vec2(0.012, 0.0)).rgb;
+    float hi = smoothstep(0.45, 1.0, max(raw.r, max(raw.g, raw.b)));
+    vec3 streak = max(vec3(0.0), (sL + sR) * 0.5 - 0.35) * vec3(0.35, 0.78, 1.0) * 0.65;
+    // 電影級 S-curve 高反差＋深藍暗部壓深＋冷白高光提亮
+    vec3 c = raw * 1.28;
+    c = smoothstep(vec3(0.025), vec3(0.96), c);
+    vec3 coldTint = mix(vec3(0.012, 0.03, 0.068), vec3(0.94, 0.98, 1.0), c);
+    c = mix(c, coldTint, 0.42) + streak + vec3(0.08, 0.22, 0.38) * hi * 0.22;
+    // 細緻電影暗角與極輕微有機噪點（減少動態時固定）
+    float vig = 1.0 - smoothstep(0.32, 0.84, length((uv - 0.5) * vec2(1.0, 1.12)));
+    c *= 0.56 + 0.44 * vig;
+    float grain = (h21(floor(uv * 320.0) + floor(uTime * (uReduce > 0.5 ? 0.0 : 18.0))) - 0.5) * 0.032;
+    c += grain;
     if (uYou.w > .5) {
       vec2 f = unCover(uYou.xy, uAsp, uCrowdAsp);
       float k = uYou.z, h0 = .075 + .12 * (1.0 - k);
@@ -606,7 +683,7 @@ const FRAG = /* glsl */`
       vec4 tg = texture2D(uYouTex, tu) * inside(tu);
       c = mix(c, tg.rgb, tg.a * smoothstep(.5, .9, k));
     }
-    return c;
+    return max(vec3(0.0), c);
   }
 
   // 應援譜面：直的螢幕音符往下掉、橫的往左跑；三軌（拍手類／喊聲、動作／跳、揮手燈），判定線碰到時閃
@@ -767,10 +844,16 @@ const FRAG = /* glsl */`
         c += palAt(uColIdx) * exp(-pow((e - x) * 60.0, 2.0)) * (uScreen > .5 ? uLvl : .6);
       } else c = mix(content(uModeA, uVjA, vUv, g), c, t);
     }
+    // 實體 LED 模組拼接縫（0.5m×0.5m 箱體細縫）＋ LED 燈珠／掃描線＋斜角視角微衰減
+    vec2 cab = abs(fract(vW.xy * 2.0) - 0.5);
+    float seam = smoothstep(0.495, 0.465, max(cab.x, cab.y));
+    c *= 0.84 + 0.16 * seam;
     if (uDots > .5) {
       float led = smoothstep(.48, .22, length(fract(vW.xy / .13) - .5));
-      c *= .3 + .7 * led;
-    } else c *= .93 + .07 * step(.5, fract(vUv.y * 160.0));
+      c *= .32 + .68 * led;
+    } else c *= .94 + .06 * step(.5, fract(vUv.y * 180.0));
+    float viewK = 0.72 + 0.28 * pow(abs(dot(normalize(vN), normalize(vV))), 0.45);
+    c *= viewK;
     float edge = min(min(vUv.x, 1.0 - vUv.x), min(vUv.y, 1.0 - vUv.y));
-    gl_FragColor = vec4(c * smoothstep(0.0, .01, edge), 1.0);
+    gl_FragColor = vec4(c * smoothstep(0.0, .012, edge), 1.0);
   }`;

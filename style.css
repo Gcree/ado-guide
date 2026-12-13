@@ -19481,6 +19481,11 @@ main.col.venue-list-main {
   display: none;
 }
 
+.vf-tl:has(.vf-pop:not([hidden])),
+.vf-tr:has(.vf-pop:not([hidden])) {
+  z-index: 15;
+}
+
 .vf-tl .vf-pop {
   top: 0;
   left: 0;
