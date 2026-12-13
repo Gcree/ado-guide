@@ -1840,8 +1840,19 @@
     const dockTop = dock ? dock.getBoundingClientRect().top : innerHeight;
     return { top, h: Math.max(0, Math.min(innerHeight, dockTop) - top) };
   }
+  let follow = true;
+  const followBtn = document.getElementById("followBtn");
+  function setFollow(on) {
+    follow = !!on;
+    if (followBtn) followBtn.hidden = follow || !OPT.scroll || curLine < 0 || document.body.classList.contains("immersive-mode");
+    if (follow) {
+      holdUntil = 0;
+      if (curLine >= 0 && lineEls[curLine]) centerLine(lineEls[curLine]);
+    }
+  }
+  if (followBtn) followBtn.addEventListener("click", () => setFollow(true));
   function centerLine(el) {
-    if (!el || !el.offsetParent || performance.now() < holdUntil) return;
+    if (!el || !el.offsetParent || !follow || performance.now() < holdUntil) return;
     const r = el.getBoundingClientRect();
     let to;
     if (pageScroll()) {
@@ -1857,11 +1868,15 @@
     }
     if (Math.abs(to - getTop()) >= 4) glide(to);
   }
-  // 自己滑歌詞時，自動捲動先停 3 秒，不跟手指搶，並暫時解凍景深方便閱讀（整頁捲動時滑哪裡都算）
+  // 自己滑歌詞時暫停自動捲動不跟手指搶；播放中滑開則浮出「回到目前這句」膠囊
   let userScrollTimer = null;
   ["wheel", "touchmove"].forEach(ev => addEventListener(ev, e => {
     if (!pageScroll() && !sc.contains(e.target)) return;
+    if (e.target && e.target.closest && e.target.closest(".dock, .sheet, dialog, .songbar")) return;
     holdUntil = performance.now() + 3000;
+    if (follow && isPlaying() && OPT.scroll && curLine >= 0 && !document.body.classList.contains("immersive-mode")) {
+      setFollow(false);
+    }
     sc.classList.add("user-scrolling");
     clearTimeout(userScrollTimer);
     userScrollTimer = setTimeout(() => { sc.classList.remove("user-scrolling"); }, 1500);
@@ -1889,6 +1904,7 @@
       t: +item.time || 0,
       dur: item.duration != null && +item.duration > 0 ? +item.duration : null,
       ja: (j => (j && isNote(j) ? T(j) : j))(String(item.jp || "").trim()) || null,
+      ro: String(item.ro || "").trim() || null,
       zh: String(subLine(item)).trim() || null,
       acts: S.hold ? [] : (item.acts || []).filter(a => ACT[a] && a !== "listen"),
       listen: S.hold ? false : (item.acts || []).includes("listen"),
@@ -1956,11 +1972,44 @@
       box.innerHTML = `<div class="empty"><b>${T("這首還沒有逐行時間軸")}</b>${S.tips.length ? `<ul class="summary">${S.tips.map(t => `<li>${esc(t)}</li>`).join("")}</ul><span>${T("先邊看 MV 邊照上面的重點練。")}</span>` : `<span>${T("應援還在整理，先看 MV 熟悉旋律，副歌跟著現場氣氛就好。")}</span>`}<span>${T('歌詞請看<a href="{0}" target="_blank" rel="noopener">歌ネット的正版歌詞頁</a>。', S.ut)}</span></div>`;
       legend.innerHTML = ""; legend.hidden = true; SING = []; singJump.hidden = true; setTop(0); padEnd(); return;
     }
+    const LOOP_ICO = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3"/></svg>';
+    const isGapLine = l => !!(l && l.ja && isNote(l.ja) && /(間奏|前奏|尾奏|イントロ|アウトロ|Intro|Interlude|Outro)/i.test(l.ja));
+    const estEndOf = (i, nextT) => {
+      const l = LINES[i];
+      if (!l) return 0;
+      if (l.dur != null) return Math.min(nextT, l.t + l.dur);
+      if (isGapLine(l)) return nextT;
+      const plain = (l.ja || "").replace(/[（(][^）)]+[）)]/g, "").trim();
+      const est = Math.min(6.0, Math.max(2.6, plain.length * 0.28));
+      return Math.min(nextT, l.t + est);
+    };
+    const makeGapEl = (start, end, jumpTo) => {
+      const gEl = document.createElement("div");
+      gEl.className = "gap-node";
+      gEl.tabIndex = 0;
+      gEl.dataset.gapStart = String(start);
+      gEl.dataset.gapEnd = String(end);
+      gEl.innerHTML = `<span class="gap-badge"><span class="gap-note" aria-hidden="true">♪</span><b>${Math.max(1, Math.ceil(end - start))}</b></span><span class="gap-track" aria-hidden="true"><i></i></span>`;
+      gEl.addEventListener("click", () => seek(Math.max(0, jumpTo)));
+      gEl.addEventListener("keydown", e => { if (e.key === "Enter") seek(Math.max(0, jumpTo)); });
+      return gEl;
+    };
+    const songDur = (getBuiltinSong(S.id) && +getBuiltinSong(S.id).duration) || DUR() || 0;
     LINES.forEach((l, i) => {
       const el = document.createElement("div");
       const m = lineAct(l);
-      el.className = "ln" + (m ? " a-" + m : "") + (l.acts.includes("sing") ? " sing" : ""); el.tabIndex = 0; el.setAttribute("role", "button");
+      const actKey = l.acts.join(",");
+      const samePrev = !!actKey && i > 0 && LINES[i - 1].acts.join(",") === actKey;
+      const sameNext = !!actKey && i + 1 < LINES.length && LINES[i + 1].acts.join(",") === actKey;
+      const cueCls = actKey ? `${samePrev ? " cue-cont" : " cue-start"}${sameNext ? "" : " cue-end"}` : "";
+      const nextT = LINES[i + 1] ? LINES[i + 1].t : Math.max(l.t + 4, songDur);
+      const explicitGap = isGapLine(l);
+      el.className = "ln" + (m ? " a-" + m : "") + (l.acts.includes("sing") ? " sing" : "") + cueCls + (explicitGap ? " gap-node is-gap-line" : "");
+      el.tabIndex = 0; el.setAttribute("role", "button");
       const ja = l.ja ? jaHTML(l.ja, l.sing) : `<span class="ph">${T("日文歌詞（{0}）", fmt(l.t))}</span>`;
+      const roHtml = l.ro && LANG !== "en"
+        ? `<div class="ro" aria-hidden="true">${l.ro.split(/\s+/).filter(Boolean).map(w => `<span class="rw">${esc(w)}</span>`).join(" ")}</div>`
+        : "";
       const zh = l.zh ? esc(l.zh) : (l.ja || LANG !== "zh" ? "" : `<span class="ph">中譯</span>`);
       // 喊聲標籤只放在同一句喊聲的第一行
       let callHtml = "";
@@ -1971,33 +2020,58 @@
           callHtml = `<span class="call">${esc(l.call)}</span>`;
         }
       }
-      // Phase 2 行內間奏倒數節點：前奏或兩句間 >= 3 秒空檔時，直接嵌入歌詞時間流中（不佔 lineEls 索引）
-      const prevEnd = i > 0 ? lineEnd(i - 1, l.t) : 0;
-      const gapDur = l.t - prevEnd;
-      if (gapDur >= 3.0) {
-        const gEl = document.createElement("div");
-        gEl.className = "gap-node";
-        gEl.tabIndex = 0;
-        gEl.dataset.gapStart = String(prevEnd);
-        gEl.dataset.gapEnd = String(l.t);
-        gEl.innerHTML = `<span class="gap-badge"><span class="gap-note" aria-hidden="true">♪</span><b>${Math.ceil(gapDur)}</b></span><span class="gap-track" aria-hidden="true"><i></i></span>`;
-        gEl.addEventListener("click", () => seek(Math.max(0, l.t - 2)));
-        gEl.addEventListener("keydown", e => { if (e.key === "Enter") seek(Math.max(0, l.t - 2)); });
-        box.appendChild(gEl);
+      // 行內間奏倒數節點：前奏（>= 3 秒）或兩句間未標（間奏）但有 >= 4 秒器樂空檔時自動嵌入
+      if (!explicitGap) {
+        const prevEnd = i > 0 ? estEndOf(i - 1, l.t) : 0;
+        const gapDur = l.t - prevEnd;
+        const minGap = i === 0 ? 3.0 : 4.0;
+        if (gapDur >= minGap) {
+          box.appendChild(makeGapEl(prevEnd, l.t, l.t - 2));
+        }
       }
-      el.innerHTML = `<div class="ja" lang="ja">${ja}</div>${zh ? `<div class="zh">${zh}</div>` : ""}<div class="acts">${l.acts.map(icon).join("")}</div>${callHtml}`;
+      // 連續相同應援動作只在第一句顯示動作圖示，避免每行重複洗版
+      const actsHtml = l.acts.length && !samePrev ? `<div class="acts">${l.acts.map(icon).join("")}</div>` : "";
+      if (explicitGap) {
+        el.dataset.gapStart = String(l.t);
+        el.dataset.gapEnd = String(nextT);
+        el.innerHTML = `<span class="gap-badge"><span class="gap-note" aria-hidden="true">♪</span><b>${Math.max(1, Math.ceil(nextT - l.t))}</b></span><span class="gap-track" aria-hidden="true"><i></i></span>${actsHtml}${callHtml}`;
+      } else {
+        el.innerHTML = `<div class="ja" lang="ja">${ja}</div>${roHtml}${zh ? `<div class="zh">${zh}</div>` : ""}${actsHtml}${callHtml}<button type="button" class="ln-loop" aria-label="重複這句" title="重複這句">${LOOP_ICO}</button>`;
+      }
+      const loopBtn = el.querySelector(".ln-loop");
+      if (loopBtn) {
+        loopBtn.addEventListener("click", ev => {
+          ev.stopPropagation();
+          if (LOOP && LOOP.a === i && LOOP.b === i) clearLoop(true);
+          else setLoop(i);
+        });
+      }
       el.addEventListener("click", () => lineTap(i));
       el.addEventListener("keydown", e => { if (e.key === "Enter") lineTap(i); });
       box.appendChild(el);
     });
+    // 尾奏倒數節點：最後一句唱完距離歌曲結束還有 >= 4.5 秒時補上尾奏倒數
+    if (LINES.length && songDur > 0) {
+      const lastIdx = LINES.length - 1;
+      if (!isGapLine(LINES[lastIdx])) {
+        const lastEnd = estEndOf(lastIdx, songDur);
+        if (songDur - lastEnd >= 4.5) {
+          box.appendChild(makeGapEl(lastEnd, songDur, lastEnd));
+        }
+      }
+    }
     lineEls = [...box.querySelectorAll(".ln")];
-    lineEls.forEach(el => { el._ks = [...el.querySelectorAll(".k")]; });
+    lineEls.forEach(el => {
+      el._ks = [...el.querySelectorAll(".k")];
+      el._rws = [...el.querySelectorAll(".rw")];
+    });
     gapEls = [...box.querySelectorAll(".gap-node")].map(el => ({
       el, secEl: el.querySelector("b"), fillEl: el.querySelector(".gap-track i"),
       start: +el.dataset.gapStart, end: +el.dataset.gapEnd, dur: Math.max(0.5, +el.dataset.gapEnd - +el.dataset.gapStart)
     }));
     curGap = -1;
     clearLoop();
+    setFollow(true);
     curLine = -1; box.classList.remove("has-now");
     const used = new Set(LINES.flatMap(l => l.acts));
     focusAct = "";
@@ -2635,12 +2709,30 @@
   // 重複中點別的句子會把範圍延伸到那句（A-B 循環）；← → 整段往前後移一句；拉影片進度條跳出範圍就自動取消
   let LOOP = null, loopSeekAt = 0, loopTimer = 0;
   const loopBtns = [...document.querySelectorAll("[data-loop]")];
+  const toolLoopLbl = document.getElementById("toolLoopLbl");
   // 句首往前留一點，第一個字才不會被切掉；句尾最多 10 秒（後面接長間奏的句子不要連間奏一起重複）
   const loopA = () => Math.max(0, LINES[LOOP.a].t - .35);
   const loopB = () => Math.min(lineEnd(LOOP.b), LINES[LOOP.b].t + 10) + .15;
   function paintLoop() {
     loopBtns.forEach(b => { b.setAttribute("aria-pressed", String(!!LOOP)); b.disabled = !LINES.length; });
-    lineEls.forEach((el, i) => el.classList.toggle("in-loop", !!LOOP && i >= LOOP.a && i <= LOOP.b));
+    if (toolLoopLbl) {
+      toolLoopLbl.textContent = !LOOP ? "重複" : (LOOP.a === LOOP.b ? "重複中" : `${LOOP.a + 1}–${LOOP.b + 1}`);
+    }
+    lineEls.forEach((el, i) => {
+      el.classList.toggle("in-loop", !!LOOP && i >= LOOP.a && i <= LOOP.b);
+      const lb = el.querySelector(".ln-loop");
+      if (lb) lb.setAttribute("aria-pressed", String(!!LOOP && i >= LOOP.a && i <= LOOP.b));
+    });
+    const d = trackDur || DUR();
+    [cueTrack, miniCueTrack].filter(Boolean).forEach(tr => {
+      const band = tr.querySelector(".loop-band");
+      if (!band) return;
+      if (!LOOP || !(d > 0)) { band.hidden = true; return; }
+      const a = loopA(), b = Math.min(d, loopB());
+      band.hidden = false;
+      band.style.left = `${(a / d * 100).toFixed(2)}%`;
+      band.style.width = `${Math.max(.8, (b - a) / d * 100).toFixed(2)}%`;
+    });
   }
   function loopSeek() { loopSeekAt = performance.now(); holdUntil = 0; seek(loopA()); }
   function setLoop(a, b = a) {
@@ -2674,6 +2766,7 @@
   // 點歌詞：平常是跳到那句；重複中點範圍外的句子 → 範圍延伸到那句
   function lineTap(i) {
     if (!LINES[i]) return;
+    setFollow(true);
     if (LOOP && (i < LOOP.a || i > LOOP.b)) { setLoop(Math.min(LOOP.a, i), Math.max(LOOP.b, i)); return; }
     seek(LINES[i].t);
   }
@@ -3335,12 +3428,13 @@
       const end = Math.min(d, lineEnd(i, l.t + 4)), last = segs[segs.length - 1];
       if (last && last.a === a && Math.abs(last.e - l.t) < .05) last.e = end; else segs.push({ a, s: l.t, e: end });
     });
-    const html = `<div class="segs">${segs.map(g => `<i class="a-${g.a}" style="left:${(g.s / d * 100).toFixed(2)}%;width:${Math.max(.5, (g.e - g.s) / d * 100).toFixed(2)}%"></i>`).join("")}</div><b class="head"></b>`;
+    const html = `<div class="segs">${segs.map(g => `<i class="a-${g.a}" style="left:${(g.s / d * 100).toFixed(2)}%;width:${Math.max(.5, (g.e - g.s) / d * 100).toFixed(2)}%"></i>`).join("")}</div><span class="loop-band" hidden></span><b class="head"></b>`;
     cueTrack.innerHTML = html;
     if (miniCueTrack) {
       miniCueTrack.innerHTML = html;
       miniCueTrack.hidden = segs.length === 0;
     }
+    paintLoop();
   }
   // 依提示框剩下的高度決定顯示幾樣：上面留給標題和現在的動作（或大字提醒字卡）
   function fitCueMore() {
@@ -3417,13 +3511,14 @@
     const t = now(), playing = isPlaying();
     paintCueMore(t);
     if (mobPlayBtn) mobPlayBtn.setAttribute("aria-pressed", String(playing));
-    // Phase 2 行內間奏倒數節點：在歌詞流裡高亮當下前奏／間奏、更新倒數秒數與進度線，並自動置中
+    // 行內間奏倒數節點：前奏／間奏／尾奏一律依時間區間高亮、更新倒數秒數與進度線，並自動置中
+    let activeImplicitGap = false;
     if (gapEls.length) {
-      const curL = lineAt(t);
       let gi = -1;
-      if (curL < 0 && (playing || t > 0)) {
+      if (playing || t > 0) {
         gi = gapEls.findIndex(g => t >= g.start - 0.1 && t < g.end);
       }
+      if (gi >= 0 && !gapEls[gi].el.classList.contains("ln")) activeImplicitGap = true;
       gapEls.forEach((g, idx) => {
         const isNow = idx === gi;
         g.el.classList.toggle("now", isNow);
@@ -3476,7 +3571,7 @@
       const nextHtml = nx ? (nx.t - t <= 5 ? T("{0} 秒後", Math.ceil(nx.t - t)) : T("下一個 {0}", fmt(nx.t))) + `<b class="a-${mainAct(nx.acts)}">${esc(nx.name)}</b>` : "";
       if (nextHtml !== lastCueNextHtml) { cueNext.innerHTML = nextHtml; lastCueNextHtml = nextHtml; }
     }
-    const li = lineAt(t);
+    const li = activeImplicitGap ? -1 : lineAt(t);
     if (started && li !== curLine && lineEls.length) {
       const cx = S && currentVideoSource(S) !== "live" ? CLIMAX[S.id] : null;
       const isClimax = cx != null && (t >= cx - 2.5 && t <= cx + 28);
@@ -3537,6 +3632,17 @@
         }
       }
     }
+    if (followBtn) {
+      followBtn.hidden = follow || !playing || !OPT.scroll || li < 0 || document.body.classList.contains("immersive-mode");
+    }
+    if (OPT.ro && li >= 0 && lineEls[li]) {
+      const rws = lineEls[li]._rws || [];
+      if (rws.length) {
+        const end = lineEnd(li), frac = Math.max(0, Math.min(1, (t - LINES[li].t) / Math.max(.4, (end - LINES[li].t) * .9)));
+        const litRo = Math.round(frac * rws.length);
+        rws.forEach((w, i) => w.classList.toggle("lit", i < litRo));
+      }
+    }
     lastUpdateT = t;
     alerts(t, playing, cue);
     return cue;
@@ -3544,18 +3650,18 @@
 
   // 語言切換
   // 歌詞顯示選項：預設值 → 記在這台裝置
-  const OPT = { ja: true, kana: true, zh: true, karaoke: false, sing: false, scroll: true, size: "m", blur: true, fly: true, light: true, hide: false };
+  const OPT = { ja: true, kana: true, ro: false, zh: true, karaoke: false, sing: false, scroll: true, size: "m", blur: true, fly: true, light: true, hide: false };
   try {
     const savedOpt = JSON.parse(store.get("view-opts") || "null");
     if (savedOpt && typeof savedOpt === "object" && !Array.isArray(savedOpt)) {
-      ["ja", "kana", "zh", "karaoke", "sing", "scroll", "blur", "fly", "light", "hide"].forEach(k => {
+      ["ja", "kana", "ro", "zh", "karaoke", "sing", "scroll", "blur", "fly", "light", "hide"].forEach(k => {
         if (typeof savedOpt[k] === "boolean") OPT[k] = savedOpt[k];
       });
       if (savedOpt.size === "s" || savedOpt.size === "m" || savedOpt.size === "l") OPT.size = savedOpt.size;
     }
   } catch (e) {}
   function applyOpts() {
-    box.classList.toggle("hide-ja", !OPT.ja); box.classList.toggle("hide-kana", !OPT.kana); box.classList.toggle("hide-zh", !OPT.zh);
+    box.classList.toggle("hide-ja", !OPT.ja); box.classList.toggle("hide-kana", !OPT.kana); box.classList.toggle("show-ro", !!OPT.ro); box.classList.toggle("hide-zh", !OPT.zh);
     box.classList.toggle("karaoke", OPT.karaoke); box.classList.toggle("only-sing", OPT.sing);
     box.classList.toggle("size-s", OPT.size === "s"); box.classList.toggle("size-l", OPT.size === "l");
     box.classList.toggle("depth-focus", OPT.blur !== false);
@@ -3878,6 +3984,39 @@
       inlineEl.appendChild(fold);
       if (relNode) inlineEl.appendChild(relNode);
     }
+    if (inlineEl && inlineEl.dataset.song === s.id) {
+      const prevNext = inlineEl.querySelector(".next-practice");
+      if (prevNext) prevNext.remove();
+      const nextHtml = buildNextPracticeHtml(s);
+      if (nextHtml) {
+        const relIn = inlineEl.querySelector(".rel-block:not(.next-practice)");
+        if (relIn) relIn.insertAdjacentHTML("beforebegin", nextHtml);
+        else inlineEl.insertAdjacentHTML("beforeend", nextHtml);
+      }
+    }
+  }
+  function buildNextPracticeHtml(s) {
+    if (!s) return "";
+    const plays = loadPractice();
+    const cnt = id => plays[id] || 0;
+    const ok = id => id !== s.id && BY[id] && !BY[id].upcoming;
+    const pick = (ids, n, taken) => ids.filter(id => ok(id) && !taken.includes(id))
+      .map(id => ({ id, k: cnt(id) + Math.random() * .4 }))
+      .sort((a, b) => a.k - b.k)
+      .slice(0, n)
+      .map(x => x.id);
+    const out = [], tag = {};
+    pick(mySetlist || [], 2, out).forEach(id => { out.push(id); tag[id] = "待練清單"; });
+    const mustPool = SONGS.filter(x => x.tour || x.hot || (x.tips && x.tips.length)).map(x => x.id);
+    pick(mustPool, 5 - out.length, out).forEach(id => { out.push(id); tag[id] = "推薦必練"; });
+    if (out.length < 5) pick(SONGS.map(x => x.id), 5 - out.length, out).forEach(id => { out.push(id); tag[id] = ""; });
+    if (!out.length) return "";
+    const cards = out.map(id => {
+      const x = BY[id], n = cnt(id);
+      const sub = [tag[id], n ? `練過 ${n} 次` : ""].filter(Boolean).join("・");
+      return `<li><a class="rel-link" href="${songHref(x.id)}" data-id="${x.id}">${thumb(x, 180, 180, true)}<span class="rel-t"><b lang="ja">${esc(x.ja)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}</span></a></li>`;
+    }).join("");
+    return `<section class="rel-block next-practice" aria-label="接著練"><h4 class="rel-title">接著練<small>優先挑你還沒練熟的歌，點了直接換歌</small></h4><ul class="rel-list">${cards}</ul></section>`;
   }
   // 點關聯曲：跟上一首、下一首一樣，在歌曲獨立頁不重新載入整頁
   document.addEventListener("click", ev => {
@@ -4821,7 +4960,7 @@
 
   function currentCue(t) {
     if (!TAGGED) return "free";
-    const li = lineAt(t);
+    const li = activeImplicitGap ? -1 : lineAt(t);
     if (li < 0) return "";
     const l = LINES[li];
     if (l && l.listen) return "listen";
