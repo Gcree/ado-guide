@@ -708,13 +708,17 @@ await test("兩個座位並排：輸入另一個座號，比較表標出比較�
   assert.match(await page.textContent("#venueCmpTable"), /A1/);
 });
 
-await test("座位心得：沒有心得時說還沒有，投稿連結帶座號", async page => {
+await test("座位心得：有心得的區顯示內容與出處，沒有心得的區說還沒有，投稿連結帶座號", async page => {
   await page.goto(BASE + PAGE + "?seat=D-20-70");
   assert.equal(await page.isVisible("#venueReviews"), true);
-  assert.equal(await page.isVisible("#venueReviewEmpty"), true);
+  assert.equal(await page.isVisible("#venueReviewEmpty"), false, "D 區已有查證心得");
+  assert.ok(await page.locator("#venueReviewList li").count() >= 1, "應列出 D 區心得");
+  assert.ok(await page.locator("#venueReviewList a[href^='https://']").count() >= 1, "心得應附出處連結");
   const href = await page.getAttribute("#venueReviewLink", "href");
   assert.match(href, /docs\.google\.com\/forms/);
   assert.match(decodeURIComponent(href), /【座位心得】.+ D-20-70/);
+  await page.goto(BASE + PAGE + "?seat=A-13-10");
+  assert.equal(await page.isVisible("#venueReviewEmpty"), true, "沒有心得的區要說還沒有");
 });
 
 await test("第二個場館 Asue アリーナ大阪：同一個頁面樣板、選 2F 座位、票種照這個場館、倒數到大阪場", async page => {

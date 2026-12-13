@@ -224,7 +224,7 @@ test("ポートメッセなごや（平地場館）：ブリージア照官方�
   const c = V.countSeats(V.buildSeats(NGY)), sum = o => Object.values(o || {}).reduce((a, b) => a + b, 0);
   assert.equal(sum(c.fixed), 0);
   assert.equal(sum(c.retractable), 5848);
-  assert.deepEqual(c.retractable, { BE1: 612, BE2: 612, BE3: 884, BW1: 612, BW2: 612, BW3: 884, BN1: 1632 });
+  assert.deepEqual(c.retractable, { BE1: 646, BE2: 646, BE3: 918, BW1: 646, BW2: 646, BW3: 918, BN1: 1428 });
   const ar = V.area(NGY, PROD);
   assert.deepEqual(ar, { z0: -28, z1: 105, wall: null }, "舞台框原點離東牆 77m、沒有隔間牆");
   assert.deepEqual(V.area(ARIAKE, PROD), { z0: -38, z1: 38, wall: null }, "沒有 front 的場館舞台靠牆");

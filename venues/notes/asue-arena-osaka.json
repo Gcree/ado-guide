@@ -1,1 +1,46 @@
-[]
+[
+  {
+    "block": "J",
+    "rows": [1, 9],
+    "lang": "zh",
+    "text": "下層看台（1–9 排）有階梯段差，視線高度接近舞台，較不會被前方人頭擋住，但與主舞台仍有一定距離。",
+    "date": "2026-12",
+    "source": {
+      "name": "smart-list（Asue 大阪視野整理）",
+      "url": "https://smart-list.info/intec-arena-osaka/"
+    }
+  },
+  {
+    "block": "J",
+    "rows": [10, 24],
+    "lang": "zh",
+    "text": "上層看台（10–24 排）傾斜度明顯較陡，俯瞰視角幾乎不受前排遮擋，能看清整場演出與舞台燈光，但看清人物細節需仰賴大螢幕。",
+    "date": "2026-12",
+    "source": {
+      "name": "smart-list（Asue 大阪視野整理）",
+      "url": "https://smart-list.info/intec-arena-osaka/"
+    }
+  },
+  {
+    "block": "A",
+    "rows": [10, 24],
+    "lang": "zh",
+    "text": "長邊看台（A／J 側）從側面觀看 End Stage，離舞台比對面端看台近，但靠舞台最外側座位可能有部分設備或螢幕死角（見切れ）。",
+    "date": "2026-12",
+    "source": {
+      "name": "NO LIVE, NO LIFE（Asue 大阪指南）",
+      "url": "https://mama-premama.com/asuearena-capacity/"
+    }
+  },
+  {
+    "block": "C4",
+    "rows": [1, 13],
+    "lang": "zh",
+    "text": "地板席為全平面配置，中後段容易因身高差被前方觀眾擋住；官方自 2026-03-19 起公告可動席暫停使用，演唱會多以平地席配置為主。",
+    "date": "2026-12",
+    "source": {
+      "name": "NO LIVE, NO LIFE（Asue 大阪指南）",
+      "url": "https://mama-premama.com/asuearena-capacity/"
+    }
+  }
+]

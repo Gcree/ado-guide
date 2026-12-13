@@ -1,6 +1,6 @@
 {
   "id": "asue-arena-osaka",
-  "updated": "2026-12-11",
+  "updated": "2026-12-13",
   "note": "venues/asue-arena-osaka.js 每個數字的出處。official＝場館官方；chart＝公開座位表（不可轉載，只拿來讀區名、排號與座號範圍）；secondary＝第三方整理；measured＝從座位表量；estimate＝推估。",
   "sources": [
     {
@@ -51,8 +51,8 @@
       "title": "メインアリーナ可動席の使用中止についてのお知らせ（2026.03.19）",
       "publisher": "大阪スポーツみどり財団（八幡屋公園）",
       "url": "https://www.yahataya-park.jp/osaka_arena/index.html",
-      "accessed": "2026-12-10",
-      "usedFor": "可動席全部暫停使用（安全確認與設備故障、當面の間）；2026-12-10 首頁的重要公告還在、公告一覽沒有恢復使用的公告"
+      "accessed": "2026-12-13",
+      "usedFor": "可動席全部暫停使用（安全確認與設備故障、當面の間）；2026-12-13 複查官方首頁重要公告仍置頂，無恢復使用公告"
     },
     {
       "id": "floorguide",
@@ -86,6 +86,31 @@
       "url": "https://stage-seats.jp/asuearina/",
       "accessed": "2026-12-10",
       "usedFor": "也寫到 2026-03-19 起可動席「当面すべて使用中止」"
+    },
+    {
+      "id": "analysis",
+      "kind": "official",
+      "title": "Asueアリーナ大阪大解剖",
+      "publisher": "大阪スポーツみどり財団（八幡屋公園）",
+      "url": "https://www.yahataya-park.jp/osaka_arena/analysis/index.html",
+      "accessed": "2026-12-13",
+      "usedFor": "半地下構造（B1F–B3F）、主場館混凝土圓頂外徑 110m・高度 30m、屋頂平均 50cm 覆土綠化（グリーンヒルズ）"
+    },
+    {
+      "id": "smart-list",
+      "kind": "secondary",
+      "title": "Asueアリーナ大阪 座席の見え方・傾斜ガイド",
+      "url": "https://smart-list.info/intec-arena-osaka/",
+      "accessed": "2026-12-13",
+      "usedFor": "1F/2F 看台視角差異（2F 傾斜較陡、無前排遮擋但距離較遠）、平地アリーナ前後視野心得"
+    },
+    {
+      "id": "oshijitaku",
+      "kind": "secondary",
+      "title": "Asueアリーナ大阪 会場ガイド",
+      "url": "https://oshijitaku.com/venue/asue-arena-osaka/",
+      "accessed": "2026-12-13",
+      "usedFor": "提醒核對 2026 年可動席暫停使用公告與實際公演區塊圖"
     }
   ],
   "facts": [
@@ -191,6 +216,11 @@
       "key": "geometry.estimate",
       "value": "看台前緣的曲線、排深、高度、每段在前緣上的位置是推估（照每段的寬度比例分配）；扇形的角落用一段直線排",
       "source": "estimate"
+    },
+    {
+      "key": "dome.outer",
+      "value": "半地下式（B1F–B3F），圓頂外徑 110m、高度 30m；從地鐵朝潮橋站往西步行經斜坡進入 B2F 正面玄關大廳（B3F 為主場館）",
+      "source": "analysis, floorguide"
     }
   ],
   "checks": [],

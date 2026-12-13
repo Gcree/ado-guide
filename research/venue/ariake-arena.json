@@ -1,6 +1,6 @@
 {
   "id": "ariake-arena",
-  "updated": "2026-12-10",
+  "updated": "2026-12-13",
   "note": "venues/ariake-arena.js 每個數字的出處。official＝場館官方；chart＝公開座位表（不可轉載，只拿來讀排號與座號範圍）；secondary＝第三方整理；measured＝從官方平面圖量；estimate＝推估。",
   "sources": [
     {
@@ -52,6 +52,66 @@
       "url": "https://lignea.co.jp/ariake-arena-seat/",
       "accessed": "2026-12-10",
       "usedFor": "編號方向、各區排號；舞台到各區距離的估計（只拿來抽查我們的結果）"
+    },
+    {
+      "id": "tokyo-zaimu",
+      "kind": "official",
+      "title": "有明アリーナの設計・施工に関する技術論文（R3_ronbun09）",
+      "publisher": "東京都財務局",
+      "url": "https://www.zaimu.metro.tokyo.lg.jp/documents/d/zaimu/R3_ronbun09",
+      "accessed": "2026-12-13",
+      "usedFor": "建築面積 25,096.99㎡、延べ面積 47,252.98㎡、最高高度 36.7m（地上 5 階）、屋根免震構造、東西跨距約 120m 主桁架 22 連（最大桁架深約 9m）、國產杉木百葉天花板與黑化貓道設備"
+    },
+    {
+      "id": "mlit-mokuzou",
+      "kind": "official",
+      "title": "木造建築物等の優良事例集 事例58：有明アリーナ（jirei58.pdf）",
+      "publisher": "国土交通省",
+      "url": "https://yuryo-mokuzou.mlit.go.jp/31/case/download/jirei58.pdf",
+      "accessed": "2026-12-13",
+      "usedFor": "軒高約 30m、最高高度約 37m、內凹反曲屋頂斷面（中央配合 23m 天井高以減少空調體積）、外牆下部收窄配合看台剖面"
+    },
+    {
+      "id": "kume-takenaka",
+      "kind": "official",
+      "title": "有明アリーナ プロジェクト紹介（久米設計／竹中工務店）",
+      "publisher": "久米設計・竹中工務店",
+      "url": "https://www.kumesekkei.co.jp/project/0127.html",
+      "accessed": "2026-12-13",
+      "usedFor": "基本設計・監理（久米設計）與實施設計・施工 JV 代表（竹中工務店，https://www.takenaka.co.jp/majorworks/21704422019.html）；ロの字型四面看台與屋頂免震結構"
+    },
+    {
+      "id": "toyosu-tokyo",
+      "kind": "secondary",
+      "title": "有明アリーナの座席・見え方レポート",
+      "publisher": "とよすと",
+      "url": "https://toyosu.tokyo/event/ariake-arena-sheet-and-stage/",
+      "accessed": "2026-12-13",
+      "usedFor": "2F 北側運河（木遣り橋側）主入口動線、座位前後段差與腳部空間實拍整理、3F/4F 實測最高排位"
+    },
+    {
+      "id": "chipisblog-ariake",
+      "kind": "secondary",
+      "title": "有明アリーナ座席表と見え方まとめ",
+      "url": "https://chipisblog.com/ariakearena-zaseki/",
+      "accessed": "2026-12-13",
+      "usedFor": "票根實測 GATE 編號（2F B：GATE 2/3、2F D：GATE 9、3F G：GATE 14）、3F G 第 6 排位於橫走道正後方、各區視野心得"
+    },
+    {
+      "id": "watagame-ariake",
+      "kind": "secondary",
+      "title": "有明アリーナ座席見え方メモ",
+      "url": "https://watagame.hateblo.jp/entry/a-arena",
+      "accessed": "2026-12-13",
+      "usedFor": "2F 看台與平地アリーナ後排視野比較、可動席集體跳躍微晃感、4F 天井席視野心得"
+    },
+    {
+      "id": "playguidebase-ariake",
+      "kind": "secondary",
+      "title": "有明アリーナ 座席表・見え方ガイド",
+      "url": "https://playguidebase.com/ariake-arena-seating-map/",
+      "accessed": "2026-12-13",
+      "usedFor": "2F 舞台側邊見切れ風險、3F/4F 非上下重疊配置與全場燈海視野整理"
     }
   ],
   "facts": [
@@ -67,15 +127,19 @@
     { "key": "blocks.F/H", "value": "下段 1–3 排、上段 5（6）–14 排；座號 1–191；一角是 1–30 的斜段、另一角是 183–191 的小斜段；F、H 點對稱", "source": "livewalker, riyoannai p.12" },
     { "key": "numbering", "value": "B、F 從舞台那端 1 號；D、H 從正面那端 1 號；A、E 從 D 側 1 號；C、G 從 B 側 1 號（面向舞台時左邊）", "source": "livewalker, lignea" },
     { "key": "positions", "value": "從 riyoannai p.8、11、12 的平面圖量（約 10.5 px/m，3.2 倍渲染）：2F 長邊主看台前緣離中線約 31m、D 區後排約 41.8m；2F 可動席 16.1–26.6m；3F E 前段 38.6–43m、後段 46.2–60m；4F F 下段 42.1–44.8m、上段 47.2–54.9m；4F 斜角 x −51～−36、z −58～−43", "source": "riyoannai", "kind": "measured" },
-    { "key": "heights", "value": "2F 看台地板 5.5m、3F 11.0m、4F 15.4m；每排升高 0.41（2F）／0.5（3F、4F）；4F 上段起點 18.6m", "kind": "estimate", "note": "參考站的資料註記說樓層高度引自竹中工務店 2016-07 剖面圖，我們還沒看到原始文件；先當推估" }
+    { "key": "heights", "value": "2F 看台地板 5.5m、3F 11.0m、4F 15.4m；每排升高 0.41（2F）／0.5（3F、4F）；4F 上段起點 18.6m", "kind": "estimate", "note": "官方技術論文未公開 2F–4F 精確地板標高與排坡度角度；目前僅驗證建築最高 36.7m、軒高約 30m、室內天井約 23m，樓層高度維持推估" },
+    { "key": "roof.structure", "value": "建築最高 36.7m（軒高約 30m、室內天井約 23m），東西跨距約 120m 主桁架 22 連（最大桁架深約 9m），內凹屋頂搭配杉木百葉與黑化貓道設備", "source": "tokyo-zaimu, mlit-mokuzou" },
+    { "key": "layout.patterns", "value": "官方標準配置：End Stage 約 13,000 人（舞台 500㎡、地板約 4,000 席）、Center Stage 約 15,000 人、Standing 約 14,500 人、Side Stage 約 12,000 人", "source": "layout" },
+    { "key": "gates.verified", "value": "票根實測確認 2F B 區為 GATE 2／3、2F D 區為 GATE 9、3F G 區為 GATE 14（且第 6 排緊鄰橫走道後方）；其餘 3F／4F 完整 GATE 座標與 PA 喇叭吊掛高度官方未公開，維持推估", "source": "chipisblog-ariake, watagame-ariake" }
   ],
   "checks": [
     { "what": "舞台前緣中心（0, 1.5, −22.5）到各區的距離，跟 lignea 的估計比", "result": "2F B/D 可動席 7–12 排 22–51m（lignea 22–50）；2F C 61–66（55–65）；3F G 1–5 排 62–73（65–75）、6–22 排 70–92（75–90）；4F 舞台側角 50–61（45–60）、正面側角 81–93（75–95）", "date": "2026-12-10" }
   ],
   "open": [
-    "竹中工務店剖面圖或場館的 3D 掃描資料：確認每排的深度、高度、屋頂曲率",
+    "2F／3F／4F 精確地板標高與看台階梯坡度（官方技術論文未公開具體公尺數，維持推估）",
     "各排實際座號分佈：B／D 15 排、E 22 排、F／H 斜角的排數是為了對上官方座位數排的",
-    "3F、4F 入口（GATE 11–33）的實際位置",
+    "3F、4F 完整 GATE 編號（11–33）的精確座標",
+    "PA 喇叭吊掛高度與吊點荷重（官方僅對主辦單位個別提供）",
     "輪椅席／附加設施席的位置（目前沒放進模型）"
   ]
 }

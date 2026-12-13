@@ -1,1 +1,46 @@
-[]
+[
+  {
+    "block": "BW2",
+    "rows": [1, 17],
+    "lang": "zh",
+    "text": "ブリージア可動階段席第 1 排目測離地約 30cm、坡度平緩不具高處壓迫感，但因為有段差，視線明顯比平地地板開闊；西側（上手 W 側）即為大廳與廁所側，散場與中場動線較方便。",
+    "date": "2026-12",
+    "source": {
+      "name": "note（Port Messe 實測心得）",
+      "url": "https://note.com/foron1yang/n/na4f272a68a76"
+    }
+  },
+  {
+    "block": "BE2",
+    "rows": [1, 17],
+    "lang": "zh",
+    "text": "東側（下手 E 側）階段席與西側對稱，斜向看舞台且有段差不易被擋；但場館大廳與廁所只在對面西側（上手側），開演前建議預留移動時間。",
+    "date": "2026-12",
+    "source": {
+      "name": "note（Port Messe 實測心得）",
+      "url": "https://note.com/foron1yang/n/na4f272a68a76"
+    }
+  },
+  {
+    "block": "BN1",
+    "rows": [1, 17],
+    "lang": "zh",
+    "text": "北側 N1 階段席正對舞台，視線完整無側面角度問題，但因展示館長達 210m，距離舞台相當遠，主要以大螢幕與整體燈海為主。",
+    "date": "2026-12",
+    "source": {
+      "name": "dimp3152（Port Messe 座席解析）",
+      "url": "https://dimp3152.com/%E3%83%9D%E3%83%BC%E3%83%88%E3%83%A1%E3%83%83%E3%82%BB%E3%81%AA%E3%81%94%E3%82%84%EF%BC%88%E5%90%8D%E5%8F%A4%E5%B1%8B%E3%83%BB%E9%87%91%E5%9F%8E%E3%81%B5%E9%A0%AD%EF%BC%89%E3%81%AE%E3%80%8C%E3%82%A2/"
+    }
+  },
+  {
+    "block": "F5",
+    "rows": [1, 11],
+    "lang": "zh",
+    "text": "新第1展示館地板為完全無柱全平面，後半段很容易被前排人頭遮擋，需高度仰賴大型 LED 螢幕觀看演出。",
+    "date": "2026-12",
+    "source": {
+      "name": "chipisblog（Port Messe 座席整理）",
+      "url": "https://chipisblog.com/portmesse-zaseki/"
+    }
+  }
+]

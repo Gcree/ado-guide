@@ -1,1 +1,57 @@
-[]
+[
+  {
+    "block": "B",
+    "rows": [14, 16],
+    "lang": "zh",
+    "text": "2F B 區前段高度與距離平衡佳，肉眼能清楚看到主舞台；實測對應入口為 GATE 2／3，視野通常比平地地板後排開闊。靠舞台最前側可能有輕微側邊見切れ風險。",
+    "date": "2026-12",
+    "source": {
+      "name": "chipisblog（有明座席整理）",
+      "url": "https://chipisblog.com/ariakearena-zaseki/"
+    }
+  },
+  {
+    "block": "D",
+    "rows": [20, 26],
+    "lang": "zh",
+    "text": "2F D 區即使到後段（24 排前後）體感仍比想像中接近舞台，實測入口為 GATE 9；前後排段差足夠，不太容易被前排擋住視線。",
+    "date": "2026-12",
+    "source": {
+      "name": "chipisblog（有明座席整理）",
+      "url": "https://chipisblog.com/ariakearena-zaseki/"
+    }
+  },
+  {
+    "block": "G",
+    "rows": [1, 10],
+    "lang": "zh",
+    "text": "3F G 區正對 End Stage 舞台（實測入口 GATE 14）。因下方 2F C 區很淺，第 1 排有俯瞰全場的開闊感；第 6 排緊鄰橫走道後方，前方幾乎無遮擋，適合欣賞整體燈海與舞台隊形。",
+    "date": "2026-12",
+    "source": {
+      "name": "chipisblog（有明座席整理）",
+      "url": "https://chipisblog.com/ariakearena-zaseki/"
+    }
+  },
+  {
+    "block": "F",
+    "rows": [5, 14],
+    "lang": "zh",
+    "text": "4F F 區屬於高處俯瞰區（最高約至 13–14 排），能飽覽整個場館燈光與手燈海，但離舞台較遠，主要以大螢幕為主（現場禁帶望遠鏡）。",
+    "date": "2026-12",
+    "source": {
+      "name": "とよすと（有明現場實測）",
+      "url": "https://toyosu.tokyo/event/ariake-arena-sheet-and-stage/"
+    }
+  },
+  {
+    "block": "C2",
+    "rows": [1, 13],
+    "lang": "zh",
+    "text": "1F 地板為全平面，中後段容易受前方觀眾身高影響產生遮擋；若抽到較後排，體感上往往不如 2F 看台前段看得清楚。",
+    "date": "2026-12",
+    "source": {
+      "name": "watagame（有明視野筆記）",
+      "url": "https://watagame.hateblo.jp/entry/a-arena"
+    }
+  }
+]
