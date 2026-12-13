@@ -1601,54 +1601,69 @@ main.col {
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--line) 70%, transparent);
 }
 
-/* 間奏倒數列（♪ 倒數秒數＋細進度線）：前奏／間奏空檔自動浮現，進入下一句立刻收合 */
-.interlude-bar {
-  position: sticky;
-  top: 8px;
-  z-index: 6;
+/* Phase 2 行內間奏倒數節點（嵌入歌詞時間流中）：平時低調休止符，進入前奏／間奏自動高亮並顯示「♪ 倒數＋進度線」 */
+.gap-node {
   display: flex;
   align-items: center;
   gap: 12px;
-  margin: 4px 12px 10px;
+  margin: 4px 12px;
   padding: 8px 14px;
-  border-radius: 999px;
+  border-radius: 14px;
+  opacity: .42;
+  cursor: pointer;
+  transition: opacity var(--dur-base) var(--ease), background-color var(--dur-base) var(--ease), transform var(--dur-slow) var(--ease-out);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.gap-node.past {
+  opacity: .24;
+}
+
+.gap-node.now {
+  opacity: 1 !important;
+  filter: none !important;
   background: color-mix(in srgb, var(--raised) 88%, transparent);
-  border: 1px solid color-mix(in srgb, var(--line) 85%, transparent);
-  -webkit-backdrop-filter: saturate(160%) blur(12px);
-  backdrop-filter: saturate(160%) blur(12px);
-  box-shadow: 0 6px 18px rgba(0, 0, 0, .14);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--primary) 42%, var(--line));
+  transform: scale(1.01);
 }
 
-.interlude-bar[hidden] {
-  display: none;
-}
-
-.interlude-badge {
+.gap-badge {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   flex: none;
-  color: var(--primary);
-  font-size: 14px;
-  font-weight: 800;
+  min-width: 34px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
   line-height: 1;
 }
 
-.interlude-note {
+.gap-node.now .gap-badge {
+  color: var(--primary);
   font-size: 15px;
+  font-weight: 800;
 }
 
-.interlude-track {
+.gap-note {
+  font-size: 14px;
+}
+
+.gap-track {
   position: relative;
   flex: 1;
-  height: 4px;
+  height: 3px;
   border-radius: 999px;
   background: color-mix(in srgb, var(--line) 75%, transparent);
   overflow: hidden;
 }
 
-.interlude-track i {
+.gap-node.now .gap-track {
+  height: 4px;
+}
+
+.gap-track i {
   display: block;
   width: 100%;
   height: 100%;
@@ -2873,12 +2888,13 @@ main.col {
   }
 
   .lyrics {
-    --ly-ja: 15px;
+    --ly-ja: 16px;
     --ly-zh: 13px;
   }
 
   .ln {
-    padding: 8px 12px;
+    padding: 10px 16px;
+    line-height: 1.62;
   }
 
   .alert .card {

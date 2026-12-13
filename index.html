@@ -383,7 +383,7 @@
           <div class="lyrics-top">
             <h2>歌詞與應援</h2>
             <div class="jump" id="singJump" role="group" aria-label="跳到大合唱段落">
-              <button type="button" id="singPrev" aria-label="上一段大合唱"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 6l-6 6 6 6"/></svg></button><button type="button" class="mid" id="singOnly" aria-pressed="false" title="只看大合唱的句子">大合唱</button><button type="button" id="singNext" aria-label="下一段大合唱"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 6l6 6-6 6"/></svg></button>
+              <button type="button" id="singPrev" aria-label="上一段大合唱"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 6l-6 6 6 6"/></svg></button><button type="button" class="mid" id="singOnly" data-sing-only aria-pressed="false" title="只看大合唱的句子">大合唱</button><button type="button" id="singNext" aria-label="下一段大合唱"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 6l6 6-6 6"/></svg></button>
             </div>
             <!-- 應援速覽：手燈色、應援重點、出處、現場音源…，不用捲到歌詞最後才看得到 -->
             <button type="button" class="ly-btn" id="guideBtn" aria-haspopup="dialog" aria-expanded="false" aria-controls="guideDlg">速覽</button>
@@ -391,10 +391,6 @@
           </div>
           <div class="legend" id="legend" aria-label="顏色代表的動作"></div>
           <div class="lyrics-scroll" id="lyScroll">
-            <div class="interlude-bar" id="interludeBar" hidden aria-live="off">
-              <span class="interlude-badge"><span class="interlude-note" aria-hidden="true">♪</span><b id="interludeSec">3</b></span>
-              <span class="interlude-track" aria-hidden="true"><i id="interludeFill"></i></span>
-            </div>
             <div id="lines"></div>
           </div>
         </section>
@@ -405,9 +401,9 @@
       <!-- 練習工具列：電腦維持浮動膠囊；手機精簡為純播放／練習 5 鍵（上一句／播放暫停／下一句／重複／設定），其餘預設並收進設定抽屜 -->
       <div class="dock" id="dock" role="group" aria-label="練習工具">
         <button type="button" class="dock-btn wide-only" id="rateBtn" aria-haspopup="dialog" aria-expanded="false" aria-controls="rateDlg" title="播放速度"><span class="sr-only">播放速度</span> <b id="rateBtnVal">1×</b><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg></button>
-        <button type="button" class="dock-btn wide-only" id="alertTool" aria-pressed="true" aria-label="大字提醒" title="大字提醒：該應援時跳出大字卡"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><span>提醒</span></button>
+        <button type="button" class="dock-btn wide-only" id="alertTool" data-alert aria-pressed="true" aria-label="大字提醒" title="大字提醒：該應援時跳出大字卡"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><span>提醒</span></button>
         <button type="button" class="dock-btn wide-only" data-loop id="toolLoop" aria-pressed="false" title="重複這句：播到句尾自動回到句首（R）"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3"/></svg><span>重複</span></button>
-        <button type="button" class="dock-btn wide-only" id="tool-immersive" aria-label="沉浸導覽" title="到沉浸導覽的場館裡看（F）"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="6.5" r="2.5"/><path d="M3 21a9 9 0 0 1 18 0M7.5 21a4.5 4.5 0 0 1 9 0"/></svg><span>沉浸</span></button>
+        <button type="button" class="dock-btn wide-only" id="tool-immersive" data-immersive aria-label="沉浸導覽" title="到沉浸導覽的場館裡看（F）"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="6.5" r="2.5"/><path d="M3 21a9 9 0 0 1 18 0M7.5 21a4.5 4.5 0 0 1 9 0"/></svg><span>沉浸</span></button>
         <button type="button" class="dock-btn wide-only" id="toolPipBtn" aria-pressed="false" aria-label="歌詞小窗" title="歌詞小窗（P）"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><rect x="11" y="9" width="9" height="7" rx="1"/></svg><span>小窗</span></button>
         <button type="button" class="dock-btn compact-only" id="mobPrevLine" aria-label="上一句"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 20 9 12l10-8v16zM5 19V5"/></svg><span>上一句</span></button>
         <button type="button" class="dock-btn compact-only" id="mobPlayBtn" aria-label="播放／暫停"><svg class="ico-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor" stroke="none"/></svg><svg class="ico-pause" viewBox="0 0 24 24" aria-hidden="true" hidden><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" fill="currentColor" stroke="none"/></svg><span id="mobPlayLbl">播放</span></button>
@@ -562,10 +558,10 @@
         <button type="button" class="sheet-chip" data-opt="zh" aria-pressed="true">中文</button>
         <button type="button" class="sheet-chip" data-opt="karaoke" aria-pressed="false">卡拉OK</button>
       </div>
-      <button type="button" class="pop-item" id="mobAlertBtn" aria-pressed="true"><span>大字提醒</span><svg class="pop-check" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>
-      <button type="button" class="pop-item" id="mobSingOnlyBtn" aria-pressed="false"><span>只看大合唱</span><svg class="pop-check" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>
-      <button type="button" class="pop-item" id="mobGuideBtn"><span>應援速覽</span></button>
-      <button type="button" class="pop-item" id="mobImmBtn"><span>沉浸導覽（3D 場館）</span></button>
+      <button type="button" class="pop-item" id="mobAlertBtn" data-alert aria-pressed="true"><span>大字提醒</span><svg class="pop-check" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>
+      <button type="button" class="pop-item" id="mobSingOnlyBtn" data-sing-only aria-pressed="false"><span>只看大合唱</span><svg class="pop-check" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>
+      <button type="button" class="pop-item" id="mobGuideBtn" aria-haspopup="dialog" aria-expanded="false" aria-controls="guideDlg"><span>應援速覽</span></button>
+      <button type="button" class="pop-item" id="mobImmBtn" data-immersive><span>沉浸導覽（3D 場館）</span></button>
       <details class="sheet-adv">
         <summary>進階顯示</summary>
         <div class="sheet-adv-body">

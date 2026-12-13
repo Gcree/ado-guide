@@ -1971,6 +1971,20 @@
           callHtml = `<span class="call">${esc(l.call)}</span>`;
         }
       }
+      // Phase 2 行內間奏倒數節點：前奏或兩句間 >= 3 秒空檔時，直接嵌入歌詞時間流中（不佔 lineEls 索引）
+      const prevEnd = i > 0 ? lineEnd(i - 1, l.t) : 0;
+      const gapDur = l.t - prevEnd;
+      if (gapDur >= 3.0) {
+        const gEl = document.createElement("div");
+        gEl.className = "gap-node";
+        gEl.tabIndex = 0;
+        gEl.dataset.gapStart = String(prevEnd);
+        gEl.dataset.gapEnd = String(l.t);
+        gEl.innerHTML = `<span class="gap-badge"><span class="gap-note" aria-hidden="true">♪</span><b>${Math.ceil(gapDur)}</b></span><span class="gap-track" aria-hidden="true"><i></i></span>`;
+        gEl.addEventListener("click", () => seek(Math.max(0, l.t - 2)));
+        gEl.addEventListener("keydown", e => { if (e.key === "Enter") seek(Math.max(0, l.t - 2)); });
+        box.appendChild(gEl);
+      }
       el.innerHTML = `<div class="ja" lang="ja">${ja}</div>${zh ? `<div class="zh">${zh}</div>` : ""}<div class="acts">${l.acts.map(icon).join("")}</div>${callHtml}`;
       el.addEventListener("click", () => lineTap(i));
       el.addEventListener("keydown", e => { if (e.key === "Enter") lineTap(i); });
@@ -1978,6 +1992,11 @@
     });
     lineEls = [...box.querySelectorAll(".ln")];
     lineEls.forEach(el => { el._ks = [...el.querySelectorAll(".k")]; });
+    gapEls = [...box.querySelectorAll(".gap-node")].map(el => ({
+      el, secEl: el.querySelector("b"), fillEl: el.querySelector(".gap-track i"),
+      start: +el.dataset.gapStart, end: +el.dataset.gapEnd, dur: Math.max(0.5, +el.dataset.gapEnd - +el.dataset.gapStart)
+    }));
+    curGap = -1;
     clearLoop();
     curLine = -1; box.classList.remove("has-now");
     const used = new Set(LINES.flatMap(l => l.acts));
@@ -1987,6 +2006,7 @@
     legend.hidden = legendActs.length === 0;
     SING = LINES.filter((l, i) => l.acts.includes("sing") && !(i && LINES[i - 1].acts.includes("sing"))).map(l => l.t);
     singJump.hidden = !SING.length;
+    document.querySelectorAll("[data-sing-only]").forEach(b => { if (b !== singOnly) b.hidden = !SING.length; });
     setTop(0); holdUntil = 0; padEnd();
     if (karaokeTiming && S && karaokeTiming.songId === S.id) {
       applyKaraokeTimingToDom(S);
@@ -3150,8 +3170,8 @@
         alBody = document.getElementById("alBody"), alHow = document.getElementById("alHow"), cueFrame = document.getElementById("cueFrame");
   const screenEl = document.getElementById("screen");
   let alertOn = store.get("alert-off") !== "1", alKey = "", alKind = "", alDots = [], alWords = [], alSing = [], alBeats = [];
-  // 大字提醒開關：在練習工具列上
-  const alertBtns = [document.getElementById("alertTool")];
+  // 大字提醒開關：Phase 3 統一以 [data-alert] 驅動桌機工具列與手機設定抽屜，零雙軌同步債
+  const alertBtns = [...document.querySelectorAll("[data-alert]")];
   const paintAlert = () => alertBtns.forEach(b => b.setAttribute("aria-pressed", alertOn));
   paintAlert();
   alertBtns.forEach(b => b.addEventListener("click", () => { alertOn = !alertOn; paintAlert(); store.set("alert-off", alertOn ? "0" : "1"); }));
@@ -3378,18 +3398,11 @@
     });
   });
 
-  // ── 間奏倒數列（♪ 倒數秒數＋進度線）與手機極簡 5 鍵控制列配線 ──
-  const interludeBar = document.getElementById("interludeBar");
-  const interludeSec = document.getElementById("interludeSec");
-  const interludeFill = document.getElementById("interludeFill");
+  // ── Phase 2 行內間奏倒數節點狀態與手機極簡播放 3 鍵配線（Phase 3：其他開關已收斂至 data-* 統一驅動）──
+  let gapEls = [], curGap = -1;
   const mobPrevLine = document.getElementById("mobPrevLine");
   const mobPlayBtn = document.getElementById("mobPlayBtn");
   const mobNextLine = document.getElementById("mobNextLine");
-  const mobAlertBtn = document.getElementById("mobAlertBtn");
-  const mobSingOnlyBtn = document.getElementById("mobSingOnlyBtn");
-  const mobGuideBtn = document.getElementById("mobGuideBtn");
-  const mobImmBtn = document.getElementById("mobImmBtn");
-  const moreDlgEl = document.getElementById("moreDlg");
   if (mobPrevLine) mobPrevLine.addEventListener("click", () => {
     if (!LINES.length) return;
     const t = now(), cur = lastStartedAt(t);
@@ -3405,57 +3418,45 @@
     if (!ready || !player) return;
     try { if (isPlaying()) player.pauseVideo(); else player.playVideo(); } catch (e) {}
   });
-  if (mobAlertBtn) mobAlertBtn.addEventListener("click", () => {
-    const t = document.getElementById("alertTool");
-    if (t) { t.click(); mobAlertBtn.setAttribute("aria-pressed", t.getAttribute("aria-pressed") || "false"); }
-  });
-  if (mobSingOnlyBtn) mobSingOnlyBtn.addEventListener("click", () => {
-    const s = document.getElementById("singOnly");
-    if (s) { s.click(); mobSingOnlyBtn.setAttribute("aria-pressed", s.getAttribute("aria-pressed") || "false"); }
-  });
-  if (mobGuideBtn) mobGuideBtn.addEventListener("click", () => {
-    if (moreDlgEl && moreDlgEl.open) moreDlgEl.close();
-    const g = document.getElementById("guideBtn");
-    if (g) g.click();
-  });
-  if (mobImmBtn) mobImmBtn.addEventListener("click", () => {
-    if (moreDlgEl && moreDlgEl.open) moreDlgEl.close();
-    const im = document.getElementById("tool-immersive");
-    if (im) im.click();
+  document.querySelectorAll("[data-immersive]").forEach(b => {
+    if (b.id !== "tool-immersive") b.addEventListener("click", () => {
+      const im = document.getElementById("tool-immersive");
+      if (im) im.click();
+    });
   });
 
   function update() {
     if (!S || songV.hidden) return null;
     const t = now(), playing = isPlaying();
     paintCueMore(t);
-    // 同步手機底部播放／暫停鍵圖示與「設定」抽屜開關狀態
     if (mobPlayBtn) {
       const icoPlay = mobPlayBtn.querySelector(".ico-play"), icoPause = mobPlayBtn.querySelector(".ico-pause");
       if (icoPlay) icoPlay.hidden = playing;
       if (icoPause) icoPause.hidden = !playing;
       mobPlayBtn.setAttribute("aria-pressed", String(playing));
     }
-    if (mobAlertBtn) {
-      const at = document.getElementById("alertTool");
-      if (at) mobAlertBtn.setAttribute("aria-pressed", at.getAttribute("aria-pressed") || "false");
-    }
-    if (mobSingOnlyBtn) {
-      const so = document.getElementById("singOnly");
-      mobSingOnlyBtn.hidden = !SING.length;
-      if (so) mobSingOnlyBtn.setAttribute("aria-pressed", so.getAttribute("aria-pressed") || "false");
-    }
-    // 間奏倒數列：目前不在唱任何一句、且距離下一句 >= 2 秒空檔時顯示「♪ 倒數＋進度線」
-    if (interludeBar) {
-      const curL = lineAt(t), nextI = nextIdxAt(t);
-      const nextL = nextI < LINES.length ? LINES[nextI] : null;
-      const prevEnd = nextI > 0 ? lineEnd(nextI - 1, nextL ? nextL.t : t) : 0;
-      const gapDur = nextL ? nextL.t - prevEnd : 0;
-      const rem = nextL ? nextL.t - t : 0;
-      const showGap = curL < 0 && !!nextL && (playing || t > 0) && gapDur >= 2.0 && rem > 0.15;
-      interludeBar.hidden = !showGap;
-      if (showGap) {
-        if (interludeSec) interludeSec.textContent = String(Math.ceil(rem));
-        if (interludeFill) interludeFill.style.transform = `scaleX(${Math.min(1, Math.max(0, 1 - rem / gapDur)).toFixed(4)})`;
+    // Phase 2 行內間奏倒數節點：在歌詞流裡高亮當下前奏／間奏、更新倒數秒數與進度線，並自動置中
+    if (gapEls.length) {
+      const curL = lineAt(t);
+      let gi = -1;
+      if (curL < 0 && (playing || t > 0)) {
+        gi = gapEls.findIndex(g => t >= g.start - 0.1 && t < g.end);
+      }
+      gapEls.forEach((g, idx) => {
+        const isNow = idx === gi;
+        g.el.classList.toggle("now", isNow);
+        g.el.classList.toggle("past", t >= g.end);
+        if (isNow) {
+          const rem = Math.max(0, g.end - t);
+          if (g.secEl) g.secEl.textContent = String(Math.max(1, Math.ceil(rem)));
+          if (g.fillEl) g.fillEl.style.transform = `scaleX(${Math.min(1, Math.max(0, 1 - rem / g.dur)).toFixed(4)})`;
+        } else if (g.fillEl) {
+          g.fillEl.style.transform = t >= g.end ? "scaleX(1)" : "scaleX(0)";
+        }
+      });
+      if (gi !== curGap) {
+        curGap = gi;
+        if (gi >= 0 && playing && OPT.scroll) centerLine(gapEls[gi].el);
       }
     }
     sTitleEl.classList.toggle("spinning", playing);
@@ -3586,7 +3587,7 @@
     }
     document.querySelectorAll("[data-opt]").forEach(b => b.setAttribute("aria-pressed", !!OPT[b.dataset.opt]));
     document.querySelectorAll("[data-size]").forEach(b => b.setAttribute("aria-pressed", b.dataset.size === OPT.size));
-    singOnly.setAttribute("aria-pressed", OPT.sing);
+    document.querySelectorAll("[data-sing-only]").forEach(b => b.setAttribute("aria-pressed", OPT.sing));
     if (typeof syncPipState === "function") syncPipState();
   }
   const singOnly = document.getElementById("singOnly");
@@ -3604,7 +3605,7 @@
     }
     if (OPT.scroll && lineEls[curLine]) centerLine(lineEls[curLine]);
   };
-  singOnly.addEventListener("click", () => setOpt("sing", !OPT.sing));
+  document.querySelectorAll("[data-sing-only]").forEach(b => b.addEventListener("click", () => setOpt("sing", !OPT.sing)));
   document.querySelectorAll("[data-size]").forEach(b => b.addEventListener("click", () => setOpt("size", b.dataset.size)));
   document.querySelectorAll("[data-opt]").forEach(b => b.addEventListener("click", () => setOpt(b.dataset.opt, !OPT[b.dataset.opt])));
   applyOpts();
@@ -3616,7 +3617,7 @@
   // 電腦：貼著按鈕浮出（非強制回應的 dialog，點外面或 Esc 關掉）；手機、平板直放、手機橫拿：從畫面底部拉出的抽屜（強制回應，點暗處、往下滑或 Esc 關掉）
   const SHEET_MQ = matchMedia("(max-width: 900px), (orientation: landscape) and (max-height: 500px)");
   const SHEETS = [
-    { dlg: document.getElementById("guideDlg"), btns: ["guideBtn"] },
+    { dlg: document.getElementById("guideDlg"), btns: ["guideBtn", "mobGuideBtn"] },
     { dlg: document.getElementById("dispDlg"), btns: ["dispBtn"] },
     { dlg: document.getElementById("moreDlg"), btns: ["dockMore"] },
     { dlg: document.getElementById("rateDlg"), btns: ["rateBtn"] }
