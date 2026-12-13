@@ -1292,7 +1292,7 @@ main.col {
   filter: blur(0px) !important;
   opacity: 1 !important;
   transform: scale(1.015);
-  box-shadow: inset 3.5px 0 0 var(--act, var(--text)), 0 4px 20px rgba(0, 0, 0, .3);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, .24);
   z-index: 2;
 }
 
@@ -1598,7 +1598,65 @@ main.col {
 
 .ln.now {
   background: var(--raised);
-  box-shadow: inset 3px 0 0 var(--act, var(--text));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--line) 70%, transparent);
+}
+
+/* 間奏倒數列（♪ 倒數秒數＋細進度線）：前奏／間奏空檔自動浮現，進入下一句立刻收合 */
+.interlude-bar {
+  position: sticky;
+  top: 8px;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 4px 12px 10px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--raised) 88%, transparent);
+  border: 1px solid color-mix(in srgb, var(--line) 85%, transparent);
+  -webkit-backdrop-filter: saturate(160%) blur(12px);
+  backdrop-filter: saturate(160%) blur(12px);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, .14);
+}
+
+.interlude-bar[hidden] {
+  display: none;
+}
+
+.interlude-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  color: var(--primary);
+  font-size: 14px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.interlude-note {
+  font-size: 15px;
+}
+
+.interlude-track {
+  position: relative;
+  flex: 1;
+  height: 4px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--line) 75%, transparent);
+  overflow: hidden;
+}
+
+.interlude-track i {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--primary);
+  transform-origin: left center;
+  transform: scaleX(0);
+  will-change: transform;
 }
 
 .ln.now .ja,
@@ -2680,9 +2738,10 @@ main.col {
 
 @media (max-width: 900px) {
 
-  /* 手機：影片下面不放桌機大提示框（改用影片下緣的迷你應援時間軸 #miniCueTrack），歌詞標題也拿掉；桌機專用 PenlightSync 按鈕隱藏 */
+  /* 手機：極簡資訊架構——隱藏桌機大提示框、歌詞頂欄（大合唱／速覽）、顏色圖例與桌機 PenlightSync 按鈕，全數預設並收進「設定」抽屜 */
   .cue,
-  .lyrics-top h2,
+  .lyrics-top,
+  .legend,
   .songbar .lamp-btn {
     display: none;
   }
@@ -10249,7 +10308,7 @@ html[lang="ja"] .hero #heroH {
 }
 
 .depth-focus.has-now .ln.now {
-  box-shadow: inset 3.5px 0 0 var(--act, var(--text)), var(--menu-shadow);
+  box-shadow: var(--menu-shadow);
 }
 
 /* 頂部：返回、上下首、手燈 */
@@ -11483,11 +11542,13 @@ html[lang="ja"] body {
 (orientation: landscape) and (max-height: 500px) {
 
   .dock .wide-only,
-  .sheet .wide-only {
+  .sheet .wide-only,
+  .dock-btn .wide-only {
     display: none;
   }
 
-  .dock .compact-only {
+  .dock .compact-only,
+  .dock-btn .compact-only {
     display: inline-flex;
   }
 

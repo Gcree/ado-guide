@@ -3376,10 +3376,86 @@
     });
   });
 
+  // ── 間奏倒數列（♪ 倒數秒數＋進度線）與手機極簡 5 鍵控制列配線 ──
+  const interludeBar = document.getElementById("interludeBar");
+  const interludeSec = document.getElementById("interludeSec");
+  const interludeFill = document.getElementById("interludeFill");
+  const mobPrevLine = document.getElementById("mobPrevLine");
+  const mobPlayBtn = document.getElementById("mobPlayBtn");
+  const mobNextLine = document.getElementById("mobNextLine");
+  const mobAlertBtn = document.getElementById("mobAlertBtn");
+  const mobSingOnlyBtn = document.getElementById("mobSingOnlyBtn");
+  const mobGuideBtn = document.getElementById("mobGuideBtn");
+  const mobImmBtn = document.getElementById("mobImmBtn");
+  const moreDlgEl = document.getElementById("moreDlg");
+  if (mobPrevLine) mobPrevLine.addEventListener("click", () => {
+    if (!LINES.length) return;
+    const t = now(), cur = lastStartedAt(t);
+    const target = cur > 0 && t - LINES[cur].t < 1.2 ? cur - 1 : Math.max(0, cur);
+    seek(Math.max(0, LINES[target].t - 0.15));
+  });
+  if (mobNextLine) mobNextLine.addEventListener("click", () => {
+    if (!LINES.length) return;
+    const nx = nextIdxAt(now());
+    if (nx < LINES.length) seek(Math.max(0, LINES[nx].t - 0.15));
+  });
+  if (mobPlayBtn) mobPlayBtn.addEventListener("click", () => {
+    if (!ready || !player) return;
+    try { if (isPlaying()) player.pauseVideo(); else player.playVideo(); } catch (e) {}
+  });
+  if (mobAlertBtn) mobAlertBtn.addEventListener("click", () => {
+    const t = document.getElementById("alertTool");
+    if (t) { t.click(); mobAlertBtn.setAttribute("aria-pressed", t.getAttribute("aria-pressed") || "false"); }
+  });
+  if (mobSingOnlyBtn) mobSingOnlyBtn.addEventListener("click", () => {
+    const s = document.getElementById("singOnly");
+    if (s) { s.click(); mobSingOnlyBtn.setAttribute("aria-pressed", s.getAttribute("aria-pressed") || "false"); }
+  });
+  if (mobGuideBtn) mobGuideBtn.addEventListener("click", () => {
+    if (moreDlgEl && moreDlgEl.open) moreDlgEl.close();
+    const g = document.getElementById("guideBtn");
+    if (g) g.click();
+  });
+  if (mobImmBtn) mobImmBtn.addEventListener("click", () => {
+    if (moreDlgEl && moreDlgEl.open) moreDlgEl.close();
+    const im = document.getElementById("tool-immersive");
+    if (im) im.click();
+  });
+
   function update() {
     if (!S || songV.hidden) return null;
     const t = now(), playing = isPlaying();
     paintCueMore(t);
+    // 同步手機底部播放／暫停鍵圖示與「設定」抽屜開關狀態
+    if (mobPlayBtn) {
+      const icoPlay = mobPlayBtn.querySelector(".ico-play"), icoPause = mobPlayBtn.querySelector(".ico-pause");
+      if (icoPlay) icoPlay.hidden = playing;
+      if (icoPause) icoPause.hidden = !playing;
+      mobPlayBtn.setAttribute("aria-pressed", String(playing));
+    }
+    if (mobAlertBtn) {
+      const at = document.getElementById("alertTool");
+      if (at) mobAlertBtn.setAttribute("aria-pressed", at.getAttribute("aria-pressed") || "false");
+    }
+    if (mobSingOnlyBtn) {
+      const so = document.getElementById("singOnly");
+      mobSingOnlyBtn.hidden = !SING.length;
+      if (so) mobSingOnlyBtn.setAttribute("aria-pressed", so.getAttribute("aria-pressed") || "false");
+    }
+    // 間奏倒數列：目前不在唱任何一句、且距離下一句 >= 2 秒空檔時顯示「♪ 倒數＋進度線」
+    if (interludeBar) {
+      const curL = lineAt(t), nextI = nextIdxAt(t);
+      const nextL = nextI < LINES.length ? LINES[nextI] : null;
+      const prevEnd = nextI > 0 ? lineEnd(nextI - 1, nextL ? nextL.t : t) : 0;
+      const gapDur = nextL ? nextL.t - prevEnd : 0;
+      const rem = nextL ? nextL.t - t : 0;
+      const showGap = curL < 0 && !!nextL && (playing || t > 0) && gapDur >= 2.0 && rem > 0.15;
+      interludeBar.hidden = !showGap;
+      if (showGap) {
+        if (interludeSec) interludeSec.textContent = String(Math.ceil(rem));
+        if (interludeFill) interludeFill.style.transform = `scaleX(${Math.min(1, Math.max(0, 1 - rem / gapDur)).toFixed(4)})`;
+      }
+    }
     sTitleEl.classList.toggle("spinning", playing);
     if (SING.length) { singPrev.disabled = singAt(-1, t) == null; singNext.disabled = singAt(1, t) == null; }
     const started = playing || t > 0, cue = cueAt(t);
