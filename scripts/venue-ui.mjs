@@ -178,6 +178,10 @@ export function adjust(c) {
           <span class="venue-click-note" id="venueClickNote" aria-live="polite"></span>
         </div>
         <div class="vf-adjust-row">
+          <button type="button" class="vf-pill" id="venueAmbience" aria-pressed="true">${esc(UI.ambience)}</button>
+          <p class="venue-click-note">${esc(UI.ambienceNote)}</p>
+        </div>
+        <div class="vf-adjust-row">
           <button type="button" class="vf-pill" id="venueLedChart" aria-pressed="false">${esc(UI.ledChart)}</button>
           <p class="venue-click-note">${esc(UI.ledChartNote)}</p>
         </div>

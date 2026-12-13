@@ -635,6 +635,8 @@
     else if (e.key === " " && v3d && !playBtn.disabled) { e.preventDefault(); playBtn.click(); }
     else if (e.key === "/") { e.preventDefault(); if (vf.isPure && vf.isPure()) vf.setPure(false); vf.openPick(); codeIn.select(); }
     else if (e.key === "h" || e.key === "H") { if (vf.setPure) { e.preventDefault(); vf.setPure(!vf.isPure()); } }
+    else if ((e.key === "p" || e.key === "P") && v3d && state.show) { e.preventDefault(); if (v3d.pump) v3d.pump(); }
+    else if ((e.key === "f" || e.key === "F") && v3d && state.show) { e.preventDefault(); if (v3d.fire) v3d.fire(); ambBoom(); }
     else if (e.key === "s" || e.key === "S") {
       var other = document.querySelector('input[name="venueEye"][value="' + (state.eye === "sit" ? "stand" : "sit") + '"]');
       if (other) { other.checked = true; other.dispatchEvent(new Event("change")); }
@@ -697,10 +699,13 @@
 
   // ── 演出：開演＝場燈熄掉、舞台燈光打開（3D 才有） ──
   function setShow(on) {
+    var wasOn = state.show;
     state.show = on;
     $("venueShow").setAttribute("aria-pressed", String(on));
     app.classList.toggle("is-show", on);
     if (v3d) v3d.setShow(on, on ? showFrame : null);
+    if (on && !wasOn) ambBlackout();
+    else if (!on) ambDuck(false, true);
     if (!on && song.playing) pauseSong();
   }
   $("venueShow").addEventListener("click", function () { setShow(!state.show); });
@@ -1000,6 +1005,8 @@
     if (song.playing && !vid.ready && dur && t >= dur) { song.at = dur; song.playing = false; paintPlay(); t = song.at; }
     var s = song.show.step(t, song.playing, dt);
     if (song.show.song.beat) clickTick(s.swing, song.playing);
+    if (s.fire) ambBoom();
+    ambDuck(song.playing, false);
     paintCaption(s);
     return s;
   }
@@ -1112,6 +1119,107 @@
     }
     click.beat = k;
   }
+
+  // ── 現場環境音景（Web Audio 程序化合成，0 外部音訊檔）：熄燈萬人歡呼、場館低鳴、噴火／銀彩帶重低音爆破 ──
+  var amb = { on: true, src: null, gain: null, boomAt: -9, ducked: null };
+  var ambBtn = $("venueAmbience");
+  function ensureAudio() {
+    if (!click.ac) {
+      try { click.ac = new (window.AudioContext || window.webkitAudioContext)(); click.rev = buildReverb(click.ac); }
+      catch (e) { return null; }
+    }
+    if (click.ac.state === "suspended") { try { click.ac.resume(); } catch (e) {} }
+    return click.ac;
+  }
+  function ensureAmb() {
+    if (!amb.on) return null;
+    var ac = ensureAudio();
+    if (!ac) return null;
+    if (amb.gain) return amb;
+    try {
+      var sr = ac.sampleRate || 44100, len = sr * 4, buf = ac.createBuffer(1, len, sr), ch = buf.getChannelData(0);
+      var b0 = 0, b1 = 0, b2 = 0;
+      for (var i = 0; i < len; i++) {
+        var w = Math.random() * 2 - 1;
+        b0 = 0.997 * b0 + w * 0.029;
+        b1 = 0.985 * b1 + w * 0.032;
+        b2 = 0.950 * b2 + w * 0.048;
+        ch[i] = (b0 + b1 + b2 + w * 0.018) * 0.55;
+      }
+      var src = ac.createBufferSource();
+      src.buffer = buf; src.loop = true;
+      var bp1 = ac.createBiquadFilter(); bp1.type = "bandpass"; bp1.frequency.value = 540; bp1.Q.value = 0.85;
+      var bp2 = ac.createBiquadFilter(); bp2.type = "bandpass"; bp2.frequency.value = 1480; bp2.Q.value = 1.1;
+      var lp = ac.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 2400;
+      var g = ac.createGain(); g.gain.value = 0.0001;
+      src.connect(bp1); src.connect(bp2);
+      bp1.connect(lp); bp2.connect(lp);
+      lp.connect(g); g.connect(ac.destination);
+      if (click.rev) g.connect(click.rev);
+      src.start();
+      amb.src = src; amb.gain = g;
+    } catch (e) { return null; }
+    return amb;
+  }
+  function ambBlackout() {
+    var a = ensureAmb();
+    if (!a || !click.ac) return;
+    var t = click.ac.currentTime, g = a.gain.gain;
+    try {
+      g.cancelScheduledValues(t);
+      g.setValueAtTime(Math.max(0.0001, g.value), t);
+      // 熄燈瞬間萬人歡呼浪潮，2.8 秒後收斂成背景低鳴
+      g.exponentialRampToValueAtTime(0.11, t + 0.45);
+      g.exponentialRampToValueAtTime(0.085, t + 1.8);
+      g.exponentialRampToValueAtTime(song.playing ? 0.012 : 0.028, t + 3.8);
+      amb.ducked = null;
+    } catch (e) {}
+  }
+  function ambDuck(playing, off) {
+    if (!amb.gain || !click.ac) return;
+    var target = (!amb.on || off || !state.show) ? 0.0001 : (playing ? 0.012 : 0.028);
+    if (amb.ducked === target) return;
+    amb.ducked = target;
+    var t = click.ac.currentTime;
+    try { amb.gain.gain.setTargetAtTime(target, t, 0.35); } catch (e) {}
+  }
+  function ambBoom() {
+    if (!amb.on || !state.show) return;
+    var ac = ensureAudio();
+    if (!ac) return;
+    var now = ac.currentTime;
+    if (now - amb.boomAt < 0.8) return;
+    amb.boomAt = now;
+    try {
+      // 低頻爆破震撼（58Hz → 26Hz）
+      var o = ac.createOscillator(), og = ac.createGain();
+      o.type = "sine";
+      o.frequency.setValueAtTime(58, now);
+      o.frequency.exponentialRampToValueAtTime(26, now + 0.42);
+      og.gain.setValueAtTime(0.0001, now);
+      og.gain.exponentialRampToValueAtTime(0.32, now + 0.018);
+      og.gain.exponentialRampToValueAtTime(0.0001, now + 0.55);
+      o.connect(og); og.connect(ac.destination);
+      if (click.rev) og.connect(click.rev);
+      o.start(now); o.stop(now + 0.58);
+      // 空氣砲「嘶！」高頻氣流（銀テープ噴發感）
+      var nLen = Math.round((ac.sampleRate || 44100) * 0.36);
+      var nb = ac.createBuffer(1, nLen, ac.sampleRate || 44100), nd = nb.getChannelData(0);
+      for (var i = 0; i < nLen; i++) nd[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / nLen, 1.8);
+      var ns = ac.createBufferSource(), hp = ac.createBiquadFilter(), ng = ac.createGain();
+      ns.buffer = nb; hp.type = "highpass"; hp.frequency.value = 1800;
+      ng.gain.setValueAtTime(0.11, now); ng.gain.exponentialRampToValueAtTime(0.0001, now + 0.35);
+      ns.connect(hp); hp.connect(ng); ng.connect(ac.destination);
+      if (click.rev) ng.connect(click.rev);
+      ns.start(now); ns.stop(now + 0.36);
+    } catch (e) {}
+  }
+  if (ambBtn) ambBtn.addEventListener("click", function () {
+    amb.on = !amb.on;
+    ambBtn.setAttribute("aria-pressed", String(amb.on));
+    if (amb.on && state.show) { ensureAmb(); ambDuck(song.playing, false); }
+    else ambDuck(false, true);
+  });
 
   // ── 側螢幕應援譜面開關（預設關閉：走真實演唱會導播畫面；開啟才顯示應援練習譜面）──
   var ledChartBtn = $("venueLedChart"), ledChartOn = false;

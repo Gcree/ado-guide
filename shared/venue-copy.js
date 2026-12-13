@@ -167,6 +167,7 @@
         heat: "熱區色圖", heatLevel: "樓層", heatDist: "距離", heatOcc: "遮擋", heatTicket: "票種",
         heatNear: "近 {0}m", heatFar: "遠 {0}m", heatClear: "無擋", heatBlocked: "高遮擋",
         roamBalloon: "大氣球繞場", roamCart: "台車繞場", roamNote: "開演時模擬安可繞場經過看台前方的視角（播歌後段也會自動啟動）",
+        ambience: "現場環境音", ambienceNote: "開演熄燈歡呼、萬人場館低鳴與噴火／銀彩帶爆破低頻（播歌時自動壓低音量）",
         ledChart: "側螢幕顯示應援譜面", ledChartNote: "預設為真實演唱會導播畫面（舞台特寫＋燈光視覺）；開啟後側螢幕改顯示應援練習譜面"
       },
       faqTitle: "常見問題",
@@ -333,6 +334,7 @@
         heat: "Seat heatmap", heatLevel: "Level", heatDist: "Distance", heatOcc: "Blocked", heatTicket: "Ticket",
         heatNear: "Near {0}m", heatFar: "Far {0}m", heatClear: "Clear", heatBlocked: "Blocked",
         roamBalloon: "Balloon roam", roamCart: "Cart roam", roamNote: "Simulates the encore flyby / torokko lap past the stands during showtime (also triggers near the end of a song)",
+        ambience: "Live crowd ambience", ambienceNote: "Blackout cheers, arena murmur, and pyro/confetti sub-bass boom (auto-ducks during songs)",
         ledChart: "Side-screen cheer chart", ledChartNote: "Defaults to realistic concert IMAG & visuals; turn on to display the cheer practice chart on side screens"
       },
       faqTitle: "FAQ",
@@ -499,6 +501,7 @@
         heat: "ヒートマップ", heatLevel: "階", heatDist: "距離", heatOcc: "視界", heatTicket: "券種",
         heatNear: "近 {0}m", heatFar: "遠 {0}m", heatClear: "良好", heatBlocked: "隠れ大",
         roamBalloon: "気球フロート", roamCart: "トロッコ周回", roamNote: "開演中のアンコール周回を再現（曲の終盤でも自動で回ります）",
+        ambience: "会場アンビエンス音", ambienceNote: "暗転時の歓声、アリーナのどよめき、特効・銀テープの重低音（曲再生中は自動で音量を抑えます）",
         ledChart: "サイド画面に応援譜面", ledChartNote: "標準はリアルなライブ演出（ステージ接写＋映像）；オンにすると応援練習用の譜面を表示します"
       },
       faqTitle: "よくある質問",

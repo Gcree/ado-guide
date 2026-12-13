@@ -19,6 +19,7 @@ import { createLedWall } from "./ledwall.js";
 import { createFlames, applyFire } from "./fx/fire.js";
 import { createBeams } from "./fx/beams.js";
 import { createVenueFx } from "./fx/venue-fx.js";
+import { createImmersion } from "./fx/immersion.js";
 import { crowdGeo, headMaterial, stickMaterial } from "./fx/penlights.js";
 
 const PEN = ["#5d9dfe", "#5fd4ff", "#f2efe8", "#ff4a5a", "#ff7ab8", "#a374ff", "#ffd84a", "#4ee08a"];
@@ -522,7 +523,13 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
     scene, stage, U, st, mainScreen, cagePos, front, trussY: TRUSS_Y, zBack, venue,
     fxCfg: lay.fx, mobile, reduce, silhouetteTex: adoSilTex, glowTex: adoGlowTex
   });
+  // 全場館演唱會沉浸層（微塵光點、低空乾冰薄霧、銀テープ彩帶、桁架盲閃炫光、第一人稱手中手燈）
+  const immersion = createImmersion({
+    scene, camera, U, st, front, trussY: TRUSS_Y, zBack, venue,
+    mobile, reduce, glowTex: adoGlowTex
+  });
   let fireAt = -99, lastT = 0, house = 1, houseTo = 1, showOn = false, showSrc = null, bootAt = -1;
+  let shock = 0, perfTier = mobile ? 1 : 2, lastShowS = null, handheldWasOn = false;
   function setPen(cols) {
     const c = setPenUniforms(U, cols && cols.length ? cols : ["#02b4f5", "#f8fafc"]);
     lipMat.uniforms.uMono.value = new Set(c.map(x => x.toLowerCase())).size < 2 ? 1 : 0;
@@ -565,19 +572,25 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
       const preHalo = 0.055 * (0.4 + 0.6 * led.level());
       for (const h of screenHalos) { h.mat.color.set("#3898e8"); h.mat.opacity = preHalo; }
       venueFx.update(dt, showOn, null, house);
+      immersion.update(dt, false, null, { house, mode, cmp, pr: pixelRatio });
+      lastShowS = null; shock = 0;
+      if (handheldWasOn && mode === "seat" && seat && !fly && !walk) { handheldWasOn = false; applySeatCam(); }
       if (mode !== "ado") { ado.visible = true; adoGlow.visible = true; }
       led.update(now, dt, null, false);
       return;
     }
     const t = now / 1000, s = (showSrc && showSrc(t)) || idleShow(t);
+    lastShowS = s;
     applyShowState(U, s);
     led.update(now, dt, s, showOn);
-    if (s.fire) fireAt = s.t;
+    if (s.fire) { fireAt = s.t; shock = Math.max(shock, 0.95); }
+    shock = Math.max(0, shock - dt * 1.9);
     if (fireAt > s.t + 0.5) fireAt = -99;                       // 倒帶到噴火之前：火柱收掉
     lastT = s.t;
     const life = s.t - fireAt, flameOn = applyFire(U, life);
     flames.forEach(m => { m.visible = flameOn; });
     venueFx.update(dt, showOn, s, house);
+    immersion.update(dt, showOn, s, { house, mode, cmp, pr: pixelRatio });
     // 繞場中 Ado 走出籠子（在氣球／台車上），籠子裡暫時不重複顯示剪影
     if (mode !== "ado") {
       const inCage = !venueFx.isRoam();
@@ -809,9 +822,12 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
     yaw = fwdYaw + MathUtils.clamp(rel, -lim, lim);
     pitch = MathUtils.clamp(pitch, -MathUtils.degToRad(60), MathUtils.degToRad(60));
   }
-  function applySeatCam() {
-    camera.position.copy(eyePos());
-    camera.lookAt(camera.position.clone().add(lookDir()));
+  function applySeatCam(oy = 0, dyaw = 0, dpitch = 0) {
+    const p = eyePos();
+    if (oy) p.y += oy;
+    camera.position.copy(p);
+    const y = yaw + dyaw, pt = pitch + dpitch;
+    camera.lookAt(p.x + Math.sin(y) * Math.cos(pt), p.y + Math.sin(pt), p.z + Math.cos(y) * Math.cos(pt));
   }
 
   function startFly(toPos, toLook, done) {
@@ -1052,6 +1068,17 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
     if (fly) stepFly(now);
     else if (walk) stepWalk(now);
     else if (mode === "over") orbit.update();
+    else if (mode === "seat" && seat && showOn && !reduce && lastShowS) {
+      // 現場手持呼吸微震＋拍點低頻震動＋噴火衝擊波（不更動使用者轉好的 yaw/pitch）
+      const t = now / 1000, hit = lastShowS.hit || 0, raise = lastShowS.raise || 0;
+      const sway = Math.sin(t * 1.15) * 0.0022 + Math.sin(t * 2.7) * 0.0009;
+      const bob = Math.sin(t * 1.75) * 0.014 + hit * 0.012 + (lastShowS.jump || 0) * Math.abs(Math.sin(lastShowS.swing * Math.PI)) * 0.045;
+      const sh = shock > 0.01 ? shock * shock : 0;
+      const dYaw = sway + (sh ? Math.sin(t * 48) * 0.009 * sh : 0);
+      const dPitch = Math.cos(t * 0.92) * 0.0016 + hit * 0.0018 * (0.5 + raise * 0.5) + (sh ? Math.cos(t * 54) * 0.008 * sh : 0);
+      applySeatCam(bob, dYaw, dPitch);
+      handheldWasOn = true;
+    }
     led.render(camera, container.clientHeight * pixelRatio, now - last, now);   // 觀眾鏡頭（有需要才畫）
     if (cmp) {
       // 並排時不放影片（只對得上一個鏡頭），主螢幕換回手燈色畫面
@@ -1065,10 +1092,21 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
       if (vEl) placeVideo();
       renderer.render(scene, camera);
     }
-    // 動態解析度：平均一幀超過 22ms（約 45fps 以下）就降一點
+    // 自適應效能守門員（每 60 幀評估）：幀耗時過高時依序降解析度 → 降沉浸粒子與霧氣層級，保住流暢度
     tAcc += now - last; last = now;
-    if (++frames === 90) {
-      if (tAcc / frames > 22 && pixelRatio > 1) { pixelRatio = Math.max(1, pixelRatio - 0.25); renderer.setPixelRatio(pixelRatio); resize(); }
+    if (++frames === 60) {
+      const avgMs = tAcc / frames;
+      if (avgMs > 22 && pixelRatio > 1) {
+        pixelRatio = Math.max(1, pixelRatio - 0.25);
+        renderer.setPixelRatio(pixelRatio);
+        resize();
+      } else if (avgMs > 24 && perfTier > 1) {
+        perfTier = 1;
+        immersion.setTier(perfTier);
+      } else if (avgMs > 30 && perfTier > 0) {
+        perfTier = 0;
+        immersion.setTier(perfTier);
+      }
       frames = 0; tAcc = 0;
     }
     raf = requestAnimationFrame(loop);
@@ -1103,6 +1141,8 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
         split: cmp ? (splitVert() ? "v" : "h") : null, cam2: cmp ? cam2.position.toArray().map(v => +v.toFixed(2)) : null, seat: seat && `${seat.block}-${seat.row}-${seat.num}`, camera: camera.position.toArray().map(v => +v.toFixed(2)), fov: +camera.fov.toFixed(1), pixelRatio,
         show: showOn, house: +house.toFixed(2), fire: U.uFireK.value > 0, screen: screenMode, heat: heatMode,
         venueFx: venueFx.state(),
+        immersion: immersion.state(),
+        perf: { tier: perfTier, pixelRatio },
         led: led.state(),
         sides: led.state().side.map(() => +led.level().toFixed(2)),
         dir: camera.getWorldDirection(new Vector3()).toArray().map(v => +v.toFixed(2)) };
@@ -1174,7 +1214,9 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
     setSideText: o => led.setLine(o),
     setSideSong: o => led.setSong(o),
     setSideInfo: o => led.setInfo(o),
-    fire() { fireAt = lastT > 0 ? lastT : performance.now() / 1000; venueFx.triggerWater(); },
+    fire() { fireAt = lastT > 0 ? lastT : performance.now() / 1000; shock = 1; venueFx.triggerWater(); immersion.launchConfetti(); },
+    pump: () => immersion.pump(),
+    confetti: () => immersion.launchConfetti(),
     resize,
     dispose() { cancelAnimationFrame(raf); ro.disconnect(); io.disconnect(); orbit.dispose(); renderer.dispose(); led.dispose(); el.remove(); if (vLayer) vLayer.remove(); }
   };
