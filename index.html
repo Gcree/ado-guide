@@ -314,7 +314,10 @@
         <a class="ib" href="songs/" aria-label="回歌曲清單"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></a>
         <div class="pick">
           <a class="ib" id="prevSong" aria-label="上一首"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 6l-6 6 6 6"/></svg></a>
-          <h1 id="sTitle" lang="ja"></h1>
+          <div class="title-pick" id="songPickBtn" role="button" tabindex="0" aria-haspopup="dialog" aria-expanded="false" aria-controls="songPickDlg" title="切換歌曲">
+            <h1 id="sTitle" lang="ja"></h1>
+            <svg class="title-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+          </div>
           <a class="ib" id="nextSong" aria-label="下一首"><svg class="ico-next" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 6l6 6-6 6"/></svg><svg class="ico-shuf" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 4h4v4M4 20 20 4M20 16v4h-4M14 14l6 6M4 4l5 5"/></svg><svg class="ico-rel" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1.2 1.2M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1.2-1.2"/></svg></a>
         </div>
         <!-- 獨立手燈連動按鈕（桌面版獨立顯示） -->
@@ -587,6 +590,27 @@
       <button type="button" class="pop-item" id="reportBtn"><span>回報錯誤</span></button>
       <button type="button" class="pop-item" id="toolInstallBtn"><span>加到主畫面</span></button>
     </div>
+  </div>
+</dialog>
+
+<dialog class="sheet song-pick-dlg" id="songPickDlg" aria-labelledby="songPickH">
+  <div class="sheet-panel">
+    <div class="sheet-grip" aria-hidden="true"></div>
+    <button type="button" class="sheet-close" aria-label="關閉"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    <h2 class="sheet-title sr-only" id="songPickH">快速換歌</h2>
+    <div class="sp-search">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg>
+      <input type="search" id="songPickQ" placeholder="搜尋歌名、中文、羅馬拼音…" autocomplete="off" spellcheck="false">
+    </div>
+    <div class="sp-chips" id="songPickChips" role="tablist" aria-label="篩選歌曲">
+      <button type="button" class="sp-chip" data-spf="all" aria-selected="true">全部</button>
+      <button type="button" class="sp-chip" data-spf="setlist" aria-selected="false">待練清單</button>
+      <button type="button" class="sp-chip" data-spf="tagged" aria-selected="false">有應援</button>
+      <button type="button" class="sp-chip" data-spf="orig" aria-selected="false">原創</button>
+      <button type="button" class="sp-chip" data-spf="cover" aria-selected="false">翻唱</button>
+      <button type="button" class="sp-chip" data-spf="live" aria-selected="false">現場版</button>
+    </div>
+    <ul class="sp-list" id="songPickList" role="listbox" aria-label="歌曲清單"></ul>
   </div>
 </dialog>
 

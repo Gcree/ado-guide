@@ -3708,7 +3708,8 @@
     { dlg: document.getElementById("guideDlg"), btns: ["guideBtn", "mobGuideBtn"] },
     { dlg: document.getElementById("dispDlg"), btns: ["dispBtn"] },
     { dlg: document.getElementById("moreDlg"), btns: ["dockMore"] },
-    { dlg: document.getElementById("rateDlg"), btns: ["rateBtn"] }
+    { dlg: document.getElementById("rateDlg"), btns: ["rateBtn"] },
+    { dlg: document.getElementById("songPickDlg"), btns: ["songPickBtn"] }
   ].map(x => ({ ...x, btns: x.btns.map(id => document.getElementById(id)).filter(Boolean) }));
   let sheetFrom = null, sheetOpenY = 0, sheetOpenAt = 0;
   function placeSheet(sh, btn) {
@@ -3799,6 +3800,98 @@
   addEventListener("resize", () => SHEETS.forEach(sh => { if (sh.dlg.open && sh.dlg.classList.contains("as-sheet") !== SHEET_MQ.matches) sh.dlg.close(); }));
   // 選單裡的動作（分享、回報、沉浸模式這些）做完就收起來；開關類的（日文、卡拉OK…）留著，可以連續切
   document.querySelectorAll("#moreDlg button:not([aria-pressed]), #moreDlg a, #toolImmersiveMenuBtn, #toolPipMenuBtn, #rateDlg [data-rate]").forEach(el => el.addEventListener("click", () => setTimeout(closeSheets, 0)));
+
+  // ── 歌曲頁左上角歌名下拉選單：快速搜尋、篩選、換歌 ──
+  const songPickBtn = document.getElementById("songPickBtn");
+  const songPickDlg = document.getElementById("songPickDlg");
+  const songPickQ = document.getElementById("songPickQ");
+  const songPickChips = document.getElementById("songPickChips");
+  const songPickList = document.getElementById("songPickList");
+  let spFilter = "all", spActive = -1;
+  const toHira = str => String(str || "").toLowerCase().replace(/[\u30a1-\u30f6]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0x60));
+  function matchSongPick(x, q) {
+    if (x.upcoming) return false;
+    if (spFilter === "setlist" && !(mySetlist || []).includes(x.id)) return false;
+    if (spFilter === "tagged" && !(x.tips && x.tips.length) && x.free) return false;
+    if (spFilter === "orig" && (x.cover || x.collab)) return false;
+    if (spFilter === "cover" && !x.cover) return false;
+    if (spFilter === "live" && !hasLive(x)) return false;
+    if (!q) return true;
+    const nq = toHira(q);
+    return [x.ja, x.zh, x.en, x.ro, x.id, ...(x.alias || [])].some(v => v && toHira(v).includes(nq));
+  }
+  function renderSongPick() {
+    if (!songPickList) return;
+    const q = (songPickQ && songPickQ.value || "").trim();
+    const hits = SONGS.filter(x => matchSongPick(x, q));
+    spActive = -1;
+    if (!hits.length) {
+      songPickList.innerHTML = `<li class="sp-empty">找不到符合的歌曲</li>`;
+      return;
+    }
+    songPickList.innerHTML = hits.map(x => {
+      const isCur = S && S.id === x.id;
+      const sub = otherName(x);
+      return `<li><button type="button" class="sp-item${isCur ? " is-cur" : ""}" data-sp-id="${x.id}" role="option" aria-selected="${isCur}">${thumb(x, 40, 40, true)}<span class="sp-t"><b lang="ja">${esc(x.ja)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}</span>${isCur ? '<span class="sp-cur-dot" aria-hidden="true"></span>' : ""}</button></li>`;
+    }).join("");
+    if (S && !q) {
+      const curEl = songPickList.querySelector(".sp-item.is-cur");
+      if (curEl) curEl.scrollIntoView({ block: "nearest" });
+    }
+  }
+  if (songPickBtn && songPickDlg) {
+    songPickBtn.addEventListener("keydown", e => {
+      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); songPickBtn.click(); }
+    });
+    const origClick = () => {
+      setTimeout(() => {
+        if (!songPickDlg.open) return;
+        if (songPickQ) songPickQ.value = "";
+        renderSongPick();
+        if (songPickQ && !songPickDlg.classList.contains("as-sheet")) songPickQ.focus({ preventScroll: true });
+      }, 0);
+    };
+    songPickBtn.addEventListener("click", origClick);
+    if (songPickQ) {
+      songPickQ.addEventListener("input", renderSongPick);
+      songPickQ.addEventListener("keydown", e => {
+        const items = [...songPickList.querySelectorAll(".sp-item")];
+        if (!items.length) return;
+        if (e.key === "ArrowDown") {
+          e.preventDefault();
+          spActive = (spActive + 1) % items.length;
+          items.forEach((el, i) => el.classList.toggle("is-hi", i === spActive));
+          items[spActive].scrollIntoView({ block: "nearest" });
+        } else if (e.key === "ArrowUp") {
+          e.preventDefault();
+          spActive = (spActive - 1 + items.length) % items.length;
+          items.forEach((el, i) => el.classList.toggle("is-hi", i === spActive));
+          items[spActive].scrollIntoView({ block: "nearest" });
+        } else if (e.key === "Enter") {
+          e.preventDefault();
+          const target = items[spActive >= 0 ? spActive : 0];
+          if (target) target.click();
+        }
+      });
+    }
+    if (songPickChips) {
+      songPickChips.addEventListener("click", e => {
+        const b = e.target.closest("[data-spf]");
+        if (!b) return;
+        spFilter = b.dataset.spf;
+        songPickChips.querySelectorAll("[data-spf]").forEach(el => el.setAttribute("aria-selected", String(el === b)));
+        renderSongPick();
+      });
+    }
+    if (songPickList) {
+      songPickList.addEventListener("click", e => {
+        const b = e.target.closest("[data-sp-id]");
+        if (!b) return;
+        closeSheets();
+        goSong(b.dataset.spId);
+      });
+    }
+  }
 
   // ── 練習工具 ──
   // 優先級判斷：現場影片 (Live Video) > MV > 演唱會音源 (Live Audio)；有現場影片時預設 Live 優先；播完自動下一首預設開啟
