@@ -2582,13 +2582,15 @@
   const applyRate = () => { try { player.setPlaybackRate(RATE); } catch (e) {} };
   function paintRate() {
     document.querySelectorAll("[data-rate]").forEach(b => b.setAttribute("aria-pressed", String(+b.dataset.rate === RATE)));
-    rateNow.textContent = document.getElementById("rateBtnVal").textContent = `${RATE}×`;
-    rateCycle.setAttribute("aria-label", T("播放速度：{0}（點一下切換）", `${RATE}×`));
+    const rbv = document.getElementById("rateBtnVal");
+    if (rbv) rbv.textContent = `${RATE}×`;
+    if (rateNow) rateNow.textContent = `${RATE}×`;
+    if (rateCycle) rateCycle.setAttribute("aria-label", T("播放速度：{0}（點一下切換）", `${RATE}×`));
   }
   const nicoRateNote = () => { if (RATE !== 1 && S && specKind(activeVideoSpec(S)) === "nico") toast(T("niconico 的影片不能調整播放速度，會用原速播放")); };
   function setRate(r) { RATE = r; store.set("mv-rate", RATE === 1 ? null : String(RATE)); if (ready) applyRate(); paintRate(); nicoRateNote(); }
   document.querySelectorAll("[data-rate]").forEach(b => b.addEventListener("click", () => setRate(+b.dataset.rate)));
-  rateCycle.addEventListener("click", () => setRate(RATES[(RATES.indexOf(RATE) + 1) % RATES.length]));
+  if (rateCycle) rateCycle.addEventListener("click", () => setRate(RATES[(RATES.indexOf(RATE) + 1) % RATES.length]));
   paintRate();
 
   // 跳到大合唱：每段連續 sing 行的第一行
@@ -3615,10 +3617,10 @@
   const SHEET_MQ = matchMedia("(max-width: 900px), (orientation: landscape) and (max-height: 500px)");
   const SHEETS = [
     { dlg: document.getElementById("guideDlg"), btns: ["guideBtn"] },
-    { dlg: document.getElementById("dispDlg"), btns: ["dispBtn", "dockDisp"] },
+    { dlg: document.getElementById("dispDlg"), btns: ["dispBtn"] },
     { dlg: document.getElementById("moreDlg"), btns: ["dockMore"] },
     { dlg: document.getElementById("rateDlg"), btns: ["rateBtn"] }
-  ].map(x => ({ ...x, btns: x.btns.map(id => document.getElementById(id)) }));
+  ].map(x => ({ ...x, btns: x.btns.map(id => document.getElementById(id)).filter(Boolean) }));
   let sheetFrom = null, sheetOpenY = 0, sheetOpenAt = 0;
   function placeSheet(sh, btn) {
     const panel = sh.dlg.firstElementChild, r = btn.getBoundingClientRect(), w = panel.offsetWidth, h = panel.offsetHeight;

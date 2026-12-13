@@ -2761,6 +2761,34 @@ main.col {
     max-height: none;
   }
 
+  /* Phase 1 去卡化：手機版拿掉獨立卡片框與左右圓角，成為一體化純淨練習舞台 */
+  .on-song main.col {
+    padding-inline: 0;
+  }
+
+  .on-song .songbar {
+    padding-inline: 10px;
+  }
+
+  .on-song .mv {
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    border-bottom: 1px solid color-mix(in srgb, var(--line) 65%, transparent);
+  }
+
+  .on-song .mv .screen {
+    border-radius: 0;
+  }
+
+  .on-song .lyrics {
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
   /* 手機版迷你應援時間軸：8px 細長色塊進度條，不佔高度即可一眼看穿全曲應援點並點擊跳段 */
   .mini-cue-track {
     display: block;
@@ -11273,6 +11301,75 @@ html[lang="ja"] body {
   color: var(--chip-on-fg);
 }
 
+/* 單層設定抽屜內的歌詞顯示快捷膠囊列與「進階顯示」摺疊區 */
+.sheet-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 6px 12px 8px;
+}
+
+.sheet-chip {
+  flex: 1 1 auto;
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1px solid color-mix(in srgb, var(--line) 85%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--fill) 78%, transparent);
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: var(--tr-color);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.sheet-chip[aria-pressed="true"] {
+  background: var(--chip-on-bg);
+  border-color: color-mix(in srgb, var(--primary) 60%, transparent);
+  color: var(--chip-on-fg);
+}
+
+.sheet-adv {
+  margin-top: 4px;
+  border-top: 1px solid color-mix(in srgb, var(--line) 55%, transparent);
+}
+
+.sheet-adv > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+  list-style: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.sheet-adv > summary::-webkit-details-marker {
+  display: none;
+}
+
+.sheet-adv > summary::after {
+  content: "+";
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1;
+}
+
+.sheet-adv[open] > summary::after {
+  content: "−";
+}
+
+.sheet-adv-body {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 4px;
+}
+
 .compact-only,
 .sheet .sheet-group.compact-only {
   display: none;
@@ -11587,6 +11684,20 @@ html[lang="ja"] body {
     -webkit-backdrop-filter: saturate(180%) blur(20px);
     backdrop-filter: saturate(180%) blur(20px);
     box-shadow: inset 0 1px 0 color-mix(in srgb, var(--line) 85%, transparent), 0 -8px 24px rgba(0, 0, 0, .14);
+  }
+
+  /* Phase 1 去卡化：確保蓋過後方主題卡片框線，手機直拿成為一體化無框練習舞台 */
+  .on-song .mv,
+  .on-song .mv .screen,
+  .on-song .lyrics {
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .on-song .mv {
+    border-bottom: 1px solid color-mix(in srgb, var(--line) 65%, transparent);
   }
 
   /* 手機直拿：#song 底部預留 .dock 高度，最後一句歌詞不被工具列蓋住；.toast 抬高避讓 .dock 且改為毛玻璃深底 */
@@ -21815,6 +21926,23 @@ body.on-song:not(.immersive-mode) .mv .screen {
 
 body.on-song:not(.immersive-mode) .mvbar {
   border-radius: 0 0 var(--sp-radius) var(--sp-radius);
+}
+
+/* Phase 1 去卡化：手機直拿取消獨立卡片框線與圓角，成為一體化無框純淨練習舞台 */
+@media (max-width: 900px) and (min-height: 501px) {
+  body.on-song:not(.immersive-mode) :is(.mv, .lyrics) {
+    background: transparent;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  body.on-song:not(.immersive-mode) .mv {
+    border-bottom: 1px solid color-mix(in srgb, var(--line) 60%, transparent);
+  }
+
+  body.on-song:not(.immersive-mode) :is(.mv .screen, .mvbar) {
+    border-radius: 0;
+  }
 }
 
 /* 眉標：跟首頁、巡演頁的 .home-eyebrow 同一種（品牌藍、粗、字距開、前面一條短線） */
