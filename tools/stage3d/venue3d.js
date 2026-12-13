@@ -311,21 +311,24 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
   const cageLight = new PointLight("#5fd4ff", 16, 95 * big, 1.35);
   cageLight.position.set(cagePos.x, cagePos.y + 3.2, cagePos.z + 5);
   scene.add(cageLight);
-  // 舞台前地板的動態 LED／火柱反光泛光（AdditiveBlending，吃效能極低）
+  // 舞台前地板的動態 LED／火柱／影片主色反光泛光（AdditiveBlending，吃效能極低）
   const spillD = Math.min(34, Math.max(18, used * 0.42));
+  const spillU = { uVidCol: { value: new Color("#02b4f5") }, uVidMix: { value: 0 }, uVidLuma: { value: 0.6 } };
   const spillMat = new ShaderMaterial({
-    uniforms: { ...U },
+    uniforms: { ...U, ...spillU },
     transparent: true, depthWrite: false, blending: AdditiveBlending,
     vertexShader: /* glsl */`varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
     fragmentShader: /* glsl */`
       varying vec2 vUv;
-      uniform vec3 uC1, uC2; uniform float uHit, uRaise, uFireK, uHouse;
+      uniform vec3 uC1, uC2, uVidCol; uniform float uHit, uRaise, uFireK, uHouse, uVidMix, uVidLuma;
       void main() {
         vec2 p = vec2((vUv.x - 0.5) * 2.0, vUv.y);
         float glow = exp(-p.x * p.x * 2.2) * pow(1.0 - p.y, 1.85) * smoothstep(0.0, 0.08, p.y);
-        vec3 col = mix(uC1, uC2, smoothstep(0.15, 0.85, vUv.x));
+        vec3 baseCol = mix(uC1, uC2, smoothstep(0.15, 0.85, vUv.x));
+        vec3 col = mix(baseCol, uVidCol, uVidMix * 0.85);
         col = mix(col, vec3(1.0, 0.44, 0.12), uFireK * 0.72);
-        float k = mix(0.28 + uHit * 0.24 + uRaise * 0.18 + uFireK * 0.42, 0.08, uHouse);
+        float lumaMul = mix(1.0, 0.45 + uVidLuma * 0.95, uVidMix);
+        float k = mix((0.28 + uHit * 0.24 + uRaise * 0.18 + uFireK * 0.42) * lumaMul, 0.08, uHouse);
         gl_FragColor = vec4(col, glow * k);
       }`
   });
@@ -543,6 +546,19 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
   }
   const HOUSE_BG = new Color("#070a12"), SHOW_BG = new Color("#020308");
   const FIRE_COL = new Color("#ff6b2b"), CAGE_BASE = new Color("#243454"), dynCol = new Color();
+  // 影片離線色彩時間軸狀態（分層混色：螢幕光暈／舞台反光／籠子背光 85% 跟隨影片主色與亮度；觀眾手燈海維持歌曲官方色）
+  const vidCol = { active: false, c1: new Color("#02b4f5"), c2: new Color("#5fd4ff"), luma: 0.6 };
+  function setVideoColor(c1, c2, luma) {
+    if (!c1) { vidCol.active = false; spillU.uVidMix.value = 0; return; }
+    vidCol.active = true;
+    vidCol.c1.setRGB(c1[0], c1[1], c1[2]);
+    if (c2) vidCol.c2.setRGB(c2[0], c2[1], c2[2]);
+    else vidCol.c2.copy(vidCol.c1);
+    vidCol.luma = MathUtils.clamp(luma == null ? 0.6 : luma, 0, 1);
+    spillU.uVidCol.value.copy(vidCol.c1);
+    spillU.uVidMix.value = 1;
+    spillU.uVidLuma.value = vidCol.luma;
+  }
   function updateShow(now, dt) {
     house += (houseTo - house) * Math.min(1, dt * (reduce ? 60 : 2.5));
     hemi.intensity = 0.18 + 1.42 * house;
@@ -597,23 +613,26 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
       ado.visible = inCage;
       adoGlow.visible = inCage;
     }
-    // 動態舞台反光：籠子金屬自發光、舞台主光、頂部光錐與 Ado 背光跟著手燈主色＋拍點＋火柱即時染色
+    // 動態舞台反光：籠子金屬自發光、舞台主光、頂部光錐與 Ado 背光（若有影片色彩時間軸則 85% 跟隨影片即時主色與明暗，觀眾手燈海維持官方應援色）
     const fk = U.uFireK.value, hit = s.hit || 0, raise = s.raise || 0;
-    dynCol.copy(U.uC1.value).lerp(FIRE_COL, fk * 0.78);
+    const vLuma = vidCol.active ? (0.45 + vidCol.luma * 0.95) : 1.0;
+    dynCol.copy(U.uC1.value);
+    if (vidCol.active) dynCol.lerp(vidCol.c1, 0.85);
+    dynCol.lerp(FIRE_COL, fk * 0.78);
     stageLight.color.copy(dynCol);
-    stageLight.intensity = 1.1 + hit * 1.1 + raise * 0.6 + fk * 1.6;
+    stageLight.intensity = (1.1 + hit * 1.1 + raise * 0.6 + fk * 1.6) * vLuma;
     cageLight.color.copy(dynCol);
-    cageLight.intensity = 18 + hit * 18 + raise * 10 + fk * 28;
+    cageLight.intensity = (18 + hit * 18 + raise * 10 + fk * 28) * vLuma;
     metal.emissive.copy(CAGE_BASE).lerp(dynCol, 0.55 + hit * 0.35 + fk * 0.4);
-    metal.emissiveIntensity = 0.65 + hit * 0.55 + raise * 0.25 + fk * 0.9;
-    coneMat.color.copy(dynCol);
-    coneMat.opacity = 0.08 + hit * 0.07 + raise * 0.05 + fk * 0.1;
+    metal.emissiveIntensity = (0.65 + hit * 0.55 + raise * 0.25 + fk * 0.9) * vLuma;
+    coneMat.color.copy(vidCol.active ? vidCol.c2 : dynCol);
+    coneMat.opacity = (0.08 + hit * 0.07 + raise * 0.05 + fk * 0.1) * vLuma;
     adoGlow.material.color.copy(dynCol);
-    adoGlow.material.opacity = 0.5 + hit * 0.32 + raise * 0.18 + fk * 0.3;
+    adoGlow.material.opacity = (0.5 + hit * 0.32 + raise * 0.18 + fk * 0.3) * Math.min(1.25, vLuma);
     const ledLvl = led.level();
     for (const h of screenHalos) {
-      h.mat.color.copy(dynCol);
-      h.mat.opacity = (h.isMain ? 0.22 : 0.28) * ledLvl + hit * 0.14 + raise * 0.07 + fk * 0.12;
+      h.mat.color.copy(h.isMain && vidCol.active ? vidCol.c1 : dynCol);
+      h.mat.opacity = ((h.isMain ? 0.24 : 0.28) * ledLvl + hit * 0.14 + raise * 0.07 + fk * 0.12) * vLuma;
     }
     if (!reduce) {
       const sway = Math.sin(s.swing * Math.PI * 0.5) * (0.06 + raise * 0.05);
@@ -1143,6 +1162,7 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
         venueFx: venueFx.state(),
         immersion: immersion.state(),
         perf: { tier: perfTier, pixelRatio },
+        videoColor: vidCol.active,
         led: led.state(),
         sides: led.state().side.map(() => +led.level().toFixed(2)),
         dir: camera.getWorldDirection(new Vector3()).toArray().map(v => +v.toFixed(2)) };
@@ -1204,6 +1224,7 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
       clampLook(); hfov = HFOV; applySeatCam(); setFov();
     },
     setPen,
+    setVideoColor,
     setHeat,
     setRoam: on => venueFx.setRoam(on),
     setLedChart: on => led.setChartMode(on),

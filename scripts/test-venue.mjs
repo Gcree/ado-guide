@@ -399,6 +399,7 @@ await test3d("所有 LED 由導播排畫面：開演前平常的流動畫面；�
   await page.reveal("#venueSongPlay");
   await page.click("#venueSongPlay");
   await page.waitForFunction(() => window.__venue3d.getState().show, null, { timeout: 8000 });
+  await until("影片離線色彩時間軸載入並同步", () => window.__venue3d.getState().videoColor === true);
   const board = (await led()).board;
   const seekSeg = (type, k = 0, d = 0.3) => page.evaluate(([b, type, k, d]) => { const x = b.filter(s => s[1] === type)[k]; window.__venuePage.seekSong(x[0] + d); return x[0]; }, [board, type, k, d]);
   // 預設真實演唱會模式：應援段不把側螢幕切去音遊譜面，而是保持 IMAG 舞台特寫＋現代燈牆

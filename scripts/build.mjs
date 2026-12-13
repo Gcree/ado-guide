@@ -3100,6 +3100,13 @@ write("llms-full.txt", generateLlmsFullTxt());
 
 for (const [f, text] of Object.entries(lyFiles)) write(f, text);
 for (const [f, text] of Object.entries(karaokeFiles)) write(f, text);
+// 影片離線色彩時間軸（video-colors/*.json）：若存在則原封不動複製到 dist/video-colors/
+const vcDir = path.join(root, "video-colors");
+if (fs.existsSync(vcDir)) {
+  for (const name of fs.readdirSync(vcDir)) {
+    if (name.endsWith(".json")) write(`video-colors/${name}`, fs.readFileSync(path.join(vcDir, name), "utf8"));
+  }
+}
 write("style.css", cssOut);
 write("songs.js", songsOut);
 write("app.js", appOut);

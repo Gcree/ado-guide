@@ -705,7 +705,7 @@
     app.classList.toggle("is-show", on);
     if (v3d) v3d.setShow(on, on ? showFrame : null);
     if (on && !wasOn) ambBlackout();
-    else if (!on) ambDuck(false, true);
+    else if (!on) { ambDuck(false, true); if (v3d && v3d.setVideoColor) v3d.setVideoColor(null); }
     if (!on && song.playing) pauseSong();
   }
   $("venueShow").addEventListener("click", function () { setShow(!state.show); });
@@ -1007,6 +1007,11 @@
     if (song.show.song.beat) clickTick(s.swing, song.playing);
     if (s.fire) ambBoom();
     ambDuck(song.playing, false);
+    if (v3d && v3d.setVideoColor) {
+      var vc = song.src !== "live" && song.data && vidColCache[song.data.id];
+      if (vc && vc.f && vc.f.length) sampleVidCol(vc, t);
+      else v3d.setVideoColor(null);
+    }
     paintCaption(s);
     return s;
   }
@@ -1255,10 +1260,52 @@
     [].forEach.call($("venueSongSrc").querySelectorAll("[data-src]"), function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-src") === song.src)); });
     if (songPick) songPick.paint();
   }
+  // ── 影片離線色彩時間軸（方案 A）：按需載入 video-colors/<id>.json，每幀零配置線性插值 ──
+  var vidColSet = null, vidColCache = {}, vidColC1 = [0, 0, 0], vidColC2 = [0, 0, 0];
+  function parseHexRgb(hex) {
+    var n = parseInt(String(hex || "#02b4f5").slice(1), 16) || 0;
+    return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
+  }
+  function loadVidColIndex() {
+    if (vidColSet) return vidColSet;
+    vidColSet = fetch("video-colors/index.json").then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) { return new Set((d && d.songs) || []); })
+      .catch(function () { return new Set(); });
+    return vidColSet;
+  }
+  function loadVidCol(id) {
+    if (!id || vidColCache[id]) return;
+    loadVidColIndex().then(function (set) {
+      if (!set.has(id) || vidColCache[id]) return;
+      fetch("video-colors/" + encodeURIComponent(id) + ".json")
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (d) {
+          if (!d || !Array.isArray(d.f) || !d.f.length) return;
+          // 預先轉成 0..1 RGB 陣列，播放時每幀 0 GC 物件配置
+          vidColCache[id] = {
+            fps: d.fps || 2,
+            f: d.f.map(function (row) { return [parseHexRgb(row[0]), parseHexRgb(row[1]), +row[2] || 0]; })
+          };
+        }).catch(function () {});
+    });
+  }
+  function sampleVidCol(track, t) {
+    var f = track.f, pos = Math.max(0, t * track.fps);
+    var i0 = Math.min(f.length - 1, Math.floor(pos)), i1 = Math.min(f.length - 1, i0 + 1);
+    var k = pos - i0, a = f[i0], b = f[i1];
+    for (var c = 0; c < 3; c++) {
+      vidColC1[c] = a[0][c] + (b[0][c] - a[0][c]) * k;
+      vidColC2[c] = a[1][c] + (b[1][c] - a[1][c]) * k;
+    }
+    var luma = a[2] + (b[2] - a[2]) * k;
+    v3d.setVideoColor(vidColC1, vidColC2, luma);
+  }
+
   function selectSong(id) {
     var x = songById[id];
     dropVideo();
-    if (v3d) v3d.setScreen("art");
+    if (v3d) { v3d.setScreen("art"); if (v3d.setVideoColor) v3d.setVideoColor(null); }
+    if (x) loadVidCol(id);
     song.playing = false; song.at = 0; song.show = null; song.data = x || null; song.line = -2; song.cue = ""; song.tick = -1; song.dur = 0;
     sideText(null); sideSong();
     song.src = srcOf(x);
