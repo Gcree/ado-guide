@@ -1,10 +1,11 @@
 #!/usr/bin/env node
-// 從 YouTube MV 抽取每秒 2 格的舞台主色、副色與亮度時間軸，輸出到 video-colors/<id>.json 與 video-colors/index.json
+// 從 YouTube MV（或 --live 現場版）抽取每秒 2 格的舞台主色、副色與亮度時間軸，輸出到 video-colors/<id>.json 與 video-colors/index.json
 // 用法：
 //   node scripts/extract-video-colors.mjs                              預設跑前 20 首有 yt 的歌
 //   node scripts/extract-video-colors.mjs --top 20 --songs hibana      前 20 首加上 hibana
 //   node scripts/extract-video-colors.mjs --songs show,hibana          指定歌曲 ID
 //   node scripts/extract-video-colors.mjs --all --concurrency 4        全部有 yt 的歌
+//   node scripts/extract-video-colors.mjs --live --all                 全部有 liveVideo.yt 的現場版
 //   node scripts/extract-video-colors.mjs --skip-existing              跳過已存在的檔案
 
 import fs from "node:fs";
@@ -29,6 +30,7 @@ function parseArgs(argv) {
     songs: [],
     top: null,
     all: false,
+    live: false,
     concurrency: 4,
     skipExisting: false,
     help: false
@@ -39,6 +41,8 @@ function parseArgs(argv) {
       opts.help = true;
     } else if (arg === "--all") {
       opts.all = true;
+    } else if (arg === "--live") {
+      opts.live = true;
     } else if (arg === "--skip-existing") {
       opts.skipExisting = true;
     } else if (arg === "--songs" || arg.startsWith("--songs=")) {
@@ -293,8 +297,81 @@ function cleanupTempFiles(prefix) {
   }
 }
 
-async function extractRawFrames(song) {
-  const watchUrl = `https://www.youtube.com/watch?v=${song.yt}`;
+function buildFfmpegArgs(input, task, vf) {
+  const args = ["-loglevel", "error"];
+  if (task.start !== null && task.start > 0) {
+    args.push("-ss", String(task.start));
+  }
+  args.push("-i", input);
+  const startSec = task.start ?? 0;
+  if (task.end !== null && task.end > startSec) {
+    args.push("-t", String(task.end - startSec));
+  }
+  args.push("-vf", vf, "-f", "rawvideo", "-pix_fmt", "rgb24", "pipe:1");
+  return args;
+}
+
+function createTmpCache(tasks) {
+  const remainingByYt = new Map();
+  for (const t of tasks) {
+    remainingByYt.set(t.yt, (remainingByYt.get(t.yt) ?? 0) + 1);
+  }
+  const downloads = new Map();
+  const prefixes = new Set();
+
+  function tmpPrefixFor(yt) {
+    return `/tmp/ado-color-yt-${yt}`;
+  }
+
+  async function acquire(yt, watchUrl, formatSel, streamErr) {
+    if (!downloads.has(yt)) {
+      const prefix = tmpPrefixFor(yt);
+      prefixes.add(prefix);
+      const outTpl = `${prefix}.%(ext)s`;
+      const downloadPromise = (async () => {
+        cleanupTempFiles(prefix);
+        await execBinary(
+          YT_DLP_BIN,
+          ["-f", formatSel, "--no-playlist", "--force-overwrites", "-o", outTpl, watchUrl],
+          { timeoutMs: 300_000 }
+        );
+        const base = path.basename(prefix) + ".";
+        const match = fs.readdirSync("/tmp").find(n => n.startsWith(base) && !n.endsWith(".part"));
+        if (!match) {
+          throw new Error(`找不到下載暫存檔（原串流錯誤：${streamErr.message}）`);
+        }
+        return path.join("/tmp", match);
+      })();
+      downloads.set(yt, downloadPromise);
+    }
+    try {
+      return await downloads.get(yt);
+    } catch (err) {
+      downloads.delete(yt);
+      throw err;
+    }
+  }
+
+  function release(yt) {
+    const left = (remainingByYt.get(yt) ?? 1) - 1;
+    remainingByYt.set(yt, left);
+    if (left <= 0) {
+      downloads.delete(yt);
+      cleanupTempFiles(tmpPrefixFor(yt));
+    }
+  }
+
+  function cleanupAll() {
+    for (const prefix of prefixes) {
+      cleanupTempFiles(prefix);
+    }
+  }
+
+  return { acquire, release, cleanupAll };
+}
+
+async function extractRawFrames(task, tmpCache) {
+  const watchUrl = `https://www.youtube.com/watch?v=${task.yt}`;
   const formatSel = "worstvideo[height<=240]/worstvideo/worst";
   const vf = `fps=${FPS},scale=${WIDTH}:${HEIGHT}:flags=area`;
 
@@ -310,7 +387,7 @@ async function extractRawFrames(song) {
 
     const raw = await execBinary(
       FFMPEG_BIN,
-      ["-loglevel", "error", "-i", streamUrl, "-vf", vf, "-f", "rawvideo", "-pix_fmt", "rgb24", "pipe:1"],
+      buildFfmpegArgs(streamUrl, task, vf),
       { timeoutMs: 180_000, collectBinary: true }
     );
     if (raw.length >= FRAME_BYTES) {
@@ -318,41 +395,22 @@ async function extractRawFrames(song) {
     }
     throw new Error(`串流僅取得 ${raw.length} bytes（不足 1 格）`);
   } catch (streamErr) {
-    // 2) 串流失敗時，退回下載暫存檔到 /tmp 再抽完刪除
-    const tmpPrefix = `/tmp/ado-color-${song.id}`;
-    const tmpPath = `${tmpPrefix}.mp4`;
-    cleanupTempFiles(tmpPrefix);
-    try {
-      await execBinary(
-        YT_DLP_BIN,
-        ["-f", formatSel, "--no-playlist", "--force-overwrites", "-o", tmpPath, watchUrl],
-        { timeoutMs: 180_000 }
-      );
-      let inputFile = tmpPath;
-      if (!fs.existsSync(inputFile)) {
-        const match = fs.readdirSync("/tmp").find(n => n.startsWith(`ado-color-${song.id}.`) && !n.endsWith(".part"));
-        if (match) inputFile = path.join("/tmp", match);
-      }
-      if (!fs.existsSync(inputFile)) {
-        throw new Error(`找不到下載暫存檔（原串流錯誤：${streamErr.message}）`);
-      }
-      const raw = await execBinary(
-        FFMPEG_BIN,
-        ["-loglevel", "error", "-i", inputFile, "-vf", vf, "-f", "rawvideo", "-pix_fmt", "rgb24", "pipe:1"],
-        { timeoutMs: 60_000, collectBinary: true }
-      );
-      if (raw.length < FRAME_BYTES) {
-        throw new Error(`暫存檔僅取得 ${raw.length} bytes`);
-      }
-      return { raw, mode: "fallback" };
-    } finally {
-      cleanupTempFiles(tmpPrefix);
+    // 2) 串流失敗時，退回下載暫存檔到 /tmp（相同 yt 共用同一份暫存檔）再切片抽完刪除
+    const inputFile = await tmpCache.acquire(task.yt, watchUrl, formatSel, streamErr);
+    const raw = await execBinary(
+      FFMPEG_BIN,
+      buildFfmpegArgs(inputFile, task, vf),
+      { timeoutMs: 120_000, collectBinary: true }
+    );
+    if (raw.length < FRAME_BYTES) {
+      throw new Error(`暫存檔僅取得 ${raw.length} bytes`);
     }
+    return { raw, mode: "fallback" };
   }
 }
 
-async function processSong(song) {
-  const { raw, mode } = await extractRawFrames(song);
+async function processSong(task, tmpCache) {
+  const { raw, mode } = await extractRawFrames(task, tmpCache);
   const frameCount = Math.floor(raw.length / FRAME_BYTES);
   const rawFrames = new Array(frameCount);
   for (let i = 0; i < frameCount; i++) {
@@ -360,8 +418,14 @@ async function processSong(song) {
   }
   const f = smoothFrames(rawFrames);
   const dur = Math.round((frameCount / FPS) * 100) / 100;
-  const payload = { id: song.id, yt: song.yt, fps: FPS, dur, f };
-  const outPath = path.join(OUT_DIR, `${song.id}.json`);
+  const payload = { id: task.id, yt: task.yt };
+  if (task.src) payload.src = task.src;
+  if (task.start !== null) payload.start = task.start;
+  if (task.end !== null) payload.end = task.end;
+  payload.fps = FPS;
+  payload.dur = dur;
+  payload.f = f;
+  const outPath = path.join(OUT_DIR, `${task.id}.json`);
   fs.writeFileSync(outPath, JSON.stringify(payload));
   return { frameCount, dur, mode, bytes: fs.statSync(outPath).size };
 }
@@ -375,8 +439,37 @@ function writeIndex() {
   return songs;
 }
 
+function toTask(song, live) {
+  if (live) {
+    const lv = song.liveVideo;
+    const start = typeof lv?.start === "number" && Number.isFinite(lv.start) ? lv.start : null;
+    const end = typeof lv?.end === "number" && Number.isFinite(lv.end) ? lv.end : null;
+    return {
+      id: `${song.id}-live`,
+      yt: lv.yt.trim(),
+      src: "live",
+      start,
+      end
+    };
+  }
+  return {
+    id: song.id,
+    yt: song.yt.trim(),
+    src: null,
+    start: null,
+    end: null
+  };
+}
+
+function hasTargetYt(song, live) {
+  if (live) {
+    return Boolean(song?.liveVideo && typeof song.liveVideo.yt === "string" && song.liveVideo.yt.trim().length > 0);
+  }
+  return typeof song?.yt === "string" && song.yt.trim().length > 0;
+}
+
 function selectSongs(allSongs, opts) {
-  const withYt = allSongs.filter(s => typeof s.yt === "string" && s.yt.trim().length > 0);
+  const withYt = allSongs.filter(s => hasTargetYt(s, opts.live));
   const byId = new Map(allSongs.map(s => [s.id, s]));
   const picked = [];
   const seen = new Set();
@@ -384,7 +477,7 @@ function selectSongs(allSongs, opts) {
   const addSong = s => {
     if (!s || seen.has(s.id)) return;
     seen.add(s.id);
-    picked.push(s);
+    picked.push(toTask(s, opts.live));
   };
 
   if (opts.all) {
@@ -396,14 +489,17 @@ function selectSongs(allSongs, opts) {
     for (const s of withYt.slice(0, opts.top)) addSong(s);
   }
 
-  for (const id of opts.songs) {
-    const s = byId.get(id);
+  for (const rawId of opts.songs) {
+    const lookupId = opts.live && !byId.has(rawId) && rawId.endsWith("-live")
+      ? rawId.slice(0, -5)
+      : rawId;
+    const s = byId.get(lookupId);
     if (!s) {
-      console.warn(`! 找不到歌曲 ID：${id}`);
+      console.warn(`! 找不到歌曲 ID：${rawId}`);
       continue;
     }
-    if (!s.yt) {
-      console.warn(`! [${id}] 沒有 yt 欄位，略過`);
+    if (!hasTargetYt(s, opts.live)) {
+      console.warn(`! [${rawId}] 沒有 ${opts.live ? "liveVideo.yt" : "yt"} 欄位，略過`);
       continue;
     }
     addSong(s);
@@ -419,6 +515,7 @@ async function main() {
   --songs id1,id2,...   指定歌曲 ID（可與 --top 並用）
   --top N               挑前 N 首有 yt 的歌（未指定任何篩選時預設 20）
   --all                 全部有 yt 的歌
+  --live                改抽 liveVideo.yt，輸出為 <id>-live.json
   --concurrency N       平行處理數量（預設 4）
   --skip-existing       跳過已存在的 video-colors/<id>.json`);
     return;
@@ -448,6 +545,7 @@ async function main() {
   console.log(`目標 ${targets.length} 首（跳過既有 ${skipped} 首，待抽 ${queue.length} 首），concurrency=${opts.concurrency}`);
   console.log(`工具：yt-dlp=${YT_DLP_BIN}，ffmpeg=${FFMPEG_BIN}`);
 
+  const tmpCache = createTmpCache(queue);
   const succeeded = [];
   const failed = [];
   let cursor = 0;
@@ -459,18 +557,24 @@ async function main() {
       const song = queue[idx];
       const tag = `[${idx + 1}/${queue.length}] ${song.id}`;
       try {
-        const res = await processSong(song);
+        const res = await processSong(song, tmpCache);
         succeeded.push({ id: song.id, ...res });
         console.log(`✓ ${tag.padEnd(28)} ${res.frameCount} 格 (${res.dur}s, ${(res.bytes / 1024).toFixed(1)} KB, ${res.mode})`);
       } catch (err) {
         failed.push({ id: song.id, yt: song.yt, error: err.message });
         console.error(`✗ ${tag.padEnd(28)} ${err.message}`);
+      } finally {
+        tmpCache.release(song.yt);
       }
     }
   }
 
-  const workers = Array.from({ length: Math.min(opts.concurrency, queue.length) }, () => worker());
-  await Promise.all(workers);
+  try {
+    const workers = Array.from({ length: Math.min(opts.concurrency, queue.length) }, () => worker());
+    await Promise.all(workers);
+  } finally {
+    tmpCache.cleanupAll();
+  }
 
   const indexSongs = writeIndex();
   console.log(`\n完成：成功 ${succeeded.length} 首，跳過 ${skipped} 首，失敗 ${failed.length} 首；index.json 共 ${indexSongs.length} 首`);

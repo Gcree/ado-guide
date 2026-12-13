@@ -1008,7 +1008,8 @@
     if (s.fire) ambBoom();
     ambDuck(song.playing, false);
     if (v3d && v3d.setVideoColor) {
-      var vc = song.src !== "live" && song.data && vidColCache[song.data.id];
+      var vcKey = song.data ? vidColKey(song.data.id, song.src) : "";
+      var vc = vcKey && vidColCache[vcKey];
       if (vc && vc.f && vc.f.length) sampleVidCol(vc, t);
       else v3d.setVideoColor(null);
     }
@@ -1260,8 +1261,9 @@
     [].forEach.call($("venueSongSrc").querySelectorAll("[data-src]"), function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-src") === song.src)); });
     if (songPick) songPick.paint();
   }
-  // ── 影片離線色彩時間軸（方案 A）：按需載入 video-colors/<id>.json，每幀零配置線性插值 ──
+  // ── 影片離線色彩時間軸（方案 A）：依 MV／現場版按需載入 video-colors/<id>[-live].json，每幀零配置線性插值 ──
   var vidColSet = null, vidColCache = {}, vidColC1 = [0, 0, 0], vidColC2 = [0, 0, 0];
+  function vidColKey(id, src) { return src === "live" ? id + "-live" : id; }
   function parseHexRgb(hex) {
     var n = parseInt(String(hex || "#02b4f5").slice(1), 16) || 0;
     return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
@@ -1273,16 +1275,17 @@
       .catch(function () { return new Set(); });
     return vidColSet;
   }
-  function loadVidCol(id) {
-    if (!id || vidColCache[id]) return;
+  function loadVidCol(id, src) {
+    var key = id ? vidColKey(id, src) : "";
+    if (!key || vidColCache[key]) return;
     loadVidColIndex().then(function (set) {
-      if (!set.has(id) || vidColCache[id]) return;
-      fetch("video-colors/" + encodeURIComponent(id) + ".json")
+      if (!set.has(key) || vidColCache[key]) return;
+      fetch("video-colors/" + encodeURIComponent(key) + ".json")
         .then(function (r) { return r.ok ? r.json() : null; })
         .then(function (d) {
           if (!d || !Array.isArray(d.f) || !d.f.length) return;
           // 預先轉成 0..1 RGB 陣列，播放時每幀 0 GC 物件配置
-          vidColCache[id] = {
+          vidColCache[key] = {
             fps: d.fps || 2,
             f: d.f.map(function (row) { return [parseHexRgb(row[0]), parseHexRgb(row[1]), +row[2] || 0]; })
           };
@@ -1305,10 +1308,10 @@
     var x = songById[id];
     dropVideo();
     if (v3d) { v3d.setScreen("art"); if (v3d.setVideoColor) v3d.setVideoColor(null); }
-    if (x) loadVidCol(id);
     song.playing = false; song.at = 0; song.show = null; song.data = x || null; song.line = -2; song.cue = ""; song.tick = -1; song.dur = 0;
     sideText(null); sideSong();
     song.src = srcOf(x);
+    if (x) loadVidCol(id, song.src);
     if (isNicoSong(x)) song.rate = 1;
     state.song = x ? id : null;
     paintPlay();
