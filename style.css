@@ -1291,8 +1291,9 @@ main.col {
 .depth-focus.has-now .ln.now {
   filter: blur(0px) !important;
   opacity: 1 !important;
-  transform: scale(1.015);
-  box-shadow: 0 4px 20px rgba(0, 0, 0, .24);
+  transform: scale(1.02);
+  background: transparent;
+  box-shadow: none;
   z-index: 2;
 }
 
@@ -1536,9 +1537,8 @@ main.col {
 
 /* 副歌高潮行氛圍激發 (Climax Surge) */
 .ln.now.climax-surge {
-  background: color-mix(in srgb, var(--act, var(--sing)) 14%, var(--raised));
-  box-shadow: inset 4px 0 0 var(--sing), 0 0 24px color-mix(in srgb, var(--act, var(--sing)) 22%, transparent);
-  transition: background-color var(--dur-slow) var(--ease), box-shadow var(--dur-slow) var(--ease);
+  background: transparent;
+  box-shadow: none;
 }
 
 .ln.now.climax-surge .ja {
@@ -1597,8 +1597,12 @@ main.col {
 }
 
 .ln.now {
-  background: var(--raised);
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--line) 70%, transparent);
+  background: transparent;
+  box-shadow: none;
+}
+
+.ln.now .ja {
+  font-weight: 700;
 }
 
 /* Phase 2 行內間奏倒數節點（嵌入歌詞時間流中）：平時低調休止符，進入前奏／間奏自動高亮並顯示「♪ 倒數＋進度線」 */
@@ -1622,8 +1626,8 @@ main.col {
 .gap-node.now {
   opacity: 1 !important;
   filter: none !important;
-  background: color-mix(in srgb, var(--raised) 88%, transparent);
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--primary) 42%, var(--line));
+  background: transparent;
+  box-shadow: none;
   transform: scale(1.01);
 }
 
@@ -10352,7 +10356,8 @@ html[lang="ja"] .hero #heroH {
 }
 
 .depth-focus.has-now .ln.now {
-  box-shadow: var(--menu-shadow);
+  background: transparent;
+  box-shadow: none;
 }
 
 /* 頂部：返回、上下首、手燈 */
@@ -11692,7 +11697,7 @@ html[lang="ja"] body {
     bottom: 0;
     justify-self: stretch;
     display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 0;
     padding: 4px max(8px, env(safe-area-inset-right, 0px)) max(6px, env(safe-area-inset-bottom, 0px)) max(8px, env(safe-area-inset-left, 0px));
     border-radius: 0;
@@ -22010,7 +22015,8 @@ body.on-song:not(.immersive-mode) .lyrics-top h2 {
 
 /* 現在這句：底下透一點這句動作的顏色 */
 body.on-song:not(.immersive-mode) .ln.now {
-  background: color-mix(in srgb, var(--act, var(--text)) 9%, var(--raised));
+  background: transparent;
+  box-shadow: none;
 }
 
 /* 練習工具列：跟面板一樣的細光邊 */

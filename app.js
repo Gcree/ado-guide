@@ -3398,22 +3398,9 @@
     });
   });
 
-  // ── Phase 2 行內間奏倒數節點狀態與手機極簡播放 3 鍵配線（Phase 3：其他開關已收斂至 data-* 統一驅動）──
+  // ── Phase 2 行內間奏倒數節點狀態與手機播放鍵配線（重複／沉浸／小窗直接與桌機共用同一組按鈕）──
   let gapEls = [], curGap = -1;
-  const mobPrevLine = document.getElementById("mobPrevLine");
   const mobPlayBtn = document.getElementById("mobPlayBtn");
-  const mobNextLine = document.getElementById("mobNextLine");
-  if (mobPrevLine) mobPrevLine.addEventListener("click", () => {
-    if (!LINES.length) return;
-    const t = now(), cur = lastStartedAt(t);
-    const target = cur > 0 && t - LINES[cur].t < 1.2 ? cur - 1 : Math.max(0, cur);
-    seek(Math.max(0, LINES[target].t - 0.15));
-  });
-  if (mobNextLine) mobNextLine.addEventListener("click", () => {
-    if (!LINES.length) return;
-    const nx = nextIdxAt(now());
-    if (nx < LINES.length) seek(Math.max(0, LINES[nx].t - 0.15));
-  });
   if (mobPlayBtn) mobPlayBtn.addEventListener("click", () => {
     if (!ready || !player) return;
     try { if (isPlaying()) player.pauseVideo(); else player.playVideo(); } catch (e) {}

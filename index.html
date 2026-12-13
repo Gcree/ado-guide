@@ -398,18 +398,15 @@
 
       <section class="song-guide-inline" id="songGuideInline" aria-label="歌曲應援詳情"></section>
 
-      <!-- 練習工具列：電腦維持浮動膠囊；手機精簡為純播放／練習 5 鍵（上一句／播放暫停／下一句／重複／設定），其餘預設並收進設定抽屜 -->
+      <!-- 練習工具列：電腦維持 6 鍵浮動膠囊；手機精簡為 4 鍵（播放／重複／沉浸導覽／歌詞小窗），與桌機共用同一組按鈕 -->
       <div class="dock" id="dock" role="group" aria-label="練習工具">
         <button type="button" class="dock-btn wide-only" id="rateBtn" aria-haspopup="dialog" aria-expanded="false" aria-controls="rateDlg" title="播放速度"><span class="sr-only">播放速度</span> <b id="rateBtnVal">1×</b><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg></button>
         <button type="button" class="dock-btn wide-only" id="alertTool" data-alert aria-pressed="true" aria-label="大字提醒" title="大字提醒：該應援時跳出大字卡"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><span>提醒</span></button>
-        <button type="button" class="dock-btn wide-only" data-loop id="toolLoop" aria-pressed="false" title="重複這句：播到句尾自動回到句首（R）"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3"/></svg><span>重複</span></button>
-        <button type="button" class="dock-btn wide-only" id="tool-immersive" data-immersive aria-label="沉浸導覽" title="到沉浸導覽的場館裡看（F）"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="6.5" r="2.5"/><path d="M3 21a9 9 0 0 1 18 0M7.5 21a4.5 4.5 0 0 1 9 0"/></svg><span>沉浸</span></button>
-        <button type="button" class="dock-btn wide-only" id="toolPipBtn" aria-pressed="false" aria-label="歌詞小窗" title="歌詞小窗（P）"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><rect x="11" y="9" width="9" height="7" rx="1"/></svg><span>小窗</span></button>
-        <button type="button" class="dock-btn compact-only" id="mobPrevLine" aria-label="上一句"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 20 9 12l10-8v16zM5 19V5"/></svg><span>上一句</span></button>
         <button type="button" class="dock-btn compact-only" id="mobPlayBtn" aria-label="播放／暫停"><svg class="ico-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor" stroke="none"/></svg><svg class="ico-pause" viewBox="0 0 24 24" aria-hidden="true" hidden><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" fill="currentColor" stroke="none"/></svg><span id="mobPlayLbl">播放</span></button>
-        <button type="button" class="dock-btn compact-only" id="mobNextLine" aria-label="下一句"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4l10 8-10 8V4zM19 5v14"/></svg><span>下一句</span></button>
-        <button type="button" class="dock-btn compact-only" data-loop id="mobLoopBtn" aria-pressed="false" aria-label="重複這句"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3"/></svg><span>重複</span></button>
-        <button type="button" class="dock-btn" id="dockMore" aria-haspopup="dialog" aria-expanded="false" aria-controls="moreDlg"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/></svg><span class="wide-only">更多</span><span class="compact-only">設定</span></button>
+        <button type="button" class="dock-btn" data-loop id="toolLoop" aria-pressed="false" title="重複這句：播到句尾自動回到句首（R）"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3"/></svg><span>重複</span></button>
+        <button type="button" class="dock-btn" id="tool-immersive" data-immersive aria-label="沉浸導覽" title="到沉浸導覽的場館裡看（F）"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="6.5" r="2.5"/><path d="M3 21a9 9 0 0 1 18 0M7.5 21a4.5 4.5 0 0 1 9 0"/></svg><span>沉浸</span></button>
+        <button type="button" class="dock-btn" id="toolPipBtn" aria-pressed="false" aria-label="歌詞小窗" title="歌詞小窗（P）"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><rect x="11" y="9" width="9" height="7" rx="1"/></svg><span>小窗</span></button>
+        <button type="button" class="dock-btn wide-only" id="dockMore" aria-haspopup="dialog" aria-expanded="false" aria-controls="moreDlg"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/></svg><span>更多</span></button>
       </div>
 
     </div>
