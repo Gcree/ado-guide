@@ -22441,16 +22441,17 @@ body.immersive-mode .ln-loop {
   }
 }
 
-/* ── 歌曲頁左上角歌名下拉選單 ── */
+/* ── 歌曲頁左上角歌名下拉選單（全圓膠囊 badge） ── */
 .title-pick {
   display: inline-flex;
   align-items: center;
   gap: 8px;
   min-width: 0;
   max-width: 100%;
-  padding: 5px 12px 5px 10px;
-  margin: -5px 0 -5px -4px;
-  border-radius: 14px;
+  min-height: 40px;
+  padding: 6px 12px 6px 16px;
+  margin: 0;
+  border-radius: 999px;
   border: 1px solid var(--line);
   background: var(--fill);
   cursor: pointer;
@@ -22475,6 +22476,25 @@ body.immersive-mode .ln-loop {
 .title-pick #sTitle {
   margin: 0;
   min-width: 0;
+  font-size: 15.5px;
+  font-weight: 750;
+  line-height: 1.25;
+  letter-spacing: -.015em;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.title-pick #sTitle > span[lang] {
+  margin-left: 0;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .title-chev {
@@ -22483,11 +22503,11 @@ body.immersive-mode .ln-loop {
   flex: none;
   fill: none;
   stroke: var(--text);
-  opacity: .72;
-  stroke-width: 2.3;
+  opacity: .68;
+  stroke-width: 2.1;
   stroke-linecap: round;
   stroke-linejoin: round;
-  transition: transform .18s ease, opacity .16s ease, stroke .16s ease;
+  transition: opacity .16s ease, stroke .16s ease;
 }
 
 .title-pick:hover .title-chev,
@@ -22496,21 +22516,38 @@ body.immersive-mode .ln-loop {
 }
 
 .title-pick[aria-expanded="true"] .title-chev {
-  transform: rotate(180deg);
   stroke: var(--accent);
+}
+
+@media (max-width: 900px) {
+  .title-pick {
+    margin-inline: auto;
+    min-height: 34px;
+    padding: 4px 12px 4px 14px;
+  }
 }
 
 @media (min-width: 901px) {
   body.on-song:not(.immersive-mode) .pick .title-pick {
     order: -1;
-    margin-right: 10px;
+    min-height: 44px;
+    padding: 8px 14px 8px 20px;
+    gap: 10px;
+    margin-right: 8px;
   }
   body.on-song:not(.immersive-mode) .pick .title-pick #sTitle {
     margin-right: 0;
+    font-size: clamp(18px, 1.7vw, 21px);
+    font-weight: 800;
+    letter-spacing: -.025em;
+  }
+  body.on-song:not(.immersive-mode) .pick .title-pick #sTitle > span[lang] {
+    margin-left: 0;
+    font-size: 13.5px;
   }
   .title-chev {
-    width: 18px;
-    height: 18px;
+    width: 17px;
+    height: 17px;
   }
 }
 

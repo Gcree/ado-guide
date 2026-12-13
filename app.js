@@ -3122,7 +3122,7 @@
     document.title = s.id === PAGE_SONG ? PAGE_TITLE : `${s.ja}｜${T("Ado 應援指南")}`;
     const sub = otherName(s);
     // 歌名前的小唱片：首頁唱片架飛過來的落點，播放時會轉
-    sTitleEl.innerHTML = (window.ADO_CD ? `<span class="sdisc" aria-hidden="true">${window.ADO_CD(s)}</span>` : "") + esc(s.ja) + (sub ? `<span lang="${LANG === "zh" && s.zh !== s.ja ? "zh-Hant-TW" : "en"}">${esc(sub)}</span>` : "");
+    sTitleEl.innerHTML = esc(s.ja) + (sub ? `<span lang="${LANG === "zh" && s.zh !== s.ja ? "zh-Hant-TW" : "en"}">${esc(sub)}</span>` : "");
     updateExternalLinks(s);
     // 正版歌詞、現場音源、YouTube 連結都只放在「速覽」
     document.getElementById("cardLyrics").href = s.ut;
