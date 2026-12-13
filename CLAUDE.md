@@ -1,5 +1,9 @@
 # 給 Claude 的工作說明
 
+什麼要先問、什麼直接做，見 `AGENTS.md`（下面這行會把它一起載入）。
+
+@AGENTS.md
+
 這是 Ado 應援指南（<https://ado.kuti.cc/>）。專案結構、資料表和改版流程見 `README.md`；新歌工作站的規劃見 `docs/studio-plan.md`。
 
 ## 改歌曲資料：一律用工作站命令列
