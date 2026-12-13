@@ -3827,8 +3827,9 @@
     if (!inlineEl || inlineEl.dataset.song !== s.id || inlineEl.querySelector(".guide-cues")) return;
     const html = buildCueSectionHtml(s);
     if (!html) return;
-    const cardNode = inlineEl.querySelector(".song-guide-card");
-    if (cardNode) cardNode.insertAdjacentHTML("beforebegin", html);
+    const targetNode = inlineEl.querySelector(".guide-meta-fold, .song-guide-card, .rel-block");
+    if (targetNode) targetNode.insertAdjacentHTML("beforebegin", html);
+    else inlineEl.insertAdjacentHTML("beforeend", html);
   }
   function paintRelated(s) {
     const groups = relatedOf(s), n = new Set(groups.flatMap(g => g.songs.map(r => r.s.id))).size;
@@ -3851,6 +3852,8 @@
       cloned.removeAttribute("id");
       cloned.querySelectorAll("[id]").forEach(el => el.removeAttribute("id"));
       const h3 = cloned.querySelector(".card-title"); if (h3) h3.remove();
+      const relNode = cloned.querySelector(".rel-block");
+      if (relNode) relNode.remove();
       const dateStr = LANG === "en" ? (s.date || "") : (s.date || "").replace(/-/g, "/");
       const metaParts = s.upcoming
         ? [LANG === "en" ? `Scheduled ${dateStr}` : LANG === "ja" ? `${dateStr} リリース予定` : `預計 ${dateStr} 發行`, s.len].filter(Boolean)
@@ -3865,7 +3868,14 @@
           ? `「${s.ja}」${metaParts.length ? `（${metaParts.join("・")}）` : ""}。${p.none ? "ライブでのペンライト色の情報はまだありません。無線制御があればそのままで、なければステージの照明や周りに合わせましょう。" : `おすすめペンライト：${p.keys.map(penName).join("・")}。`}${tipText}`
           : `〈${s.ja}〉${dn ? `（${dn}）` : ""}${metaParts.length ? `（${metaParts.join("・")}）` : ""}。${p.none ? "本站還沒有這首的現場手燈色資料：有開中控就交給中控，沒有的話跟著舞台燈光或周圍觀眾。" : `推薦手燈：${p.keys.map(penName).join("、")}。`}${tipText}`);
       inlineEl.innerHTML = `<h2 class="guide-inline-h">${T("〈{0}〉應援速覽", `${esc(s.ja)}${dn ? `（${esc(dn)}）` : ""}`)}</h2><p class="guide-inline-lead">${esc(lead)}</p>${buildCueSectionHtml(s)}`;
-      inlineEl.appendChild(cloned);
+      const fold = document.createElement("details");
+      fold.className = "guide-meta-fold";
+      const sum = document.createElement("summary");
+      sum.textContent = T("歌曲應援詳情");
+      fold.appendChild(sum);
+      fold.appendChild(cloned);
+      inlineEl.appendChild(fold);
+      if (relNode) inlineEl.appendChild(relNode);
     }
   }
   // 點關聯曲：跟上一首、下一首一樣，在歌曲獨立頁不重新載入整頁
