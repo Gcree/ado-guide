@@ -1,0 +1,151 @@
+{
+  "id": "radio",
+  "updated": "2026-12-13",
+  "sources": [
+    {
+      "url": "https://www.youtube.com/watch?v=GEqdABnM61Q",
+      "who": "サカキ (@sakaki_0609)",
+      "kind": "video",
+      "date": "2025-06-06"
+    }
+  ],
+  "pen": {
+    "colors": [
+      "橙",
+      "黄",
+      "緑"
+    ],
+    "src": [
+      0
+    ],
+    "sure": false
+  },
+  "status": "",
+  "tips": [
+    "開頭和最後副歌前，觀眾喊那串數字",
+    "副歌跟著 Ado 的手臂左右揮，從左邊開始"
+  ],
+  "lines": [
+    {
+      "jp": "1・2・4・2",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "za za zi ga ga za za zi ga ga tune tune",
+      "acts": [
+        "call"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "za za zi ga ga za za zi ga ga",
+      "acts": [
+        "call"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "All night radio　少しノイズある音色",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "All night radio　最高の仲間いる放送局(ステイション)",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "All night radio　あの夜であえるステージ・ショー",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "All night radio　飾らぬ自分でいいんだよ",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "za za zi ga ga za za zi ga ga tune tune",
+      "acts": [
+        "call"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "za za zi ga ga… All night",
+      "acts": [
+        "call"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "1・2・4・2",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "radio　あの夜であえるステージ・ショー",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "All night radio　飾らぬ自分でいいんだよ",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    }
+  ],
+  "notes": "サカキ (@sakaki_0609) 【應援版】影片核對（GEqdABnM61Q）。 手燈色：サカキ標「綠色、黃色、橘色」（緑黄橙），本站為「橙黄緑」。 核對摘要：手燈色與現行一致（僅順序 緑黄橙 vs 橙黄緑）。現行只收錄「1・2・4・2」(n=1,24) 的 sing 與三段副歌的左右揮手 wave (n=7-11,16-18,25-27)；サカキ除了有 n=1,24 的「1, 2, 4, 2」綠字外，還將前後兩段「Za, za, zi, ga, ga...」(n=2,3,20,21,22,23) 標為綠字跟唱＋紫字「（會跳舞的這邊可以跳）」，並將副歌每句開頭的「All night radio / Radio」(n=8,10,16,18,25,27) 標為綠字跟唱，未標示左右揮手。"
+}

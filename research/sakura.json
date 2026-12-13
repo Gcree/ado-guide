@@ -1,0 +1,50 @@
+{
+  "id": "sakura",
+  "updated": "2026-12-13",
+  "sources": [
+    {
+      "url": "https://www.youtube.com/watch?v=cKly9cpMxYg",
+      "who": "サカキ (@sakaki_0609)",
+      "kind": "video",
+      "date": "2025-06-16"
+    }
+  ],
+  "pen": {
+    "colors": [
+      "桃"
+    ],
+    "src": [
+      0
+    ],
+    "sure": true
+  },
+  "status": "",
+  "tips": [
+    "間奏與尾奏喊「Hey! Hey!」"
+  ],
+  "lines": [
+    {
+      "jp": "（間奏）",
+      "acts": [
+        "call"
+      ],
+      "call": "Hey! Hey!",
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "（尾奏）",
+      "acts": [
+        "call"
+      ],
+      "call": "Hey! Hey!",
+      "src": [
+        0
+      ],
+      "sure": true
+    }
+  ],
+  "notes": "サカキ (@sakaki_0609) 【應援版】影片核對（cKly9cpMxYg）。 手燈色與本站一致（桃）。 核對摘要：手燈應援色完全一致（桃）。第 1 段間奏 (n=4) 的「Hey! Hey!」一致，但後續兩處位置相反：サカキ在尾奏 (n=38, 05:08-05:18) 標示藍字「嘿！×14」，而在第 2 段間奏 (n=25, 03:22-03:28) 空白；現行 ado-guide 則在 n=25 標示「Hey! Hey!」，n=38 尾奏無應援。"
+}

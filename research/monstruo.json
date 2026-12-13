@@ -1,0 +1,235 @@
+{
+  "id": "monstruo",
+  "updated": "2026-12-13",
+  "sources": [
+    {
+      "url": "https://www.youtube.com/watch?v=-o8FpgtaQCo",
+      "who": "サカキ (@sakaki_0609)",
+      "kind": "video",
+      "date": "2026-08-14"
+    }
+  ],
+  "pen": {
+    "colors": [
+      "橙",
+      "赤",
+      "黄",
+      "水"
+    ],
+    "src": [
+      0
+    ],
+    "sure": false
+  },
+  "status": "",
+  "tips": [
+    "副歌的「You can't do it」「I can do it」「Oh」與結尾「Ha」「Yeah」跟著一起唱",
+    "第 1 段間奏拍手；第 2 段間奏跳躍並喊「Ay」"
+  ],
+  "lines": [
+    {
+      "jp": "You can't do it",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "I can do it",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "Wake up, MONSTRUO",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "Wake up, MONSTRUO",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "Turn up, go",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "Kick back, boom",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "Hit higher",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "（間奏）",
+      "acts": [
+        "clap"
+      ],
+      "call": "跟著節奏拍手",
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "Fire light it, fire light it",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "Higher get it, higher get it",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "（間奏）",
+      "acts": [
+        "call"
+      ],
+      "call": "跳躍＋Ay",
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "（間奏）",
+      "acts": [
+        "jump"
+      ],
+      "call": "跳躍",
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "Wake up, MONSTRUO",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "Wake up, MONSTRUO",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "Turn up, go",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "Kick back, boom",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "Hit higher",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "Turn up, go",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "Kick back, boom",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "Hit higher",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    }
+  ],
+  "notes": "サカキ (@sakaki_0609) 【應援版】影片核對（-o8FpgtaQCo）。 手燈色：サカキ標「藍色、綠色」（青緑），本站為「橙赤黄水」。 核對摘要：All 15 sing lines in ado-guide (n=20, 22, 28, 30, 32, 45, 47, 59, 61, 67, 69, 71, 73, 75, 77) match Sakaki's blue cues. Missing in ado-guide: Verse 1 call-outs (n=12 'You can't do it', n=14 'I can do it'), Interlude 1 clapping (n=34), and Interlude 2 jumping + 'Ay' ×8 chant (n=51). Penlight differs (Sakaki 青緑 vs ado-guide 橙赤黄水)."
+}

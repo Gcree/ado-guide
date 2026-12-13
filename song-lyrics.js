@@ -45,7 +45,13 @@
       {
         "time": 7.8,
         "jp": "Nah-Nah-Nah-Nah-Nah, Ready for my show",
-        "tr": "Nah-Nah-Nah-Nah-Nah, Ready for my show"
+        "tr": "Nah-Nah-Nah-Nah-Nah, Ready for my show",
+        "acts": [
+          "sing"
+        ],
+        "sing": [
+          "Nah-Nah-Nah-Nah-Nah, Ready for my show"
+        ]
       },
       {
         "time": 11.1,
@@ -162,13 +168,19 @@
           "sing"
         ],
         "sing": [
-          "Shout it out"
+          "Shout it out, Shout it out"
         ]
       },
       {
         "time": 73.17,
         "jp": "Nah-Nah-Nah-Nah-Nah, Ready for my show",
-        "tr": "Nah-Nah-Nah-Nah-Nah, Ready for my show"
+        "tr": "Nah-Nah-Nah-Nah-Nah, Ready for my show",
+        "acts": [
+          "sing"
+        ],
+        "sing": [
+          "Nah-Nah-Nah-Nah-Nah, Ready for my show"
+        ]
       },
       {
         "time": 76.1,
@@ -178,7 +190,7 @@
           "sing"
         ],
         "sing": [
-          "Shout it out"
+          "Shout it out, Shout it out"
         ]
       },
       {
@@ -208,7 +220,13 @@
       {
         "time": 94.95,
         "jp": "Look at me now",
-        "tr": "Look at me now"
+        "tr": "Look at me now",
+        "acts": [
+          "sing"
+        ],
+        "sing": [
+          "Look at me now"
+        ]
       },
       {
         "time": 96,
@@ -253,23 +271,33 @@
       {
         "time": 116.8,
         "jp": "蛇腹刃蛇尾　騙る二枚刃",
-        "tr": "蛇腹刃蛇尾 招搖撞騙的雙面刃"
+        "tr": "蛇腹刃蛇尾 招搖撞騙的雙面刃",
+        "acts": [
+          "clap"
+        ]
       },
       {
         "time": 118.65,
         "jp": "野心家　嫉妬するようなジュース",
-        "tr": "野心家 令人嫉妒的果汁"
+        "tr": "野心家 令人嫉妒的果汁",
+        "acts": [
+          "clap"
+        ]
       },
       {
         "time": 120.45,
         "jp": "たぶらかすな　かっとなっちゃ嫌",
-        "tr": "別耍花招 別發脾氣"
+        "tr": "別耍花招 別發脾氣",
+        "acts": [
+          "clap"
+        ]
       },
       {
         "time": 122.3,
         "jp": "十色のバタフライ (No escape)",
         "tr": "五顏六色的蝴蝶",
         "acts": [
+          "clap",
           "sing"
         ],
         "sing": [
@@ -305,7 +333,13 @@
       {
         "time": 147.7,
         "jp": "Nah-Nah-Nah-Nah-Nah, Ready for my show",
-        "tr": "Nah-Nah-Nah-Nah-Nah, Ready for my show"
+        "tr": "Nah-Nah-Nah-Nah-Nah, Ready for my show",
+        "acts": [
+          "sing"
+        ],
+        "sing": [
+          "Nah-Nah-Nah-Nah-Nah, Ready for my show"
+        ]
       },
       {
         "time": 150.96,
@@ -331,13 +365,19 @@
           "sing"
         ],
         "sing": [
-          "Shout it out"
+          "Shout it out, Shout it out"
         ]
       },
       {
         "time": 162.25,
         "jp": "Nah-Nah-Nah-Nah-Nah, Ready for my show",
-        "tr": "Nah-Nah-Nah-Nah-Nah, Ready for my show"
+        "tr": "Nah-Nah-Nah-Nah-Nah, Ready for my show",
+        "acts": [
+          "sing"
+        ],
+        "sing": [
+          "Nah-Nah-Nah-Nah-Nah, Ready for my show"
+        ]
       },
       {
         "time": 165.25,
@@ -354,7 +394,11 @@
         "jp": "Aye wah oh oh oh",
         "tr": "Aye wah oh oh oh",
         "acts": [
-          "clap"
+          "clap",
+          "sing"
+        ],
+        "sing": [
+          "Aye wah oh oh oh"
         ]
       },
       {
@@ -387,7 +431,11 @@
         "jp": "Shout it out, Shout it out",
         "tr": "Shout it out, Shout it out",
         "acts": [
-          "clap"
+          "clap",
+          "sing"
+        ],
+        "sing": [
+          "Shout it out, Shout it out"
         ]
       }
     ]
@@ -480,7 +528,13 @@
       {
         "time": 50.43,
         "jp": "はぁ？うっせぇうっせぇうっせぇわ",
-        "tr": "哈？吵死了吵死了吵死了啊"
+        "tr": "哈？吵死了吵死了吵死了啊",
+        "acts": [
+          "sing"
+        ],
+        "sing": [
+          "うっせぇうっせぇうっせぇわ"
+        ]
       },
       {
         "time": 53.75,
@@ -595,7 +649,13 @@
       {
         "time": 119.19,
         "jp": "はぁ？うっせぇうっせぇうっせぇわ",
-        "tr": "哈？吵死了吵死了吵死了啊"
+        "tr": "哈？吵死了吵死了吵死了啊",
+        "acts": [
+          "sing"
+        ],
+        "sing": [
+          "うっせぇうっせぇうっせぇわ"
+        ]
       },
       {
         "time": 122.22,
@@ -660,7 +720,13 @@
       {
         "time": 164.36,
         "jp": "うっせぇうっせぇうっせぇわ",
-        "tr": "吵死了吵死了吵死了啊"
+        "tr": "吵死了吵死了吵死了啊",
+        "acts": [
+          "sing"
+        ],
+        "sing": [
+          "うっせぇうっせぇうっせぇわ"
+        ]
       },
       {
         "time": 166.72,
@@ -711,7 +777,12 @@
       {
         "time": 190.31,
         "jp": "（尾奏）",
-        "tr": ""
+        "tr": "",
+        "call": "Hey! Hey!",
+        "acts": [
+          "call"
+        ],
+        "duration": 10.3
       }
     ]
   },
@@ -721,6 +792,15 @@
     "youtubeId": "jg09lNupc1s",
     "duration": 243,
     "lyrics": [
+      {
+        "time": 8,
+        "jp": "（前奏）",
+        "tr": "",
+        "acts": [
+          "call"
+        ],
+        "call": "Hey! Hey!"
+      },
       {
         "time": 15.8,
         "jp": "ロンリー..寄る辺ない侘しさに",
@@ -1060,7 +1140,12 @@
       {
         "time": 230.4,
         "jp": "（尾奏）",
-        "tr": ""
+        "tr": "",
+        "call": "Hey! Hey!",
+        "acts": [
+          "call"
+        ],
+        "duration": 8.3
       }
     ]
   },
@@ -1070,6 +1155,15 @@
     "youtubeId": "hgyGhu49sGc",
     "duration": 182,
     "lyrics": [
+      {
+        "time": 5.3,
+        "jp": "（前奏）",
+        "tr": "",
+        "acts": [
+          "clap"
+        ],
+        "duration": 11.1
+      },
       {
         "time": 16.4,
         "jp": "嫌われないように",
@@ -1277,7 +1371,8 @@
         "jp": "声上げて",
         "tr": "提高音量",
         "acts": [
-          "sing"
+          "sing",
+          "clap"
         ],
         "call": "Wow wow"
       },
@@ -1294,7 +1389,8 @@
         "jp": "手を掲げ",
         "tr": "舉起手來",
         "acts": [
-          "sing"
+          "sing",
+          "clap"
         ],
         "call": "Wow wow"
       },
@@ -1797,14 +1893,15 @@
         "tr": "欸，我看你完全是不懂喔"
       },
       {
-        "time": 5.02,
+        "time": 7.35,
         "jp": "（間奏）",
         "tr": "",
         "acts": [
           "wave",
           "call"
         ],
-        "call": "Hey! Hey!"
+        "call": "Hey! Hey!",
+        "duration": 13.3
       },
       {
         "time": 20.65,
@@ -2133,14 +2230,15 @@
         "tr": "喂，整天在那邊該該叫 那就不要給我低頭啊"
       },
       {
-        "time": 171.03,
+        "time": 173.35,
         "jp": "（間奏）",
         "tr": "",
         "acts": [
           "wave",
           "call"
         ],
-        "call": "Hey! Hey!"
+        "call": "Hey! Hey!",
+        "duration": 17.93
       }
     ]
   },
@@ -2440,7 +2538,8 @@
         ],
         "sing": [
           "アタシは問題作？ アタシは問題作？"
-        ]
+        ],
+        "duration": 3.2
       },
       {
         "time": 153.7,
@@ -2547,6 +2646,15 @@
         "call": "改拍正拍"
       },
       {
+        "time": 17,
+        "jp": "（前奏）",
+        "tr": "",
+        "acts": [
+          "call"
+        ],
+        "call": "Hey! Hey!"
+      },
+      {
         "time": 26.8,
         "jp": "散々な思い出は悲しみを穿つほど",
         "tr": "回憶過於悲慘貫穿了悲傷"
@@ -2579,7 +2687,13 @@
       {
         "time": 45.75,
         "jp": "怒りよ今",
-        "tr": "我的憤怒啊"
+        "tr": "我的憤怒啊",
+        "acts": [
+          "sing"
+        ],
+        "sing": [
+          "怒りよ"
+        ]
       },
       {
         "time": 47.09,
@@ -2734,7 +2848,13 @@
       {
         "time": 125.25,
         "jp": "怒りよ今",
-        "tr": "我的憤怒啊"
+        "tr": "我的憤怒啊",
+        "acts": [
+          "sing"
+        ],
+        "sing": [
+          "怒りよ"
+        ]
       },
       {
         "time": 126.59,
@@ -2882,7 +3002,8 @@
         "tr": "然而、畢竟做夢總是痛苦的",
         "acts": [
           "clap"
-        ]
+        ],
+        "duration": 5.8
       },
       {
         "time": 192.6,
@@ -2983,7 +3104,12 @@
       {
         "time": 227.01,
         "jp": "（尾奏）",
-        "tr": ""
+        "tr": "",
+        "call": "Na-na-na",
+        "acts": [
+          "call"
+        ],
+        "duration": 8.05
       }
     ]
   },
@@ -3012,7 +3138,14 @@
       {
         "time": 12.4,
         "jp": "ほら　Say No　低音響かせろ",
-        "tr": "來吧 Say No 讓低音響徹"
+        "tr": "來吧 Say No 讓低音響徹",
+        "acts": [
+          "sing"
+        ],
+        "sing": [
+          "Say No"
+        ],
+        "duration": 4
       },
       {
         "time": 20.3,
@@ -3092,7 +3225,14 @@
       {
         "time": 61,
         "jp": "ほら　Say No　低音響かせろ",
-        "tr": "來吧 Say No 讓低音響徹"
+        "tr": "來吧 Say No 讓低音響徹",
+        "acts": [
+          "sing"
+        ],
+        "sing": [
+          "Say No"
+        ],
+        "duration": 4
       },
       {
         "time": 71.4,
@@ -3104,7 +3244,8 @@
         "jp": "Woah　踊りだせ　踊りだせ　孤独は殺菌　満員御礼",
         "tr": "Woah 來舞吧 來舞吧 殺滅孤獨這害菌 滿員了謝謝",
         "acts": [
-          "sing"
+          "sing",
+          "jump"
         ],
         "sing": [
           "Woah"
@@ -3115,7 +3256,8 @@
         "jp": "Woah　痛みまで　おシェアで　ここらでバイバイ　Let go",
         "tr": "Woah 就連痛苦 也一併分享 在這說拜拜吧 Let go",
         "acts": [
-          "sing"
+          "sing",
+          "jump"
         ],
         "sing": [
           "Woah"
@@ -3214,23 +3356,28 @@
         "jp": "（間奏）",
         "tr": "",
         "acts": [
-          "clap"
-        ]
+          "clap",
+          "call"
+        ],
+        "call": "Paran-pan-pan"
       },
       {
         "time": 163.7,
         "jp": "半端なら K.O.",
         "tr": "若是半吊子就將其 K.O.",
         "acts": [
-          "clap"
-        ]
+          "clap",
+          "call"
+        ],
+        "call": "Yeah!"
       },
       {
         "time": 172.15,
         "jp": "Woah　踊りだせ　踊りだせ　孤独は殺菌　満員御礼",
         "tr": "Woah 來舞吧 來舞吧 殺滅孤獨 滿員了謝謝",
         "acts": [
-          "sing"
+          "sing",
+          "jump"
         ],
         "sing": [
           "Woah"
@@ -3241,7 +3388,8 @@
         "jp": "Woah　痛みまで　おシェアで　今宵も暗転パーティーだ",
         "tr": "Woah 就連痛苦 也一併分享  今宵是舞臺暗轉的派對",
         "acts": [
-          "sing"
+          "sing",
+          "jump"
         ],
         "sing": [
           "Woah"
@@ -3252,7 +3400,8 @@
         "jp": "Woah　またのお越しを　きっと",
         "tr": "Woah  歡迎下次再來 一定哦",
         "acts": [
-          "sing"
+          "sing",
+          "jump"
         ],
         "sing": [
           "Woah"
@@ -3263,7 +3412,8 @@
         "jp": "Woah　次回までお元気で　ここらでバイバイ　Let go",
         "tr": "Woah 再來之前要多加保重 在這說拜拜吧 Let go",
         "acts": [
-          "sing"
+          "sing",
+          "jump"
         ],
         "sing": [
           "Woah"
@@ -3301,9 +3451,19 @@
         "time": 21.89,
         "jp": "（鼓聲進來）",
         "tr": "",
+        "duration": 11.61,
         "acts": [
           "clap"
         ]
+      },
+      {
+        "time": 33.5,
+        "jp": "（前奏）",
+        "tr": "",
+        "acts": [
+          "call"
+        ],
+        "call": "Hey! Hey!"
       },
       {
         "time": 44.45,
@@ -3644,7 +3804,13 @@
       {
         "time": 108.5,
         "jp": "ギラ　ギラギラ　ギラ",
-        "tr": "閃耀 如此耀眼的 閃耀"
+        "tr": "閃耀 如此耀眼的 閃耀",
+        "acts": [
+          "sing"
+        ],
+        "sing": [
+          "ギラ　ギラギラ　ギラ"
+        ]
       },
       {
         "time": 116.43,
@@ -3805,7 +3971,13 @@
       {
         "time": 241,
         "jp": "ギラ　ギラギラ　ギラ　ギラギラ",
-        "tr": "閃耀 如此耀眼 閃耀 如此耀眼的"
+        "tr": "閃耀 如此耀眼 閃耀 如此耀眼的",
+        "acts": [
+          "sing"
+        ],
+        "sing": [
+          "ギラ　ギラギラ　ギラ"
+        ]
       },
       {
         "time": 250.15,
@@ -3843,22 +4015,46 @@
       {
         "time": 9.86,
         "jp": "(Question 大胆に演じて)",
-        "tr": "(問題 大膽地演繹)"
+        "tr": "(問題 大膽地演繹)",
+        "acts": [
+          "sing"
+        ],
+        "sing": [
+          "(Question 大胆に演じて)"
+        ]
       },
       {
         "time": 12.51,
         "jp": "(Question 他愛のない人生)",
-        "tr": "(問題 不著邊際的人生)"
+        "tr": "(問題 不著邊際的人生)",
+        "acts": [
+          "sing"
+        ],
+        "sing": [
+          "(Question 他愛のない人生)"
+        ]
       },
       {
         "time": 15.01,
         "jp": "(Question 背反と安寧)",
-        "tr": "(問題 矛盾與安寧)"
+        "tr": "(問題 矛盾與安寧)",
+        "acts": [
+          "sing"
+        ],
+        "sing": [
+          "(Question 背反と安寧)"
+        ]
       },
       {
         "time": 17.54,
         "jp": "(Question What? x x x x x)",
-        "tr": "(問題 什麼? x x x x x)"
+        "tr": "(問題 什麼? x x x x x)",
+        "acts": [
+          "sing"
+        ],
+        "sing": [
+          "(Question What? x x x x x)"
+        ]
       },
       {
         "time": 20.1,
@@ -4187,22 +4383,47 @@
       {
         "time": 174.95,
         "jp": "(Question 大胆に演じて)",
-        "tr": "(問題 大膽地演繹)"
+        "tr": "(問題 大膽地演繹)",
+        "acts": [
+          "sing"
+        ],
+        "sing": [
+          "(Question 大胆に演じて)"
+        ]
       },
       {
         "time": 177.07,
         "jp": "(Question 他愛のない人生)",
-        "tr": "(問題 不著邊際的人生)"
+        "tr": "(問題 不著邊際的人生)",
+        "acts": [
+          "sing"
+        ],
+        "sing": [
+          "(Question 他愛のない人生)"
+        ]
       },
       {
         "time": 179.53,
         "jp": "(Question 背反と安寧)",
-        "tr": "(問題 違背與安寧)"
+        "tr": "(問題 違背與安寧)",
+        "acts": [
+          "sing"
+        ],
+        "sing": [
+          "(Question 背反と安寧)"
+        ]
       },
       {
         "time": 182.1,
         "jp": "(Question What? x x x x x)",
-        "tr": "(問題 什麼? x x x x x)"
+        "tr": "(問題 什麼? x x x x x)",
+        "acts": [
+          "sing"
+        ],
+        "sing": [
+          "(Question What? x x x x x)"
+        ],
+        "duration": 3.9
       }
     ]
   },
@@ -4502,7 +4723,12 @@
       {
         "time": 237.91,
         "jp": "（尾奏）",
-        "tr": ""
+        "tr": "",
+        "call": "Hey! Hey!",
+        "acts": [
+          "call"
+        ],
+        "duration": 10
       }
     ]
   },
@@ -4652,7 +4878,13 @@
       {
         "time": 97.5,
         "jp": "アイアイア　アイアイア　アイアイア　アイアイア",
-        "tr": "Ai Ai A Ai Ai A Ai Ai A Ai Ai A"
+        "tr": "Ai Ai A Ai Ai A Ai Ai A Ai Ai A",
+        "acts": [
+          "sing"
+        ],
+        "sing": [
+          "アイアイア　アイアイア　アイアイア　アイアイア"
+        ]
       },
       {
         "time": 100.6,
@@ -4902,54 +5134,85 @@
         "jp": "（前奏）",
         "tr": "",
         "acts": [
-          "clap"
+          "clap",
+          "sing"
         ],
-        "call": "踏腳＋拍手"
+        "call": "踏腳＋拍手・Wow-oh"
       },
       {
         "time": 36.85,
         "jp": "何か変えなきゃって生き急いでは",
-        "tr": "急於改變些什麼而匆忙地活著"
+        "tr": "急於改變些什麼而匆忙地活著",
+        "acts": [
+          "clap"
+        ]
       },
       {
         "time": 41.4,
         "jp": "笑われながら夢を見た",
-        "tr": "一邊被嘲笑一邊夢想著"
+        "tr": "一邊被嘲笑一邊夢想著",
+        "acts": [
+          "clap"
+        ]
       },
       {
         "time": 46,
         "jp": "ライトの光は羽のようでさ",
-        "tr": "燈光像羽毛一樣輕盈"
+        "tr": "燈光像羽毛一樣輕盈",
+        "acts": [
+          "clap"
+        ]
       },
       {
         "time": 49.8,
         "jp": "Ah　夢に見た君はロックンロールスター",
-        "tr": "啊 夢中所見的你是搖滾巨星"
+        "tr": "啊 夢中所見的你是搖滾巨星",
+        "acts": [
+          "clap"
+        ]
       },
       {
         "time": 64.3,
         "jp": "全部思う様　こなせるなら",
-        "tr": "如果一切都能如願以償"
+        "tr": "如果一切都能如願以償",
+        "acts": [
+          "clap"
+        ]
       },
       {
         "time": 68.8,
         "jp": "きっと世界は響かない",
-        "tr": "那麼世界肯定不會有回響"
+        "tr": "那麼世界肯定不會有回響",
+        "acts": [
+          "clap"
+        ]
       },
       {
         "time": 73.3,
         "jp": "多くの孤独も重ね合えば",
-        "tr": "眾多的孤獨若能疊加在一起"
+        "tr": "眾多的孤獨若能疊加在一起",
+        "acts": [
+          "clap"
+        ]
       },
       {
         "time": 78,
         "jp": "愛とも言える咆哮になる",
-        "tr": "也能成為稱之為”愛“的咆哮"
+        "tr": "也能成為稱之為”愛“的咆哮",
+        "acts": [
+          "clap"
+        ]
       },
       {
         "time": 82.35,
         "jp": "今夜アタシはロックスター",
-        "tr": "今晚我就是搖滾巨星"
+        "tr": "今晚我就是搖滾巨星",
+        "acts": [
+          "sing"
+        ],
+        "sing": [
+          "今夜アタシはロックスター"
+        ]
       },
       {
         "time": 86.6,
@@ -4964,7 +5227,13 @@
       {
         "time": 91.55,
         "jp": "Hey you　一人じゃないのさ",
-        "tr": "嘿 你並不孤單哦"
+        "tr": "嘿 你並不孤單哦",
+        "acts": [
+          "sing"
+        ],
+        "sing": [
+          "Hey you　一人じゃないのさ"
+        ]
       },
       {
         "time": 95.55,
@@ -4981,34 +5250,50 @@
         "jp": "（間奏）",
         "tr": "",
         "acts": [
-          "clap"
+          "clap",
+          "sing"
         ],
-        "call": "踏腳＋拍手"
+        "call": "踏腳＋拍手・Wow-oh"
       },
       {
         "time": 120.25,
         "jp": "ああもう　あれこれ五月蝿くってさ",
-        "tr": "啊啊 真是的 說三道四的 吵死人了啊"
+        "tr": "啊啊 真是的 說三道四的 吵死人了啊",
+        "acts": [
+          "clap"
+        ]
       },
       {
         "time": 124.85,
         "jp": "きっと奴らはキリがない",
-        "tr": "那些傢伙肯定沒完沒了"
+        "tr": "那些傢伙肯定沒完沒了",
+        "acts": [
+          "clap"
+        ]
       },
       {
         "time": 129.35,
         "jp": "愛すべきものは見えてるから",
-        "tr": "因為值得愛的東西我已經看見了"
+        "tr": "因為值得愛的東西我已經看見了",
+        "acts": [
+          "clap"
+        ]
       },
       {
         "time": 133.9,
         "jp": "助言はいらない",
-        "tr": "不需要任何建議"
+        "tr": "不需要任何建議",
+        "acts": [
+          "clap"
+        ]
       },
       {
         "time": 136.72,
         "jp": "君とアタシでいい",
-        "tr": "有你和我便已足夠"
+        "tr": "有你和我便已足夠",
+        "acts": [
+          "clap"
+        ]
       },
       {
         "time": 140.45,
@@ -5017,7 +5302,8 @@
         "acts": [
           "clap"
         ],
-        "call": "踏腳＋拍手"
+        "call": "踏腳＋拍手",
+        "duration": 16.65
       },
       {
         "time": 159,
@@ -5046,7 +5332,13 @@
       {
         "time": 177.15,
         "jp": "今夜アタシはロックスター",
-        "tr": "今晚我就是搖滾巨星"
+        "tr": "今晚我就是搖滾巨星",
+        "acts": [
+          "sing"
+        ],
+        "sing": [
+          "今夜アタシはロックスター"
+        ]
       },
       {
         "time": 181.45,
@@ -5061,7 +5353,13 @@
       {
         "time": 186.35,
         "jp": "Hey you　一人じゃないのさ",
-        "tr": "嘿 你並不孤單哦"
+        "tr": "嘿 你並不孤單哦",
+        "acts": [
+          "sing"
+        ],
+        "sing": [
+          "Hey you　一人じゃないのさ"
+        ]
       },
       {
         "time": 190.35,
@@ -5227,7 +5525,11 @@
       {
         "time": 82,
         "jp": "Stay gold",
-        "tr": "保持純真"
+        "tr": "保持純真",
+        "call": "wow wow",
+        "acts": [
+          "sing"
+        ]
       },
       {
         "time": 88.8,
@@ -5282,16 +5584,16 @@
       {
         "time": 136.7,
         "jp": "Go for gold",
-        "tr": "追求輝煌",
-        "acts": [
-          "sing"
-        ],
-        "call": "wow wow"
+        "tr": "追求輝煌"
       },
       {
         "time": 143.7,
         "jp": "Stay gold",
-        "tr": "保持純真"
+        "tr": "保持純真",
+        "call": "wow wow",
+        "acts": [
+          "sing"
+        ]
       },
       {
         "time": 148.2,
@@ -5320,7 +5622,11 @@
       {
         "time": 164.4,
         "jp": "Stay gold",
-        "tr": "保持純真"
+        "tr": "保持純真",
+        "call": "wow wow",
+        "acts": [
+          "sing"
+        ]
       },
       {
         "time": 171.1,
@@ -5353,7 +5659,11 @@
       {
         "time": 191.7,
         "jp": "Stay gold",
-        "tr": "保持純真"
+        "tr": "保持純真",
+        "call": "wow wow",
+        "acts": [
+          "sing"
+        ]
       },
       {
         "time": 198.5,
@@ -5401,7 +5711,13 @@
       {
         "time": 13.56,
         "jp": "溢れる Terror, Terror",
-        "tr": "滿溢位的恐懼"
+        "tr": "滿溢位的恐懼",
+        "acts": [
+          "sing"
+        ],
+        "sing": [
+          "Terror, Terror"
+        ]
       },
       {
         "time": 15.26,
@@ -5411,7 +5727,13 @@
       {
         "time": 17.34,
         "jp": "Get out. Get out.",
-        "tr": "速速退散 速速退散"
+        "tr": "速速退散 速速退散",
+        "acts": [
+          "sing"
+        ],
+        "sing": [
+          "Get out. Get out."
+        ]
       },
       {
         "time": 18.12,
@@ -5461,7 +5783,13 @@
       {
         "time": 31.74,
         "jp": "Flash back",
-        "tr": "回憶閃現"
+        "tr": "回憶閃現",
+        "acts": [
+          "sing"
+        ],
+        "sing": [
+          "Flash back"
+        ]
       },
       {
         "time": 33.44,
@@ -5526,12 +5854,24 @@
       {
         "time": 63.68,
         "jp": "何度だって颯爽と Coming back",
-        "tr": "無數次瀟灑地 重回戰場"
+        "tr": "無數次瀟灑地 重回戰場",
+        "acts": [
+          "sing"
+        ],
+        "sing": [
+          "Coming back"
+        ]
       },
       {
         "time": 66.4,
         "jp": "あんなこんな難題もクリア",
-        "tr": "再難再複雜的難題也能解決"
+        "tr": "再難再複雜的難題也能解決",
+        "acts": [
+          "sing"
+        ],
+        "sing": [
+          "クリア"
+        ]
       },
       {
         "time": 68.96,
@@ -5546,12 +5886,24 @@
       {
         "time": 74.7,
         "jp": "何度だって堂々と Show you now",
-        "tr": "無數次從容地 展現給你看"
+        "tr": "無數次從容地 展現給你看",
+        "acts": [
+          "sing"
+        ],
+        "sing": [
+          "Show you now"
+        ]
       },
       {
         "time": 77.38,
         "jp": "あんなこんな強敵も撃破",
-        "tr": "再強再大的敵人也能擊敗"
+        "tr": "再強再大的敵人也能擊敗",
+        "acts": [
+          "sing"
+        ],
+        "sing": [
+          "撃破"
+        ]
       },
       {
         "time": 80.22,
@@ -5721,12 +6073,24 @@
       {
         "time": 166.14,
         "jp": "何度だって颯爽と Coming back",
-        "tr": "無數次瀟灑地 重回戰場"
+        "tr": "無數次瀟灑地 重回戰場",
+        "acts": [
+          "sing"
+        ],
+        "sing": [
+          "Coming back"
+        ]
       },
       {
         "time": 168.42,
         "jp": "あんなこんな難題もクリア",
-        "tr": "再難再複雜的難題也能解決"
+        "tr": "再難再複雜的難題也能解決",
+        "acts": [
+          "sing"
+        ],
+        "sing": [
+          "クリア"
+        ]
       },
       {
         "time": 171,
@@ -5742,12 +6106,24 @@
       {
         "time": 176.702,
         "jp": "何度だって堂々と Show you now",
-        "tr": "無數次從容地 展現給你看"
+        "tr": "無數次從容地 展現給你看",
+        "acts": [
+          "sing"
+        ],
+        "sing": [
+          "Show you now"
+        ]
       },
       {
         "time": 179.42,
         "jp": "あんなこんな強敵も撃破",
-        "tr": "再強再大的敵人也能擊敗"
+        "tr": "再強再大的敵人也能擊敗",
+        "acts": [
+          "sing"
+        ],
+        "sing": [
+          "撃破"
+        ]
       },
       {
         "time": 182.1,
@@ -5972,6 +6348,15 @@
     "duration": 199,
     "lyrics": [
       {
+        "time": 5,
+        "jp": "（前奏）",
+        "tr": "",
+        "acts": [
+          "call"
+        ],
+        "call": "Hey! Hey!"
+      },
+      {
         "time": 14.67,
         "jp": "もう幾度 幾十度噛んだ下唇に",
         "tr": "咬了不知多少次、幾十次的下唇"
@@ -6026,7 +6411,11 @@
       {
         "time": 51.7,
         "jp": "星はそれぞれに水平線を飾る",
-        "tr": "星辰各自點綴著水平線"
+        "tr": "星辰各自點綴著水平線",
+        "call": "Woah",
+        "acts": [
+          "call"
+        ]
       },
       {
         "time": 57.17,
@@ -6055,7 +6444,8 @@
         "acts": [
           "call"
         ],
-        "call": "Hey! Hey!"
+        "call": "Hey! Hey!",
+        "duration": 12
       },
       {
         "time": 94.7,
@@ -6132,7 +6522,11 @@
       {
         "time": 144.5,
         "jp": "星はそれぞれに水平線を飾る",
-        "tr": "星辰各自點綴著水平線"
+        "tr": "星辰各自點綴著水平線",
+        "call": "Woah",
+        "acts": [
+          "call"
+        ]
       },
       {
         "time": 150.06,
@@ -6162,7 +6556,12 @@
       {
         "time": 172.72,
         "jp": "（尾奏）",
-        "tr": ""
+        "tr": "",
+        "call": "Hey! Hey!",
+        "acts": [
+          "call"
+        ],
+        "duration": 15
       }
     ]
   },
@@ -6230,7 +6629,13 @@
       {
         "time": 31.16,
         "jp": "You can't do it",
-        "tr": "你做不到"
+        "tr": "你做不到",
+        "acts": [
+          "sing"
+        ],
+        "sing": [
+          "You can't do it"
+        ]
       },
       {
         "time": 33,
@@ -6240,7 +6645,13 @@
       {
         "time": 35.14,
         "jp": "I can do it",
-        "tr": "我做得到"
+        "tr": "我做得到",
+        "acts": [
+          "sing"
+        ],
+        "sing": [
+          "I can do it"
+        ]
       },
       {
         "time": 36.7,
@@ -6370,7 +6781,10 @@
       {
         "time": 67.63,
         "jp": "（間奏）",
-        "tr": ""
+        "tr": "",
+        "acts": [
+          "clap"
+        ]
       },
       {
         "time": 78.9,
@@ -6465,9 +6879,14 @@
         "tr": "在此露出獠牙 怪物"
       },
       {
-        "time": 112.6,
+        "time": 120,
         "jp": "（間奏）",
-        "tr": ""
+        "tr": "",
+        "call": "Ay",
+        "acts": [
+          "jump",
+          "call"
+        ]
       },
       {
         "time": 135.1,
@@ -7032,13 +7451,14 @@
     "duration": 179,
     "lyrics": [
       {
-        "time": 0,
+        "time": 6.4,
         "jp": "（前奏）",
         "tr": "",
         "acts": [
           "clap"
         ],
-        "call": "拍到 Yeah 為止"
+        "call": "拍到 Yeah 為止",
+        "duration": 16.9
       },
       {
         "time": 24.95,
@@ -7107,27 +7527,39 @@
         "jp": "Check it lout lout!",
         "tr": "Check it lout lout!",
         "acts": [
-          "gesture"
+          "gesture",
+          "sing"
         ],
-        "call": "跟 Ado 轉手臂"
+        "call": "跟 Ado 轉手臂",
+        "sing": [
+          "Check it lout lout!"
+        ]
       },
       {
         "time": 54.26,
         "jp": "Check it lout lout!",
         "tr": "Check it lout lout!",
         "acts": [
-          "gesture"
+          "gesture",
+          "sing"
         ],
-        "call": "跟 Ado 轉手臂"
+        "call": "跟 Ado 轉手臂",
+        "sing": [
+          "Check it lout lout!"
+        ]
       },
       {
         "time": 55.86,
         "jp": "Check it lout lout Yeah",
         "tr": "Check it lout lout Yeah",
         "acts": [
-          "gesture"
+          "gesture",
+          "sing"
         ],
-        "call": "跟 Ado 轉手臂"
+        "call": "跟 Ado 轉手臂",
+        "sing": [
+          "Check it lout lout Yeah"
+        ]
       },
       {
         "time": 57.9,
@@ -7326,27 +7758,39 @@
         "jp": "Check it lout lout!",
         "tr": "Check it lout lout!",
         "acts": [
-          "gesture"
+          "gesture",
+          "sing"
         ],
-        "call": "跟 Ado 轉手臂"
+        "call": "跟 Ado 轉手臂",
+        "sing": [
+          "Check it lout lout!"
+        ]
       },
       {
         "time": 135.26,
         "jp": "Check it lout lout!",
         "tr": "Check it lout lout!",
         "acts": [
-          "gesture"
+          "gesture",
+          "sing"
         ],
-        "call": "跟 Ado 轉手臂"
+        "call": "跟 Ado 轉手臂",
+        "sing": [
+          "Check it lout lout!"
+        ]
       },
       {
         "time": 136.86,
         "jp": "Check it lout lout Yeah",
         "tr": "Check it lout lout Yeah",
         "acts": [
-          "gesture"
+          "gesture",
+          "sing"
         ],
-        "call": "跟 Ado 轉手臂"
+        "call": "跟 Ado 轉手臂",
+        "sing": [
+          "Check it lout lout Yeah"
+        ]
       },
       {
         "time": 138.9,
@@ -7616,7 +8060,13 @@
       {
         "time": 57.322,
         "jp": "ショコラカタブラ",
-        "tr": "Chocolat Cadabra"
+        "tr": "Chocolat Cadabra",
+        "acts": [
+          "sing"
+        ],
+        "sing": [
+          "ショコラカタブラ"
+        ]
       },
       {
         "time": 60.25,
@@ -7814,7 +8264,13 @@
       {
         "time": 143.3,
         "jp": "ショコラカタブラ",
-        "tr": "Chocolat Cadabra"
+        "tr": "Chocolat Cadabra",
+        "acts": [
+          "sing"
+        ],
+        "sing": [
+          "ショコラカタブラ"
+        ]
       },
       {
         "time": 145.5,
@@ -8744,7 +9200,11 @@
       {
         "time": 28.1,
         "jp": "（間奏）",
-        "tr": ""
+        "tr": "",
+        "call": "Hey! Hey!",
+        "acts": [
+          "call"
+        ]
       },
       {
         "time": 40.51,
@@ -8849,7 +9309,11 @@
       {
         "time": 110.86,
         "jp": "（間奏）",
-        "tr": ""
+        "tr": "",
+        "call": "Hey! Hey!",
+        "acts": [
+          "call"
+        ]
       },
       {
         "time": 119.45,
@@ -8864,17 +9328,26 @@
       {
         "time": 131.76,
         "jp": "明日を繋いだ指で",
-        "tr": "與明日相連的指尖"
+        "tr": "與明日相連的指尖",
+        "acts": [
+          "clap"
+        ]
       },
       {
         "time": 134.46,
         "jp": "取りこぼしてきたものを数えてしまう",
-        "tr": "細數著那些遺落的事物"
+        "tr": "細數著那些遺落的事物",
+        "acts": [
+          "clap"
+        ]
       },
       {
         "time": 139.99,
         "jp": "虚しさのままに",
-        "tr": "如虛無一般"
+        "tr": "如虛無一般",
+        "acts": [
+          "clap"
+        ]
       },
       {
         "time": 144.8,
@@ -8949,7 +9422,11 @@
       {
         "time": 189.44,
         "jp": "（間奏）",
-        "tr": ""
+        "tr": "",
+        "call": "Hey! Hey!",
+        "acts": [
+          "call"
+        ]
       },
       {
         "time": 198.45,
@@ -9019,7 +9496,12 @@
       {
         "time": 253.64,
         "jp": "（尾奏）",
-        "tr": ""
+        "tr": "",
+        "call": "Hey! Hey!",
+        "acts": [
+          "call"
+        ],
+        "duration": 8.4
       }
     ]
   },
@@ -9057,7 +9539,11 @@
       {
         "time": 19.15,
         "jp": "他の追随許さないウタの綴るサプライズ",
-        "tr": "以後無來者的歌曲點綴的驚喜"
+        "tr": "以後無來者的歌曲點綴的驚喜",
+        "call": "ヤバい！",
+        "acts": [
+          "call"
+        ]
       },
       {
         "time": 22.15,
@@ -9077,7 +9563,13 @@
       {
         "time": 30.45,
         "jp": "手間取らせないで Be my good boys & girls",
-        "tr": "別再掙扎了 Be my good boys & girls"
+        "tr": "別再掙扎了 Be my good boys & girls",
+        "acts": [
+          "sing"
+        ],
+        "sing": [
+          "Be my good boys & girls"
+        ]
       },
       {
         "time": 35.7,
@@ -9099,19 +9591,33 @@
         "jp": "I wanna make your day, Do my thing　堂々と",
         "tr": "I wanna make your day, Do my thing 堂堂正正地",
         "acts": [
-          "call"
+          "call",
+          "sing"
         ],
-        "call": "Hey"
+        "call": "Hey",
+        "sing": [
+          "堂々と"
+        ]
       },
       {
         "time": 51.85,
         "jp": "ねえ教えて何がいけないの？",
-        "tr": "吶 告訴我有甚麼不可以的?"
+        "tr": "吶 告訴我有甚麼不可以的?",
+        "acts": [
+          "sing"
+        ],
+        "sing": [
+          "いけないの？"
+        ]
       },
       {
         "time": 54.3,
         "jp": "この場はユートピア　だって望み通りでしょ？",
-        "tr": "這地方是理想鄉 因為就正如所想所望吧?"
+        "tr": "這地方是理想鄉 因為就正如所想所望吧?",
+        "call": "Haha!",
+        "acts": [
+          "call"
+        ]
       },
       {
         "time": 59.65,
@@ -9221,19 +9727,33 @@
         "jp": "I wanna make your day, Do my thing　堂々と",
         "tr": "I wanna make your day, Do my thing 堂堂正正地",
         "acts": [
-          "call"
+          "call",
+          "sing"
         ],
-        "call": "Hey"
+        "call": "Hey",
+        "sing": [
+          "堂々と"
+        ]
       },
       {
         "time": 108.5,
         "jp": "ねえ教えて何がいけないの？",
-        "tr": "吶 告訴我有甚麼不可以的?"
+        "tr": "吶 告訴我有甚麼不可以的?",
+        "acts": [
+          "sing"
+        ],
+        "sing": [
+          "いけないの？"
+        ]
       },
       {
         "time": 110.85,
         "jp": "この場はユートピア　だって望み通りでしょ？",
-        "tr": "這地方是理想鄉 因為就正如所想所望吧?"
+        "tr": "這地方是理想鄉 因為就正如所想所望吧?",
+        "call": "Haha!",
+        "acts": [
+          "call"
+        ]
       },
       {
         "time": 116.25,
@@ -10229,12 +10749,24 @@
       {
         "time": 3.55,
         "jp": "za za zi ga ga za za zi ga ga tune tune",
-        "tr": "za za zi ga ga za za zi ga ga tune tune"
+        "tr": "za za zi ga ga za za zi ga ga tune tune",
+        "acts": [
+          "sing"
+        ],
+        "sing": [
+          "za za zi ga ga za za zi ga ga tune tune"
+        ]
       },
       {
         "time": 7.6,
         "jp": "za za zi ga ga za za zi ga ga",
-        "tr": "za za zi ga ga za za zi ga ga"
+        "tr": "za za zi ga ga za za zi ga ga",
+        "acts": [
+          "sing"
+        ],
+        "sing": [
+          "za za zi ga ga za za zi ga ga"
+        ]
       },
       {
         "time": 10.9,
@@ -10265,9 +10797,13 @@
         "jp": "All night radio　少しノイズある音色",
         "tr": "All night radio 有點混雜的音色",
         "acts": [
-          "wave"
+          "wave",
+          "sing"
         ],
-        "call": "從左邊開始揮"
+        "call": "從左邊開始揮",
+        "sing": [
+          "All night radio"
+        ]
       },
       {
         "time": 49.85,
@@ -10282,7 +10818,11 @@
         "jp": "All night radio　最高の仲間いる放送局(ステイション)",
         "tr": "All night radio 有最佳拍檔在的廣播電台",
         "acts": [
-          "wave"
+          "wave",
+          "sing"
+        ],
+        "sing": [
+          "All night radio"
         ]
       },
       {
@@ -10291,7 +10831,8 @@
         "tr": "接下來 今晚也會用我的聲音 在黑暗中炒熱氣氛",
         "acts": [
           "wave"
-        ]
+        ],
+        "duration": 7
       },
       {
         "time": 76.5,
@@ -10318,9 +10859,13 @@
         "jp": "All night radio　あの夜であえるステージ・ショー",
         "tr": "All night radio 夜晚才能相見的舞台秀",
         "acts": [
-          "wave"
+          "wave",
+          "sing"
         ],
-        "call": "從左邊開始揮"
+        "call": "從左邊開始揮",
+        "sing": [
+          "All night radio"
+        ]
       },
       {
         "time": 114.85,
@@ -10335,7 +10880,11 @@
         "jp": "All night radio　飾らぬ自分でいいんだよ",
         "tr": "All night radio 不用修飾 做原本的自己就好",
         "acts": [
-          "wave"
+          "wave",
+          "sing"
+        ],
+        "sing": [
+          "All night radio"
         ]
       },
       {
@@ -10346,22 +10895,46 @@
       {
         "time": 141.8,
         "jp": "za za zi ga ga za za zi ga ga tune tune",
-        "tr": "za za zi ga ga za za zi ga ga tune tune"
+        "tr": "za za zi ga ga za za zi ga ga tune tune",
+        "acts": [
+          "sing"
+        ],
+        "sing": [
+          "za za zi ga ga za za zi ga ga tune tune"
+        ]
       },
       {
         "time": 145.85,
         "jp": "za za zi ga ga za za zi ga ga tune tune",
-        "tr": "za za zi ga ga za za zi ga ga tune tune"
+        "tr": "za za zi ga ga za za zi ga ga tune tune",
+        "acts": [
+          "sing"
+        ],
+        "sing": [
+          "za za zi ga ga za za zi ga ga tune tune"
+        ]
       },
       {
         "time": 149.9,
         "jp": "za za zi ga ga za za zi ga ga tune tune",
-        "tr": "za za zi ga ga za za zi ga ga tune tune"
+        "tr": "za za zi ga ga za za zi ga ga tune tune",
+        "acts": [
+          "sing"
+        ],
+        "sing": [
+          "za za zi ga ga za za zi ga ga tune tune"
+        ]
       },
       {
         "time": 154,
         "jp": "za za zi ga ga… All night",
-        "tr": "za za zi ga ga… 整個徹夜"
+        "tr": "za za zi ga ga… 整個徹夜",
+        "acts": [
+          "sing"
+        ],
+        "sing": [
+          "za za zi ga ga"
+        ]
       },
       {
         "time": 159.85,
@@ -10379,9 +10952,13 @@
         "jp": "radio　あの夜であえるステージ・ショー",
         "tr": "radio 夜晚才能相見的舞台秀",
         "acts": [
-          "wave"
+          "wave",
+          "sing"
         ],
-        "call": "從左邊開始揮"
+        "call": "從左邊開始揮",
+        "sing": [
+          "radio"
+        ]
       },
       {
         "time": 167.7,
@@ -10396,7 +10973,11 @@
         "jp": "All night radio　飾らぬ自分でいいんだよ",
         "tr": "All night radio 不用修飾 做原本的自己就好",
         "acts": [
-          "wave"
+          "wave",
+          "sing"
+        ],
+        "sing": [
+          "All night radio"
         ]
       },
       {
@@ -10436,7 +11017,8 @@
         "tr": "已崩壞 已崩壞了 在這個世界裡 你在微笑 我什麽都看不見",
         "acts": [
           "listen"
-        ]
+        ],
+        "duration": 11.2
       },
       {
         "time": 30.21,
@@ -10588,7 +11170,8 @@
         "tr": "告訴我 告訴我 在我身體裡的究竟是誰?",
         "acts": [
           "listen"
-        ]
+        ],
+        "duration": 12.1
       },
       {
         "time": 231.03,
@@ -10894,12 +11477,24 @@
       {
         "time": 73,
         "jp": "言うも愚か value value",
-        "tr": "不用多說 value value"
+        "tr": "不用多說 value value",
+        "acts": [
+          "sing"
+        ],
+        "sing": [
+          "value value"
+        ]
       },
       {
         "time": 75.95,
         "jp": "差し当たり value value",
-        "tr": "面對當下 value value"
+        "tr": "面對當下 value value",
+        "acts": [
+          "sing"
+        ],
+        "sing": [
+          "value value"
+        ]
       },
       {
         "time": 79.2,
@@ -11029,22 +11624,46 @@
       {
         "time": 168.85,
         "jp": "言うも愚か value value",
-        "tr": "不用多說 value value"
+        "tr": "不用多說 value value",
+        "acts": [
+          "sing"
+        ],
+        "sing": [
+          "value value"
+        ]
       },
       {
         "time": 171.85,
         "jp": "差し当たり value value",
-        "tr": "面對當下 value value"
+        "tr": "面對當下 value value",
+        "acts": [
+          "sing"
+        ],
+        "sing": [
+          "value value"
+        ]
       },
       {
         "time": 174.9,
         "jp": "まるでそう like you like you",
-        "tr": "就是這樣 like you like you"
+        "tr": "就是這樣 like you like you",
+        "acts": [
+          "sing"
+        ],
+        "sing": [
+          "like you like you"
+        ]
       },
       {
         "time": 177.78,
         "jp": "炙り出すの value value",
-        "tr": "顯現出的 value value"
+        "tr": "顯現出的 value value",
+        "acts": [
+          "sing"
+        ],
+        "sing": [
+          "value value"
+        ]
       },
       {
         "time": 181.67,
@@ -11103,12 +11722,24 @@
       {
         "time": 36.85,
         "jp": "MIRROR MIRROR, dance in the mirror",
-        "tr": "鏡子啊鏡子，在鏡中起舞吧"
+        "tr": "鏡子啊鏡子，在鏡中起舞吧",
+        "acts": [
+          "sing"
+        ],
+        "sing": [
+          "MIRROR MIRROR, dance in the mirror"
+        ]
       },
       {
         "time": 39.09,
         "jp": "MIRROR MIRROR, dance in the mirror",
-        "tr": "鏡子啊鏡子，在鏡中起舞吧"
+        "tr": "鏡子啊鏡子，在鏡中起舞吧",
+        "acts": [
+          "sing"
+        ],
+        "sing": [
+          "MIRROR MIRROR, dance in the mirror"
+        ]
       },
       {
         "time": 40.95,
@@ -11118,12 +11749,24 @@
       {
         "time": 45.15,
         "jp": "KIRA KIRA,dance on the floor",
-        "tr": "閃閃發光，在舞池上起舞吧"
+        "tr": "閃閃發光，在舞池上起舞吧",
+        "acts": [
+          "sing"
+        ],
+        "sing": [
+          "KIRA KIRA,dance on the floor"
+        ]
       },
       {
         "time": 47.45,
         "jp": "KIRA KIRA,dance on the floor",
-        "tr": "閃閃發光，在舞池上起舞吧"
+        "tr": "閃閃發光，在舞池上起舞吧",
+        "acts": [
+          "sing"
+        ],
+        "sing": [
+          "KIRA KIRA,dance on the floor"
+        ]
       },
       {
         "time": 49.35,
@@ -11170,12 +11813,24 @@
       {
         "time": 72.55,
         "jp": "MIRROR MIRROR, dance in the mirror",
-        "tr": "鏡子啊鏡子，在鏡中起舞吧"
+        "tr": "鏡子啊鏡子，在鏡中起舞吧",
+        "acts": [
+          "sing"
+        ],
+        "sing": [
+          "MIRROR MIRROR, dance in the mirror"
+        ]
       },
       {
         "time": 74.85,
         "jp": "MIRROR MIRROR, dance in the mirror",
-        "tr": "鏡子啊鏡子，在鏡中起舞吧"
+        "tr": "鏡子啊鏡子，在鏡中起舞吧",
+        "acts": [
+          "sing"
+        ],
+        "sing": [
+          "MIRROR MIRROR, dance in the mirror"
+        ]
       },
       {
         "time": 76.65,
@@ -11185,12 +11840,24 @@
       {
         "time": 81,
         "jp": "KIRA KIRA,dance on the floor",
-        "tr": "閃閃發光，在舞池上起舞吧"
+        "tr": "閃閃發光，在舞池上起舞吧",
+        "acts": [
+          "sing"
+        ],
+        "sing": [
+          "KIRA KIRA,dance on the floor"
+        ]
       },
       {
         "time": 83.31,
         "jp": "KIRA KIRA,dance on the floor",
-        "tr": "閃閃發光，在舞池上起舞吧"
+        "tr": "閃閃發光，在舞池上起舞吧",
+        "acts": [
+          "sing"
+        ],
+        "sing": [
+          "KIRA KIRA,dance on the floor"
+        ]
       },
       {
         "time": 85.15,
@@ -11263,12 +11930,24 @@
       {
         "time": 118.8,
         "jp": "MIRROR MIRROR, dance in the mirror",
-        "tr": "鏡子啊鏡子，在鏡中起舞吧"
+        "tr": "鏡子啊鏡子，在鏡中起舞吧",
+        "acts": [
+          "sing"
+        ],
+        "sing": [
+          "MIRROR MIRROR, dance in the mirror"
+        ]
       },
       {
         "time": 121,
         "jp": "MIRROR MIRROR, dance in the mirror",
-        "tr": "鏡子啊鏡子，在鏡中起舞吧"
+        "tr": "鏡子啊鏡子，在鏡中起舞吧",
+        "acts": [
+          "sing"
+        ],
+        "sing": [
+          "MIRROR MIRROR, dance in the mirror"
+        ]
       },
       {
         "time": 123,
@@ -11278,12 +11957,24 @@
       {
         "time": 127.35,
         "jp": "KIRA KIRA,dance on the floor",
-        "tr": "閃閃發光，在舞池上起舞吧"
+        "tr": "閃閃發光，在舞池上起舞吧",
+        "acts": [
+          "sing"
+        ],
+        "sing": [
+          "KIRA KIRA,dance on the floor"
+        ]
       },
       {
         "time": 129.5,
         "jp": "KIRA KIRA,dance on the floor",
-        "tr": "閃閃發光，在舞池上起舞吧"
+        "tr": "閃閃發光，在舞池上起舞吧",
+        "acts": [
+          "sing"
+        ],
+        "sing": [
+          "KIRA KIRA,dance on the floor"
+        ]
       },
       {
         "time": 131.4,
@@ -11293,12 +11984,24 @@
       {
         "time": 135.6,
         "jp": "MIRROR MIRROR, dance in the mirror",
-        "tr": "鏡子啊鏡子，在鏡中起舞吧"
+        "tr": "鏡子啊鏡子，在鏡中起舞吧",
+        "acts": [
+          "sing"
+        ],
+        "sing": [
+          "MIRROR MIRROR, dance in the mirror"
+        ]
       },
       {
         "time": 137.8,
         "jp": "MIRROR MIRROR, dance in the mirror",
-        "tr": "鏡子啊鏡子，在鏡中起舞吧"
+        "tr": "鏡子啊鏡子，在鏡中起舞吧",
+        "acts": [
+          "sing"
+        ],
+        "sing": [
+          "MIRROR MIRROR, dance in the mirror"
+        ]
       },
       {
         "time": 139.85,
@@ -11308,12 +12011,24 @@
       {
         "time": 144.25,
         "jp": "KIRA KIRA,dance on the floor",
-        "tr": "閃閃發光，在舞池上起舞吧"
+        "tr": "閃閃發光，在舞池上起舞吧",
+        "acts": [
+          "sing"
+        ],
+        "sing": [
+          "KIRA KIRA,dance on the floor"
+        ]
       },
       {
         "time": 146.43,
         "jp": "KIRA KIRA,dance on the floor",
-        "tr": "閃閃發光，在舞池上起舞吧"
+        "tr": "閃閃發光，在舞池上起舞吧",
+        "acts": [
+          "sing"
+        ],
+        "sing": [
+          "KIRA KIRA,dance on the floor"
+        ]
       },
       {
         "time": 148.2,
@@ -11581,7 +12296,12 @@
       {
         "time": 306.17,
         "jp": "（尾奏）",
-        "tr": ""
+        "tr": "",
+        "call": "Hey! Hey!",
+        "acts": [
+          "call"
+        ],
+        "duration": 15.6
       }
     ]
   },
@@ -11639,12 +12359,27 @@
       {
         "time": 94.65,
         "jp": "Adieu Adieu",
-        "tr": "永別 永別"
+        "tr": "永別 永別",
+        "acts": [
+          "sing",
+          "wave"
+        ],
+        "sing": [
+          "Adieu Adieu"
+        ]
       },
       {
         "time": 97.5,
         "jp": "Love You And you？",
-        "tr": "Love You And you？"
+        "tr": "Love You And you？",
+        "acts": [
+          "sing",
+          "wave"
+        ],
+        "sing": [
+          "Love You And you？"
+        ],
+        "duration": 3.8
       },
       {
         "time": 103.85,
@@ -11719,12 +12454,26 @@
       {
         "time": 240,
         "jp": "Adieu Adieu",
-        "tr": "永別 永別"
+        "tr": "永別 永別",
+        "acts": [
+          "sing",
+          "wave"
+        ],
+        "sing": [
+          "Adieu Adieu"
+        ]
       },
       {
         "time": 242.88,
         "jp": "Love You And you？",
-        "tr": "Love You And you？"
+        "tr": "Love You And you？",
+        "acts": [
+          "sing",
+          "wave"
+        ],
+        "sing": [
+          "Love You And you？"
+        ]
       },
       {
         "time": 246,
@@ -11762,7 +12511,11 @@
       {
         "time": 14.95,
         "jp": "（間奏）",
-        "tr": ""
+        "tr": "",
+        "call": "Hey! Hey!",
+        "acts": [
+          "call"
+        ]
       },
       {
         "time": 23.9,
@@ -12005,7 +12758,12 @@
       {
         "time": 213.97,
         "jp": "（尾奏）",
-        "tr": ""
+        "tr": "",
+        "call": "Hey! Hey!",
+        "acts": [
+          "call"
+        ],
+        "duration": 5.2
       }
     ]
   },
@@ -12221,7 +12979,11 @@
       {
         "time": 57.28,
         "jp": "MAGIC MAGIC MAGIC",
-        "tr": "魔法 魔法 魔法"
+        "tr": "魔法 魔法 魔法",
+        "call": "na-na-na",
+        "acts": [
+          "call"
+        ]
       },
       {
         "time": 59.9,
@@ -12236,12 +12998,24 @@
       {
         "time": 66.8,
         "jp": "種も仕掛けも秘密のファンタジ",
-        "tr": "藏著種子與機關的秘密幻想"
+        "tr": "藏著種子與機關的秘密幻想",
+        "acts": [
+          "sing"
+        ],
+        "sing": [
+          "ファンタジ"
+        ]
       },
       {
         "time": 70.6,
         "jp": "アン・ドゥ・トロワで飛び込んでベイビー ダンシングオールナイト",
-        "tr": "“一、二、三”跳進去吧 Baby 整夜跳舞"
+        "tr": "“一、二、三”跳進去吧 Baby 整夜跳舞",
+        "acts": [
+          "sing"
+        ],
+        "sing": [
+          "アン・ドゥ・トロワで飛び込んでベイビー ダンシングオールナイト"
+        ]
       },
       {
         "time": 73.8,
@@ -12251,7 +13025,13 @@
       {
         "time": 78.15,
         "jp": "サーチライト点火して それがわたしのスポットライト",
-        "tr": "點亮探照燈 那是我的聚光燈"
+        "tr": "點亮探照燈 那是我的聚光燈",
+        "acts": [
+          "sing"
+        ],
+        "sing": [
+          "サーチライト点火して それがわたしのスポットライト"
+        ]
       },
       {
         "time": 81,
@@ -12361,7 +13141,11 @@
       {
         "time": 136.67,
         "jp": "MAGIC MAGIC MAGIC",
-        "tr": "魔法 魔法 魔法"
+        "tr": "魔法 魔法 魔法",
+        "call": "na-na-na",
+        "acts": [
+          "call"
+        ]
       },
       {
         "time": 139.4,
@@ -12376,12 +13160,24 @@
       {
         "time": 146.15,
         "jp": "種も仕掛けも秘密のファンタジ",
-        "tr": "藏著種子與機關的秘密幻想"
+        "tr": "藏著種子與機關的秘密幻想",
+        "acts": [
+          "sing"
+        ],
+        "sing": [
+          "ファンタジ"
+        ]
       },
       {
         "time": 150.3,
         "jp": "アン・ドゥ・トロワで飛び込んでベイビー ダンシングオールナイト",
-        "tr": "“一、二、三”跳進去吧 Baby 整夜跳舞"
+        "tr": "“一、二、三”跳進去吧 Baby 整夜跳舞",
+        "acts": [
+          "sing"
+        ],
+        "sing": [
+          "アン・ドゥ・トロワで飛び込んでベイビー ダンシングオールナイト"
+        ]
       },
       {
         "time": 153.2,
@@ -12391,7 +13187,13 @@
       {
         "time": 157.45,
         "jp": "サーチライト点火して それがわたしのスポットライト",
-        "tr": "點亮探照燈 那是我的聚光燈"
+        "tr": "點亮探照燈 那是我的聚光燈",
+        "acts": [
+          "sing"
+        ],
+        "sing": [
+          "サーチライト点火して それがわたしのスポットライト"
+        ]
       },
       {
         "time": 160.3,
@@ -13969,7 +14771,8 @@
         "tr": "",
         "acts": [
           "clap"
-        ]
+        ],
+        "duration": 4.5
       }
     ]
   },
@@ -14206,7 +15009,13 @@
       {
         "time": 0.15,
         "jp": "かったりいな　たらたら　ブルー　ブルー",
-        "tr": "好累啊 汗流浹背 憂鬱憂鬱"
+        "tr": "好累啊 汗流浹背 憂鬱憂鬱",
+        "acts": [
+          "sing"
+        ],
+        "sing": [
+          "ブルー　ブルー"
+        ]
       },
       {
         "time": 5.64,
@@ -14216,7 +15025,14 @@
       {
         "time": 8.5,
         "jp": "たらたら　ブルー　ブルー",
-        "tr": "汗流浹背 憂鬱憂鬱"
+        "tr": "汗流浹背 憂鬱憂鬱",
+        "acts": [
+          "sing"
+        ],
+        "sing": [
+          "ブルー　ブルー"
+        ],
+        "duration": 2.5
       },
       {
         "time": 13.9,
@@ -14288,7 +15104,13 @@
       {
         "time": 57.45,
         "jp": "かったりいな　たらたら　ブルー　ブルー",
-        "tr": "好累啊 汗流浹背 憂鬱憂鬱"
+        "tr": "好累啊 汗流浹背 憂鬱憂鬱",
+        "acts": [
+          "sing"
+        ],
+        "sing": [
+          "ブルー　ブルー"
+        ]
       },
       {
         "time": 62.5,
@@ -14365,12 +15187,24 @@
       {
         "time": 106.2,
         "jp": "かったりいな　たらたら　ブルー　ブルー",
-        "tr": "好累啊 汗流浹背 憂鬱憂鬱"
+        "tr": "好累啊 汗流浹背 憂鬱憂鬱",
+        "acts": [
+          "sing"
+        ],
+        "sing": [
+          "ブルー　ブルー"
+        ]
       },
       {
         "time": 110.6,
         "jp": "かったりいな　たらたら　ブルー　ブルー",
-        "tr": "好累啊 汗流浹背 憂鬱憂鬱"
+        "tr": "好累啊 汗流浹背 憂鬱憂鬱",
+        "acts": [
+          "sing"
+        ],
+        "sing": [
+          "ブルー　ブルー"
+        ]
       },
       {
         "time": 114.85,
@@ -16135,7 +16969,13 @@
       {
         "time": 57.415,
         "jp": "普通がいいの 永遠愛して永遠愛して",
-        "tr": "平凡就好 永遠愛著我 永遠愛著我"
+        "tr": "平凡就好 永遠愛著我 永遠愛著我",
+        "acts": [
+          "sing"
+        ],
+        "sing": [
+          "永遠愛して永遠愛して"
+        ]
       },
       {
         "time": 62.788,
@@ -16231,7 +17071,13 @@
       {
         "time": 141.085,
         "jp": "雰囲気でいいの 永遠愛して永遠愛して",
-        "tr": "憑感覺就好 永遠愛著我 永遠愛著我"
+        "tr": "憑感覺就好 永遠愛著我 永遠愛著我",
+        "acts": [
+          "sing"
+        ],
+        "sing": [
+          "永遠愛して永遠愛して"
+        ]
       },
       {
         "time": 146.171,
@@ -16252,7 +17098,8 @@
         "acts": [
           "call"
         ],
-        "call": "Hey！"
+        "call": "Hey！",
+        "duration": 14.22
       },
       {
         "time": 171.934,
@@ -16290,13 +17137,19 @@
         "time": 219.348,
         "jp": "永遠に愛して",
         "tr": "永遠愛我",
-        "duration": 6.55
+        "duration": 6.55,
+        "acts": [
+          "sing"
+        ],
+        "sing": [
+          "永遠に愛して"
+        ]
       },
       {
         "time": 225.9,
         "jp": "（尾奏）",
         "tr": "",
-        "duration": 18.35,
+        "duration": 14.22,
         "acts": [
           "call"
         ],
@@ -16687,7 +17540,11 @@
       {
         "time": 6.835,
         "jp": "AH AH AH AH AH AH AH AH AH AH",
-        "tr": "AH AH AH AH AH AH AH AH AH AH"
+        "tr": "AH AH AH AH AH AH AH AH AH AH",
+        "call": "Ah Ah",
+        "acts": [
+          "call"
+        ]
       },
       {
         "time": 22.184,
@@ -16698,7 +17555,11 @@
       {
         "time": 26.458,
         "jp": "AH AH～",
-        "tr": "AH AH～"
+        "tr": "AH AH～",
+        "call": "Ah Ah",
+        "acts": [
+          "call"
+        ]
       },
       {
         "time": 30.21,
@@ -16708,7 +17569,11 @@
       {
         "time": 34.296,
         "jp": "AH AH～",
-        "tr": "AH AH～"
+        "tr": "AH AH～",
+        "call": "Ah Ah",
+        "acts": [
+          "call"
+        ]
       },
       {
         "time": 37.98,
@@ -16771,7 +17636,11 @@
       {
         "time": 96.556,
         "jp": "AH AH AH AH AH AH AH AH AH AH",
-        "tr": "AH AH AH AH AH AH AH AH AH AH"
+        "tr": "AH AH AH AH AH AH AH AH AH AH",
+        "call": "Ah Ah",
+        "acts": [
+          "call"
+        ]
       },
       {
         "time": 104.263,
@@ -16782,7 +17651,11 @@
       {
         "time": 108.27,
         "jp": "AH AH～",
-        "tr": "AH AH～"
+        "tr": "AH AH～",
+        "call": "Ah Ah",
+        "acts": [
+          "call"
+        ]
       },
       {
         "time": 112.169,
@@ -16793,7 +17666,11 @@
       {
         "time": 116.285,
         "jp": "AH AH～",
-        "tr": "AH AH～"
+        "tr": "AH AH～",
+        "call": "Ah Ah",
+        "acts": [
+          "call"
+        ]
       },
       {
         "time": 119.86,
@@ -16859,7 +17736,11 @@
       {
         "time": 186.385,
         "jp": "AH AH AH AH AH AH AH AH AH AH",
-        "tr": "AH AH AH AH AH AH AH AH AH AH"
+        "tr": "AH AH AH AH AH AH AH AH AH AH",
+        "call": "Ah Ah",
+        "acts": [
+          "call"
+        ]
       },
       {
         "time": 190.72,
@@ -16960,7 +17841,11 @@
       {
         "time": 274.29,
         "jp": "AH AH AH AH AH AH AH AH AH AH",
-        "tr": "AH AH AH AH AH AH AH AH AH AH"
+        "tr": "AH AH AH AH AH AH AH AH AH AH",
+        "call": "Ah Ah",
+        "acts": [
+          "call"
+        ]
       },
       {
         "time": 283.14,
@@ -18774,8 +19659,9 @@
         "jp": "（間奏）",
         "tr": "",
         "acts": [
-          "clap"
-        ]
+          "call"
+        ],
+        "call": "Hey! Hey!"
       },
       {
         "time": 26.793,
@@ -18823,7 +19709,10 @@
         "jp": "愛を謳って　謳って　雲の上",
         "tr": "在雲層之上　將愛唱啊　唱啊",
         "acts": [
-          "wave"
+          "sing"
+        ],
+        "sing": [
+          "謳って　謳って"
         ]
       },
       {
@@ -18834,12 +19723,24 @@
       {
         "time": 60.09,
         "jp": "嫌　嫌　遠く描いていた日々を",
-        "tr": "討厭　討厭　那曾經描繪的遙遠光景"
+        "tr": "討厭　討厭　那曾經描繪的遙遠光景",
+        "acts": [
+          "sing"
+        ],
+        "sing": [
+          "嫌　嫌"
+        ]
       },
       {
         "time": 65.98,
         "jp": "語って　語って　夜の群れ",
-        "tr": "也拿來彼此傾談吧　夜的野獸們"
+        "tr": "也拿來彼此傾談吧　夜的野獸們",
+        "acts": [
+          "sing"
+        ],
+        "sing": [
+          "語って　語って"
+        ]
       },
       {
         "time": 69.47,
@@ -18849,15 +19750,22 @@
       {
         "time": 73.13,
         "jp": "否　否　笑い合ってさよなら",
-        "tr": "不了　不了　相視一笑然後就此別過吧"
+        "tr": "不了　不了　相視一笑然後就此別過吧",
+        "acts": [
+          "sing"
+        ],
+        "sing": [
+          "否　否"
+        ]
       },
       {
         "time": 79.22,
         "jp": "（間奏）",
         "tr": "",
         "acts": [
-          "clap"
-        ]
+          "call"
+        ],
+        "call": "Hey! Hey!"
       },
       {
         "time": 91.2,
@@ -18904,7 +19812,10 @@
         "jp": "恋と飾って　飾って　静かな方へ",
         "tr": "就講骯髒的言語以戀裝點　裝點",
         "acts": [
-          "wave"
+          "sing"
+        ],
+        "sing": [
+          "飾って　飾って"
         ]
       },
       {
@@ -18915,7 +19826,13 @@
       {
         "time": 123.96,
         "jp": "今　今　「此処には誰もいない」",
-        "tr": "現在現在現在　「此處空無一人」"
+        "tr": "現在現在現在　「此處空無一人」",
+        "acts": [
+          "sing"
+        ],
+        "sing": [
+          "今　今"
+        ]
       },
       {
         "time": 129.65,
@@ -18925,7 +19842,13 @@
       {
         "time": 130.81,
         "jp": "混ざって　混ざって　二人の果て",
-        "tr": "糊成　糊成一團　兩人相讓的終局"
+        "tr": "糊成　糊成一團　兩人相讓的終局",
+        "acts": [
+          "sing"
+        ],
+        "sing": [
+          "混ざって　混ざって"
+        ]
       },
       {
         "time": 134.22,
@@ -18935,15 +19858,18 @@
       {
         "time": 137.88,
         "jp": "否　否　痛みだって教えて",
-        "tr": "不了　不了　哪怕會痛也好告訴我吧"
+        "tr": "不了　不了　哪怕會痛也好告訴我吧",
+        "acts": [
+          "sing"
+        ],
+        "sing": [
+          "否　否"
+        ]
       },
       {
         "time": 144.06,
         "jp": "（間奏）",
-        "tr": "",
-        "acts": [
-          "clap"
-        ]
+        "tr": ""
       },
       {
         "time": 155.97,
@@ -18980,7 +19906,10 @@
         "jp": "愛を謳って　謳って　雲の上",
         "tr": "在雲層之上　將愛唱啊　唱啊",
         "acts": [
-          "wave"
+          "sing"
+        ],
+        "sing": [
+          "謳って　謳って"
         ]
       },
       {
@@ -18991,12 +19920,24 @@
       {
         "time": 182.44,
         "jp": "嫌　嫌　日に日に増えていた後悔を",
-        "tr": "討厭　討厭　那與日俱層的後悔之情"
+        "tr": "討厭　討厭　那與日俱層的後悔之情",
+        "acts": [
+          "sing"
+        ],
+        "sing": [
+          "嫌　嫌"
+        ]
       },
       {
         "time": 188.39,
         "jp": "語って　語って　夜の群れ",
-        "tr": "也拿來彼此相談吧　夜的野獸們"
+        "tr": "也拿來彼此相談吧　夜的野獸們",
+        "acts": [
+          "sing"
+        ],
+        "sing": [
+          "語って　語って"
+        ]
       },
       {
         "time": 191.77,
@@ -19006,20 +19947,36 @@
       {
         "time": 195.41,
         "jp": "否　否",
-        "tr": "不了　不了"
+        "tr": "不了　不了",
+        "acts": [
+          "sing"
+        ],
+        "sing": [
+          "否　否"
+        ]
       },
       {
         "time": 200.54,
         "jp": "愛を謳って　謳って　雲の上",
         "tr": "在雲層之上　將愛唱啊　唱啊",
         "acts": [
-          "wave"
+          "sing"
+        ],
+        "sing": [
+          "謳って　謳って"
         ]
       },
       {
         "time": 207.42,
         "jp": "語って　語って　夜の群れ",
-        "tr": "那徹夜暢談的　夜之野獸們"
+        "tr": "那徹夜暢談的　夜之野獸們",
+        "acts": [
+          "sing"
+        ],
+        "sing": [
+          "語って　語って"
+        ],
+        "duration": 6.5
       },
       {
         "time": 217.44,
@@ -19039,6 +19996,15 @@
     "youtubeId": "EFsSYiNl2AQ",
     "duration": 205,
     "lyrics": [
+      {
+        "time": 10,
+        "jp": "（前奏）",
+        "tr": "",
+        "acts": [
+          "call"
+        ],
+        "call": "Hey! Hey!"
+      },
       {
         "time": 16.72,
         "jp": "コンコン 優(やさ)しくノックして",
@@ -19144,10 +20110,10 @@
         "time": 66.79,
         "jp": "（間奏）",
         "tr": "",
-        "call": "Hey",
         "acts": [
           "call"
-        ]
+        ],
+        "call": "Hey"
       },
       {
         "time": 74.64,
@@ -19612,7 +20578,11 @@
         "tr": "心愛著你　心愛著你　心愛著你　更深地愛著　心愛著你　心愛著你　愛得似要令人發狂",
         "duration": 12.65,
         "acts": [
-          "wave"
+          "wave",
+          "sing"
+        ],
+        "sing": [
+          "愛して　愛して　愛して　もっともっと"
         ]
       },
       {
@@ -19694,7 +20664,11 @@
         "tr": "心愛著你　心愛著你　心愛著你　更深地愛著　心愛著你　心愛著你　愛得似要令人發狂",
         "duration": 12.45,
         "acts": [
-          "wave"
+          "wave",
+          "sing"
+        ],
+        "sing": [
+          "愛して　愛して　愛して　もっともっと"
         ]
       },
       {
@@ -19725,7 +20699,7 @@
         "time": 243.53,
         "jp": "（尾奏）",
         "tr": "",
-        "duration": 24.87,
+        "duration": 5.8,
         "acts": [
           "wave"
         ]
@@ -19990,7 +20964,8 @@
         "tr": "",
         "acts": [
           "wave"
-        ]
+        ],
+        "duration": 9.34
       }
     ]
   },
@@ -21255,7 +22230,8 @@
         "tr": "",
         "acts": [
           "listen"
-        ]
+        ],
+        "duration": 22
       }
     ]
   },
@@ -22234,7 +23210,8 @@
         "tr": "",
         "acts": [
           "wave"
-        ]
+        ],
+        "duration": 9.8
       }
     ]
   },
@@ -28824,7 +29801,8 @@
         ],
         "sing": [
           "Ready Steady"
-        ]
+        ],
+        "duration": 4.92
       }
     ]
   },
@@ -32665,7 +33643,8 @@
         "tr": "啦啦啦 啦啦啦 啦啦啦啦",
         "acts": [
           "listen"
-        ]
+        ],
+        "duration": 3.5
       },
       {
         "time": 19.54,
@@ -32928,7 +33907,8 @@
         "tr": "啦啦啦 啦啦啦 啦啦啦啦",
         "acts": [
           "wave"
-        ]
+        ],
+        "duration": 3.4
       }
     ]
   },
@@ -37215,7 +38195,8 @@
         "tr": "啦 啦 啦 啦 啦 是愛嗎",
         "acts": [
           "wave"
-        ]
+        ],
+        "duration": 3.6
       }
     ]
   },
@@ -40070,7 +41051,8 @@
         "tr": "",
         "acts": [
           "wave"
-        ]
+        ],
+        "duration": 26.6
       }
     ]
   },
@@ -40616,6 +41598,27 @@
         "tr": ""
       }
     ]
+  },
+  {
+    "id": "tachiirikinshi",
+    "title": "立ち入り禁止",
+    "youtubeId": "hyyzHM5ihUg",
+    "duration": 209,
+    "lyrics": []
+  },
+  {
+    "id": "fakingofcomedy",
+    "title": "フェイキング・オブ・コメディ",
+    "youtubeId": "6c03FX-eWjg",
+    "duration": 193,
+    "lyrics": []
+  },
+  {
+    "id": "eat",
+    "title": "イート",
+    "youtubeId": "x5OXBk3Qjsc",
+    "duration": 205,
+    "lyrics": []
   }
 ];
 

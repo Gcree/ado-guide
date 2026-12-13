@@ -34,6 +34,8 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="dns-prefetch" href="https://www.youtube.com">
 <link rel="dns-prefetch" href="https://i.ytimg.com">
+<!-- 全球訪客計數器端點（Cloudflare Worker，設定見 tools/visitor-worker/README.md；留空則不顯示訪客徽章） -->
+<meta name="ado-visit-api" content="https://ado.kuti.cc/api/visit">
 <!-- build:seo（scripts/build.mjs 在這裡放網址、分享圖與結構化資料） -->
 <!-- fonts:tw:start -->
 <link rel="preconnect" href="https://font.emtech.cc">
@@ -146,6 +148,7 @@
           <div class="hero-copy">
             <h1 id="heroH">Ado<br> 應援指南</h1>
             <p class="hero-sub">看 MV，跟著同步歌詞先把應援練熟</p>
+            <p class="hero-visit" id="heroVisit" hidden></p>
           </div>
           <!-- 巡演專頁橫幅：主視覺右上角的浮空膠囊——開演倒數（天、時、分）＋下一場的日期場館＋預習頁連結。內容由 scripts/build.mjs 依 tours.js 填入，
                倒數由 app.js 跑；歌曲頁會自動剝離，全部演完就不輸出 -->

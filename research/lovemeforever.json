@@ -1,0 +1,61 @@
+{
+  "id": "lovemeforever",
+  "updated": "2026-12-13",
+  "sources": [
+    {
+      "url": "https://www.youtube.com/watch?v=TWlg2qA7JHg",
+      "who": "サカキ (@sakaki_0609)",
+      "kind": "video",
+      "date": "2026-08-14"
+    }
+  ],
+  "pen": {
+    "colors": [
+      "紫",
+      "水",
+      "白"
+    ],
+    "src": [
+      0
+    ],
+    "sure": false
+  },
+  "status": "",
+  "tips": [
+    "間奏與尾奏喊「Hey！」",
+    "B 段結尾與副歌尾聲的「永遠愛して／永遠に愛して」跟著唱"
+  ],
+  "lines": [
+    {
+      "jp": "永遠愛して 永遠愛して",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "永遠愛して 永遠愛して",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "永遠愛して",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    }
+  ],
+  "notes": "サカキ (@sakaki_0609) 【應援版】影片核對（TWlg2qA7JHg）。 手燈色：サカキ標「橘色、紫色」（橙紫），本站為「紫水白」。 核對摘要：Zero overlap in cheer events: Sakaki marks 3 blue sing-parts on 「永遠愛して」(n=15, 32, 42), while ado-guide only has 「Hey！」 interlude/outro calls (n=24, 35, 43). Penlight also differs (Sakaki 橙紫 vs ado-guide 紫水白)."
+}

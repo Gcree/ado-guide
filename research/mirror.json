@@ -1,0 +1,149 @@
+{
+  "id": "mirror",
+  "updated": "2026-12-13",
+  "sources": [
+    {
+      "url": "https://www.youtube.com/watch?v=hJQmOjjT_NA",
+      "who": "サカキ (@sakaki_0609)",
+      "kind": "video",
+      "date": "2025-06-09"
+    }
+  ],
+  "pen": {
+    "colors": [
+      "青",
+      "桃"
+    ],
+    "src": [
+      0
+    ],
+    "sure": true
+  },
+  "status": "",
+  "tips": [
+    "副歌「MIRROR MIRROR, dance in the mirror」「KIRA KIRA,dance on the floor」與「NE! NE! NE!」「もう一回！」跟著一起唱"
+  ],
+  "lines": [
+    {
+      "jp": "MIRROR MIRROR, dance in the mirror",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "KIRA KIRA,dance on the floor",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "MIRROR MIRROR, dance in the mirror",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "KIRA KIRA,dance on the floor",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "NE! NE! NE!",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "もう一回！",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "MIRROR MIRROR, dance in the mirror",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "KIRA KIRA,dance on the floor",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "MIRROR MIRROR, dance in the mirror",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "KIRA KIRA,dance on the floor",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "NE! NE! NE!",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "もう一回！",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    }
+  ],
+  "notes": "サカキ (@sakaki_0609) 【應援版】影片核對（hJQmOjjT_NA）。 手燈色與本站一致（青桃）。 核對摘要：手燈應援色完全一致（青桃）。現行 ado-guide 已收錄「NE! NE! NE!」(n=28,50) 與「もう一回！」(n=32,54) 四處 sing；サカキ影片另將 4 段副歌的「Mirror, mirror, dance in the mirror」(n=9-10, 22-23, 38-39, 44-45) 與「KIRA KIRA dance on the floor」(n=12-13, 25-26, 41-42, 47-48) 共 16 行標為藍字（喊或唱出歌詞），現行未收錄。"
+}

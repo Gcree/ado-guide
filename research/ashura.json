@@ -1,0 +1,129 @@
+{
+  "id": "ashura",
+  "updated": "2026-12-13",
+  "sources": [
+    {
+      "url": "https://www.youtube.com/watch?v=HaB3j6yCOE8",
+      "who": "サカキ (@sakaki_0609)",
+      "kind": "video",
+      "date": "2025-05-18"
+    }
+  ],
+  "pen": {
+    "colors": [
+      "赤",
+      "橙"
+    ],
+    "src": [
+      0
+    ],
+    "sure": false
+  },
+  "status": "",
+  "tips": [
+    "間奏跟著 Ado 舉手，喊「Hey! Hey!」",
+    "副歌跟著 Ado 的手臂左右揮，從左邊開始",
+    "副歌裡 Ado 唱「アンダスタン」後，觀眾重複一次"
+  ],
+  "lines": [
+    {
+      "jp": "（間奏）",
+      "acts": [
+        "call"
+      ],
+      "call": "Hey! Hey!",
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "アンダスタン アンダスタン",
+      "acts": [
+        "sing"
+      ],
+      "call": "從左邊開始揮",
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "アンダスタン アンダスタン",
+      "acts": [
+        "sing"
+      ],
+      "call": "從左邊開始揮",
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "（間奏）",
+      "acts": [
+        "call"
+      ],
+      "call": "Hey! Hey!",
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "アンダスタン アンダスタン",
+      "acts": [
+        "sing"
+      ],
+      "call": "從左邊開始揮",
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "アンダスタン アンダスタン",
+      "acts": [
+        "sing"
+      ],
+      "call": "從左邊開始揮",
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "アンダスタン アンダスタン",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "アンダスタン アンダスタン",
+      "acts": [
+        "sing"
+      ],
+      "call": "從左邊開始揮",
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "（間奏）",
+      "acts": [
+        "call"
+      ],
+      "call": "Hey! Hey!",
+      "src": [
+        0
+      ],
+      "sure": true
+    }
+  ],
+  "notes": "サカキ (@sakaki_0609) 【應援版】影片核對（HaB3j6yCOE8）。 手燈色：サカキ標「紅色」（赤），本站為「赤橙」。 核對摘要：三次間奏「嘿！」（n=2, 20, 46）與六次副歌「(アンダスタン)」（n=13, 17, 31, 35, 39, 43）在雙方完全一致；最大差異是現有資料在 23 個位置加上了「wave」（舉手／從左邊開始揮）且手燈多列了「橙」（サカキ僅「赤」）。"
+}

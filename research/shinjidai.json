@@ -1,0 +1,84 @@
+{
+  "id": "shinjidai",
+  "updated": "2026-12-13",
+  "sources": [
+    {
+      "url": "https://www.youtube.com/watch?v=k7q5SJ8_kNw",
+      "who": "サカキ (@sakaki_0609)",
+      "kind": "video",
+      "date": "2025-05-25"
+    }
+  ],
+  "pen": {
+    "colors": [
+      "彩",
+      "桃"
+    ],
+    "src": [
+      0
+    ],
+    "sure": false
+  },
+  "status": "",
+  "tips": [
+    "開頭清唱結束、鼓聲進來時拍手，接著隨 Drop 喊「Hey! Hey!」",
+    "間奏喊「Hey! Hey!」",
+    "副歌前那句英文由觀眾唱"
+  ],
+  "lines": [
+    {
+      "jp": "（嘿！×16）",
+      "acts": [
+        "call"
+      ],
+      "call": "Hey! Hey!",
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "I wanna be free",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "（嘿！×16）",
+      "acts": [
+        "call"
+      ],
+      "call": "Hey! Hey!",
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "I wanna be free",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "（嘿！×16）",
+      "acts": [
+        "call"
+      ],
+      "call": "Hey! Hey!",
+      "src": [
+        0
+      ],
+      "sure": true
+    }
+  ],
+  "notes": "サカキ (@sakaki_0609) 【應援版】影片核對（k7q5SJ8_kNw）。 手燈色：サカキ標「粉色、自由決定 或依照現場主色系燈光切換」（桃彩），本站為「彩桃」。 核對摘要：手燈色相符（桃彩 vs 彩桃）。n=15、35 的「I wanna be free」(綠) 與 n=24、43 的「嘿！」(藍) 完全一致；差異在於前奏 n=4 段 ado-guide 標 clap、サカキ無拍手但於ドロップ段（00:37-00:47，n=5 前）標有 16 拍「嘿！」。"
+}

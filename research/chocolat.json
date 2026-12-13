@@ -1,0 +1,278 @@
+{
+  "id": "chocolat",
+  "updated": "2026-12-13",
+  "sources": [
+    {
+      "url": "https://www.youtube.com/watch?v=lcDgVWW2gNs",
+      "who": "サカキ (@sakaki_0609)",
+      "kind": "video",
+      "date": "2025-06-07"
+    }
+  ],
+  "pen": {
+    "colors": [
+      "赤",
+      "白"
+    ],
+    "src": [
+      0
+    ],
+    "sure": false
+  },
+  "status": "",
+  "tips": [
+    "開頭和副歌前的疊句段落隨音樂節奏持續拍手",
+    "副歌的歌名由觀眾唱"
+  ],
+  "lines": [
+    {
+      "jp": "(魔術帯びる甘口)",
+      "acts": [
+        "clap"
+      ],
+      "call": "跟著節奏拍手",
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "(呪文は一口)",
+      "acts": [
+        "clap"
+      ],
+      "call": "跟著節奏拍手",
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "(ステージに招待)",
+      "acts": [
+        "clap"
+      ],
+      "call": "跟著節奏拍手",
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "ショコラカタブラ",
+      "acts": [
+        "clap"
+      ],
+      "call": "跟著節奏拍手",
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "(魅了するChocolateで)",
+      "acts": [
+        "clap"
+      ],
+      "call": "跟著節奏拍手",
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "(世界ごと塗り替えて)",
+      "acts": [
+        "clap"
+      ],
+      "call": "跟著節奏拍手",
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "(私ごとデコレート)",
+      "acts": [
+        "clap"
+      ],
+      "call": "跟著節奏拍手",
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "(お口に誘惑で)",
+      "acts": [
+        "clap"
+      ],
+      "call": "跟著節奏拍手",
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "(蜃気楼の奥へ)",
+      "acts": [
+        "clap"
+      ],
+      "call": "跟著節奏拍手",
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "(スポットライトの熱)",
+      "acts": [
+        "clap"
+      ],
+      "call": "跟著節奏拍手",
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "内緒の呪文さ",
+      "acts": [
+        "clap"
+      ],
+      "call": "跟著節奏拍手",
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "夢の合言葉は",
+      "acts": [
+        "clap"
+      ],
+      "call": "跟著節奏拍手",
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "ショコラカタブラ",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "ショコラカタブラ",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "ショコラカタブラ",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "ショコラカタブラ",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "(魔術帯びる甘口)",
+      "acts": [
+        "clap"
+      ],
+      "call": "跟著節奏拍手",
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "(呪文は一口)",
+      "acts": [
+        "clap"
+      ],
+      "call": "跟著節奏拍手",
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "(ステージに招待　君は)",
+      "acts": [
+        "clap"
+      ],
+      "call": "跟著節奏拍手",
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "(You’re my sugar, lovely)",
+      "acts": [
+        "clap"
+      ],
+      "call": "跟著節奏拍手",
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "Taste me and embrace me, in this fantasy we’ll play",
+      "acts": [
+        "clap"
+      ],
+      "call": "跟著節奏拍手",
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "[Cho-co-late-ca-da-bu-love]",
+      "acts": [
+        "clap"
+      ],
+      "call": "跟著節奏拍手",
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "ショコラカタブラ",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    }
+  ],
+  "notes": "サカキ (@sakaki_0609) 【應援版】影片核對（lcDgVWW2gNs）。 手燈色：サカキ標「紅色」（赤），本站為「赤白」。 核對摘要：發現 3 處歌詞應援差異與 1 處手燈差異：サカキ在兩段 Love me 疊句之間的「ショコラカタブラ」（n=20, n=52）標為藍色（喊/唱出歌詞），現行資料漏標；而現行資料開頭拍手延伸到 n=8（ショコラで描き出す魔法），サカキ則於 n=7 結束拍手。手燈色サカキ寫紅色（赤），現行資料為赤白。"
+}

@@ -1,0 +1,160 @@
+{
+  "id": "gyakkou",
+  "updated": "2026-12-13",
+  "sources": [
+    {
+      "url": "https://www.youtube.com/watch?v=_WUo3QxSSPM",
+      "who": "サカキ (@sakaki_0609)",
+      "kind": "video",
+      "date": "2025-05-27"
+    }
+  ],
+  "pen": {
+    "colors": [
+      "赤"
+    ],
+    "src": [
+      0
+    ],
+    "sure": false
+  },
+  "status": "",
+  "tips": [
+    "曲前可能先帶一段「パパン パン パパン パン」的拍手，聽到這個節奏就是逆光",
+    "前奏先在第 2、4 拍反拍拍手（口訣：空・拍・空・拍），之後改拍正拍並喊「Hey! Hey!」",
+    "第 1、2 段副歌開頭「怒りよ」可跟著唱，指定的句子跟著轉手（對應 3 次「ないや」與「ないな」）",
+    "間奏喊「Hey! Hey!」（或跟著唱「Na-na-na」），尾奏喊「Na-na-na」；C 段整段拍手"
+  ],
+  "lines": [
+    {
+      "jp": "（前奏）",
+      "acts": [
+        "clap"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "（嘿！×16）",
+      "acts": [
+        "call"
+      ],
+      "call": "Hey! Hey!",
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "怒りよ",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "ないや ないや",
+      "acts": [
+        "gesture"
+      ],
+      "call": "空中畫圓",
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "ないや ないや",
+      "acts": [
+        "gesture"
+      ],
+      "call": "空中畫圓",
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "Na-na-na, na-na-na-na-na Na-na-na, na-na-na-na-na / Na-na-na, na-na-na-na-na, na-na-na-na-na-na",
+      "acts": [
+        "call"
+      ],
+      "call": "Na-na-na...",
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "怒りよ",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "ないや ないや",
+      "acts": [
+        "gesture"
+      ],
+      "call": "空中畫圓",
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "ないや ないや",
+      "acts": [
+        "gesture"
+      ],
+      "call": "空中畫圓",
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "ないや ないや",
+      "acts": [
+        "gesture"
+      ],
+      "call": "空中畫圓",
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "ないな ないな",
+      "acts": [
+        "gesture"
+      ],
+      "call": "空中畫圓",
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "Na-na-na, na-na-na-na-na Na-na-na, na-na-na-na-na / Na-na-na, na-na-na-na-na, na-na-na-na-na-na",
+      "acts": [
+        "call"
+      ],
+      "call": "Na-na-na...",
+      "src": [
+        0
+      ],
+      "sure": true
+    }
+  ],
+  "notes": "サカキ (@sakaki_0609) 【應援版】影片核對（_WUo3QxSSPM）。 手燈色：サカキ標「紅色、粉色」（赤桃），本站為「赤」。 核對摘要：差異較大的一首：手燈色サカキ多列了粉色（赤桃 vs 赤）；前奏多出 16 拍「嘿！」；第 1、2 次副歌「怒りよ」標綠跟唱；間奏 n=25 サカキ是「Na-na-na」而非「Hey! Hey!」，尾奏 n=75 亦有「Na-na-na」；反之 ado-guide 的第 2 次間奏 Hey! (n=52)、C 段全段拍手 (n=53-58) 以及「もう眠くはないや」第一下的轉手 (n=12,20,39,47,62,70) 在サカキ影片中都沒有標示。"
+}

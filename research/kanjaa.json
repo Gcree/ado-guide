@@ -1,0 +1,117 @@
+{
+  "id": "kanjaa",
+  "updated": "2026-12-13",
+  "sources": [
+    {
+      "url": "https://www.youtube.com/watch?v=vns0e7nHgJs",
+      "who": "サカキ (@sakaki_0609)",
+      "kind": "video",
+      "date": "2026-11-15"
+    }
+  ],
+  "pen": {
+    "colors": [
+      "白",
+      "赤"
+    ],
+    "src": [
+      0
+    ],
+    "sure": false
+  },
+  "status": "",
+  "tips": [
+    "開頭與副歌的「Ah Ah」段落跟著呼應喊聲"
+  ],
+  "lines": [
+    {
+      "jp": "AH AH AH AH AH AH AH AH AH AH",
+      "acts": [
+        "call"
+      ],
+      "call": "Ah Ah",
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "AH AH～",
+      "acts": [
+        "call"
+      ],
+      "call": "Ah Ah",
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "AH AH～",
+      "acts": [
+        "call"
+      ],
+      "call": "Ah Ah",
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "AH AH AH AH AH AH AH AH AH AH",
+      "acts": [
+        "call"
+      ],
+      "call": "Ah Ah",
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "AH AH～",
+      "acts": [
+        "call"
+      ],
+      "call": "Ah Ah",
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "AH AH～",
+      "acts": [
+        "call"
+      ],
+      "call": "Ah Ah",
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "AH AH AH AH AH AH AH AH AH AH",
+      "acts": [
+        "call"
+      ],
+      "call": "Ah Ah",
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "AH AH AH AH AH AH AH AH AH AH",
+      "acts": [
+        "call"
+      ],
+      "call": "Ah Ah",
+      "src": [
+        0
+      ],
+      "sure": true
+    }
+  ],
+  "notes": "サカキ (@sakaki_0609) 【應援版】影片核對（vns0e7nHgJs）。 手燈色：サカキ標「藍色、紫色」（青紫），本站為「白赤」。 核對摘要：ado-guide 目前為 free（無任何動作）且手燈色為「白赤」；サカキ手燈色為「藍色、紫色（青紫）」且標出全曲 8 處藍色「Ah Ah」喊聲（n=2, 4, 6, 18, 20, 22, 35, 55），ado-guide 皆未收錄。"
+}

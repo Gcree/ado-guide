@@ -1,0 +1,63 @@
+{
+  "id": "saikyo",
+  "updated": "2026-12-13",
+  "sources": [
+    {
+      "url": "https://www.youtube.com/watch?v=PZLenELJ1uM",
+      "who": "サカキ (@sakaki_0609)",
+      "kind": "video",
+      "date": "2025-05-26"
+    }
+  ],
+  "pen": {
+    "colors": [
+      "彩",
+      "橙"
+    ],
+    "src": [
+      0
+    ],
+    "sure": false
+  },
+  "status": "",
+  "tips": [
+    "開頭的副歌拍手，依場次有時不拍",
+    "間奏與尾奏喊「Hey! Hey!」"
+  ],
+  "lines": [
+    {
+      "jp": "（嘿！×16）",
+      "acts": [
+        "call"
+      ],
+      "call": "Hey! Hey!",
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "（嘿！×16）",
+      "acts": [
+        "call"
+      ],
+      "call": "Hey! Hey!",
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "（嘿！×16）",
+      "acts": [
+        "call"
+      ],
+      "call": "Hey! Hey!",
+      "src": [
+        0
+      ],
+      "sure": true
+    }
+  ],
+  "notes": "サカキ (@sakaki_0609) 【應援版】影片核對（PZLenELJ1uM）。 手燈色：サカキ標「橘色、自由決定 或依照現場主色系燈光切換」（橙彩），本站為「彩橙」。 核對摘要：手燈色相符（橙彩 vs 彩橙）。第 1、2 次間奏 n=6、22 的「Hey! Hey!」一致；差別在於開頭副歌拍手 (n=1-5) 與第 3 次間奏 Hey! (n=41) サカキ未標示，而尾奏 n=53（04:00-04:10）サカキ則標有 16 拍「嘿！」。"
+}

@@ -1,0 +1,167 @@
+{
+  "id": "hibana",
+  "updated": "2026-12-13",
+  "sources": [
+    {
+      "url": "https://www.youtube.com/watch?v=eDc2ZMyuS64",
+      "who": "サカキ (@sakaki_0609)",
+      "kind": "video",
+      "date": "2025-06-18"
+    }
+  ],
+  "pen": {
+    "colors": [
+      "赤",
+      "青",
+      "黄",
+      "橙",
+      "白"
+    ],
+    "src": [
+      0
+    ],
+    "sure": false
+  },
+  "status": "",
+  "tips": [
+    "前奏和第一段間奏一起喊「Hey」",
+    "副歌的「Nanana...」由觀眾一起唱",
+    "第二段間奏先拍手、再揮螢光棒",
+    "最後副歌整段拍手，結尾的「Nanana...」邊唱邊揮螢光棒"
+  ],
+  "lines": [
+    {
+      "jp": "（前奏）",
+      "acts": [
+        "call"
+      ],
+      "call": "Hey",
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "Nanana...",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "Nanana...",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "（間奏）",
+      "acts": [
+        "call"
+      ],
+      "call": "Hey",
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "Nanana...",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "Nanana...",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "（間奏）",
+      "acts": [
+        "clap"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "Nanana...",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "Nanana...",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "Nanana...",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "Nanana...",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "Nanana...",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "Nanana...",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    }
+  ],
+  "notes": "サカキ (@sakaki_0609) 【應援版】影片核對（eDc2ZMyuS64）。 手燈色：サカキ標「橘色」（橙），本站為「赤青黄橙白」。 核對摘要：サカキ將前奏「嘿！」×16、間奏1「嘿！」×13 (n=20) 及全部 10 次「Nanana...」(n=16,18,36,38,48,50,56,58,60,62) 標為藍字，並在間奏2 (n=40) 標示紫字「跟著節奏甩頭」。現行 ado-guide 的 tips 已提到前奏 Hey，但歌詞陣列少了（前奏）行；另現行依據 2025 現場影片在間奏2 (n=40) 為 clap+wave、最後副歌 (n=44-51) 為 clap、結尾 (n=56,58,60,62) 為 sing+wave，與サカキ不同；手燈色サカキ僅寫橘色（橙），現行是赤青黄橙白。"
+}

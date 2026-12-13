@@ -1,0 +1,184 @@
+{
+  "id": "luckybruto",
+  "updated": "2026-12-13",
+  "sources": [
+    {
+      "url": "https://www.youtube.com/watch?v=4zWToFcaMy4",
+      "who": "サカキ (@sakaki_0609)",
+      "kind": "video",
+      "date": "2025-05-24"
+    }
+  ],
+  "pen": {
+    "colors": [
+      "青",
+      "赤"
+    ],
+    "src": [
+      0
+    ],
+    "sure": true
+  },
+  "status": "",
+  "tips": [
+    "副歌「ヘイミスター」與間奏「ダダダン」「バババン」、主歌「ブルー　ブルー」由觀眾一起唱",
+    "最後一句沒有應援，安靜聽或跟著舉手燈"
+  ],
+  "lines": [
+    {
+      "jp": "ブルー　ブルー",
+      "acts": [
+        "call"
+      ],
+      "call": "ブルー ブルー",
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "ブルー　ブルー",
+      "acts": [
+        "call"
+      ],
+      "call": "ブルー ブルー",
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "ヘイミスター",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "ヘイミスター",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "ブルー　ブルー",
+      "acts": [
+        "call"
+      ],
+      "call": "ブルー ブルー",
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "ヘイミスター",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "ヘイミスター",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "ブルー　ブルー",
+      "acts": [
+        "call"
+      ],
+      "call": "ブルー ブルー",
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "ヘイミスター",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "ダダダン",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "ダダダン",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "バババン",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "ダダダン",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "ヘイミスター",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "ヘイミスター",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    }
+  ],
+  "notes": "サカキ (@sakaki_0609) 【應援版】影片核對（4zWToFcaMy4）。 手燈色與本站一致（青赤）。 核對摘要：手燈色完全一致（青赤）。ado-guide 現有的 11 處 sing（n=9, 12, 22, 25, 30, 47, 50 的「ヘイミスター」與 n=39, 41, 43, 45 的「ダダダン／バババン」）與サカキ綠字完全吻合；唯一差異是サカキ將前段與副歌後共 5 行（n=1, 3, 15, 28, 29）的「ブルー ブルー」標為藍色喊詞（最後一句 n=53 則維持黑字）。"
+}

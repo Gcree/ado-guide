@@ -1,0 +1,133 @@
+{
+  "id": "usseewa",
+  "updated": "2026-12-13",
+  "sources": [
+    {
+      "url": "https://www.youtube.com/watch?v=Sqwbn0CNCKU",
+      "who": "サカキ (@sakaki_0609)",
+      "kind": "video",
+      "date": "2025-05-13"
+    }
+  ],
+  "pen": {
+    "colors": [
+      "青",
+      "赤"
+    ],
+    "src": [
+      0
+    ],
+    "sure": false
+  },
+  "status": "",
+  "tips": [
+    "間奏與尾奏喊「Hey! Hey!」",
+    "副歌重複歌名「うっせぇうっせぇうっせぇわ」由觀眾跟著唱"
+  ],
+  "lines": [
+    {
+      "jp": "（間奏）",
+      "acts": [
+        "call"
+      ],
+      "call": "Hey! Hey!",
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "はぁ？　うっせぇうっせぇうっせぇわ",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "うっせぇうっせぇうっせぇわ",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "（間奏）",
+      "acts": [
+        "call"
+      ],
+      "call": "Hey! Hey!",
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "はぁ？　うっせぇうっせぇうっせぇわ",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "うっせぇうっせぇうっせぇわ",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "（間奏）",
+      "acts": [
+        "call"
+      ],
+      "call": "Hey! Hey!",
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "うっせぇうっせぇうっせぇわ",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "うっせぇうっせぇうっせぇわ",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "（尾奏）",
+      "acts": [
+        "call"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    }
+  ],
+  "notes": "サカキ (@sakaki_0609) 【應援版】影片核對（Sqwbn0CNCKU）。 手燈色：サカキ標「藍色」（青），本站為「青赤」。 核對摘要：手燈色サカキ為「青」對比現有「青赤」。現有資料遺漏尾奏 n=57 的間奏「嘿！」以及各副歌第一次出現的「うっせぇうっせぇうっせぇわ」（n=16, 37, 48，サカキ皆標為綠色跟唱）；現有資料沒有多餘的標記。"
+}

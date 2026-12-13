@@ -2005,7 +2005,7 @@
       const nextT = LINES[i + 1] ? LINES[i + 1].t : Math.max(l.t + 4, songDur);
       const explicitGap = isGapLine(l);
       el.className = "ln" + (m ? " a-" + m : "") + (l.acts.includes("sing") ? " sing" : "") + cueCls + (explicitGap ? " gap-node is-gap-line" : "");
-      el.tabIndex = 0; el.setAttribute("role", "button");
+      if (explicitGap) { el.tabIndex = 0; el.setAttribute("role", "button"); }
       const ja = l.ja ? jaHTML(l.ja, l.sing) : `<span class="ph">${T("日文歌詞（{0}）", fmt(l.t))}</span>`;
       const roHtml = l.ro && LANG !== "en"
         ? `<div class="ro" aria-hidden="true">${l.ro.split(/\s+/).filter(Boolean).map(w => `<span class="rw">${esc(w)}</span>`).join(" ")}</div>`
@@ -2036,7 +2036,7 @@
         el.dataset.gapEnd = String(nextT);
         el.innerHTML = `<span class="gap-badge"><span class="gap-note" aria-hidden="true">♪</span><b>${Math.max(1, Math.ceil(nextT - l.t))}</b></span><span class="gap-track" aria-hidden="true"><i></i></span>${actsHtml}${callHtml}`;
       } else {
-        el.innerHTML = `<div class="ja" lang="ja">${ja}</div>${roHtml}${zh ? `<div class="zh">${zh}</div>` : ""}${actsHtml}${callHtml}<button type="button" class="ln-loop" aria-label="重複這句" title="重複這句">${LOOP_ICO}</button>`;
+        el.innerHTML = `<div class="ja" lang="ja" role="button" tabindex="0">${ja}</div>${roHtml}${zh ? `<div class="zh">${zh}</div>` : ""}${actsHtml}${callHtml}<button type="button" class="ln-loop" aria-label="重複這句" title="重複這句">${LOOP_ICO}</button>`;
       }
       const loopBtn = el.querySelector(".ln-loop");
       if (loopBtn) {
@@ -2047,7 +2047,7 @@
         });
       }
       el.addEventListener("click", () => lineTap(i));
-      el.addEventListener("keydown", e => { if (e.key === "Enter") lineTap(i); });
+      el.addEventListener("keydown", e => { if (e.target !== loopBtn && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); lineTap(i); } });
       box.appendChild(el);
     });
     // 尾奏倒數節點：最後一句唱完距離歌曲結束還有 >= 4.5 秒時補上尾奏倒數
@@ -3340,6 +3340,22 @@
       cueFrame.style.opacity = left > 0 && left < lead ? (.15 + .35 * (1 - left / lead)).toFixed(2) : 0;
       return;
     }
+    const end = lineEnd(cue.key);
+    const lineEl = lineEls[cue.key];
+    const wordTimings = lineEl && lineEl.dataset.karaokeSource === "word"
+      ? (lineEl._ks || []).map(k => ({
+        start: k._kStart != null ? k._kStart : (k.dataset.start ? Number(k.dataset.start) : null),
+        end: k._kEnd != null ? k._kEnd : (k.dataset.end ? Number(k.dataset.end) : null)
+      }))
+      : null;
+    const sw = l.sing.length && SHARED.singWindow ? SHARED.singWindow(l, end, wordTimings) : null;
+    // 只唱句子裡前面或中間的一小段（沒有其他持續動作）時，唱完該片段就收起大字提醒，不在後面領唱段空轉
+    if (sw && sw.endRatio < 0.98 && t > sw.t1 + 0.35 && l.acts.every(a => a === "sing")) {
+      if (alKey) { al.className = "alert"; alKey = ""; }
+      const nx = nextChange(t), lead = b ? b.P * 4 : 2, left = nx ? nx.t - t : Infinity;
+      cueFrame.style.opacity = left > 0 && left < lead ? (.15 + .35 * (1 - left / lead)).toFixed(2) : 0;
+      return;
+    }
     const nextKey = "l" + cue.key;
     if (nextKey !== alKey) showCard(nextKey, cardFor(cue, l));
     cueFrame.style.opacity = (.6 + .4 * pulse).toFixed(2);
@@ -3350,13 +3366,20 @@
     al.style.setProperty("--ph2", reduce ? "0" : (((bar % 2) + bf) / 2).toFixed(3));
     alBeats.forEach((x, j) => x.classList.toggle("on", j === bar && bf < .5));
     if (alKind === "sing") {
-      // 唱到的字亮起：要唱的字在這行的位置，照這行的進度換算
-      const end = lineEnd(cue.key), frac = Math.max(0, Math.min(1, (t - l.t) / Math.max(.5, (end - l.t) * .9)));
-      const ja = l.ja || "";
-      const at = Math.min(...alSing.map(w => ja.lastIndexOf(w)).filter(i => i >= 0), ja.length), len = Math.max(1, ja.length - at);
-      const lit = Math.round(Math.max(0, Math.min(1, (frac * ja.length - at) / len)) * alWords.length);
-      alWords.forEach((k, i) => k.classList.toggle("lit", i < lit));
-      al.style.setProperty("--prog", frac.toFixed(3));
+      // 唱到的字亮起：只取 l.sing 實際落在這句裡的時間區間（有逐字時間優先用逐字時間）
+      const t0 = sw ? sw.t0 : l.t;
+      const t1 = sw ? sw.t1 : (l.t + Math.max(.5, (end - l.t) * .9));
+      const singFrac = Math.max(0, Math.min(1, (t - t0) / Math.max(.25, t1 - t0)));
+      const sungWordTimings = wordTimings && lineEl && lineEl._ks
+        ? lineEl._ks.filter(k => k.classList.contains("sung")).map(k => k._kStart != null ? k._kStart : (k.dataset.start ? Number(k.dataset.start) : null))
+        : null;
+      if (sungWordTimings && sungWordTimings.length === alWords.length && sungWordTimings.every(s => Number.isFinite(s))) {
+        alWords.forEach((k, i) => k.classList.toggle("lit", t >= sungWordTimings[i]));
+      } else {
+        const lit = Math.round(singFrac * alWords.length);
+        alWords.forEach((k, i) => k.classList.toggle("lit", i < lit));
+      }
+      al.style.setProperty("--prog", singFrac.toFixed(3));
     }
   }
 
@@ -5419,6 +5442,7 @@
       syncSetlistUi();
       renderList();
       heroShow();
+      syncHeroVisit();
       const targetId = parsedList !== null ? "songs" : h;
       const target = targetId && document.getElementById(targetId);
       if (target) target.scrollIntoView({ block: "start" }); else scrollTo(0, listY);
@@ -5771,6 +5795,55 @@
       document.addEventListener("visibilitychange", render);
       render();
     }
+  }
+
+  // ── 首頁訪客人數徽章：每個瀏覽器首次打開首頁時向計數端點登記一次，記住專屬序號 ──
+  let visitInited = false;
+  function paintHeroVisit(n) {
+    const el = document.getElementById("heroVisit");
+    if (!el) return;
+    const num = Math.floor(Number(n));
+    if (!Number.isSafeInteger(num) || num <= 0) return;
+    const locale = LANG === "ja" ? "ja-JP" : LANG === "en" ? "en-US" : "zh-TW";
+    const numText = num.toLocaleString(locale);
+    const tpl = T("你是第 {0} 位來到這的 Ado 民", "\u0000");
+    const [pre, post = ""] = tpl.split("\u0000");
+    el.textContent = "";
+    const dot = document.createElement("span");
+    dot.className = "hero-visit-dot";
+    dot.setAttribute("aria-hidden", "true");
+    const txt = document.createElement("span");
+    txt.className = "hero-visit-txt";
+    if (pre) txt.append(document.createTextNode(pre));
+    const b = document.createElement("b");
+    b.className = "hero-visit-n";
+    b.textContent = numText;
+    txt.append(b);
+    if (post) txt.append(document.createTextNode(post));
+    el.append(dot, txt);
+    el.hidden = false;
+  }
+  function syncHeroVisit() {
+    const el = document.getElementById("heroVisit");
+    if (!el || homeV.hidden || visitInited) return;
+    visitInited = true;
+    const KEY = "ado-visitor-nth";
+    const saved = Number.parseInt(store.get(KEY) || "", 10);
+    if (Number.isSafeInteger(saved) && saved > 0) {
+      paintHeroVisit(saved);
+      return;
+    }
+    const api = (document.querySelector('meta[name="ado-visit-api"]')?.content || "").trim().replace(/\/+$/, "");
+    if (!api) return;
+    fetch(api, { method: "POST", mode: "cors", cache: "no-store" })
+      .then(r => (r.ok ? r.json() : null))
+      .then(d => {
+        const count = d && Number.isSafeInteger(d.count) && d.count > 0 ? d.count : 0;
+        if (!count) return;
+        store.set(KEY, String(count));
+        paintHeroVisit(count);
+      })
+      .catch(() => {});
   }
 
   route();

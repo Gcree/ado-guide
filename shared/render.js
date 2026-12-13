@@ -328,6 +328,68 @@
     return sing.length ? "sing" : mainAct(acts.filter(a => a !== "sing")) || mainAct(acts);
   };
 
+  // 大字提醒「大合唱」子句時間窗：只唱整句裡的某一段（例如 giragira 的「ギラギラ」）時，
+  // 把進度條與字元亮起縮在該片段原本的區間，不把「ギラギラ」拖到整句唱完才結束。
+  function singWindow(line, end, wordTimings = null) {
+    const start = Math.max(0, Number(line && (line.t ?? line.time)) || 0);
+    const lineEnd = Math.max(start + 0.5, Number(end) || start + 0.5);
+    const vocalEnd = start + Math.max(0.5, (lineEnd - start) * 0.9);
+    const ja = String((line && line.ja) || "");
+    const sing = Array.isArray(line && line.sing) ? line.sing.filter(Boolean) : [];
+    if (!ja || !sing.length) {
+      return { t0: start, t1: vocalEnd, startRatio: 0, endRatio: 1, partial: false };
+    }
+    const hit = new Set();
+    sing.forEach(w => {
+      const i = ja.lastIndexOf(w);
+      if (i >= 0) for (let j = i; j < i + w.length; j++) hit.add(j);
+    });
+    if (!hit.size) {
+      return { t0: start, t1: vocalEnd, startRatio: 0, endRatio: 1, partial: false };
+    }
+    const re = /([\u4e00-\u9fff々〆ヵヶ]+)[(（]([\u3040-\u30ffー]+)[)）]/g;
+    const unitHit = [];
+    let last = 0, m;
+    while ((m = re.exec(ja))) {
+      for (let i = last; i < m.index; i++) unitHit.push(hit.has(i));
+      unitHit.push(hit.has(m.index));
+      last = re.lastIndex;
+    }
+    for (let i = last; i < ja.length; i++) unitHit.push(hit.has(i));
+
+    const total = Math.max(1, unitHit.length);
+    let firstIdx = -1, lastIdx = -1;
+    const sungUnitIndices = [];
+    for (let i = 0; i < unitHit.length; i++) {
+      if (unitHit[i]) {
+        if (firstIdx < 0) firstIdx = i;
+        lastIdx = i;
+        sungUnitIndices.push(i);
+      }
+    }
+    if (firstIdx < 0) {
+      return { t0: start, t1: vocalEnd, startRatio: 0, endRatio: 1, partial: false };
+    }
+    const startRatio = firstIdx / total;
+    const endRatio = (lastIdx + 1) / total;
+    let t0 = start + startRatio * (vocalEnd - start);
+    let t1 = start + endRatio * (vocalEnd - start);
+
+    if (Array.isArray(wordTimings) && wordTimings.length === unitHit.length) {
+      const starts = [], ends = [];
+      for (const idx of sungUnitIndices) {
+        const wt = wordTimings[idx];
+        if (wt && Number.isFinite(wt.start)) starts.push(wt.start);
+        if (wt && Number.isFinite(wt.end)) ends.push(wt.end);
+      }
+      if (starts.length && ends.length) {
+        t0 = Math.min(...starts);
+        t1 = Math.max(t0 + 0.25, Math.max(...ends));
+      }
+    }
+    return { t0, t1, startRatio, endRatio, partial: startRatio > 0.02 || endRatio < 0.98 };
+  }
+
   const defaultNamePart = (s, code) =>
     code === "ja"
       ? ""
@@ -510,6 +572,7 @@
     relatedOf,
     mainAct,
     lineAct,
+    singWindow,
     songInlineSummary
   };
 });

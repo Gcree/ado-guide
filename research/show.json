@@ -1,0 +1,354 @@
+{
+  "id": "show",
+  "updated": "2026-12-13",
+  "sources": [
+    {
+      "url": "https://www.youtube.com/watch?v=Ech-wNykJUg",
+      "who": "サカキ (@sakaki_0609)",
+      "kind": "video",
+      "date": "2025-06-05"
+    }
+  ],
+  "pen": {
+    "colors": [
+      "橙",
+      "黄"
+    ],
+    "src": [
+      0
+    ],
+    "sure": false
+  },
+  "status": "",
+  "tips": [
+    "開頭和每次副歌開頭的英文句由觀眾唱",
+    "主歌和副歌有好幾句是 Ado 起頭、觀眾接",
+    "主歌後半、副歌後半、最後副歌三個地方拍手",
+    "最後副歌喊「Clap Clap Clap」時拍三下"
+  ],
+  "lines": [
+    {
+      "jp": "Nah-Nah-Nah-Nah-Nah, Ready for my show",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "Nah-Nah-Nah-Nah-Nah, Ready for my show",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "格好つけてるつもりは NO NO",
+      "acts": [
+        "clap"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "格好つけてるつもりは NO NO",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "オートマティックに溢れちゃう本能",
+      "acts": [
+        "clap"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "オートマティックに溢れちゃう本能",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "宣う断頭台の上で　燥げ華麗",
+      "acts": [
+        "clap"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "Nah-Nah-Nah-Nah-Nah, Ready for my show",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "バンザイ 遊ぶ気に寿 Shout it out, Shout it out",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "Nah-Nah-Nah-Nah-Nah, Ready for my show",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "はんなり 感情通りに八艘飛び Shout it out, Shout it out",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "(Hey uh) 食らっちゃいな",
+      "acts": [
+        "clap"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "(Hay ha) Rat tat tat tat tat (Pull up)",
+      "acts": [
+        "clap"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "(Hey uh, wa wa wa) 満開　総員一気にとびきりJump around",
+      "acts": [
+        "clap"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "Look at me now",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "蛇腹刃蛇尾　騙る二枚刃",
+      "acts": [
+        "clap"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "野心家　嫉妬するようなジュース",
+      "acts": [
+        "clap"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "たぶらかすな　かっとなっちゃ嫌",
+      "acts": [
+        "clap"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "十色のバタフライ (No escape)",
+      "acts": [
+        "clap"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "Nah-Nah-Nah-Nah-Nah, Ready for my show",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "Nah-Nah-Nah-Nah-Nah, Ready for my show",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "Nah-Nah-Nah-Nah-Nah, Ready for my show",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "バンザイ　遊ぶ気に寿Shout it out, Shout it out",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "Nah-Nah-Nah-Nah-Nah, Ready for my show",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "Aye wah oh oh oh",
+      "acts": [
+        "clap"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "Aye wah oh oh oh",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "右に左　まとめて Rat a tat a tat (Pull up)",
+      "acts": [
+        "clap"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "右に左　まとめて Rat a tat a tat (Pull up)",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "思いっ切り一気に (Clap Clap Clap) なにはともあれ　ご唱和あれ",
+      "acts": [
+        "clap"
+      ],
+      "call": "拍三下",
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "思いっ切り一気に (Clap Clap Clap) なにはともあれ　ご唱和あれ",
+      "acts": [
+        "sing"
+      ],
+      "call": "拍三下",
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "Shout it out, Shout it out",
+      "acts": [
+        "clap"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "Shout it out, Shout it out",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    }
+  ],
+  "notes": "サカキ (@sakaki_0609) 【應援版】影片核對（Ech-wNykJUg）。 手燈色：サカキ標「紅色、橘色」（赤橙），本站為「橙黄」。 核對摘要：差異較大的一首：手燈色サカキ「赤橙」對比現有「橙黄」；サカキ多標了每段副歌第二次的「Nah-nah-nah-nah-nah, ready for my show」（n=3, 20, 42, 46）、「Look at me now」（n=25）、饒舌後段拍手（n=34-37）、「Ay, yeah Whoa」（n=49）與最後的「shout it out, shout it out」（n=52）；現有資料則多了「御出座しだ」（n=13）、「十色のバタフライ」（n=37）以及「WARNING!」拍手（n=17）。"
+}

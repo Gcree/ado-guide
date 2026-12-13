@@ -1,0 +1,116 @@
+{
+  "id": "freedom",
+  "updated": "2026-12-13",
+  "sources": [
+    {
+      "url": "https://www.youtube.com/watch?v=jJz7PEn3lF0",
+      "who": "サカキ (@sakaki_0609)",
+      "kind": "video",
+      "date": "2025-06-02"
+    }
+  ],
+  "pen": {
+    "colors": [
+      "白",
+      "青"
+    ],
+    "src": [
+      0
+    ],
+    "sure": false
+  },
+  "status": "",
+  "tips": [
+    "曲前可能先帶一段「パン パン パパン パン」的拍手，聽到這個節奏就是 FREEDOM",
+    "間奏喊「Hey! Hey!」",
+    "副歌以外想拍就跟著拍",
+    "副歌前和 C 段最後，Ado 起頭後觀眾接「1,2,3,4」",
+    "C 段跟著拍手，「Wow wow」和 Ado 一來一往"
+  ],
+  "lines": [
+    {
+      "jp": "（前奏）",
+      "acts": [
+        "clap"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "さあ 1, 2, 1, 2, 3, 4",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "Hey Hey Hey / 声上げて",
+      "acts": [
+        "clap"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "声上げて",
+      "acts": [
+        "call"
+      ],
+      "call": "Wow wow",
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "Hey Hey Hey / 手を掲げ",
+      "acts": [
+        "clap"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "手を掲げ",
+      "acts": [
+        "call"
+      ],
+      "call": "Wow wow",
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "（觀眾接唱）",
+      "acts": [
+        "sing"
+      ],
+      "call": "Wow wow wow wow",
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "さあ 1, 2, 1, 2, 3, 4",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    }
+  ],
+  "notes": "サカキ (@sakaki_0609) 【應援版】影片核對（jJz7PEn3lF0）。 手燈色：サカキ標「藍色、白色」（青白），本站為「白青」。 核對摘要：手燈兩者皆為青白（順序相反）。サカキ多標了前奏拍手（00:03-00:19）與 C 段 声上げて/手を掲げ 持續拍手（n=38, 40）；現有資料則多了兩段間奏「Hey! Hey!」（n=20, 29），サカキ影片於該兩處間奏並無標記。"
+}

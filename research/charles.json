@@ -1,0 +1,201 @@
+{
+  "id": "charles",
+  "updated": "2026-12-13",
+  "sources": [
+    {
+      "url": "https://www.youtube.com/watch?v=WGOnCIfUJ9s",
+      "who": "サカキ (@sakaki_0609)",
+      "kind": "video",
+      "date": "2025-06-18"
+    }
+  ],
+  "pen": {
+    "colors": [
+      "黄"
+    ],
+    "src": [
+      0
+    ],
+    "sure": true
+  },
+  "status": "",
+  "tips": [
+    "間奏 1、2 喊「Hey! Hey!」",
+    "副歌「謳って」「嫌」「語って」「否」「飾って」「今」「混ざって」跟著 Ado 一起唱"
+  ],
+  "lines": [
+    {
+      "jp": "（間奏）",
+      "acts": [
+        "call"
+      ],
+      "call": "(嘿！×16)",
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "愛を謳って　謳って　雲の上",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "嫌　嫌　遠く描いていた日々を",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "語って　語って　夜の群れ",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "否　否　笑い合ってさよなら",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "（間奏）",
+      "acts": [
+        "call"
+      ],
+      "call": "(嘿！×16)",
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "恋と飾って　飾って　静かな方へ",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "今　今　「此処には誰もいない」",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "混ざって　混ざって　二人の果て",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "否　否　痛みだって教えて",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "（間奏）",
+      "acts": [
+        "clap"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "愛を謳って　謳って　雲の上",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "嫌　嫌　日に日に増えていた後悔を",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "語って　語って　夜の群れ",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "否　否",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "愛を謳って　謳って　雲の上",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "語って　語って　夜の群れ",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    }
+  ],
+  "notes": "サカキ (@sakaki_0609) 【應援版】影片核對（WGOnCIfUJ9s）。 手燈色與本站一致（黄）。 核對摘要：サカキ版與 ado-guide 現況（sug：間奏 clap＋副歌 wave，無手燈色）差異極大：サカキ指定黃色手燈、間奏1與間奏2改為藍色「嘿！×16」、間奏3為紫色「(吉他手solo)」，並在四段副歌共標出 14 處綠色跟唱（utatte/iya/katatte/ina/kazatte/ima/mazatte），完全未提 clap 或 wave。此外サカキ對 n=17「嫌 嫌」、n=20/36/49「否 否」是接在前一句末尾，ado-guide 則拆在下一行開頭。"
+}

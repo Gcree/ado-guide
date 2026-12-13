@@ -1,0 +1,139 @@
+{
+  "id": "giragira",
+  "updated": "2026-12-13",
+  "sources": [
+    {
+      "url": "https://www.youtube.com/watch?v=RVuh_TbVL90",
+      "who": "サカキ (@sakaki_0609)",
+      "kind": "video",
+      "date": "2025-05-15"
+    }
+  ],
+  "pen": {
+    "colors": [
+      "白"
+    ],
+    "src": [
+      0
+    ],
+    "sure": true
+  },
+  "status": "",
+  "tips": [
+    "副歌開頭的兩個疊字詞由觀眾唱",
+    "副歌中間的三句英文由觀眾唱"
+  ],
+  "lines": [
+    {
+      "jp": "ギラギラ輝いて私は夜を呑み",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "Rap Tap Tap Tap",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "Drag on Drag on",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "ギラ　ギラギラ　ギラ",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "メラメラ火を噴いて私は夜の狼",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "Rap Tap Tap Tap",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "Flap up Flap up",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "ギラギラ輝いて私は夜を呑み",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "Rap Tap Tap Tap",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "Drag on Drag on",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "ギラ　ギラギラ　ギラ　ギラギラ",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    }
+  ],
+  "notes": "サカキ (@sakaki_0609) 【應援版】影片核對（RVuh_TbVL90）。 手燈色與本站一致（白）。 核對摘要：手燈色同為「白」，現有 9 處 sing 全部吻合；唯一差異是副歌尾段兩處「ギラ ギラギラ ギラ」（n=18, 43）在サカキ影片中依序亮藍應援，目前 ado-guide 尚未標記。"
+}

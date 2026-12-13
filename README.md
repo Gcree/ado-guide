@@ -166,6 +166,7 @@ npm run build && npm run test:ui
 ## 資料來源與致謝
 
 - **原創曲應援動作整理**：[じゅん🌝ぴ 在 note 的整理](https://note.com/jun1217imokenp/n/nda2715681fcd)
+- **演唱會歌單與【應援版】影片整理**：[サカキ (@sakaki_0609) 的 YouTube 播放清單](https://www.youtube.com/@sakaki_0609/playlists)（補齊〈シャルル〉、〈心という名の不可解〉、〈患者A〉、〈エルフ〉、〈MAGIC〉、〈Value〉等曲目應援與多首曲目逐句核對）
 - **網站架構與歌詞格式靈感**：[Vaundy 台北場應援指南](https://vaundy.tiaui.co/)（[GitHub](https://github.com/watain666/Vaundy-Taiwan-2026)，fork 自 [SEOUL 응원가이드](https://vaundy-seoul-2026.pages.dev/)）
 - **官方 MV 與現場影片**：Ado 官方 YouTube 頻道；只在 niconico 投稿的翻唱（如〈Bad Apple!!〉）用 Ado 的 niconico 官方投稿
 - **正版歌詞連結**：[Uta-Net](https://www.uta-net.com/artist/29298/)

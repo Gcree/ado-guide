@@ -495,12 +495,12 @@ await test("練習工具列：手機在底部，選單從下面拉出", async pa
   await openSong(page, "#usseewa");
   const dock = await page.evaluate(() => { const r = document.getElementById("dock").getBoundingClientRect(); return [Math.round(r.bottom), innerHeight, getComputedStyle(document.getElementById("dock")).position]; });
   assert.equal(dock[2], "fixed"); assert.ok(Math.abs(dock[0] - dock[1]) <= 1, `工具列要貼著畫面底部：${dock}`);
-  await page.click("#rateCycle");
-  assert.equal((await page.textContent("#rateNow")).trim(), "0.75×");
+  assert.equal(await page.isVisible("#toolLoop"), true, "手機的重複這句在底部工具列");
   await page.click("#dockMore");
   await page.waitForFunction(() => document.getElementById("moreDlg").open);
   assert.equal(await page.evaluate(() => document.getElementById("moreDlg").classList.contains("as-sheet")), true);
-  assert.equal(await page.isVisible('#moreDlg [data-loop]'), true, "手機的重複這句在「更多」裡");
+  await page.click('#moreDlg [data-rate="0.75"]');
+  assert.equal((await page.textContent("#rateBtnVal")).trim(), "0.75×");
   await page.mouse.click(180, 40);
   await page.waitForFunction(() => !document.getElementById("moreDlg").open);
 }, { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
@@ -567,7 +567,7 @@ await test("影片錯誤訊息：換歌後收掉", async page => {
 await test("英文版：介面翻譯", async page => {
   await openSong(page, "en/#usseewa");
   assert.equal((await page.textContent("#alertTool")).trim(), "Cues");
-  assert.equal((await page.textContent("#dockMore")).trim(), "More");
+  assert.equal((await page.locator("#dockMore").innerText()).trim(), "More");
   assert.equal(await page.getAttribute("html", "lang"), "en");
 });
 
@@ -1734,6 +1734,41 @@ await test("試聽條：換到站內別頁從同一秒接著播；瀏覽器擋�
   await page.waitForTimeout(800);
   const song = await pvState(page);
   assert.ok(!song || !song.on, "練歌頁不應接著播試聽");
+});
+
+await test("首頁訪客人數徽章：未設端點隱藏、有端點首次 POST +1、重整與跨語系沿用序號", async (page, ctx) => {
+  // 端點被擋／離線且無快取時維持 hidden，不報錯
+  await page.goto(BASE);
+  assert.equal(await page.getAttribute("#heroVisit", "hidden"), "", "離線／無快取時應維持 hidden");
+
+  // 模擬實際對 https://ado.kuti.cc/api/visit 呼叫（預設 index.html 已設定該端點）
+  let postHits = 0;
+  await ctx.route("https://ado.kuti.cc/api/visit*", async route => {
+    if (route.request().method() === "POST") postHits++;
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      headers: { "Access-Control-Allow-Origin": "*" },
+      body: JSON.stringify({ count: 1234 })
+    });
+  });
+  await page.goto(BASE);
+  await page.waitForFunction(() => !document.getElementById("heroVisit").hidden);
+  assert.equal(postHits, 1, "首次進入首頁應 POST 計數一次");
+  assert.equal((await page.textContent("#heroVisit")).trim(), "你是第 1,234 位來到這的 Ado 民");
+  assert.equal(await page.evaluate(() => localStorage.getItem("ado-visitor-nth")), "1234");
+
+  // 重整與切換英文／日文首頁：應直接使用 localStorage 序號，不再 POST
+  await page.reload();
+  await page.waitForFunction(() => !document.getElementById("heroVisit").hidden);
+  assert.equal(postHits, 1, "重整不應再次 POST");
+  await page.goto(BASE + "en/");
+  await page.waitForFunction(() => !document.getElementById("heroVisit").hidden);
+  assert.equal((await page.textContent("#heroVisit")).trim(), "You are Ado fan #1,234 to visit here");
+  await page.goto(BASE + "jp/");
+  await page.waitForFunction(() => !document.getElementById("heroVisit").hidden);
+  assert.equal((await page.textContent("#heroVisit")).trim(), "あなたはここを訪れた 1,234 人目の Ado 民です");
+  assert.equal(postHits, 1, "切語言頁應沿用同一組序號不重複計數");
 });
 
 await browser.close();

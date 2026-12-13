@@ -1,0 +1,148 @@
+{
+  "id": "utakata",
+  "updated": "2026-12-13",
+  "sources": [
+    {
+      "url": "https://www.youtube.com/watch?v=mSrSRQe86U8",
+      "who": "サカキ (@sakaki_0609)",
+      "kind": "video",
+      "date": "2025-05-28"
+    }
+  ],
+  "pen": {
+    "colors": [
+      "緑",
+      "青",
+      "赤"
+    ],
+    "src": [
+      0
+    ],
+    "sure": false
+  },
+  "status": "",
+  "tips": [
+    "副歌有兩個地方跟著喊",
+    "第二段饒舌段喊「Hey」",
+    "結尾那句英文由觀眾唱"
+  ],
+  "lines": [
+    {
+      "jp": "（ヤバい！）",
+      "acts": [
+        "call"
+      ],
+      "call": "ヤバい！",
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "Be my good, good, good boys and girls",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "堂々と",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "いけないの？",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "（Haha!）",
+      "acts": [
+        "call"
+      ],
+      "call": "Haha!",
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "(Ooh-ooh-yeah, ooh-yeah-ooh)",
+      "acts": [
+        "call"
+      ],
+      "call": "Ooh-ooh-yeah, ooh-yeah-ooh",
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "堂々と",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "いけないの？",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "（Haha!）",
+      "acts": [
+        "call"
+      ],
+      "call": "Haha!",
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "(Ooh-ooh-yeah, ooh-yeah-ooh)",
+      "acts": [
+        "call"
+      ],
+      "call": "Ooh-ooh-yeah, ooh-yeah-ooh",
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "(Doo-wop-wop-wah!)",
+      "acts": [
+        "call"
+      ],
+      "call": "Doo-wop-wop-wah!",
+      "src": [
+        0
+      ],
+      "sure": true
+    }
+  ],
+  "notes": "サカキ (@sakaki_0609) 【應援版】影片核對（mSrSRQe86U8）。 手燈色：サカキ標「粉色」（桃），本站為「緑青赤」。 核對摘要：手燈色衝突（サカキ僅寫粉色「桃」，ado-guide 為「緑青赤」）。サカキ多標了許多人聲互動：n=6「ヤバい！」、n=10「Be my good...」、n=14/36「堂々と」、n=15/37「いけないの？」、n=16/38「Haha!」；反之 ado-guide 在 n=14/27/36 標的「Hey」サカキ皆未標。另 n=48「Doo wop wop waaah」ado-guide 為 sing、サカキ用藍色標示。"
+}

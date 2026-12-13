@@ -1,0 +1,170 @@
+{
+  "id": "episodex",
+  "updated": "2026-12-13",
+  "sources": [
+    {
+      "url": "https://www.youtube.com/watch?v=HmAA8VB7H2U",
+      "who": "サカキ (@sakaki_0609)",
+      "kind": "video",
+      "date": "2025-06-16"
+    }
+  ],
+  "pen": {
+    "colors": [
+      "青",
+      "水",
+      "白"
+    ],
+    "src": [
+      0
+    ],
+    "sure": false
+  },
+  "status": "",
+  "tips": [
+    "副歌「Terror, Terror」「Get out. Get out.」「Flash back」「Coming back」「クリア」「Show you now」「撃破」與結尾「Yeah yeah yeah」跟著一起唱"
+  ],
+  "lines": [
+    {
+      "jp": "溢れる Terror, Terror",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "Get out. Get out.",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "Flash back",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "何度だって颯爽と Coming back",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "あんなこんな難題もクリア",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "何度だって堂々と Show you now",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "あんなこんな強敵も撃破",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "何回メスを入れてもどうしたって",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "Bad things　変わらないものはあって",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "簡単だよな諦めちゃうのは",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "何度だって颯爽と Coming back",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "あんなこんな難題もクリア",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "何度だって堂々と Show you now",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "あんなこんな強敵も撃破",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    }
+  ],
+  "notes": "サカキ (@sakaki_0609) 【應援版】影片核對（HmAA8VB7H2U）。 手燈色：サカキ標「藍色、青色」（青水），本站為「青水白」。 核對摘要：サカキ版共有 14 處綠色（跟著Ado一起唱）標示：現行 ado-guide 僅收錄 2 段 A 段的 3 詞（n=44「何回」、n=45「Bad things」、n=46「簡単」），漏掉 1 段 A 段的「Terror, Terror」(n=6)、「Get out. Get out.」(n=8)、「Flash back×3」(n=18)，以及 1 段與最終副歌的「Coming back」(n=31,66)、「クリア」(n=32,67)、「Show you now」(n=35,70)、「撃破」(n=36,71) 共 11 行。手燈色サカキ為「藍色、青色」(青水)，現行多列「白」。"
+}

@@ -1,0 +1,224 @@
+{
+  "id": "rebellion",
+  "updated": "2026-12-13",
+  "sources": [
+    {
+      "url": "https://www.youtube.com/watch?v=7xTQTiTKVBM",
+      "who": "サカキ (@sakaki_0609)",
+      "kind": "video",
+      "date": "2025-05-31"
+    }
+  ],
+  "pen": {
+    "colors": [
+      "赤",
+      "青"
+    ],
+    "src": [
+      0
+    ],
+    "sure": false
+  },
+  "status": "",
+  "tips": [
+    "開頭跟著節奏拍手",
+    "主歌後半跟著拍手",
+    "副歌「Check it lout lout!」跟著 Ado 一起轉手臂並可跟著唱",
+    "副歌「Shake it out out!」左右揮動手燈",
+    "副歌結尾的英文段和最後副歌後半那句，想唱再唱"
+  ],
+  "lines": [
+    {
+      "jp": "（前奏）",
+      "acts": [
+        "clap"
+      ],
+      "call": "跟著大鼓節奏拍手",
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "Wowow",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "Wowow",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "Check it lout lout!",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "Check it lout lout!",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "Check it lout lout Yeah",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "(This is the time of rebellion)",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "(Keep going forward. Ooh Don’t pull me back)",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "(This is the time of rebellion)",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "(Keep going forward. Ooh Don’t pull me back)",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "Wowow",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "Wowow",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "Check it lout lout!",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "Check it lout lout!",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "Check it lout lout Yeah",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "(This is the time of rebellion)",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "(Keep going forward. Ooh Don’t pull me back)",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "(This is the time of rebellion)",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "(Keep going forward. Ooh Don’t pull me back)",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    }
+  ],
+  "notes": "サカキ (@sakaki_0609) 【應援版】影片核對（7xTQTiTKVBM）。 手燈色：サカキ標「藍色、紅色」（青赤），本站為「赤青」。 核對摘要：差異較大的一首：前奏拍手（n=1）、A段 Wowow（n=7,9,33,35）及副歌尾英文段（n=22–25, 56–59）雙方皆有（但英文段現行註記「想唱再唱」）。主要分歧：(1)「Check it lout lout! / Yeah」（n=12–14, 43–45）サカキ標綠色跟唱，現行資料則是 gesture「跟 Ado 轉手臂」；(2)「Shake it out out!」（n=17,19,48,50）與「無我夢中で抵抗重ねてさ」（n=52）現行標 sing，サカキ皆為黑字未標；(3) 手燈色同為青赤但順序相反（青赤 vs 赤青）。"
+}

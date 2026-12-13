@@ -1,0 +1,61 @@
+{
+  "id": "elf",
+  "updated": "2026-12-13",
+  "sources": [
+    {
+      "url": "https://www.youtube.com/watch?v=eYWMP9eiBcM",
+      "who": "サカキ (@sakaki_0609)",
+      "kind": "video",
+      "date": "2025-06-17"
+    }
+  ],
+  "pen": {
+    "colors": [
+      "緑",
+      "橙",
+      "黄"
+    ],
+    "src": [
+      0
+    ],
+    "sure": false
+  },
+  "status": "",
+  "tips": [
+    "手燈跟著節奏左右搖擺",
+    "副歌結尾「Adieu Adieu」「Love You And you？」跟著 Ado 一起唱"
+  ],
+  "lines": [
+    {
+      "jp": "(全曲說明)",
+      "acts": [
+        "wave"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "Adieu Adieu / Love You And you？",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "Adieu Adieu / Love You And you？",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    }
+  ],
+  "notes": "サカキ (@sakaki_0609) 【應援版】影片核對（eYWMP9eiBcM）。 手燈色：サカキ標「綠色」（緑），本站為「緑橙黄」。 核對摘要：ado-guide 目前為 free（無任何動作），手燈色為「緑橙黄」；サカキ手燈色僅列「綠色（緑）」，註明「※手燈揮舞方式為左右搖擺」（wave），並於兩段副歌「Adieu, adieu Love you, and you?」（n=10-11、n=26-27）標示綠色跟唱（最終句 n=28 的「Adieu, adieu」為黑色不跟唱）。"
+}

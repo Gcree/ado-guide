@@ -1,0 +1,258 @@
+{
+  "id": "rockstar",
+  "updated": "2026-12-13",
+  "sources": [
+    {
+      "url": "https://www.youtube.com/watch?v=srAmF8TxetQ",
+      "who": "サカキ (@sakaki_0609)",
+      "kind": "video",
+      "date": "2025-06-17"
+    }
+  ],
+  "pen": {
+    "colors": [
+      "赤",
+      "黄"
+    ],
+    "src": [
+      0
+    ],
+    "sure": false
+  },
+  "status": "",
+  "tips": [
+    "前奏和間奏照固定節奏踏腳、拍手",
+    "Ado 給信號後一起唱",
+    "官方推薦這樣做到曲子結束；作者建議只有間奏照官方做，其他時候拍手就好",
+    "最後副歌前喊「Hey」"
+  ],
+  "lines": [
+    {
+      "jp": "（前奏）",
+      "acts": [
+        "sing"
+      ],
+      "call": "Wow-oh-oh-oh-oh-oh, wow-oh-oh-oh",
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "（前奏）",
+      "acts": [
+        "call"
+      ],
+      "call": "踏腳＋拍手 + Wow-oh",
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "何か変えなきゃって生き急いでは",
+      "acts": [
+        "clap"
+      ],
+      "call": "拍手",
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "笑われながら夢を見た",
+      "acts": [
+        "clap"
+      ],
+      "call": "拍手",
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "ライトの光は羽のようでさ",
+      "acts": [
+        "clap"
+      ],
+      "call": "拍手",
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "Ah 夢に見た君はロックンロールスター",
+      "acts": [
+        "clap"
+      ],
+      "call": "拍手",
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "全部思う様 こなせるなら",
+      "acts": [
+        "clap"
+      ],
+      "call": "拍手",
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "きっと世界は響かない",
+      "acts": [
+        "clap"
+      ],
+      "call": "拍手",
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "多くの孤独も重ね合えば",
+      "acts": [
+        "clap"
+      ],
+      "call": "拍手",
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "愛とも言える咆哮になる",
+      "acts": [
+        "clap"
+      ],
+      "call": "拍手",
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "今夜アタシはロックスター",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "Hey you 一人じゃないのさ",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "（間奏）",
+      "acts": [
+        "call"
+      ],
+      "call": "踏腳＋拍手 + Wow-oh",
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "ああもう あれこれ五月蝿くってさ",
+      "acts": [
+        "clap"
+      ],
+      "call": "拍手",
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "きっと奴らはキリがない",
+      "acts": [
+        "clap"
+      ],
+      "call": "拍手",
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "愛すべきものは見えてるから",
+      "acts": [
+        "clap"
+      ],
+      "call": "拍手",
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "助言はいらない 君とアタシでいい",
+      "acts": [
+        "clap"
+      ],
+      "call": "拍手",
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "君とアタシでいい",
+      "acts": [
+        "clap"
+      ],
+      "call": "拍手",
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "（間奏）",
+      "acts": [
+        "call"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "今夜アタシはロックスター",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "Hey you 一人じゃないのさ",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    }
+  ],
+  "notes": "サカキ (@sakaki_0609) 【應援版】影片核對（srAmF8TxetQ）。 手燈色：サカキ標「紅色」（赤），本站為「赤黄」。 核對摘要：ado-guide only annotates stomp+clap on n=1, 16, 22 and 'Hey' on n=26 (0 sing lines despite 'sing' in show.acts). Sakaki additionally marks blue 'Wow-oh...' at n=1 and n=16, purple '(拍手)' across verses/pre-choruses (n=2-9, 17-21), and blue sing lines at n=10, 13, 27, 30; Sakaki marks n=22 as band solo without clap/stomp and omits n=26 'Hey'. Penlight: Sakaki 赤 vs ado-guide 赤黄."
+}

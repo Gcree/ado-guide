@@ -1,0 +1,84 @@
+{
+  "id": "kokoro",
+  "updated": "2026-12-13",
+  "sources": [
+    {
+      "url": "https://www.youtube.com/watch?v=-0iisR-vCh8",
+      "who": "サカキ (@sakaki_0609)",
+      "kind": "video",
+      "date": "2025-05-21"
+    }
+  ],
+  "pen": {
+    "colors": [
+      "白",
+      "水"
+    ],
+    "src": [
+      0
+    ],
+    "sure": true
+  },
+  "status": "",
+  "tips": [
+    "間奏與尾奏跟著節奏喊「Hey! Hey!」",
+    "C 段後半跟著節奏拍手"
+  ],
+  "lines": [
+    {
+      "jp": "（間奏）",
+      "acts": [
+        "call"
+      ],
+      "call": "(嘿！×16)",
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "（間奏）",
+      "acts": [
+        "call"
+      ],
+      "call": "(嘿！×12)",
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "明日を繋いだ指で / 取りこぼしてきたものを数えてしまう / 虚しさのままに",
+      "acts": [
+        "clap"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "（間奏）",
+      "acts": [
+        "call"
+      ],
+      "call": "(嘿！×12)",
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "（尾奏）",
+      "acts": [
+        "call"
+      ],
+      "call": "(嘿！×12)",
+      "src": [
+        0
+      ],
+      "sure": true
+    }
+  ],
+  "notes": "サカキ (@sakaki_0609) 【應援版】影片核對（-0iisR-vCh8）。 手燈色與本站一致（白水）。 核對摘要：ado-guide 目前為 free（無任何動作），手燈色「白水」與サカキ「白色、青色」相符。サカキ標示了 4 段間奏／尾奏的藍色「嘿！」（n=7 共16拍；n=28、48、62 各12拍）以及 n=31-33 的紫色「(跟著節奏拍手)」，ado-guide 皆尚未收錄。"
+}

@@ -1,0 +1,73 @@
+{
+  "id": "hanataba",
+  "updated": "2026-12-13",
+  "sources": [
+    {
+      "url": "https://www.youtube.com/watch?v=5EFZVwqnNkk",
+      "who": "サカキ (@sakaki_0609)",
+      "kind": "video",
+      "date": "2025-06-17"
+    }
+  ],
+  "pen": {
+    "colors": [
+      "水",
+      "黄"
+    ],
+    "src": [
+      0
+    ],
+    "sure": false
+  },
+  "status": "",
+  "tips": [
+    "前奏、間奏與尾奏跟著節奏喊「Hey! Hey!」"
+  ],
+  "lines": [
+    {
+      "jp": "（間奏）",
+      "acts": [
+        "call"
+      ],
+      "call": "Hey! Hey!",
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "（間奏）",
+      "acts": [
+        "call"
+      ],
+      "call": "Hey! Hey!",
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "（間奏）",
+      "acts": [
+        "call"
+      ],
+      "call": "Hey! Hey!",
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "Lalala…",
+      "acts": [
+        "call"
+      ],
+      "call": "Hey! Hey!",
+      "src": [
+        0
+      ],
+      "sure": true
+    }
+  ],
+  "notes": "サカキ (@sakaki_0609) 【應援版】影片核對（5EFZVwqnNkk）。 手燈色：サカキ標「黃色、青色」（黄青），本站為「水黄」。 核對摘要：Sakaki has 4 identical blue '嘿！×16' call sections (n=4, 19, 37, and n=50/51). ado-guide has n=19 and n=37 ('Hey! Hey!'), and is missing the first interlude (n=4) and the post-chorus/outro section (n=50/51). Penlight: Sakaki 黃色、青色 (黄青; 青色 likely corresponds to 水) vs ado-guide 水黄."
+}

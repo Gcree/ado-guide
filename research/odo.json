@@ -1,0 +1,308 @@
+{
+  "id": "odo",
+  "updated": "2026-12-13",
+  "sources": [
+    {
+      "url": "https://www.youtube.com/watch?v=o3mL6x2DOWA",
+      "who": "サカキ (@sakaki_0609)",
+      "kind": "video",
+      "date": "2025-05-16"
+    }
+  ],
+  "pen": {
+    "colors": [
+      "赤",
+      "青"
+    ],
+    "src": [
+      0
+    ],
+    "sure": false
+  },
+  "status": "",
+  "tips": [
+    "開頭和 B 段結尾『泣いても笑っても愛してね』由觀眾唱",
+    "第 1 段主歌接唱『心配ないや』，並與 Ado 一來一往接唱『Alright』『Don't Mind』『難題』",
+    "副歌每次『Woah』皆由觀眾大合唱",
+    "間奏第 3、4 和 7、8 小節跳躍（依演唱會影像）",
+    "第 2 段主歌接唱『仕舞っちゃうでしょ』『本音の独り言』，並在 Ado 唱完後接喊《なーい》《ないなーい》",
+    "最後副歌前（2:37 起）跟隨節奏拍手"
+  ],
+  "lines": [
+    {
+      "jp": "ほら　Say No　低音響かせろ",
+      "acts": [
+        "call"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "繋がろうひとりよりふたり　増えたら安心　心配ないや",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "Alright　任せて　Don’t Mind",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "波あり難題　みんなで乗っかっちゃえば",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "ほら　Say No　低音響かせろ",
+      "acts": [
+        "call"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "Woah　踊りだせ　踊りだせ　孤独は殺菌　満員御礼",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "Woah　踊りだせ　踊りだせ　孤独は殺菌　満員御礼",
+      "acts": [
+        "jump"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "Woah　痛みまで　おシェアで　ここらでバイバイ　Let go",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "Woah　痛みまで　おシェアで　ここらでバイバイ　Let go",
+      "acts": [
+        "jump"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "（間奏）",
+      "acts": [
+        "jump"
+      ],
+      "call": "第 3、4、7、8 小節跳",
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "抑え込んで　突っ込んで　仕舞っちゃうでしょ",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "ドバっと噴き出すのは　本音の独り言",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "「別に興味ない」",
+      "acts": [
+        "call"
+      ],
+      "call": "なーい",
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "「特に関係ない」",
+      "acts": [
+        "call"
+      ],
+      "call": "ないなーい",
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "（間奏）",
+      "acts": [
+        "jump"
+      ],
+      "call": "第 3、4、7、8 小節跳",
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "（間奏）",
+      "acts": [
+        "clap"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "（間奏）",
+      "acts": [
+        "call"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "半端なら K.O.",
+      "acts": [
+        "clap"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "半端なら K.O.",
+      "acts": [
+        "call"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "Woah　踊りだせ　踊りだせ　孤独は殺菌　満員御礼",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "Woah　踊りだせ　踊りだせ　孤独は殺菌　満員御礼",
+      "acts": [
+        "jump"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "Woah　痛みまで　おシェアで　今宵も暗転パーティーだ",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "Woah　痛みまで　おシェアで　今宵も暗転パーティーだ",
+      "acts": [
+        "jump"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "Woah　またのお越しを　きっと",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "Woah　またのお越しを　きっと",
+      "acts": [
+        "jump"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "Woah　次回までお元気で　ここらでバイバイ　Let go",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "Woah　次回までお元気で　ここらでバイバイ　Let go",
+      "acts": [
+        "jump"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    }
+  ],
+  "notes": "サカキ (@sakaki_0609) 【應援版】影片核對（o3mL6x2DOWA）。 手燈色：サカキ標「藍色、紅色」（青赤），本站為「赤青」。 核對摘要：手燈兩者皆為青赤（順序相反）。サカキ多了兩次「(say no)」（n=3, 14）、副歌段落跳躍（n=16-17, 32-35）以及拍手前的「paran-pan-pan...」（n=30）與「yeah...ah」（n=31）；現有資料則多了開頭與B段尾的「泣いても笑っても愛してね」（n=2, 13）合唱。"
+}

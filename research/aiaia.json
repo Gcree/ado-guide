@@ -1,0 +1,121 @@
+{
+  "id": "aiaia",
+  "updated": "2026-12-13",
+  "sources": [
+    {
+      "url": "https://www.youtube.com/watch?v=VUsIAZaaf_E",
+      "who": "サカキ (@sakaki_0609)",
+      "kind": "video",
+      "date": "2026-03-21"
+    }
+  ],
+  "pen": {
+    "colors": [
+      "赤",
+      "橙",
+      "黄"
+    ],
+    "src": [
+      0
+    ],
+    "sure": false
+  },
+  "status": "",
+  "tips": [
+    "副歌 Ado 唱完歌名，觀眾重複一次（最後副歌連續四次）",
+    "最後副歌 Ado 唱完「アイアイア×4」後，由觀眾接唱"
+  ],
+  "lines": [
+    {
+      "jp": "アイ・アイ・ア",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "アイ・アイ・ア",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "アイ・アイ・ア×4",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "アイ・アイ・ア",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "アイ・アイ・ア",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "アイ・アイ・ア",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "アイ・アイ・ア",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "アイ・アイ・ア×8",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "アイ・アイ・ア×8",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    }
+  ],
+  "notes": "サカキ (@sakaki_0609) 【應援版】影片核對（VUsIAZaaf_E）。 手燈色：サカキ標「紅色」（赤），本站為「赤橙黄」。 核對摘要：All 6 call-and-response (blue) lines in Chorus 1 (n=24-25) and Last Chorus (n=59-62) match ado-guide. Differences: Sakaki marks 「アイ・アイ・ア×4」(n=26) and 「×8」(n=63-64) as green sing-along, whereas ado-guide omits n=26 and n=63 and treats n=64 as audience takeover. Penlight: Sakaki 赤 vs ado-guide 赤橙黄."
+}

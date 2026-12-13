@@ -1,0 +1,150 @@
+{
+  "id": "rule",
+  "updated": "2026-12-13",
+  "sources": [
+    {
+      "url": "https://www.youtube.com/watch?v=GOxBZy3XyDA",
+      "who": "サカキ (@sakaki_0609)",
+      "kind": "video",
+      "date": "2025-06-10"
+    }
+  ],
+  "pen": {
+    "colors": [
+      "青",
+      "水",
+      "赤"
+    ],
+    "src": [
+      0
+    ],
+    "sure": false
+  },
+  "status": "",
+  "tips": [
+    "副歌連續三次的「サヨナラ」由觀眾唱"
+  ],
+  "lines": [
+    {
+      "jp": "サヨナラ",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "サヨナラ",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "サヨナラ",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "サヨナラ",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "サヨナラ",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "サヨナラ",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "サヨナラ",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "サヨナラ",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "サヨナラ",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "サヨナラ",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "サヨナラ",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "サヨナラ",
+      "acts": [
+        "sing"
+      ],
+      "src": [
+        0
+      ],
+      "sure": true
+    }
+  ],
+  "notes": "サカキ (@sakaki_0609) 【應援版】影片核對（GOxBZy3XyDA）。 手燈色：サカキ標「藍色、青色」（青水），本站為「青水赤」。 核對摘要：歌詞應援完全一致：サカキ標記的 4 組共 12 句藍色「サヨナラ」（n=21–23, 25–27, 51–53, 55–57）與現行 ado-guide 資料的 12 句 sing 完全對應，無遺漏也無多出。唯一差異在手燈色：サカキ寫「藍色、青色」（青水），現行資料為「青水赤」（多了赤）。"
+}

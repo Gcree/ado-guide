@@ -1,0 +1,11 @@
+name = "ado-visits"
+main = "worker.js"
+compatibility_date = "2025-01-01"
+
+[vars]
+# 若想接續原本 Google Analytics 累積的人數，可改成起始數字（例如 "5000"）
+INITIAL_COUNT = "487"
+
+[[kv_namespaces]]
+binding = "VISITS"
+id = "30089639cbc04f97a304aecb86fb2924"

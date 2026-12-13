@@ -1,0 +1,85 @@
+{
+  "id": "kira",
+  "updated": "2026-12-13",
+  "sources": [
+    {
+      "url": "https://www.youtube.com/watch?v=dfpAL3FjbMk",
+      "who": "サカキ (@sakaki_0609)",
+      "kind": "video",
+      "date": "2026-06-14"
+    }
+  ],
+  "pen": {
+    "colors": [
+      "青",
+      "橙"
+    ],
+    "src": [
+      0
+    ],
+    "sure": true
+  },
+  "status": "",
+  "tips": [
+    "前奏與尾奏喊「Hey! Hey!」，間奏也喊「Hey! Hey!」",
+    "A 段「そんな事ばっか」「この身がどうなろうと」跟著唱，副歌中間喊「Woah」"
+  ],
+  "lines": [
+    {
+      "jp": "（前奏）",
+      "acts": [
+        "call"
+      ],
+      "call": "Hey! Hey!",
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "Woah",
+      "acts": [
+        "call"
+      ],
+      "call": "Woah",
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "（間奏）",
+      "acts": [
+        "call"
+      ],
+      "call": "Hey! Hey!",
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "Woah",
+      "acts": [
+        "call"
+      ],
+      "call": "Woah",
+      "src": [
+        0
+      ],
+      "sure": true
+    },
+    {
+      "jp": "（尾奏）",
+      "acts": [
+        "call"
+      ],
+      "call": "Hey! Hey!",
+      "src": [
+        0
+      ],
+      "sure": true
+    }
+  ],
+  "notes": "サカキ (@sakaki_0609) 【應援版】影片核對（dfpAL3FjbMk）。 手燈色與本站一致（青橙）。 核對摘要：Penlight matches exactly (青橙). Both agree on the interlude 'Hey! Hey!' call (n=14). Sakaki additionally has intro '嘿！×8' (no intro line in kira.json), 'Woah' after n=9 and n=27, and outro '嘿！×8' (n=33). Conversely, ado-guide has pre-chorus audience singing (n=6-7, n=21-22, from Rose Bowl live) which are uncolored in Sakaki's video."
+}

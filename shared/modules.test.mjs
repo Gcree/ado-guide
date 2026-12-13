@@ -149,13 +149,13 @@ test("shared/render: penName, penOf, penDots against real SONGS, PEN, and i18n",
   assert.equal(showPenEn.text, "Orange, Yellow");
   assert.equal(showPenEn.shortText, "Orange, Yellow");
 
-  // Unspecified song (not in PEN): charles -> default blue
-  const charlesPen = ADO_SHARED.penOf(byId.charles, PEN);
-  assert.equal(charlesPen.none, true);
-  assert.deepEqual(charlesPen.keys, ["青"]);
-  assert.deepEqual(charlesPen.cols, ["#5d9dfe"]);
-  assert.equal(charlesPen.shortText, "藍（未指定）");
-  assert.equal(charlesPen.text, "藍色（未指定）");
+  // Unspecified song (not in PEN): zaneri -> default blue
+  const zaneriPen = ADO_SHARED.penOf(byId.zaneri, PEN);
+  assert.equal(zaneriPen.none, true);
+  assert.deepEqual(zaneriPen.keys, ["青"]);
+  assert.deepEqual(zaneriPen.cols, ["#5d9dfe"]);
+  assert.equal(zaneriPen.shortText, "藍（未指定）");
+  assert.equal(zaneriPen.text, "藍色（未指定）");
 
   // Unlisted free song -> also defaults to blue
   const unlistedPen = ADO_SHARED.penOf({ id: "unlisted", hold: false }, PEN);
@@ -563,4 +563,91 @@ test("js/penlight: SecurityError and maxRetries transition safely to unavailable
   sockets[2].fail();
   assert.equal(attempts, 3);
   assert.equal(c2.state, "unavailable");
+});
+
+test("shared/render: singWindow isolates sub-line sing range (e.g. giragira 1:26 prefix, suffix, mid-line, ruby, and word timings)", () => {
+  // giragira n=12: 85.7s -> 91.65s, only leading "ギラギラ" (4 of 13 chars) is sung
+  const gira = ADO_SHARED.singWindow(
+    { t: 85.7, ja: "ギラギラ輝いて私は夜を呑み", sing: ["ギラギラ"] },
+    91.65
+  );
+  assert.equal(gira.startRatio, 0);
+  assert.ok(Math.abs(gira.endRatio - 4 / 13) < 1e-6);
+  assert.equal(gira.t0, 85.7);
+  assert.ok(Math.abs(gira.t1 - (85.7 + (91.65 - 85.7) * 0.9 * (4 / 13))) < 1e-6);
+  assert.equal(gira.partial, true);
+
+  // Suffix sing (e.g. odo n=8): starts late in the line, ends at vocalEnd
+  const odo = ADO_SHARED.singWindow(
+    { t: 38.55, ja: "繋がろうひとりよりふたり　増えたら安心　心配ないや", sing: ["心配ないや"] },
+    42.95
+  );
+  assert.ok(odo.startRatio > 0.7);
+  assert.equal(odo.endRatio, 1);
+  assert.ok(odo.t0 > 41.0);
+  assert.equal(odo.partial, true);
+
+  // Mid-line sing with ruby annotations stripped properly ("思いっ切り Clap 一気に" = 13 units; "Clap" = 6..9)
+  const mid = ADO_SHARED.singWindow(
+    { t: 10, ja: "思(おも)いっ切(き)り Clap 一気(いっき)に", sing: ["Clap"] },
+    16
+  );
+  assert.ok(Math.abs(mid.startRatio - 6 / 13) < 1e-6);
+  assert.ok(Math.abs(mid.endRatio - 10 / 13) < 1e-6);
+  assert.equal(mid.partial, true);
+
+  // Word-level timing overrides proportional split when lengths match unit count
+  const words = [
+    { start: 10.0, end: 10.4 },
+    { start: 10.4, end: 10.8 },
+    { start: 10.8, end: 11.2 },
+    { start: 11.2, end: 11.5 },
+    { start: 11.5, end: 13.0 }
+  ];
+  const timed = ADO_SHARED.singWindow(
+    { t: 10, ja: "ギラギラ輝", sing: ["ギラギラ"] },
+    15,
+    words
+  );
+  assert.equal(timed.t0, 10.0);
+  assert.equal(timed.t1, 11.5);
+});
+
+test("tools/visitor-worker: GET/POST counting, INITIAL_COUNT, CORS allowlist, and validation", async () => {
+  const { default: worker } = await import("../tools/visitor-worker/worker.js");
+  const store = new Map();
+  const env = {
+    INITIAL_COUNT: "100",
+    VISITS: {
+      get: async k => (store.has(k) ? store.get(k) : null),
+      put: async (k, v) => { store.set(k, v); }
+    }
+  };
+  const req = (method, origin = "https://ado.kuti.cc", path = "/") =>
+    new Request("https://ado-visits.example.workers.dev" + path, {
+      method,
+      headers: origin ? { Origin: origin } : {}
+    });
+
+  const g0 = await worker.fetch(req("GET"), env);
+  assert.equal(g0.status, 200);
+  assert.equal((await g0.json()).count, 100);
+  assert.equal(g0.headers.get("Access-Control-Allow-Origin"), "https://ado.kuti.cc");
+
+  const p1 = await worker.fetch(req("POST"), env);
+  assert.equal(p1.status, 200);
+  assert.equal((await p1.json()).count, 101);
+
+  const p2 = await worker.fetch(req("POST", "http://127.0.0.1:4173", "/api/visit"), env);
+  assert.equal(p2.status, 200);
+  assert.equal((await p2.json()).count, 102);
+
+  const badOrigin = await worker.fetch(req("POST", "https://evil.example.com"), env);
+  assert.equal(badOrigin.status, 403);
+
+  const badMethod = await worker.fetch(req("DELETE"), env);
+  assert.equal(badMethod.status, 405);
+
+  const noKv = await worker.fetch(req("POST"), {});
+  assert.equal(noKv.status, 503);
 });

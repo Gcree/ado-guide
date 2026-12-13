@@ -569,7 +569,7 @@
         "time": 243.53,
         "jp": "（尾奏）",
         "tr": "",
-        "duration": 24.87,
+        "duration": 5.97,
         "acts": [
           "wave"
         ]
@@ -1185,13 +1185,14 @@
         ]
       },
       {
-        "time": 85.5,
+        "time": 90.3,
         "jp": "（間奏）",
         "tr": "",
         "call": "Hey！",
         "acts": [
           "call"
-        ]
+        ],
+        "duration": 2.08
       },
       {
         "time": 92.38,
@@ -1452,7 +1453,8 @@
         "tr": "",
         "acts": [
           "wave"
-        ]
+        ],
+        "duration": 7.2
       }
     ]
   },
@@ -2208,10 +2210,10 @@
     "duration": 257,
     "lyrics": [
       {
-        "time": 47.45,
+        "time": 51.05,
         "jp": "（前奏）",
         "tr": "",
-        "duration": 16.47,
+        "duration": 9.6,
         "acts": [
           "call"
         ],
@@ -2324,7 +2326,7 @@
         "time": 112.24,
         "jp": "（間奏）",
         "tr": "",
-        "duration": 9.68,
+        "duration": 7.4,
         "acts": [
           "call"
         ],
@@ -2628,7 +2630,8 @@
         "tr": "啦啦啦 啦啦啦 啦啦啦啦",
         "acts": [
           "listen"
-        ]
+        ],
+        "duration": 3.6
       },
       {
         "time": 19.14,
@@ -2891,7 +2894,8 @@
         "tr": "啦啦啦 啦啦啦 啦啦啦啦",
         "acts": [
           "wave"
-        ]
+        ],
+        "duration": 3.5
       }
     ]
   },
@@ -3155,7 +3159,8 @@
         "tr": "",
         "acts": [
           "wave"
-        ]
+        ],
+        "duration": 9.3
       }
     ]
   },
@@ -3400,14 +3405,14 @@
         "tr": "能去到任何地方"
       },
       {
-        "time": 85.95,
+        "time": 88.25,
         "jp": "（間奏）",
         "tr": "",
         "acts": [
           "call"
         ],
         "call": "Hey! Hey!",
-        "duration": 22.74
+        "duration": 20.44
       },
       {
         "time": 109.93,
@@ -4504,7 +4509,7 @@
           "jump"
         ],
         "call": "第 3、4、7、8 小節跳",
-        "duration": 16.29
+        "duration": 15
       },
       {
         "time": 104.31,
@@ -4578,14 +4583,14 @@
         "duration": 9.3
       },
       {
-        "time": 141.1,
+        "time": 142.68,
         "jp": "（間奏）",
         "tr": "",
         "acts": [
           "jump"
         ],
         "call": "第 3、4、7、8 小節跳",
-        "duration": 16.08
+        "duration": 14.5
       },
       {
         "time": 157.18,
@@ -4845,7 +4850,8 @@
         "tr": "啦 啦 啦 啦 啦 是愛嗎",
         "acts": [
           "wave"
-        ]
+        ],
+        "duration": 3.5
       }
     ]
   },
@@ -4899,14 +4905,14 @@
         "tr": "何不把這悲愁化歌聲唱響"
       },
       {
-        "time": 82.26,
+        "time": 86,
         "jp": "（間奏）",
         "tr": "",
         "acts": [
           "clap"
         ],
         "call": "踏腳＋拍手",
-        "duration": 26.85
+        "duration": 23.11
       },
       {
         "time": 109.11,
@@ -5763,13 +5769,14 @@
     "duration": 242,
     "lyrics": [
       {
-        "time": 14,
+        "time": 19,
         "jp": "（前奏）",
         "tr": "",
         "acts": [
           "call"
         ],
-        "call": "Hey！"
+        "call": "Hey！",
+        "duration": 13.42
       },
       {
         "time": 32.42,
@@ -5861,7 +5868,8 @@
         "acts": [
           "call"
         ],
-        "call": "Hey！"
+        "call": "Hey！",
+        "duration": 11.1
       },
       {
         "time": 94.68,
@@ -6029,7 +6037,8 @@
         "tr": "",
         "acts": [
           "wave"
-        ]
+        ],
+        "duration": 27.4
       }
     ]
   },
@@ -6067,7 +6076,7 @@
         "acts": [
           "clap"
         ],
-        "duration": 13.43
+        "duration": 10.8
       },
       {
         "time": 55.65,
@@ -6672,7 +6681,8 @@
         "tr": "Shout it out, Shout it out",
         "acts": [
           "clap"
-        ]
+        ],
+        "duration": 2.2
       }
     ]
   },
@@ -7209,7 +7219,8 @@
         "tr": "",
         "acts": [
           "listen"
-        ]
+        ],
+        "duration": 21
       }
     ]
   },
