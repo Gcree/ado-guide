@@ -1,0 +1,57 @@
+[
+  {
+    "block": "V09",
+    "rows": [1, 4],
+    "lang": "zh",
+    "text": "V 區排數很少（實測 V09 僅 4 排），階梯視線完整無遮擋，能看清整體舞台演出，但距離仍需仰賴大螢幕看細節；入場多由 C／D 門。",
+    "date": "2026-12",
+    "source": {
+      "name": "TWConcertView（世運主場館實測）",
+      "url": "https://twconcertview.com/venue/kaohsiung-national-stadium-center-stage/"
+    }
+  },
+  {
+    "block": "G21",
+    "rows": [1, 10],
+    "lang": "zh",
+    "text": "G 區看台第 1 排與護欄間距寬敞、大螢幕完整無遮擋；側邊看台看舞台斜角較大，偶爾須留意舞台側翼鷹架或延遲音響塔位置（入場走 G 門）。",
+    "date": "2026-12",
+    "source": {
+      "name": "TWConcertView（世運主場館實測）",
+      "url": "https://twconcertview.com/venue/kaohsiung-national-stadium-center-stage/"
+    }
+  },
+  {
+    "block": "E16",
+    "rows": [1, 20],
+    "lang": "zh",
+    "text": "E 區看台正對場地全景，可完整欣賞燈光與手燈海；半開放式場館在夜間與秋冬風勢較強，建議帶防風外套（入場走 E 門）。",
+    "date": "2026-12",
+    "source": {
+      "name": "JOHO Hotel（世運交通與觀演攻略）",
+      "url": "https://johohotel.com/tour/158.html"
+    }
+  },
+  {
+    "block": "E25",
+    "rows": [1, 20],
+    "lang": "zh",
+    "text": "上層高樓看台坡度較陡、離舞台相當遠（人物如米粒大小），主要以大螢幕與全場煙火燈海為主；半開放式高層風勢明顯。",
+    "date": "2026-12",
+    "source": {
+      "name": "PTT MayDay 版（世運看台心得）",
+      "url": "https://www.pttweb.cc/bbs/MayDay/M.1314360159.A.07C"
+    }
+  },
+  {
+    "block": "E4",
+    "rows": [1, 12],
+    "lang": "zh",
+    "text": "平面搖滾／特區地板完全平坦，開演後若前排站立或舉手燈／手機，中後段容易嚴重遮擋主舞台視線（入場多走 B 門或 F 門）。",
+    "date": "2026-12",
+    "source": {
+      "name": "聯合報 UDN Style（世運現場報導）",
+      "url": "https://style.udn.com/style/story/8065/7041585"
+    }
+  }
+]

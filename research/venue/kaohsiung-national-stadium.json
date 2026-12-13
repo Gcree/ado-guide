@@ -1,6 +1,6 @@
 {
   "id": "kaohsiung-national-stadium",
-  "updated": "2026-12-11",
+  "updated": "2026-12-13",
   "note": "venues/kaohsiung-national-stadium.js 每個數字的出處。official＝官方；chart＝演唱會售票座位圖（只拿來讀區號與位置）；secondary＝第三方整理；estimate＝推估。Ado 目前沒有在這個場館的場次，場館頁是示意（productions/utattemita-2027.js 的 demo 配置）。",
   "sources": [
     {
@@ -64,6 +64,51 @@
       "publisher": "使用者提供",
       "accessed": "2026-12-11",
       "usedFor": "舞台結構：五面螢幕牆（中間小螢幕往後退、兩旁喇叭柱和 LED 燈柱、左右各兩面大螢幕，最外面最高、往中間斜）、中間層平台上籠子和兩個 LED 方塊、樂團在下層、舞台前緣 LED 燈條和噴火。截圖不放上網站，只讀擺法"
+    },
+    {
+      "id": "taiwangbc",
+      "kind": "official",
+      "title": "2009 高雄世運主場館綠建築介紹",
+      "publisher": "臺灣綠建築發展協會",
+      "url": "https://www.taiwangbc.org.tw/tw/modules/news/article.php?storyid=121",
+      "accessed": "2026-12-13",
+      "usedFor": "基地面積 189,012㎡、建築面積 25,553.46㎡、總樓地板面積 102,013.46㎡（地上 3 層、地下 2 層）；半開放式螺旋屋頂「南向開口」引入西南季風、場地主軸呈西北–東南傾斜 15°、太陽能光電板 8,844 片（1MWp、遮陽約 70%）"
+    },
+    {
+      "id": "ceci",
+      "kind": "official",
+      "title": "高雄國家體育場工程介紹",
+      "publisher": "台灣世曦工程顧問",
+      "url": "https://www.eng.ceci.com.tw/national-stadium",
+      "accessed": "2026-12-13",
+      "usedFor": "伊東豊雄・竹中工務店・劉培森設計、標準 40,350 席（可擴增至 55,000 席）、IAAF 一級 400m 田徑場與 FIFA 認證足球場（註：世曦頁寫 9,720 片太陽能板，與綠建築協會 8,844 片略有出入）"
+    },
+    {
+      "id": "udn-bp",
+      "kind": "press",
+      "title": "BLACKPINK 高雄世運主場館入場門別與現場報導",
+      "publisher": "聯合報 UDN Style",
+      "url": "https://style.udn.com/style/story/8065/7041585",
+      "accessed": "2026-12-13",
+      "usedFor": "大型演唱會實測約 4.5 萬人／場；門別對應（搖滾區 B 門、平面特區 B／F 門、看台 C／V 走 C／D 門、D 走 D 門、E 走 E 門、F 走 F 門、G 走 G 門）；平面區前排站立遮擋情形"
+    },
+    {
+      "id": "johohotel",
+      "kind": "secondary",
+      "title": "高雄世運主場館交通與散場攻略（引述高雄市交通局）",
+      "publisher": "JOHO Hotel",
+      "url": "https://johohotel.com/tour/158.html",
+      "accessed": "2026-12-13",
+      "usedFor": "捷運紅線 R17 世運站 1 號出口沿世運大道西行約 800m（步行 5–15 分鐘）；散場南北向分流與高層看台風勢提醒"
+    },
+    {
+      "id": "twcv-khh",
+      "kind": "secondary",
+      "title": "高雄國家體育場座位視野實測整理",
+      "publisher": "TWConcertView",
+      "url": "https://twconcertview.com/venue/kaohsiung-national-stadium-center-stage/",
+      "accessed": "2026-12-13",
+      "usedFor": "V09（僅 4 排）、G21 1 排腿部空間與螢幕視角、平面搖滾區身高遮擋實測心得"
     }
   ],
   "facts": [
@@ -105,6 +150,16 @@
       "value": "整面約 92m：中間 14×13.5m、內側兩面 16×21m、最外兩面 18×24m（世運 15×24m）斜 15°、燈柱 1.2×20m；平台 34×6×3m，上面籠子和兩個 5×4×4m 的 LED 方塊",
       "source": "nissan-ao-frame",
       "note": "照截圖比例量（平台上的方塊當 5m 寬），推估；最外面兩面為了不插進看台往前移"
+    },
+    {
+      "key": "architecture.orientation",
+      "value": "半開放式螺旋太陽能屋頂（南向開口、場地主軸呈西北–東南傾斜 15°），總樓地板 102,013.46㎡（地上 3 層、地下 2 層），標準 40,350 席、擴增上限 55,000 席；大型演唱會單場約 4.5–5 萬人",
+      "source": "taiwangbc, ceci, udn-bp"
+    },
+    {
+      "key": "gates.access",
+      "value": "捷運紅線 R17 世運站 1 號出口沿世運大道西行約 800m；演唱會實測門別：平面／搖滾區走 B／F 門，看台 C／V 走 C／D 門，D／E／F／G 各自對應 D／E／F／G 門",
+      "source": "johohotel, udn-bp"
     }
   ],
   "checks": [
@@ -112,12 +167,11 @@
   ],
   "open": [
     "Ado 日產體育場那場的實際座位圖（舞台寬、地板分區、哪些看台沒賣）",
-    "官方各區席數",
+    "官方各區席數與各層（1F／2F／3F）建築剖面高度、屋頂懸挑精確尺寸（二級資料寫最高約 42m，無官方 CAD）",
     "G 2F 到底是 G14–G24 還是 G14–G27",
-    "V 區在 1F 和 2F 之間的實際高度、排數",
+    "V 區在 1F 和 2F 之間的實際高度、排數（實測 V09 為 4 排）",
     "號碼方向（面向場內從左到右是推估）",
-    "入口和各區的對應",
-    "座位圖上的「西」在右：開口實際朝哪個方位沒有確認，所以頁面不寫方位",
+    "End Stage 演唱會舞台設在南側開口端或北側圓弧端的方位對照（網路二級整理說法矛盾，需以售票原圖疊衛星圖確認）",
     "Ado 公布台灣場次後，照主辦的座位圖改 productions/utattemita-2027.js 的配置，拿掉 demo"
   ]
 }

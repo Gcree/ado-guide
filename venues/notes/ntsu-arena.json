@@ -1,0 +1,57 @@
+[
+  {
+    "block": "O1B-2",
+    "rows": [1, 15],
+    "lang": "zh",
+    "text": "2F B 層排號倒數（第 15 排實為最前排），整體緊湊、體感比想像中近很多；但靠舞台側邊的橙1B-2 可能有約三成側螢幕被舞台桁架遮擋，且後背冷氣風口直吹非常冷，建議帶外套。",
+    "date": "2026-12",
+    "source": {
+      "name": "TWConcertView（林口體育館實測）",
+      "url": "https://twconcertview.com/venue/ntsu-arena-linkou/"
+    }
+  },
+  {
+    "block": "Y2A-2",
+    "rows": [0, 14],
+    "lang": "zh",
+    "text": "3F A 層坡度陡峭、不太會被前排人頭擋住且距離仍算緊湊，但側面看台（如黃2A-2）可能完全看不到同側大螢幕，主要看主舞台與對側螢幕。",
+    "date": "2026-12",
+    "source": {
+      "name": "TWConcertView（林口體育館實測）",
+      "url": "https://twconcertview.com/venue/ntsu-arena-linkou/"
+    }
+  },
+  {
+    "block": "O2A-1",
+    "rows": [0, 2],
+    "lang": "zh",
+    "text": "3F A 層第 0 排位於最前緣，部分座位緊鄰走道與樓梯出入口，開演前後容易因人流進出頻繁起立，且最前排偶有玻璃護欄或欄杆略為切過視線。",
+    "date": "2026-12",
+    "source": {
+      "name": "TWConcertView（林口體育館實測）",
+      "url": "https://twconcertview.com/venue/ntsu-arena-linkou/"
+    }
+  },
+  {
+    "block": "O2A-2",
+    "rows": [4, 14],
+    "lang": "zh",
+    "text": "3F 中段（如橙2A-2 第 7 排前後）高度適中，安全欄杆不會擋到舞台，整體視野開闊無壓迫感；林口體育館低頻音響偏轟，2025 Ado 台北場實測人聲穿透力仍清晰。",
+    "date": "2026-12",
+    "source": {
+      "name": "巴哈姆特（Ado 2025 台北場心得）",
+      "url": "https://home.gamer.com.tw/artwork.php?sn=6143932"
+    }
+  },
+  {
+    "block": "D",
+    "rows": [1, 28],
+    "lang": "zh",
+    "text": "平面特區為全平面地板、沒有墊高，後段（特 C／特 D）容易被前方人頭遮擋，主要看大螢幕；不過特區現場氣氛通常比看台更熱烈。",
+    "date": "2026-12",
+    "source": {
+      "name": "TWConcertView（林口體育館實測）",
+      "url": "https://twconcertview.com/venue/ntsu-arena-linkou/"
+    }
+  }
+]

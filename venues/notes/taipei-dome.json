@@ -1,0 +1,90 @@
+[
+  {
+    "block": "113",
+    "rows": [10, 22],
+    "lang": "zh",
+    "text": "B1 本壘正後方（112–114 區中排）被多數歌迷評為黃金區：高度略高於舞台、視線幾乎無遮擋，且位在音響平衡最佳的區域。",
+    "date": "2026-12",
+    "source": {
+      "name": "VeriTickets（大巨蛋演唱會攻略）",
+      "url": "https://www.veritickets.com/zh-TW/blog/taipei-dome-concert-guide"
+    }
+  },
+  {
+    "block": "113",
+    "rows": [25, 33],
+    "lang": "zh",
+    "text": "B1 第 25 排以後上方會進入 L2 層混凝土屋簷遮蔽範圍，視覺較有壓迫感，也可能擋到舞台高空燈光與特效。",
+    "date": "2026-12",
+    "source": {
+      "name": "VeriTickets（大巨蛋演唱會攻略）",
+      "url": "https://www.veritickets.com/zh-TW/blog/taipei-dome-concert-guide"
+    }
+  },
+  {
+    "block": "108",
+    "rows": [1, 24],
+    "lang": "zh",
+    "text": "B1 內野側面（108／118 區一帶）看主舞台角度偏斜，但若演唱會有延伸花道或側邊動線，反而會非常接近舞台。",
+    "date": "2026-12",
+    "source": {
+      "name": "VeriTickets（大巨蛋演唱會攻略）",
+      "url": "https://www.veritickets.com/zh-TW/blog/taipei-dome-concert-guide"
+    }
+  },
+  {
+    "block": "208",
+    "rows": [1, 20],
+    "lang": "zh",
+    "text": "L2 中層看台（特別是 207–208、218–219 區）普遍被認為是性價比最高的區段：高度剛好能看全場雷射與隊形，不容易被前排擋住，音場也比上層清晰。",
+    "date": "2026-12",
+    "source": {
+      "name": "VeriTickets（大巨蛋演唱會攻略）",
+      "url": "https://www.veritickets.com/zh-TW/blog/taipei-dome-concert-guide"
+    }
+  },
+  {
+    "block": "201",
+    "rows": [1, 20],
+    "lang": "zh",
+    "text": "L2 最靠外野側邊區（201／224 一帶）角度非常斜，可能受全壘打標竿、結構柱或舞台側幕影響部分主螢幕視線。",
+    "date": "2026-12",
+    "source": {
+      "name": "wahaha（大巨蛋視野實測）",
+      "url": "https://www.wahaha.com.tw/?p=8965"
+    }
+  },
+  {
+    "block": "409",
+    "rows": [1, 6],
+    "lang": "zh",
+    "text": "L4 每區排數較少（約 6 排），前排視線可能被安全欄杆橫切，後排緊貼低牆走道，畏高者需留意；人物較小，主要看大螢幕。",
+    "date": "2026-12",
+    "source": {
+      "name": "wahaha（大巨蛋視野實測）",
+      "url": "https://www.wahaha.com.tw/?p=8965"
+    }
+  },
+  {
+    "block": "508",
+    "rows": [1, 13],
+    "lang": "zh",
+    "text": "L5 雲頂區為全場最陡的看台，畏高者需特別留意；樓梯入口位於座位前方，靠走道容易被經過人流干擾，且上層較易有殘響回音，建議選該區中段座位。",
+    "date": "2026-12",
+    "source": {
+      "name": "wahaha（大巨蛋視野實測）",
+      "url": "https://www.wahaha.com.tw/?p=8965"
+    }
+  },
+  {
+    "block": "C8",
+    "rows": [1, 15],
+    "lang": "zh",
+    "text": "B2 平面特區多採對號座椅且地板全平，中後段很容易受前方站立觀眾身高、舉手機或手燈影響視線。",
+    "date": "2026-12",
+    "source": {
+      "name": "VeriTickets（大巨蛋演唱會攻略）",
+      "url": "https://www.veritickets.com/zh-TW/blog/taipei-dome-concert-guide"
+    }
+  }
+]

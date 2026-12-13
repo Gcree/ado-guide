@@ -1,6 +1,6 @@
 {
   "id": "ntsu-arena",
-  "updated": "2026-12-11",
+  "updated": "2026-12-13",
   "note": "venues/ntsu-arena.js 每個數字的出處。official＝場館官方；press＝新聞報導；chart＝演唱會售票座位圖（只拿來讀擺法，圖不放上網站）；photo＝現場照片（只拿來讀擺法）；secondary＝第三方整理；estimate＝推估。Ado 目前沒有排在這個場館的場次，場館頁是示意，舞台照 Ado 2025 年在這裡的那一場擺（productions/utattemita-2027.js 的 demo 配置）。",
   "sources": [
     {
@@ -55,10 +55,65 @@
       "publisher": "本站使用者提供（iPhone 15 Pro，未公開）",
       "accessed": "2026-12-11",
       "usedFor": "舞台分三層（使用者看照片說明）：最下面原本的舞台底（鼓組、樂團在這層）、中間比籠子寬的 LED 平台、最上面籠子；地板排的是折疊椅（平面區是坐席），中間一條直走道；舞台很低（約 1.5m），兩側有鷹架塔、上面一排燈桁架，後面是黑幕；舞台後面沒有看台；對面 2F 看台最前排在地板上方約 2.5–3m 的牆上，2F、3F 之間有一圈走道；場館中間吊著一組喇叭。照片不放上網站"
+    },
+    {
+      "id": "ntsu-pdf",
+      "kind": "official",
+      "title": "國立體育大學綜合體育館場館簡介 PDF",
+      "publisher": "國立體育大學",
+      "url": "https://phk.ntsu.edu.tw/var/file/8/1008/img/1439/147422320.pdf",
+      "accessed": "2026-12-13",
+      "usedFor": "圓形巨蛋外徑 132m、圓周 401m、涵蓋面積 1.4 公頃、底層至屋頂鋼架頂點高 47.61m、固定席 10,989 席（約 1.1 萬）、活動席約 4,000 席、最多 15,000 席"
+    },
+    {
+      "id": "ntsu-registry",
+      "kind": "official",
+      "title": "國立體育大學校舍建築清冊 PDF",
+      "publisher": "國立體育大學秘書室",
+      "url": "https://secretary.ntsu.edu.tw/var/file/2/1002/img/531/618612303.pdf",
+      "accessed": "2026-12-13",
+      "usedFor": "總樓地板面積 34,722.84㎡（地下 2 層、地上 2 層，RC 構造）"
+    },
+    {
+      "id": "fca-arch",
+      "kind": "official",
+      "title": "林口體育館建築作品檔案",
+      "publisher": "宗邁建築師事務所（Fei & Cheng Associates）",
+      "url": "https://fca.com.tw/portfolio/%E6%9E%97%E5%8F%A3%E9%AB%94%E8%82%B2%E9%A4%A8/",
+      "accessed": "2026-12-13",
+      "usedFor": "1986 年竣工；48 根 V 型 SRC 柱支撐半球形三角鋼架屋頂（高 47.71m）、碗狀上中下三段看台、中央橢圓形場地、二樓環繞戶外平台與均佈出入口"
+    },
+    {
+      "id": "iplay-ntsu",
+      "kind": "official",
+      "title": "國立體育大學綜合體育館場館資訊",
+      "publisher": "教育部體育署 iPlay",
+      "url": "https://iplay.sports.gov.tw/gyminfo/index/2352",
+      "accessed": "2026-12-13",
+      "usedFor": "地址桃園市龜山區文化一路 250 號、高 47.61m、容量 15,000 人"
+    },
+    {
+      "id": "twcv-ntsu",
+      "kind": "secondary",
+      "title": "林口體育館各區視野實測（TWConcertView）",
+      "publisher": "TWConcertView",
+      "url": "https://twconcertview.com/venue/ntsu-arena-linkou/",
+      "accessed": "2026-12-13",
+      "usedFor": "實測 2F 橙1B-2（第 15 排實為第 1 排、側面視線與桁架遮擋螢幕約 30%、強冷氣直吹）、3F 黃2A-2（看不到左側大螢幕）、3F 橙2A-1 0 排走道人流干擾、平面特 D 區平地遮擋"
+    },
+    {
+      "id": "bahamut-ado2025",
+      "kind": "secondary",
+      "title": "Ado WORLD TOUR 2025「Hibana」台北場心得",
+      "publisher": "巴哈姆特",
+      "url": "https://home.gamer.com.tw/artwork.php?sn=6143932",
+      "accessed": "2026-12-13",
+      "usedFor": "2025-05-11 Ado 林口場實測：林口體育館低頻音響較轟、Ado 人聲穿透力佳、特區氣氛比看台熱烈"
     }
   ],
   "facts": [
-    { "key": "official.totalFixed", "value": "11,000 席", "source": "capacity" },
+    { "key": "official.totalFixed", "value": "10,989 席（官方簡介約 11,000 席）", "source": "ntsu-pdf, capacity" },
+    { "key": "architecture.exterior", "value": "圓形巨蛋外徑 132m、高 47.61m（建築師檔案 47.71m）、總樓地板 34,722.84㎡；48 根 V 型 SRC 柱支撐半球形三角鋼架屋頂、中央橢圓形場地、機場捷運 A7 體育大學站步行約 8–15 分鐘", "source": "ntsu-pdf, ntsu-registry, fca-arch, iplay-ntsu" },
     { "key": "地板", "value": "4,104 席（特 A、B 各 1,120，特 C、D 各 932）", "source": "capacity", "note": "推估：官方活動座位約 4,000；每區 40 席寬、28 排，U 字底弧線外的裁掉" },
     { "key": "看台的區", "value": "B 層（2F）22 區、A 層（3F）20 區，名字和順序照 Ado 座位圖", "source": "ado-chart" },
     { "key": "兩層的席數", "value": "B 層 4,400、A 層 6,600", "source": "capacity", "note": "推估：官方只有固定座位總數；A 層排數多、繞得比較遠，分得比較多" },
@@ -71,10 +126,11 @@
     "看台總數 11,000（scripts/check-data.mjs、shared/venue.test.mjs）；地板＋看台 15,104，接近官方最多 15,000 人"
   ],
   "open": [
-    "場館的官方尺寸（地板長寬、看台高度、屋頂高度）",
+    "內部橢圓形比賽場地的精確長短軸公尺數（官方僅公開建築外徑 132m 與總樓地板面積 34,722.84㎡）",
+    "屋頂內部可用吊掛淨高與 2F／3F 看台精確剖面高度、坡度角度（47.61m 為底層至鋼架頂點，看台高度維持推估）",
     "每一區的席數、每排席數（只有總數）",
     "號碼方向（面向場內從左到右是推估；看台單雙號各自連號沒有做）",
-    "那場的螢幕位置和大小、Ado 是不是在箱子裡唱",
+    "Ado 2025 台北場螢幕實際尺寸與各區個別視野回報",
     "控台（特 C、D 中間後面）沒有挖掉",
     "入口（座位圖上有黃一門、藍三門…）和各區的對應",
     "舞台後面那端有沒有看台、有幾席（照片上看不到座位；目前當作沒有）"
