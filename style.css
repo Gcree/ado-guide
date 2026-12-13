@@ -18742,16 +18742,16 @@ main.col.venue-list-main {
    整頁就是場館畫面：左上座位圖＋座位、右上選單＋調整＋視角、底下座位面板（手機）／右下浮動面板（平板、桌面）。
    顏色、圓角、間距、字級、按鈕高度都在下面這組變數：整體要放大縮小改這裡就好（各尺寸的斷點在最後面）。 */
 .venue-full {
-  /* 顏色 */
-  --vf-bg: rgba(10, 13, 22, .8);
-  --vf-bg-solid: #0b0f19;
+  /* 顏色（沉穩玻璃層次，讓 3D 舞台當主角） */
+  --vf-bg: rgba(8, 11, 19, .74);
+  --vf-bg-solid: #0a0e18;
   --vf-bg-hi: rgba(255, 255, 255, .08);
-  --vf-line: rgba(255, 255, 255, .12);
+  --vf-line: rgba(255, 255, 255, .1);
   --vf-text: #eef2f8;
   --vf-faint: #9aa6b8;
   --vf-accent: #38c6ff;
   --vf-accent-ink: #03131c;
-  --vf-blur: blur(14px) saturate(1.2);
+  --vf-blur: blur(16px) saturate(1.25);
   /* 尺寸（手機預設；平板、桌面在最後面放大一點） */
   --vf-fs: 13px;          /* 一般字 */
   --vf-fs-sm: 11.5px;     /* 小標、說明 */
@@ -18835,7 +18835,9 @@ main.col.venue-list-main {
   background: var(--vf-bg);
   backdrop-filter: var(--vf-blur);
   -webkit-backdrop-filter: var(--vf-blur);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .05);
   color: var(--vf-text);
+  transition: background-color 160ms cubic-bezier(.22, 1, .36, 1), border-color 160ms cubic-bezier(.22, 1, .36, 1), opacity 200ms cubic-bezier(.22, 1, .36, 1);
 }
 
 .vf-ui {
@@ -18982,7 +18984,100 @@ main.col.venue-list-main {
 .vf-venue .venue-tag {
   flex: none;
   margin: 0;
+  padding: 2px 6px;
   font-size: 10px;
+  font-weight: 700;
+  opacity: .88;
+}
+
+/* 資訊清單裡的「推估／預測」改成安靜的文字標註，不堆疊膠囊方框造成視覺噪音 */
+.venue-full .venue-stats .venue-tag {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--vf-faint);
+  font-size: var(--vf-fs-sm);
+  font-weight: 500;
+  opacity: .82;
+}
+
+.venue-full .venue-stats .venue-tag::before {
+  content: "· ";
+}
+
+/* 開演中稍微壓低周圍 HUD 存在感，滑過或聚焦時恢復 */
+.vf.is-show .vf-tl,
+.vf.is-show .vf-tr,
+.vf.is-show .vf-hint {
+  opacity: .84;
+  transition: opacity 220ms cubic-bezier(.22, 1, .36, 1), transform 220ms cubic-bezier(.22, 1, .36, 1);
+}
+
+.vf.is-show .vf-tl:hover,
+.vf.is-show .vf-tl:focus-within,
+.vf.is-show .vf-tr:hover,
+.vf.is-show .vf-tr:focus-within {
+  opacity: 1;
+}
+
+/* 純觀演模式：只留 3D 舞台與應援字幕，其餘 HUD 全部隱去 */
+.vf-tl,
+.vf-tr,
+.vf-actions,
+.vf-sheet,
+.venue-full .vf-hint {
+  transition: opacity 200ms cubic-bezier(.22, 1, .36, 1), transform 200ms cubic-bezier(.22, 1, .36, 1);
+}
+
+.vf.is-pure .vf-tl,
+.vf.is-pure .vf-tr,
+.vf.is-pure .vf-hint,
+.vf.is-pure .vf-actions,
+.vf.is-pure .vf-sheet {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.vf.is-pure .vf-tl {
+  transform: translate3d(-10px, 0, 0);
+}
+
+.vf.is-pure .vf-tr {
+  transform: translate3d(10px, 0, 0);
+}
+
+.vf.is-pure .vf-actions,
+.vf.is-pure .vf-sheet {
+  transform: translate3d(0, 12px, 0);
+}
+
+.vf.is-pure .vf-bottom {
+  pointer-events: none;
+}
+
+.vf.is-pure .venue-caption {
+  margin-bottom: max(var(--vf-edge), env(safe-area-inset-bottom));
+}
+
+/* 純觀演模式退出鈕：浮在右上角，平時半透明不搶戲，滑過或聚焦時亮起 */
+.vf-pure-exit {
+  position: fixed;
+  z-index: 30;
+  top: max(var(--vf-edge), env(safe-area-inset-top));
+  right: max(var(--vf-edge), env(safe-area-inset-right));
+  opacity: .52;
+  transition: opacity 180ms cubic-bezier(.22, 1, .36, 1), background-color 160ms cubic-bezier(.22, 1, .36, 1), border-color 160ms cubic-bezier(.22, 1, .36, 1);
+}
+
+.vf-pure-exit[hidden] {
+  display: none;
+}
+
+.vf-pure-exit:hover,
+.vf-pure-exit:focus-visible {
+  opacity: 1;
 }
 
 /* 示意場館（Ado 沒有在這裡的場次）：座位卡場館名下面一行小字說明；標籤換成粉紅，跟「預測」分開 */
@@ -19806,6 +19901,7 @@ main.col.venue-list-main {
 
 .venue-full .venue-stats dd {
   font-size: var(--vf-fs);
+  font-variant-numeric: tabular-nums;
 }
 
 .vf-sheet:not(.is-more) .venue-stats {
@@ -20270,6 +20366,7 @@ main.col.venue-list-main {
 
 .venue-full .venue-cmp-table {
   font-size: var(--vf-fs-sm);
+  font-variant-numeric: tabular-nums;
 }
 
 .venue-full .venue-cmp-table th,
@@ -20408,7 +20505,13 @@ main.col.venue-list-main {
 @media (prefers-reduced-motion: reduce) {
   .vf-menu,
   .vf-menu.is-open,
-  .vf-chev {
+  .vf-chev,
+  .vf-tl,
+  .vf-tr,
+  .vf-actions,
+  .vf-sheet,
+  .vf-pure-exit,
+  .venue-full .vf-hint {
     transition: none;
   }
 }
@@ -20581,6 +20684,14 @@ main.col.venue-list-main {
     width: min(1100px, calc(100vw - 4 * var(--vf-edge)));
   }
 
+  .vf.is-pure .venue-caption {
+    left: 50%;
+    bottom: max(calc(var(--vf-edge) + 12px), env(safe-area-inset-bottom));
+    width: min(1100px, calc(100vw - 4 * var(--vf-edge)));
+    margin-bottom: 0;
+    transform: translateX(-50%);
+  }
+
   .venue-full .venue-cue {
     padding: 3px 10px;
     font-size: 13px;
@@ -20622,7 +20733,7 @@ main.col.venue-list-main {
 }
 
 @media (min-width: 1000px) and (max-width: 1399px) and (min-height: 600px) {
-  .venue-full .vf:not(.is-sheet-off) .venue-caption {
+  .venue-full .vf:not(.is-sheet-off):not(.is-pure) .venue-caption {
     left: var(--vf-edge);
     width: calc(100vw - var(--vf-panel-w) - 4 * var(--vf-edge));
     transform: none;

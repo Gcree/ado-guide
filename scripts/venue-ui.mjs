@@ -35,7 +35,9 @@ export const ICO = {
   back: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>`,
   muted: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/></svg>`,
   tap: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11V5.5a1.5 1.5 0 0 1 3 0V11m0-1.5a1.5 1.5 0 0 1 3 0V11m0-.5a1.5 1.5 0 0 1 3 0v3.5a6.5 6.5 0 0 1-6.5 6.5h-.6a5 5 0 0 1-4-2l-2.6-3.6a1.5 1.5 0 0 1 2.3-1.9L9 14"/></svg>`,
-  zoomIn: `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M20.5 20.5l-4.9-4.9M11 8v6M8 11h6"/></svg>`
+  zoomIn: `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M20.5 20.5l-4.9-4.9M11 8v6M8 11h6"/></svg>`,
+  eyeOff: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18M10.6 10.6a2.5 2.5 0 0 0 3.4 3.4M9.4 5.5A9.7 9.7 0 0 1 12 5c5 0 8.5 4.2 9.5 7a11.3 11.3 0 0 1-3.1 4.3M6.2 6.2A11.4 11.4 0 0 0 2.5 12c1 2.8 4.5 7 9.5 7 1.6 0 3.1-.4 4.4-1"/></svg>`,
+  eye: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12C3.5 9.2 7 5 12 5s8.5 4.2 9.5 7c-1 2.8-4.5 7-9.5 7S3.5 14.8 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg>`
 };
 
 // 文案裡的按鈕字（例如「▶ 播放」）拿掉前面的符號：圖示另外畫
@@ -205,6 +207,7 @@ export function actionBar(c) {
         <button type="button" class="vf-round vf-miniplay" id="vfMiniPlay" aria-pressed="false" aria-label="${esc(bare(VC.play))}" hidden>${ICO.play}</button>
         <button type="button" class="vf-pill vf-now" id="vfNowBtn" title="${esc(UI.openSong)}" hidden>${ICO.note}<span id="vfNowName"></span></button>
         <button type="button" class="vf-pill venue-show-btn" id="venueShow" aria-pressed="false" title="${esc(VC.showLabel)}" hidden><span aria-hidden="true">✦</span> ${esc(VC.show)}</button>
+        ${round("vfPureBtn", UI.hideUi, ICO.eyeOff, ` aria-pressed="false" title="${esc(UI.hideUi)} (H)"`)}
         ${collapse("vfSheetBtn", "vf-round", UI.minSheet, UI.maxSheet, ICO.chev, ` aria-controls="vfSheet"`)}
       </div>`;
 }
@@ -367,6 +370,9 @@ export function venuePage(ctx) {
 
     ${bottom(c)}
   </div>
+
+  <!-- 純觀演模式（隱藏全部 HUD，只留 3D 舞台與應援字幕）：右上微弱懸浮退出鈕 -->
+  <button type="button" class="vf-pill vf-pure-exit" id="vfPureExit" hidden aria-label="${esc(c.VC.ui.showUi)}" title="${esc(c.VC.ui.showUi)} (H / Esc)">${ICO.eye}<span>${esc(c.VC.ui.showUi)}</span></button>
 
   <!-- 影片只能靜音播的時候（瀏覽器擋有聲自動播放）：最外層一顆「目前沒有聲音・開聲音」，介面收起來也看得到（js/venue-page.js songMsg） -->
   <!-- 「開聲音」容易被當成叫你開手機音量：寫成「點這裡開聲音」，外圈一直往外擴、右邊一隻手指在點，看得出是要按的按鈕 -->

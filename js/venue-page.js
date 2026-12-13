@@ -218,20 +218,23 @@
   // 放大時把同一張圖搬進視窗、關掉再搬回來（亮哪一區、座位點都跟著同一張圖）
   var mapDlg = $("vfMapDlg"), mapHome = $("vfMapHome");
   var mapIsBig = function () { return !!(mapDlg && mapDlg.open); };
+  function restoreMap() {
+    if (map && mapHome && map.parentNode !== mapHome) mapHome.insertBefore(map, mapHome.firstChild);
+  }
   function openMap() {
     if (!map || !mapDlg || mapIsBig()) return;
     vf.closePops();
     $("vfMapBody").appendChild(map);
     mapDlg.showModal();
   }
-  if (mapDlg && mapHome) mapDlg.addEventListener("close", function () { mapHome.insertBefore(map, mapHome.firstChild); });
+  if (mapDlg && mapHome) mapDlg.addEventListener("close", restoreMap);
   if ($("vfMapOpen")) $("vfMapOpen").addEventListener("click", function (e) { e.stopPropagation(); openMap(); });
   if (map) {
     var pickBlock = function (g) {
       var b = g.getAttribute("data-block");
       if (!b) return;
       choose(middleSeat(b), { fly: true });
-      if (mapIsBig()) mapDlg.close();
+      if (mapIsBig()) { mapDlg.close(); restoreMap(); }
     };
     map.addEventListener("click", function (e) {
       var g = e.target.closest(".vm-block");
@@ -523,13 +526,14 @@
     });
   });
 
-  // ── 鍵盤：/ 選座位、S 坐站切換、1–3 切鏡頭（座位、俯瞰、Ado 視角）、空白鍵播放／暫停 ──
+  // ── 鍵盤：/ 選座位、S 坐站切換、H 純觀演模式、1–3 切鏡頭（座位、俯瞰、Ado 視角）、空白鍵播放／暫停 ──
   document.addEventListener("keydown", function (e) {
     if (e.target.closest("input,select,textarea,button") || e.metaKey || e.ctrlKey || e.altKey) return;
     var MODES = { 1: "seat", 2: "over", 3: "ado" };
     if (MODES[e.key]) { var mb = document.querySelector('[data-mode="' + MODES[e.key] + '"]'); if (mb && v3d) mb.click(); }
     else if (e.key === " " && v3d && !playBtn.disabled) { e.preventDefault(); playBtn.click(); }
-    else if (e.key === "/") { e.preventDefault(); vf.openPick(); codeIn.select(); }
+    else if (e.key === "/") { e.preventDefault(); if (vf.isPure && vf.isPure()) vf.setPure(false); vf.openPick(); codeIn.select(); }
+    else if (e.key === "h" || e.key === "H") { if (vf.setPure) { e.preventDefault(); vf.setPure(!vf.isPure()); } }
     else if (e.key === "s" || e.key === "S") {
       var other = document.querySelector('input[name="venueEye"][value="' + (state.eye === "sit" ? "stand" : "sit") + '"]');
       if (other) { other.checked = true; other.dispatchEvent(new Event("change")); }
@@ -1209,8 +1213,25 @@
     scrim.addEventListener("click", function () { setMenu(false); });
     document.addEventListener("keydown", function (e) {
       if (e.key !== "Escape") return;
-      if (menu.classList.contains("is-open")) setMenu(false); else closePops();
+      if (menu.classList.contains("is-open")) setMenu(false);
+      else if (pure) setPure(false);
+      else closePops();
     });
+
+    // 純觀演模式：隱藏全部 HUD（左上座位卡、右上按鈕、底下操控列與面板），只留 3D 舞台、應援字幕與右上懸浮退出鈕
+    var pure = false, pureBtn = $("vfPureBtn"), pureExit = $("vfPureExit");
+    var pureTargets = [ui.querySelector(".vf-tl"), ui.querySelector(".vf-tr"), ui.querySelector(".vf-actions"), $("vfSheet")].filter(Boolean);
+    function setPure(on) {
+      pure = !!on;
+      if (pure) closePops();
+      app.classList.toggle("is-pure", pure);
+      if (pureBtn) pureBtn.setAttribute("aria-pressed", String(pure));
+      if (pureExit) pureExit.hidden = !pure;
+      pureTargets.forEach(function (el) { el.inert = pure; });
+      if (!pure && pureBtn && document.activeElement === pureExit) pureBtn.focus();
+    }
+    if (pureBtn) pureBtn.addEventListener("click", function () { setPure(!pure); });
+    if (pureExit) pureExit.addEventListener("click", function () { setPure(false); });
 
     // 底部面板：收起整塊、詳細（桌面預設展開）、分頁
     var sheet = $("vfSheet"), sheetBtn = $("vfSheetBtn"), moreBtn = $("vfMoreBtn");
@@ -1290,6 +1311,8 @@
       immerse: function () { setBlock(tl, tlBtn, false); setBlock(tr, trBtn, false); setSheet(false); },
       // 從練習頁過來：打開面板的歌曲設定
       openSong: function () { setTab(songTab); },
+      setPure: setPure,
+      isPure: function () { return pure; },
       zoom: paintZoom
     };
     paintZoom(1);

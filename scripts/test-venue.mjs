@@ -928,7 +928,7 @@ await test("全螢幕版面（有明）：整頁就是場館，沒有主站頂�
   assert.ok(await page.evaluate(() => document.getElementById("vfMapDlg").open), "座位圖要放大成視窗");
   await page.click('#vfMapDlg [data-block="D"]');
   await page.waitForFunction(() => !document.getElementById("vfMapDlg").open);
-  assert.ok(await page.locator("#vfMapHome svg").count() === 1, "座位圖要搬回左上");
+  assert.ok(await page.locator("#vfMapHome > svg").count() === 1, "座位圖要搬回左上");
   // 底部面板收起再打開
   await page.click("#vfSheetBtn");
   assert.equal(await page.isVisible("#vfSheet"), false);
@@ -946,6 +946,21 @@ await test("全螢幕版面（有明）：整頁就是場館，沒有主站頂�
   assert.ok(await page.isVisible("#vfMenuBtn"), "選單一直都在");
   await page.click("#vfTrBtn");
   assert.ok(await page.isVisible(".vf-modes"));
+  // 純觀演模式：按鈕、快捷鍵 H 隱藏全部 HUD，只留右上退出鈕（Esc／按鈕／H 都能回來）
+  await page.click("#vfPureBtn");
+  assert.ok(await page.evaluate(() => document.querySelector(".venue-app").classList.contains("is-pure")));
+  assert.ok(await page.isVisible("#vfPureExit"), "純觀演模式要看得到退出鈕");
+  assert.equal(await page.isVisible(".vf-tl"), false, "左上座位卡隱藏");
+  assert.equal(await page.isVisible(".vf-tr"), false, "右上按鈕隱藏");
+  assert.equal(await page.isVisible("#vfSheet"), false, "底部面板隱藏");
+  await page.click("#vfPureExit");
+  assert.equal(await page.evaluate(() => document.querySelector(".venue-app").classList.contains("is-pure")), false);
+  assert.ok(await page.isVisible(".vf-tl"), "退出純觀演模式後恢復 HUD");
+  await page.evaluate(() => document.activeElement && document.activeElement.blur());
+  await page.keyboard.press("h");
+  assert.ok(await page.isVisible("#vfPureExit"), "按 H 鍵進入純觀演模式");
+  await page.keyboard.press("Escape");
+  assert.equal(await page.isVisible("#vfPureExit"), false, "按 Esc 退出純觀演模式");
   // 排號加減在面板上
   await page.click('.vf-steps [data-step="row"][data-d="1"]');
   await page.waitForFunction(() => /seat=D-21-/.test(location.search));
