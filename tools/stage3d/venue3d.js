@@ -178,6 +178,7 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
   seatGeo.translate(0, 0.25, 0.12);
   const seatMesh = new InstancedMesh(seatGeo, new MeshLambertMaterial({ color: "#ffffff" }), seats.length);
   const baseColor = [];
+  let activeColor = baseColor, heatMode = "level";
   seats.forEach((s, i) => {
     dummy.position.set(s.x, s.y, s.z);
     dummy.rotation.set(0, s.yaw, 0);
@@ -429,6 +430,7 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
       led.setLevel(on);
     }
     if (arriveAt >= 0) crowdCount(now);
+    heads.visible = !(mode === "over" && heatMode !== "level" && !showOn);
     fx.visible = sticks.visible = showOn || house < 0.98;
     if (!fx.visible) { led.update(now, dt, null, false); return; }
     const t = now / 1000, s = (showSrc && showSrc(t)) || idleShow(t);
@@ -756,10 +758,24 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
     else finish();
   }
 
+  const PICKED_HEAT = new Color("#ffffff");
   function highlight(i) {
-    if (seatIdx >= 0) seatMesh.setColorAt(seatIdx, baseColor[seatIdx]);
+    if (seatIdx >= 0) seatMesh.setColorAt(seatIdx, activeColor[seatIdx] || baseColor[seatIdx]);
     seatIdx = i;
-    if (i >= 0) seatMesh.setColorAt(i, PICKED);
+    if (i >= 0) seatMesh.setColorAt(i, heatMode === "level" ? PICKED : PICKED_HEAT);
+    seatMesh.instanceColor.needsUpdate = true;
+  }
+  // 俯瞰熱區色圖：hexList 為 null 回到樓層原色；否則照每個座位的十六進位色陣列重新上色
+  function setHeat(name, hexList) {
+    heatMode = hexList ? (name || "custom") : "level";
+    if (!hexList) {
+      activeColor = baseColor;
+    } else {
+      activeColor = hexList.map((hex, i) => (hex ? new Color(hex) : baseColor[i]));
+    }
+    for (let i = 0; i < seats.length; i++) {
+      seatMesh.setColorAt(i, i === seatIdx ? (heatMode === "level" ? PICKED : PICKED_HEAT) : activeColor[i]);
+    }
     seatMesh.instanceColor.needsUpdate = true;
   }
 
@@ -917,7 +933,7 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
     getState() {
       return { mode, flying: !!fly || !!walk, crowd: headGeoC.instanceCount, compare: cmp && `${cmp.seat.block}-${cmp.seat.row}-${cmp.seat.num}`,
         split: cmp ? (splitVert() ? "v" : "h") : null, cam2: cmp ? cam2.position.toArray().map(v => +v.toFixed(2)) : null, seat: seat && `${seat.block}-${seat.row}-${seat.num}`, camera: camera.position.toArray().map(v => +v.toFixed(2)), fov: +camera.fov.toFixed(1), pixelRatio,
-        show: showOn, house: +house.toFixed(2), fire: U.uFireK.value > 0, screen: screenMode,
+        show: showOn, house: +house.toFixed(2), fire: U.uFireK.value > 0, screen: screenMode, heat: heatMode,
         led: led.state(),
         sides: led.state().side.map(() => +led.level().toFixed(2)),
         dir: camera.getWorldDirection(new Vector3()).toArray().map(v => +v.toFixed(2)) };
@@ -979,6 +995,7 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
       clampLook(); hfov = HFOV; applySeatCam(); setFov();
     },
     setPen,
+    setHeat,
     setScreen,
     setScreenText,
     // LED：這一句（{ idx, line, sub, pop, popLabel, kind }，null 清掉）、這首歌（{ lines, beat, climax, dur, ballad }，null 沒選歌）、

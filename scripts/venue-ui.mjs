@@ -187,6 +187,18 @@ export function viewModes(c) {
       </div>`;
 }
 
+// 俯瞰熱區色圖：只在俯瞰視角顯示（樓層／距離／遮擋／票種；示意場館沒有票種）
+export function heatBar(c) {
+  const { UI } = c;
+  const btn = (k, lbl, on) => `<button type="button" class="vf-heat-btn" data-heat="${k}" aria-pressed="${on}">${esc(lbl)}</button>`;
+  return `<div class="vf-heat" id="vfHeat" role="group" aria-label="${esc(UI.heat)}">
+        <div class="vf-heat-btns">
+          ${btn("level", UI.heatLevel, true)}${btn("dist", UI.heatDist, false)}${btn("occ", UI.heatOcc, false)}${c.demo ? "" : btn("ticket", UI.heatTicket, false)}
+        </div>
+        <div class="vf-heat-legend" id="vfHeatLegend" hidden></div>
+      </div>`;
+}
+
 export function topRight(c) {
   const { UI } = c;
   return `<div class="vf-tr">
@@ -194,6 +206,7 @@ export function topRight(c) {
       ${collapse("vfTrBtn", "vf-round", UI.minTr, UI.maxTr, ICO.up)}
       ${adjust(c)}
       ${viewModes(c)}
+      ${heatBar(c)}
     </div>`;
 }
 

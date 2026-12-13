@@ -210,9 +210,25 @@ await test3d("排號加減、座位圖點區、坐站切換", async page => {
   await page.click('[data-mode="over"]');
   await settled(page);
   assert.equal((await state3d(page)).mode, "over");
+  // 俯瞰熱區色圖：只在俯瞰顯示，可切距離／遮擋／票種並顯示對應圖例，切回座位視角自動隱藏
+  assert.ok(await page.isVisible("#vfHeat"), "俯瞰視角要顯示熱區色圖切換");
+  await page.click('[data-heat="dist"]');
+  assert.equal((await state3d(page)).heat, "dist");
+  assert.ok(await page.isVisible("#vfHeatLegend"), "距離熱區要顯示圖例");
+  assert.match(await page.textContent("#vfHeatLegend"), /近 \d+m/);
+  await page.click('[data-heat="occ"]');
+  assert.equal((await state3d(page)).heat, "occ");
+  assert.match(await page.textContent("#vfHeatLegend"), /無擋/);
+  await page.click('[data-heat="ticket"]');
+  assert.equal((await state3d(page)).heat, "ticket");
+  assert.match(await page.textContent("#vfHeatLegend"), /VIP/);
+  await page.click('[data-heat="level"]');
+  assert.equal((await state3d(page)).heat, "level");
+  assert.equal(await page.isVisible("#vfHeatLegend"), false, "樓層模式不佔圖例高度");
   await page.click('[data-mode="seat"]');
   await settled(page);
   assert.equal((await state3d(page)).mode, "seat");
+  assert.equal(await page.isVisible("#vfHeat"), false, "座位視角隱藏熱區色圖控制");
 });
 
 await test3d("網址還原：直接開分享連結就坐在那個位子、姿勢也還原", async page => {

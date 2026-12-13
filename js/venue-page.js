@@ -337,6 +337,7 @@
       renderInfo();
       syncUrl();
       if (v3d) v3d.setEye(eyeOf(), state.eye !== "sit");
+      if (heatMode === "occ") applyHeat("occ");
     });
   });
   // 自己的身高（選填，公分）：視線高度和「最差情況」照這個算
@@ -348,6 +349,7 @@
     renderInfo();
     syncUrl();
     if (v3d) v3d.setEye(eyeOf(), state.eye !== "sit");
+    if (heatMode === "occ") applyHeat("occ");
   });
   // 真實大小：畫面在眼前佔的角度＝3D 鏡頭的視角，Ado 看起來跟現場肉眼一樣大
   //   一個 CSS 像素幾 mm、眼睛離螢幕多遠：先照裝置估（手機約 0.165mm、30cm；平板 0.19mm、40cm；電腦 0.22mm、60cm），
@@ -514,9 +516,108 @@
   // ── 鏡頭模式 ──
   function setMode(m) {
     state.mode = m;
+    if (app) app.classList.toggle("is-over", m === "over");
     [].forEach.call(document.querySelectorAll("[data-mode]"), function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-mode") === m)); });
     $("venueHint").textContent = m === "seat" ? T.hint : m === "ado" ? T.hintAdo : T.hintOver;
   }
+  // ── 俯瞰熱區色圖：依距離／遮擋率／票種幫全場座位上色（3D 俯瞰視角使用）──
+  var heatMode = "level", heatCache = {};
+  var HEAT_DARK = "#242a3a";
+  var TICKET_COLOR = { VIP: "#fbbf24", S: "#38bdf8", A: "#a78bfa" };
+  function lerpHex(c0, c1, k) {
+    k = Math.max(0, Math.min(1, k));
+    var p = function (h, o) { return parseInt(h.slice(o, o + 2), 16); };
+    var ch = function (o) { return ("0" + Math.round(p(c0, o) + (p(c1, o) - p(c0, o)) * k).toString(16)).slice(-2); };
+    return "#" + ch(1) + ch(3) + ch(5);
+  }
+  function ramp3(a, b, c, k) {
+    return k < 0.5 ? lerpHex(a, b, k * 2) : lerpHex(b, c, (k - 0.5) * 2);
+  }
+  function heatColors(mode) {
+    if (mode === "level") return { list: null };
+    if (mode === "dist") {
+      if (heatCache.dist) return heatCache.dist;
+      var ds = new Array(seats.length), dMin = Infinity, dMax = 0;
+      for (var i = 0; i < seats.length; i++) {
+        var s = seats[i];
+        if (behindSet[s.block]) { ds[i] = -1; continue; }
+        var d = Math.hypot(s.x - tg.cage[0], s.y + 1.4 - tg.cage[1], s.z - tg.cage[2]);
+        ds[i] = d;
+        if (d < dMin) dMin = d;
+        if (d > dMax) dMax = d;
+      }
+      var span = Math.max(1, dMax - dMin);
+      var list = ds.map(function (d) { return d < 0 ? HEAT_DARK : ramp3("#22d3ee", "#facc15", "#f43f5e", (d - dMin) / span); });
+      return (heatCache.dist = { list: list, min: Math.round(dMin), max: Math.round(dMax) });
+    }
+    if (mode === "occ") {
+      var eye = eyeOf(), stand = state.eye !== "sit", key = "occ|" + eye.toFixed(2) + "|" + stand;
+      if (heatCache[key]) return heatCache[key];
+      // 每區每排取中心代表座算遮擋（單視線快速估算），大巨蛋 4.5 萬席也能在數十毫秒內完成
+      var groups = new Map();
+      for (var j = 0; j < seats.length; j++) {
+        var sj = seats[j];
+        if (behindSet[sj.block]) continue;
+        var gk = sj.block + "|" + sj.row;
+        if (!groups.has(gk)) groups.set(gk, []);
+        groups.get(gk).push(j);
+      }
+      var opts = { heightOf: V.crowdHeight, stand: stand, lean: [0], skip: function (p) { return !!behindSet[p.block]; } };
+      var out = new Array(seats.length);
+      for (var k = 0; k < seats.length; k++) out[k] = HEAT_DARK;
+      groups.forEach(function (idxs) {
+        var rep = seats[idxs[Math.floor(idxs.length / 2)]];
+        var pct = V.occlusion(seats, rep, eye, adoBase, opts);
+        var col = ramp3("#34d399", "#fbbf24", "#ef4444", Math.min(1, pct / 80));
+        for (var m = 0; m < idxs.length; m++) out[idxs[m]] = col;
+      });
+      return (heatCache[key] = { list: out });
+    }
+    if (mode === "ticket") {
+      if (heatCache.ticket) return heatCache.ticket;
+      var seen = {}, items = [];
+      var tList = seats.map(function (s) {
+        if (behindSet[s.block]) return HEAT_DARK;
+        var ts = V.ticketsFor(prod, s, venue.id);
+        if (!ts.length) return HEAT_DARK;
+        var t0 = ts[0], col = TICKET_COLOR[t0.id] || "#60a5fa";
+        if (!seen[t0.id]) { seen[t0.id] = true; items.push({ id: t0.id, name: t0.name[lang] || t0.id, col: col }); }
+        return col;
+      });
+      return (heatCache.ticket = { list: tList, items: items });
+    }
+    return { list: null };
+  }
+  function paintHeatLegend(mode, res) {
+    var box = $("vfHeatLegend");
+    if (!box) return;
+    if (mode === "level") { box.hidden = true; box.innerHTML = ""; return; }
+    box.hidden = false;
+    if (mode === "dist") {
+      box.innerHTML = '<span>' + esc(fmt(UI.heatNear, res.min)) + '</span><i class="vf-heat-bar is-dist" aria-hidden="true"></i><span>' + esc(fmt(UI.heatFar, res.max)) + '</span>';
+    } else if (mode === "occ") {
+      box.innerHTML = '<span>' + esc(UI.heatClear) + '</span><i class="vf-heat-bar is-occ" aria-hidden="true"></i><span>' + esc(UI.heatBlocked) + '</span>';
+    } else if (mode === "ticket") {
+      box.innerHTML = (res.items || []).map(function (it) {
+        return '<span class="vf-heat-dot"><i style="background:' + it.col + '" aria-hidden="true"></i>' + esc(it.name) + '</span>';
+      }).join("");
+    }
+  }
+  function applyHeat(mode) {
+    heatMode = mode || "level";
+    [].forEach.call(document.querySelectorAll("[data-heat]"), function (b) {
+      b.setAttribute("aria-pressed", String(b.getAttribute("data-heat") === heatMode));
+    });
+    var res = heatColors(heatMode);
+    paintHeatLegend(heatMode, res);
+    if (v3d && v3d.setHeat) v3d.setHeat(heatMode, res.list);
+  }
+  [].forEach.call(document.querySelectorAll("[data-heat]"), function (b) {
+    b.addEventListener("click", function () {
+      var m = b.getAttribute("data-heat");
+      applyHeat(m);
+    });
+  });
   [].forEach.call(document.querySelectorAll("[data-mode]"), function (b) {
     b.addEventListener("click", function () {
       var m = b.getAttribute("data-mode");
@@ -581,6 +682,7 @@
       if (song.data) v3d.setPen(song.data.pen);
       if (state.show) v3d.setShow(true, showFrame);
       if (state.vs) v3d.setCompare(state.vs);
+      if (heatMode !== "level") applyHeat(heatMode);
       tryAutoplay();
       if (state.seat) { v3d.setSeat(state.seat, eyeOf(), { fly: false, stand: state.eye !== "sit" }); setMode("seat"); renderInfo(); }
       else setMode("over");
