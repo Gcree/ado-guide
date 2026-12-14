@@ -177,17 +177,29 @@
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
   // 重播一次 CSS 進場動畫：拿掉 class、強迫重排、再加回去；播完就收掉，下次重畫不會又播
   const replay = (el, cls, ms = 500) => { if (!el || reduce) return; el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); clearTimeout(el._replay); el._replay = setTimeout(() => el.classList.remove(cls), ms); };
-  // 換頁、換主題時新舊畫面交叉淡化；不支援或減少動態就直接換
-  let activeVt = null;
+  // 換頁、換主題、切上下首時做 View Transition；點清單卡片時順帶把縮圖無縫變形進影片框
+  let activeVt = null, pendingSongDir = "", pendingMorphEl = null;
   const transition = (fn, cls) => {
-    if (reduce || !document.startViewTransition) return fn();
+    if (reduce || !document.startViewTransition) { pendingMorphEl = null; return fn(); }
+    const morphFrom = pendingMorphEl;
+    pendingMorphEl = null;
+    if (morphFrom && morphFrom.isConnected) {
+      const r = morphFrom.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < innerHeight) morphFrom.style.viewTransitionName = "song-hero";
+    }
     if (cls) document.documentElement.classList.add(cls);
-    const vt = document.startViewTransition(fn);
+    const scr = document.getElementById("screen");
+    const vt = document.startViewTransition(() => {
+      if (morphFrom) morphFrom.style.viewTransitionName = "";
+      fn();
+      if (morphFrom && scr && !songV.hidden) scr.style.viewTransitionName = "song-hero";
+    });
     activeVt = vt;
     // 連續快速切歌時舊的 ViewTransition 會被新轉場中斷並 reject .ready / .updateCallbackDone，需一併吸收避免 unhandledrejection
     vt.ready?.catch(() => {});
     vt.updateCallbackDone?.catch(() => {});
     vt.finished?.catch(() => {}).finally(() => {
+      if (scr && scr.style.viewTransitionName === "song-hero") scr.style.viewTransitionName = "";
       if (cls && activeVt === vt) document.documentElement.classList.remove(cls);
     });
   };
@@ -275,12 +287,13 @@
   // 全站微互動（js/micro.js）：滑動指示、原地完成、數字彈跳、區塊浮現；沒載到就全部略過
   const MICRO = window.ADO_MICRO || null;
   const microPop = (el, k) => { if (MICRO && el) MICRO.pop(el, k); };
+  let smoothCtrl = null;
   if (MICRO) {
     // 頂欄導覽：底線跟著滑鼠走；歌詞字體大小：實心膠囊滑過去
     document.querySelectorAll(".bar-nav").forEach(box => MICRO.seg(box, { item: ".bar-nav-link", mode: "line", follow: true }));
     document.querySelectorAll(".sheet-seg").forEach(box => MICRO.seg(box, { item: "button", mode: "pill" }));
     // 電腦上的平滑捲動；練歌頁（歌詞會自己跟著捲）不接管，# 路由也交給主站自己處理
-    if (MICRO.smooth) MICRO.smooth({ skip: () => document.body.classList.contains("on-song"), anchors: false });
+    if (MICRO.smooth) smoothCtrl = MICRO.smooth({ skip: () => document.body.classList.contains("on-song"), anchors: false });
   }
   // 分享圖卡（js/share-card.js）：圖上的網址、日期、每首歌的手燈色
   const CARD = window.ADO_CARD || null, CARD_SITE = "ado.kuti.cc";
@@ -938,7 +951,9 @@
     syncStick();
     toListTop = () => {
       if (!stickEl.classList.contains("is-stuck") || !headEl) return;
+      if (smoothCtrl) smoothCtrl.stop();
       scrollTo({ top: Math.max(0, headEl.getBoundingClientRect().top + scrollY - stickTop() - 16), behavior: "auto" });
+      if (smoothCtrl) smoothCtrl.stop();
     };
   }
 
@@ -988,6 +1003,8 @@
       document.querySelectorAll(".chips, .sub-chips").forEach(box => MICRO.seg(box, { item: ".chip, .sub-chip", target: el => el.firstElementChild || el, mode: "ring" }));
       // 書架卡片、首頁入口卡與新手須知、常見問題捲進畫面時依序浮現（長歌單不做，找歌不用等）
       MICRO.reveal(document.querySelectorAll("#latestShelf > li, #faq .faq-q, #faq .faq-a, .home-links-grid > li, .home-note"));
+      // 進頁當下首屏可見的卡片也做輕量交錯彈簧浮現
+      if (MICRO.enter) MICRO.enter(document.querySelectorAll("#latestShelf > li, .home-links-grid > li"));
       // 段落標題進場：英文小標劃出來、大標題從底下升上來（跟巡演頁同一套）
       if (MICRO.heads) MICRO.heads(".home-head");
     }
@@ -1786,19 +1803,22 @@
   // 首頁、歌曲練習頁在同一頁換 #；songs/ 有 <base href="../">，要寫成完整路徑才不會連到首頁
   const songHref = id => (PAGE_SONG ? `song/${id}/` : PAGE_KIND === "songs" ? hereHash("#" + id) : "#" + id);
   let lastPath = location.pathname;
-  function goSong(id) {
-    if (!PAGE_SONG) { location.hash = id; return; }
+  function goSong(id, dir) {
+    if (!id) return;
+    const cls = dir === "next" ? "vt-song-next" : dir === "prev" ? "vt-song-prev" : "";
+    if (!PAGE_SONG) { pendingSongDir = dir || ""; location.hash = id; return; }
     history.pushState(null, "", new URL(`song/${id}/`, document.baseURI));
     lastPath = location.pathname;
-    transition(route);
+    transition(route, cls);
   }
   // 上一頁、下一頁：路徑變了才換歌（只換 # 的交給 hashchange）
   addEventListener("popstate", () => { if (location.pathname === lastPath) return; lastPath = location.pathname; transition(route); });
   ["prevSong", "nextSong"].forEach(k => document.getElementById(k).addEventListener("click", ev => {
-    const a = ev.currentTarget;
-    if (!PAGE_SONG || !a.getAttribute("href") || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey || ev.button !== 0) return;
+    const a = ev.currentTarget, dir = k === "nextSong" ? "next" : "prev";
+    if (!a.getAttribute("href") || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey || ev.button !== 0) return;
+    if (!PAGE_SONG) { pendingSongDir = dir; return; }
     ev.preventDefault();
-    goSong(getSongIdFromEl(a));
+    goSong(getSongIdFromEl(a), dir);
   }));
   let LINES = [], TAGGED = false, lineEls = [], curLine = -1, curKey = "", lastCueNextHtml = "", lastTrackPct = -1, maxLitLine = -1;
   let frameId = 0, stageT = 0, lastMs = 0, idleDrawn = false, penSong = null, blasted = false, crowdOn = false, venueOn = false, venueRaise = 0, venueClap = 0, venueJump = 0;
@@ -5399,7 +5419,11 @@
       hidePwaToast(false);
       homeV.hidden = true; songV.hidden = false;
       ensureFrame();
-      openSong(s, Math.max(0, Math.floor(+at || 0))); scrollTo(0, 0);
+      if (smoothCtrl) smoothCtrl.stop();
+      openSong(s, Math.max(0, Math.floor(+at || 0)));
+      if (sc) sc.scrollTop = 0;
+      scrollTo({ top: 0, left: 0, behavior: "instant" });
+      if (smoothCtrl) smoothCtrl.stop();
       if (hasRouted && sTitleEl && (!document.activeElement || document.activeElement === document.body || !songV.contains(document.activeElement) || (document.activeElement.tagName === "A" && !document.activeElement.hasAttribute("href")))) {
         sTitleEl.tabIndex = -1;
         sTitleEl.focus({ preventScroll: true });
@@ -5445,7 +5469,9 @@
       syncHeroVisit();
       const targetId = parsedList !== null ? "songs" : h;
       const target = targetId && document.getElementById(targetId);
-      if (target) target.scrollIntoView({ block: "start" }); else scrollTo(0, listY);
+      if (smoothCtrl) smoothCtrl.stop();
+      if (target) target.scrollIntoView({ block: "start" }); else scrollTo({ top: listY, left: 0, behavior: "instant" });
+      if (smoothCtrl) smoothCtrl.stop();
       requestAnimationFrame(syncBar);
       if (MICRO && MICRO.heads) requestAnimationFrame(() => MICRO.heads(".home-head"));
       if (hasRouted && wasSong && (!document.activeElement || document.activeElement === document.body || songV.contains(document.activeElement))) {
@@ -5456,9 +5482,21 @@
     }
     hasRouted = true;
   }
+  // 點清單／最新歌曲卡片進歌曲頁時，記下被點的縮圖供站內 View Transition 共元素飛入影片框
+  document.addEventListener("click", e => {
+    const a = e.target && e.target.closest && e.target.closest('a[href^="#"]');
+    if (!a || a.closest("#glassStage") || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+    const th = a.querySelector(".thumb") || a.closest(".song, .card, li")?.querySelector(".thumb");
+    if (th) pendingMorphEl = th;
+  }, true);
   // 主視覺正中間那張點下去時自己做轉場（縮圖放大成影片框），這次換頁不用交叉淡化
   let quietNav = false, heroShow = () => {};
-  addEventListener("hashchange", () => { if (quietNav) { quietNav = false; route(); } else transition(route); });
+  addEventListener("hashchange", () => {
+    const dir = pendingSongDir;
+    pendingSongDir = "";
+    const cls = dir === "next" ? "vt-song-next" : dir === "prev" ? "vt-song-prev" : "";
+    if (quietNav) { quietNav = false; pendingMorphEl = null; route(); } else transition(route, cls);
+  });
 
   // ── 首頁主視覺：斜線輪播（MV 縮圖沿一條斜線排開；正中間那張最正、原尺寸，往左上、右下每多一張就多轉 15°、放大、往鏡頭靠近，越外面的疊在越上面）──
   // 每次進首頁從原創 MV 隨機抽 10 首，無限循環。每一步快速移一格、停 1.4 秒；可拖曳、點旁邊的卡片、左右鍵、觸控板左右滑，空白鍵暫停。
@@ -5506,6 +5544,7 @@
         li.setAttribute("aria-label", T("第 {0}／{1} 首", i + 1, N));
         li.innerHTML = `<a href="song/${s.id}/" data-glass="${s.id}" draggable="false" aria-label="${esc(T("{0}，打開應援頁", s.ja))}"><img src="https://i.ytimg.com/vi/${s.yt}/mqdefault.jpg" alt="" decoding="async" draggable="false"><span class="glass-sheen" aria-hidden="true"></span></a>`;
         li._song = s;
+        li._a = li.firstElementChild;
         list.append(li);
         return li;
       });
@@ -5532,17 +5571,29 @@
       const vel = tw ? Math.max(0, 1 - (performance.now() - tw.start) / tw.dur) : 0;
       cards.forEach((li, i) => {
         const o = wrap(i - t), a = Math.abs(o), sg = o < 0 ? -1 : 1;
+        if (a >= 3.9) {
+          li.style.visibility = "hidden";
+          li.style.opacity = "0";
+          if (li._a) li._a.style.filter = "";
+          li.classList.remove("is-on");
+          return;
+        }
         const dist = sg * (Math.min(a, 1) * SP + Math.max(0, a - 1) * ST) * card;
         const d = Math.min(1, Math.max(0, a - .6) / 1.4);
         const h = reduce ? 0 : d * 6 + vel * Math.min(a, 1) * 5;
         const blur = reduce ? 0 : Math.max(0, a - 1.2) * 1.3 + vel * .8 * Math.min(a, 1);
+        li.style.visibility = "";
         li.style.transform = `perspective(${(card * 3.67).toFixed(0)}px) translate3d(${(dist * UX).toFixed(1)}px, ${(dist * UY).toFixed(1)}px, ${(DEPTH * card * a).toFixed(1)}px) `
           + `rotate3d(${(-UY * sg).toFixed(3)}, ${(UX * sg).toFixed(3)}, 0, ${(TILT * Math.min(a, 2.5)).toFixed(2)}deg) rotate(${(sg * TURN * a).toFixed(2)}deg) scale(${(1 + GROW * a).toFixed(3)})`;
         li.style.opacity = Math.max(0, Math.min(1, (3.9 - a) / .6)).toFixed(3);
         li.style.zIndex = String(100 + Math.round(a * 100));
-        li.style.filter = d < .01 && blur < .01 ? "" : `blur(${blur.toFixed(2)}px) saturate(${(1 + d * .35).toFixed(2)}) drop-shadow(${h.toFixed(1)}px 0 0 rgba(255, 40, 200, ${(.75 * d).toFixed(2)})) drop-shadow(${(-h).toFixed(1)}px ${(h * .4).toFixed(1)}px 0 rgba(0, 210, 255, ${(.75 * d).toFixed(2)}))`;
+        // 紫青色偏由 img 的 box-shadow 畫（CSS 變數 --hx/--hy/--ca），blur/saturate 改掛在內層 <a> 與 3D 透視圖層分離，徹底避開 iOS Safari 的 drop-shadow 破圖線條
+        const ca = reduce || d < .01 ? 0 : .75 * d;
+        li.style.setProperty("--hx", ca ? `${h.toFixed(1)}px` : "0px");
+        li.style.setProperty("--hy", ca ? `${(h * .4).toFixed(1)}px` : "0px");
+        li.style.setProperty("--ca", ca ? ca.toFixed(2) : "0");
+        if (li._a) li._a.style.filter = d < .01 && blur < .05 ? "" : `blur(${blur.toFixed(2)}px) saturate(${(1 + d * .35).toFixed(2)})`;
         li.style.setProperty("--sheen", (d * .7).toFixed(3));
-        li.style.visibility = a > 4.4 ? "hidden" : "";
         li.classList.toggle("is-on", a < .2);
         if (a < 2.2) hiRes(li);
       });

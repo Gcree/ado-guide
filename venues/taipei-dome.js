@@ -29,20 +29,27 @@
   const FT = 15, R_OUT = R_FENCE + 2;
   const add = (p, v, k) => [p[0] + v[0] * k, p[1] + v[1] * k];
   // 一圈前緣：從一壘那側跟外野交接處 → 沿一壘線到本壘後面 → 本壘後的圓弧 → 沿三壘線 → 外野圓弧經中外野回來
-  //   ft、rOut：界外區寬、外野看台離圓心多遠（地板外形用同一個函式，往內縮一點）
-  function loop(ft, rOut) {
+  //   ft、rOut：界外區寬、外野看台離圓心多遠（地板外形用同一個函式，往內縮一點；dense=false 精簡頂點給地板多邊形用）
+  function loop(ft, rOut, dense = true) {
     const n1 = [Math.SQRT1_2, Math.SQRT1_2], n3 = [-Math.SQRT1_2, Math.SQRT1_2];
     const q = add(add(H, n1, ft), C, -1), b = q[0] * u1[0] + q[1] * u1[1], c = q[0] * q[0] + q[1] * q[1] - rOut * rOut;
     const tEnd = -b + Math.sqrt(b * b - c);
     const pts = [];
-    for (let t = tEnd; t > 0; t -= 1) pts.push(add(add(H, u1, t), n1, ft));
-    for (let g = 45; g <= 135; g += 3) pts.push([H[0] + ft * Math.cos(g * D), H[1] + ft * Math.sin(g * D)]);
-    for (let t = 1; t <= tEnd; t += 1) pts.push(add(add(H, u3, t), n3, ft));
+    if (dense) {
+      for (let t = tEnd; t > 0; t -= 1) pts.push(add(add(H, u1, t), n1, ft));
+    } else {
+      pts.push(add(add(H, u1, tEnd), n1, ft));
+    }
+    const gStep = dense ? 3 : 9;
+    for (let g = 45; g <= 135; g += gStep) pts.push([H[0] + ft * Math.cos(g * D), H[1] + ft * Math.sin(g * D)]);
+    if (dense) {
+      for (let t = 1; t <= tEnd; t += 1) pts.push(add(add(H, u3, t), n3, ft));
+    }
     pts.push(add(add(H, u3, tEnd), n3, ft));
     // 外野：從三壘側交接點繞過中外野到一壘側
     const s = pts[pts.length - 1], e = pts[0];
     const g0 = Math.atan2(s[1] - C[1], s[0] - C[0]), g1 = Math.atan2(e[1] - C[1], e[0] - C[0]);   // 經過中外野（-z）：角度往上加
-    const steps = Math.ceil(Math.abs(g0 - g1) * rOut);
+    const steps = dense ? Math.ceil(Math.abs(g0 - g1) * rOut) : Math.max(16, Math.ceil((Math.abs(g0 - g1) * 180) / Math.PI / 5));
     for (let i = 1; i < steps; i++) { const g = g0 - ((g0 - g1) * i) / steps; pts.push([C[0] + rOut * Math.cos(g), C[1] + rOut * Math.sin(g)]); }
     return { pts, tEnd };
   }
@@ -81,8 +88,8 @@
   put(range(401, 417), Array(17).fill(1), 2252, up0, up1, { level: "L4", off: 45, rows: 6, dd: 0.9, y0: 32.5, dy: 0.55 }, LL4);
   put(range(503, 515), Array(13).fill(1), 4927, up0, up1, { level: "L5", off: 50.5, rows: 13, dd: 0.9, y0: 36.5, dy: 0.6 }, LL5);
 
-  // 地板（球場）外形：前緣往內 1m
-  const fl = loop(FT - 1, R_FENCE + 1);
+  // 地板（球場）外形：前緣往內 1m（精簡頂點：直線只留端點、圓弧每 5–9° 一點，大幅加快地板席計算與縮減 SVG）
+  const fl = loop(FT - 1, R_FENCE + 1, false);
 
   return {
     id: "taipei-dome",

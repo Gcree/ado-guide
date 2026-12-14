@@ -1,6 +1,7 @@
 /* Layout: 無側欄外框，52px 頂欄＋1180px 置中欄。首頁＝大標＋歌曲清單＋動作說明＋參加須知；
    歌曲頁＝大字歌名，左 MV＋現在動作（固定），右逐行歌詞。介面是帶藍近黑上的平面；
    顏色只用來分應援動作，同一種動作在歌詞、圖示、提醒都是同一個顏色。 */
+/* venue-css:start */
 :root {
   color-scheme: dark;
 
@@ -33,22 +34,7 @@
   /* ── Semantic System Tokens ── */
   /* 主色系 (Primary / Accent) */
   --primary: var(--color-bahama-blue-500);
-  --primary-hover: var(--color-bahama-blue-400);
-  --primary-active: var(--color-bahama-blue-600);
-  --primary-light: var(--color-bahama-blue-100);
-  --primary-deep: var(--color-bahama-blue-900);
   --accent: var(--color-bahama-blue-500);
-  --accent-hover: var(--color-bahama-blue-400);
-  --accent-deep: var(--color-bahama-blue-900);
-
-  /* 次要色與中性輔助色 (Secondary & Neutrals: 對比度 >= 4.5:1 AA, >= 7:1 AAA) */
-  --secondary: var(--color-slate-400);
-  /* 次要資訊／圖示：對比度 6.8:1 (WCAG AA) */
-  --secondary-hover: var(--color-slate-200);
-  /* 懸停高亮：對比度 14.2:1 (WCAG AAA) */
-  --secondary-muted: var(--color-slate-400);
-  --secondary-border: var(--color-slate-700);
-  /* 邊框線條：對比度 3.2:1 (WCAG 3:1 非文字規範) */
 
   /* 全站段落節奏：段落與段落之間、段落標題到內容之間（首頁、巡演、新手須知共用） */
   --sec-gap: clamp(104px, 12vw, 168px);
@@ -243,6 +229,7 @@ input {
   outline: 2px solid var(--text);
   outline-offset: 2px;
 }
+/* venue-css:end */
 
 #fx {
   position: fixed;
@@ -3753,19 +3740,6 @@ body.immersive-mode.has-venue .cue {
 }
 
 /* ── 應援說明卡（巡演頁）& 歌曲頁內文應援詳情 ── */
-.home-guide {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  min-width: 0;
-}
-
-.home-guide-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
-}
-
 .guide-pill {
   background: var(--card);
   border-radius: 14px;
@@ -7086,9 +7060,6 @@ body.immersive-mode footer {
 }
 
 @media (max-width: 900px) {
-  .home-guide-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
   .song-guide-inline {
     padding: 18px 16px;
     margin: 8px 0 16px;
@@ -7404,6 +7375,7 @@ body:not(.immersive-mode) #confetti {
   position: sticky;
   top: env(safe-area-inset-top, 0px);
   z-index: 20;
+  view-transition-name: site-bar;
   transition: background-color var(--dur-base) var(--ease);
 }
 
@@ -7749,10 +7721,6 @@ body:not(.immersive-mode) #confetti {
   flex-direction: column;
   transform-origin: top right;
   animation: pop-in var(--dur-quick) var(--ease-out);
-}
-
-.pop.narrow {
-  width: 200px;
 }
 
 .pop [role="menu"] {
@@ -8632,30 +8600,6 @@ html[lang="ja"] .hero #heroH {
   stroke-width: .35px;
 }
 
-/* 歌曲頁歌名前的小唱片：播放時轉 */
-.sdisc {
-  position: relative;
-  display: inline-block;
-  width: 20px;
-  height: 20px;
-  margin-right: 8px;
-  vertical-align: -4px;
-}
-
-.sdisc .cd {
-  position: absolute;
-  inset: 0;
-  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .35));
-}
-
-.sdisc .cd-mold {
-  display: none;
-}
-
-.spinning .sdisc .cd-spin {
-  animation-play-state: running;
-}
-
 /* ── 主視覺的斜線輪播：位置、大小、旋轉、透視由 app.js 每格寫進 transform（不用 transition）；
    --card 是正中間那張的邊長，--sheen 是外側卡片蓋上的玻璃反光，越外面的越模糊、帶紫青色偏（filter 也由 app.js 寫） ── */
 /* isolation：縮圖的 z-index（100 起跳）只在舞台裡比，舞台整層在標題、倒數膠囊、搜尋欄、膠帶下面，縮圖甩過去也不會蓋住搜尋欄 */
@@ -8717,7 +8661,10 @@ html[lang="ja"] .hero #heroH {
   top: calc(var(--card, 300px) / -2);
   width: var(--card, 300px);
   height: var(--card, 300px);
-  will-change: transform, filter, opacity;
+  /* 只宣告 transform，避免 iOS WebKit 在 3D perspective 圖層上同時啟用 will-change: filter 造成破圖 */
+  will-change: transform;
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
 }
 
 .glass-card>a {
@@ -8737,12 +8684,19 @@ html[lang="ja"] .hero #heroH {
   object-fit: cover;
   border-radius: inherit;
   background: #222;
-  box-shadow: 0 16px 36px -18px rgba(0, 0, 0, .5);
+  /* 紫青色偏改用 box-shadow（取代 filter: drop-shadow），避免 iOS Safari 3D 透視合成時紫紅邊線拉成破圖斜線 */
+  box-shadow:
+    var(--hx, 0px) 0 0 0 rgba(255, 40, 200, var(--ca, 0)),
+    calc(var(--hx, 0px) * -1) var(--hy, 0px) 0 0 rgba(0, 210, 255, var(--ca, 0)),
+    0 16px 36px -18px rgba(0, 0, 0, .5);
   pointer-events: none;
 }
 
 .glass-card.is-on img {
-  box-shadow: 0 30px 64px -26px rgba(0, 0, 0, .6);
+  box-shadow:
+    var(--hx, 0px) 0 0 0 rgba(255, 40, 200, var(--ca, 0)),
+    calc(var(--hx, 0px) * -1) var(--hy, 0px) 0 0 rgba(0, 210, 255, var(--ca, 0)),
+    0 30px 64px -26px rgba(0, 0, 0, .6);
 }
 
 .glass-sheen {
@@ -9460,6 +9414,7 @@ html[lang="ja"] .hero #heroH {
   display: none;
 }
 
+/* venue-css:start */
 .chip {
   flex: none;
   min-height: 44px;
@@ -9591,6 +9546,7 @@ html[lang="ja"] .hero #heroH {
 .chip:disabled>span {
   opacity: .4;
 }
+/* venue-css:end */
 
 /* 現場版次分類標籤 */
 .sub-chips {
@@ -10392,10 +10348,6 @@ html[lang="ja"] .hero #heroH {
     gap: 2px;
   }
 
-  .bar-btn-label {
-    display: none;
-  }
-
   .bar-btn {
     width: 44px;
     padding: 0;
@@ -10876,12 +10828,14 @@ body.immersive-mode {
 /* ══ 動效：真實彈簧（支援 linear() 的瀏覽器）══
    放開按鈕、勾選、開關原本用單次回彈的 cubic-bezier；支援 linear() 時換成多段過衝的彈簧，時長拉到 420ms 讓它晃完
    按下仍是 110ms 直接縮（各元件的 :active 規則），只有放開時用彈簧回來；js/micro.js 的 SPRING 是同一條曲線 */
+/* venue-css:start */
 @supports (transition-timing-function: linear(0, 1)) {
   :root {
     --ease-spring: linear(0, .009, .035 2.1%, .141, .281 6.7%, .723 12.9%, .938 16.7%, 1.017, 1.077, 1.121, 1.149 24.3%, 1.159, 1.163, 1.161, 1.154 29.9%, 1.129 32.8%, 1.051 39.6%, 1.017 43.1%, .991, .977 51%, .975 57.1%, .997 69.8%, 1.003 76.9%, 1);
     --dur-spring: 420ms;
   }
 }
+/* venue-css:end */
 
 /* ── 滑動指示（js/micro.js 的 seg）── */
 .has-seg {
@@ -11183,13 +11137,141 @@ html:not(.seen) .hero-search-wrap {
   }
 }
 
-/* 換頁（首頁↔歌曲頁、上一首／下一首）：舊畫面快速淡出，新畫面淡入並輕輕上移 */
+/* venue-css:start */
+/* ── 全站跨頁＆站內換頁動畫（Native Cross-Document View Transitions + SPA）──
+   頂欄與底部試聽條釘住不動；同層依導覽方向輕微水平滑移、深入頁微縮放層級感、進 3D 場館做「熄燈×聚光燈揭幕」、切歌左右手燈色滑移。
+   不支援 @view-transition 的瀏覽器自動退回原生跳轉，prefers-reduced-motion 一律停用。 */
+@view-transition {
+  navigation: auto;
+}
+
+/* 換頁動畫不擋住使用者操作（可立即捲動、拖曳或點下一顆按鈕） */
+::view-transition,
+::view-transition-group(*) {
+  pointer-events: none;
+}
+
+::view-transition-group(site-bar) {
+  z-index: 30;
+  animation-duration: var(--dur-quick);
+}
+
+::view-transition-group(preview-bar) {
+  z-index: 35;
+  animation-duration: var(--dur-quick);
+}
+
+::view-transition-old(site-bar),
+::view-transition-new(site-bar),
+::view-transition-old(preview-bar),
+::view-transition-new(preview-bar) {
+  animation-duration: var(--dur-quick);
+}
+
+/* 共元素無縫變形（封面縮圖 → 歌曲影片框、場館平面圖 → 3D 迷你地圖） */
+::view-transition-group(song-hero),
+::view-transition-group(venue-map) {
+  z-index: 25;
+  animation-duration: 340ms;
+  animation-timing-function: var(--ease-out);
+}
+
+::view-transition-old(song-hero),
+::view-transition-new(song-hero),
+::view-transition-old(venue-map),
+::view-transition-new(venue-map) {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  overflow: clip;
+  border-radius: 14px;
+}
+
+/* 預設換頁（站內首頁↔歌曲頁等）：舊畫面快速淡出，新畫面淡入並輕輕上移 */
 ::view-transition-old(root) {
   animation: vt-out var(--dur-quick) var(--ease-in) both;
 }
 
 ::view-transition-new(root) {
-  animation: vt-in var(--dur-page) var(--ease-out) both;
+  animation: vt-in 280ms var(--ease-out) both;
+}
+
+/* 跨頁同層水平滑移（首頁 → 歌曲練習 → 沉浸導覽 → 新手須知 → 巡演） */
+html[data-vt="next"]::view-transition-old(root) {
+  animation: vt-slide-out-l 170ms var(--ease-in) both;
+}
+
+html[data-vt="next"]::view-transition-new(root) {
+  animation: vt-slide-in-r 260ms var(--ease-out) both;
+}
+
+html[data-vt="prev"]::view-transition-old(root) {
+  animation: vt-slide-out-r 170ms var(--ease-in) both;
+}
+
+html[data-vt="prev"]::view-transition-new(root) {
+  animation: vt-slide-in-l 260ms var(--ease-out) both;
+}
+
+/* 深入細節頁／返回列表頁（層級深度感） */
+html[data-vt="in"]::view-transition-old(root) {
+  animation: vt-depth-out 170ms var(--ease-in) both;
+}
+
+html[data-vt="in"]::view-transition-new(root) {
+  animation: vt-depth-in 290ms var(--ease-out) both;
+}
+
+html[data-vt="out"]::view-transition-old(root) {
+  animation: vt-back-out 160ms var(--ease-in) both;
+}
+
+html[data-vt="out"]::view-transition-new(root) {
+  animation: vt-back-in 260ms var(--ease-out) both;
+}
+
+/* 進入 3D 場館：場燈熄滅 × 聚光燈圓弧展開 */
+html[data-vt="to-stage"]::view-transition-old(root) {
+  animation: vt-blackout 210ms var(--ease-in) both;
+}
+
+html[data-vt="to-stage"]::view-transition-new(root) {
+  animation: vt-spotlight 380ms var(--ease-out) both;
+}
+
+/* 離開 3D 場館：散場場燈柔和亮起 */
+html[data-vt="from-stage"]::view-transition-old(root) {
+  animation: vt-out 190ms var(--ease-in) both;
+}
+
+html[data-vt="from-stage"]::view-transition-new(root) {
+  animation: vt-houselights 300ms var(--ease-out) both;
+}
+
+/* 純交叉淡化（換語系、同頁重載） */
+html[data-vt="fade"]::view-transition-old(root) {
+  animation: vt-out 200ms var(--ease) both;
+}
+
+html[data-vt="fade"]::view-transition-new(root) {
+  animation: vt-fade 220ms var(--ease) both;
+}
+
+/* 歌曲頁「上一首／下一首」：左右手燈色方向滑移 */
+html.vt-song-next::view-transition-old(root) {
+  animation: vt-slide-out-l 190ms var(--ease-in) both;
+}
+
+html.vt-song-next::view-transition-new(root) {
+  animation: vt-slide-in-r 320ms var(--ease-out) both;
+}
+
+html.vt-song-prev::view-transition-old(root) {
+  animation: vt-slide-out-r 190ms var(--ease-in) both;
+}
+
+html.vt-song-prev::view-transition-new(root) {
+  animation: vt-slide-in-l 320ms var(--ease-out) both;
 }
 
 @keyframes vt-out {
@@ -11202,6 +11284,93 @@ html:not(.seen) .hero-search-wrap {
   from {
     opacity: 0;
     transform: translateY(10px);
+  }
+}
+
+@keyframes vt-slide-out-l {
+  to {
+    opacity: 0;
+    transform: translateX(-22px);
+  }
+}
+
+@keyframes vt-slide-in-r {
+  from {
+    opacity: 0;
+    transform: translateX(22px);
+  }
+}
+
+@keyframes vt-slide-out-r {
+  to {
+    opacity: 0;
+    transform: translateX(22px);
+  }
+}
+
+@keyframes vt-slide-in-l {
+  from {
+    opacity: 0;
+    transform: translateX(-22px);
+  }
+}
+
+@keyframes vt-depth-out {
+  to {
+    opacity: 0;
+    transform: scale(.985);
+  }
+}
+
+@keyframes vt-depth-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(.992);
+  }
+}
+
+@keyframes vt-back-out {
+  to {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+@keyframes vt-back-in {
+  from {
+    opacity: 0;
+    transform: scale(.988);
+  }
+}
+
+@keyframes vt-blackout {
+  to {
+    opacity: 0;
+    filter: brightness(.3);
+  }
+}
+
+@keyframes vt-spotlight {
+  from {
+    opacity: .45;
+    clip-path: circle(8% at var(--vt-x, 50%) var(--vt-y, 44%));
+  }
+
+  to {
+    opacity: 1;
+    clip-path: circle(135% at var(--vt-x, 50%) var(--vt-y, 44%));
+  }
+}
+
+@keyframes vt-houselights {
+  from {
+    opacity: 0;
+    filter: brightness(.65);
+  }
+
+  to {
+    opacity: 1;
+    filter: none;
   }
 }
 
@@ -11219,6 +11388,15 @@ html.vt-theme::view-transition-new(root) {
     opacity: 0;
   }
 }
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
+/* venue-css:end */
 
 /* 減少動態：位移、縮放、循環、換頁都拿掉，狀態直接切換 */
 @media (prefers-reduced-motion: reduce) {
@@ -14590,7 +14768,6 @@ main.col.tour-main.tour-page {
   }
 }
 
-.tour-shelf-head,
 .tour-tier-head {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
@@ -14599,7 +14776,6 @@ main.col.tour-main.tour-page {
   min-width: 0;
 }
 
-.tour-shelf-no,
 .tour-tier-no {
   align-self: start;
   color: transparent;
@@ -14616,7 +14792,6 @@ main.col.tour-main.tour-page {
 }
 
 /* 還沒捲到（.is-pre 由頁面腳本加，沒有 JS 就直接是填好的樣子） */
-.tour-shelf-no.is-pre:not(.is-in),
 .tour-tier-no.is-pre:not(.is-in) {
   background-position: 0 0;
 }
@@ -14625,7 +14800,6 @@ main.col.tour-main.tour-page {
   font-size: clamp(44px, 5vw, 60px);
 }
 
-.tour-shelf-copy,
 .tour-tier-copy {
   display: flex;
   flex-direction: column;
@@ -14633,7 +14807,6 @@ main.col.tour-main.tour-page {
   min-width: 0;
 }
 
-.tour-shelf h3,
 .tour-tier-head h3 {
   margin: 0;
   font-size: clamp(22px, 2.6vw, 28px);
@@ -14642,7 +14815,6 @@ main.col.tour-main.tour-page {
   letter-spacing: -.025em;
 }
 
-.tour-shelf .sec-sub,
 .tour-tier-head .sec-sub {
   margin: 0;
   max-width: 38em;
@@ -16031,11 +16203,6 @@ details[open] > summary .tour-day-reveal svg {
   box-shadow: var(--tile-line);
 }
 
-.tour-core-h {
-  font-size: 18px;
-  font-weight: 800;
-}
-
 .tour-note {
   margin: -8px 0 0;
   color: var(--faint);
@@ -16450,24 +16617,17 @@ details[open] > summary .tour-day-reveal svg {
     padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px));
   }
 
-  .tour-shelf-head,
   .tour-tier-head {
     grid-template-columns: auto minmax(0, 1fr);
     gap: 10px 16px;
   }
 
-  .tour-shelf-head > .tour-play,
   .tour-tier-head > .tour-play {
     grid-column: 1 / -1;
   }
 
-  .tour-shelf-head > .tour-play,
   .tour-tier-head > .tour-play {
     justify-self: start;
-  }
-
-  .tour-shelf-no {
-    font-size: 54px;
   }
 
   .tour-tier-no {
@@ -16675,12 +16835,6 @@ main.col.tour-main.guide-main {
     grid-column: 2;
     height: min(600px, 70vh);
   }
-}
-
-/* 每一行是一個詞組：窄的時候只在空格斷（中日文不從詞中間斷開） */
-.on-guide .guide-h1-line {
-  display: block;
-  word-break: keep-all;
 }
 
 .on-guide .guide-lead {
@@ -17932,6 +18086,7 @@ main.col.tour-main.guide-main {
   }
 }
 
+/* venue-css:start */
 /* ── 3D 場館頁（venue/<id>/）的內容樣式：座位圖、資訊、側面視線、心得、比較表…（場館列表頁也用一部分）。
    版面（浮動卡片、按鈕、面板）在後面「3D 場館：全螢幕版面」那段；HTML 元件在 scripts/venue-ui.mjs ── */
 main.col.venue-main {
@@ -17946,28 +18101,6 @@ main.col.venue-main {
 
 .venue-main .tour-crumb {
   margin-bottom: -12px;
-}
-
-.venue-head {
-  display: grid;
-  justify-items: start;
-  gap: 10px;
-}
-
-.venue-head h1 {
-  margin: 0;
-  font-family: var(--font-ja);
-  font-size: clamp(28px, 4.2vw, 46px);
-  font-weight: 800;
-  line-height: 1.1;
-  letter-spacing: -.02em;
-  text-wrap: balance;
-}
-
-.venue-lead {
-  margin: 0;
-  max-width: 46em;
-  color: var(--muted);
 }
 
 .venue-app {
@@ -17988,6 +18121,31 @@ main.col.venue-main {
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
+}
+
+/* 3D 場館進場聚光燈帷幕：中心透明（不擋舞台畫面與亮度），載好時向外散開淡出，吃掉首幀初始化突兀感 */
+.venue-stage::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background: radial-gradient(circle at 50% 44%, rgba(2, 180, 245, 0) 24%, rgba(5, 8, 16, .62) 66%, rgba(4, 6, 12, .92) 100%);
+  opacity: .9;
+  transform: scale(.92);
+  transition: opacity 420ms var(--ease-out), transform 520ms var(--ease-out);
+}
+
+.venue-app.is-3d .venue-stage::after,
+.venue-app.is-2d .venue-stage::after {
+  opacity: 0;
+  transform: scale(1.6);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .venue-stage::after {
+    display: none;
+  }
 }
 
 .venue-stage canvas {
@@ -18061,6 +18219,15 @@ main.col.venue-main {
   color: #cbd5e1;
   text-align: center;
   font-size: 15px;
+}
+
+.venue-loading {
+  animation: venue-load-in 240ms ease 140ms both;
+}
+
+@keyframes venue-load-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
 .venue-loading[hidden],
@@ -18349,6 +18516,7 @@ main.col.venue-main {
 .venue-map .vm-stage-label { fill: var(--primary); font-size: 14px; font-weight: 700; }
 .venue-map .vm-mark circle:first-child { fill: none; stroke: #f59e0b; stroke-width: 3; }
 .venue-map .vm-mark circle:last-child { fill: #f59e0b; }
+/* venue-css:end */
 
 /* 3D 場館列表（venue/）：主視覺（暗舞台＋斜躺轉動的霓虹平面圖）→ 國家（h2）→ 地區（h3）→ 場館卡。
    卡片上半是場館平面圖（建置時的 SVG，見 build.mjs 的 venueMapSvg），下半是名稱、城市、場次；手機改成橫向小卡（左圖右字） */
@@ -18845,6 +19013,7 @@ main.col.venue-list-main {
   }
 }
 
+/* venue-css:start */
 /* 3D 場館頁：跟著一首歌看演出 */
 .venue-song-lead,
 .venue-song-note {
@@ -21322,6 +21491,7 @@ main.col.venue-list-main {
     --vf-panel-w: 400px;
   }
 }
+/* venue-css:end */
 
 /* ── 底部試聽條（js/preview.js）：歌單上的試聽鍵一按，從副歌高潮播 15 秒 ──
    左邊是 YouTube 播放器（條款：看得到、至少 200×200），當成唱片封套；黑膠從封套後面滑出來、跟著轉；
@@ -21503,8 +21673,7 @@ li:has(> .pv-btn-pill) {
 
   /* 封面格：跟待練書籤一樣，滑過才出現（正在試聽的那首一直顯示） */
   #songList .tile > .pv-btn,
-  .tour-wall > li > .pv-btn,
-  .tour-tiles > li > .pv-btn {
+  .tour-wall > li > .pv-btn {
     opacity: 0;
     transition: opacity var(--dur-quick) var(--ease), transform var(--dur-base) var(--ease-spring), background-color var(--dur-hover) var(--ease);
   }
@@ -21514,10 +21683,7 @@ li:has(> .pv-btn-pill) {
   #songList .tile:focus-within > .pv-btn,
   .tour-wall > li > .pv-btn.is-on,
   .tour-wall > li:hover > .pv-btn,
-  .tour-wall > li:focus-within > .pv-btn,
-  .tour-tiles > li > .pv-btn.is-on,
-  .tour-tiles > li:hover > .pv-btn,
-  .tour-tiles > li:focus-within > .pv-btn {
+  .tour-wall > li:focus-within > .pv-btn {
     opacity: 1;
   }
 
@@ -21533,6 +21699,10 @@ li:has(> .pv-btn-pill) {
 }
 
 /* 試聽條本體：一條細長膠囊（左歌名、中間 CD、右計時＋停止），CD 比條高：上緣凸出條外，下緣跟條的底邊切齊 */
+.pv-bar:not([hidden]) {
+  view-transition-name: preview-bar;
+}
+
 .pv-bar {
   --pv-c: ;
   --pv-acc: var(--pv-c, var(--tint));
@@ -21831,7 +22001,11 @@ li:has(> .pv-btn-pill) {
 
 /* 手機：三行（PREVIEWING／歌名／計時＋Apple Music），CD 和停止鍵在右邊 */
 @media (max-width: 600px) {
-  .pv-bar {
+  .pv-bar:not([hidden]) {
+  view-transition-name: preview-bar;
+}
+
+.pv-bar {
     grid-template-columns: auto minmax(0, 1fr) 72px auto;
     grid-template-rows: auto auto auto;
     grid-template-areas:
@@ -21907,7 +22081,11 @@ li:has(> .pv-btn-pill) {
 }
 
 @media (max-width: 350px) {
-  .pv-bar {
+  .pv-bar:not([hidden]) {
+  view-transition-name: preview-bar;
+}
+
+.pv-bar {
     grid-template-columns: auto minmax(0, 1fr) 0 auto;
   }
 
@@ -22011,6 +22189,7 @@ li:has(> .pv-btn-pill) {
   }
 }
 
+/* venue-css:start */
 /* 真實大小（調整面板）：信用卡直放的框（53.98 × 85.6mm），寬度跟著拉桿
    框放在畫面正中間、蓋在所有東西上面（手機上卡片約 330px，比彈出框寬），點得穿 */
 .vf-life p {
@@ -22081,6 +22260,7 @@ li:has(> .pv-btn-pill) {
 #vfZoom.is-life {
   color: var(--accent, #9cf);
 }
+/* venue-css:end */
 
 /* ══ 歌曲頁視覺改版（2026-12）：跟歌曲練習、新手須知、沉浸導覽同一套暗舞台語彙 ══
    - 背景：這首的手燈色從畫面上緣暈開（--song-c1／--song-c2 由 app.js 換歌時寫在 #song）
@@ -22245,13 +22425,6 @@ body.on-song:not(.immersive-mode) .dock {
     font-size: 16px;
     font-weight: 500;
     letter-spacing: 0;
-  }
-
-  body.on-song:not(.immersive-mode) .pick #sTitle .sdisc {
-    width: 34px;
-    height: 34px;
-    margin-right: 14px;
-    vertical-align: -5px;
   }
 
   body.on-song:not(.immersive-mode) .pick .ib {

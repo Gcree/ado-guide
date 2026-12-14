@@ -165,171 +165,183 @@ const BLIND_FRAG = /* glsl */`
   }`;
 
 export function createImmersion({ scene, camera, U, st, front, trussY, zBack, venue, mobile = false, reduce = false, glowTex }) {
-  const root = new Group();
-  scene.add(root);
-
-  const floorW = venue.floor.w;
-  const maxD = Math.min(95, Math.abs(zBack - front) + 18);
-  const ceilH = Math.max(16, trussY + 4);
-
-  // ── 1. 空氣漂浮微塵光點 ──
+  // 延遲建立：開演前這些沉浸層全都不顯示，等第一次開演／發射彩帶時才建立幾何與著色器，避免拖慢首幀
   const dustMax = mobile ? 180 : 380;
-  const dustGeo = new BufferGeometry();
-  const dPos = new Float32Array(dustMax * 3);
-  const dSeed = new Float32Array(dustMax * 3);
-  let seed = 1337;
-  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  for (let i = 0; i < dustMax; i++) {
-    dPos[i * 3] = (rnd() - 0.5) * floorW * 1.15;
-    dPos[i * 3 + 1] = rnd() * ceilH;
-    dPos[i * 3 + 2] = front - 6 + rnd() * maxD;
-    dSeed[i * 3] = rnd();
-    dSeed[i * 3 + 1] = rnd();
-    dSeed[i * 3 + 2] = rnd();
-  }
-  dustGeo.setAttribute("position", new BufferAttribute(dPos, 3));
-  dustGeo.setAttribute("aSeed", new BufferAttribute(dSeed, 3));
-  const dustU = { uPR: { value: 1 }, uSpan: { value: [floorW, ceilH] } };
-  const dustMat = new ShaderMaterial({
-    uniforms: { ...U, ...dustU },
-    transparent: true, depthWrite: false, blending: AdditiveBlending,
-    vertexShader: DUST_VERT, fragmentShader: DUST_FRAG
-  });
-  const dust = new Points(dustGeo, dustMat);
-  dust.frustumCulled = false;
-  root.add(dust);
-
-  // ── 2. 舞台低空乾冰／冷藍薄霧（2 層，Balanced 降為 1 層，Performance 關閉）──
-  const hazePlanes = [];
-  const hazeW = Math.min(floorW * 0.95, st.w * 1.85);
-  const hazeD = Math.min(36, Math.max(20, maxD * 0.42));
-  const hazeGeo = new PlaneGeometry(hazeW, hazeD);
-  for (let i = 0; i < 2; i++) {
-    const hMat = new ShaderMaterial({
-      uniforms: { ...U, uLayer: { value: i } },
-      transparent: true, depthWrite: false, blending: AdditiveBlending, side: DoubleSide,
-      vertexShader: HAZE_VERT, fragmentShader: HAZE_FRAG
-    });
-    const m = new Mesh(hazeGeo, hMat);
-    m.rotation.x = -Math.PI / 2;
-    m.position.set(0, st.h + 0.35 + i * 1.75, front + hazeD * 0.32 - 4);
-    m.layers.set(2);
-    root.add(m);
-    hazePlanes.push(m);
-  }
-
-  // ── 3. 銀テープ金屬彩帶噴發 ──
   const confMax = mobile ? 140 : 280;
-  const confBase = new PlaneGeometry(1, 1);
-  const confGeo = new InstancedBufferGeometry();
-  confGeo.index = confBase.index;
-  confGeo.attributes.position = confBase.attributes.position;
-  const cOri = new Float32Array(confMax * 3);
-  const cVel = new Float32Array(confMax * 3);
-  const cMisc = new Float32Array(confMax * 4);
-  for (let i = 0; i < confMax; i++) {
-    const side = (i % 4) - 1.5; // 4 座舞台前緣空氣砲口
-    cOri[i * 3] = side * (st.w * 0.24) + (rnd() - 0.5) * 1.4;
-    cOri[i * 3 + 1] = st.h + 0.3;
-    cOri[i * 3 + 2] = front - 0.3;
-    cVel[i * 3] = side * 3.8 + (rnd() - 0.5) * 14.0;
-    cVel[i * 3 + 1] = 14.0 + rnd() * 13.0;
-    cVel[i * 3 + 2] = 9.0 + rnd() * 24.0;
-    cMisc[i * 4] = rnd() * Math.PI * 2;
-    cMisc[i * 4 + 1] = 3.2 + rnd() * 5.5;
-    cMisc[i * 4 + 2] = rnd();
-    cMisc[i * 4 + 3] = rnd() * 0.28;
-  }
-  confGeo.setAttribute("aOrigin", new InstancedBufferAttribute(cOri, 3));
-  confGeo.setAttribute("aVel", new InstancedBufferAttribute(cVel, 3));
-  confGeo.setAttribute("aMisc", new InstancedBufferAttribute(cMisc, 4));
-  confGeo.instanceCount = confMax;
-  const confU = { uAge: { value: 99 } };
-  const confMat = new ShaderMaterial({
-    uniforms: { ...U, ...confU },
-    transparent: true, depthWrite: false, side: DoubleSide,
-    vertexShader: CONF_VERT, fragmentShader: CONF_FRAG
-  });
-  const confetti = new Mesh(confGeo, confMat);
-  confetti.frustumCulled = false;
-  confetti.visible = false;
-  root.add(confetti);
+  let built = false;
+  let dust = null, dustGeo = null, dustU = null;
+  let hazePlanes = [], confGeo = null, confU = null, confetti = null;
+  let blinders = null, myStick = null, tubeMat = null, stickGlowMat = null;
 
-  // ── 4. 桁架觀眾席盲閃燈（Audience Blinders）──
-  const blindN = mobile ? 6 : 8;
-  const blindBase = new PlaneGeometry(2, 2);
-  const blindGeo = new InstancedBufferGeometry();
-  blindGeo.index = blindBase.index;
-  blindGeo.attributes.position = blindBase.attributes.position;
-  blindGeo.attributes.uv = blindBase.attributes.uv;
-  const bPos = new Float32Array(blindN * 3);
-  const bPh = new Float32Array(blindN);
-  for (let i = 0; i < blindN; i++) {
-    const k = (i + 0.5) / blindN - 0.5;
-    bPos[i * 3] = k * (st.w * 0.88);
-    bPos[i * 3 + 1] = trussY - 0.45;
-    bPos[i * 3 + 2] = front - 1.2;
-    bPh[i] = i * 1.15;
-  }
-  blindGeo.setAttribute("aPos", new InstancedBufferAttribute(bPos, 3));
-  blindGeo.setAttribute("aPhase", new InstancedBufferAttribute(bPh, 1));
-  blindGeo.instanceCount = blindN;
-  const blindMat = new ShaderMaterial({
-    uniforms: { ...U, uSize: { value: Math.max(2.0, Math.min(3.6, st.w * 0.075)) } },
-    transparent: true, depthWrite: false, blending: AdditiveBlending,
-    vertexShader: BLIND_VERT, fragmentShader: BLIND_FRAG
-  });
-  const blinders = new Mesh(blindGeo, blindMat);
-  blinders.frustumCulled = false;
-  blinders.renderOrder = 4;
-  root.add(blinders);
-
-  // ── 5. 第一人稱手中手燈（My Penlight，掛在鏡頭右下角，只於座位開演時顯示）──
-  const myStick = new Group();
-  myStick.visible = false;
-  myStick.layers.set(2);
-  const handle = new Mesh(
-    new CylinderGeometry(0.017, 0.015, 0.13, 10),
-    new MeshStandardMaterial({ color: "#151926", roughness: 0.55, metalness: 0.35 })
-  );
-  handle.position.y = 0.065;
-  const collar = new Mesh(
-    new CylinderGeometry(0.021, 0.018, 0.024, 10),
-    new MeshStandardMaterial({ color: "#94a3b8", roughness: 0.3, metalness: 0.8 })
-  );
-  collar.position.y = 0.135;
-  const tubeMat = new MeshBasicMaterial({ color: "#02b4f5", toneMapped: false });
-  const tube = new Mesh(new CylinderGeometry(0.019, 0.018, 0.22, 12), tubeMat);
-  tube.position.y = 0.255;
-  const stickGlowMat = new MeshBasicMaterial({
-    map: glowTex, color: "#02b4f5", transparent: true, opacity: 0.52,
-    blending: AdditiveBlending, depthWrite: false, side: DoubleSide
-  });
-  const stickGlow = new Mesh(new PlaneGeometry(0.32, 0.44), stickGlowMat);
-  stickGlow.position.set(0, 0.255, -0.01);
-  myStick.add(handle, collar, tube, stickGlow);
-  myStick.traverse(o => { o.layers.set(2); o.renderOrder = 8; });
-  camera.add(myStick);
-  if (!camera.parent) scene.add(camera);
-
-  // ── 狀態與效能階層 ──
   let tier = mobile ? 1 : 2;
   let confAge = 99;
   let pumpBoost = 0;
   let lastClimaxFire = -99;
   const tmpCol = new Color();
+  const WHITE = new Color("#ffffff");
 
   function applyTier() {
+    if (!built) return;
     dust.visible = !reduce && tier >= 1;
     dustGeo.setDrawRange(0, tier >= 2 ? dustMax : Math.round(dustMax * 0.55));
     hazePlanes[0].visible = tier >= 1;
     hazePlanes[1].visible = tier >= 2;
     confGeo.instanceCount = tier >= 2 ? confMax : Math.round(confMax * 0.6);
   }
-  applyTier();
+
+  function ensureBuilt() {
+    if (built) return;
+    built = true;
+    const root = new Group();
+    scene.add(root);
+
+    const floorW = venue.floor.w;
+    const maxD = Math.min(95, Math.abs(zBack - front) + 18);
+    const ceilH = Math.max(16, trussY + 4);
+
+    // ── 1. 空氣漂浮微塵光點 ──
+    dustGeo = new BufferGeometry();
+    const dPos = new Float32Array(dustMax * 3);
+    const dSeed = new Float32Array(dustMax * 3);
+    let seed = 1337;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    for (let i = 0; i < dustMax; i++) {
+      dPos[i * 3] = (rnd() - 0.5) * floorW * 1.15;
+      dPos[i * 3 + 1] = rnd() * ceilH;
+      dPos[i * 3 + 2] = front - 6 + rnd() * maxD;
+      dSeed[i * 3] = rnd();
+      dSeed[i * 3 + 1] = rnd();
+      dSeed[i * 3 + 2] = rnd();
+    }
+    dustGeo.setAttribute("position", new BufferAttribute(dPos, 3));
+    dustGeo.setAttribute("aSeed", new BufferAttribute(dSeed, 3));
+    dustU = { uPR: { value: 1 }, uSpan: { value: [floorW, ceilH] } };
+    const dustMat = new ShaderMaterial({
+      uniforms: { ...U, ...dustU },
+      transparent: true, depthWrite: false, blending: AdditiveBlending,
+      vertexShader: DUST_VERT, fragmentShader: DUST_FRAG
+    });
+    dust = new Points(dustGeo, dustMat);
+    dust.frustumCulled = false;
+    root.add(dust);
+
+    // ── 2. 舞台低空乾冰／冷藍薄霧（2 層，Balanced 降為 1 層，Performance 關閉）──
+    const hazeW = Math.min(floorW * 0.95, st.w * 1.85);
+    const hazeD = Math.min(36, Math.max(20, maxD * 0.42));
+    const hazeGeo = new PlaneGeometry(hazeW, hazeD);
+    for (let i = 0; i < 2; i++) {
+      const hMat = new ShaderMaterial({
+        uniforms: { ...U, uLayer: { value: i } },
+        transparent: true, depthWrite: false, blending: AdditiveBlending, side: DoubleSide,
+        vertexShader: HAZE_VERT, fragmentShader: HAZE_FRAG
+      });
+      const m = new Mesh(hazeGeo, hMat);
+      m.rotation.x = -Math.PI / 2;
+      m.position.set(0, st.h + 0.35 + i * 1.75, front + hazeD * 0.32 - 4);
+      m.layers.set(2);
+      root.add(m);
+      hazePlanes.push(m);
+    }
+
+    // ── 3. 銀テープ金屬彩帶噴發 ──
+    const confBase = new PlaneGeometry(1, 1);
+    confGeo = new InstancedBufferGeometry();
+    confGeo.index = confBase.index;
+    confGeo.attributes.position = confBase.attributes.position;
+    const cOri = new Float32Array(confMax * 3);
+    const cVel = new Float32Array(confMax * 3);
+    const cMisc = new Float32Array(confMax * 4);
+    for (let i = 0; i < confMax; i++) {
+      const side = (i % 4) - 1.5; // 4 座舞台前緣空氣砲口
+      cOri[i * 3] = side * (st.w * 0.24) + (rnd() - 0.5) * 1.4;
+      cOri[i * 3 + 1] = st.h + 0.3;
+      cOri[i * 3 + 2] = front - 0.3;
+      cVel[i * 3] = side * 3.8 + (rnd() - 0.5) * 14.0;
+      cVel[i * 3 + 1] = 14.0 + rnd() * 13.0;
+      cVel[i * 3 + 2] = 9.0 + rnd() * 24.0;
+      cMisc[i * 4] = rnd() * Math.PI * 2;
+      cMisc[i * 4 + 1] = 3.2 + rnd() * 5.5;
+      cMisc[i * 4 + 2] = rnd();
+      cMisc[i * 4 + 3] = rnd() * 0.28;
+    }
+    confGeo.setAttribute("aOrigin", new InstancedBufferAttribute(cOri, 3));
+    confGeo.setAttribute("aVel", new InstancedBufferAttribute(cVel, 3));
+    confGeo.setAttribute("aMisc", new InstancedBufferAttribute(cMisc, 4));
+    confGeo.instanceCount = confMax;
+    confU = { uAge: { value: 99 } };
+    const confMat = new ShaderMaterial({
+      uniforms: { ...U, ...confU },
+      transparent: true, depthWrite: false, side: DoubleSide,
+      vertexShader: CONF_VERT, fragmentShader: CONF_FRAG
+    });
+    confetti = new Mesh(confGeo, confMat);
+    confetti.frustumCulled = false;
+    confetti.visible = false;
+    root.add(confetti);
+
+    // ── 4. 桁架觀眾席盲閃燈（Audience Blinders）──
+    const blindN = mobile ? 6 : 8;
+    const blindBase = new PlaneGeometry(2, 2);
+    const blindGeo = new InstancedBufferGeometry();
+    blindGeo.index = blindBase.index;
+    blindGeo.attributes.position = blindBase.attributes.position;
+    blindGeo.attributes.uv = blindBase.attributes.uv;
+    const bPos = new Float32Array(blindN * 3);
+    const bPh = new Float32Array(blindN);
+    for (let i = 0; i < blindN; i++) {
+      const k = (i + 0.5) / blindN - 0.5;
+      bPos[i * 3] = k * (st.w * 0.88);
+      bPos[i * 3 + 1] = trussY - 0.45;
+      bPos[i * 3 + 2] = front - 1.2;
+      bPh[i] = i * 1.15;
+    }
+    blindGeo.setAttribute("aPos", new InstancedBufferAttribute(bPos, 3));
+    blindGeo.setAttribute("aPhase", new InstancedBufferAttribute(bPh, 1));
+    blindGeo.instanceCount = blindN;
+    const blindMat = new ShaderMaterial({
+      uniforms: { ...U, uSize: { value: Math.max(2.0, Math.min(3.6, st.w * 0.075)) } },
+      transparent: true, depthWrite: false, blending: AdditiveBlending,
+      vertexShader: BLIND_VERT, fragmentShader: BLIND_FRAG
+    });
+    blinders = new Mesh(blindGeo, blindMat);
+    blinders.frustumCulled = false;
+    blinders.renderOrder = 4;
+    root.add(blinders);
+
+    // ── 5. 第一人稱手中手燈（My Penlight，掛在鏡頭右下角，只於座位開演時顯示）──
+    myStick = new Group();
+    myStick.visible = false;
+    myStick.layers.set(2);
+    const handle = new Mesh(
+      new CylinderGeometry(0.017, 0.015, 0.13, 10),
+      new MeshStandardMaterial({ color: "#151926", roughness: 0.55, metalness: 0.35 })
+    );
+    handle.position.y = 0.065;
+    const collar = new Mesh(
+      new CylinderGeometry(0.021, 0.018, 0.024, 10),
+      new MeshStandardMaterial({ color: "#94a3b8", roughness: 0.3, metalness: 0.8 })
+    );
+    collar.position.y = 0.135;
+    tubeMat = new MeshBasicMaterial({ color: "#02b4f5", toneMapped: false });
+    const tube = new Mesh(new CylinderGeometry(0.019, 0.018, 0.22, 12), tubeMat);
+    tube.position.y = 0.255;
+    stickGlowMat = new MeshBasicMaterial({
+      map: glowTex, color: "#02b4f5", transparent: true, opacity: 0.52,
+      blending: AdditiveBlending, depthWrite: false, side: DoubleSide
+    });
+    const stickGlow = new Mesh(new PlaneGeometry(0.32, 0.44), stickGlowMat);
+    stickGlow.position.set(0, 0.255, -0.01);
+    myStick.add(handle, collar, tube, stickGlow);
+    myStick.traverse(o => { o.layers.set(2); o.renderOrder = 8; });
+    camera.add(myStick);
+    if (!camera.parent) scene.add(camera);
+
+    applyTier();
+  }
 
   function launchConfetti() {
     if (reduce) return;
+    ensureBuilt();
     confAge = 0;
     confU.uAge.value = 0;
     confetti.visible = true;
@@ -340,6 +352,11 @@ export function createImmersion({ scene, camera, U, st, front, trussY, zBack, ve
   }
 
   function update(dt, showOn, s, { house, mode, cmp, pr }) {
+    const active = showOn && house < 0.92;
+    if (!built) {
+      if (!active && confAge >= 11) return;
+      ensureBuilt();
+    }
     dustU.uPR.value = pr || 1;
     pumpBoost = Math.max(0, pumpBoost - dt * 3.4);
 
@@ -351,7 +368,6 @@ export function createImmersion({ scene, camera, U, st, front, trussY, zBack, ve
       confetti.visible = false;
     }
 
-    const active = showOn && house < 0.92;
     blinders.visible = active && !reduce;
     if (tier >= 1) {
       hazePlanes[0].visible = active;
@@ -378,7 +394,7 @@ export function createImmersion({ scene, camera, U, st, front, trussY, zBack, ve
       myStick.position.set(0.24 - sw * 0.018, -0.34 + Math.abs(sw) * 0.038 + hit * 0.016 + thrust, -0.52);
       myStick.rotation.set(0.18 - sw * 0.34 - pumpBoost * 0.45 - raise * 0.14, -0.14, 0.24 - sw * 0.18);
       tmpCol.copy(U.uC1.value);
-      tubeMat.color.copy(tmpCol).lerp(new Color("#ffffff"), 0.22 + hit * 0.25 + pumpBoost * 0.3);
+      tubeMat.color.copy(tmpCol).lerp(WHITE, 0.22 + hit * 0.25 + pumpBoost * 0.3);
       stickGlowMat.color.copy(tmpCol);
       stickGlowMat.opacity = 0.42 + hit * 0.24 + raise * 0.16 + pumpBoost * 0.28;
     }
@@ -392,10 +408,10 @@ export function createImmersion({ scene, camera, U, st, front, trussY, zBack, ve
     state() {
       return {
         tier,
-        confetti: confetti.visible,
-        blinders: blinders.visible,
-        penlight: myStick.visible,
-        haze: hazePlanes.filter(m => m.visible).length
+        confetti: built ? confetti.visible : false,
+        blinders: built ? blinders.visible : false,
+        penlight: built ? myStick.visible : false,
+        haze: built ? hazePlanes.filter(m => m.visible).length : 0
       };
     }
   };

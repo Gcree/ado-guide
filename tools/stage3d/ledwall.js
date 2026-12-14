@@ -13,7 +13,7 @@
 //   - 觀眾鏡頭另外畫一張小畫面（render target）：只有某塊螢幕正在放、而且你看得到時才畫；
 //     螢幕在你畫面上越小、解析度越低（160–640 px 高），最近幾幀越慢、一秒畫越少次（30 → 8 次），手機上限更低
 import {
-  ShaderMaterial, WebGLRenderTarget, PerspectiveCamera, Vector3, Vector4, CanvasTexture, SRGBColorSpace,
+  ShaderMaterial, WebGLRenderTarget, PerspectiveCamera, Vector3, Vector4, CanvasTexture, DataTexture, SRGBColorSpace,
   Sprite, SpriteMaterial, AdditiveBlending, Frustum, Matrix4, LinearFilter
 } from "three";
 import DIR from "../../shared/director.js";
@@ -31,17 +31,26 @@ const hash = i => { let h = Math.imul((i | 0) ^ 0x9e3779b9, 0x85ebca6b); h ^= h 
 // stage：{ front 舞台前緣 z, top 舞台面高度, truss 燈架高度, back 觀眾最後面 z, width 場館寬 }
 export function createLedWall({ renderer, scene, U, reduce = false, mobile = false, seats = [], stage }) {
   const surfaces = [];
+  // 1×1 透明佔位貼圖：開演前不先建 5 張大畫布（歌詞、提示、YOU、譜面圖示），真的用到時再建立並換上
+  const blankTex = new DataTexture(new Uint8Array(4), 1, 1);
+  blankTex.needsUpdate = true;
   // ── 所有 LED 共用的數值（同一個物件掛到每個材質上，改一次全部跟著變）──
   const S = {
     uLvl: { value: 0.22 }, uReduce: { value: reduce ? 1 : 0 },
-    uCrowd: { value: null }, uCrowdAsp: { value: 0.56 }, uYou: { value: new Vector4(0.5, 0.5, 0, 0) }, uYouTex: { value: null }, uYouAsp: { value: 3.2 },
-    uPopTex: { value: null }, uPop: { value: 0 }, uPopDim: { value: 1 },
+    uCrowd: { value: blankTex }, uCrowdAsp: { value: 0.56 }, uYou: { value: new Vector4(0.5, 0.5, 0, 0) }, uYouTex: { value: blankTex }, uYouAsp: { value: 3.2 },
+    uPopTex: { value: blankTex }, uPop: { value: 0 }, uPopDim: { value: 1 },
     uNotes: { value: Array.from({ length: NOTE_MAX }, () => new Vector4(99, 0, 0, 0)) }, uNoteN: { value: 0 },
-    uSpan: { value: 2.5 }, uBeatX: { value: -1 }, uBeatP: { value: 0.5 }, uIcons: { value: null }
+    uSpan: { value: 2.5 }, uBeatX: { value: -1 }, uBeatP: { value: 0.5 }, uIcons: { value: blankTex }
   };
-  const typoV = lyricTypo(0.6, true), typoH = lyricTypo(5, false);
-  const popTex = popTexture(), youTag = youTexture();
-  S.uPopTex.value = popTex.tex; S.uYouTex.value = youTag.tex; S.uIcons.value = iconAtlas();
+  const typoV = lyricTypo(0.6, true, blankTex), typoH = lyricTypo(5, false, blankTex);
+  const popTex = popTexture(tex => { S.uPopTex.value = tex; });
+  const youTag = youTexture(tex => { S.uYouTex.value = tex; });
+  let iconsBuilt = false, youDirty = false;
+  function ensureIcons() {
+    if (iconsBuilt) return;
+    iconsBuilt = true;
+    S.uIcons.value = iconAtlas();
+  }
 
   // ── 登記一塊 LED ──
   // role：side／wall／strip／panel／riser／box；o：{ w, h, x, y（中心的世界座標）, group 共用畫面的群組, side "L"|"R" }
@@ -98,9 +107,8 @@ export function createLedWall({ renderer, scene, U, reduce = false, mobile = fal
   function setInfo(o) {
     o = o || {};
     if (o.cues) cues = o.cues;
-    if (o.youTitle != null) youTitle = o.youTitle;
-    if (o.you != null) youSeat = o.you;
-    youTag.draw(youTitle, youSeat);
+    if (o.youTitle != null) { youTitle = o.youTitle; youDirty = true; }
+    if (o.you != null) { youSeat = o.you; youDirty = true; }
     S.uYouAsp.value = youTag.asp;
     popKey = "";
   }
@@ -141,14 +149,23 @@ export function createLedWall({ renderer, scene, U, reduce = false, mobile = fal
   const camPos = new Vector3(), camLook = new Vector3(), tmp = new Vector3(), seatPos = new Vector3(), lookFrom = new Vector3();
   const cageAt = stage && stage.cage ? new Vector3(stage.cage.x, stage.cage.y, stage.cage.z) : new Vector3(0, 5, (stage ? stage.front : -20) - 8);
   let seat = null;
-  // 你的座位：只有觀眾鏡頭看得到的一團光（你自己的位置是空的）
-  const youMark = new Sprite(new SpriteMaterial({ map: glowTexture(), color: "#ffd27a", transparent: true, depthWrite: false, blending: AdditiveBlending }));
-  youMark.layers.set(3); youMark.visible = false; youMark.scale.set(2.2, 2.2, 1);
-  scene.add(youMark);
+  // 你的座位：只有觀眾鏡頭看得到的一團光（你自己的位置是空的；真的拍觀眾鏡頭才建貼圖）
+  let youMark = null;
+  function ensureYouMark() {
+    if (youMark) return youMark;
+    youMark = new Sprite(new SpriteMaterial({ map: glowTexture(), color: "#ffd27a", transparent: true, depthWrite: false, blending: AdditiveBlending }));
+    youMark.layers.set(3); youMark.visible = !!seat; youMark.scale.set(2.2, 2.2, 1);
+    if (seat) youMark.position.copy(seatPos);
+    scene.add(youMark);
+    return youMark;
+  }
   function setSeat(s) {
     seat = s || null;
-    youMark.visible = !!s;
-    if (s) { seatPos.set(s.x, s.y + 1.25, s.z); youMark.position.copy(seatPos); }
+    if (s) seatPos.set(s.x, s.y + 1.25, s.z);
+    if (youMark) {
+      youMark.visible = !!s;
+      if (s) youMark.position.copy(seatPos);
+    }
   }
   // 推近時對準的區：整首固定挑幾個座位（hash），每次推近輪流
   const people = seats.length ? Array.from({ length: 6 }, (_, i) => seats[Math.floor(hash(i * 97 + 11) * seats.length)]) : [];
@@ -223,6 +240,7 @@ export function createLedWall({ renderer, scene, U, reduce = false, mobile = fal
     ccam.lookAt(camLook);
     // 找到你：座位投影到觀眾畫面上的位置，框起來
     if (camShot === "you" && seat && youK > 0.05) {
+      if (youDirty || !youTag.ready()) { youDirty = false; youTag.draw(youTitle, youSeat); }
       tmp.copy(seatPos).project(ccam);
       const ok = tmp.z < 1 && Math.abs(tmp.x) < 1.2 && Math.abs(tmp.y) < 1.2;
       S.uYou.value.set((tmp.x + 1) / 2, (tmp.y + 1) / 2, youK, ok ? 1 : 0);
@@ -275,6 +293,7 @@ export function createLedWall({ renderer, scene, U, reduce = false, mobile = fal
   }
   function setChartMode(on) {
     chartMode = !!on;
+    if (chartMode) ensureIcons();
     segKey = null; // 下一幀立刻重套分鏡畫面
   }
   function update(now, dt, s, show) {
@@ -291,7 +310,7 @@ export function createLedWall({ renderer, scene, U, reduce = false, mobile = fal
       if (k >= 1) sf.trDur = 0;
     }
     wantCrowd = surfaces.some(sf => sf.cur.m === "crowd" || (sf.trDur && sf.from.m === "crowd"));
-    if (wantCrowd) poseCam(now, board && s ? t : now / 1000, (s && s.hit) || 0);
+    if (wantCrowd) { ensureYouMark(); poseCam(now, board && s ? t : now / 1000, (s && s.hit) || 0); }
     else S.uYou.value.w = 0;
     // 譜面：接下來 uSpan 秒內的音符
     const bt = sh && sh.beat;
@@ -392,15 +411,20 @@ function canvas(w, h) {
 //   u.t = (這句過了幾秒, 這句多長, 動畫樣式, 總字數)；樣式 0 長大、1 落下、2 故障閃爍、3 淡入（安靜的歌、減少動態）
 const ROTATE = new Set(Array.from("ー－—―〜～…‥（）()「」『』【】[]〈〉<>-~=＝"));
 const SMALL = new Set(Array.from("、。，．,."));
-function lyricTypo(aspect, vertical) {
+function lyricTypo(aspect, vertical, blankTex) {
   const W = vertical ? 600 : 1600, H = Math.round(W / aspect);
-  const [c, g] = canvas(W, H);
-  const tex = new CanvasTexture(c);
-  tex.anisotropy = 4;
+  let c = null, g = null, tex = null;
   const u = {
-    tex: { value: tex }, g: { value: new Vector4(1, 1, 0, 0) }, n: { value: new Vector4(0, 0, 0, 0) },
+    tex: { value: blankTex }, g: { value: new Vector4(1, 1, 0, 0) }, n: { value: new Vector4(0, 0, 0, 0) },
     s: { value: new Vector3(W, H, vertical ? 1 : 0) }, t: { value: new Vector4(99, 4, 0, 0) }
   };
+  function ensure() {
+    if (tex) return;
+    [c, g] = canvas(W, H);
+    tex = new CanvasTexture(c);
+    tex.anisotropy = 4;
+    u.tex.value = tex;
+  }
   function groups(text) {
     const tokens = text.trim().split(/\s+/).filter(Boolean);
     const chars = Array.from(tokens.join(""));
@@ -419,6 +443,7 @@ function lyricTypo(aspect, vertical) {
     return [chars.slice(0, best), chars.slice(best)];
   }
   function draw(text, tr, style) {
+    ensure();
     g.clearRect(0, 0, W, H);
     const gr = groups(text).slice(0, 4), N = gr.reduce((a, x) => a + x.length, 0), maxN = Math.max(1, ...gr.map(x => x.length));
     let cell, pitch, y0;
@@ -456,12 +481,12 @@ function lyricTypo(aspect, vertical) {
   return { u, draw };
 }
 
-// 中間的大字（喊聲內容、「拍手」）：一張橫的貼圖，各塊 LED 照自己的比例縮放放進去（不變形）
-function popTexture() {
+// 中間的大字（喊聲內容、「拍手」）：一張橫的貼圖，各塊 LED 照自己的比例縮放放進去（不變形）；首次呼叫 draw 才建畫布
+function popTexture(onTex) {
   const W = 1024, H = 256;
-  const [c, g] = canvas(W, H);
-  const tex = new CanvasTexture(c);
+  let c = null, g = null, tex = null;
   function draw(big, small) {
+    if (!tex) { [c, g] = canvas(W, H); tex = new CanvasTexture(c); if (onTex) onTex(tex); }
     g.clearRect(0, 0, W, H);
     g.textAlign = "center"; g.textBaseline = "middle";
     let size = 150;
@@ -478,13 +503,12 @@ function popTexture() {
   return { tex, draw };
 }
 
-// 「你在這裡」的標籤：觀眾鏡頭找到你時框旁邊那塊
-function youTexture() {
+// 「你在這裡」的標籤：觀眾鏡頭找到你時框旁邊那塊（首次切到「找到你」鏡頭才建畫布）
+function youTexture(onTex) {
   const W = 640, H = 200;
-  const [c, g] = canvas(W, H);
-  const tex = new CanvasTexture(c);
-  tex.colorSpace = SRGBColorSpace;
+  let c = null, g = null, tex = null;
   function draw(title, seat) {
+    if (!tex) { [c, g] = canvas(W, H); tex = new CanvasTexture(c); tex.colorSpace = SRGBColorSpace; if (onTex) onTex(tex); }
     g.clearRect(0, 0, W, H);
     g.fillStyle = "rgba(255,196,64,.95)";
     const r = 40;
@@ -494,8 +518,7 @@ function youTexture() {
     if (seat) { g.font = `700 44px ${FONT}`; g.fillText(seat, W / 2, H * 0.74, W * 0.9); }
     tex.needsUpdate = true;
   }
-  draw("YOU", "");
-  return { tex, draw, asp: W / H };
+  return { draw, ready: () => !!tex, asp: W / H };
 }
 
 // 譜面音符的圖示：喊聲、拍手、反拍、跳、揮手燈、做動作（一排六格）

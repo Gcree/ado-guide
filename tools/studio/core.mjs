@@ -1089,7 +1089,6 @@ export async function vocalEnvelope(id, { onLog = () => {} } = {}) {
 }
 
 const level = c => (c == null ? "none" : c >= 0.5 ? "high" : c >= 0.3 ? "mid" : "low");
-const LEVEL_NAME = { high: "高", mid: "中", low: "低", none: "沒對上" };
 
 // 空檔超過 6 秒補（間奏）／（尾奏），跟匯入官方字幕時一樣
 function withGaps(lines, ends, duration) {

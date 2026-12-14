@@ -27,6 +27,79 @@
     if (light) document.querySelector('meta[name="theme-color"]').content = "#ffffff";
   })();
 </script>
+<style>@view-transition{navigation:auto}</style>
+<script>
+  // 跨頁換頁動畫（pagereveal 須在首幀前註冊）：依頁面層級決定滑移／縮放／3D 聚光燈與共元素變形
+  (function () {
+    var d = document.documentElement;
+    var classify = function (url) {
+      try {
+        var p = new URL(url, location.href).pathname.replace(/^\/(en|jp)(?=\/|$)/, "") || "/";
+        if (p === "/" || p === "/index.html") return { nav: 0, depth: 0, kind: "home" };
+        if (/^\/songs\/?$/.test(p)) return { nav: 1, depth: 0, kind: "songs" };
+        if (/^\/song\/[^/]+\/?/.test(p)) return { nav: 1, depth: 1, kind: "song" };
+        if (/^\/venue\/?$/.test(p)) return { nav: 2, depth: 0, kind: "venues" };
+        if (/^\/venue\/[^/]+\/?/.test(p)) return { nav: 2, depth: 1, kind: "venue3d" };
+        if (/^\/guide\/?$/.test(p)) return { nav: 3, depth: 0, kind: "guide" };
+        if (/^\/tour\//.test(p)) return { nav: 4, depth: 0, kind: "tour" };
+      } catch (e) {}
+      return { nav: 0, depth: 0, kind: "other" };
+    };
+    var kind = function (a, b) {
+      if (b.kind === "venue3d" && a.kind !== "venue3d") return "to-stage";
+      if (a.kind === "venue3d" && b.kind !== "venue3d") return "from-stage";
+      if (a.kind === b.kind) return "fade";
+      if (b.depth > a.depth) return "in";
+      if (b.depth < a.depth) return "out";
+      if (b.nav > a.nav) return "next";
+      if (b.nav < a.nav) return "prev";
+      return "fade";
+    };
+    var inView = function (el) {
+      if (!el) return false;
+      var r = el.getBoundingClientRect();
+      return r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < innerHeight;
+    };
+    window.__adoVt = { classify: classify, kind: kind, inView: inView };
+    addEventListener("pagereveal", function (e) {
+      if (!e.viewTransition || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      var act = window.navigation && window.navigation.activation;
+      if (!act || !act.from || !act.entry) return;
+      var from = classify(act.from.url), to = classify(act.entry.url), vt = kind(from, to);
+      d.dataset.vt = vt;
+      if (vt === "to-stage") {
+        try {
+          var pt = (sessionStorage.getItem("ado-vt-pt") || "").split(",");
+          sessionStorage.removeItem("ado-vt-pt");
+          if (pt.length === 2 && +pt[0] >= 0 && +pt[1] >= 0) {
+            d.style.setProperty("--vt-x", pt[0] + "%");
+            d.style.setProperty("--vt-y", pt[1] + "%");
+          }
+        } catch (err) {}
+      }
+      var morphEl = null;
+      if (to.kind === "song" && from.kind !== "song") {
+        var scr = document.getElementById("screen");
+        if (inView(scr)) { scr.style.viewTransitionName = "song-hero"; morphEl = scr; }
+      } else if (to.kind === "venue3d" && from.kind !== "venue3d") {
+        var vm = document.querySelector(".vf-map svg.venue-map");
+        if (inView(vm)) { vm.style.viewTransitionName = "venue-map"; morphEl = vm; }
+      } else if (to.kind === "venues" && from.kind === "venue3d") {
+        var slug = (act.from.url.match(/\/venue\/([^/?#]+)/) || [])[1];
+        var cm = slug && document.querySelector('.venue-card[href*="venue/' + slug + '/"] .venue-map');
+        if (inView(cm)) { cm.style.viewTransitionName = "venue-map"; morphEl = cm; }
+      }
+      var done = function () {
+        delete d.dataset.vt;
+        d.style.removeProperty("--vt-x");
+        d.style.removeProperty("--vt-y");
+        if (morphEl) morphEl.style.viewTransitionName = "";
+      };
+      if (e.viewTransition.ready) e.viewTransition.ready.catch(function () {});
+      if (e.viewTransition.finished) e.viewTransition.finished.then(done, done);
+    });
+  })();
+</script>
 <link rel="icon" href="favicon.ico" sizes="48x48">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="assets/icon-192.png" sizes="192x192" type="image/png">

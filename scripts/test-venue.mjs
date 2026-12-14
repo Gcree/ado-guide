@@ -802,6 +802,15 @@ await test("示意場館（臺北大巨蛋、世運、林口）：沒有場次�
   await page.fill("#venueCode", "平面特C區 3排 20號");
   await page.press("#venueCode", "Enter");
   await page.waitForFunction(() => /地板 C 區 3 排 20 號/.test(document.getElementById("venueSeatName").textContent));
+  // 日產體育場：示意（2026「Ao」）、1F/2F 94 區（含 B 後段，南側舞台面向北側 N）
+  await page.goto(BASE + "venue/nissan-stadium/?seat=N13-10-20");
+  assert.match(await page.textContent(".vf-venue .venue-tag"), /示意/);
+  assert.match(await page.textContent("#venueSeatName"), /N13 區 10 排 20 號/);
+  assert.deepEqual(await page.$$eval("#venueBlock optgroup", gs => gs.map(g => g.label)), ["地板", "1F", "2F"]);
+  assert.equal(await page.locator('#vfMenu a[href^="tour/"]').count(), 0);
+  await page.fill("#venueCode", "N13B 25 10");
+  await page.press("#venueCode", "Enter");
+  await page.waitForFunction(() => /N13B 區 25 排 10 號/.test(document.getElementById("venueSeatName").textContent));
   // よだか雙巨蛋：東京巨蛋、京瓷巨蛋大阪（2025「よだか」示意）
   await page.goto(BASE + "venue/tokyo-dome/?seat=A10-15-305");
   assert.match(await page.textContent(".vf-venue .venue-tag"), /示意/);
@@ -811,7 +820,7 @@ await test("示意場館（臺北大巨蛋、世運、林口）：沒有場次�
   assert.match(await page.textContent(".vf-venue .venue-tag"), /示意/);
   assert.match(await page.textContent("#venueSeatName"), /V201 區 10 排 205 號/);
   assert.deepEqual(await page.$$eval("#venueBlock optgroup", gs => gs.map(g => g.label)), ["地板", "上段", "下段"]);
-  // 3D 大場館專屬特效：大巨蛋高空交叉雷射扇＋大氣球繞場；世運開場螢幕對開門＋噴水柱＋台車繞場
+  // 3D 大場館專屬特效：大巨蛋高空交叉雷射扇＋大氣球繞場；世運／日產開場螢幕對開門＋噴水柱＋台車繞場
   if (HAS_GL) {
     await page.goto(BASE + "venue/taipei-dome/?seat=208-5-10");
     await ready3d(page);
@@ -826,11 +835,19 @@ await test("示意場館（臺北大巨蛋、世運、林口）：沒有場次�
     await page.waitForFunction(() => { const f = window.__venue3d.getState().venueFx; return f && f.roam === "cart" && f.doors > 0.3; }, null, { timeout: 8000 });
     await page.evaluate(() => window.__venue3d.fire());
     await page.waitForFunction(() => { const f = window.__venue3d.getState().venueFx; return f && f.water > 0.1; }, null, { timeout: 8000 });
+    await page.goto(BASE + "venue/nissan-stadium/?seat=N13-10-20");
+    await ready3d(page);
+    await settled(page);
+    assert.equal((await state3d(page)).venueFx.doors, 0, "日產開演前對開門關閉");
+    await page.click("#venueRoam");
+    await page.waitForFunction(() => { const f = window.__venue3d.getState().venueFx; return f && f.roam === "cart" && f.doors > 0.3; }, null, { timeout: 8000 });
+    await page.evaluate(() => window.__venue3d.fire());
+    await page.waitForFunction(() => { const f = window.__venue3d.getState().venueFx; return f && f.water > 0.1; }, null, { timeout: 8000 });
   }
   // 首頁「3D 場館」卡挑的是有場次的場館
   await page.goto(BASE);
   assert.equal(await page.locator(".hl-plan .venue-map-thumb").count(), 1);
-  assert.doesNotMatch(await page.innerHTML(".hl-plan"), /data-block="(113|E08|Y2B-1|A10|V201)"/);
+  assert.doesNotMatch(await page.innerHTML(".hl-plan"), /data-block="(113|E08|Y2B-1|S13|N13|A10|V201)"/);
 });
 
 await test("場館列表頁：照國家 → 地區分組、每個場館一張有平面圖的卡、三種語言、場館頁連回列表", async page => {
@@ -844,11 +861,11 @@ await test("場館列表頁：照國家 → 地區分組、每個場館一張有
     assert.deepEqual(await page.$$eval(".venue-country-h", hs => hs.map(x => x.textContent.trim())), countries);
     assert.deepEqual(await page.$$eval(".venue-region-h", hs => hs.map(x => x.textContent.trim())), regions);
     const hrefs = await page.$$eval(".venue-card", as => as.map(a => a.getAttribute("href")));
-    assert.deepEqual(hrefs, ["venue/ariake-arena/", "venue/tokyo-dome/", "venue/port-messe-nagoya/", "venue/asue-arena-osaka/", "venue/kyocera-dome-osaka/", "venue/ntsu-arena/", "venue/taipei-dome/", "venue/kaohsiung-national-stadium/"]);
+    assert.deepEqual(hrefs, ["venue/ariake-arena/", "venue/nissan-stadium/", "venue/tokyo-dome/", "venue/port-messe-nagoya/", "venue/asue-arena-osaka/", "venue/kyocera-dome-osaka/", "venue/ntsu-arena/", "venue/taipei-dome/", "venue/kaohsiung-national-stadium/"]);
     // 縮圖是場館平面圖：每張卡一張 SVG，有看台和舞台，不能被聚焦
     assert.ok((await page.$$eval(".venue-card", as => as.map(a => !!a.querySelector("svg.venue-map-thumb .vm-stage") && !a.querySelector("svg [tabindex]")))).every(Boolean));
-    // 東蛋／京瓷／林口 2025 開過寫「沒有新場次・示意」；大巨蛋、世運寫「尚無場次・示意」
-    assert.deepEqual(await page.$$eval(".venue-card.is-demo .venue-card-meta span:last-child", ss => ss.map(x => x.textContent.trim())), [demoPast, demoPast, demoPast, demo, demo]);
+    // 日產 2026、東蛋／京瓷／林口 2025 開過寫「沒有新場次・示意」；大巨蛋、世運寫「尚無場次・示意」
+    assert.deepEqual(await page.$$eval(".venue-card.is-demo .venue-card-meta span:last-child", ss => ss.map(x => x.textContent.trim())), [demoPast, demoPast, demoPast, demoPast, demo, demo]);
   }
   await page.click('.venue-card[href="venue/asue-arena-osaka/"]');
   await page.waitForURL(/asue-arena-osaka/);

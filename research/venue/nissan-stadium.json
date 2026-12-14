@@ -1,0 +1,82 @@
+{
+  "id": "nissan-stadium",
+  "updated": "2026-12-14",
+  "note": "venues/nissan-stadium.js 每個數字的出處。official＝場館官方；press＝日本媒體現場報導；secondary＝第三方整理；photo＝現場照片／影片截圖；estimate＝推估。Ado 2026 年在這裡舉辦 STADIUM LIVE 2026「Ao」，目前沒有 2027 巡演場次，場館頁是示意（productions/utattemita-2027.js 的 demoPast 配置）。",
+  "sources": [
+    {
+      "id": "nissan-official",
+      "kind": "official",
+      "title": "施設概要・座席案内（日産スタジアム／横浜国際総合競技場）",
+      "publisher": "日産スタジアム公式サイト",
+      "url": "https://www.nissan-stadium.jp/",
+      "accessed": "2026-12-14",
+      "usedFor": "公式總座席數 72,327 席（1F 34,371 席、2F 37,956 席，輪椅席常設 147 席・臨時 224 席）；400m 標準 9 道跑道、天然草皮 107×72m；建築最高 51.96m、軒高 43.86m；屋根覆蓋全觀眾席約 3/4（1F 第 19 排以後及 2F 全域）"
+    },
+    {
+      "id": "block-layout",
+      "kind": "secondary",
+      "title": "日産スタジアム 座席表・ブロック配置・列数まとめ",
+      "publisher": "公開整理・ライブ遠征ガイド",
+      "url": "https://minute.jp/articles/4975",
+      "accessed": "2026-12-14",
+      "usedFor": "看台依逆時針 S → E → N → W 繞場（每側 1F 為 11–16、2F 為 21–26），各層依通道切為前段（無後綴）與後段（B 後綴），西側 1F 為 W11/W12/W13/W15/W16 與後段 W11B/W12B/W13B/W14/W16B；1F 最多 31 排、2F 最多 29 排且傾斜約 30°；大型演唱會主舞台常設於南側看台（S），北側看台（N）正對舞台，最大容納約 75,000 人"
+    },
+    {
+      "id": "natalie-ao",
+      "kind": "press",
+      "title": "Ado 日産スタジアム単独公演「Ao」ライブレポート（2日間約14万人動員）",
+      "publisher": "音楽ナタリー / ENCOUNT / ORICON",
+      "url": "https://natalie.mu/",
+      "accessed": "2026-12-14",
+      "usedFor": "2026-07-04／05 兩日共動員約 14 萬人（每日約 7 萬人）；主舞台中央設籠子與兩側呼應《ビバリウム》「青い部屋」的裝置；大量噴水、火柱、煙霧與煙火特校；安可乘坐繞場台車（とろっこ）與ファントムシータ及櫻桃小丸子驚喜登場"
+    },
+    {
+      "id": "nissan-realsound",
+      "kind": "press",
+      "title": "Adoが“自分の名前”のもとに解き放ったありのままの姿 日産スタジアムで鳴り響いた新たな物語の號砲",
+      "publisher": "Real Sound",
+      "url": "https://realsound.jp/2026/10/post-2454039.html",
+      "accessed": "2026-12-11",
+      "usedFor": "Ado STADIUM LIVE 2026「Ao」舞台配置與演出：舞台設於一端、主螢幕開場從中間分成兩半、上下兩層舞台（上層升起、底下為樂團）、Ado 從舞台中央升起、前緣噴水與火柱、安可坐台車繞場一圈"
+    },
+    {
+      "id": "nissan-ao-wide",
+      "kind": "photo",
+      "title": "Ado STADIUM LIVE 2026「Ao」日產體育場遠景直播截圖（「レディメイド」）",
+      "publisher": "使用者提供",
+      "accessed": "2026-12-14",
+      "usedFor": "全場廣角比例：寬幅中央主螢幕＋左右各一面高挑直立 IMAG 螢幕（頂緣齊平）、中央螢幕兩旁黑色喇叭／桁架塔與最外側黑色側翼牆、平台上籠子與兩側藍色房間方塊；舞台設於球門後看台並延伸覆蓋兩側角落區（藍色空席）；地板中央為直走道"
+    }
+  ],
+  "facts": [
+    {
+      "key": "official.levels",
+      "value": "1F 34,371 席、2F 37,956 席，合計 72,327 席",
+      "source": "nissan-official",
+      "note": "照 S/E/N/W 各側前緣弧長與前後段比例分配到 94 個區"
+    },
+    {
+      "key": "floor",
+      "value": "標準 400m 9 道跑道（直道 84.39m、彎道半徑 36.5m＋9 道寬度與緩衝）；看台前緣離中心 52m（推估）",
+      "source": "nissan-official, estimate"
+    },
+    {
+      "key": "blocks",
+      "value": "看台依逆時針 S → E → N → W 繞場（舞台在南側 S，北側 N 正對舞台），各層切為前段（無後綴）與後段（B 後綴），西側 1F 前段為 W11/W12/W13（寬）/W15/W16、後段為 W11B/W12B/W13B/W14（寬）/W16B，共 94 區；2F 自 1F 第 19 排上方懸挑且斜度較陡",
+      "source": "nissan-official, block-layout"
+    },
+    {
+      "key": "stage.ao",
+      "value": "依「Ao」廣角實景照與媒體報導配置：南側 S 端舞台寬 72m（往場內退 18m），三面主螢幕（寬幅中央 22×14m＋左右高挑 IMAG 12×17m）配中央桁架塔與兩翼黑牆；中央 24×6×3m 平台放籠子與兩側藍色方塊；南側 S 全區及角落 E11/E21/W16/W26 不賣；地板 9×8 區（中央留縱走道）",
+      "source": "natalie-ao, nissan-realsound, nissan-ao-wide, block-layout, estimate"
+    }
+  ],
+  "checks": [
+    "1F 34,371 席、2F 37,956 席、總固定席 72,327 席對上官方數字（scripts/check-data.mjs、shared/venue.test.mjs）"
+  ],
+  "open": [
+    "官方各個單一區塊（94 區）的精確座位數與缺號明細",
+    "Ado 2026「Ao」公演官方地板分區圖與注釈付き指定席實際涵蓋的角落區號",
+    "若未來公布 2027 巡演或新場次，依主辦單位座位圖更新並移除 demo"
+  ]
+}

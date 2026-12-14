@@ -155,8 +155,6 @@ const cut = (s, n) => (s.length > n ? s.slice(0, n - 1) + "…" : s);
 const json = o => JSON.stringify(o).replace(/</g, "\\u003c");
 
 // ── 搜尋結果上看到的文字：標題和描述直接寫出答案（手燈什麼色、哪裡要唱），像 Threads 貼文一樣「內容就是標題」 ──
-// 中文：歌名以外大家會拿來搜的名字（中文譯名＋別名，例如〈うっせぇわ〉新聞多寫「煩死了」）
-const otherNames = s => [...new Set([s.zh !== s.ja ? s.zh : "", ...(s.alias || [])].filter(Boolean))];
 // 標題、描述用的第二個歌名：中文用台灣環球的官方中文曲名（沒有就用英文）；英文用英文名（沒有且原名非英數時改用羅馬拼音）；日文只放日文原名
 const namePart = (s, code) => (
   code === "ja" ? ""
@@ -292,6 +290,11 @@ const [cssOut, songsOut, appOut, karaokeSrcOut] = await Promise.all([
   minifyJs(rawAppBundle),
   minifyJs(karaokeSrc)
 ]);
+// 3D 場館頁專用樣式（從 style.css 的 /* venue-css:start */…/* venue-css:end */ 區塊自動抽出，單一來源不重複維護）
+const venueCssBlocks = [...css.matchAll(/\/\*\s*venue-css:start\s*\*\/([\s\S]*?)\/\*\s*venue-css:end\s*\*\//g)].map(m => m[1]);
+if (venueCssBlocks.length < 6) throw new Error(`build.mjs：style.css 裡的 venue-css 標記不足（找到 ${venueCssBlocks.length} 段）`);
+const venueCssOut = await minifyCss(venueCssBlocks.join("\n"));
+const VENUE_CSS_V = hash(venueCssOut);
 
 // 新手須知／巡演頁不載主站腳本，全站微互動（js/micro.js）壓縮後直接內嵌
 const microInline = (await minifyJs(read("js/micro.js"))).replace(/<\/script/gi, "<\\/script");
@@ -312,7 +315,22 @@ const VENUES = VENUE_SRC.map(f => require(path.join(root, f)));
 const PRODUCTIONS = Object.fromEntries(PROD_SRC.map(f => require(path.join(root, f))).map(p => [p.id, p]));
 const venue3dPath = path.join(root, "assets/venue3d.js");
 const VENUE3DV = fs.existsSync(venue3dPath) ? hash(fs.readFileSync(venue3dPath)) : "";
-const venueInline = (await minifyJs(["shared/venue.js", "shared/show.js", "js/share-card.js", ...VENUE_SRC, ...PROD_SRC, "js/venue-page.js"].map(read).join("\n;\n"))).replace(/<\/script/gi, "<\\/script");
+// 場館頁共用邏輯抽成獨立快取檔（venue-app.js），跨場館切換直接命中快取；座位卡（share-card.js）按下才動態載入；
+// 每一頁 HTML 只內嵌自己那個場館與對應製作的資料（window.__VENUE_INIT），大幅縮減 HTML 體積
+const [venueAppOut, shareCardOut] = await Promise.all([
+  minifyJs(["shared/venue.js", "shared/show.js", "js/venue-page.js"].map(read).join("\n;\n")),
+  minifyJs(read("js/share-card.js"))
+]);
+const VENUE_APP_V = hash(venueAppOut);
+const SHARE_CARD_V = hash(shareCardOut);
+const venueDataMin = Object.fromEntries(await Promise.all(
+  VENUE_SRC.map(async f => [path.basename(f, ".js"), (await minifyJs(read(f))).replace(/<\/script/gi, "<\\/script")])
+));
+const prodDataMin = Object.fromEntries(await Promise.all(
+  PROD_SRC.map(async f => [require(path.join(root, f)).id, (await minifyJs(read(f))).replace(/<\/script/gi, "<\\/script")])
+));
+const VENUE_PRE = [`venue.css?v=${VENUE_CSS_V}`, `venue-app.js?v=${VENUE_APP_V}`, VENUE3DV ? `assets/venue3d.js?v=${VENUE3DV}` : ""].filter(Boolean).join(",");
+const venueSongsFiles = {};
 // 場館用哪一個舞台製作：場次有 venue3d 指到這個場館的巡演（主打巡演優先）
 // 3D 場館的分享預覽圖（scripts/venue-og.mjs 產生）：assets/venue-og/<場館>/<區小寫>.jpg、總覽是 index.jpg；沒有圖回傳 null
 const venueOg = (vid, name) => {
@@ -397,7 +415,7 @@ const IMM = (() => {
   return { def: demo.includes("taipei-dome") ? "taipei-dome" : demo[0] || Object.keys(lock)[0] || "", demo, lock, tours, ok, live };
 })();
 src = mustReplace(src, "</body>", `<script type="application/json" id="immData">${JSON.stringify(IMM).replace(/</g, "\\u003c")}</script>\n</body>`, "index.html </body> immData");
-src = mustReplace(src, '<html lang="zh-Hant-TW">', `<html lang="zh-Hant-TW" data-lyrics="${LYV}"${STAGE3DV ? ` data-stage3d="${STAGE3DV}"` : ""}>`, 'index.html <html lang="zh-Hant-TW">');
+src = mustReplace(src, '<html lang="zh-Hant-TW">', `<html lang="zh-Hant-TW" data-lyrics="${LYV}"${STAGE3DV ? ` data-stage3d="${STAGE3DV}"` : ""}${VENUE_PRE ? ` data-venue-pre="${VENUE_PRE}"` : ""}>`, 'index.html <html lang="zh-Hant-TW">');
 
 // 每種語言的字典另存一個小檔，英文版只載英文、日文版只載日文；只保留執行期（app.js、共用模組與歌曲／歌詞資料）會用到的 key
 const runtimeKeySet = new Set([
@@ -1059,10 +1077,8 @@ function renderLang(L) {
     const lives = s.lives;
     const liveRows = lives.length ? `<dt id="cardLiveDt">${T("現場音源")}</dt><dd id="cardLiveDd">${lives.map(l => `<a href="https://www.youtube.com/watch?v=${l.yt}" class="live-chip" target="_blank" rel="noopener">${esc(l.concert)} ↗</a>`).join(" ")}</dd>` : `<dt id="cardLiveDt" hidden>${T("現場音源")}</dt><dd id="cardLiveDd" hidden></dd>`;
 
-    const akaText = L.code === "zh" ? [...new Set([...otherNames(s), s.en && s.en !== s.ja ? s.en : ""].filter(Boolean))].join("・") : L.code === "en" ? (s.ro && s.ro !== s.en ? s.ro : "") : "";
     const tie = s.tie ? T(s.tie) : "";
     const album = s.album ? T(s.album) : "";
-    const cardInnerDl = `<dl class="card-dl"><dt id="cardAkaDt"${akaText ? "" : " hidden"}>${T("也叫")}</dt><dd id="cardAkaDd"${akaText ? "" : " hidden"}>${esc(akaText)}</dd><dt id="cardTieDt"${tie ? "" : " hidden"}>${T("出處")}</dt><dd id="cardTieDd"${tie ? "" : " hidden"}>${esc(tie)}</dd><dt id="cardAlbumDt"${album ? "" : " hidden"}>${T("收錄專輯")}</dt><dd id="cardAlbumDd"${album ? "" : " hidden"}>${esc(album)}</dd><dt id="cardDateDt">${T("發布日期")}</dt><dd id="cardDateDd">${esc(s.date.replace(/-/g, "/"))}</dd><dt>${T("推薦手燈")}</dt><dd id="cardPen">${esc(pen.text)}</dd><dt>${T("應援重點")}</dt><dd id="cardTips">${esc(tips.length ? tips.join(T("；")) : (s.free ? T("沒有固定應援，自由跟著節奏搖手燈。") : T("應援還在整理，先熟悉旋律。")))}</dd><dt>${T("官方 MV")}</dt><dd>${videoUrl(s) ? `<a id="cardYt" href="${videoUrl(s)}" target="_blank" rel="noopener">${T(s.yt ? "在 YouTube 開啟 ↗" : "在 niconico 開啟 ↗")}</a>` : `<a id="cardYt">${T("尚未公開")}</a>`}</dd><dt>${T("正版歌詞")}</dt><dd><a id="cardLyrics" href="${s.ut}" target="_blank" rel="noopener">${T("歌ネット ↗")}</a></dd><dt>${T("串流平台")}</dt><dd id="cardStream">${s.stream.map(x => `<a href="${x.url}" class="live-chip" target="_blank" rel="noopener">${esc(x.name)} ↗</a>`).join(" ")}</dd>${liveRows}</dl>`;
 
     const c = s.credit;
     const who = list => list.map(n => `<span lang="ja">${esc(n)}</span>`).join("、");
@@ -1648,7 +1664,7 @@ function renderLang(L) {
   // 大號碼：捲進畫面才由下往上填色（先加 .is-pre 收起來；沒有 JS 或減少動態時直接是填好的樣子）
   if(window.IntersectionObserver&&!reduce){
     var io2=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.classList.add("is-in");io2.unobserve(e.target);}});},{rootMargin:"0px 0px -12% 0px"});
-    [].forEach.call(document.querySelectorAll(".tour-shelf-no,.tour-tier-no"),function(el){el.classList.add("is-pre");io2.observe(el);});
+    [].forEach.call(document.querySelectorAll(".tour-tier-no"),function(el){el.classList.add("is-pre");io2.observe(el);});
   }
   // 練習進度：主站每練一首會記在這台裝置（practice-count），這裡數預熱歌單練過幾首，封面右上角打勾；每組練過的首數標在組名旁邊
   if(tourPage){
@@ -2469,11 +2485,13 @@ function renderLang(L) {
     const vName = venue.name[L.code], vCity = venue.city[L.code];
     // 示意場館的舞台照 Ado 哪一場擺（製作裡的 demoBasis）
     const basis = demo ? ((VENUE.layout(venue, prod).demoBasis || {})[L.code] || tour.copy[L.code].shortName) : "";
-    // Ado 以前在這裡開過、目前沒有新場次（製作配置寫 demoPast）：說明文字用過去式
-    const past = demo && !!VENUE.layout(venue, prod).demoPast;
+    // Ado 以前在這裡開過、目前沒有新場次（製作配置寫 demoPast）：說明文字用過去式（可寫年份，預設 2025）
+    const pastVal = VENUE.layout(venue, prod).demoPast;
+    const past = demo && !!pastVal;
+    const pastYear = typeof pastVal === "number" || typeof pastVal === "string" ? String(pastVal) : "2025";
     // 中文的數字前面補空格：「在 2025 年 Hibana…」（Taipei／Kaohsiung 的 basis 不是數字開頭，不受影響）
     const basisTpl = L.code === "zh" && /^\d/.test(basis) ? " " + basis : basis;
-    const title = vf(demo ? VC.demoTitle : VC.title, vName), desc = vf(demo ? (past ? VC.demoDescPast : VC.demoDesc) : VC.desc, vName, vCity, basisTpl);
+    const title = vf(demo ? VC.demoTitle : VC.title, vName), desc = vf(demo ? (past ? VC.demoDescPast : VC.demoDesc) : VC.desc, vName, vCity, basisTpl, pastYear);
     const tc = tour.copy[L.code];
     const tourRest = `tour/${tour.id}/`;
     const shows = demo ? [] : (tour.shows || []).filter(sh => sh.venue3d === venue.id);
@@ -2513,6 +2531,12 @@ function renderLang(L) {
         };
       })
     })).filter(g => g.songs.length);
+    const songsKey = `${L.code}-${demo ? "demo" : tour.id}`;
+    if (!venueSongsFiles[songsKey]) {
+      const songsJson = JSON.stringify(songGroups);
+      venueSongsFiles[songsKey] = { text: songsJson, v: hash(songsJson) };
+    }
+    const up = L.dir ? "../" : "";
     const cfg = {
       brand: L.name, tourName: demo ? `${tc.shortName}・${VC.demoTag}` : tc.shortName, venueName: vName,
       // 座位心得（venues/notes/<id>.json，人工審核後才放）和投稿表單（同 app.js 的回報表單：歌曲欄放「座位心得＋座號」）
@@ -2520,14 +2544,17 @@ function renderLang(L) {
       form: { url: REPORT_FORM, entry: "1258710218" },
       // 有預覽圖的區：複製連結時改用每區分享頁 venue/<場館>/b/<區>/（社群預覽會顯示那區看出去的畫面）
       shareBlocks: [...new Set(seats.map(s => s.block))].filter(b => venueOg(venue.id, b.toLowerCase())),
-      venue: venue.id, prod: prod.id, lang: L.code, songs: songGroups, lyrics: `${L.dir ? "../" : ""}lyrics/`, lyricsLive: `${L.dir ? "../" : ""}lyrics-live/`,
+      venue: venue.id, prod: prod.id, lang: L.code,
+      songsUrl: `${up}venue/songs/${songsKey}.json?v=${venueSongsFiles[songsKey].v}`,
+      cardAsset: `${up}share-card.js?v=${SHARE_CARD_V}`,
+      lyrics: `${up}lyrics/`, lyricsLive: `${up}lyrics-live/`,
       // 這個場館的場次（開演倒數、開演時間到了自動熄燈）；時間是日本時間
       shows: shows.map(sh => {
         const [, m, d] = sh.date.split("-").map(Number), day = sh.day[L.code];
         const label = L.code === "en" ? `${["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][m - 1]} ${d} (${day}) ${sh.start} JST` : `${m}/${d}（${day}）${sh.start}`;
         return { date: sh.date, start: sh.start, label };
       }),
-      asset: `${L.dir ? "../" : ""}assets/venue3d.js${VENUE3DV ? `?v=${VENUE3DV}` : ""}`,
+      asset: `${up}assets/venue3d.js${VENUE3DV ? `?v=${VENUE3DV}` : ""}`,
       // 示意場館：主螢幕不寫巡演名，改成「示意畫面」和舞台照 Ado 哪一場擺
       screenText: demo ? { title: VC.demoScreen, sub: (VENUE.layout(venue, prod).demoScreenSub || {})[L.code] || vf(VC.demoScreenSub, basis) } : null,
       t: Object.fromEntries(RUNTIME_KEYS.map(k => [k, VC[k]]))
@@ -2535,7 +2562,7 @@ function renderLang(L) {
 
     // 頁面本體：scripts/venue-ui.mjs 的元件組起來（每個場館同一套全螢幕版面）
     const fullMain = venueUi.venuePage({
-      L, VC, venue, vName, h1: vf(VC.h1, vName), mapHtml, shows, tc, tourRest, fmtShow, reportForm: REPORT_FORM, cfgJson: json(cfg), demo, demoNote: demo ? vf(past ? VC.demoNotePast : VC.demoNote, basisTpl) : "", demoShort: demo ? (past ? VC.demoShortPast : VC.demoShort) : "",
+      L, VC, venue, vName, h1: vf(VC.h1, vName), mapHtml, shows, tc, tourRest, fmtShow, reportForm: REPORT_FORM, cfgJson: json(cfg), demo, demoNote: demo ? vf(past ? VC.demoNotePast : VC.demoNote, basisTpl, pastYear) : "", demoShort: demo ? (past ? vf(VC.demoShortPast, pastYear) : VC.demoShort) : "",
       roam: ((VENUE.layout(venue, prod) || {}).fx || {}).roam || "",
       venues: VENUE_PAGES.map(x => x.v), venueDemo: VENUE_PAGES.filter(x => x.demo).map(x => x.v.id)
     });
@@ -2563,15 +2590,22 @@ function renderLang(L) {
       ]
     };
     const ogIdx = venueOg(venue.id, "index");
-    let venueHtml = page(tpl, L, T, { rest, base: "../../", title, desc, ld: venueLd, og: ogIdx && { img: ogIdx, alt: title } });
+    const venueHeadExtra = [
+      VENUE3DV ? `<link rel="modulepreload" href="${cfg.asset}">` : "",
+      `<script defer src="${up}venue-app.js?v=${VENUE_APP_V}"></script>`
+    ].filter(Boolean).join("\n");
+    let venueHtml = page(tpl, L, T, { rest, base: "../../", title, desc, ld: venueLd, og: ogIdx && { img: ogIdx, alt: title }, extra: venueHeadExtra });
+    // 場館頁改載獨立瘦身的 venue.css（不載整站 339 KB 的 style.css）
+    venueHtml = mustReplace(venueHtml, /style\.css\?v=[^"]*/, () => `venue.css?v=${VENUE_CSS_V}`, "venue venue.css");
     // 語言連結沿用模板頂欄算好的（每種語言的這一頁）
     const langs = [...venueHtml.matchAll(/data-lang-link="(\w+)"[^>]*? lang="([^"]+)" href="([^"]*)" aria-checked="(true|false)"><span>([^<]*)<\/span>/g)]
       .map(m => `<a href="${m[3]}" lang="${m[2]}" hreflang="${m[2]}"${m[4] === "true" ? ' aria-current="true"' : ""}>${m[5]}</a>`).join("");
     if (!langs) throw new Error("venue: 找不到語言連結");
+    const venueOnlyInline = `${venueDataMin[venue.id]};\n${prodDataMin[prod.id]}`;
     venueHtml = mustReplace(venueHtml, /<body>[\s\S]*<\/body>/, () => `<body class="on-venue venue-full">
 ${fullMain.replace("<!-- vf:langs -->", langs)}
 <script>document.documentElement.dataset.theme="dark";var tc=document.querySelector('meta[name="theme-color"]');if(tc)tc.content="#05070d";</script>
-<script>${venueInline}</script>
+<script>window.__VENUE_INIT=function(){${venueOnlyInline}};</script>
 </body>`, "venue <body>");
     write(`${L.dir}${rest}index.html`, venueHtml);
 
@@ -3109,6 +3143,10 @@ if (fs.existsSync(vcDir)) {
   }
 }
 write("style.css", cssOut);
+write("venue.css", venueCssOut);
+write("venue-app.js", venueAppOut);
+write("share-card.js", shareCardOut);
+for (const [k, o] of Object.entries(venueSongsFiles)) write(`venue/songs/${k}.json`, o.text);
 write("songs.js", songsOut);
 write("app.js", appOut);
 write("karaoke-sources.js", karaokeSrcOut);

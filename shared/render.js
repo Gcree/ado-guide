@@ -479,7 +479,6 @@
 
   // ── 試聽鍵（js/preview.js 的底部試聽條）：播 Apple Music 的 30 秒試聽（前 15 秒）；只有 Apple 有試聽的歌才放 ──
   //    apple 是 apple-previews.js 的 { PREFIX, TRACKS }；CD 盤面用 MV 截圖。建置期（歌曲練習頁、巡演頁、新手須知）和瀏覽器（app.js）共用
-  const PREVIEW_LEN = 15;
   const PREVIEW_COPY = {
     zh: { btn: "試聽〈{0}〉" },
     en: { btn: "Preview “{0}”" },
@@ -547,7 +546,6 @@
   return {
     alertArt,
     ACT_MAP,
-    PREVIEW_LEN,
     previewBtn,
     PENC,
     RAINBOW,

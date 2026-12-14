@@ -76,37 +76,3 @@ export function wallMaterial(U) {
       }`
   });
 }
-
-// 主螢幕兩旁的直式側螢幕：跟著主螢幕的顏色亮——這一句的手燈色（PenlightSync 的第 uColIdx 色）往上流成漸層，
-// 重拍、大合唱更亮，噴火時偏橘；上面疊籠子特寫（mask：r 剪影、g 籠子欄杆、b 掃描線）。uLvl 是主螢幕現在的亮度（待機暗、開演開機）
-export function sideScreenMaterial(U, mask) {
-  return new ShaderMaterial({
-    uniforms: { ...U, uMask: { value: mask }, uLvl: { value: 0.22 } },
-    vertexShader: /* glsl */`varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-    fragmentShader: /* glsl */`
-      varying vec2 vUv;
-      uniform sampler2D uMask; uniform vec3 uPal[8], uC2; uniform float uNCol, uColIdx, uTime, uHit, uRaise, uFireK, uLvl;
-      vec3 palAt(float i) {
-        int k = int(mod(floor(i + .5), max(uNCol, 1.0)));
-        vec3 c = uPal[0];
-        for (int j = 1; j < 8; j++) if (j == k) c = uPal[j];
-        return c;
-      }
-      void main() {
-        vec4 m = texture2D(uMask, vUv);
-        vec3 pen = palAt(uColIdx), pen2 = palAt(uColIdx + 1.0);
-        float flow = .5 + .5 * sin(vUv.y * 5.0 - uTime * 1.4);
-        vec3 bg = mix(pen, mix(pen2, uC2, .35), flow * .55);
-        float glow = 1.0 - smoothstep(.05, .75, length((vUv - vec2(.5, .45)) * vec2(1.6, 1.0)));
-        bg *= .35 + .65 * glow;
-        bg = mix(bg, vec3(1.0, .96, .9), uRaise * .25);
-        bg = mix(bg, vec3(1.0, .42, .1), uFireK * .5);
-        float k = .55 + uHit * .45 + uRaise * .25 + uFireK * .3;
-        vec3 c = bg * k;
-        c = mix(c, vec3(.01, .015, .03), m.r);                       // 剪影
-        c = mix(c, mix(vec3(.85, .9, 1.0), pen, .35), m.g * .7);      // 欄杆（擋在剪影前面）
-        c *= 1.0 - m.b * .1;                                         // 掃描線
-        gl_FragColor = vec4(c * uLvl, 1.0);
-      }`
-  });
-}

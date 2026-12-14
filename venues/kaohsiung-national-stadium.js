@@ -57,9 +57,9 @@
   put(ids("G", 14, 27), ones(14), 3527, S2, S3, f2(G1.G[0]), F2);
   put(ids("H", 4, 8), ones(5), 1096, S3, S3 + 30, f2([...G1.H[0], ...G1.I[0]]), F2);
 
-  // 場內（跑道圍起來的範圍）外形：前緣往內 1m，整圈
+  // 場內（跑道圍起來的範圍）外形：前緣往內 1m，整圈（每 6° 一點兼顧平滑與運算速度）
   const field = [];
-  for (let g = 0; g < 360; g += 3) {
+  for (let g = 0; g < 360; g += 6) {
     const r = R - 1, c = Math.cos(g * D), s = Math.sin(g * D);
     field.push([Math.round(r * c * 100) / 100, Math.round(((s >= 0 ? ST : -ST) + r * s) * 100) / 100]);
   }

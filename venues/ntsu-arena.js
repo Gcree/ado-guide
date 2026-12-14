@@ -42,8 +42,10 @@
     "Y4A-1", "Y4A-2", "Y2A-1", "Y2A-2", "Y1A-1"];
   put(A, half(A), 6600, at(-39), back(-39), { level: "3F", off: 13, rowStart: 0, dd: 0.85, y0: 11, dy: 0.55, aisle: 0.8 }, lab("3F"));
 
-  // 地板：U 字前緣往內 1m，舞台那端是直線
-  const field = u(HW - 1, -36).filter(p => p[1] >= -36).map(p => [Math.round(p[0] * 100) / 100, Math.round(p[1] * 100) / 100]);
+  // 地板：U 字前緣往內 1m，舞台那端是直線（直線只留端點、半圓每 6° 一點，避免多餘共線頂點拖慢初始化）
+  const fhw = HW - 1, field = [[fhw, -36]];
+  for (let g = 0; g <= 180; g += 6) field.push([Math.round(fhw * Math.cos((g * Math.PI) / 180) * 100) / 100, Math.round((ZC + fhw * Math.sin((g * Math.PI) / 180)) * 100) / 100]);
+  field.push([-fhw, -36]);
 
   return {
     id: "ntsu-arena",

@@ -95,7 +95,6 @@
     const lo = prev ? Math.max((prevAt ?? prev.time) + gap, prev.duration != null ? prev.time + prev.duration : -Infinity) : 0;
     return [lo, next ? next.time - gap : DUR()];
   }
-  const lvlOf = l => (l._lvl === "none" ? "low" : l._lvl);
   const isRed = l => !isGap(l) && (l._lvl === "low" || l._lvl === "none");
 
   // ── niconico 嵌入播放器（只在 niconico 的歌，songs.js 的 nico）──

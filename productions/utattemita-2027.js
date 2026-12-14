@@ -117,11 +117,11 @@
         },
         // 舞台正後方的外野看台不賣（推估：中外野 135–142、235–241；東京巨蛋也是舞台後面那段看台很少用）
         behind: ["135", "136", "137", "138", "139", "140", "141", "142", "235", "236", "237", "238", "239", "240", "241"],
-        // 地板（B2）：照東京巨蛋演唱會常見的分法——字母從舞台往後 A–F、數字面向舞台從左到右 1–17、每區 15 排 × 12 席；
+        // 地板（B2）：字母從舞台往後 A–E、數字面向舞台從左到右 1–10、每區 12 排 × 11 席（約 6,600 席，貼近臺北大巨蛋演唱會實務規模）；
         //   球場是扇形，超出球場的座位不排（fit）。Ado 那場的實際分區沒有公開
         floor: {
-          rows: ["A", "B", "C", "D", "E", "F"], cols: Array(17).fill(12), rowsPer: 15,
-          z0: 24, dd: 0.9, pitch: 0.5, colAisle: 1.5, crossAisle: 2.5, fit: 1
+          rows: ["A", "B", "C", "D", "E"], cols: Array(10).fill(11), rowsPer: 12,
+          z0: 24, dd: 0.9, pitch: 0.5, colAisle: 1.8, crossAisle: 2.5, fit: 1
         }
       },
       "kaohsiung-national-stadium": {
@@ -189,6 +189,37 @@
           z0: 17, dd: 0.9, pitch: 0.5, colAisle: 2.5, crossAisle: 2.5, fit: 1
         }
       },
+      "nissan-stadium": {
+        // demoPast：Ado 2026-07-04／05 在這裡開過（STADIUM LIVE 2026「Ao」），目前沒有新場次——說明文字用 2026 年過去式
+        demo: true, demoPast: 2026, demoBasis: { zh: "2026 年 STADIUM LIVE「Ao」", en: "2026 STADIUM LIVE 'Ao'", ja: "2026年STADIUM LIVE「Ao」" },
+        demoScreenSub: { zh: "2026 Ado Ao", en: "2026 Ado Ao", ja: "2026 Ado Ao" },
+        // 日產體育場專屬演出特效（STADIUM LIVE 2026「Ao」）：開場主螢幕對開門、副歌前緣噴水柱、安可台車繞場
+        fx: { splitScreen: true, water: true, roam: "cart" },
+        // 舞台照 Ado STADIUM LIVE 2026「Ao」日產體育場現場廣角照與日本報導：設於南側看台（S）端，往場內退 18m 避開南側弧線；
+        //   三面螢幕（寬幅中央主螢幕＋兩側高挑 IMAG 螢幕）加上中央兩座黑色喇叭／燈架塔與兩翼黑色側翼牆（hang）；
+        //   中間層平台放籠子與兩側「藍色房間」LED 方塊
+        front: 18,
+        stage: { w: 72, d: 16, h: 2, setback: 1.5, panels: false,
+          riser: { w: 24, d: 6, h: 3, z: 0, boxes: [{ x: -7.2, w: 4.6, d: 4, h: 4.5 }, { x: 7.2, w: 4.6, d: 4, h: 4.5 }] },
+          hang: [[-15.5, 2, 2.4, 17], [15.5, 2, 2.4, 17], [-34, 2, 7, 17], [34, 2, 7, 17]] },
+        cage: { w: 4.2, d: 4, h: 4.5, at: [0, 5, 4.5] },
+        screens: {
+          main: { w: 22, h: 14, at: [0, 12, 0.5] },
+          left: { w: 12, h: 17, at: [-24, 10.5, 2] },
+          right: { w: 12, h: 17, at: [24, 10.5, 2] }
+        },
+        // 南側球門後看台（S11–S16、S11B–S16B、S21–S26、S21B–S26B）及舞台兩側角落空區（E11、E11B、E21、E21B、W16、W16B、W26、W26B）不賣
+        behind: [
+          "S11", "S12", "S13", "S14", "S15", "S16", "S11B", "S12B", "S13B", "S14B", "S15B", "S16B",
+          "S21", "S22", "S23", "S24", "S25", "S26", "S21B", "S22B", "S23B", "S24B", "S25B", "S26B",
+          "E11", "E11B", "E21", "E21B", "W16", "W16B", "W26", "W26B"
+        ],
+        // 地板：9 × 8 區（中央留直走道，對應現場照的中央縱走道）、每區 12 排 × 16 席，橢圓外裁掉（fit）
+        floor: {
+          rows: ["A", "B", "C", "D", "E", "F", "G", "H", "I"], cols: [16, 16, 16, 16, 16, 16, 16, 16], rowsPer: 12,
+          z0: 24, dd: 0.9, pitch: 0.5, colAisle: 2, crossAisle: 2.5, fit: 1
+        }
+      },
       "tokyo-dome": {
         demo: true, demoPast: 2025, demoBasis: { zh: "2025 年 DOME TOUR「よだか」東京巨蛋場", en: "2025 DOME TOUR 'Yodaka' Tokyo Dome", ja: "2025年DOME TOUR「よだか」東京ドーム" },
         demoScreenSub: { zh: "2025 Ado よだか", en: "2025 Ado Yodaka", ja: "2025 Ado よだか" },
@@ -219,6 +250,7 @@
         demoScreenSub: { zh: "2025 Ado よだか", en: "2025 Ado Yodaka", ja: "2025 Ado よだか" },
         fx: { lasers: true, roam: "balloon" },
         front: 14,   // 看台是同心圓、中外野那端比較窄：舞台離圍牆 14m，兩側外螢幕才不會插進看台
+       
         stage: { w: 60, d: 18, h: 2, setback: 1.5, panels: false,
           riser: { w: 34, d: 6, h: 3, z: 0, boxes: [{ x: -6.5, w: 5, d: 4, h: 4 }, { x: 6.5, w: 5, d: 4, h: 4 }] },
           hang: [[-8.6, 6, 1.6, 13], [8.6, 6, 1.6, 13]] },

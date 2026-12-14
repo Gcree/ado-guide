@@ -1,0 +1,738 @@
+// 3D 場館建築細節（共用，套用於所有場館）：
+//   前排玻璃＋金屬扶手欄杆、淡灰混凝土樓板前緣樑（Fascia）與低層看台落地裙牆、下層封實背陰通道牆＋混凝土壁柱、
+//   看台兩端實心收邊側牆（Side Caps）、室內場館低層環形角牆封閉、
+//   雙踏階混凝土區間與區內走道樓梯＋微亮安全條、後段進場通道門洞（Vomitory）與轉播室、
+//   室內凹頂桁架結構與頂棚燈陣列（ceilingGroup）、舞台燈架與曲線吊掛音響（Line Array）、
+//   大型露天體育場外圈結構柱與環形屋頂棚架、以及場內延遲音響塔（Delay Towers）與控台（FOH）。
+// 所有物件建立前都會用空間網格（seatClear）檢查是否碰觸任何座位，確保不穿模、不卡在座位上；
+// 全部用 InstancedMesh 批次繪製且關閉 raycast，確保不吃掉座位點擊事件、極少 draw call。
+import {
+  BoxGeometry, PlaneGeometry, CylinderGeometry, Group, InstancedMesh, Object3D,
+  MeshLambertMaterial, MeshBasicMaterial, FrontSide, DoubleSide
+} from "three";
+
+const noRay = () => {};
+
+function makeInstanced(geo, mat, mats) {
+  if (!mats.length) return null;
+  const mesh = new InstancedMesh(geo, mat, mats.length);
+  mesh.raycast = noRay;
+  for (let i = 0; i < mats.length; i++) mesh.setMatrixAt(i, mats[i]);
+  mesh.instanceMatrix.needsUpdate = true;
+  return mesh;
+}
+
+function getFloorPoly(venue) {
+  const f = venue.floor || { w: 54, d: 76, chamfer: 0 };
+  if (f.shape && f.shape.length >= 3) return f.shape;
+  const hw = f.w / 2, hd = f.d / 2, ch = f.chamfer || 0;
+  if (ch > 0.1) {
+    return [
+      [-hw + ch, -hd], [hw - ch, -hd],
+      [hw, -hd + ch], [hw, hd - ch],
+      [hw - ch, hd], [-hw + ch, hd],
+      [-hw, hd - ch], [-hw, -hd + ch]
+    ];
+  }
+  return [[-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd]];
+}
+
+export function collectVenueArch({ venue, prod, seats, zStage, big }) {
+  const cell = 2;
+  const grid = new Map();
+  const standRowsByPart = new Map();
+  let maxStandY = 0;
+  let minStandY = Infinity;
+  let floorMinZ = Infinity, floorMaxZ = -Infinity, hasFloor = false;
+  const floorXs = new Set(), floorZs = new Set();
+
+  for (let i = 0; i < seats.length; i++) {
+    const s = seats[i];
+    const gk = `${Math.floor(s.x / cell)},${Math.floor(s.z / cell)}`;
+    let bucket = grid.get(gk);
+    if (!bucket) { bucket = []; grid.set(gk, bucket); }
+    bucket.push(s);
+
+    if (s.kind === "floor") {
+      hasFloor = true;
+      if (s.z < floorMinZ) floorMinZ = s.z;
+      if (s.z > floorMaxZ) floorMaxZ = s.z;
+      floorXs.add(Math.round(s.x * 10) / 10);
+      floorZs.add(Math.round(s.z * 10) / 10);
+      continue;
+    }
+    if (s.y > maxStandY) maxStandY = s.y;
+    if (s.y < minStandY) minStandY = s.y;
+
+    const pk = `${s.block}|${s.yaw.toFixed(2)}`;
+    let byRow = standRowsByPart.get(pk);
+    if (!byRow) { byRow = new Map(); standRowsByPart.set(pk, byRow); }
+    let r = byRow.get(s.row);
+    if (!r) {
+      const yaw = s.yaw, ax = Math.cos(yaw), az = -Math.sin(yaw);
+      r = { rowNum: s.row, y: s.y, yaw, ax, az, nx: Math.sin(yaw), nz: Math.cos(yaw), ts: [], sx: 0, sz: 0, n: 0 };
+      byRow.set(s.row, r);
+    }
+    const t = s.x * r.ax + s.z * r.az;
+    r.ts.push(t);
+    r.sx += s.x;
+    r.sz += s.z;
+    r.n++;
+  }
+
+  // 檢查軸對齊／旋轉方塊是否碰到任何座位（含椅身 ±0.23m × ±0.22m、高度 0.6m）
+  function seatClear(cx, cz, yaw, halfW, halfD, yMin, yMax) {
+    const ax = Math.cos(yaw), az = -Math.sin(yaw), nx = Math.sin(yaw), nz = Math.cos(yaw);
+    const rad = Math.hypot(halfW, halfD) + 0.35;
+    const x0 = Math.floor((cx - rad) / cell), x1 = Math.floor((cx + rad) / cell);
+    const z0 = Math.floor((cz - rad) / cell), z1 = Math.floor((cz + rad) / cell);
+    for (let gx = x0; gx <= x1; gx++) {
+      for (let gz = z0; gz <= z1; gz++) {
+        const list = grid.get(`${gx},${gz}`);
+        if (!list) continue;
+        for (let i = 0; i < list.length; i++) {
+          const s = list[i];
+          if (s.y + 0.6 <= yMin || s.y >= yMax) continue;
+          const dx = s.x - cx, dz = s.z - cz;
+          const u = dx * ax + dz * az, v = dx * nx + dz * nz;
+          if (Math.abs(u) < halfW + 0.23 && Math.abs(v) < halfD + 0.22) return false;
+        }
+      }
+    }
+    return true;
+  }
+
+  // 沿著該排右側邊緣測量到相鄰區第一張椅子的淨寬（避免樓梯插到隔壁區座位上）
+  function measureStairGap(r) {
+    const eX = r.px + r.ax * (r.t1 - r.mid + 0.23);
+    const eZ = r.pz + r.az * (r.t1 - r.mid + 0.23);
+    const probeX = eX + r.ax * 0.6, probeZ = eZ + r.az * 0.6;
+    const gx0 = Math.floor((probeX - 1.6) / cell), gx1 = Math.floor((probeX + 1.6) / cell);
+    const gz0 = Math.floor((probeZ - 1.6) / cell), gz1 = Math.floor((probeZ + 1.6) / cell);
+    let minNext = 0.85;
+    for (let gx = gx0; gx <= gx1; gx++) {
+      for (let gz = gz0; gz <= gz1; gz++) {
+        const list = grid.get(`${gx},${gz}`);
+        if (!list) continue;
+        for (let i = 0; i < list.length; i++) {
+          const s = list[i];
+          if (Math.abs(s.y - r.y) > 0.8) continue;
+          const dx = s.x - eX, dz = s.z - eZ;
+          const u = dx * r.ax + dz * r.az, v = dx * r.nx + dz * r.nz;
+          if (u > 0.05 && Math.abs(v) < 0.65) {
+            const avail = u - 0.23;
+            if (avail < minNext) minNext = avail;
+          }
+        }
+      }
+    }
+    return { eX, eZ, gap: Math.max(0, minNext) };
+  }
+
+  const parts = [];
+  for (const byRow of standRowsByPart.values()) {
+    const rows = [];
+    for (const r of byRow.values()) {
+      r.ts.sort((a, b) => a - b);
+      const t0 = r.ts[0], t1 = r.ts[r.ts.length - 1];
+      const cx = r.sx / r.n, cz = r.sz / r.n, tc = cx * r.ax + cz * r.az, mid = (t0 + t1) / 2;
+      rows.push({
+        rowNum: r.rowNum, y: r.y, yaw: r.yaw, ax: r.ax, az: r.az, nx: r.nx, nz: r.nz,
+        ts: r.ts, t0, t1, tc, mid, width: t1 - t0,
+        px: cx + r.ax * (mid - tc), pz: cz + r.az * (mid - tc)
+      });
+    }
+    rows.sort((a, b) => a.y - b.y);
+    if (rows.length) {
+      let partT0 = Infinity, partT1 = -Infinity;
+      for (const r of rows) {
+        if (r.t0 < partT0) partT0 = r.t0;
+        if (r.t1 > partT1) partT1 = r.t1;
+      }
+      parts.push({ rows, partT0, partT1, partMid: (partT0 + partT1) / 2, partW: partT1 - partT0 });
+    }
+  }
+
+  const d = new Object3D();
+  const pushM = (arr, x, y, z, yaw, sx, sy, sz, rx = 0) => {
+    d.position.set(x, y, z);
+    d.rotation.set(rx, yaw, 0);
+    d.scale.set(sx, sy, sz);
+    d.updateMatrix();
+    arr.push(d.matrix.clone());
+  };
+
+  const parapets = [], fascia = [], glassPanels = [], rails = [], posts = [];
+  const underWalls = [], pilasters = [], sideCaps = [], concourses = [], rearWalls = [];
+  const stairs = [], strips = [];
+  const vomTunnels = [], vomHeaders = [], vomSigns = [];
+  const cols = [], trusses = [], canopies = [], canopyLips = [];
+  const darkMetal = [], spkBoxes = [], beacons = [], fohParts = [], fohGlow = [];
+  const ceilingTrusses = [], ceilingLights = [], stageRig = [];
+
+  const shell = venue.shell || { walls: { x: 57, z: 62 }, roof: { y0: 25, k: 0 } };
+  const roof = shell.roof || { y0: 25, k: 0 };
+  const roofY = (x, z) => roof.y0 + (roof.k || 0) * (x * x + z * z);
+  const openRoof = !!roof.open;
+  const roofCap = roof.y0 ? roof.y0 - 3 : maxStandY + 14;
+  const canopyY = Math.min(roofCap, maxStandY + 13);
+  const outerThresh = maxStandY < 8 ? 0 : maxStandY * 0.65;
+  let outerIdx = 0;
+
+  // 記錄已建立的前緣護牆位置，供場館地板角落補牆時避免重複疊出 Z-fighting
+  const frontWallLines = [];
+
+  function addBalustrade(cx, cz, yaw, ax, az, w, yBase) {
+    if (w < 0.4 || !seatClear(cx, cz, yaw, w / 2 - 0.02, 0.12, yBase, yBase + 0.55)) return;
+    pushM(glassPanels, cx, yBase + 0.23, cz, yaw, w, 0.46, 0.03);
+    pushM(rails, cx, yBase + 0.47, cz, yaw, w, 0.05, 0.05);
+    const nPosts = Math.max(2, Math.round(w / 2.2) + 1);
+    for (let p = 0; p < nPosts; p++) {
+      const offT = -w / 2 + 0.08 + ((w - 0.16) * p) / Math.max(1, nPosts - 1);
+      pushM(posts, cx + ax * offT, yBase + 0.235, cz + az * offT, yaw, 0.045, 0.47, 0.045);
+    }
+  }
+
+  function addDoubleStair(cx, y, cz, r, sw, dyRow, withStrip) {
+    if (sw < 0.34 || !seatClear(cx, cz, r.yaw, sw / 2, 0.44, y - dyRow - 0.1, y + 0.35)) return false;
+    pushM(stairs, cx + r.nx * 0.20, y - dyRow * 0.55, cz + r.nz * 0.20, r.yaw, sw, 0.22, 0.44);
+    pushM(stairs, cx - r.nx * 0.20, y - dyRow * 0.12, cz - r.nz * 0.20, r.yaw, sw, 0.22, 0.44);
+    if (withStrip) {
+      pushM(strips, cx + r.nx * 0.41, y - dyRow * 0.44, cz + r.nz * 0.41, r.yaw, sw - 0.06, 0.03, 0.04);
+      pushM(strips, cx + r.nx * 0.01, y - dyRow * 0.01, cz + r.nz * 0.01, r.yaw, sw - 0.06, 0.03, 0.04);
+    }
+    return true;
+  }
+
+  const bayCenter = (r, partMid, bayT) => ({
+    x: r.px + r.ax * (bayT - r.mid),
+    z: r.pz + r.az * (bayT - r.mid)
+  });
+
+  const findClearYBot = (ux, uz, yaw, halfW, halfD, yTop) => {
+    const cands = [0];
+    for (let y = 0.5; y <= yTop - 1.2; y += 0.5) cands.push(y);
+    for (const yb of cands) {
+      if (seatClear(ux, uz, yaw, halfW, halfD, yb + 0.08, yTop)) return yb;
+    }
+    return null;
+  };
+
+  for (let pi = 0; pi < parts.length; pi++) {
+    const part = parts[pi];
+    const { rows, partT0, partT1, partMid, partW } = part;
+    const r0 = rows[0], rb = rows[rows.length - 1];
+    const fullW = partW + 0.42;
+    const tLo = partT0 - 0.21, tHi = partT1 + 0.21;
+    const nBays = Math.max(1, Math.round(fullW / 7.5));
+    const bayW = fullW / nBays;
+
+    // 1. 分跨（~7.5m）建立前緣水泥樑（Fascia）／落地裙牆、玻璃扶手欄杆、以及下層封實背陰通道牆與壁柱
+    const bayBots = [];
+    for (let b = 0; b < nBays; b++) {
+      const bayT = tLo + (b + 0.5) * bayW;
+      const bc = bayCenter(r0, partMid, bayT);
+      const rx = bc.x + r0.nx * 0.50, rz = bc.z + r0.nz * 0.50;
+      const skirtOk = r0.y <= 6.5 && seatClear(rx, rz, r0.yaw, bayW / 2 - 0.02, 0.20, 0.2, r0.y - 0.1);
+      if (skirtOk) {
+        pushM(parapets, rx, (r0.y + 0.45) / 2, rz, r0.yaw, bayW, r0.y + 0.45, 0.28);
+        if (seatClear(rx, rz, r0.yaw, bayW / 2 - 0.02, 0.18, r0.y + 0.1, r0.y + 0.55)) {
+          pushM(fascia, rx, r0.y + 0.29, rz, r0.yaw, bayW, 0.32, 0.34);
+        }
+        addBalustrade(rx, rz, r0.yaw, r0.ax, r0.az, bayW, r0.y + 0.45);
+        frontWallLines.push({ x: rx, z: rz, nx: r0.nx, nz: r0.nz, hw: bayW / 2 });
+        bayBots.push(null);
+      } else {
+        const paraH = (r0.y > 6.5 && seatClear(rx, rz, r0.yaw, bayW / 2 - 0.02, 0.14, r0.y + 0.45 - 2.2, r0.y + 1.0)) ? 2.2
+          : (r0.y > 4 && seatClear(rx, rz, r0.yaw, bayW / 2 - 0.02, 0.14, r0.y - 1.05, r0.y + 1.0)) ? 1.5
+          : 0.65;
+        if (seatClear(rx, rz, r0.yaw, bayW / 2 - 0.02, 0.14, r0.y + 0.45 - paraH, r0.y + 1.0)) {
+          pushM(fascia, rx, r0.y + 0.45 - paraH / 2, rz, r0.yaw, bayW, paraH, 0.24);
+          addBalustrade(rx, rz, r0.yaw, r0.ax, r0.az, bayW, r0.y + 0.45);
+          frontWallLines.push({ x: rx, z: rz, nx: r0.nx, nz: r0.nz, hw: bayW / 2 });
+        }
+        let yb = null;
+        if (r0.y >= 4.0) {
+          const ux = bc.x + r0.nx * 0.14, uz = bc.z + r0.nz * 0.14;
+          const yTop = r0.y - 0.35;
+          yb = findClearYBot(ux, uz, r0.yaw, bayW / 2 - 0.05, 0.24, yTop);
+          if (yb !== null && yTop - yb >= 1.2) {
+            pushM(underWalls, ux, yb + (yTop - yb) / 2, uz, r0.yaw, bayW, yTop - yb, 0.44);
+          } else {
+            yb = null;
+          }
+        }
+        bayBots.push(yb);
+      }
+    }
+
+    // 結構壁柱（Pilaster）：設於下層封實通道牆的分跨交界處（含兩端）
+    if (r0.y >= 4.0) {
+      for (let p = 0; p <= nBays; p++) {
+        const ybL = p > 0 ? bayBots[p - 1] : null;
+        const ybR = p < nBays ? bayBots[p] : null;
+        const yb = ybL !== null && ybR !== null ? Math.max(ybL, ybR) : (ybL !== null ? ybL : ybR);
+        if (yb === null) continue;
+        const pT = tLo + p * bayW;
+        const pc = bayCenter(r0, partMid, pT);
+        const px = pc.x + r0.nx * 0.22, pz = pc.z + r0.nz * 0.22;
+        const yTop = r0.y - 0.35;
+        if (yTop - yb >= 1.2 && seatClear(px, pz, r0.yaw, 0.28, 0.28, yb + 0.08, yTop)) {
+          pushM(pilasters, px, yb + (yTop - yb) / 2, pz, r0.yaw, 0.52, yTop - yb, 0.50);
+        }
+      }
+    }
+
+    // 1b. 同段前後區之間的橫向走道樓板＋前緣缺席平台補實＋後段前緣欄杆與前緣樑
+    for (let ri = 0; ri < rows.length - 1; ri++) {
+      const rA = rows[ri], rB = rows[ri + 1];
+      const gapD = -((rB.px - rA.px) * rA.nx + (rB.pz - rA.pz) * rA.nz);
+      if (gapD <= 1.35) continue;
+
+      const cA = bayCenter(rA, partMid, partMid);
+      const cB = bayCenter(rB, partMid, partMid);
+      const slabD = gapD - 0.65;
+      if (slabD > 0.3) {
+        const cBays = Math.max(1, Math.round((partW + 0.6) / 7.5));
+        const cW = (partW + 0.6) / cBays;
+        const sx0 = (cA.x + cB.x) / 2, sz0 = (cA.z + cB.z) / 2;
+        for (let b = 0; b < cBays; b++) {
+          const offT = -(partW + 0.6) / 2 + (b + 0.5) * cW;
+          const sx = sx0 + rA.ax * offT, sz = sz0 + rA.az * offT;
+          if (seatClear(sx, sz, rA.yaw, cW / 2 - 0.04, slabD / 2, rA.y - 1.55, rA.y + 0.30)) {
+            pushM(concourses, sx, rA.y + 0.02 - 0.8, sz, rA.yaw, cW, 1.6, slabD);
+          }
+          // 若前幾排（例如 2F 輪椅保留區）該跨沒有一般座位，順道補齊前端低台地板至走道之間
+          if (ri <= 2) {
+            const frontFillD = -((rA.px - r0.px) * rA.nx + (rA.pz - r0.pz) * rA.nz) + 0.8;
+            if (frontFillD > 0.7) {
+              const fc = bayCenter(r0, partMid, tLo + (b + 0.5) * cW);
+              const fx = fc.x - r0.nx * (frontFillD / 2 - 0.35), fz = fc.z - r0.nz * (frontFillD / 2 - 0.35);
+              if (seatClear(fx, fz, r0.yaw, cW / 2 - 0.08, frontFillD / 2, r0.y - 1.55, r0.y + 0.4)) {
+                pushM(concourses, fx, r0.y + 0.02 - 0.8, fz, r0.yaw, cW, 1.6, frontFillD);
+              }
+            }
+          }
+        }
+      }
+
+      // 後段前緣樑＋玻璃扶手欄杆（依後段實際座位跨分跨檢查）
+      const hbN = Math.max(1, Math.round((rB.width + 0.42) / 7.5));
+      const hbW = (rB.width + 0.42) / hbN;
+      for (let b = 0; b < hbN; b++) {
+        const offT = -(rB.width + 0.42) / 2 + (b + 0.5) * hbW;
+        const hx = rB.px + rB.ax * offT + rB.nx * 0.50;
+        const hz = rB.pz + rB.az * offT + rB.nz * 0.50;
+        if (seatClear(hx, hz, rB.yaw, hbW / 2 - 0.04, 0.14, rB.y - 0.65, rB.y + 0.5)) {
+          pushM(fascia, hx, rB.y + 0.05, hz, rB.yaw, hbW, 0.82, 0.22);
+        }
+        addBalustrade(hx, hz, rB.yaw, rB.ax, rB.az, hbW, rB.y + 0.45);
+      }
+    }
+
+    // 1c. 實心兩側收邊側牆（Side Caps）：僅封住真正開放的看台側緣，自動避開圓形／多角形相鄰看台區（間距 < 1.9m 不封）
+    for (const sgn of [-1, 1]) {
+      const tEdge = sgn < 0 ? partT0 - 0.52 : partT1 + 0.52;
+      const e0 = bayCenter(r0, partMid, tEdge);
+      const yBaseGuess = r0.y <= 6.5 ? 0 : Math.max(0, r0.y - 2.6);
+      const midR = rows[Math.floor(rows.length / 2)];
+      const tProbe = sgn < 0 ? midR.t0 - 2.25 : midR.t1 + 2.25;
+      const probeMid = bayCenter(midR, partMid, tProbe);
+      if (!seatClear(probeMid.x, probeMid.z, r0.yaw, 1.65, 1.5, midR.y - 1.2, midR.y + 1.4)) continue;
+      for (let ri = 0; ri < rows.length; ri++) {
+        const r = rows[ri];
+        const rc = bayCenter(r, partMid, tEdge);
+        const yBotCap = findClearYBot(rc.x, rc.z, r.yaw, 0.17, 0.46, r.y + 0.2);
+        const yBot = yBotCap !== null ? Math.max(yBaseGuess, yBotCap) : r.y - 1.6;
+        const capH = r.y + 0.25 - yBot;
+        if (capH > 0.6 && seatClear(rc.x, rc.z, r.yaw, 0.17, 0.48, yBot + 0.05, r.y + 0.45)) {
+          pushM(sideCaps, rc.x, yBot + capH / 2, rc.z, r.yaw, 0.34, capH, 0.96);
+        }
+      }
+      // 順便補第一排最前緣的小轉角閉合
+      if (e0 && r0.y > 4 && seatClear(e0.x + r0.nx * 0.25, e0.z + r0.nz * 0.25, r0.yaw, 0.17, 0.23, yBaseGuess + 0.1, r0.y + 0.45)) {
+        const eh = r0.y + 0.45 - yBaseGuess;
+        pushM(sideCaps, e0.x + r0.nx * 0.25, yBaseGuess + eh / 2, e0.z + r0.nz * 0.25, r0.yaw, 0.30, eh, 0.46);
+      }
+    }
+
+    // 1d. 看台最後一排後方的封背牆與下層走道平台（收掉踏階背後與上下層間鏤空）
+    const rearW = fullW + 0.6, rearH = openRoof ? Math.min(4.5, rb.y + 1.2) : Math.min(6.0, rb.y + 2.4);
+    const rbMid = bayCenter(rb, partMid, partMid);
+    const rBays = Math.max(1, Math.round(rearW / 7.5));
+    const rbW = rearW / rBays;
+    for (let b = 0; b < rBays; b++) {
+      const offT = -rearW / 2 + (b + 0.5) * rbW;
+      const bx = rbMid.x + rb.ax * offT - rb.nx * 0.85;
+      const bz = rbMid.z + rb.az * offT - rb.nz * 0.85;
+      if (seatClear(bx, bz, rb.yaw, rbW / 2 - 0.04, 0.25, rb.y + 1.4 - rearH, rb.y + 1.6)) {
+        pushM(rearWalls, bx, rb.y + 1.4 - rearH / 2, bz, rb.yaw, rbW, rearH, 0.35);
+      }
+      // 中低層看台後方加一條背後通道平台，避免高層視角看進與外牆之間的縫隙
+      if (!openRoof && rb.y < maxStandY - 2.0) {
+        const deckX = rbMid.x + rb.ax * offT - rb.nx * 2.1;
+        const deckZ = rbMid.z + rb.az * offT - rb.nz * 2.1;
+        if (seatClear(deckX, deckZ, rb.yaw, rbW / 2 - 0.06, 1.15, rb.y - 0.8, rb.y + 0.3)) {
+          pushM(concourses, deckX, rb.y - 0.35, deckZ, rb.yaw, rbW, 0.8, 2.4);
+        }
+      }
+    }
+
+    // 2. 區內雙踏階樓梯＋安全條、區間雙踏階樓梯、以及多排對齊的門洞（Vomitory）／轉播室
+    const cutoutGroups = [];
+    let prevCutouts = [];
+    for (let ri = 0; ri < rows.length; ri++) {
+      const r = rows[ri];
+      const dyRow = ri > 0 ? Math.max(0.28, Math.min(0.65, r.y - rows[ri - 1].y)) : 0.42;
+
+      // 2a. 區內走道（1.15 < gap < 3.2）雙踏階與安全條，以及寬大缺口（>= 2.4）門洞／控台候選
+      const curCutouts = [];
+      for (let i = 0; i < r.ts.length - 1; i++) {
+        const gap = r.ts[i + 1] - r.ts[i];
+        const tMid = (r.ts[i] + r.ts[i + 1]) / 2;
+        if (gap > 1.15 && gap < 3.2) {
+          const sw = Math.min(0.88, gap - 0.54);
+          const sx = r.px + r.ax * (tMid - r.mid), sz = r.pz + r.az * (tMid - r.mid);
+          addDoubleStair(sx, r.y, sz, r, sw, dyRow, ri % 2 === 0);
+        } else if (gap >= 2.4 && gap <= 12.0) {
+          curCutouts.push({ ri, tMid, gap, y: r.y, r });
+        }
+      }
+
+      // 追蹤連續兩排以上對齊的大缺口（門洞 / 追蹤燈轉播室）
+      for (const c of curCutouts) {
+        let matched = null;
+        for (const g of prevCutouts) {
+          if (Math.abs(c.tMid - g.tMid) < 1.2 && Math.abs(c.gap - g.gap) < 1.8) {
+            matched = g;
+            break;
+          }
+        }
+        if (matched) {
+          matched.rows.push(c);
+          matched.tMid = (matched.tMid * (matched.rows.length - 1) + c.tMid) / matched.rows.length;
+        } else {
+          const ng = { tMid: c.tMid, gap: c.gap, rows: [c] };
+          cutoutGroups.push(ng);
+          curCutouts._groups = curCutouts._groups || [];
+        }
+        c._group = matched || cutoutGroups[cutoutGroups.length - 1];
+      }
+      prevCutouts = curCutouts.map(c => c._group);
+
+      // 2b. 區右側與鄰區之間的區間雙踏階樓梯
+      const { eX, eZ, gap } = measureStairGap(r);
+      const sw = Math.min(0.76, gap - 0.08);
+      if (sw >= 0.34) {
+        const sx = eX + r.ax * (gap / 2), sz = eZ + r.az * (gap / 2);
+        addDoubleStair(sx, r.y, sz, r, sw, dyRow, ri % 2 === 0);
+      }
+    }
+
+    // 2c. 區內對齊門洞（Vomitory）與追蹤燈／轉播包廂（Broadcast Booth）
+    for (const cg of cutoutGroups) {
+      if (cg.rows.length < 2) continue;
+      const first = cg.rows[0], last = cg.rows[cg.rows.length - 1];
+      const rF = first.r, rB = last.r;
+      const fCx = rF.px + rF.ax * (cg.tMid - rF.mid), fCz = rF.pz + rF.az * (cg.tMid - rF.mid);
+      const bCx = rB.px + rB.ax * (cg.tMid - rB.mid), bCz = rB.pz + rB.az * (cg.tMid - rB.mid);
+      if (cg.gap <= 5.8) {
+        const pw = Math.min(cg.gap - 0.85, 2.8);
+        if (pw >= 1.2) {
+          const vx = bCx - rB.nx * 0.25, vz = bCz - rB.nz * 0.25;
+          if (seatClear(vx, vz, rB.yaw, pw / 2 + 0.25, 0.7, rB.y - 0.1, rB.y + 2.5)) {
+            pushM(vomTunnels, vx, rB.y + 1.0, vz, rB.yaw, pw, 2.0, 1.0);
+            pushM(fascia, vx, rB.y + 2.15, vz, rB.yaw, pw + 0.5, 0.28, 1.15);
+            pushM(vomSigns, vx + rB.nx * 0.52, rB.y + 2.15, vz + rB.nz * 0.52, rB.yaw, 0.52, 0.15, 0.06);
+          }
+          // 門洞兩側安全扶手
+          for (const sgn of [-1, 1]) {
+            for (const c of cg.rows) {
+              const rx = c.r.px + c.r.ax * (cg.tMid + sgn * (pw / 2 + 0.15) - c.r.mid);
+              const rz = c.r.pz + c.r.az * (cg.tMid + sgn * (pw / 2 + 0.15) - c.r.mid);
+              if (seatClear(rx, rz, c.r.yaw, 0.08, 0.42, c.y, c.y + 0.95)) {
+                pushM(posts, rx, c.y + 0.42, rz, c.r.yaw, 0.04, 0.84, 0.04);
+              }
+            }
+          }
+        }
+      } else {
+        // 寬包廂／追蹤燈室（如 3F G 後排中央）
+        const bw = Math.min(cg.gap - 1.0, 8.2);
+        const mx = (fCx + bCx) / 2, mz = (fCz + bCz) / 2;
+        const depth = Math.max(1.8, Math.hypot(bCx - fCx, bCz - fCz) + 0.5);
+        const bh = Math.max(2.2, rB.y - rF.y + 2.0);
+        if (seatClear(mx, mz, rB.yaw, bw / 2, depth / 2, rF.y - 0.1, rF.y + bh + 0.4)) {
+          pushM(underWalls, mx, rF.y + bh / 2, mz, rB.yaw, bw, bh, depth);
+          pushM(fascia, mx, rF.y + bh + 0.14, mz, rB.yaw, bw + 0.3, 0.28, depth + 0.25);
+          pushM(fohGlow, mx + rB.nx * (depth / 2 + 0.02), rF.y + bh * 0.58, mz + rB.nz * (depth / 2 + 0.02), rB.yaw, bw * 0.72, 0.22, 0.05);
+        }
+      }
+    }
+
+    // 3. 高層／後段看台後方進場門洞（Vomitory，避開後方或上層座位）
+    if (r0.y > 5 && r0.width > 9) {
+      const vx = rb.px - rb.nx * 1.35, vz = rb.pz - rb.nz * 1.35;
+      if (seatClear(vx, vz, rb.yaw, 1.5, 0.75, rb.y - 0.2, rb.y + 2.6)) {
+        pushM(vomTunnels, vx, rb.y + 1.05, vz, rb.yaw, 2.4, 2.1, 1.1);
+        pushM(vomHeaders, vx, rb.y + 2.22, vz, rb.yaw, 2.9, 0.32, 1.3);
+        pushM(vomSigns, rb.px - rb.nx * 0.77, rb.y + 2.22, rb.pz - rb.nz * 0.77, rb.yaw, 0.52, 0.14, 0.06);
+      }
+    }
+
+    // 4. 露天體育場外圈結構柱與環形屋頂棚架（僅限露天場館；密閉巨蛋改由 ceilingGroup 繪製完整穹頂桁架）
+    if (openRoof && rb.y >= outerThresh) {
+      if (outerIdx % 2 === 0) {
+        const cx = rb.px - rb.nx * 2.2, cz = rb.pz - rb.nz * 2.2;
+        if (seatClear(cx, cz, rb.yaw, 0.7, 0.8, 0, canopyY)) {
+          pushM(cols, cx, canopyY / 2, cz, rb.yaw, 1.15, canopyY, 1.35);
+          pushM(trusses, rb.px + rb.nx * 11.4, canopyY + 0.35, rb.pz + rb.nz * 11.4, rb.yaw, 0.55, 0.75, 28);
+        }
+      }
+      const cw = fullW + 2.6;
+      const cMid = bayCenter(rb, partMid, partMid);
+      pushM(canopies, cMid.x + rb.nx * 11.8, canopyY, cMid.z + rb.nz * 11.8, rb.yaw, cw, 1, 28);
+      pushM(canopyLips, cMid.x + rb.nx * 25.6, canopyY - 0.35, cMid.z + rb.nz * 25.6, rb.yaw, cw, 0.9, 0.45);
+      outerIdx++;
+    }
+  }
+
+  // 4b. 室內低層環形圍牆與轉角封閉（例如有明競技場 2F 位於地板上方 5.5m 的角落與切角缺口）
+  if (!openRoof && isFinite(minStandY) && minStandY >= 3.0 && minStandY <= 7.0) {
+    const poly = getFloorPoly(venue);
+    const st = prod && prod.stage;
+    const szMin = st && zStage ? zStage(st.setback) - 0.6 : 1e9;
+    const szMax = st && zStage ? zStage(st.setback + st.d) + 0.6 : -1e9;
+    const sxHalf = st ? st.w / 2 + 0.6 : 0;
+
+    const alreadyCovered = (x, z, nx, nz) => {
+      for (let i = 0; i < frontWallLines.length; i++) {
+        const fw = frontWallLines[i];
+        if (fw.nx * nx + fw.nz * nz < 0.7) continue;
+        const dx = x - fw.x, dz = z - fw.z;
+        const perp = Math.abs(dx * fw.nx + dz * fw.nz);
+        const along = Math.abs(dx * -fw.nz + dz * fw.nx);
+        if (perp < 1.25 && along < fw.hw + 0.3) return true;
+      }
+      return false;
+    };
+
+    for (let i = 0; i < poly.length; i++) {
+      const p0 = poly[i], p1 = poly[(i + 1) % poly.length];
+      const dx = p1[0] - p0[0], dz = p1[1] - p0[1];
+      const len = Math.hypot(dx, dz);
+      if (len < 0.5) continue;
+      const ux = dx / len, uz = dz / len;
+      // 順時針外框轉進場內的法線：多邊形中心在 (0,0)，取指向場內的法線
+      let nx = -uz, nz = ux;
+      const midX = (p0[0] + p1[0]) / 2, midZ = (p0[1] + p1[1]) / 2;
+      if (nx * (-midX) + nz * (-midZ) < 0) { nx = -nx; nz = -nz; }
+      const yaw = Math.atan2(nx, nz);
+
+      const nSeg = Math.max(1, Math.round(len / 5.0));
+      const segLen = len / nSeg;
+      for (let s = 0; s < nSeg; s++) {
+        const k = (s + 0.5) / nSeg;
+        // 往外退 0.32m 貼齊地板緣而不吃進舞台與前排地板
+        const mx = p0[0] + dx * k - nx * 0.32;
+        const mz = p0[1] + dz * k - nz * 0.32;
+        if (Math.abs(mx) < sxHalf && mz > szMin && mz < szMax) continue;
+        if (alreadyCovered(mx, mz, nx, nz)) continue;
+        if (!seatClear(mx, mz, yaw, segLen / 2 - 0.04, 0.24, 0.1, minStandY + 1.0)) continue;
+        const wh = minStandY + 0.45;
+        pushM(parapets, mx, wh / 2, mz, yaw, segLen + 0.25, wh, 0.28);
+        pushM(fascia, mx, minStandY + 0.29, mz, yaw, segLen + 0.25, 0.32, 0.34);
+        addBalustrade(mx, mz, yaw, Math.cos(yaw), -Math.sin(yaw), segLen + 0.2, minStandY + 0.45);
+        // 切角後方補一小塊樓板面，讓上層往角落看不會看見底部空洞
+        const isCornerDiag = Math.abs(nx) > 0.3 && Math.abs(nz) > 0.3;
+        if (isCornerDiag) {
+          const deckX = mx - nx * 1.4, deckZ = mz - nz * 1.4;
+          if (seatClear(deckX, deckZ, yaw, segLen / 2, 1.1, minStandY - 0.6, minStandY + 0.4)) {
+            pushM(concourses, deckX, minStandY - 0.35, deckZ, yaw, segLen + 1.2, 0.8, 2.4);
+          }
+        }
+      }
+    }
+  }
+
+  // 5. 大型體育場：對齊實際地板走道（xGaps / zGaps）的延遲音響塔與無衝突 FOH 控台
+  if (big > 1.2 && maxStandY > 12 && hasFloor) {
+    const xs = [...floorXs].sort((a, b) => a - b);
+    const zs = [...floorZs].sort((a, b) => a - b);
+    const xGaps = [], zGaps = [];
+    for (let i = 1; i < xs.length; i++) if (xs[i] - xs[i - 1] >= 1.4) xGaps.push((xs[i] + xs[i - 1]) / 2);
+    for (let i = 1; i < zs.length; i++) if (zs[i] - zs[i - 1] >= 2.2) zGaps.push((zs[i] + zs[i - 1]) / 2);
+
+    const pickClosest = (arr, target) => arr.length ? arr.reduce((a, b) => (Math.abs(a - target) < Math.abs(b - target) ? a : b)) : target;
+    const fHalfD = ((venue.floor && venue.floor.d) || 160) / 2;
+    const txL = pickClosest(xGaps, -20), txR = pickClosest(xGaps, 20);
+    const midZ = pickClosest(zGaps, floorMinZ + (floorMaxZ - floorMinZ) * 0.48);
+    const rearZ = Math.min(floorMaxZ + 3.0, fHalfD - 3.5);
+    const towerSpots = [[txL, midZ], [txR, midZ], [txL, rearZ], [txR, rearZ]];
+
+    for (const [px, pz] of towerSpots) {
+      if (!seatClear(px, pz, 0, 0.55, 0.55, -0.5, 5)) continue;
+      for (const lx of [-0.36, 0.36]) for (const lz of [-0.36, 0.36]) {
+        pushM(darkMetal, px + lx, 7.25, pz + lz, 0, 0.12, 14.5, 0.12);
+      }
+      for (const cy of [4.5, 9.0, 13.8]) pushM(darkMetal, px, cy, pz, 0, 0.92, 0.11, 0.92);
+      for (let s = 0; s < 6; s++) pushM(spkBoxes, px, 11.2 + s * 0.46, pz + 0.46, 0, 1.0, 0.38, 0.62, 0.18 + s * 0.03);
+      pushM(beacons, px, 14.75, pz, 0, 0.18, 0.18, 0.18);
+    }
+
+    const fohZ = Math.min(floorMaxZ + 4.5, fHalfD - 3.5);
+    if (seatClear(0, fohZ, 0, 4.7, 2.7, -0.5, 4)) {
+      pushM(fohParts, 0, 1.5, fohZ, 0, 9.0, 3.0, 5.0);
+      pushM(fohParts, 0, 3.15, fohZ, 0, 9.6, 0.24, 5.4);
+      pushM(fohGlow, 0, 1.35, fohZ - 1.6, 0, 5.5, 0.18, 0.35);
+    }
+  }
+
+  // 6. 室內場館（含平頂展覽館／競技場／巨蛋）屋頂空間桁架與頂燈陣列（放進 ceilingGroup，俯瞰模式時自動隱藏）
+  if (!openRoof) {
+    const wx = shell.walls.x, wz = shell.walls.z;
+    const nxLines = 6, nzLines = 7, segs = 8;
+    const spanX = wx * 1.68, spanZ = wz * 1.68;
+    const xStart = -spanX / 2, zStart = -spanZ / 2;
+    const cs = Math.max(1, big * 0.9);
+    const trussDrop = 1.15 * cs;
+
+    // 縱向屋頂桁架（沿 z，貼合 roofY 曲線）
+    for (let ix = 0; ix < nxLines; ix++) {
+      const x = xStart + (spanX * ix) / (nxLines - 1);
+      for (let s = 0; s < segs; s++) {
+        const z0 = -wz * 0.9 + (wz * 1.8 * s) / segs;
+        const z1 = -wz * 0.9 + (wz * 1.8 * (s + 1)) / segs;
+        const y0 = roofY(x, z0) - 0.5 * cs, y1 = roofY(x, z1) - 0.5 * cs;
+        const len = Math.hypot(y1 - y0, z1 - z0);
+        const rx = -Math.atan2(y1 - y0, z1 - z0);
+        pushM(ceilingTrusses, x, (y0 + y1) / 2, (z0 + z1) / 2, 0, 0.34 * cs, 0.30 * cs, len, rx);
+        pushM(ceilingTrusses, x, (y0 + y1) / 2 - trussDrop, (z0 + z1) / 2, 0, 0.26 * cs, 0.24 * cs, len, rx);
+        pushM(ceilingTrusses, x, y0 - trussDrop / 2, z0, 0, 0.24 * cs, trussDrop, 0.24 * cs);
+      }
+    }
+    // 橫向屋頂桁架（沿 x，yaw = PI/2 使局部 z 指向 +x）
+    for (let iz = 0; iz < nzLines; iz++) {
+      const z = zStart + (spanZ * iz) / (nzLines - 1);
+      for (let s = 0; s < segs; s++) {
+        const x0 = -wx * 0.9 + (wx * 1.8 * s) / segs;
+        const x1 = -wx * 0.9 + (wx * 1.8 * (s + 1)) / segs;
+        const y0 = roofY(x0, z) - 0.5 * cs, y1 = roofY(x1, z) - 0.5 * cs;
+        const len = Math.hypot(y1 - y0, x1 - x0);
+        const rx = -Math.atan2(y1 - y0, x1 - x0);
+        pushM(ceilingTrusses, (x0 + x1) / 2, (y0 + y1) / 2, z, Math.PI / 2, 0.34 * cs, 0.30 * cs, len, rx);
+        pushM(ceilingTrusses, (x0 + x1) / 2, (y0 + y1) / 2 - trussDrop, z, Math.PI / 2, 0.26 * cs, 0.24 * cs, len, rx);
+      }
+    }
+    // 頂棚整齊照明燈盤（Downlights）
+    for (let ix = 0; ix < nxLines; ix++) {
+      const x = xStart + (spanX * ix) / (nxLines - 1);
+      for (let iz = 0; iz < nzLines; iz++) {
+        const z = zStart + (spanZ * iz) / (nzLines - 1);
+        pushM(ceilingLights, x, roofY(x, z) - 0.16 * cs, z, 0, 0.85 * cs, 0.08 * cs, 0.85 * cs);
+      }
+    }
+  }
+
+  // 7. 舞台上空輔助桁架與曲線吊掛主喇叭（Line-Array PA）
+  if (prod && prod.stage && !(prod.stage.hang && prod.stage.hang.length) && zStage) {
+    const st = prod.stage;
+    const scr = Array.isArray(prod.screens) ? prod.screens : [];
+    let trussY = 16;
+    for (const sc of scr) {
+      if (Math.abs(sc.at[0]) - sc.w / 2 < st.w / 2 + 2) {
+        trussY = Math.max(trussY, sc.at[1] + sc.h / 2 + 1);
+      }
+    }
+    if (!openRoof) trussY = Math.min(trussY, roofY(0, zStage(st.setback + st.d)) - 2.2);
+    const zBack = zStage(st.setback + 3);
+    const zFront = zStage(st.setback + st.d - 1.5);
+    const bridgeZ = (zBack + zFront) / 2, bridgeLen = Math.max(2, Math.abs(zFront - zBack));
+    // 前緣主桁架與兩條縱向連結桁架
+    pushM(stageRig, 0, trussY + 0.3, zFront, 0, st.w + 2, 0.45, 0.45);
+    for (const sgn of [-1, 1]) {
+      const bx = sgn * (st.w * 0.38);
+      pushM(stageRig, bx, trussY + 0.3, bridgeZ, 0, 0.42, 0.42, bridgeLen);
+      if (!openRoof) {
+        const dropH = Math.max(0.5, roofY(bx, zFront) - (trussY + 0.5));
+        pushM(stageRig, bx, trussY + 0.5 + dropH / 2, zFront, 0, 0.09, dropH, 0.09);
+      }
+    }
+    // 左右曲線 Line-Array 主喇叭（確保不碰觸任何側邊或地板座位）
+    const paX = Math.min(st.w * 0.44, ((venue.floor && venue.floor.w) || 54) * 0.36);
+    const paZ = zFront - 0.3;
+    const paTop = Math.min(trussY - 0.5, 14.5 * Math.max(1, big * 0.85));
+    for (const sgn of [-1, 1]) {
+      const px = sgn * paX;
+      if (!seatClear(px, paZ, 0, 0.85, 0.85, paTop - 5.2, paTop + 1.0)) continue;
+      pushM(stageRig, px, paTop, paZ, 0, 1.35, 0.22, 0.95);
+      const hangerH = Math.max(0.3, trussY - paTop);
+      pushM(stageRig, px, paTop + hangerH / 2, paZ, 0, 0.10, hangerH, 0.10);
+      for (let k = 0; k < 8; k++) {
+        pushM(spkBoxes, px, paTop - 0.45 - k * 0.42, paZ + Math.pow(k, 1.4) * 0.03, 0, 1.25, 0.34, 0.72, 0.08 + k * 0.055);
+      }
+    }
+  }
+
+  return {
+    parapets, fascia, glassPanels, rails, posts,
+    underWalls, pilasters, sideCaps, concourses, rearWalls,
+    stairs, strips, vomTunnels, vomHeaders, vomSigns,
+    cols, trusses, canopies, canopyLips,
+    darkMetal, spkBoxes, beacons, fohParts, fohGlow,
+    ceilingTrusses, ceilingLights, stageRig
+  };
+}
+
+export function buildVenueArch({ scene, venue, prod, seats, zStage, big }) {
+  const g = collectVenueArch({ venue, prod, seats, zStage, big });
+  const box = new BoxGeometry(1, 1, 1);
+  const canopyGeo = new PlaneGeometry(1, 1);
+  canopyGeo.rotateX(Math.PI / 2);
+  const discGeo = new CylinderGeometry(0.5, 0.5, 1, 12);
+
+  const batches = [
+    [box, new MeshLambertMaterial({ color: "#232c42" }), g.parapets],
+    [box, new MeshLambertMaterial({ color: "#525e78" }), g.fascia],
+    [box, new MeshBasicMaterial({ color: "#a5c8f0", transparent: true, opacity: 0.22, depthWrite: false }), g.glassPanels],
+    [box, new MeshLambertMaterial({ color: "#8a98b8" }), g.rails],
+    [box, new MeshLambertMaterial({ color: "#5c6985" }), g.posts],
+    [box, new MeshLambertMaterial({ color: "#0d1220" }), g.underWalls],
+    [box, new MeshLambertMaterial({ color: "#3e4963" }), g.pilasters],
+    [box, new MeshLambertMaterial({ color: "#182034" }), g.sideCaps],
+    [box, new MeshLambertMaterial({ color: "#242d44" }), g.concourses],
+    [box, new MeshLambertMaterial({ color: "#141b2e" }), g.rearWalls],
+    [box, new MeshLambertMaterial({ color: "#4d5975" }), g.stairs],
+    [box, new MeshBasicMaterial({ color: "#e0c078", transparent: true, opacity: 0.45 }), g.strips],
+    [box, new MeshBasicMaterial({ color: "#05070d" }), g.vomTunnels],
+    [box, new MeshLambertMaterial({ color: "#2a334b" }), g.vomHeaders],
+    [box, new MeshBasicMaterial({ color: "#34d399" }), g.vomSigns],
+    [box, new MeshLambertMaterial({ color: "#1c2438" }), g.cols],
+    [box, new MeshLambertMaterial({ color: "#111726" }), g.darkMetal],
+    [box, new MeshLambertMaterial({ color: "#080b12" }), g.spkBoxes],
+    [box, new MeshBasicMaterial({ color: "#ef4444" }), g.beacons],
+    [box, new MeshLambertMaterial({ color: "#0e1320" }), g.fohParts],
+    [box, new MeshBasicMaterial({ color: "#38bdf8", transparent: true, opacity: 0.72 }), g.fohGlow],
+    [box, new MeshLambertMaterial({ color: "#384563" }), g.stageRig]
+  ];
+  for (const [geo, mat, mats] of batches) {
+    const m = makeInstanced(geo, mat, mats);
+    if (m) scene.add(m);
+  }
+
+  const ceilingGroup = new Group();
+  const cBatches = [
+    [box, new MeshLambertMaterial({ color: "#1f2942", side: DoubleSide }), g.ceilingTrusses],
+    [discGeo, new MeshBasicMaterial({ color: "#8c9cb8", transparent: true, opacity: 0.55 }), g.ceilingLights],
+    [box, new MeshLambertMaterial({ color: "#26304a" }), g.trusses],
+    [canopyGeo, new MeshBasicMaterial({ color: "#0c111d", side: FrontSide }), g.canopies],
+    [box, new MeshLambertMaterial({ color: "#141b2c" }), g.canopyLips]
+  ];
+  for (const [geo, mat, mats] of cBatches) {
+    const m = makeInstanced(geo, mat, mats);
+    if (m) ceilingGroup.add(m);
+  }
+  scene.add(ceilingGroup);
+
+  return { ceilingGroup };
+}

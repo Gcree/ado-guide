@@ -2,6 +2,7 @@
 // 建置時跟 shared/venue.js、venues/<id>.js、productions/<id>.js 一起壓縮內嵌進頁面；沒有 3D 時這支照樣能用（2D 版）。
 (function () {
   "use strict";
+  if (typeof window.__VENUE_INIT === "function") { window.__VENUE_INIT(); window.__VENUE_INIT = null; }
   var V = window.ADO_VENUE;
   var cfgEl = document.getElementById("venueCfg");
   if (!V || !cfgEl) return;
@@ -58,8 +59,11 @@
   var vf = { closePops: function () {}, openPick: function () { codeIn.focus(); }, zoom: function () {}, immerse: function () {} };
 
   // ── 區的清單：地板、各層看台（一區跨兩層的寫成「1F・2F」）──
-  var blockIds = [];
-  seats.forEach(function (s) { if (blockIds.indexOf(s.block) < 0) blockIds.push(s.block); });
+  var blockIds = [], blockSet = {};
+  for (var bi = 0; bi < seats.length; bi++) {
+    var bk = seats[bi].block;
+    if (!blockSet[bk]) { blockSet[bk] = true; blockIds.push(bk); }
+  }
   var levelOf = {}, lvSets = {};
   seats.forEach(function (s) {
     if (s.kind === "floor") { levelOf[s.block] = "floor"; return; }
@@ -139,7 +143,7 @@
     if (eyeSz.screenFirst) notes.push({ html: esc(T.screenFirst) + (v3d && tg.screen ? ' <button type="button" class="chip sm" data-look="screen">' + esc(T.lookScreen) + '</button> <button type="button" class="chip sm" data-look="cage">' + esc(T.lookCage) + "</button>" : "") });
     notes.push(fmt(T.blockedNote, occ.tall));
     if (delay >= 0.1) notes.push(fmt(T.delayNote, delay.toFixed(2)));
-    if ((lay.behind || []).indexOf(s.block) >= 0) notes.push(T.behind);
+    if (behindSet[s.block]) notes.push(T.behind);
     if (s.kind === "floor") notes.push(T.floorNote);
     $("venueSeatName").textContent = label(s);
     sideInfo();
@@ -211,7 +215,12 @@
     var mk = map.querySelector("#vmMark");
     if (mk) {
       mk.style.display = s ? "" : "none";
-      if (s) mk.setAttribute("transform", "translate(" + (s.x + MW) * mapScale + " " + (s.z + MD) * mapScale + ")");
+      if (s) {
+        var bg = map.querySelector('.vm-block[data-block="' + s.block + '"]');
+        var sh = bg && bg.getAttribute("data-shift"), dx = 0, dz = 0;
+        if (sh) { var sp = sh.split(","); dx = +sp[0] || 0; dz = +sp[1] || 0; }
+        mk.setAttribute("transform", "translate(" + (s.x + dx + MW) * mapScale + " " + (s.z + dz + MD) * mapScale + ")");
+      }
     }
   }
   // 左上的座位圖很小：點一下（或角落的放大鈕）放大成畫面中間的視窗，在大圖上點區才選座位、選完自己關。
@@ -264,8 +273,10 @@
     // 隨機帶入的座位不寫進網址：重新整理會換一個，分享出去也不會被當成誰的座位
     if (state.seat && !state.randomSeat) u.searchParams.set("seat", V.seatCode(state.seat)); else u.searchParams.delete("seat");
     if (state.eye === "sit") u.searchParams.set("eye", "sit"); else u.searchParams.delete("eye");
-    if (state.song) u.searchParams.set("song", state.song); else u.searchParams.delete("song");
-    if (state.song && state.src === "mv" && songById[state.song] && songById[state.song].live) u.searchParams.set("src", "mv"); else u.searchParams.delete("src");
+    if (songsLoaded) {
+      if (state.song) u.searchParams.set("song", state.song); else u.searchParams.delete("song");
+      if (state.song && state.src === "mv" && songById[state.song] && songById[state.song].live) u.searchParams.set("src", "mv"); else u.searchParams.delete("src");
+    }
     if (state.height) u.searchParams.set("h", Math.round(state.height * 100)); else u.searchParams.delete("h");
     if (state.vs) u.searchParams.set("vs", V.seatCode(state.vs)); else u.searchParams.delete("vs");
     history.replaceState(null, "", u.pathname + u.search + u.hash);
@@ -486,27 +497,43 @@
   $("venueVsClear").addEventListener("click", function () { setVs(null); });
   addEventListener("resize", function () { if (state.vs) renderCompare(); });
 
-  // ── 存成圖片：座位卡（js/share-card.js）；有 3D 就放現在這個畫面 ──
-  var cardBtn = $("venueCardBtn"), CARD = window.ADO_CARD;
+  // ── 存成圖片：座位卡（js/share-card.js 按下才動態載入）；有 3D 就放現在這個畫面 ──
+  var cardBtn = $("venueCardBtn"), cardLoading = null;
   var mapPts = [];
-  seats.forEach(function (p) { if ((lay.behind || []).indexOf(p.block) < 0) mapPts.push(p.x, p.z); });
+  for (var mi = 0; mi < seats.length; mi++) { if (!behindSet[seats[mi].block]) mapPts.push(seats[mi].x, seats[mi].z); }
   var st0 = V.toVenue(venue, [-prod.stage.w / 2, 0, prod.stage.setback], prod), st1 = V.toVenue(venue, [prod.stage.w / 2, 0, prod.stage.setback + prod.stage.d], prod);
-  cardBtn.hidden = !CARD;
+  function ensureCard() {
+    if (window.ADO_CARD) return Promise.resolve(window.ADO_CARD);
+    if (!cfg.cardAsset) return Promise.resolve(null);
+    if (cardLoading) return cardLoading;
+    cardLoading = new Promise(function (resolve, reject) {
+      var sc = document.createElement("script");
+      sc.src = new URL(cfg.cardAsset, document.baseURI).href;
+      sc.onload = function () { resolve(window.ADO_CARD || null); };
+      sc.onerror = function (e) { cardLoading = null; reject(e); };
+      document.head.appendChild(sc);
+    });
+    return cardLoading;
+  }
+  cardBtn.hidden = !(window.ADO_CARD || cfg.cardAsset);
   cardBtn.addEventListener("click", function () {
     var s = state.seat;
-    if (!s || !CARD || cardBtn.disabled) return;
+    if (!s || cardBtn.disabled) return;
     cardBtn.disabled = true;
     var W = venue.shell.walls;
-    CARD.seat({
-      brand: cfg.brand, kicker: cfg.tourName, title: state.card.title, sub: cfg.venueName,
-      image: v3d ? v3d.snapshot() : null,
-      map: { pts: mapPts, me: [s.x, s.z], cage: [tg.cage[0], tg.cage[2]], w: W.x * 2, d: W.z * 2,
-        stage: [Math.min(st0[0], st1[0]), Math.min(st0[2], st1[2]), Math.max(st0[0], st1[0]), Math.max(st0[2], st1[2])] },
-      rows: state.card.rows, site: "ado.kuti.cc", tagline: T.cardNote, colors: song.data ? song.data.pen : []
-    }).then(function (blob) {
-      return CARD.deliver(blob, "ado-" + venue.id + "-" + V.seatCode(s) + ".png", state.card.title + " " + location.href);
+    ensureCard().then(function (CARD) {
+      if (!CARD) return null;
+      return CARD.seat({
+        brand: cfg.brand, kicker: cfg.tourName, title: state.card.title, sub: cfg.venueName,
+        image: v3d ? v3d.snapshot() : null,
+        map: { pts: mapPts, me: [s.x, s.z], cage: [tg.cage[0], tg.cage[2]], w: W.x * 2, d: W.z * 2,
+          stage: [Math.min(st0[0], st1[0]), Math.min(st0[2], st1[2]), Math.max(st0[0], st1[0]), Math.max(st0[2], st1[2])] },
+        rows: state.card.rows, site: "ado.kuti.cc", tagline: T.cardNote, colors: song.data ? song.data.pen : []
+      }).then(function (blob) {
+        return CARD.deliver(blob, "ado-" + venue.id + "-" + V.seatCode(s) + ".png", state.card.title + " " + location.href);
+      });
     }).then(function (r) {
-      if (r === "cancel") return;
+      if (!r || r === "cancel") return;
       cardBtn.classList.add("is-done");
       cardBtn.querySelector("span").textContent = T.cardDone;
       setTimeout(function () { cardBtn.classList.remove("is-done"); cardBtn.querySelector("span").textContent = T.card; }, 1800);
@@ -644,9 +671,19 @@
   });
 
   // ── 3D：有 WebGL 才載；減少動態效果時先給 2D，按鈕再開 ──
+  // 偵測 WebGL 時建好的 canvas 與 context 直接沿用給 Three.js，避免重複初始化兩次 GPU context
   var app = document.querySelector(".venue-app"), stage = $("venueStage");
-  function hasGl() {
-    try { var c = document.createElement("canvas"); return !!(c.getContext("webgl2") || c.getContext("webgl")); } catch (e) { return false; }
+  var isMobile = matchMedia("(pointer: coarse)").matches;
+  var glProbe = null;
+  function probeGl() {
+    if (glProbe) return glProbe;
+    try {
+      var c = document.createElement("canvas");
+      var attrs = { antialias: !isMobile, alpha: true, powerPreference: "high-performance" };
+      var ctx = c.getContext("webgl2", attrs) || c.getContext("webgl", attrs);
+      if (ctx) { glProbe = { canvas: c, context: ctx }; return glProbe; }
+    } catch (e) {}
+    return null;
   }
   function show2d(text, canOpen) {
     app.classList.add("is-2d");
@@ -659,12 +696,24 @@
     app.classList.remove("is-2d");
     $("venueFallback").hidden = true;
     $("venueLoading").hidden = false;
-    import(new URL(cfg.asset, document.baseURI).href).then(function (m) {
+    var p = probeGl();
+    glProbe = null;
+    // 選歌清單趁 3D 載入時背景抓取，不佔 HTML 體積也不影響首次打開選歌清單的速度
+    var songsReady = ensureSongs();
+    Promise.all([import(new URL(cfg.asset, document.baseURI).href), qSong ? songsReady : Promise.resolve()]).then(function (arr) {
+      var m = arr[0];
+      var initSeat = state.seat, initCompare = state.vs || null;
       v3d = m.createVenue3D(stage, {
         venue: venue, prod: prod, seats: seats, targets: tg, reduce: reduce,
         screens: V.screens(venue, prod), area: V.area(venue, prod), screenText: cfg.screenText || null,
         heights: seats.map(V.crowdHeight),
-        mobile: matchMedia("(pointer: coarse)").matches,
+        mobile: isMobile,
+        canvas: p ? p.canvas : null,
+        context: p ? p.context : null,
+        initialSeat: initSeat,
+        initialEye: eyeOf(),
+        initialStand: state.eye !== "sit",
+        initialCompare: initCompare,
         onPick: function (s) { choose(s, { fly: true }); },
         onZoom: function (z, isLife) {
           // 自己拉倍數（雙指、滾輪、＋－）會離開真實大小；3D 剛建好、還沒套真實大小時（v3d 還是 null）的回報不算
@@ -678,17 +727,23 @@
       sideInfo(); sideSong();
       if (v3d.setSideText) v3d.setSideText(sideNow);
       if (life.on) v3d.lifeSize({ mm: life.mm, dist: life.dist });
-      v3d.setEye(eyeOf(), state.eye !== "sit");
       $("venueShow").hidden = false;
       $("venueSong").hidden = false;
       if (song.data) v3d.setPen(song.data.pen);
       if (state.show) v3d.setShow(true, showFrame);
-      if (state.vs) v3d.setCompare(state.vs);
+      if (state.vs !== initCompare) v3d.setCompare(state.vs);
       if (heatMode !== "level") applyHeat(heatMode);
       if (ledChartOn && v3d.setLedChart) v3d.setLedChart(true);
       tryAutoplay();
-      if (state.seat) { v3d.setSeat(state.seat, eyeOf(), { fly: false, stand: state.eye !== "sit" }); setMode("seat"); renderInfo(); }
-      else setMode("over");
+      if (state.seat !== initSeat) {
+        if (state.seat) { v3d.setSeat(state.seat, eyeOf(), { fly: false, stand: state.eye !== "sit" }); setMode("seat"); renderInfo(); }
+        else setMode("over");
+      } else if (state.seat) {
+        setMode("seat");
+        renderInfo();
+      } else {
+        setMode("over");
+      }
       renderCompare();
     }).catch(function (err) {
       console.warn("venue3d", err);
@@ -737,7 +792,32 @@
   var SHOW = window.ADO_SHOW;
   var UI = T.ui || {};
   var songById = {}, songList = [];
-  (cfg.songs || []).forEach(function (g) { g.songs.forEach(function (x) { x.group = g.name; songById[x.id] = x; songList.push(x); }); });
+  var songsLoaded = !cfg.songsUrl, songsPromise = null;
+  var kanaNorm = function (str) { return str.replace(/[ァ-ヶ]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0x60); }); };
+  var cleanSong = function (str) { return kanaNorm(String(str || "").toLowerCase().normalize("NFKC")).replace(/[\s\-_'’"!?！？()（）・/.,、。〜~]/g, ""); };
+  function ingestSongs(groups) {
+    (groups || []).forEach(function (g) {
+      (g.songs || []).forEach(function (x) {
+        x.group = g.name;
+        x.qc = x.q ? x.q.split("\n").map(cleanSong) : [];
+        songById[x.id] = x;
+        songList.push(x);
+      });
+    });
+    songsLoaded = true;
+  }
+  if (cfg.songs && cfg.songs.length) ingestSongs(cfg.songs);
+  function ensureSongs() {
+    if (songsLoaded) return Promise.resolve();
+    if (songsPromise) return songsPromise;
+    songsPromise = fetch(new URL(cfg.songsUrl, document.baseURI).href)
+      .then(function (r) { return r.ok ? r.json() : []; }, function () { return []; })
+      .then(function (groups) {
+        ingestSongs(groups);
+        if (songPick) songPick.paint();
+      });
+    return songsPromise;
+  }
   var song = { data: null, show: null, src: "mv", playing: false, t0: 0, at: 0, lastWall: 0, line: -2, cue: "", tick: -1, rate: 1, loop: null };
   var playBtn = $("venueSongPlay"), climaxBtn = $("venueSongClimax");
   var miniPlay = $("vfMiniPlay"), seekIn = $("venueSongSeek");
@@ -1078,7 +1158,7 @@
   var clickBtn = $("venueClick");
   function buildReverb(ac) {
     if (venue.shell && venue.shell.roof && venue.shell.roof.open) return null; // 露天場館（世運）：乾脆無室內回音
-    var prof = venue.id === "taipei-dome" ? { sec: 1.65, wet: 0.42, lp: 2600 }
+    var prof = (venue.id === "taipei-dome" || venue.id === "tokyo-dome" || venue.id === "kyocera-dome-osaka") ? { sec: 1.65, wet: 0.42, lp: 2600 }
       : venue.id === "ntsu-arena" ? { sec: 0.95, wet: 0.36, lp: 950 }
       : { sec: 0.8, wet: 0.26, lp: 2200 };
     try {
@@ -1136,7 +1216,7 @@
     return click.ac;
   }
   function ensureAmb() {
-    if (!amb.on) return null;
+    if (!amb || !amb.on) return null;
     var ac = ensureAudio();
     if (!ac) return null;
     if (amb.gain) return amb;
@@ -1180,7 +1260,7 @@
     } catch (e) {}
   }
   function ambDuck(playing, off) {
-    if (!amb.gain || !click.ac) return;
+    if (!amb || !amb.gain || !click.ac) return;
     var target = (!amb.on || off || !state.show) ? 0.0001 : (playing ? 0.012 : 0.028);
     if (amb.ducked === target) return;
     amb.ducked = target;
@@ -1188,7 +1268,7 @@
     try { amb.gain.gain.setTargetAtTime(target, t, 0.35); } catch (e) {}
   }
   function ambBoom() {
-    if (!amb.on || !state.show) return;
+    if (!amb || !amb.on || !state.show) return;
     var ac = ensureAudio();
     if (!ac) return;
     var now = ac.currentTime;
@@ -1303,6 +1383,10 @@
   }
 
   function selectSong(id) {
+    if (id && !songsLoaded && cfg.songsUrl) {
+      ensureSongs().then(function () { if (songById[id]) selectSong(id); });
+      return;
+    }
     var x = songById[id];
     dropVideo();
     if (v3d) { v3d.setScreen("art"); if (v3d.setVideoColor) v3d.setVideoColor(null); }
@@ -1418,9 +1502,7 @@
   var songPick = (function () {
     var qIn = $("venueSongQ"), list = $("venueSongList");
     if (!qIn || !list) return null;
-    var kana = function (str) { return str.replace(/[ァ-ヶ]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0x60); }); };
-    var clean = function (str) { return kana(String(str || "").toLowerCase().normalize("NFKC")).replace(/[\s\-_'’"!?！？()（）・/.,、。〜~]/g, ""); };
-    songList.forEach(function (x) { x.qc = x.q.split("\n").map(clean); });
+    var clean = cleanSong;
     var shown = [], active = -1;
     function score(x, term) {
       var best = 9;
@@ -1439,6 +1521,7 @@
     function render() {
       var term = clean(qIn.value);
       list.textContent = ""; shown = []; active = -1;
+      if (!songsLoaded && cfg.songsUrl) { ensureSongs(); return; }
       if (!term) {
         var g0 = null;
         songList.forEach(function (x) {
@@ -1560,6 +1643,7 @@
         t.tabIndex = on ? 0 : -1;
         $(t.getAttribute("aria-controls")).hidden = !on;
       });
+      if (b && b.getAttribute("data-tab") === "song") ensureSongs();
       if (sheet.hidden) setSheet(true);
     }
     tabs.forEach(function (t, i) {
@@ -1672,8 +1756,11 @@
   if (q.get("src") === "mv") state.src = "mv";
   var startAt = +q.get("t") > 0 ? +q.get("t") : q.get("from") === "song" ? 0 : null;
   var autoPlay = q.get("from") === "song" && !!q.get("song");
-  if (q.get("song") && songById[q.get("song")]) selectSong(q.get("song"));
-  else startAt = null;
+  var qSong = q.get("song");
+  if (qSong) {
+    if (songsLoaded) { if (songById[qSong]) selectSong(qSong); else startAt = null; }
+    else ensureSongs().then(function () { if (songById[qSong]) selectSong(qSong); else startAt = null; });
+  } else startAt = null;
   // 記住看的是哪個場館：練習頁按「沉浸」時先來這裡（這個場館有那首歌的話）
   try { localStorage.setItem("venue-last", cfg.venue); } catch (e) {}
   var p0 = V.parseAny(q.get("seat"));
@@ -1683,7 +1770,7 @@
   var sr = null;
   if (!s0 && q.get("seat") !== "none") {
     var c0 = tg.cage, far = function (p) { var dx = p.x - c0[0], dz = p.z - c0[2]; return dx * dx + dz * dz; };
-    var pool = seats.filter(function (p) { return (lay.behind || []).indexOf(p.block) < 0; });
+    var pool = seats.filter(function (p) { return !behindSet[p.block]; });
     var ds = pool.map(far).sort(function (a, b) { return a - b; }), mid = ds[Math.floor(ds.length / 2)];
     pool = pool.filter(function (p) { return far(p) <= mid; });
     sr = pool.length ? pool[Math.floor(Math.random() * pool.length)] : null;
@@ -1694,11 +1781,33 @@
   setMode(s0 || sr ? "seat" : "over");
   var pv = s0 && V.parseAny(q.get("vs")), sv = pv && byCode.get(pv.block + "-" + pv.row + "-" + pv.num);
   if (sv) setVs(sv);
-  // 倒數放最後：開演中打開頁面會馬上熄場燈（ambBlackout），要等環境音（amb）那些變數都定義好
+
   tickCountdown();
   setInterval(tickCountdown, 1000);
-
-  if (!hasGl()) show2d(T.noGl, false);
+  // ── 跨頁換頁動畫（離場 pageswap；入場 pagereveal 已在 <head> 註冊）──
+  var vtVis = function (el) {
+    if (!el) return false;
+    var r = el.getBoundingClientRect();
+    return r.width > 0 && r.height > 0;
+  };
+  addEventListener("pageswap", function (e) {
+    if (!e.viewTransition || reduce) return;
+    var root = document.documentElement;
+    var toPath = "";
+    try { toPath = new URL(e.activation.entry.url).pathname.replace(/^\/(en|jp)(?=\/|$)/, ""); } catch (err) {}
+    var toVenue = /^\/venue\/[^/]+\/?/.test(toPath);
+    root.dataset.vt = toVenue ? "fade" : "from-stage";
+    var mapSvg = /^\/venue\/?$/.test(toPath) ? document.querySelector(".vf-map svg.venue-map") : null;
+    if (vtVis(mapSvg)) mapSvg.style.viewTransitionName = "venue-map";
+    else mapSvg = null;
+    var doneSwap = function () {
+      delete root.dataset.vt;
+      if (mapSvg) mapSvg.style.viewTransitionName = "";
+    };
+    if (e.viewTransition.ready) e.viewTransition.ready.catch(function () {});
+    if (e.viewTransition.finished) e.viewTransition.finished.then(doneSwap, doneSwap);
+  });
+  if (!probeGl()) show2d(T.noGl, false);
   else if (reduce) show2d(T.reduced, true);
   else load3d();
   window.__venuePage = { seats: seats, state: state, song: song, click: click, seekSong: seekSong, video: function () { return { kind: vid.kind, ready: vid.ready, src: song.src }; } };

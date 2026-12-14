@@ -256,11 +256,12 @@ test("臺北大巨蛋、世運（示意場館）：各層、各組座位數對�
   assert.equal(V.buildSeats(KHH).length, 38703);
   for (const v of [TPE, KHH]) {
     const all = V.allSeats(v, PROD), floor = all.filter(s => s.kind === "floor");
-    assert.ok(floor.length > 8000, `${v.id} 有地板座位`);
+    assert.ok(floor.length > 5000, `${v.id} 有地板座位`);
     assert.ok(floor.every(s => V.onFloor(v, s.x, s.z)), `${v.id} 地板座位都在場內`);
     assert.equal(new Set(all.map(V.seatCode)).size, all.length, `${v.id} 座號不重複`);
     assert.deepEqual(V.ticketsFor(PROD, floor[0], v.id), [], "示意場館沒有票種");
   }
+  assert.equal(V.allSeats(TPE, PROD).filter(s => s.kind === "floor").length, 6600);
   assert.deepEqual(V.parseAny("113區20排10號"), { block: "113", row: 20, num: 10 });
   assert.deepEqual(V.parseAny("e08 10 6"), { block: "E08", row: 10, num: 6 });
   // 號碼方向：面向場內從左到右；同一層相鄰的區接著排
@@ -296,6 +297,42 @@ test("林口體育館（示意場館）：看台照 Ado 2025 台北場的區名�
   assert.deepEqual(V.parseAny("藍5A-3 0 12"), { block: "L5A-3", row: 0, num: 12 });
   assert.deepEqual(V.parseAny("平面特A區 3排 7號"), { block: "A", row: 3, num: 7 });
   assert.deepEqual(V.ticketsFor(PROD, floor[0], LK.id), [], "示意場館沒有票種");
+});
+
+test("日產體育場（示意場館）：1F／2F 座席數對上官方、94 區（含 B 後段與逆時針）、方位與 Ao 舞台配置正確", () => {
+  const NISSAN = require(path.join(root, "venues/nissan-stadium.js"));
+  assert.deepEqual(V.validate(NISSAN), []);
+  const stand = V.buildSeats(NISSAN), all = V.allSeats(NISSAN, PROD), floor = all.filter(s => s.kind === "floor");
+  assert.equal(stand.length, 72327);
+  assert.equal(stand.filter(s => s.level === "1F").length, 34371);
+  assert.equal(stand.filter(s => s.level === "2F").length, 37956);
+  assert.equal(new Set(stand.map(s => s.block)).size, 94);
+  assert.equal(new Set(stand.filter(s => s.level === "1F").map(s => s.block)).size, 46);
+  assert.equal(new Set(stand.filter(s => s.level === "2F").map(s => s.block)).size, 48);
+  assert.ok(stand.some(s => s.block === "W14"), "西側 1F 後段有 W14");
+  assert.ok(floor.length > 8000, "有地板座位");
+  assert.ok(floor.every(s => V.onFloor(NISSAN, s.x, s.z)), "地板座位都在場內");
+  assert.equal(new Set(all.map(V.seatCode)).size, all.length, "座號不重複");
+  assert.deepEqual(V.parseAny("N13 10 20"), { block: "N13", row: 10, num: 20 });
+  assert.deepEqual(V.parseAny("N13B 25 10"), { block: "N13B", row: 25, num: 10 });
+  const nLay = PROD.venues["nissan-stadium"];
+  assert.ok(nLay.demo && nLay.demoPast === 2026);
+  assert.deepEqual(V.ticketsFor(PROD, floor[0], NISSAN.id), [], "示意場館沒有票種");
+  const avg = (b, k) => { const ss = stand.filter(s => s.block === b); return ss.reduce((a, s) => a + s[k], 0) / ss.length; };
+  assert.ok(avg("S13", "z") < -50 && avg("N13", "z") > 50 && avg("W13", "x") > 40 && avg("E13", "x") < -40);
+  // 逆時針接續（舞台在南側 S）：S11 在西南側接 W16、S16 在東南側接 E11；N11 在東北側接 E16、N16 在西北側接 W11
+  assert.ok(avg("S11", "x") > 20 && avg("S16", "x") < -20 && avg("N11", "x") < -20 && avg("N16", "x") > 20);
+  const rowsOf = b => [...new Set(stand.filter(s => s.block === b).map(s => s.row))].sort((a, b) => a - b);
+  assert.deepEqual([rowsOf("N13")[0], rowsOf("N13").slice(-1)[0]], [1, 18], "N13 前段為 1–18 排");
+  assert.deepEqual([rowsOf("E14")[0], rowsOf("E14").slice(-1)[0]], [1, 18], "E14 前段為 1–18 排");
+  assert.deepEqual([rowsOf("N13B")[0], rowsOf("N13B").slice(-1)[0]], [19, 31], "N13B 後段為 19–31 排");
+  assert.deepEqual([rowsOf("E14B")[0], rowsOf("E14B").slice(-1)[0]], [19, 31], "E14B 後段為 19–31 排");
+  assert.deepEqual([rowsOf("W14")[0], rowsOf("W14").slice(-1)[0]], [19, 31], "W14 後段為 19–31 排");
+  assert.deepEqual([rowsOf("N23")[0], rowsOf("N23").slice(-1)[0]], [1, 12], "N23 前段為 1–12 排");
+  assert.deepEqual([rowsOf("N23B")[0], rowsOf("N23B").slice(-1)[0]], [13, 29], "N23B 後段為 13–29 排");
+  const n13bTop = stand.find(s => s.block === "N13B" && s.row === 31).y;
+  const n23bTop = stand.find(s => s.block === "N23B" && s.row === 29).y;
+  assert.ok(n13bTop < 10 && n23bTop >= 24 && n23bTop <= 29, `寫實斷面高度：1F 末排 ${n13bTop}m、2F 末排 ${n23bTop}m`);
 });
 
 test("東京巨蛋、京瓷巨蛋大阪（よだか雙巨蛋・示意場館）：官方分區、排數、座號與席數，圓柱氣球舞台正確", () => {
@@ -350,7 +387,7 @@ test("東京巨蛋、京瓷巨蛋大阪（よだか雙巨蛋・示意場館）�
   assert.deepEqual(V.parseAny("RR121 20 125"), { block: "RR121", row: 20, num: 125 });
 });
 
-test("2D 平面圖（mapSvg）：全站 8 座場館跨樓層不重疊，懸挑上層往外展開並帶 data-shift", () => {
+test("2D 平面圖（mapSvg）：全站 9 座場館跨樓層不重疊，懸挑上層往外展開並帶 data-shift", () => {
   const overlap = (a, b) => {
     for (const Q of [a, b]) for (let i = 0; i < Q.length; i++) {
       const p = Q[i], q = Q[(i + 1) % Q.length], ex = -(q[1] - p[1]), ez = q[0] - p[0], el = Math.hypot(ex, ez);
@@ -363,7 +400,7 @@ test("2D 平面圖（mapSvg）：全站 8 座場館跨樓層不重疊，懸挑�
     }
     return true;
   };
-  for (const id of ["ariake-arena", "asue-arena-osaka", "port-messe-nagoya", "ntsu-arena", "taipei-dome", "kaohsiung-national-stadium", "tokyo-dome", "kyocera-dome-osaka"]) {
+  for (const id of ["ariake-arena", "asue-arena-osaka", "port-messe-nagoya", "ntsu-arena", "taipei-dome", "kaohsiung-national-stadium", "nissan-stadium", "tokyo-dome", "kyocera-dome-osaka"]) {
     const v = require(path.join(root, "venues", `${id}.js`));
     const seats = V.allSeats(v, PROD);
     const svg = V.mapSvg(v, { seats, scale: 4 });
@@ -380,5 +417,6 @@ test("2D 平面圖（mapSvg）：全站 8 座場館跨樓層不重疊，懸挑�
       }
     }
     if (id === "tokyo-dome") assert.ok(groups.some(g => g.level === "BAL" && g.hasShift) && groups.some(g => g.level === "2F" && g.hasShift));
+    if (id === "nissan-stadium") assert.ok(groups.some(g => g.level === "2F" && g.hasShift));
   }
 });

@@ -86,10 +86,12 @@ export function createVenueFx({ scene, stage, U, st, mainScreen, cagePos, front,
     doors = { list: [makeDoor(-1), makeDoor(1)], seamMat, doorMat };
   }
 
-  // ── 2. 副歌前緣噴水柱（water：世運／日產 Ao）──
+  // ── 2. 副歌前緣噴水柱（water：世運／日產 Ao，開演或觸發才建立）──
   const waterU = { uWater: { value: 0 } };
-  let waterJets = [], waterLevel = 0, waterHold = 0;
-  if (cfg.water) {
+  let waterJets = [], waterBuilt = false, waterLevel = 0, waterHold = 0;
+  function ensureWater() {
+    if (waterBuilt || !cfg.water) return;
+    waterBuilt = true;
     const wMat = new ShaderMaterial({
       uniforms: { ...U, ...waterU },
       transparent: true, depthWrite: false, blending: AdditiveBlending, side: DoubleSide,
@@ -109,9 +111,11 @@ export function createVenueFx({ scene, stage, U, st, mainScreen, cagePos, front,
     }
   }
 
-  // ── 3. 高空交叉雷射扇（lasers：大巨蛋／東京巨蛋 よだか）──
-  let lasers = [];
-  if (cfg.lasers) {
+  // ── 3. 高空交叉雷射扇（lasers：大巨蛋／東京巨蛋 よだか，開演才建立）──
+  let lasers = [], lasersBuilt = false;
+  function ensureLasers() {
+    if (lasersBuilt || !cfg.lasers) return;
+    lasersBuilt = true;
     const n = mobile ? 12 : 20;
     const lGeo = new CylinderGeometry(0.035, 0.18, 140, 6, 1, true);
     lGeo.translate(0, -70, 0);
@@ -131,55 +135,59 @@ export function createVenueFx({ scene, stage, U, st, mainScreen, cagePos, front,
     }
   }
 
-  // ── 4. 安可繞場（roam: "balloon" 大氣球 / "cart" 台車）──
-  let roamGroup = null, roamOn = false, roamPhase = 0, roamGlow = null, roamShellMat = null;
+  // ── 4. 安可繞場（roam: "balloon" 大氣球 / "cart" 台車，啟動繞場才建立）──
+  let roamGroup = null, roamBuilt = false, roamOn = false, roamPhase = 0, roamGlow = null, roamShellMat = null;
   const roamKind = cfg.roam || "";
-  if (roamKind === "balloon") {
-    roamGroup = new Group();
-    // 發光巨型氣球＋下方吊籃＋Ado 剪影
-    roamShellMat = new MeshStandardMaterial({ color: "#dbeafe", emissive: "#38c6ff", emissiveIntensity: 0.7, roughness: 0.35, metalness: 0.15, transparent: true, opacity: 0.92 });
-    const sphere = new Mesh(new SphereGeometry(4.2, 20, 14), roamShellMat);
-    sphere.position.y = 6.2;
-    roamGroup.add(sphere);
-    roamGlow = new Sprite(new SpriteMaterial({ map: glowTex, color: "#5fd4ff", transparent: true, opacity: 0.5, blending: AdditiveBlending, depthWrite: false }));
-    roamGlow.scale.set(14, 14, 1);
-    roamGlow.position.y = 6.2;
-    roamGroup.add(roamGlow);
-    const ropeMat = new MeshBasicMaterial({ color: "#cbd5e1" });
-    for (const [rx, rz] of [[-0.85, -0.85], [0.85, -0.85], [-0.85, 0.85], [0.85, 0.85]]) {
-      const rope = new Mesh(new CylinderGeometry(0.03, 0.03, 3.2, 4), ropeMat);
-      rope.position.set(rx, 2.5, rz);
-      roamGroup.add(rope);
+  function ensureRoam() {
+    if (roamBuilt || !roamKind) return;
+    roamBuilt = true;
+    if (roamKind === "balloon") {
+      roamGroup = new Group();
+      // 發光巨型氣球＋下方吊籃＋Ado 剪影
+      roamShellMat = new MeshStandardMaterial({ color: "#dbeafe", emissive: "#38c6ff", emissiveIntensity: 0.7, roughness: 0.35, metalness: 0.15, transparent: true, opacity: 0.92 });
+      const sphere = new Mesh(new SphereGeometry(4.2, 20, 14), roamShellMat);
+      sphere.position.y = 6.2;
+      roamGroup.add(sphere);
+      roamGlow = new Sprite(new SpriteMaterial({ map: glowTex, color: "#5fd4ff", transparent: true, opacity: 0.5, blending: AdditiveBlending, depthWrite: false }));
+      roamGlow.scale.set(14, 14, 1);
+      roamGlow.position.y = 6.2;
+      roamGroup.add(roamGlow);
+      const ropeMat = new MeshBasicMaterial({ color: "#cbd5e1" });
+      for (const [rx, rz] of [[-0.85, -0.85], [0.85, -0.85], [-0.85, 0.85], [0.85, 0.85]]) {
+        const rope = new Mesh(new CylinderGeometry(0.03, 0.03, 3.2, 4), ropeMat);
+        rope.position.set(rx, 2.5, rz);
+        roamGroup.add(rope);
+      }
+      const basket = new Mesh(new BoxGeometry(2.1, 1.1, 2.1), new MeshStandardMaterial({ color: "#1e293b", emissive: "#1e3a5f", emissiveIntensity: 0.5, roughness: 0.5 }));
+      basket.position.y = 0.55;
+      roamGroup.add(basket);
+      const adoSp = new Sprite(new SpriteMaterial({ map: silhouetteTex, transparent: true, depthWrite: false }));
+      adoSp.scale.set(1.25, 2.1, 1);
+      adoSp.position.set(0, 1.55, 0);
+      roamGroup.add(adoSp);
+      roamGroup.visible = false;
+      scene.add(roamGroup);
+    } else if (roamKind === "cart") {
+      roamGroup = new Group();
+      // 跑道發光台車（トロッコ）＋圍欄＋Ado 剪影
+      roamShellMat = new MeshStandardMaterial({ color: "#172033", emissive: "#38c6ff", emissiveIntensity: 0.55, roughness: 0.4, metalness: 0.5 });
+      const base = new Mesh(new BoxGeometry(3.6, 1.4, 2.6), roamShellMat);
+      base.position.y = 0.7;
+      roamGroup.add(base);
+      const trim = new Mesh(new BoxGeometry(3.75, 0.16, 2.75), new MeshBasicMaterial({ color: "#7dd3fc" }));
+      trim.position.y = 1.42;
+      roamGroup.add(trim);
+      roamGlow = new Sprite(new SpriteMaterial({ map: glowTex, color: "#5fd4ff", transparent: true, opacity: 0.45, blending: AdditiveBlending, depthWrite: false }));
+      roamGlow.scale.set(8, 8, 1);
+      roamGlow.position.y = 2.4;
+      roamGroup.add(roamGlow);
+      const adoSp = new Sprite(new SpriteMaterial({ map: silhouetteTex, transparent: true, depthWrite: false }));
+      adoSp.scale.set(1.25, 2.1, 1);
+      adoSp.position.set(0, 2.45, 0);
+      roamGroup.add(adoSp);
+      roamGroup.visible = false;
+      scene.add(roamGroup);
     }
-    const basket = new Mesh(new BoxGeometry(2.1, 1.1, 2.1), new MeshStandardMaterial({ color: "#1e293b", emissive: "#1e3a5f", emissiveIntensity: 0.5, roughness: 0.5 }));
-    basket.position.y = 0.55;
-    roamGroup.add(basket);
-    const adoSp = new Sprite(new SpriteMaterial({ map: silhouetteTex, transparent: true, depthWrite: false }));
-    adoSp.scale.set(1.25, 2.1, 1);
-    adoSp.position.set(0, 1.55, 0);
-    roamGroup.add(adoSp);
-    roamGroup.visible = false;
-    scene.add(roamGroup);
-  } else if (roamKind === "cart") {
-    roamGroup = new Group();
-    // 跑道發光台車（トロッコ）＋圍欄＋Ado 剪影
-    roamShellMat = new MeshStandardMaterial({ color: "#172033", emissive: "#38c6ff", emissiveIntensity: 0.55, roughness: 0.4, metalness: 0.5 });
-    const base = new Mesh(new BoxGeometry(3.6, 1.4, 2.6), roamShellMat);
-    base.position.y = 0.7;
-    roamGroup.add(base);
-    const trim = new Mesh(new BoxGeometry(3.75, 0.16, 2.75), new MeshBasicMaterial({ color: "#7dd3fc" }));
-    trim.position.y = 1.42;
-    roamGroup.add(trim);
-    roamGlow = new Sprite(new SpriteMaterial({ map: glowTex, color: "#5fd4ff", transparent: true, opacity: 0.45, blending: AdditiveBlending, depthWrite: false }));
-    roamGlow.scale.set(8, 8, 1);
-    roamGlow.position.y = 2.4;
-    roamGroup.add(roamGlow);
-    const adoSp = new Sprite(new SpriteMaterial({ map: silhouetteTex, transparent: true, depthWrite: false }));
-    adoSp.scale.set(1.25, 2.1, 1);
-    adoSp.position.set(0, 2.45, 0);
-    roamGroup.add(adoSp);
-    roamGroup.visible = false;
-    scene.add(roamGroup);
   }
 
   function placeRoam(phase) {
@@ -202,9 +210,9 @@ export function createVenueFx({ scene, stage, U, st, mainScreen, cagePos, front,
   }
 
   function setRoam(on) {
-    if (!roamGroup) return false;
+    if (!roamKind) return false;
     roamOn = !!on;
-    if (roamOn) placeRoam(roamPhase);
+    if (roamOn) { ensureRoam(); placeRoam(roamPhase); }
     return roamOn;
   }
 
@@ -225,7 +233,8 @@ export function createVenueFx({ scene, stage, U, st, mainScreen, cagePos, front,
 
     const active = showOn || house < 0.98;
     // 2. 噴水柱：副歌高潮（fire／uFireK）持續噴射約 2.4 秒，或大合唱高舉（raise > 0.65）時噴射
-    if (waterJets.length) {
+    if (cfg.water && (active || waterLevel > 0.02)) {
+      ensureWater();
       if (active && U.uFireK.value > 0.1) waterHold = Math.max(waterHold, 2.4);
       if (waterHold > 0) waterHold = Math.max(0, waterHold - dt);
       const want = active && s ? Math.max(U.uFireK.value, waterHold > 0 ? Math.min(1, waterHold * 0.8) : 0, s.raise > 0.65 ? (s.raise - 0.55) * 1.6 : 0) : 0;
@@ -236,7 +245,8 @@ export function createVenueFx({ scene, stage, U, st, mainScreen, cagePos, front,
     }
 
     // 3. 高空交叉雷射扇
-    if (lasers.length) {
+    if (cfg.lasers && (active || lasersBuilt)) {
+      if (active) ensureLasers();
       const on = active && s;
       const t = (s && s.t) || 0, hit = (s && s.hit) || 0, raise = (s && s.raise) || 0, fk = U.uFireK.value;
       const intensity = on ? MathUtils.clamp(0.16 + hit * 0.34 + raise * 0.36 + fk * 0.45, 0, 0.95) : 0;
@@ -255,15 +265,18 @@ export function createVenueFx({ scene, stage, U, st, mainScreen, cagePos, front,
     }
 
     // 4. 安可繞場
-    if (roamGroup) {
+    if (roamKind && (roamOn || roamBuilt)) {
       const showRoam = roamOn && active;
-      roamGroup.visible = showRoam;
-      if (showRoam) {
-        if (!reduce) roamPhase = (roamPhase + dt / 46) % 1;
-        placeRoam(roamPhase);
-        const col = U.uC1.value;
-        if (roamShellMat) roamShellMat.emissive.copy(col);
-        if (roamGlow) roamGlow.material.color.copy(col);
+      if (showRoam) ensureRoam();
+      if (roamGroup) {
+        roamGroup.visible = showRoam;
+        if (showRoam) {
+          if (!reduce) roamPhase = (roamPhase + dt / 46) % 1;
+          placeRoam(roamPhase);
+          const col = U.uC1.value;
+          if (roamShellMat) roamShellMat.emissive.copy(col);
+          if (roamGlow) roamGlow.material.color.copy(col);
+        }
       }
     }
   }
@@ -271,14 +284,14 @@ export function createVenueFx({ scene, stage, U, st, mainScreen, cagePos, front,
   return {
     update,
     setRoam,
-    triggerWater() { if (waterJets.length) waterHold = 2.4; },
-    isRoam: () => roamOn && !!roamGroup,
+    triggerWater() { if (cfg.water) { ensureWater(); waterHold = 2.4; } },
+    isRoam: () => roamOn && !!roamKind,
     roamKind: () => roamKind,
     state: () => ({
       doors: doors ? +doorOpen.toFixed(2) : null,
-      water: waterJets.length ? +waterLevel.toFixed(2) : null,
+      water: cfg.water ? +waterLevel.toFixed(2) : null,
       lasers: lasers.length ? lasers.filter(b => b.visible).length : 0,
-      roam: roamOn && !!roamGroup ? roamKind : null
+      roam: roamOn && !!roamKind ? roamKind : null
     })
   };
 }

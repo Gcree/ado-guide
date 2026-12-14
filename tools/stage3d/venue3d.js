@@ -8,7 +8,7 @@
 // 飛行：沿著場館中間上方的曲線，先拉高再降下來（不直線穿牆）；減少動態效果時直接切換
 import {
   WebGLRenderer, Scene, PerspectiveCamera, Color, Fog, Mesh, Group, InstancedMesh, Object3D, Vector3, Vector2, Raycaster,
-  BoxGeometry, PlaneGeometry, CylinderGeometry, ConeGeometry, BufferGeometry, Float32BufferAttribute, Shape, ShapeGeometry,
+  BoxGeometry, PlaneGeometry, CylinderGeometry, ConeGeometry, BufferGeometry, InstancedBufferGeometry, InstancedBufferAttribute, Float32BufferAttribute, Shape, ShapeGeometry,
   MeshLambertMaterial, MeshStandardMaterial, MeshBasicMaterial, ShaderMaterial, LineBasicMaterial, LineSegments, SpriteMaterial, Sprite,
   Points, PointsMaterial, HemisphereLight, DirectionalLight, PointLight, CanvasTexture, RepeatWrapping, SRGBColorSpace, AdditiveBlending, NoBlending, DoubleSide, BackSide, MathUtils, Matrix4
 } from "three";
@@ -21,17 +21,18 @@ import { createBeams } from "./fx/beams.js";
 import { createVenueFx } from "./fx/venue-fx.js";
 import { createImmersion } from "./fx/immersion.js";
 import { crowdGeo, headMaterial, stickMaterial } from "./fx/penlights.js";
+import { buildVenueArch } from "./arch.js";
 
 const PEN = ["#5d9dfe", "#5fd4ff", "#f2efe8", "#ff4a5a", "#ff7ab8", "#a374ff", "#ffd84a", "#4ee08a"];
 // 樓層顏色：日本的場館寫 1F–4F；臺北大巨蛋照官方分層寫 B1（下層）、L2（中層）、L3（VIP）、L4、L5（上層）
-const LEVEL_COLOR = { "1F": "#59647d", "2F": "#3f5f9e", "3F": "#4b4f93", "4F": "#5a4a8c", B1: "#59647d", L2: "#3f5f9e", L3: "#7a5288", L4: "#4b4f93", L5: "#5a4a8c" };
+const LEVEL_COLOR = { "1F": "#59647d", "2F": "#3f5f9e", "3F": "#4b4f93", "4F": "#5a4a8c", "5F": "#4b4f93", "6F": "#7a5288", BAL: "#7a5288", B1: "#59647d", L2: "#3f5f9e", L3: "#7a5288", L4: "#4b4f93", L5: "#5a4a8c" };
 const PICKED = new Color("#f59e0b");
 const HFOV = 60;          // 座位視角預設的水平視角：肉眼模式，約人眼舒服看的範圍（計劃書 2.2）
 const HFOV_MIN = 28;      // 最多放大到「認真盯著看」，不做望遠鏡（Ado 的演唱會禁止帶望遠鏡）
 const OVER_POS = new Vector3(46, 52, 78);
 const OVER_TARGET = new Vector3(0, 4, -6);
 
-export function createVenue3D(container, { venue, prod, seats, targets, heights, screens, area, screenText = null, reduce = false, mobile = false, arrive = true, onPick, onZoom } = {}) {
+export function createVenue3D(container, { venue, prod, seats, targets, heights, screens, area, screenText = null, reduce = false, mobile = false, arrive = true, canvas: initCanvas = null, context: initContext = null, initialSeat = null, initialEye = 1.55, initialStand = true, initialCompare = null, onPick, onZoom } = {}) {
   const lay = (prod.venues && prod.venues[venue.id]) || {};
   const behind = new Set(lay.behind || []);
   // 舞台框 → 場館座標：舞台不靠牆（製作的 front）時原點往裡面移，舞台後面是後台
@@ -56,7 +57,10 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
 
   // ── 渲染器 ──
   // alpha：主螢幕放影片時，螢幕那塊畫成透明（挖洞），露出 canvas 下面 CSS3D 擺好的 YouTube
-  const renderer = new WebGLRenderer({ antialias: !mobile, alpha: true, powerPreference: "high-performance" });
+  // 若頁面偵測 WebGL 時已建好 canvas／context，直接沿用，避免重複建立 GPU context
+  const rendererOpts = { antialias: !mobile, alpha: true, powerPreference: "high-performance" };
+  if (initCanvas && initContext) { rendererOpts.canvas = initCanvas; rendererOpts.context = initContext; }
+  const renderer = new WebGLRenderer(rendererOpts);
   let pixelRatio = Math.min(devicePixelRatio || 1, mobile ? 1.5 : 2);
   renderer.setPixelRatio(pixelRatio);
   renderer.outputColorSpace = SRGBColorSpace;
@@ -174,7 +178,7 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
       if (!rows.has(k)) rows.set(k, []);
       rows.get(k).push(s);
     }
-    const treads = new InstancedMesh(new BoxGeometry(1, 1, 1), new MeshLambertMaterial({ color: "#262d42" }), rows.size);
+    const treads = new InstancedMesh(new BoxGeometry(1, 1, 1), new MeshLambertMaterial({ color: "#2d364d" }), rows.size);
     let i = 0;
     for (const list of rows.values()) {
       const yaw = list[0].yaw, ax = Math.cos(yaw), az = -Math.sin(yaw);
@@ -190,40 +194,62 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
     }
     scene.add(treads);
   }
+  const { ceilingGroup } = buildVenueArch({ scene, venue, prod, seats, zStage, big });
   // 座位：椅面＋椅背做成一個稍高的方塊，往後退一點；顏色分樓層，舞台後方的區暗一點
+  // 直接寫入 instanceMatrix 陣列並快取樓層 Color（約 10 個物件），避免大巨蛋 5.5 萬席建 5.5 萬個 Color 與四元數
   const seatGeo = new BoxGeometry(0.42, 0.5, 0.36);
   seatGeo.translate(0, 0.25, 0.12);
   const seatMesh = new InstancedMesh(seatGeo, new MeshLambertMaterial({ color: "#ffffff" }), seats.length);
-  const baseColor = [];
+  const baseColor = new Array(seats.length);
+  const seatIndex = new Map();
   let activeColor = baseColor, heatMode = "level";
-  seats.forEach((s, i) => {
-    dummy.position.set(s.x, s.y, s.z);
-    dummy.rotation.set(0, s.yaw, 0);
-    dummy.scale.set(1, 1, 1);
-    dummy.updateMatrix();
-    seatMesh.setMatrixAt(i, dummy.matrix);
-    const c = new Color(LEVEL_COLOR[s.kind === "floor" ? "1F" : s.level] || "#556");
-    if (behind.has(s.block)) c.multiplyScalar(0.45);
-    baseColor.push(c);
-    seatMesh.setColorAt(i, c);
-  });
+  {
+    const matArr = seatMesh.instanceMatrix.array;
+    const colorPool = new Map();
+    const getColor = (lv, isBeh) => {
+      const key = lv + (isBeh ? "|b" : "");
+      let c = colorPool.get(key);
+      if (!c) {
+        c = new Color(LEVEL_COLOR[lv] || "#556");
+        if (isBeh) c.multiplyScalar(0.45);
+        colorPool.set(key, c);
+      }
+      return c;
+    };
+    for (let i = 0; i < seats.length; i++) {
+      const s = seats[i], o = i * 16;
+      seatIndex.set(s, i);
+      const cy = Math.cos(s.yaw), sy = Math.sin(s.yaw);
+      matArr[o] = cy; matArr[o + 1] = 0; matArr[o + 2] = -sy; matArr[o + 3] = 0;
+      matArr[o + 4] = 0; matArr[o + 5] = 1; matArr[o + 6] = 0; matArr[o + 7] = 0;
+      matArr[o + 8] = sy; matArr[o + 9] = 0; matArr[o + 10] = cy; matArr[o + 11] = 0;
+      matArr[o + 12] = s.x; matArr[o + 13] = s.y; matArr[o + 14] = s.z; matArr[o + 15] = 1;
+      const c = getColor(s.kind === "floor" ? "1F" : s.level, behind.has(s.block));
+      baseColor[i] = c;
+      seatMesh.setColorAt(i, c);
+    }
+    seatMesh.instanceMatrix.needsUpdate = true;
+    if (seatMesh.instanceColor) seatMesh.instanceColor.needsUpdate = true;
+  }
   scene.add(seatMesh);
 
-  // 區名：浮在每區上方，俯瞰時才顯示
+  // 區名：浮在每區上方，俯瞰時才顯示；打包成單張 Texture Atlas + 單一 InstancedMesh，且第一次進俯瞰才建立（啟動成本 0ms、繪製只要 1 個 draw call）
   const labels = new Group();
+  labels.visible = false;
   scene.add(labels);
-  {
+  let labelsBuilt = false;
+  function ensureLabels() {
+    if (labelsBuilt) return;
+    labelsBuilt = true;
     const groups = new Map();
-    for (const s of seats) {
-      if (!groups.has(s.block)) groups.set(s.block, { n: 0, x: 0, y: 0, z: 0, floor: s.kind === "floor" });
-      const g = groups.get(s.block);
-      g.n++; g.x += s.x; g.y = Math.max(g.y, s.y); g.z += s.z;
+    for (let i = 0; i < seats.length; i++) {
+      const s = seats[i];
+      let g = groups.get(s.block);
+      if (!g) { g = { n: 0, x: 0, y: 0, z: 0, floor: s.kind === "floor" }; groups.set(s.block, g); }
+      g.n++; g.x += s.x; if (s.y > g.y) g.y = s.y; g.z += s.z;
     }
-    for (const [id, g] of groups) {
-      const sp = textSprite((venue.names && venue.names[id]) || id, g.floor ? 2.6 : 4);   // 區名照票面（林口：黃2B-1）
-      sp.position.set(g.x / g.n, g.y + (g.floor ? 3 : 5), g.z / g.n);
-      labels.add(sp);
-    }
+    if (!groups.size) return;
+    labels.add(buildLabelsAtlas(groups, venue.names));
   }
 
   // ── 舞台 ──
@@ -396,7 +422,7 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
   const bezelMat = new MeshStandardMaterial({ color: "#0b0f1a", roughness: 0.45, metalness: 0.65 });
   const rigMat = new MeshStandardMaterial({ color: "#151c2c", roughness: 0.38, metalness: 0.78 });
   const cableMat = new MeshBasicMaterial({ color: "#28324a" });
-  const haloTex = glowSpriteTexture();
+  const haloTex = adoGlowTex;
   for (const sc of scr) {
     const pos = V3(sc.at), yaw = ((sc.yaw || 0) * Math.PI) / 180;
     const sinY = Math.sin(yaw), cosY = Math.cos(yaw);
@@ -575,7 +601,7 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
       mainScreen.art.color.setScalar(on);
       led.setLevel(on);
     }
-    if (arriveAt >= 0) crowdCount(now);
+    if (arriveMs >= 0) crowdCount(dt);
     heads.visible = !(mode === "over" && heatMode !== "level" && !showOn);
     fx.visible = sticks.visible = showOn || house < 0.98;
     if (!fx.visible) {
@@ -714,10 +740,14 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
   // 人偶是轉向鏡頭的頭肩剪影＋一支手燈（fx/penlights.js），身高照 heights（shared/venue.js 的 crowdHeight，遮擋計算用同一群人）
   // 手機最多 6,000 人：你附近 14 公尺內全部畫，其他平均抽
   const people = [];
-  seats.forEach((s, i) => { if (!behind.has(s.block)) people.push(i); });
+  for (let i = 0; i < seats.length; i++) if (!behind.has(seats[i].block)) people.push(i);
   const CAP = mobile ? 6000 : people.length;
   const crowdN = Math.min(CAP, people.length);
-  const headGeoC = crowdGeo({ aBase: 3, aSeed: 4, aMeta: 2 }, crowdN), stickGeoC = crowdGeo({ aBase: 3, aSeed: 4, aMeta: 2 }, crowdN);
+  // 頭肩與手燈共用 aBase、aMeta 緩衝區，省下 1/3 GPU 記憶體與上傳量
+  const headGeoC = crowdGeo({ aBase: 3, aSeed: 4, aMeta: 2 }, crowdN);
+  const stickGeoC = crowdGeo({ aSeed: 4 }, crowdN);
+  stickGeoC.setAttribute("aBase", headGeoC.attributes.aBase);
+  stickGeoC.setAttribute("aMeta", headGeoC.attributes.aMeta);
   const heads = new Mesh(headGeoC, headMaterial(U, { billboard: true, base: [0.03, 0.035, 0.05], lit: [0.2, 0.22, 0.3] }));
   const sticks = new Mesh(stickGeoC, stickMaterial(U, { billboard: true, near: [1.2, 3.5] }));
   heads.frustumCulled = sticks.frustumCulled = false;
@@ -727,41 +757,51 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
   const rnd01 = i => { let h = Math.imul(i ^ 0x9e3779b9, 0x85ebca6b); h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35); h ^= h >>> 16; return (h >>> 0) / 4294967296; };
   // 進場順序隨機打散：開演前「觀眾陸續坐滿」只要慢慢增加畫的人數（2.7）
   people.sort((a, b) => rnd01(a * 7 + 5) - rnd01(b * 7 + 5));
-  let crowdFull = 0, arriveAt = -1;
+  let crowdFull = 0, arriveMs = -1;
   const ARRIVE_MS = 7000;
-  function crowdCount(now) {
+  function crowdCount(dt = 0) {
     let n = crowdFull;
-    if (arriveAt >= 0 && !reduce && !showOn) {
-      const k = Math.min(1, (now - arriveAt) / ARRIVE_MS);
+    if (arriveMs >= 0 && !reduce && !showOn) {
+      arriveMs += Math.max(0, dt) * 1000;
+      const k = Math.min(1, arriveMs / ARRIVE_MS);
       n = Math.round(crowdFull * (1 - Math.pow(1 - k, 2)));
-      if (k >= 1) arriveAt = -1;
-    } else arriveAt = -1;
+      if (k >= 1) arriveMs = -1;
+    } else arriveMs = -1;
     headGeoC.instanceCount = stickGeoC.instanceCount = n;
   }
   function fillCrowd(me, me2) {
     const hb = headGeoC.attributes.aBase.array, hs = headGeoC.attributes.aSeed.array, hm = headGeoC.attributes.aMeta.array;
-    const sb = stickGeoC.attributes.aBase.array, ss = stickGeoC.attributes.aSeed.array, sm = stickGeoC.attributes.aMeta.array;
-    const keep = people.length - (me ? 1 : 0) <= CAP ? null : (i => {
-      const s = seats[i];
-      return (me && Math.hypot(s.x - me.x, s.z - me.z) < 14) || rnd01(i) < (CAP - 600) / people.length;
-    });
+    const ss = stickGeoC.attributes.aSeed.array;
+    const thin = people.length - (me ? 1 : 0) > CAP;
+    const keepRate = (CAP - 600) / people.length;
+    const mx = me ? me.x : 0, mz = me ? me.z : 0;
     let n = 0;
-    for (const i of people) {
+    for (let k = 0; k < people.length; k++) {
       if (n >= crowdN) break;
-      const s = seats[i];
-      if (s === me || s === me2 || (keep && !keep(i))) continue;
+      const i = people[k], s = seats[i];
+      if (s === me || s === me2) continue;
+      if (thin) {
+        let near = false;
+        if (me) { const dx = s.x - mx, dz = s.z - mz; near = dx * dx + dz * dz < 196; }
+        if (!near && rnd01(i) >= keepRate) continue;
+      }
       const h = heights ? heights[i] : 1.65, size = h / 1.65;
       const ph = rnd01(i * 3 + 1), lit = rnd01(i * 3 + 2), order = s.row + s.num;
-      hb.set([s.x, s.y, s.z], n * 3); hs.set([ph, order, lit, size], n * 4); hm.set([s.yaw, h], n * 2);
-      sb.set([s.x, s.y, s.z], n * 3); ss.set([ph, order, lit, 0.7 + lit * 0.2], n * 4); sm.set([s.yaw, h], n * 2);
+      const n2 = n * 2, n3 = n * 3, n4 = n * 4;
+      hb[n3] = s.x; hb[n3 + 1] = s.y; hb[n3 + 2] = s.z;
+      hm[n2] = s.yaw; hm[n2 + 1] = h;
+      hs[n4] = ph; hs[n4 + 1] = order; hs[n4 + 2] = lit; hs[n4 + 3] = size;
+      ss[n4] = ph; ss[n4 + 1] = order; ss[n4 + 2] = lit; ss[n4 + 3] = 0.7 + lit * 0.2;
       n++;
     }
     crowdFull = n;
-    crowdCount(performance.now());
-    [headGeoC, stickGeoC].forEach(g => ["aBase", "aSeed", "aMeta"].forEach(k => { g.attributes[k].needsUpdate = true; }));
+    crowdCount(0);
+    headGeoC.attributes.aBase.needsUpdate = true;
+    headGeoC.attributes.aSeed.needsUpdate = true;
+    headGeoC.attributes.aMeta.needsUpdate = true;
+    stickGeoC.attributes.aSeed.needsUpdate = true;
   }
-  fillCrowd(null);
-  if (arrive) arriveAt = performance.now();
+  if (arrive) arriveMs = 0;
 
   // ── 選到的座位：俯瞰時一根光柱標出來 ──
   const pin = new Group();
@@ -873,6 +913,7 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
     mode = "ado";
     orbit.enabled = false;
     labels.visible = false;
+    if (ceilingGroup) ceilingGroup.visible = true;
     pin.visible = !!seat;                                       // 從舞台上找得到你的座位
     showAdo(false);
     fwdYaw = 0;
@@ -893,6 +934,7 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
     fly = null;
     orbit.enabled = false;
     labels.visible = false;
+    if (ceilingGroup) ceilingGroup.visible = true;
     pin.visible = true;
     showAdo(true);
     hfov = HFOV;
@@ -935,6 +977,7 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
     mode = "seat";
     orbit.enabled = false;
     labels.visible = false;
+    if (ceilingGroup) ceilingGroup.visible = true;
     pin.visible = false;
     fwdYaw = seat.yaw;
     const to = eyePos();
@@ -947,7 +990,9 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
     walk = null;
     showAdo(true);
     mode = "over";
+    ensureLabels();
     labels.visible = true;
+    if (ceilingGroup) ceilingGroup.visible = false;
     pin.visible = !!seat;
     setFov();
     let pos = overPos.clone(), target = overTarget.clone();
@@ -1132,6 +1177,32 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
     raf = requestAnimationFrame(loop);
   }
   document.addEventListener("visibilitychange", () => { if (!document.hidden && !raf) { last = performance.now(); loop(); } });
+  // 啟動直接套用初始座位與並排狀態：只跑一次 fillCrowd，且首幀就畫正確視角（不先在俯瞰模式多畫一幀並上傳 200 張區名貼圖）
+  if (initialCompare) {
+    cmp = { seat: initialCompare };
+    pin2.visible = true;
+    pin2.position.set(initialCompare.x, initialCompare.y, initialCompare.z);
+  }
+  if (initialSeat) {
+    seat = initialSeat;
+    eyeH = initialEye;
+    U.uStand.value = initialStand ? 1 : 0;
+    const idx = seatIndex.has(initialSeat) ? seatIndex.get(initialSeat) : seats.indexOf(initialSeat);
+    highlight(idx);
+    fillCrowd(initialSeat, cmp && cmp.seat);
+    led.setSeat(initialSeat);
+    pin.position.set(initialSeat.x, initialSeat.y, initialSeat.z);
+    if (cmp) placeCam2();
+    enterSeat({ fly: false });
+  } else {
+    eyeH = initialEye;
+    U.uStand.value = initialStand ? 1 : 0;
+    fillCrowd(null, cmp && cmp.seat);
+    if (cmp) placeCam2();
+    ensureLabels();
+    labels.visible = true;
+    if (ceilingGroup) ceilingGroup.visible = false;
+  }
   loop();
 
   return {
@@ -1139,7 +1210,7 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
       seat = s;
       eyeH = eye;
       U.uStand.value = (opts.stand ?? eye > 1.3) ? 1 : 0;
-      highlight(seats.indexOf(s));
+      highlight(seatIndex.has(s) ? seatIndex.get(s) : seats.indexOf(s));
       fillCrowd(s, cmp && cmp.seat);
       led.setSeat(s);
       pin.position.set(s.x, s.y, s.z);
@@ -1170,7 +1241,7 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
     },
     // 演出：on 開演（場燈熄、燈光開）／散場；src(t 秒) 回傳這一幀的演出狀態（同沉浸模式 render() 的參數），沒有就空轉
     setShow(on, src) {
-      if (on && !showOn) { bootAt = performance.now(); arriveAt = -1; crowdCount(bootAt); }   // 開演：人一定都到了
+      if (on && !showOn) { bootAt = performance.now(); arriveMs = -1; crowdCount(0); }   // 開演：人一定都到了
       showOn = !!on; houseTo = on ? 0 : 1;
       if (src !== undefined) showSrc = src;
     },
@@ -1251,24 +1322,73 @@ function canvas(w, h) {
   return [c, c.getContext("2d")];
 }
 
-function textSprite(text, size) {
-  const [c, g] = canvas(128, 128);
-  g.fillStyle = "rgba(5,7,13,.72)";
-  g.beginPath(); g.arc(64, 64, 56, 0, Math.PI * 2); g.fill();
-  g.fillStyle = "#f8fafc";
-  // 字太長（林口的「黃2B-1」）就縮小到放得進圓圈
-  let px = text.length > 1 ? 50 : 64;
-  g.font = `700 ${px}px system-ui, sans-serif`;
-  const w = g.measureText(text).width;
-  if (w > 104) { px = Math.floor(px * 104 / w); g.font = `700 ${px}px system-ui, sans-serif`; }
+// 區名合圖（Texture Atlas + InstancedBufferGeometry）：全部區名只畫 1 張畫布、1 個 draw call
+function buildLabelsAtlas(groups, names) {
+  const entries = [...groups.entries()];
+  const count = entries.length;
+  const cell = count > 64 ? 96 : 128;
+  const cols = Math.ceil(Math.sqrt(count)), rows = Math.ceil(count / cols);
+  const [c, g] = canvas(cols * cell, rows * cell);
+  const half = cell / 2, rad = cell * (56 / 128), maxW = cell * (104 / 128);
+  const posArr = new Float32Array(count * 3);
+  const cellArr = new Float32Array(count * 3);
   g.textAlign = "center"; g.textBaseline = "middle";
-  g.fillText(text, 64, 68);
+  for (let i = 0; i < count; i++) {
+    const [id, gr] = entries[i];
+    const col = i % cols, row = Math.floor(i / cols);
+    const cx = col * cell + half, cy = row * cell + half;
+    const text = (names && names[id]) || id;
+    g.fillStyle = "rgba(5,7,13,.72)";
+    g.beginPath(); g.arc(cx, cy, rad, 0, Math.PI * 2); g.fill();
+    g.fillStyle = "#f8fafc";
+    let px = Math.round(cell * (text.length > 1 ? 50 : 64) / 128);
+    g.font = `700 ${px}px system-ui, sans-serif`;
+    const w = g.measureText(text).width;
+    if (w > maxW) { px = Math.floor(px * maxW / w); g.font = `700 ${px}px system-ui, sans-serif`; }
+    g.fillText(text, cx, cy + cell * (4 / 128));
+    posArr[i * 3] = gr.x / gr.n;
+    posArr[i * 3 + 1] = gr.y + (gr.floor ? 3 : 5);
+    posArr[i * 3 + 2] = gr.z / gr.n;
+    cellArr[i * 3] = col;
+    cellArr[i * 3 + 1] = row;
+    cellArr[i * 3 + 2] = gr.floor ? 2.6 : 4;
+  }
   const tex = new CanvasTexture(c);
-  tex.colorSpace = SRGBColorSpace;
-  const sp = new Sprite(new SpriteMaterial({ map: tex, depthTest: false, transparent: true }));
-  sp.scale.set(size, size, 1);
-  sp.renderOrder = 10;
-  return sp;
+  const base = new PlaneGeometry(1, 1);
+  const geo = new InstancedBufferGeometry();
+  geo.index = base.index;
+  geo.setAttribute("position", base.getAttribute("position"));
+  geo.setAttribute("uv", base.getAttribute("uv"));
+  geo.setAttribute("aPos", new InstancedBufferAttribute(posArr, 3));
+  geo.setAttribute("aCell", new InstancedBufferAttribute(cellArr, 3));
+  geo.instanceCount = count;
+  const mat = new ShaderMaterial({
+    uniforms: { uMap: { value: tex }, uGrid: { value: [cols, rows] } },
+    transparent: true, depthTest: false, depthWrite: false,
+    vertexShader: /* glsl */`
+      attribute vec3 aPos;
+      attribute vec3 aCell;
+      uniform vec2 uGrid;
+      varying vec2 vUv;
+      void main() {
+        vUv = vec2((aCell.x + uv.x) / uGrid.x, 1.0 - (aCell.y + (1.0 - uv.y)) / uGrid.y);
+        vec4 mv = modelViewMatrix * vec4(aPos, 1.0);
+        mv.xy += position.xy * aCell.z;
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: /* glsl */`
+      uniform sampler2D uMap;
+      varying vec2 vUv;
+      void main() {
+        vec4 c = texture2D(uMap, vUv);
+        if (c.a < 0.02) discard;
+        gl_FragColor = c;
+      }`
+  });
+  const mesh = new Mesh(geo, mat);
+  mesh.frustumCulled = false;
+  mesh.renderOrder = 10;
+  return mesh;
 }
 
 // 主螢幕的靜態畫面：深色底、散景的手燈光點（站上的手燈色）、中間一條 Ado 藍的光帶，寫巡演名
@@ -1279,15 +1399,21 @@ function penlightTexture(aspect, text = null) {
   const bg = g.createLinearGradient(0, 0, 0, H);
   bg.addColorStop(0, "#04060c"); bg.addColorStop(1, "#0b1830");
   g.fillStyle = bg; g.fillRect(0, 0, W, H);
+  // 預先畫好 8 種手燈色光斑圖章（只建 8 個徑向漸層，取代原本 240 個 createRadialGradient）
+  const S = 32, stamps = PEN.map(col => {
+    const [sc, sg] = canvas(S, S);
+    const gr = sg.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2);
+    gr.addColorStop(0, col); gr.addColorStop(1, "transparent");
+    sg.fillStyle = gr; sg.fillRect(0, 0, S, S);
+    return sc;
+  });
   let seed = 7;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   g.globalCompositeOperation = "lighter";
-  for (let i = 0; i < 240; i++) {
-    const x = rnd() * W, y = H * (0.45 + rnd() * 0.6), r = 4 + rnd() * rnd() * 26, col = PEN[Math.floor(rnd() * PEN.length)];
-    const gr = g.createRadialGradient(x, y, 0, x, y, r);
-    gr.addColorStop(0, col); gr.addColorStop(1, "transparent");
+  for (let i = 0; i < 200; i++) {
+    const x = rnd() * W, y = H * (0.45 + rnd() * 0.6), r = 4 + rnd() * rnd() * 26, st = stamps[Math.floor(rnd() * stamps.length)];
     g.globalAlpha = 0.35 + rnd() * 0.5;
-    g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+    g.drawImage(st, x - r, y - r, r * 2, r * 2);
   }
   g.globalAlpha = 1;
   const band = g.createLinearGradient(0, H * 0.3, 0, H * 0.5);

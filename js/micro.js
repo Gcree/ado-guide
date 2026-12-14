@@ -152,6 +152,31 @@
     });
   }
 
+  // 首屏交錯彈簧浮現（進頁那一刻看得到的前幾張卡依序輕輕彈起；用 WAAPI 不改版面狀態，返回上一頁或減少動態時不播）
+  function enter(els, { step = 38, max = 6, dy = 14, ms = 420 } = {}) {
+    if (!hasWin || reduce()) return;
+    const vt = document.documentElement.dataset.vt;
+    if (vt === "out" || vt === "prev" || vt === "from-stage") return;
+    const vh = innerHeight;
+    const vis = [...els].filter(el => {
+      if (!el || !el.animate || el._ent) return false;
+      const r = el.getBoundingClientRect();
+      return r.width > 0 && r.height > 0 && r.top < vh && r.bottom > 0;
+    }).sort((a, b) => {
+      const ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect();
+      return ra.top - rb.top || ra.left - rb.left;
+    }).slice(0, max);
+    vis.forEach((el, k) => {
+      el._ent = 1;
+      try {
+        el.animate(
+          [{ opacity: .25, transform: `translateY(${dy}px)` }, { opacity: 1, transform: "none" }],
+          { duration: ms, delay: k * step, easing: SPRING, fill: "backwards" }
+        );
+      } catch (e) {}
+    });
+  }
+
 
   // 平滑捲動（電腦的滑鼠滾輪、觸控板）：滾輪不直接跳，頁面帶一點慣性滑到目標位置；點同一頁的錨點連結用先快後慢的緩動滑過去。
   // 仍是瀏覽器原生捲動（scrollY、黏著、捲軸照常）；鍵盤、拖捲軸、手機觸控不接管；游標在可以自己捲的框、對話框開著、
@@ -170,8 +195,14 @@
       }
       return false;
     };
+    const stop = () => {
+      if (raf) { cancelAnimationFrame(raf); raf = 0; }
+      run = false; tw = null; last = 0;
+      tgt = cur = scrollY;
+    };
     const step = now => {
       raf = 0;
+      if (skip && skip()) { stop(); return; }
       const dt = Math.min(64, now - (last || now));
       last = now;
       if (tw) {
@@ -198,6 +229,7 @@
     }, { passive: false });
     // 不是這裡在捲（鍵盤、拖捲軸、程式捲動）：目標跟著現在的位置
     addEventListener("scroll", () => { if (!run) tgt = cur = scrollY; }, { passive: true });
+    addEventListener("hashchange", stop);
     addEventListener("resize", () => { tgt = Math.min(tgt, max()); });
     const to = y => {
       const b = Math.max(0, Math.min(max(), y)), a = scrollY;
@@ -219,7 +251,7 @@
       history.pushState(null, "", u.href); // 用完整網址：頁面有 <base> 時只寫 #id 會跳到別的路徑
       toEl(el);
     });
-    smoothApi = { to, toEl };
+    smoothApi = { to, toEl, stop };
     return smoothApi;
   }
 
@@ -252,5 +284,5 @@
     });
   }
 
-  return { SPRING, reduce, pop, countTo, done, announce, seg, reveal, smooth, heads };
+  return { SPRING, reduce, pop, countTo, done, announce, seg, reveal, enter, smooth, heads };
 });

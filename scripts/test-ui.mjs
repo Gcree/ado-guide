@@ -1146,7 +1146,8 @@ await test("巡演專頁（tour/utattemita-2027/）：首頁橫幅導流、倒�
   assert.equal(await page.getAttribute(".tour-venue-3d", "href"), "venue/ariake-arena/", "東京有明場次應連到站內的 3D 場館頁");
   assert.equal(await page.getAttribute(".tour-venue-3d", "target"), null, "站內連結不開新分頁");
   assert.equal(await page.locator("#show-tokyo-2 .tour-day-label").textContent(), "Day 2", "同場館第二天應標 Day 2");
-  // 翻滾轉環：拖一下會轉（左右拖改變 rotateY），不會因為拖曳就進歌曲頁
+  // 翻滾轉環：等跨頁 View Transition 結束後再拖一下會轉（左右拖改變 rotateY），不會因為拖曳就進歌曲頁
+  await page.waitForFunction(() => !document.documentElement.dataset.vt);
   const ringY = () => page.evaluate(() => +(/rotateY\((-?[\d.]+)deg\)/.exec(document.querySelector(".tb-ring").style.transform) || [0, 0])[1]);
   const tbBox = await page.locator("#tourTumble").boundingBox();
   const y0 = await ringY();
