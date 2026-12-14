@@ -531,7 +531,7 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
     scene, camera, U, st, front, trussY: TRUSS_Y, zBack, venue,
     mobile, reduce, glowTex: adoGlowTex
   });
-  let fireAt = -99, lastT = 0, house = 1, houseTo = 1, showOn = false, showSrc = null, bootAt = -1;
+  let fireAt = -99, fireAge = 99, lastT = 0, house = 1, houseTo = 1, showOn = false, showSrc = null, bootAt = -1;
   let shock = 0, perfTier = mobile ? 1 : 2, lastShowS = null, handheldWasOn = false;
   function setPen(cols) {
     const c = setPenUniforms(U, cols && cols.length ? cols : ["#02b4f5", "#f8fafc"]);
@@ -599,11 +599,12 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
     lastShowS = s;
     applyShowState(U, s);
     led.update(now, dt, s, showOn);
-    if (s.fire) { fireAt = s.t; shock = Math.max(shock, 0.95); }
+    if (s.fire) { fireAt = s.t; fireAge = 0.02; shock = Math.max(shock, 0.95); }
+    else if (fireAt > s.t + 0.5) { fireAt = -99; fireAge = 99; }     // 倒帶到噴火之前：火柱收掉
+    else if (fireAge < 3) fireAge += dt;
     shock = Math.max(0, shock - dt * 1.9);
-    if (fireAt > s.t + 0.5) fireAt = -99;                       // 倒帶到噴火之前：火柱收掉
     lastT = s.t;
-    const life = s.t - fireAt, flameOn = applyFire(U, life);
+    const flameOn = applyFire(U, fireAge);
     flames.forEach(m => { m.visible = flameOn; });
     venueFx.update(dt, showOn, s, house);
     immersion.update(dt, showOn, s, { house, mode, cmp, pr: pixelRatio });
@@ -1235,7 +1236,7 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
     setSideText: o => led.setLine(o),
     setSideSong: o => led.setSong(o),
     setSideInfo: o => led.setInfo(o),
-    fire() { fireAt = lastT > 0 ? lastT : performance.now() / 1000; shock = 1; venueFx.triggerWater(); immersion.launchConfetti(); },
+    fire() { fireAt = lastT > 0 ? lastT : performance.now() / 1000; fireAge = 0.02; shock = 1; venueFx.triggerWater(); immersion.launchConfetti(); },
     pump: () => immersion.pump(),
     confetti: () => immersion.launchConfetti(),
     resize,

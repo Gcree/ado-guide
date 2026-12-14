@@ -103,7 +103,7 @@
   // fire 是 true 的那一幀要噴火柱（播過副歌高潮；倒回高潮前再播到會再噴）
   function createShow(song, opts) {
     var sh = prepare(song), still = !!(opts && opts.still);
-    var raise = 0.35, clap = 0, jump = 0, fired = false;
+    var raise = 0.35, clap = 0, jump = 0, fired = false, prevT = -1;
     return {
       song: sh,
       step: function (t, playing, dt) {
@@ -114,8 +114,11 @@
         var fire = false, cx = sh.climax;
         if (cx != null) {
           if (t < cx - 0.3) fired = false;
-          else if (playing && !fired && t >= cx - 0.05 && t < cx + 0.8) { fired = true; fire = true; }
+          else if (playing && !fired && ((t >= cx - 0.05 && t < cx + 0.8) || (prevT >= cx - 6 && prevT < cx - 0.05 && t >= cx - 0.05 && t < cx + 6))) {
+            fired = true; fire = true;
+          }
         }
+        prevT = t;
         return {
           t: t, swing: still ? 0 : g.swing, amp: still ? 0 : g.amp, hit: still ? 0 : g.hit, raise: raise,
           colIdx: g.colIdx, bright: g.bright, clap: clap, clapPulse: g.clapPulse, jump: still ? 0 : jump,

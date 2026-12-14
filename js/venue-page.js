@@ -729,8 +729,6 @@
     }
     el.hidden = !(cur || next);
   }
-  tickCountdown();
-  setInterval(tickCountdown, 1000);
 
   // ── 跟著一首歌看演出：選歌 → 載這首的逐句歌詞 → 播放時每一幀用 shared/show.js 算觀眾動作 ──
   // 時鐘：先用頁面自己的計時（沒有影片）；有影片時改用影片的時間
@@ -1696,6 +1694,9 @@
   setMode(s0 || sr ? "seat" : "over");
   var pv = s0 && V.parseAny(q.get("vs")), sv = pv && byCode.get(pv.block + "-" + pv.row + "-" + pv.num);
   if (sv) setVs(sv);
+  // 倒數放最後：開演中打開頁面會馬上熄場燈（ambBlackout），要等環境音（amb）那些變數都定義好
+  tickCountdown();
+  setInterval(tickCountdown, 1000);
 
   if (!hasGl()) show2d(T.noGl, false);
   else if (reduce) show2d(T.reduced, true);
