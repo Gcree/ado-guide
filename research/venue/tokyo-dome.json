@@ -1,0 +1,88 @@
+{
+  "id": "tokyo-dome",
+  "updated": "2026-12-14",
+  "note": "venues/tokyo-dome.js 每個數字的出處。official＝場館官方；press＝日本媒體現場報導；secondary＝第三方整理；estimate＝推估。Ado 2025 年在這裡舉辦 DOME TOUR 2025「よだか」，目前沒有 2027 巡演場次，場館頁是示意（productions/utattemita-2027.js 的 demoPast 配置）。",
+  "sources": [
+    {
+      "id": "tokyodome-official",
+      "kind": "official",
+      "title": "東京ドーム 施設概要・座席案内",
+      "publisher": "東京ドーム公式サイト",
+      "url": "https://www.tokyo-dome.co.jp/",
+      "accessed": "2026-12-14",
+      "usedFor": "兩翼 100m、中堅 122m、左右中間 110m、場內面積約 13,000㎡、天井高（グラウンド面起）61.69m、外野全壘打牆高約 4.0m"
+    },
+    {
+      "id": "tokyodome-seatchart-2023",
+      "kind": "official",
+      "title": "東京ドーム 座席表（2023 年改修後）",
+      "publisher": "東京ドーム公式サイト",
+      "url": "https://www.tokyo-dome.co.jp/",
+      "accessed": "2026-12-14",
+      "usedFor": "區號與排數：1F A01–A49（1–26 排，A01／A49 只有 15–40 排）、B02–B48（27 排起）、外野 F01–F20；BAL C01–C97（中間沒有 C49）；2F D01–D51、E06–E46（11 排起）；座號從本壘往兩側每區 20 號遞增"
+    },
+    {
+      "id": "twconcertview-tokyo",
+      "kind": "secondary",
+      "title": "Tokyo Dome 3D 座位視角",
+      "publisher": "twconcertview.com",
+      "url": "https://twconcertview.com/3d/tokyo-dome?show=std",
+      "accessed": "2026-12-14",
+      "usedFor": "對照每區排數、外野 F 區與 2F E 區的起訖、2F 一路繞到外野兩側；以官方座位表與 Matterport 掃描建模"
+    },
+    {
+      "id": "tokyodome-wiki",
+      "kind": "secondary",
+      "title": "東京ドーム 収容人数・スタンド・ゲート案内",
+      "publisher": "公開整理",
+      "url": "https://www.tokyo-dome.co.jp/",
+      "accessed": "2026-12-14",
+      "usedFor": "野球開催時約 43,500 席、演唱會最大約 55,000 人；1F 看台（A 1–26 排、B 27–47 排）、BAL 陽台（C 區）、2F 看台（D 1–10 排、E 11–33 排）；主要閘門 11／20–25／30–33／40–41"
+    },
+    {
+      "id": "yodaka-oricon",
+      "kind": "press",
+      "title": "Ado DOME TOUR 2025「よだか」東京ドーム公演レポート（2025-11-11／12）",
+      "publisher": "ORICON / Rittor Music / Real Sound",
+      "url": "https://realsound.jp/",
+      "accessed": "2026-12-14",
+      "usedFor": "2025-11-11／12 東京巨蛋公演配置：外野端主舞台、中央 LED 圓柱舞台、穹頂高空交叉雷射、中後段／安可搭乘造型氣球（はちゃん、鮪魚壽司）繞場"
+    }
+  ],
+  "facts": [
+    {
+      "key": "official.totalFixed",
+      "value": "43,500 席（模型 1F 26,276／BAL 1,836／2F 15,388），演唱會最大約 55,000 人",
+      "source": "tokyodome-wiki, tokyodome-official, estimate"
+    },
+    {
+      "key": "blocks",
+      "value": "304 區：A 49、B 47、C 96、D 51、E 41、F 20；每區最多 20 個座號",
+      "source": "tokyodome-seatchart-2023, twconcertview-tokyo"
+    },
+    {
+      "key": "levelSplit",
+      "value": "BAL 1,836 席依 C 區排數×每排席數算出；1F／2F 其餘席數依兩層區塊容量比例分配，是推估",
+      "source": "estimate"
+    },
+    {
+      "key": "floor",
+      "value": "棒球場（兩翼 100m、中堅 122m、天井高 61.69m）",
+      "source": "tokyodome-official"
+    },
+    {
+      "key": "stage.yodaka",
+      "value": "外野主舞台＋LED 圓柱＋高空交叉雷射＋大氣球繞場；中外野 F02–F07 推測不賣；地板 A–F × 1–8 區",
+      "source": "yodaka-oricon, estimate"
+    }
+  ],
+  "checks": [
+    "固定看台 43,500 席、BAL 1,836、區數 A49／B47／C96／D51／E41／F20、A01 15–40 排、B25 27–39 排、E26 11–33 排、F10 5–10 排與座號方向（shared/venue.test.mjs）",
+    "validate：0 錯誤，每席間距 0.54–0.58m，無重疊、看台不落在地板、離屋頂 ≥2.2m（scripts/check-data.mjs）"
+  ],
+  "open": [
+    "官方 1F／2F 各自的席數（目前依容量比例推估）",
+    "エキサイトシート（G 區）與包廂未建模",
+    "Ado 2025「よだか」東京巨蛋公演實際地板分區圖與注釈付き指定席範圍"
+  ]
+}

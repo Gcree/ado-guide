@@ -7,7 +7,6 @@
   "use strict";
 
   const r2 = n => Math.round(n * 100) / 100;
-  const inRanges = (n, ranges) => ranges.some(([a, b]) => n >= a && n <= b);
 
   // like + rot180：複製另一區的段，位置和方向都轉 180 度（x, z → -x, -z）
   function resolveBlock(venue, block) {
@@ -182,21 +181,42 @@
     const hw = f.w / 2, hd = f.d / 2, ch = f.chamfer || 0;
     return [[-hw + ch, -hd], [hw - ch, -hd], [hw, -hd + ch], [hw, hd - ch], [hw - ch, hd], [-hw + ch, hd], [-hw, hd - ch], [-hw, -hd + ch]];
   }
-  // 這一點在地板上嗎（inset：離地板邊緣至少幾公尺）
-  function onFloor(venue, x, z, inset = 0) {
-    const poly = floorPoly(venue);
+  // 多邊形包圍盒快取＋快速點在多邊形內判斷（省去重複 Math.hypot 開根號與反覆建陣列）
+  const polyBoxCache = new WeakMap();
+  function polyBox(poly) {
+    let b = polyBoxCache.get(poly);
+    if (b) return b;
+    let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+    for (let i = 0; i < poly.length; i++) {
+      const px = poly[i][0], pz = poly[i][1];
+      if (px < x0) x0 = px; if (px > x1) x1 = px;
+      if (pz < z0) z0 = pz; if (pz > z1) z1 = pz;
+    }
+    b = [x0, x1, z0, z1];
+    polyBoxCache.set(poly, b);
+    return b;
+  }
+  function pointInPoly(poly, box, x, z, inset, inset2) {
+    if (x < box[0] + inset || x > box[1] - inset || z < box[2] + inset || z > box[3] - inset) return false;
     let inside = false;
     for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
-      const [xi, zi] = poly[i], [xj, zj] = poly[j];
+      const xi = poly[i][0], zi = poly[i][1], xj = poly[j][0], zj = poly[j][1];
       if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) inside = !inside;
     }
     if (!inside || !inset) return inside;
     for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
-      const [ax, az] = poly[j], [bx, bz] = poly[i], dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz || 1;
-      const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l2));
-      if (Math.hypot(x - ax - t * dx, z - az - t * dz) < inset) return false;
+      const ax = poly[j][0], az = poly[j][1], dx = poly[i][0] - ax, dz = poly[i][1] - az, l2 = dx * dx + dz * dz || 1;
+      let t = ((x - ax) * dx + (z - az) * dz) / l2;
+      if (t < 0) t = 0; else if (t > 1) t = 1;
+      const rx = x - ax - t * dx, rz = z - az - t * dz;
+      if (rx * rx + rz * rz < inset2) return false;
     }
     return true;
+  }
+  // 這一點在地板上嗎（inset：離地板邊緣至少幾公尺）
+  function onFloor(venue, x, z, inset = 0) {
+    const poly = floorPoly(venue);
+    return pointInPoly(poly, polyBox(poly), x, z, inset, inset * inset);
   }
 
   // ── 沿著一條前緣曲線排一圈看台（棒球場、田徑場：大巨蛋、世運）──
@@ -233,7 +253,10 @@
   }
   // 一圈看台的工具：put(ids, weights, total, s0, s1, spec, label) 把基準線上 s0–s1 這一段分給 ids 這幾區
   //   每一層沿自己那一圈（前緣往外退 spec.off 公尺）照寬度權重分（本壘後面那種圓弧退得越遠越長，照基準線分的話上層會被拉得很寬）；
-  //   席數照「扣掉走道的寬度」分（窄的區少一點），加起來剛好是 total。回傳 { blocks, meta, put }
+  //   席數照「扣掉走道的寬度 × 排數」分（窄的區、排少的區少一點），加起來剛好是 total。回傳 { blocks, meta, put, cap }
+  //   ids 裡寫 null：那一段留空（包廂、バックスクリーン），佔寬度但沒有座位、不產生區
+  //   spec.each(id, i)：每一區自己的設定，蓋掉 spec（rows、rowStart、lead、num0、numAlong）；寫 seats 就照它給（官方逐區席數）
+  //   cap(ids, weights, s0, s1, spec)：同樣的切法算「可用寬度 × 排數」，給好幾段看台照比例分一層的總席數；spans(…)：每區在基準線上的弧長範圍
   function ringStands(P) {
     const blocks = [], meta = {}, tiers = {};
     function tier(off) {
@@ -242,52 +265,167 @@
       for (let s = 0; s <= P.len + 1e-6; s += 0.5) pts.push(P.at(s, off).p);
       for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
       const at = s => { const i = Math.max(0, Math.min(cum.length - 2, Math.floor(s / 0.5))); return cum[i] + (cum[i + 1] - cum[i]) * (s / 0.5 - i); };
-      return (tiers[off] = { P: ringPath(pts), at });
+      // inv：這一層的長度 → 基準線的弧長（at 的反函數）
+      const inv = L => {
+        let lo = 0, hi = cum.length - 1;
+        while (hi - lo > 1) { const m = (lo + hi) >> 1; if (cum[m] <= L) lo = m; else hi = m; }
+        return (lo + (L - cum[lo]) / ((cum[hi] - cum[lo]) || 1)) * 0.5;
+      };
+      return (tiers[off] = { P: ringPath(pts), at, inv });
+    }
+    // spec.balance：weights 是「每區平均每排多寬」的比例，不是前緣多長（彎道、轉角的區往後展開得多，前緣就給窄一點）
+    function meanRowWidth(T, s, l, sp) {
+      if (!sp.wedge) return Math.max(0.5, Math.hypot(...[0, 1].map(k => T.P.at(s + l, 0).p[k] - T.P.at(s, 0).p[k])) - (sp.aisle == null ? 1 : sp.aisle));
+      const w = ringRowWidths(T.P, { ...sp, s: [s, s + l], off: 0 });
+      return w.reduce((x, y) => x + y, 0) / Math.max(1, w.length);
+    }
+    function split(ids, weights, s0, s1, spec) {
+      const T = tier(spec.off), a = T.at(s0), b = T.at(s1);
+      const sp = ids.map((id, i) => (id == null ? null : { ...spec, ...(spec.each ? spec.each(id, i) : {}) }));
+      let ws = weights.slice();
+      const lensOf = w => { const W = w.reduce((x, y) => x + y, 0); return w.map(x => ((b - a) * x) / W); };
+      if (spec.balance) {
+        const free = ws.reduce((t, x, i) => t + (sp[i] ? x : 0), 0);
+        for (let it = 0; it < 12; it++) {
+          const ls = lensOf(ws);
+          let at = a;
+          const m = ls.map((l, i) => { const s = at; at += l; return sp[i] ? meanRowWidth(T, s, l, sp[i]) : 0; });
+          const k = m.reduce((t, x, i) => t + (sp[i] ? x : 0), 0) / free;
+          ws = ws.map((x, i) => (sp[i] ? x * Math.pow((weights[i] * k) / Math.max(0.3, m[i]), 0.7) : x));
+          const f = ws.reduce((t, x, i) => t + (sp[i] ? x : 0), 0);
+          ws = ws.map((x, i) => (sp[i] ? (x * free) / f : x));
+        }
+      }
+      const lens = lensOf(ws);
+      let at = a;
+      const use = lens.map((l, i) => {
+        const s = at;
+        at += l;
+        if (!sp[i]) return 0;
+        if (sp[i].wedge) return ringRowWidths(T.P, { ...sp[i], s: [s, s + l], off: 0 }).reduce((x, y) => x + y, 0);
+        // 每區排數不同（each）才乘排數；大家一樣時不乘，跟以前的分法一模一樣
+        return Math.max(0.5, l - (sp[i].aisle == null ? 1 : sp[i].aisle)) * (spec.each ? sp[i].rows || 1 : 1);
+      });
+      return { T, a, lens, sp, use, U: use.reduce((x, y) => x + y, 0) };
+    }
+    function cap(ids, weights, s0, s1, spec) {
+      return split(ids, weights, s0, s1, spec).U;
+    }
+    // 先看切出來每區在基準線上的弧長範圍（不產生區）：{ id: [s0, s1] }，給另一層對齊用
+    function spans(ids, weights, s0, s1, spec) {
+      const { T, a, lens } = split(ids, weights, s0, s1, spec), out = {};
+      let at = a;
+      ids.forEach((id, i) => { if (id != null) out[id] = [T.inv(at), T.inv(at + lens[i])]; at += lens[i]; });
+      return out;
     }
     function put(ids, weights, total, s0, s1, spec, label) {
-      const T = tier(spec.off), a = T.at(s0), b = T.at(s1);
-      const W = weights.reduce((x, y) => x + y, 0), lens = weights.map(w => ((b - a) * w) / W);
-      const use = lens.map(l => Math.max(0.5, l - (spec.aisle == null ? 1 : spec.aisle))), U = use.reduce((x, y) => x + y, 0);
-      let at = a, given = 0;
+      const { T, a, lens, sp, use, U } = split(ids, weights, s0, s1, spec);
+      // 每區席數：照可用寬度分；spec.maxPer：一排最多幾席（東京巨蛋每區只有 20 個號碼），超過的分給其他區
+      const n = ids.map((id, i) => (sp[i] && sp[i].seats == null ? (total * use[i]) / U : 0));
+      if (spec.maxPer) {
+        let at = a;
+        const lim = ids.map((id, i) => {
+          const s = at; at += lens[i];
+          if (!sp[i] || sp[i].seats != null) return Infinity;
+          const w = sp[i].wedge ? ringRowWidths(T.P, { ...sp[i], s: [s, s + lens[i]], off: 0 }) : Array(sp[i].rows || 1).fill(1);
+          return (spec.maxPer * w.reduce((x, y) => x + y, 0)) / Math.max(...w);
+        });
+        for (let it = 0; it < 20; it++) {
+          let extra = 0, room = 0;
+          n.forEach((x, i) => { if (x > lim[i]) { extra += x - lim[i]; n[i] = lim[i]; } else if (x < lim[i]) room += n[i]; });
+          if (extra < 1e-6) break;
+          n.forEach((x, i) => { if (x < lim[i] && room > 0) n[i] += (extra * x) / room; });
+        }
+      }
+      // 加起來剛好 total（固定席數的區不算）：沒有 maxPer 照舊（每區四捨五入、最後一區補差）；有 maxPer 用最大餘數法
+      let own;
+      if (spec.maxPer) {
+        own = n.map(Math.floor);
+        let left = Math.max(0, total - own.reduce((x, y) => x + y, 0));
+        n.map((x, i) => [x - own[i], i]).filter(([, i]) => sp[i] && sp[i].seats == null).sort((p, q) => q[0] - p[0] || q[1] - p[1])
+          .forEach(([, i]) => { if (left > 0) { own[i]++; left--; } });
+      } else {
+        const last = ids.reduce((k, id, i) => (sp[i] && sp[i].seats == null ? i : k), -1);
+        let given = 0;
+        own = n.map((x, i) => { if (!sp[i] || sp[i].seats != null) return 0; const k = i === last ? total - given : Math.round(x); given += k; return k; });
+      }
+      const spans = {};
+      let at = a;
       ids.forEach((id, i) => {
-        const seats = i === ids.length - 1 ? total - given : Math.round((total * use[i]) / U);
-        given += seats;
-        const r = ringSection(T.P, { ...spec, id, s: [at, at + lens[i]], seats, off: 0, label: label(id) });
+        if (id == null) { at += lens[i]; return; }
+        const seats = sp[i].seats != null ? sp[i].seats : own[i];
+        const r = ringSection(T.P, { ...sp[i], id, s: [at, at + lens[i]], seats, off: 0, label: label(id) });
         blocks.push(r.block); meta[id] = r.meta;
+        spans[id] = [T.inv(at), T.inv(at + lens[i])];
         at += lens[i];
       });
+      return spans;
     }
-    return { blocks, meta, put };
+    return { blocks, meta, put, cap, spans };
+  }
+  // wedge 區每一排可用的長度：那一排退到的位置上、區兩端之間的直線距離扣掉走道
+  function ringRowWidths(P, sp) {
+    const [s0, s1] = sp.s, lead = sp.lead || 0, aisle = sp.aisle == null ? 1 : sp.aisle, out = [];
+    for (let i = 0; i < sp.rows; i++) {
+      const d = sp.off + (lead + i) * sp.dd, a = P.at(s0, d).p, b = P.at(s1, d).p;
+      out.push(Math.max(0, Math.hypot(b[0] - a[0], b[1] - a[1]) - aisle));
+    }
+    return out;
+  }
+  // n 席照 w 的比例分給每一排（最大餘數法），加起來剛好 n
+  function splitRows(n, w) {
+    const W = w.reduce((x, y) => x + y, 0) || 1, raw = w.map(x => (n * x) / W), k = raw.map(Math.floor);
+    let left = n - k.reduce((x, y) => x + y, 0);
+    raw.map((x, i) => [x - k[i], i]).sort((p, q) => q[0] - p[0] || q[1] - p[1]).forEach(([, i]) => { if (left > 0) { k[i]++; left--; } });
+    return k;
   }
   function ringSection(P, sp) {
     const [s0, s1] = sp.s, a = P.at(s0, sp.off).p, b = P.at(s1, sp.off).p, m = P.at((s0 + s1) / 2, sp.off);
     const chord = Math.hypot(b[0] - a[0], b[1] - a[1]), width = chord - (sp.aisle == null ? 1 : sp.aisle);
     // 排數：沒寫就照寬度算（每席至少 0.46m，排越少越好）
-    const rows = sp.rows || Math.ceil(sp.seats / (Math.floor(width / 0.46) + 1)), per = Math.ceil(sp.seats / rows);
-    const pitch = Math.min(sp.pitch || 0.5, width / Math.max(1, per - 1));
+    const rows = sp.rows || Math.ceil(sp.seats / (Math.floor(width / 0.46) + 1));
+    // wedge：每排的長度照那一排的位置量（看台往後展開，後排比前排長），席數照長度分給每一排（排數一定是 rows）
+    const kRow = sp.wedge ? splitRows(sp.seats, ringRowWidths(P, sp)) : null;
+    const per = kRow ? Math.max(...kRow) : Math.ceil(sp.seats / rows);
+    const wRow = kRow ? ringRowWidths(P, sp) : null;
+    const pitch = kRow
+      ? Math.min(sp.pitch || 0.5, ...kRow.map((k, i) => (k > 1 ? wRow[i] / (k - 1) : Infinity)))
+      : Math.min(sp.pitch || 0.5, width / Math.max(1, per - 1));
     if (pitch < 0.42) throw new Error(`${sp.id} 太窄：${r2(width)}m 要排 ${per} 席（${rows} 排）`);
     // 號碼面向場內從左到右：面向場內（-n）時右手邊是 (n.z, -n.x)
+    //   numAlong：+1 號碼往弧長變大的方向增加、-1 往變小的方向（東京巨蛋、京瓷巨蛋的座號從本壘往外數，一壘側、三壘側方向相反）
     let dir = [(b[0] - a[0]) / chord, (b[1] - a[1]) / chord];
-    if (dir[0] * m.n[1] - dir[1] * m.n[0] < 0) dir = [-dir[0], -dir[1]];
-    const full = Math.floor(sp.seats / per), rem = sp.seats - full * per;
+    if (sp.numAlong) { if (sp.numAlong < 0) dir = [-dir[0], -dir[1]]; }
+    else if (dir[0] * m.n[1] - dir[1] * m.n[0] < 0) dir = [-dir[0], -dir[1]];
+    // exactRows：排數一定是 rows（每排平均分，多出來的放後排；後排比較長），不然最後一排可能被併掉
+    const even = kRow || (sp.exactRows && sp.rows);
+    const full = even ? sp.rows : Math.floor(sp.seats / per), rem = even ? 0 : sp.seats - full * per;
     const nRows = full + (rem ? 1 : 0);
     // 排號：從 rowStart 開始（預設 1；林口的 3F 從第 0 排）；reverse：最前排號碼最大、往後遞減（林口 2F 最前排是第 15 排）
-    const r0 = sp.rowStart == null ? 1 : sp.rowStart, rN = r0 + nRows - 1;
+    //   lead：前面空幾排（東京巨蛋 A02 從第 20 排開始：前 19 排的位置空著，第 20 排在原本第 20 排的地方）
+    //   num0：第一個座號（預設 1；東京巨蛋每區 20 號：A24 是 21–40 號）
+    const r0 = sp.rowStart == null ? 1 : sp.rowStart, rN = r0 + nRows - 1, lead = sp.lead || 0, n0 = sp.num0 == null ? 1 : sp.num0;
     const rowNo = i => (sp.reverse ? rN - i : r0 + i);          // i：從前面數第幾排（0 起）
     const rowSeats = {};
-    for (let i = 0; i < full; i++) rowSeats[rowNo(i)] = [[1, per]];
-    if (rem) { const lo = 1 + Math.floor((per - rem) / 2); rowSeats[rowNo(full)] = [[lo, lo + rem - 1]]; }
-    const back = (nRows - 1);
+    if (even) {
+      const base = Math.floor(sp.seats / sp.rows), extra = sp.seats - base * sp.rows;
+      for (let i = 0; i < full; i++) {
+        const k = kRow ? kRow[i] : base + (i >= full - extra ? 1 : 0), lo = n0 + Math.floor((per - k) / 2);
+        if (k > 0) rowSeats[rowNo(i)] = [[lo, lo + k - 1]];
+      }
+    } else for (let i = 0; i < full; i++) rowSeats[rowNo(i)] = [[n0, n0 + per - 1]];
+    if (rem) { const lo = n0 + Math.floor((per - rem) / 2); rowSeats[rowNo(full)] = [[lo, lo + rem - 1]]; }
+    const back = (nRows - 1), y0 = sp.y0 + lead * sp.dy, d0 = lead * sp.dd;
     const band = sp.reverse
-      ? { rows: [r0, rN], d0: back * sp.dd, dd: -sp.dd, y0: sp.y0 + back * sp.dy, dy: -sp.dy }
-      : { rows: [r0, rN], d0: 0, dd: sp.dd, y0: sp.y0, dy: sp.dy };
+      ? { rows: [r0, rN], d0: d0 + back * sp.dd, dd: -sp.dd, y0: y0 + back * sp.dy, dy: -sp.dy }
+      : { rows: [r0, rN], d0, dd: sp.dd, y0, dy: sp.dy };
     const part = {
-      c: [r2(m.p[0]), r2(m.p[1])], dir: [dir[0], dir[1]], slots: [1, per], pitch: r2(pitch),
+      c: [r2(m.p[0]), r2(m.p[1])], dir: [dir[0], dir[1]], slots: [n0, n0 + per - 1], pitch: r2(pitch),
       bands: [{ ...band, level: sp.level, seats: [], rowSeats }]
     };
     return {
       block: { id: sp.id, level: sp.level, label: sp.label, parts: [part] },
-      meta: { width: r2(width), depth: r2(nRows * sp.dd), back: r2(sp.y0 + (nRows - 1) * sp.dy), pitch: r2(pitch), rows: nRows, per }
+      meta: { width: r2(width), depth: r2((lead + nRows) * sp.dd), back: r2(y0 + (nRows - 1) * sp.dy), pitch: r2(pitch), rows: nRows, per }
     };
   }
 
@@ -326,7 +464,35 @@
     };
   }
 
-  // 迷你座位圖：俯視，舞台在上（-z 往上）。每區一個 <g data-block>，每段畫成一塊多邊形；可選畫每個座位的點
+  // 凸四邊形重疊判斷（SAT，含間距 gap 公尺）
+  function polysOverlap(a, b, gap) {
+    let ax0 = Infinity, ax1 = -Infinity, az0 = Infinity, az1 = -Infinity;
+    let bx0 = Infinity, bx1 = -Infinity, bz0 = Infinity, bz1 = -Infinity;
+    for (let i = 0; i < a.length; i++) {
+      if (a[i][0] < ax0) ax0 = a[i][0]; if (a[i][0] > ax1) ax1 = a[i][0];
+      if (a[i][1] < az0) az0 = a[i][1]; if (a[i][1] > az1) az1 = a[i][1];
+    }
+    for (let i = 0; i < b.length; i++) {
+      if (b[i][0] < bx0) bx0 = b[i][0]; if (b[i][0] > bx1) bx1 = b[i][0];
+      if (b[i][1] < bz0) bz0 = b[i][1]; if (b[i][1] > bz1) bz1 = b[i][1];
+    }
+    if (ax1 + gap <= bx0 || bx1 + gap <= ax0 || az1 + gap <= bz0 || bz1 + gap <= az0) return false;
+    for (const P of [a, b]) {
+      for (let i = 0; i < P.length; i++) {
+        const p = P[i], q = P[(i + 1) % P.length];
+        const ex = -(q[1] - p[1]), ez = q[0] - p[0], el = Math.hypot(ex, ez);
+        if (el < 1e-6) continue;
+        const ux = ex / el, uz = ez / el;
+        let minA = Infinity, maxA = -Infinity, minB = Infinity, maxB = -Infinity;
+        for (let k = 0; k < a.length; k++) { const pr = a[k][0] * ux + a[k][1] * uz; if (pr < minA) minA = pr; if (pr > maxA) maxA = pr; }
+        for (let k = 0; k < b.length; k++) { const pr = b[k][0] * ux + b[k][1] * uz; if (pr < minB) minB = pr; if (pr > maxB) maxB = pr; }
+        if (maxA + gap <= minB || maxB + gap <= minA) return false;
+      }
+    }
+    return true;
+  }
+
+  // 迷你座位圖：俯視，舞台在上（-z 往上）。每區一個 <g data-block>，每段畫成一塊多邊形；上下層重疊時在 2D 往外展開，不改動 3D 座標
   function mapSvg(venue, opts = {}) {
     const scale = opts.scale || 6;
     const pad = 4;
@@ -334,26 +500,25 @@
     const X = x => r2((x + W) * scale), Y = z => r2((z + D) * scale);
     const floorPts = floorPoly(venue);
     const pts = arr => arr.map(([x, z]) => `${X(x)},${Y(z)}`).join(" ");
-    const parts = [];
-    parts.push(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${r2(2 * W * scale)} ${r2(2 * D * scale)}" class="venue-map" role="img" aria-label="${opts.label || venue.name.zh}">`);
-    parts.push(`<polygon class="vm-floor" points="${pts(floorPts)}"/>`);
     const seats = opts.seats || buildSeats(venue);
-    // 上層先畫、2F 最後畫：短邊的 2F A／C 疊在 3F E／G 底下，這樣才點得到
-    const order = blocks(venue).filter(b => !opts.levels || opts.levels.includes(b.level)).sort((a, b) => b.level.localeCompare(a.level));
-    for (const block of order) {
+
+    // 1. 先收集每個看台區的多邊形、標籤位置、最低高度與往外展開法線
+    const items = [];
+    for (const block of blocks(venue)) {
+      if (opts.levels && !opts.levels.includes(block.level)) continue;
       const own = seats.filter(s => s.block === block.id);
       if (!own.length) continue;                                   // 這個配置沒用到的區（例如收起來的可動席）不畫
-      parts.push(`<g class="vm-block" data-block="${block.id}" data-level="${block.level}" tabindex="0" role="button" aria-label="${block.label[opts.lang || "zh"]}">`);
+      const polys = [];
+      let nxSum = 0, nzSum = 0;
       for (const kind of ["retractable", "fixed"]) {
         const ss = own.filter(s => s.kind === kind);
         if (!ss.length) continue;
-        // 每段各畫一塊：用這段座位在段座標裡的最小最大值圍成四邊形
         for (const part of block.parts.filter(p => (p.kind || "fixed") === kind)) {
           const n = outward(part);
-          const inPart = ss.filter(s => {
-            const off = slotOffsets(part);
-            return s.num in off && part.bands.some(b => s.row >= b.rows[0] && s.row <= b.rows[1]) && Math.abs((s.x - part.c[0]) * n[0] + (s.z - part.c[1]) * n[1]) < 20 && Math.abs((s.x - part.c[0]) * part.dir[0] + (s.z - part.c[1]) * part.dir[1] - off[s.num]) < 0.05;
-          });
+          const off = slotOffsets(part);
+          const inPart = ss.filter(s =>
+            s.num in off && part.bands.some(b => s.row >= b.rows[0] && s.row <= b.rows[1]) && Math.abs((s.x - part.c[0]) * n[0] + (s.z - part.c[1]) * n[1]) < 80 && Math.abs((s.x - part.c[0]) * part.dir[0] + (s.z - part.c[1]) * part.dir[1] - off[s.num]) < 0.05
+          );
           if (!inPart.length) continue;
           let a0 = Infinity, a1 = -Infinity, o0 = Infinity, o1 = -Infinity;
           for (const s of inPart) {
@@ -363,13 +528,91 @@
           }
           a0 -= 0.3; a1 += 0.3; o0 -= 0.45; o1 += 0.45;
           const P = (a, o) => [part.c[0] + part.dir[0] * a + n[0] * o, part.c[1] + part.dir[1] * a + n[1] * o];
-          parts.push(`<polygon class="vm-${kind}" points="${pts([P(a0, o0), P(a1, o0), P(a1, o1), P(a0, o1)])}"/>`);
+          polys.push({ kind, pts: [P(a0, o0), P(a1, o0), P(a1, o1), P(a0, o1)] });
+          nxSum += n[0]; nzSum += n[1];
         }
       }
-      // 區名放在固定席的中心（只有可動席的區用全部座位；被上層蓋住的區用資料裡的 mapLabel）
+      if (!polys.length) continue;
+      const nl = Math.hypot(nxSum, nzSum) || 1;
       const fixed = own.filter(s => s.kind === "fixed"), fx = fixed.length ? fixed : own;
       const [cx, cz] = block.mapLabel || [fx.reduce((a, s) => a + s.x, 0) / fx.length, fx.reduce((a, s) => a + s.z, 0) / fx.length];
-      parts.push(`<text class="vm-label" x="${X(cx)}" y="${Y(cz)}" text-anchor="middle" dominant-baseline="central">${blockName(venue, block.id)}</text>`);
+      let minY = Infinity;
+      for (let i = 0; i < own.length; i++) if (own[i].y < minY) minY = own[i].y;
+      items.push({ block, minY, polys, label: [cx, cz], n: [nxSum / nl, nzSum / nl], dx: 0, dz: 0 });
+    }
+
+    // 2. 依樓層由低到高計算 2D 往外展開距離（同樓層整圈一起推，避免層與層疊在一起）
+    const byLevel = new Map();
+    for (const it of items) {
+      let g = byLevel.get(it.block.level);
+      if (!g) { g = { minY: Infinity, items: [] }; byLevel.set(it.block.level, g); }
+      if (it.minY < g.minY) g.minY = it.minY;
+      g.items.push(it);
+    }
+    const tiers = [...byLevel.values()].sort((a, b) => a.minY - b.minY);
+    const placed = [];
+    for (const tier of tiers) {
+      let shift = 0;
+      if (placed.length) {
+        const clears = s => {
+          for (const it of tier.items) {
+            const dx = s * it.n[0], dz = s * it.n[1];
+            for (const p of it.polys) {
+              const shifted = p.pts.map(([x, z]) => [x + dx, z + dz]);
+              for (let j = 0; j < placed.length; j++) if (polysOverlap(shifted, placed[j], 1.2)) return false;
+            }
+          }
+          return true;
+        };
+        while (shift < 80 && !clears(shift)) shift += 0.5;
+      }
+      for (const it of tier.items) {
+        it.dx = r2(shift * it.n[0]);
+        it.dz = r2(shift * it.n[1]);
+        for (const p of it.polys) {
+          p.pts = p.pts.map(([x, z]) => [x + it.dx, z + it.dz]);
+          placed.push(p.pts);
+        }
+        it.label = [it.label[0] + it.dx, it.label[1] + it.dz];
+      }
+    }
+
+    // 3. 擴充 viewBox 包住所有展開後的看台（原本的 X/Y 座標與 floor/extra 完全不動）
+    let vx0 = 0, vy0 = 0, vx1 = r2(2 * W * scale), vy1 = r2(2 * D * scale);
+    const mPad = pad * scale;
+    for (const it of items) {
+      for (const p of it.polys) for (const [px, pz] of p.pts) {
+        const sx = X(px), sy = Y(pz);
+        if (sx - mPad < vx0) vx0 = r2(sx - mPad);
+        if (sx + mPad > vx1) vx1 = r2(sx + mPad);
+        if (sy - mPad < vy0) vy0 = r2(sy - mPad);
+        if (sy + mPad > vy1) vy1 = r2(sy + mPad);
+      }
+    }
+
+    const parts = [];
+    parts.push(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vx0} ${vy0} ${r2(vx1 - vx0)} ${r2(vy1 - vy0)}" class="venue-map" role="img" aria-label="${opts.label || venue.name.zh}">`);
+    parts.push(`<polygon class="vm-floor" points="${pts(floorPts)}"/>`);
+    const shiftMap = opts.dots ? new Map() : null;
+    // 上層先畫、2F 最後畫（維持既有的繪製順序）
+    const order = items.slice().sort((a, b) => b.block.level.localeCompare(a.block.level));
+    for (const it of order) {
+      const { block } = it;
+      const shAttr = (it.dx || it.dz) ? ` data-shift="${it.dx},${it.dz}"` : "";
+      if (shiftMap) shiftMap.set(block.id, [it.dx, it.dz]);
+      parts.push(`<g class="vm-block" data-block="${block.id}" data-level="${block.level}"${shAttr} tabindex="0" role="button" aria-label="${block.label[opts.lang || "zh"]}">`);
+      for (const p of it.polys) parts.push(`<polygon class="vm-${p.kind}" points="${pts(p.pts)}"/>`);
+      // venue.mapLabelFit：區很窄（東京巨蛋的陽台、京瓷巨蛋的區）時區名縮小到放得下，太小就不寫（點、滑過去還是看得到區名）
+      const name = blockName(venue, block.id);
+      let fs = 0;
+      if (venue.mapLabelFit) {
+        const wide = Math.max(...it.polys.map(p => Math.hypot(p.pts[1][0] - p.pts[0][0], p.pts[1][1] - p.pts[0][1])));
+        fs = Math.min(15, Math.floor((wide * scale) / (String(name).length * 0.62)));
+      }
+      if (!venue.mapLabelFit || fs >= 7) {
+        const fAttr = venue.mapLabelFit && fs < 15 ? ` style="font-size:${fs}px"` : "";
+        parts.push(`<text class="vm-label" x="${X(it.label[0])}" y="${Y(it.label[1])}" text-anchor="middle" dominant-baseline="central"${fAttr}>${name}</text>`);
+      }
       parts.push(`</g>`);
     }
     if (opts.dots) {
@@ -378,7 +621,8 @@
       const byLevel = {};
       for (const s of seats) {
         if (opts.levels && !opts.levels.includes(s.level)) continue;
-        (byLevel[s.level] = byLevel[s.level] || []).push(`M${Math.round(+X(s.x))} ${Math.round(+Y(s.z))}h0`);
+        const sh = shiftMap.get(s.block) || [0, 0];
+        (byLevel[s.level] = byLevel[s.level] || []).push(`M${Math.round(+X(s.x + sh[0]))} ${Math.round(+Y(s.z + sh[1]))}h0`);
       }
       for (const lv of Object.keys(byLevel).sort()) parts.push(`<path class="vm-seat vm-${lv}" d="${byLevel[lv].join("")}"/>`);
       parts.push(`</g>`);
@@ -424,8 +668,10 @@
     const f = layout(venue, prod).floor;
     if (!f) return [];
     const out = [];
-    const hw = venue.floor.w / 2, hd = venue.floor.d / 2, ch = venue.floor.chamfer || 0, m = f.fit || 0, z00 = origin(venue, prod);
-    const inside = (x, z) => !m || (venue.floor.shape ? onFloor(venue, x, z, m)
+    const hw = venue.floor.w / 2, hd = venue.floor.d / 2, ch = venue.floor.chamfer || 0, m = f.fit || 0, m2 = m * m, z00 = origin(venue, prod);
+    const poly = m && venue.floor.shape ? venue.floor.shape : null;
+    const box = poly ? polyBox(poly) : null;
+    const inside = (x, z) => !m || (poly ? pointInPoly(poly, box, x, z, m, m2)
       : Math.abs(x) <= hw - m + 1e-6 && Math.abs(z) <= hd - m + 1e-6 && Math.abs(x) + Math.abs(z) <= hw + hd - ch - m * Math.SQRT2 + 1e-6);
     const widths = f.cols.map(n => (n - 1) * f.pitch);
     const total = widths.reduce((a, b) => a + b, 0) + f.colAisle * (f.cols.length - 1);
@@ -686,10 +932,11 @@
     return ss.reduce((best, s) => (Math.hypot(s.x - cx, s.y - cy, s.z - cz) < Math.hypot(best.x - cx, best.y - cy, best.z - cz) ? s : best));
   }
 
-  // 解析座位代號：看台「D-20-70」「d 20 70」；地板「A2-5-12」；名古屋ブリージア「BE1-12-20」（兩個字母，跟地板 E1 分開）
+  // 解析座位代號：看台「D-20-70」「d 20 70」「S13B 22 10」；地板「A2-5-12」；名古屋ブリージア「BE1-12-20」（兩個字母，跟地板 E1 分開）
   function parseAny(str) {
     const t = String(str || "").trim().toUpperCase().replace(/^平面/, "").replace(/^特(?=[A-Z])/, "").replace(/\s*[區排号號]\s*/g, " ").trim();
-    const fl = t.match(/^([A-Z]{1,2}\d{1,2})\s*[-\s]\s*(\d{1,2})\s*[-\s]\s*(\d{1,3})$/);
+    // 區名：1–2 個字母＋1–3 位數字（京瓷巨蛋的區號是那區最小的座號：V201、RR121）
+    const fl = t.match(/^([A-Z]{1,2}\d{1,3}[A-Z]?)\s*[-\s]\s*(\d{1,2})\s*[-\s]\s*(\d{1,3})$/);
     if (fl) return { block: fl[1], row: +fl[2], num: +fl[3] };
     return parseSeat(t);
   }

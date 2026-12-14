@@ -802,6 +802,15 @@ await test("示意場館（臺北大巨蛋、世運、林口）：沒有場次�
   await page.fill("#venueCode", "平面特C區 3排 20號");
   await page.press("#venueCode", "Enter");
   await page.waitForFunction(() => /地板 C 區 3 排 20 號/.test(document.getElementById("venueSeatName").textContent));
+  // よだか雙巨蛋：東京巨蛋、京瓷巨蛋大阪（2025「よだか」示意）
+  await page.goto(BASE + "venue/tokyo-dome/?seat=A10-15-305");
+  assert.match(await page.textContent(".vf-venue .venue-tag"), /示意/);
+  assert.match(await page.textContent("#venueSeatName"), /A10 區 15 排 305 號/);
+  assert.deepEqual(await page.$$eval("#venueBlock optgroup", gs => gs.map(g => g.label)), ["地板", "1F", "2F", "BAL"]);
+  await page.goto(BASE + "venue/kyocera-dome-osaka/?seat=V201-10-205");
+  assert.match(await page.textContent(".vf-venue .venue-tag"), /示意/);
+  assert.match(await page.textContent("#venueSeatName"), /V201 區 10 排 205 號/);
+  assert.deepEqual(await page.$$eval("#venueBlock optgroup", gs => gs.map(g => g.label)), ["地板", "上段", "下段"]);
   // 3D 大場館專屬特效：大巨蛋高空交叉雷射扇＋大氣球繞場；世運開場螢幕對開門＋噴水柱＋台車繞場
   if (HAS_GL) {
     await page.goto(BASE + "venue/taipei-dome/?seat=208-5-10");
@@ -821,7 +830,7 @@ await test("示意場館（臺北大巨蛋、世運、林口）：沒有場次�
   // 首頁「3D 場館」卡挑的是有場次的場館
   await page.goto(BASE);
   assert.equal(await page.locator(".hl-plan .venue-map-thumb").count(), 1);
-  assert.doesNotMatch(await page.innerHTML(".hl-plan"), /data-block="(113|E08|Y2B-1)"/);
+  assert.doesNotMatch(await page.innerHTML(".hl-plan"), /data-block="(113|E08|Y2B-1|A10|V201)"/);
 });
 
 await test("場館列表頁：照國家 → 地區分組、每個場館一張有平面圖的卡、三種語言、場館頁連回列表", async page => {
@@ -835,11 +844,11 @@ await test("場館列表頁：照國家 → 地區分組、每個場館一張有
     assert.deepEqual(await page.$$eval(".venue-country-h", hs => hs.map(x => x.textContent.trim())), countries);
     assert.deepEqual(await page.$$eval(".venue-region-h", hs => hs.map(x => x.textContent.trim())), regions);
     const hrefs = await page.$$eval(".venue-card", as => as.map(a => a.getAttribute("href")));
-    assert.deepEqual(hrefs, ["venue/ariake-arena/", "venue/port-messe-nagoya/", "venue/asue-arena-osaka/", "venue/ntsu-arena/", "venue/taipei-dome/", "venue/kaohsiung-national-stadium/"]);
+    assert.deepEqual(hrefs, ["venue/ariake-arena/", "venue/tokyo-dome/", "venue/port-messe-nagoya/", "venue/asue-arena-osaka/", "venue/kyocera-dome-osaka/", "venue/ntsu-arena/", "venue/taipei-dome/", "venue/kaohsiung-national-stadium/"]);
     // 縮圖是場館平面圖：每張卡一張 SVG，有看台和舞台，不能被聚焦
     assert.ok((await page.$$eval(".venue-card", as => as.map(a => !!a.querySelector("svg.venue-map-thumb .vm-stage") && !a.querySelector("svg [tabindex]")))).every(Boolean));
-    // 台灣三個是示意場館（Ado 目前沒有排在那裡的場次）：卡片寫「尚無場次・示意」；林口 Ado 2025 年開過，寫「沒有新場次・示意」
-    assert.deepEqual(await page.$$eval(".venue-card.is-demo .venue-card-meta span:last-child", ss => ss.map(x => x.textContent.trim())), [demoPast, demo, demo]);
+    // 東蛋／京瓷／林口 2025 開過寫「沒有新場次・示意」；大巨蛋、世運寫「尚無場次・示意」
+    assert.deepEqual(await page.$$eval(".venue-card.is-demo .venue-card-meta span:last-child", ss => ss.map(x => x.textContent.trim())), [demoPast, demoPast, demoPast, demo, demo]);
   }
   await page.click('.venue-card[href="venue/asue-arena-osaka/"]');
   await page.waitForURL(/asue-arena-osaka/);
@@ -958,7 +967,7 @@ await test("全螢幕版面（有明）：整頁就是場館，沒有主站頂�
   assert.ok(await page.evaluate(() => document.getElementById("vfVenues").open), "切換場館是視窗");
   assert.ok(await page.locator('#vfVenues a[href="venue/asue-arena-osaka/"]').isVisible());
   await page.fill("#vfVenueQ", "大阪");
-  assert.equal(await page.locator("#vfVenues li[data-q]:visible").count(), 1);
+  assert.equal(await page.locator("#vfVenues li[data-q]:visible").count(), 2);
   await page.fill("#vfVenueQ", "台北");
   assert.ok(await page.locator('#vfVenues a[href="venue/taipei-dome/"]').isVisible(), "打「台北」要找得到臺北大巨蛋");
   await page.fill("#vfVenueQ", "zzzz");

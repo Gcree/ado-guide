@@ -297,3 +297,88 @@ test("林口體育館（示意場館）：看台照 Ado 2025 台北場的區名�
   assert.deepEqual(V.parseAny("平面特A區 3排 7號"), { block: "A", row: 3, num: 7 });
   assert.deepEqual(V.ticketsFor(PROD, floor[0], LK.id), [], "示意場館沒有票種");
 });
+
+test("東京巨蛋、京瓷巨蛋大阪（よだか雙巨蛋・示意場館）：官方分區、排數、座號與席數，圓柱氣球舞台正確", () => {
+  const TKY = require(path.join(root, "venues/tokyo-dome.js"));
+  const KYO = require(path.join(root, "venues/kyocera-dome-osaka.js"));
+  for (const v of [TKY, KYO]) assert.deepEqual(V.validate(v), [], v.id);
+  const seatsOf = v => V.buildSeats(v);
+  const tky = seatsOf(TKY), kyo = seatsOf(KYO);
+  const by = (seats, key) => seats.reduce((o, s) => ((o[key(s)] = (o[key(s)] || 0) + 1), o), {});
+  // 東京巨蛋：官方總數 43,500 席；陽台照每排席數算 1,836 席
+  assert.equal(tky.length, 43500);
+  assert.equal(by(tky, s => s.level).BAL, 1836);
+  // 官方座席表的分區：A01–A49、B02–B48、C01–C97（沒有 C49：本壘後方是包廂）、D01–D51、E06–E46、F01–F20
+  const blocksOf = seats => new Set(seats.map(s => s.block));
+  const tb = blocksOf(tky), count = (set, re) => [...set].filter(b => re.test(b)).length;
+  assert.deepEqual([count(tb, /^A/), count(tb, /^B/), count(tb, /^C/), count(tb, /^D/), count(tb, /^E/), count(tb, /^F/)], [49, 47, 96, 51, 41, 20]);
+  assert.ok(!tb.has("C49") && !tb.has("B01") && !tb.has("E05"));
+  const rowsOf = (seats, b) => { const r = [...new Set(seats.filter(s => s.block === b).map(s => s.row))].sort((x, y) => x - y); return [r[0], r[r.length - 1]]; };
+  assert.deepEqual(rowsOf(tky, "A02"), [20, 26], "A02 從第 20 排開始");
+  assert.deepEqual(rowsOf(tky, "A01"), [15, 40], "A01 在標竿旁 15–40 排");
+  assert.deepEqual(rowsOf(tky, "B25"), [27, 39]);
+  assert.deepEqual(rowsOf(tky, "D01"), [1, 1], "2F 繞進外野角，D01 只有第 1 排");
+  assert.deepEqual(rowsOf(tky, "E26"), [11, 33]);
+  assert.deepEqual(rowsOf(tky, "F10"), [5, 10], "バックスクリーン旁 F10 只有 5–10 排");
+  // 座號每區 20 號、從本壘往外數
+  const nums = (seats, b) => { const n = seats.filter(s => s.block === b).map(s => s.num); return [Math.min(...n), Math.max(...n)]; };
+  for (const [b, lo] of [["A25", 1], ["A24", 21], ["A26", 21], ["A10", 301], ["D26", 1], ["D01", 501], ["F01", 501], ["F10", 681]]) {
+    const [a, z] = nums(tky, b);
+    assert.ok(a >= lo && z < lo + 20, `${b} 座號 ${a}–${z} 應在 ${lo}–${lo + 19}`);
+  }
+  // 京瓷巨蛋：官方座位檢索的逐區席數
+  const kc = by(kyo, s => s.block);
+  assert.deepEqual([kc.V201, kc.MR81, kc.R481, kc.U221, kc.Y401, kc.P01, kc.C721], [187, 167, 158, 144, 79, 34, 106]);
+  assert.equal(kyo.length, 34364);
+  assert.deepEqual(by(kyo, s => s.level), { 下段: 21157, 上段: 13207 });
+  assert.deepEqual(rowsOf(kyo, "U381"), [14, 16], "前排 U381 只有 N–P 列");
+  assert.deepEqual(rowsOf(kyo, "R701"), [18, 33], "下段 18–33 排繞到外野");
+  assert.deepEqual(nums(kyo, "V201"), [201, 212]);
+  assert.deepEqual(nums(kyo, "A721"), [721, 736]);
+  for (const v of [TKY, KYO]) {
+    const all = V.allSeats(v, PROD), floor = all.filter(s => s.kind === "floor");
+    assert.ok(floor.length > 5000, `${v.id} 有地板座位`);
+    assert.ok(floor.every(s => V.onFloor(v, s.x, s.z)), `${v.id} 地板座位都在場內`);
+    assert.equal(new Set(all.map(V.seatCode)).size, all.length, `${v.id} 座號不重複`);
+    const lay = PROD.venues[v.id];
+    assert.ok(lay.demo && lay.demoPast === 2025 && lay.fx.roam === "balloon");
+    assert.ok(lay.behind.every(b => all.some(s => s.block === b)), `${v.id} 舞台後方的區都存在`);
+    assert.deepEqual(V.ticketsFor(PROD, floor[0], v.id), [], "示意場館沒有票種");
+  }
+  assert.deepEqual(V.parseAny("A10 15 305"), { block: "A10", row: 15, num: 305 });
+  assert.deepEqual(V.parseAny("V201 10 205"), { block: "V201", row: 10, num: 205 });
+  assert.deepEqual(V.parseAny("RR121 20 125"), { block: "RR121", row: 20, num: 125 });
+});
+
+test("2D 平面圖（mapSvg）：全站 8 座場館跨樓層不重疊，懸挑上層往外展開並帶 data-shift", () => {
+  const overlap = (a, b) => {
+    for (const Q of [a, b]) for (let i = 0; i < Q.length; i++) {
+      const p = Q[i], q = Q[(i + 1) % Q.length], ex = -(q[1] - p[1]), ez = q[0] - p[0], el = Math.hypot(ex, ez);
+      if (el < 1e-6) continue;
+      const ux = ex / el, uz = ez / el;
+      let a0 = Infinity, a1 = -Infinity, b0 = Infinity, b1 = -Infinity;
+      for (const x of a) { const d = x[0] * ux + x[1] * uz; if (d < a0) a0 = d; if (d > a1) a1 = d; }
+      for (const x of b) { const d = x[0] * ux + x[1] * uz; if (d < b0) b0 = d; if (d > b1) b1 = d; }
+      if (a1 <= b0 + 0.5 || b1 <= a0 + 0.5) return false;
+    }
+    return true;
+  };
+  for (const id of ["ariake-arena", "asue-arena-osaka", "port-messe-nagoya", "ntsu-arena", "taipei-dome", "kaohsiung-national-stadium", "tokyo-dome", "kyocera-dome-osaka"]) {
+    const v = require(path.join(root, "venues", `${id}.js`));
+    const seats = V.allSeats(v, PROD);
+    const svg = V.mapSvg(v, { seats, scale: 4 });
+    const groups = [...svg.matchAll(/<g class="vm-block" data-block="([^"]+)" data-level="([^"]+)"([^>]*)>([\s\S]*?)<\/g>/g)].map(m => ({
+      id: m[1], level: m[2], hasShift: /data-shift="/.test(m[3]),
+      polys: [...m[4].matchAll(/points="([^"]+)"/g)].map(p => p[1].split(" ").map(xy => xy.split(",").map(Number)))
+    }));
+    const expectedBlocks = new Set(seats.filter(s => s.kind !== "floor").map(s => s.block));
+    assert.equal(groups.length, expectedBlocks.size, `${id} 所有使用到的區都畫出來`);
+    for (let i = 0; i < groups.length; i++) for (let j = i + 1; j < groups.length; j++) {
+      if (groups[i].level === groups[j].level) continue;
+      for (const pa of groups[i].polys) for (const pb of groups[j].polys) {
+        assert.equal(overlap(pa, pb), false, `${id}: ${groups[i].id}(${groups[i].level}) 與 ${groups[j].id}(${groups[j].level}) 在 2D 平面圖重疊`);
+      }
+    }
+    if (id === "tokyo-dome") assert.ok(groups.some(g => g.level === "BAL" && g.hasShift) && groups.some(g => g.level === "2F" && g.hasShift));
+  }
+});

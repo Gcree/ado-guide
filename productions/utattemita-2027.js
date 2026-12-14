@@ -188,6 +188,60 @@
           rows: ["A", "C"], names: [["A", "B"], ["C", "D"]], cols: [40, 40], rowsPer: 28,
           z0: 17, dd: 0.9, pitch: 0.5, colAisle: 2.5, crossAisle: 2.5, fit: 1
         }
+      },
+      "tokyo-dome": {
+        demo: true, demoPast: 2025, demoBasis: { zh: "2025 年 DOME TOUR「よだか」東京巨蛋場", en: "2025 DOME TOUR 'Yodaka' Tokyo Dome", ja: "2025年DOME TOUR「よだか」東京ドーム" },
+        demoScreenSub: { zh: "2025 Ado よだか", en: "2025 Ado Yodaka", ja: "2025 Ado よだか" },
+        fx: { lasers: true, roam: "balloon" },
+        front: 7,
+        stage: { w: 60, d: 18, h: 2, setback: 1.5, panels: false,
+          riser: { w: 34, d: 6, h: 3, z: 0, boxes: [{ x: -6.5, w: 5, d: 4, h: 4 }, { x: 6.5, w: 5, d: 4, h: 4 }] },
+          hang: [[-8.6, 6, 1.6, 13], [8.6, 6, 1.6, 13]] },
+        cage: { shape: "round", w: 4, d: 4, h: 5, bars: 24, at: [0, 5, 4.5] },
+        screens: {
+          main: { w: 14, h: 13.5, at: [0, 11.75, 0.5] },
+          left: { w: 16, h: 21, at: [-19.5, 11, 2] },
+          right: { w: 16, h: 21, at: [19.5, 11, 2] },
+          stripL: { w: 1.2, h: 20, at: [-10.8, 10.5, 2.5], feed: "wall" },
+          stripR: { w: 1.2, h: 20, at: [10.8, 10.5, 2.5], feed: "wall" },
+          outerL: { w: 18, h: 24, at: [-37.5, 12.5, 6], yaw: 15, feed: "wall" },
+          outerR: { w: 18, h: 24, at: [37.5, 12.5, 6], yaw: -15, feed: "wall" }
+        },
+        // 中外野バックスクリーン兩側（F07–F14）在舞台正後方
+        behind: ["F07", "F08", "F09", "F10", "F11", "F12", "F13", "F14"],
+        floor: {
+          rows: ["A", "B", "C", "D", "E", "F"], cols: Array(8).fill(15), rowsPer: 12,
+          z0: 24, dd: 0.9, pitch: 0.5, colAisle: 2, crossAisle: 2.5, fit: 1
+        }
+      },
+      "kyocera-dome-osaka": {
+        demo: true, demoPast: 2025, demoBasis: { zh: "2025 年 DOME TOUR「よだか」京瓷巨蛋場", en: "2025 DOME TOUR 'Yodaka' Kyocera Dome", ja: "2025年DOME TOUR「よだか」京セラドーム大阪" },
+        demoScreenSub: { zh: "2025 Ado よだか", en: "2025 Ado Yodaka", ja: "2025 Ado よだか" },
+        fx: { lasers: true, roam: "balloon" },
+        front: 14,   // 看台是同心圓、中外野那端比較窄：舞台離圍牆 14m，兩側外螢幕才不會插進看台
+        stage: { w: 60, d: 18, h: 2, setback: 1.5, panels: false,
+          riser: { w: 34, d: 6, h: 3, z: 0, boxes: [{ x: -6.5, w: 5, d: 4, h: 4 }, { x: 6.5, w: 5, d: 4, h: 4 }] },
+          hang: [[-8.6, 6, 1.6, 13], [8.6, 6, 1.6, 13]] },
+        cage: { shape: "round", w: 4, d: 4, h: 5, bars: 24, at: [0, 5, 4.5] },
+        screens: {
+          main: { w: 14, h: 13.5, at: [0, 11.75, 0.5] },
+          left: { w: 16, h: 21, at: [-19.5, 11, 2] },
+          right: { w: 16, h: 21, at: [19.5, 11, 2] },
+          stripL: { w: 1.2, h: 20, at: [-10.8, 10.5, 2.5], feed: "wall" },
+          stripR: { w: 1.2, h: 20, at: [10.8, 10.5, 2.5], feed: "wall" },
+          outerL: { w: 18, h: 24, at: [-37.5, 12.5, 6], yaw: 15, feed: "wall" },
+          outerR: { w: 18, h: 24, at: [37.5, 12.5, 6], yaw: -15, feed: "wall" }
+        },
+        // 中外野左右各 30° 以內的下段 18–33 排與上段（舞台正後方）
+        behind: [
+          "R701", "R681", "R661", "R641", "R621", "R601", "A601", "A621", "A641", "A661", "A681", "A701", "A721",
+          "Y721", "Y701", "Y681", "Y661", "Y641", "Y621", "B621", "B641", "B661", "B681", "B701", "B721",
+          "X721", "X701", "X681", "X661", "X641", "X621", "C621", "C641", "C661", "C681", "C701", "C721"
+        ],
+        floor: {
+          rows: ["A", "B", "C", "D", "E", "F"], cols: Array(8).fill(14), rowsPer: 12,
+          z0: 24, dd: 0.9, pitch: 0.5, colAisle: 2, crossAisle: 2.5, fit: 1
+        }
       }
     },
 

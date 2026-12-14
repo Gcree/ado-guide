@@ -1,0 +1,74 @@
+{
+  "id": "kyocera-dome-osaka",
+  "updated": "2026-12-14",
+  "note": "venues/kyocera-dome-osaka.js 每個數字的出處。official＝場館官方；press＝日本媒體現場報導；estimate＝推估。Ado 2025 年在這裡舉辦 DOME TOUR 2025「よだか」，目前沒有 2027 巡演場次，場館頁是示意（productions/utattemita-2027.js 的 demoPast 配置）。",
+  "sources": [
+    {
+      "id": "kyocera-official",
+      "kind": "official",
+      "title": "京セラドーム大阪 施設概要・スタンド案内",
+      "publisher": "京セラドーム大阪公式サイト",
+      "url": "https://www.kyoceradome-osaka.jp/",
+      "accessed": "2026-12-14",
+      "usedFor": "職棒開催時固定看台約 36,220 席、演唱會最大約 55,000 人；兩翼 100m、中堅 122m、左右中間 116m、天井高 60m、場內面積 13,200㎡；下段看台（3F，1–36 通路）、上段看台（5F，51–68 通路）、ビスタルーム（6F–8F）與 3F 外周 1–14 閘門"
+    },
+    {
+      "id": "kyocera-seatsearch",
+      "kind": "official",
+      "title": "京セラドーム大阪 座席検索・座席表",
+      "publisher": "京セラドーム大阪公式サイト",
+      "url": "https://www.kyoceradome-osaka.jp/",
+      "accessed": "2026-12-14",
+      "usedFor": "區號、每區排數與席數：下段外野 U381–U50／D50–D381（A–P 排）、下段 V／MR／M／W（1–17 排）、R／RR／A（18–33 排）；上段 Y／B（1–6 排）、X／P01／C（7–16 排）；座號從區號起算往外遞增；座席檢索合計 34,522 席"
+    },
+    {
+      "id": "twconcertview-kyocera",
+      "kind": "secondary",
+      "title": "Kyocera Dome Osaka 3D 座位視角",
+      "publisher": "twconcertview.com",
+      "url": "https://twconcertview.com/3d/kyocera-dome-osaka",
+      "accessed": "2026-12-14",
+      "usedFor": "對照圓形碗狀看台、各區角度與上段高度（304 區）"
+    },
+    {
+      "id": "yodaka-osaka",
+      "kind": "press",
+      "title": "Ado DOME TOUR 2025「よだか」京セラドーム大阪公演（2025-11-22／23）",
+      "publisher": "ORICON / 音楽ナタリー",
+      "url": "https://natalie.mu/",
+      "accessed": "2026-12-14",
+      "usedFor": "2025-11-22／23 大阪場延續「よだか」巡演外野主舞台、LED 圓柱舞台、高空交叉雷射與造型氣球繞場配置"
+    }
+  ],
+  "facts": [
+    {
+      "key": "official.totalFixed",
+      "value": "模型 34,364 席（下段 21,157／上段 13,207）；官方座席檢索 34,522 席、職棒開催時約 36,220 席，演唱會最大約 55,000 人",
+      "source": "kyocera-seatsearch, kyocera-official"
+    },
+    {
+      "key": "blocks",
+      "value": "295 區：外野 A–P 排換成 1–16 排；上段比參考模型往外移約 4.2m，避免懸在外野地板上",
+      "source": "kyocera-seatsearch, twconcertview-kyocera, estimate"
+    },
+    {
+      "key": "floor",
+      "value": "棒球場（兩翼 100m、中堅 122m、天井高 60m）",
+      "source": "kyocera-official"
+    },
+    {
+      "key": "stage.yodaka",
+      "value": "外野主舞台＋LED 圓柱＋高空交叉雷射＋大氣球繞場；舞台後方 R701–R601、A601–A721、Y721–Y621、B621–B721、X721–X621、C621–C721 推測不賣；地板 A–F × 1–8 區",
+      "source": "yodaka-osaka, estimate"
+    }
+  ],
+  "checks": [
+    "每區席數 V201 187、MR81 167、R481 158、U221 144、Y401 79、P01 34、C721 106，合計 34,364；U381 14–16 排、R701 18–33 排、V201 座號 201–212（shared/venue.test.mjs）",
+    "validate：0 錯誤，無重疊、看台不落在地板、離屋頂 ≥2.2m（scripts/check-data.mjs）"
+  ],
+  "open": [
+    "模型比官方座席檢索少 158 席（34,364 vs 34,522）：有幾區的末排或通路缺口未逐席核對",
+    "ビスタルーム（包廂）未建模",
+    "Ado 2025「よだか」大阪公演實際地板分區圖與注釈付き指定席範圍"
+  ]
+}
