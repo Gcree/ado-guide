@@ -1737,38 +1737,45 @@ await test("試聽條：換到站內別頁從同一秒接著播；瀏覽器擋�
   assert.ok(!song || !song.on, "練歌頁不應接著播試聽");
 });
 
-await test("首頁訪客人數徽章：未設端點隱藏、有端點首次 POST +1、重整與跨語系沿用序號", async (page, ctx) => {
+await test("首頁訪客人數徽章：未設端點隱藏、有端點首次 POST +1、重整與跨語系沿用序號並同步總數", async (page, ctx) => {
   // 端點被擋／離線且無快取時維持 hidden，不報錯
   await page.goto(BASE);
   assert.equal(await page.getAttribute("#heroVisit", "hidden"), "", "離線／無快取時應維持 hidden");
 
   // 模擬實際對 https://ado.kuti.cc/api/visit 呼叫（預設 index.html 已設定該端點）
   let postHits = 0;
+  let getHits = 0;
+  let remoteCount = 1234;
   await ctx.route("https://ado.kuti.cc/api/visit*", async route => {
-    if (route.request().method() === "POST") postHits++;
+    const m = route.request().method();
+    if (m === "POST") postHits++;
+    if (m === "GET") getHits++;
     await route.fulfill({
       status: 200,
       contentType: "application/json",
       headers: { "Access-Control-Allow-Origin": "*" },
-      body: JSON.stringify({ count: 1234 })
+      body: JSON.stringify({ count: remoteCount })
     });
   });
   await page.goto(BASE);
   await page.waitForFunction(() => !document.getElementById("heroVisit").hidden);
   assert.equal(postHits, 1, "首次進入首頁應 POST 計數一次");
-  assert.equal((await page.textContent("#heroVisit")).trim(), "你是第 1,234 位來到這的 Ado 民");
+  assert.equal((await page.textContent("#heroVisit")).trim(), "你是第 1,234 位來到這的 Ado 民 共 1,234 位");
   assert.equal(await page.evaluate(() => localStorage.getItem("ado-visitor-nth")), "1234");
 
-  // 重整與切換英文／日文首頁：應直接使用 localStorage 序號，不再 POST
+  // 重整與切換英文／日文首頁：應沿用 localStorage 序號，只用 GET 同步最新總數、不再 POST
+  remoteCount = 1568;
   await page.reload();
-  await page.waitForFunction(() => !document.getElementById("heroVisit").hidden);
+  await page.waitForFunction(() => (document.getElementById("heroVisit")?.textContent || "").includes("1,568"));
   assert.equal(postHits, 1, "重整不應再次 POST");
+  assert.ok(getHits >= 1, "重整應透過 GET 同步最新總數");
+  assert.equal((await page.textContent("#heroVisit")).trim(), "你是第 1,234 位來到這的 Ado 民 共 1,568 位");
   await page.goto(BASE + "en/");
-  await page.waitForFunction(() => !document.getElementById("heroVisit").hidden);
-  assert.equal((await page.textContent("#heroVisit")).trim(), "You are Ado fan #1,234 to visit here");
+  await page.waitForFunction(() => (document.getElementById("heroVisit")?.textContent || "").includes("1,568"));
+  assert.equal((await page.textContent("#heroVisit")).trim(), "You are Ado fan #1,234 to visit here 1,568 total");
   await page.goto(BASE + "jp/");
-  await page.waitForFunction(() => !document.getElementById("heroVisit").hidden);
-  assert.equal((await page.textContent("#heroVisit")).trim(), "あなたはここを訪れた 1,234 人目の Ado 民です");
+  await page.waitForFunction(() => (document.getElementById("heroVisit")?.textContent || "").includes("1,568"));
+  assert.equal((await page.textContent("#heroVisit")).trim(), "あなたはここを訪れた 1,234 人目の Ado 民です 累計 1,568 人");
   assert.equal(postHits, 1, "切語言頁應沿用同一組序號不重複計數");
 });
 

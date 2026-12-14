@@ -3,7 +3,7 @@
 已透過 Cloudflare MCP 建置並部署完成：
 
 - **KV Namespace**：`ado-visits`（ID：`30089639cbc04f97a304aecb86fb2924`），綁定名稱 `VISITS`
-- **Worker**：`ado-visits`
+- **Worker**：`ado-visits`（採記憶體批次寫入：冷啟動首筆立即落盤，之後每累積 `FLUSH_COUNT=25` 次或滿 `FLUSH_INTERVAL_MS=180000`（3 分鐘）才寫入一次 KV，寫入失敗自動保留緩衝並退避）
 - **同源路由**：`https://ado.kuti.cc/api/visit`（亦同步開啟 `https://ado-visits.kuti36.workers.dev`）
 - **首頁串接**：已寫入根目錄 [`index.html`](../../index.html) 的 `<meta name="ado-visit-api" content="https://ado.kuti.cc/api/visit">`
 

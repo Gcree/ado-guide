@@ -5848,30 +5848,39 @@
     }
   }
 
-  // ── 首頁訪客人數徽章：每個瀏覽器首次打開首頁時向計數端點登記一次，記住專屬序號 ──
+  // ── 首頁訪客人數徽章：每個瀏覽器首次打開首頁時向計數端點登記一次，記住專屬序號並同步顯示累計總數 ──
   let visitInited = false;
-  function paintHeroVisit(n) {
+  function appendTplNumber(parent, tpl, numText, cls) {
+    const [pre, post = ""] = tpl.split("\u0000");
+    if (pre) parent.append(document.createTextNode(pre));
+    const b = document.createElement("b");
+    b.className = cls;
+    b.textContent = numText;
+    parent.append(b);
+    if (post) parent.append(document.createTextNode(post));
+  }
+  function paintHeroVisit(n, total) {
     const el = document.getElementById("heroVisit");
     if (!el) return;
     const num = Math.floor(Number(n));
     if (!Number.isSafeInteger(num) || num <= 0) return;
+    const tot = Math.floor(Number(total));
+    const hasTotal = Number.isSafeInteger(tot) && tot >= num;
     const locale = LANG === "ja" ? "ja-JP" : LANG === "en" ? "en-US" : "zh-TW";
-    const numText = num.toLocaleString(locale);
-    const tpl = T("你是第 {0} 位來到這的 Ado 民", "\u0000");
-    const [pre, post = ""] = tpl.split("\u0000");
     el.textContent = "";
-    const dot = document.createElement("span");
-    dot.className = "hero-visit-dot";
-    dot.setAttribute("aria-hidden", "true");
-    const txt = document.createElement("span");
-    txt.className = "hero-visit-txt";
-    if (pre) txt.append(document.createTextNode(pre));
-    const b = document.createElement("b");
-    b.className = "hero-visit-n";
-    b.textContent = numText;
-    txt.append(b);
-    if (post) txt.append(document.createTextNode(post));
-    el.append(dot, txt);
+    const bar = document.createElement("span");
+    bar.className = "hero-visit-bar";
+    bar.setAttribute("aria-hidden", "true");
+    const nthEl = document.createElement("span");
+    nthEl.className = "hero-visit-nth";
+    appendTplNumber(nthEl, T("你是第 {0} 位來到這的 Ado 民", "\u0000"), num.toLocaleString(locale), "hero-visit-n");
+    el.append(bar, nthEl);
+    if (hasTotal) {
+      const totEl = document.createElement("span");
+      totEl.className = "hero-visit-total";
+      appendTplNumber(totEl, T("共 {0} 位", "\u0000"), tot.toLocaleString(locale), "hero-visit-n");
+      el.append(" ", totEl);
+    }
     el.hidden = false;
   }
   function syncHeroVisit() {
@@ -5880,11 +5889,19 @@
     visitInited = true;
     const KEY = "ado-visitor-nth";
     const saved = Number.parseInt(store.get(KEY) || "", 10);
+    const api = (document.querySelector('meta[name="ado-visit-api"]')?.content || "").trim().replace(/\/+$/, "");
     if (Number.isSafeInteger(saved) && saved > 0) {
       paintHeroVisit(saved);
+      if (!api) return;
+      fetch(api, { method: "GET", mode: "cors", cache: "no-store" })
+        .then(r => (r.ok ? r.json() : null))
+        .then(d => {
+          const total = d && Number.isSafeInteger(d.count) && d.count > 0 ? Math.max(d.count, saved) : 0;
+          if (total) paintHeroVisit(saved, total);
+        })
+        .catch(() => {});
       return;
     }
-    const api = (document.querySelector('meta[name="ado-visit-api"]')?.content || "").trim().replace(/\/+$/, "");
     if (!api) return;
     fetch(api, { method: "POST", mode: "cors", cache: "no-store" })
       .then(r => (r.ok ? r.json() : null))
@@ -5892,7 +5909,7 @@
         const count = d && Number.isSafeInteger(d.count) && d.count > 0 ? d.count : 0;
         if (!count) return;
         store.set(KEY, String(count));
-        paintHeroVisit(count);
+        paintHeroVisit(count, count);
       })
       .catch(() => {});
   }

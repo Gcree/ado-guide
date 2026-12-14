@@ -614,7 +614,8 @@ test("shared/render: singWindow isolates sub-line sing range (e.g. giragira 1:26
 });
 
 test("tools/visitor-worker: GET/POST counting, INITIAL_COUNT, CORS allowlist, and validation", async () => {
-  const { default: worker } = await import("../tools/visitor-worker/worker.js");
+  const { default: worker, __resetStateForTest } = await import("../tools/visitor-worker/worker.js");
+  __resetStateForTest();
   const store = new Map();
   const env = {
     INITIAL_COUNT: "100",
@@ -650,4 +651,72 @@ test("tools/visitor-worker: GET/POST counting, INITIAL_COUNT, CORS allowlist, an
 
   const noKv = await worker.fetch(req("POST"), {});
   assert.equal(noKv.status, 503);
+});
+
+test("tools/visitor-worker: batches KV writes, never rolls back, and survives KV put failures", async () => {
+  const { default: worker, __resetStateForTest } = await import("../tools/visitor-worker/worker.js");
+  __resetStateForTest();
+  const store = new Map([["ado_visitors", "1000"]]);
+  let puts = 0;
+  let failPut = false;
+  const env = {
+    INITIAL_COUNT: "100",
+    FLUSH_COUNT: "5",
+    FLUSH_INTERVAL_MS: "60000",
+    VISITS: {
+      get: async k => (store.has(k) ? store.get(k) : null),
+      put: async (k, v) => {
+        puts += 1;
+        if (failPut) throw new Error("KV put() limit exceeded");
+        store.set(k, v);
+      }
+    }
+  };
+  const req = method =>
+    new Request("https://ado-visits.example.workers.dev/api/visit", {
+      method,
+      headers: { Origin: "https://ado.kuti.cc" }
+    });
+
+  // Cold start: first POST flushes immediately so single low-traffic visits aren't lost
+  const r1 = await worker.fetch(req("POST"), env);
+  assert.equal((await r1.json()).count, 1001);
+  assert.equal(puts, 1);
+  assert.equal(store.get("ado_visitors"), "1001");
+
+  // Next 4 POSTs accumulate in memory without hitting KV
+  for (let i = 2; i <= 5; i++) {
+    const r = await worker.fetch(req("POST"), env);
+    assert.equal((await r.json()).count, 1000 + i);
+  }
+  assert.equal(puts, 1);
+  assert.equal(store.get("ado_visitors"), "1001");
+
+  // Simulate another PoP writing +10 to KV before our 5th buffered POST triggers flush
+  store.set("ado_visitors", "1011");
+  const r6 = await worker.fetch(req("POST"), env);
+  assert.equal((await r6.json()).count, 1006); // response returns local count immediately
+  assert.equal(puts, 2);
+  assert.equal(store.get("ado_visitors"), "1016"); // merged 1011 + 5
+
+  // Simulate stale KV read (lower than baseCount 1016): must not roll back
+  store.set("ado_visitors", "1005");
+  for (let i = 0; i < 5; i++) {
+    await worker.fetch(req("POST"), env);
+  }
+  assert.equal(puts, 3);
+  assert.equal(store.get("ado_visitors"), "1021"); // Math.max(1016, 1005) + 5
+
+  // Simulate KV put failure: API still returns 200 and preserves buffered delta with backoff
+  failPut = true;
+  for (let i = 0; i < 5; i++) {
+    const r = await worker.fetch(req("POST"), env);
+    assert.equal(r.status, 200);
+    assert.equal((await r.json()).count, 1022 + i);
+  }
+  assert.equal(puts, 4); // attempted once, failed, entered backoff
+  const rAfterFail = await worker.fetch(req("POST"), env);
+  assert.equal(rAfterFail.status, 200);
+  assert.equal((await rAfterFail.json()).count, 1027);
+  assert.equal(puts, 4); // backed off, did not hammer KV again
 });

@@ -2,9 +2,18 @@ name = "ado-visits"
 main = "worker.js"
 compatibility_date = "2025-01-01"
 
+[observability]
+enabled = true
+
+[observability.traces]
+enabled = true
+
 [vars]
 # 若想接續原本 Google Analytics 累積的人數，可改成起始數字（例如 "5000"）
 INITIAL_COUNT = "487"
+# 批次寫入參數：每累積 25 次或每 3 分鐘（180000 ms）才寫入一次 KV，避免超過免費額度 1,000 次/天
+FLUSH_COUNT = "25"
+FLUSH_INTERVAL_MS = "180000"
 
 [[kv_namespaces]]
 binding = "VISITS"
