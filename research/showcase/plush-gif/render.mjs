@@ -1,14 +1,14 @@
 // 輸出純享 GIF：node research/showcase/plush-gif/render.mjs [動作…]
-//   不給參數 → 8 個單一動作＋八宮格，共 9 個 GIF，寫到 out/
-//   node render.mjs jump all8 → 只輸出跳躍和八宮格
+//   不給參數 → 8 個動作各一個 GIF，寫到 out/ado-plush-<動作>.gif
+//   node render.mjs jump clap → 只輸出跳躍和拍手
 // 自帶靜態伺服器（以 repo 根目錄為根）＋Playwright 逐格截圖，ffmpeg 兩段式調色盤（不抖色，像素邊緣保持乾淨）編碼。
 import { chromium } from "playwright";
 import fs from "node:fs"; import path from "node:path"; import http from "node:http"; import os from "node:os";
 import { execFileSync } from "node:child_process";
 
 const HERE = import.meta.dirname, ROOT = path.resolve(HERE, "../../..");
-const FPS = 25;   // GIF 一格 4/100 秒；120 BPM 一拍 12.5 格
-const ALL = ["jump", "clap", "offbeat", "call", "wave", "sing", "gesture", "listen", "all8"];
+const FPS = 25;   // GIF 一格 4/100 秒；一拍 0.5 秒＝12.5 格
+const ALL = ["jump", "clap", "offbeat", "call", "wave", "sing", "gesture", "listen"];
 const todo = process.argv.slice(2).length ? process.argv.slice(2) : ALL;
 for (const k of todo) if (!ALL.includes(k)) throw new Error(`不認得「${k}」，可用：${ALL.join(" ")}`);
 
@@ -27,7 +27,7 @@ try {
   for (const k of todo) {
     const page = await browser.newPage({ viewport: { width: 1200, height: 800 }, deviceScaleFactor: 1 });
     page.on("pageerror", e => console.log("ERR", e.message));
-    await page.goto(`http://127.0.0.1:${srv.address().port}/research/showcase/plush-gif/gif.html${k === "all8" ? "" : "?act=" + k}`);
+    await page.goto(`http://127.0.0.1:${srv.address().port}/research/showcase/plush-gif/gif.html?act=${k}`);
     await page.waitForFunction(() => window.READY, null, { timeout: 20000 });
     const spec = await page.evaluate(() => window.SPEC);
     const n = Math.round(spec.seconds * FPS);
