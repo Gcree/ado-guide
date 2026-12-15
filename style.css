@@ -2187,36 +2187,32 @@ main.col {
 }
 
 /* ── 字卡動畫（shared/render.js 的 alertArt；練習應援頁的大字提醒和新手須知的「應援動作試看」.try-al 共用）──
-   畫成現場真的會做的樣子：兩隻手在拍、小人在跳、舉著手燈揮、一起唱、握拳喊。
-   時間由 app.js 寫入的 --ph（這拍走了多少，0＝拍點）和 --ph2（兩拍一輪）決定：
-   動畫一律停住，用負的 animation-delay 對到相位，所以暫停、拖時間軸都跟著 MV。
-   每個元素的基本 transform 就是拍點那一刻的姿勢，減少動態（動畫被關掉）時就停在那裡。 */
+   16-bit 像素風 Ado 布偶骨架 SVG：所有動作皆由 app.js / build.mjs 寫入的 --ph（單拍，0＝拍點）與 --ph2（兩拍一輪）驅動，
+   動畫一律停住、用負 animation-delay 對齊相位，所以暫停、拖時間軸、調倍速都精準踩拍。 */
 .alert,
 .try-al {
   --al-track: var(--line);
   --al-rest: var(--faint);
-  --al-kid: #cbd5e1;
-  --al-grip: #f8fafc;
-  --al-ink: #0b1220;
-  --al-shadow: rgba(0, 0, 0, .35);
+  --pen: #22b8ff;
 }
 
 :is(.alert, .try-al) .al-stage {
   display: block;
-  width: 160px;
-  height: 96px;
+  width: 112px;
+  height: 112px;
   margin: 0 auto;
   overflow: visible;
+  image-rendering: pixelated;
 }
 
 :is(.alert, .try-al) .al-trio {
-  width: 150px;
-  height: 84px;
+  width: 100px;
+  height: 100px;
 }
 
 :is(.alert, .try-al) .al-shouter {
-  width: 76px;
-  height: 72px;
+  width: 84px;
+  height: 84px;
   flex: none;
 }
 
@@ -2228,108 +2224,324 @@ main.col {
   animation-delay: calc(var(--ph, 0) * -1s);
 }
 
-/* 拍手：兩隻手在拍點合上，彈開時往外傾；反拍那組兩拍一輪，只在第 2、4 拍合上 */
-:is(.alert, .try-al) .al-hand {
-  fill: color-mix(in srgb, var(--act) 14%, transparent);
-  stroke: var(--act);
-  stroke-width: 2.4;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  transform-box: view-box;
-}
-
-:is(.alert, .try-al) .al-hl,
-:is(.alert, .try-al) .al-hl2 {
-  transform-origin: 88px 104px;
-}
-
-:is(.alert, .try-al) .al-hr,
-:is(.alert, .try-al) .al-hr2 {
-  transform-origin: 112px 104px;
-}
-
-:is(.alert, .try-al) .al-hl {
-  transform: translateX(3px);
-  animation-name: al-clap-l;
-}
-
-:is(.alert, .try-al) .al-hr {
-  transform: translateX(-3px);
-  animation-name: al-clap-r;
-}
-
-:is(.alert, .try-al) .al-hl2 {
-  transform: translateX(-15px) rotate(-9deg);
-  animation-name: al-clap-l2;
-}
-
-:is(.alert, .try-al) .al-hr2 {
-  transform: translateX(15px) rotate(9deg);
-  animation-name: al-clap-r2;
-}
-
-:is(.alert, .try-al) .al-burst,
-:is(.alert, .try-al) .al-burst2 {
-  fill: none;
-  stroke: var(--act);
-  stroke-width: 2.4;
-  stroke-linecap: round;
-  transform-box: view-box;
-  transform-origin: 100px 36px;
-  opacity: 0;
-  animation-timing-function: var(--ease-out);
-}
-
-:is(.alert, .try-al) .al-burst {
-  animation-name: al-burst;
-}
-
-:is(.alert, .try-al) .al-burst2 {
-  animation-name: al-burst2;
-}
-
-:is(.alert, .try-al) .al-hl2,
-:is(.alert, .try-al) .al-hr2,
-:is(.alert, .try-al) .al-burst2 {
+:is(.alert, .try-al) .ap-sing .ap-char,
+:is(.alert, .try-al) .ap-sing .ap-arm-r,
+:is(.alert, .try-al) .ap-sing .ap-fx-sing,
+:is(.alert, .try-al) .ap-offbeat .ap-arm-l,
+:is(.alert, .try-al) .ap-offbeat .ap-arm-r,
+:is(.alert, .try-al) .ap-offbeat .ap-fx-clap,
+:is(.alert, .try-al) .ap-offbeat .ap-char,
+:is(.alert, .try-al) .ap-listen .ap-arm-r,
+:is(.alert, .try-al) .ap-listen .ap-pen,
+:is(.alert, .try-al) .ap-listen .ap-char {
   animation-delay: calc(var(--ph2, 0) * -1s);
 }
 
-@keyframes al-clap-l {
-  0% { transform: translateX(3px) rotate(0deg); animation-timing-function: cubic-bezier(.05, .7, .1, 1); }
-  45% { transform: translateX(-15px) rotate(-9deg); animation-timing-function: cubic-bezier(.55, 0, .9, .4); }
-  100% { transform: translateX(3px) rotate(0deg); }
+/* 骨架轉軸（SVG 座標系，角色中心 x=24） */
+:is(.alert, .try-al) .ap-shadow     { transform-origin: 24px 43px; }
+:is(.alert, .try-al) .ap-char       { transform-origin: 24px 42px; }
+:is(.alert, .try-al) .ap-hair-back  { transform-origin: 24px 24px; }
+:is(.alert, .try-al) .ap-head       { transform-origin: 24px 27px; }
+:is(.alert, .try-al) .ap-arm-l      { transform-origin: 18px 29px; }
+:is(.alert, .try-al) .ap-arm-r      { transform-origin: 30px 29px; }
+:is(.alert, .try-al) .ap-leg-l      { transform-origin: 21px 37px; }
+:is(.alert, .try-al) .ap-leg-r      { transform-origin: 27px 37px; }
+:is(.alert, .try-al) .ap-pen        { transform-origin: 35px 32px; }
+:is(.alert, .try-al) .ap-fx-clap    { transform-origin: 24px 12px; }
+:is(.alert, .try-al) .ap-fx-call    { transform-origin: 9px 21px; }
+:is(.alert, .try-al) .ap-fx-wave    { transform-origin: 35px 10px; }
+:is(.alert, .try-al) .ap-fx-sing    { transform-origin: 12px 15px; }
+:is(.alert, .try-al) .ap-fx-gesture { transform-origin: 24px 2px; }
+:is(.alert, .try-al) .ap-fx-jump    { transform-origin: 24px 16px; }
+
+:is(.alert, .try-al) .ap-pen,
+:is(.alert, .try-al) .ap-face-happy,
+:is(.alert, .try-al) .ap-face-shout,
+:is(.alert, .try-al) .ap-mouth-happy,
+:is(.alert, .try-al) .ap-mouth-shout {
+  display: none;
 }
 
-@keyframes al-clap-r {
-  0% { transform: translateX(-3px) rotate(0deg); animation-timing-function: cubic-bezier(.05, .7, .1, 1); }
-  45% { transform: translateX(15px) rotate(9deg); animation-timing-function: cubic-bezier(.55, 0, .9, .4); }
-  100% { transform: translateX(-3px) rotate(0deg); }
+/* 手燈色（預設青藍，練習頁自動吃該首應援色 --pen；彩色曲加 .pen-rainbow） */
+:is(.alert, .try-al) .ap-pen-blade { fill: var(--pen, #22b8ff); }
+:is(.alert, .try-al) .ap-pen-glow  { fill: var(--pen, #22b8ff); opacity: .32; }
+.pen-rainbow .ap-pen-blade,
+.pen-rainbow .ap-pen-glow {
+  animation: ap-pen-rainbow 3s linear infinite !important;
+  animation-play-state: running !important;
+  animation-delay: 0s !important;
 }
 
-@keyframes al-clap-l2 {
-  0%, 20% { transform: translateX(-15px) rotate(-9deg); animation-timing-function: cubic-bezier(.55, 0, .9, .4); }
-  50% { transform: translateX(3px) rotate(0deg); animation-timing-function: cubic-bezier(.05, .7, .1, 1); }
-  80%, 100% { transform: translateX(-15px) rotate(-9deg); }
+@keyframes ap-pen-rainbow {
+  0%, 100% { fill: #22b8ff; }
+  17% { fill: #ef4444; }
+  33% { fill: #f97316; }
+  50% { fill: #facc15; }
+  67% { fill: #22c55e; }
+  83% { fill: #a855f7; }
 }
 
-@keyframes al-clap-r2 {
-  0%, 20% { transform: translateX(15px) rotate(9deg); animation-timing-function: cubic-bezier(.55, 0, .9, .4); }
-  50% { transform: translateX(-3px) rotate(0deg); animation-timing-function: cubic-bezier(.05, .7, .1, 1); }
-  80%, 100% { transform: translateX(15px) rotate(9deg); }
+/* 1. 跳躍：單手拿手燈往上舉，跟著拍點前揮＋跳 */
+:is(.alert, .try-al) .ap-jump .ap-pen,
+:is(.alert, .try-al) .ap-jump .ap-face-happy,
+:is(.alert, .try-al) .ap-jump .ap-mouth-happy { display: inline; }
+:is(.alert, .try-al) .ap-jump .ap-face-cool,
+:is(.alert, .try-al) .ap-jump .ap-mouth-cool  { display: none; }
+:is(.alert, .try-al) .ap-jump .ap-char        { animation-name: ap-jump-body; }
+:is(.alert, .try-al) .ap-jump .ap-shadow      { animation-name: ap-jump-shadow; }
+:is(.alert, .try-al) .ap-jump .ap-arm-l       { animation-name: ap-jump-arm-l; }
+:is(.alert, .try-al) .ap-jump .ap-arm-r       { animation-name: ap-jump-arm-r; }
+:is(.alert, .try-al) .ap-jump .ap-pen         { animation-name: ap-jump-stick; }
+:is(.alert, .try-al) .ap-jump .ap-leg-l       { animation-name: ap-jump-leg-l; }
+:is(.alert, .try-al) .ap-jump .ap-leg-r       { animation-name: ap-jump-leg-r; }
+:is(.alert, .try-al) .ap-jump .ap-hair-back   { animation-name: ap-jump-hair; }
+:is(.alert, .try-al) .ap-jump .ap-fx-jump     { animation-name: ap-fx-jump; }
+
+@keyframes ap-jump-body {
+  0%, 100% { transform: translateY(1.5px) scale(1.05, .94); }
+  18% { transform: translateY(-3.5px) scale(.96, 1.04); }
+  48% { transform: translateY(-8px) scale(.98, 1.02); }
+  82% { transform: translateY(-2px) scale(.98, 1.02); }
+}
+@keyframes ap-jump-shadow {
+  0%, 100% { transform: scale(1.15, 1); opacity: .45; }
+  48% { transform: scale(.58, .8); opacity: .2; }
+}
+@keyframes ap-jump-arm-l {
+  0%, 100% { transform: rotate(-12deg); }
+  48% { transform: rotate(22deg); }
+}
+@keyframes ap-jump-arm-r {
+  0%, 100% { transform: translate(1px, -3px) rotate(-60deg) scale(1.12); }
+  48% { transform: translate(0px, -4px) rotate(-98deg) scale(.96); }
+}
+@keyframes ap-jump-stick {
+  0%, 100% { transform: rotate(30deg) scale(1.12, .88); }
+  48% { transform: rotate(-6deg) scale(.96, 1.04); }
+}
+@keyframes ap-jump-leg-l {
+  0%, 100% { transform: rotate(0deg); }
+  48% { transform: rotate(15deg) translateY(-1px); }
+}
+@keyframes ap-jump-leg-r {
+  0%, 100% { transform: rotate(0deg); }
+  48% { transform: rotate(-15deg) translateY(-1px); }
+}
+@keyframes ap-jump-hair {
+  0%, 100% { transform: scale(1.05, .96); }
+  48% { transform: scale(1.08, 1.04) translateY(1px); }
+}
+@keyframes ap-fx-jump {
+  0%, 22%, 78%, 100% { opacity: 0; transform: scale(.75); }
+  48% { opacity: 1; transform: scale(1.05); }
 }
 
-@keyframes al-burst {
-  0% { opacity: 1; transform: scale(.7); }
-  30%, 100% { opacity: 0; transform: scale(1.25); }
+/* 2. 拍手：雙手舉到頭部高度每拍合掌 */
+:is(.alert, .try-al) .ap-clap .ap-mouth-cool  { display: none; }
+:is(.alert, .try-al) .ap-clap .ap-mouth-happy { display: inline; }
+:is(.alert, .try-al) .ap-clap .ap-char        { animation-name: ap-bob; }
+:is(.alert, .try-al) .ap-clap .ap-arm-l       { animation-name: ap-clap-l; }
+:is(.alert, .try-al) .ap-clap .ap-arm-r       { animation-name: ap-clap-r; }
+:is(.alert, .try-al) .ap-clap .ap-fx-clap     { animation-name: ap-fx-clap; }
+
+@keyframes ap-bob {
+  0%, 100% { transform: translateY(1px) scale(1.02, .98); }
+  45% { transform: translateY(-.8px) scale(.99, 1.01); }
+}
+@keyframes ap-clap-l {
+  0%, 100% { transform: translate(3px, -6px) rotate(135deg) scale(1.42); }
+  50% { transform: translate(-1px, -4px) rotate(82deg) scale(1.25); }
+}
+@keyframes ap-clap-r {
+  0%, 100% { transform: translate(-3px, -6px) rotate(-135deg) scale(1.42); }
+  50% { transform: translate(1px, -4px) rotate(-82deg) scale(1.25); }
+}
+@keyframes ap-fx-clap {
+  0% { opacity: 1; transform: scale(1); }
+  22% { opacity: 1; transform: scale(1.2) translateY(-1.5px); }
+  45%, 100% { opacity: 0; transform: scale(.7); }
 }
 
-@keyframes al-burst2 {
-  0%, 49.9% { opacity: 0; transform: scale(.7); }
-  50% { opacity: 1; transform: scale(.7); }
-  65%, 100% { opacity: 0; transform: scale(1.25); }
+/* 3. 反拍拍手：頭部高度，兩拍一輪、第 2 與 4 拍合掌 */
+:is(.alert, .try-al) .ap-offbeat .ap-mouth-cool  { display: none; }
+:is(.alert, .try-al) .ap-offbeat .ap-mouth-happy { display: inline; }
+:is(.alert, .try-al) .ap-offbeat .ap-char        { animation-name: ap-offbeat-bob; }
+:is(.alert, .try-al) .ap-offbeat .ap-arm-l       { animation-name: ap-offbeat-l; }
+:is(.alert, .try-al) .ap-offbeat .ap-arm-r       { animation-name: ap-offbeat-r; }
+:is(.alert, .try-al) .ap-offbeat .ap-fx-clap     { animation-name: ap-fx-offbeat; }
+
+@keyframes ap-offbeat-bob {
+  0%, 100% { transform: translateY(0); }
+  25%, 75% { transform: translateY(-1px); }
+  50% { transform: translateY(1.2px) scale(1.03, .97); }
+}
+@keyframes ap-offbeat-l {
+  0%, 28%, 78%, 100% { transform: translate(-1px, -4px) rotate(78deg) scale(1.25); }
+  50% { transform: translate(3px, -6px) rotate(135deg) scale(1.42); }
+}
+@keyframes ap-offbeat-r {
+  0%, 28%, 78%, 100% { transform: translate(1px, -4px) rotate(-78deg) scale(1.25); }
+  50% { transform: translate(-3px, -6px) rotate(-135deg) scale(1.42); }
+}
+@keyframes ap-fx-offbeat {
+  0%, 46%, 72%, 100% { opacity: 0; transform: scale(.7); }
+  50% { opacity: 1; transform: scale(1.1); }
+  60% { opacity: 1; transform: scale(1.25) translateY(-1.5px); }
 }
 
-/* 下面一排拍子記號：亮的是現在這拍（app.js 加 .on） */
+/* 4. 喊聲：單手舉手燈跟著拍點喊聲＋前揮 */
+:is(.alert, .try-al) .ap-call .ap-pen,
+:is(.alert, .try-al) .ap-call .ap-face-shout,
+:is(.alert, .try-al) .ap-call .ap-mouth-shout { display: inline; }
+:is(.alert, .try-al) .ap-call .ap-face-cool,
+:is(.alert, .try-al) .ap-call .ap-mouth-cool  { display: none; }
+:is(.alert, .try-al) .ap-call .ap-char        { animation-name: ap-call-bob; }
+:is(.alert, .try-al) .ap-call .ap-head        { animation-name: ap-call-head; }
+:is(.alert, .try-al) .ap-call .ap-arm-l       { animation-name: ap-call-arm-l; }
+:is(.alert, .try-al) .ap-call .ap-arm-r       { animation-name: ap-call-arm-r; }
+:is(.alert, .try-al) .ap-call .ap-pen         { animation-name: ap-call-stick; }
+:is(.alert, .try-al) .ap-call .ap-fx-call     { animation-name: ap-fx-call; }
+
+@keyframes ap-call-bob {
+  0%, 100% { transform: translateY(1.2px) scale(1.02, .98); }
+  45% { transform: translateY(-1.2px) scale(.99, 1.01); }
+}
+@keyframes ap-call-head {
+  0%, 100% { transform: rotate(4deg) translateY(.5px); }
+  45% { transform: rotate(-2deg); }
+}
+@keyframes ap-call-arm-l {
+  0%, 100% { transform: rotate(16deg); }
+  45% { transform: rotate(4deg); }
+}
+@keyframes ap-call-arm-r {
+  0%, 100% { transform: translate(1px, -3px) rotate(-58deg) scale(1.15); }
+  48% { transform: translate(0px, -5px) rotate(-102deg) scale(.95); }
+}
+@keyframes ap-call-stick {
+  0%, 100% { transform: rotate(34deg) scale(1.14, .86); }
+  48% { transform: rotate(-8deg) scale(.95, 1.04); }
+}
+@keyframes ap-fx-call {
+  0% { opacity: 1; transform: translateX(0) scale(.95); }
+  35% { opacity: 1; transform: translateX(-2px) scale(1.1); }
+  75%, 100% { opacity: .15; transform: translateX(-3px) scale(1.15); }
+}
+
+/* 5. 舉手揮動：舉起手燈跟著拍點前揮 */
+:is(.alert, .try-al) .ap-wave .ap-pen,
+:is(.alert, .try-al) .ap-wave .ap-mouth-happy { display: inline; }
+:is(.alert, .try-al) .ap-wave .ap-mouth-cool  { display: none; }
+:is(.alert, .try-al) .ap-wave .ap-char        { animation-name: ap-bob; }
+:is(.alert, .try-al) .ap-wave .ap-head        { animation-name: ap-wave-head; }
+:is(.alert, .try-al) .ap-wave .ap-arm-l       { transform: rotate(8deg); }
+:is(.alert, .try-al) .ap-wave .ap-arm-r       { animation-name: ap-wave-arm; }
+:is(.alert, .try-al) .ap-wave .ap-pen         { animation-name: ap-wave-stick; }
+:is(.alert, .try-al) .ap-wave .ap-fx-wave     { animation-name: ap-fx-wave; }
+
+@keyframes ap-wave-arm {
+  0%, 100% { transform: translate(1px, -4px) rotate(-64deg) scale(1.12); }
+  50% { transform: translate(0px, -5px) rotate(-100deg) scale(.96); }
+}
+@keyframes ap-wave-stick {
+  0%, 100% { transform: rotate(36deg) scale(1.15, .86); }
+  50% { transform: rotate(-8deg) scale(.95, 1.04); }
+}
+@keyframes ap-wave-head {
+  0%, 100% { transform: rotate(3deg) translateY(.5px); }
+  50% { transform: rotate(-2deg); }
+}
+@keyframes ap-fx-wave {
+  0%, 100% { opacity: 1; transform: translate(1px, 2px) scale(1.08); }
+  45% { opacity: .25; transform: translate(0, -1px) scale(.92); }
+}
+
+/* 6. 大合唱：開心笑眼、舉手燈慢晃＋飄音符 */
+:is(.alert, .try-al) .ap-sing .ap-pen,
+:is(.alert, .try-al) .ap-sing .ap-face-happy,
+:is(.alert, .try-al) .ap-sing .ap-mouth-happy { display: inline; }
+:is(.alert, .try-al) .ap-sing .ap-face-cool,
+:is(.alert, .try-al) .ap-sing .ap-mouth-cool  { display: none; }
+:is(.alert, .try-al) .ap-sing .ap-pen         { transform: rotate(15deg); }
+:is(.alert, .try-al) .ap-sing .ap-arm-l       { transform: rotate(22deg); }
+:is(.alert, .try-al) .ap-sing .ap-char        { animation-name: ap-sing-sway; }
+:is(.alert, .try-al) .ap-sing .ap-arm-r       { animation-name: ap-sing-arm; }
+:is(.alert, .try-al) .ap-sing .ap-fx-sing     { animation-name: ap-fx-sing; }
+
+@keyframes ap-sing-sway {
+  0%, 100% { transform: rotate(-4deg) translateY(0); }
+  25%, 75% { transform: rotate(0) translateY(-1px); }
+  50% { transform: rotate(4deg) translateY(0); }
+}
+@keyframes ap-sing-arm {
+  0%, 100% { transform: rotate(-68deg); }
+  50% { transform: rotate(-52deg); }
+}
+@keyframes ap-fx-sing {
+  0%, 100% { opacity: .3; transform: translateY(2px); }
+  50% { opacity: 1; transform: translateY(-2.5px); }
+}
+
+/* 7. 轉手臂：單手舉高拿手燈在頭頂上方畫圓 */
+:is(.alert, .try-al) .ap-gesture .ap-pen,
+:is(.alert, .try-al) .ap-gesture .ap-mouth-happy { display: inline; }
+:is(.alert, .try-al) .ap-gesture .ap-mouth-cool  { display: none; }
+:is(.alert, .try-al) .ap-gesture .ap-arm-l       { transform: rotate(-10deg); }
+:is(.alert, .try-al) .ap-gesture .ap-char        { animation-name: ap-gesture-body; }
+:is(.alert, .try-al) .ap-gesture .ap-arm-r       { animation-name: ap-overhead-arm; }
+:is(.alert, .try-al) .ap-gesture .ap-pen         { animation-name: ap-overhead-stick; }
+:is(.alert, .try-al) .ap-gesture .ap-fx-gesture  { animation-name: ap-overhead-halo; }
+
+@keyframes ap-gesture-body {
+  0%, 100% { transform: translateY(.8px) rotate(-1.5deg); }
+  50% { transform: translateY(-1px) rotate(2deg); }
+}
+@keyframes ap-overhead-arm {
+  0%, 100% { transform: translate(-2px, -4px) rotate(-116deg) scale(1.25); }
+  25% { transform: translate(2px, -5px) rotate(-94deg) scale(1.18); }
+  50% { transform: translate(-2px, -7px) rotate(-122deg) scale(1.08); }
+  75% { transform: translate(-6px, -5px) rotate(-138deg) scale(1.18); }
+}
+@keyframes ap-overhead-stick {
+  0%, 100% { transform: rotate(118deg) scale(1.18, .84); }
+  25% { transform: rotate(148deg) scale(1.02, 1.08); }
+  50% { transform: rotate(122deg) scale(.84, .8); }
+  75% { transform: rotate(82deg) scale(1.02, 1.08); }
+}
+@keyframes ap-overhead-halo {
+  0%, 100% { opacity: .95; transform: scale(1.03, 1); }
+  50% { opacity: .65; transform: scale(.97, .95); }
+}
+
+/* 8. 安靜聽：開心表情，手燈不舉過頭、胸前小幅度輕揮 */
+:is(.alert, .try-al) .ap-listen .ap-pen,
+:is(.alert, .try-al) .ap-listen .ap-face-happy,
+:is(.alert, .try-al) .ap-listen .ap-mouth-happy { display: inline; }
+:is(.alert, .try-al) .ap-listen .ap-face-cool,
+:is(.alert, .try-al) .ap-listen .ap-mouth-cool  { display: none; }
+:is(.alert, .try-al) .ap-listen .ap-arm-l       { transform: rotate(-4deg); }
+:is(.alert, .try-al) .ap-listen .ap-char        { animation-name: ap-listen-breathe; }
+:is(.alert, .try-al) .ap-listen .ap-arm-r       { animation-name: ap-listen-arm; }
+:is(.alert, .try-al) .ap-listen .ap-pen         { animation-name: ap-listen-stick; }
+
+@keyframes ap-listen-breathe {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-.5px); }
+}
+@keyframes ap-listen-arm {
+  0%, 100% { transform: translate(0, 1px) rotate(-6deg); }
+  50% { transform: translate(0, 0) rotate(-18deg); }
+}
+@keyframes ap-listen-stick {
+  0%, 100% { transform: rotate(18deg) translateY(3px); }
+  50% { transform: rotate(4deg) translateY(3px); }
+}
+
+/* 拍手／反拍拍手下面一排四拍記號：亮的是現在這拍（app.js / build.mjs 加 .on） */
+:is(.alert, .try-al) .al-beats {
+  shape-rendering: geometricPrecision;
+}
+
 :is(.alert, .try-al) .al-beats circle {
   fill: var(--al-track);
   transform-box: fill-box;
@@ -2340,7 +2552,7 @@ main.col {
 :is(.alert, .try-al) .al-beats circle.tgt {
   fill: none;
   stroke: var(--act);
-  stroke-width: 1.6;
+  stroke-width: .7;
 }
 
 :is(.alert, .try-al) .al-beats circle.on {
@@ -2350,7 +2562,7 @@ main.col {
 
 :is(.alert, .try-al) .al-beats .rest {
   stroke: var(--al-rest);
-  stroke-width: 2.5;
+  stroke-width: 1.1;
   stroke-linecap: round;
   transition: stroke .06s var(--ease);
 }
@@ -2359,83 +2571,7 @@ main.col {
   stroke: var(--text);
 }
 
-/* 正面的小人：圓頭、膠囊身體、短手腳，顏色就是動作色 */
-:is(.alert, .try-al) .al-fill {
-  fill: var(--act);
-}
-
-:is(.alert, .try-al) .al-limb {
-  stroke: var(--act);
-  stroke-width: 6;
-  stroke-linecap: round;
-}
-
-:is(.alert, .try-al) .al-ink {
-  fill: var(--al-ink);
-}
-
-:is(.alert, .try-al) .al-ink-ln {
-  fill: none;
-  stroke: var(--al-ink);
-  stroke-width: 2.2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-:is(.alert, .try-al) .al-mouth {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation-name: al-mouth;
-  animation-timing-function: var(--ease-sine);
-}
-
-@keyframes al-mouth {
-  0%, 100% { transform: scaleY(1); }
-  50% { transform: scaleY(.4); }
-}
-
-/* 大合唱：三個小人一起晃著唱，音符往上飄；下面細線是這句唱到哪裡 */
-:is(.alert, .try-al) .al-sway {
-  transform-box: fill-box;
-  transform-origin: 50% 100%;
-  animation-name: al-sway;
-  animation-timing-function: var(--ease-sine);
-}
-
-:is(.alert, .try-al) .al-note {
-  fill: var(--act);
-  animation-name: al-note;
-  animation-timing-function: var(--ease-out);
-}
-
-:is(.alert, .try-al) .al-note path {
-  fill: none;
-  stroke: var(--act);
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-:is(.alert, .try-al) .al-sway,
-:is(.alert, .try-al) .al-note {
-  animation-delay: calc(var(--ph2, 0) * -1s);
-}
-
-:is(.alert, .try-al) .al-note.n2 {
-  animation-delay: calc((var(--ph2, 0) + .5) * -1s);
-}
-
-@keyframes al-sway {
-  0%, 100% { transform: rotate(-4deg); }
-  50% { transform: rotate(4deg); }
-}
-
-@keyframes al-note {
-  0% { opacity: 0; transform: translateY(6px); }
-  20% { opacity: 1; }
-  100% { opacity: 0; transform: translateY(-12px); }
-}
-
+/* 大合唱進度條與喊聲／手勢對話框 */
 :is(.alert, .try-al) .al-prog {
   justify-self: stretch;
   height: 3px;
@@ -2452,42 +2588,11 @@ main.col {
   transform: scaleX(var(--prog, 0));
 }
 
-/* 喊聲、手勢：握拳往上舉、張大嘴喊，要喊的字在對話框裡，每拍彈一下 */
 :is(.alert, .try-al) .al-shout {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-}
-
-:is(.alert, .try-al) .al-emit {
-  fill: none;
-  stroke: var(--act);
-  stroke-width: 2.4;
-  stroke-linecap: round;
-  animation-name: al-emit;
-  animation-timing-function: var(--ease-out);
-}
-
-:is(.alert, .try-al) .al-emit.e2 {
-  animation-delay: calc((var(--ph, 0) + .9) * -1s);
-}
-
-:is(.alert, .try-al) .al-emit.e3 {
-  animation-delay: calc((var(--ph, 0) + .8) * -1s);
-}
-
-:is(.alert, .try-al) .al-bob {
-  animation-name: al-bob;
-  animation-timing-function: var(--ease-out);
-}
-
-:is(.alert, .try-al) .al-fist {
-  transform-box: fill-box;
-  transform-origin: 50% 100%;
-  transform: rotate(18deg);
-  animation-name: al-fist;
-  animation-timing-function: var(--ease-out);
 }
 
 :is(.alert, .try-al) .al-bubble {
@@ -2519,227 +2624,9 @@ main.col {
   transform: none;
 }
 
-@keyframes al-emit {
-  0% { opacity: 0; transform: translateX(3px); }
-  12% { opacity: 1; }
-  60%, 100% { opacity: 0; transform: translateX(-4px); }
-}
-
-@keyframes al-bob {
-  0% { transform: translateY(-5px); }
-  35%, 100% { transform: translateY(0); }
-}
-
-@keyframes al-fist {
-  0% { transform: rotate(18deg); }
-  55% { transform: rotate(45deg); animation-timing-function: cubic-bezier(.55, 0, .9, .4); }
-  100% { transform: rotate(18deg); }
-}
-
 @keyframes al-pop {
   0% { transform: scale(1.08); }
   35%, 100% { transform: scale(1); }
-}
-
-/* 揮手：側面的小人把手燈舉在頭上，手臂幾乎不動，手腕帶著手燈前後揮；拍點揮到前面的黃點 */
-:is(.alert, .try-al) .al-arc {
-  fill: none;
-  stroke: var(--al-rest);
-  stroke-width: 2;
-  stroke-dasharray: .5 6;
-  stroke-linecap: round;
-}
-
-:is(.alert, .try-al) .al-arc-end {
-  fill: var(--al-rest);
-}
-
-:is(.alert, .try-al) .al-arc-tip {
-  fill: var(--act);
-}
-
-:is(.alert, .try-al) .al-wfill {
-  fill: var(--al-kid);
-}
-
-:is(.alert, .try-al) .al-wlimb {
-  stroke: var(--al-kid);
-  stroke-width: 6;
-  stroke-linecap: round;
-}
-
-:is(.alert, .try-al) .al-grip {
-  stroke: var(--al-grip);
-  stroke-width: 5;
-  stroke-linecap: round;
-}
-
-:is(.alert, .try-al) .al-blade {
-  stroke: var(--act);
-  stroke-width: 8;
-  stroke-linecap: round;
-}
-
-:is(.alert, .try-al) .al-ghost .al-blade {
-  opacity: .2;
-}
-
-:is(.alert, .try-al) .al-warm {
-  transform-box: view-box;
-  transform-origin: 100px 88px;
-  transform: rotate(6deg);
-  animation-name: al-warm;
-  animation-timing-function: var(--ease-sine);
-}
-
-:is(.alert, .try-al) .al-light {
-  transform-box: fill-box;
-  transform-origin: 50% 100%;
-  transform: rotate(25deg);
-  animation-name: al-light;
-  animation-timing-function: var(--ease-sine);
-}
-
-:is(.alert, .try-al) .al-ghost {
-  animation-delay: calc((var(--ph, 0) + .84) * -1s);
-}
-
-:is(.alert, .try-al) .al-glow {
-  animation-name: al-glow;
-  animation-timing-function: var(--ease-out);
-}
-
-:is(.alert, .try-al) .al-wbody {
-  animation-name: al-wbob;
-  animation-timing-function: var(--ease-out);
-}
-
-@keyframes al-warm {
-  0%, 100% { transform: rotate(6deg); }
-  50% { transform: rotate(-4deg); }
-}
-
-@keyframes al-light {
-  0%, 100% { transform: rotate(25deg); }
-  50% { transform: rotate(-15deg); }
-}
-
-@keyframes al-glow {
-  0% { filter: drop-shadow(0 0 7px var(--act)); }
-  45%, 100% { filter: drop-shadow(0 0 0 transparent); }
-}
-
-@keyframes al-wbob {
-  0% { transform: translateY(1.5px); }
-  40%, 100% { transform: translateY(0); }
-}
-
-/* 跳躍：拍點落地蹲低、手放下，起跳時舉起雙手；影子跟著縮放，落地時地面泛起一圈 */
-:is(.alert, .try-al) .al-ground {
-  stroke: var(--al-track);
-  stroke-width: 2;
-  stroke-linecap: round;
-}
-
-:is(.alert, .try-al) .al-shadow {
-  fill: var(--al-shadow);
-  transform-box: fill-box;
-  transform-origin: center;
-  animation-name: al-shadow;
-  animation-timing-function: var(--ease-sine);
-}
-
-:is(.alert, .try-al) .al-land {
-  fill: none;
-  stroke: var(--act);
-  stroke-width: 1.5;
-  vector-effect: non-scaling-stroke;
-  transform-box: fill-box;
-  transform-origin: center;
-  opacity: 0;
-  animation-name: al-land;
-  animation-timing-function: var(--ease-out);
-}
-
-:is(.alert, .try-al) .al-jump {
-  transform-box: view-box;
-  transform-origin: 100px 106px;
-  animation-name: al-jump;
-}
-
-:is(.alert, .try-al) .al-arm-l,
-:is(.alert, .try-al) .al-arm-r {
-  transform-box: fill-box;
-  transform-origin: 50% 100%;
-  animation-timing-function: var(--ease-out);
-}
-
-:is(.alert, .try-al) .al-arm-l {
-  transform: rotate(-140deg);
-  animation-name: al-arm-l;
-}
-
-:is(.alert, .try-al) .al-arm-r {
-  transform: rotate(140deg);
-  animation-name: al-arm-r;
-}
-
-:is(.alert, .try-al) .al-leg-l,
-:is(.alert, .try-al) .al-leg-r {
-  transform-box: fill-box;
-  transform-origin: 50% 0;
-  animation-timing-function: var(--ease-sine);
-}
-
-:is(.alert, .try-al) .al-leg-l {
-  transform: rotate(15deg);
-  animation-name: al-leg-l;
-}
-
-:is(.alert, .try-al) .al-leg-r {
-  transform: rotate(-15deg);
-  animation-name: al-leg-r;
-}
-
-@keyframes al-shadow {
-  0%, 100% { transform: scale(1); opacity: .9; }
-  50% { transform: scale(.5); opacity: .35; }
-}
-
-@keyframes al-land {
-  0% { opacity: .8; transform: scale(1); }
-  40%, 100% { opacity: 0; transform: scale(2.4); }
-}
-
-@keyframes al-jump {
-  0% { transform: translateY(0) scale(1.05, .86); animation-timing-function: cubic-bezier(.2, .6, .35, 1); }
-  16% { transform: translateY(-3px) scale(.97, 1.05); animation-timing-function: cubic-bezier(.2, .6, .35, 1); }
-  50% { transform: translateY(-28px) scale(1, 1); animation-timing-function: cubic-bezier(.55, 0, .9, .5); }
-  100% { transform: translateY(0) scale(1.05, .86); }
-}
-
-@keyframes al-arm-l {
-  0% { transform: rotate(-140deg); }
-  35%, 75% { transform: rotate(-25deg); }
-  100% { transform: rotate(-140deg); }
-}
-
-@keyframes al-arm-r {
-  0% { transform: rotate(140deg); }
-  35%, 75% { transform: rotate(25deg); }
-  100% { transform: rotate(140deg); }
-}
-
-@keyframes al-leg-l {
-  0% { transform: rotate(15deg); }
-  30%, 80% { transform: rotate(3deg); }
-  100% { transform: rotate(15deg); }
-}
-
-@keyframes al-leg-r {
-  0% { transform: rotate(-15deg); }
-  30%, 80% { transform: rotate(-3deg); }
-  100% { transform: rotate(-15deg); }
 }
 
 @media (max-width: 900px) {
@@ -2895,18 +2782,18 @@ main.col {
   }
 
   .alert .al-stage {
-    width: 128px;
-    height: 77px;
+    width: 96px;
+    height: 96px;
   }
 
   .alert .al-trio {
-    width: 120px;
-    height: 68px;
+    width: 88px;
+    height: 88px;
   }
 
   .alert .al-shouter {
-    width: 60px;
-    height: 57px;
+    width: 72px;
+    height: 72px;
   }
 
   .alert .words,
@@ -3097,18 +2984,18 @@ main.col {
   }
 
   .alert .al-stage {
-    width: 100px;
-    height: 60px;
+    width: 78px;
+    height: 78px;
   }
 
   .alert .al-trio {
-    width: 96px;
-    height: 54px;
+    width: 72px;
+    height: 72px;
   }
 
   .alert .al-shouter {
-    width: 48px;
-    height: 46px;
+    width: 60px;
+    height: 60px;
   }
 
   .alert .words,
@@ -17549,45 +17436,33 @@ main.col.tour-main.guide-main {
 }
 
 .on-guide .guide-try-stage:not(.is-playing) .try-art[data-art="sing"],
-.on-guide .guide-try-stage.is-listen .try-art[data-art="sing"],
+.on-guide .guide-try-stage.is-listen .try-art[data-art="listen"],
 .on-guide .guide-try-stage.is-sing .try-art[data-art="sing"],
 .on-guide .guide-try-stage.is-call .try-art[data-art="call"],
 .on-guide .guide-try-stage.is-clap .try-art[data-art="clap"],
 .on-guide .guide-try-stage.is-wave .try-art[data-art="wave"],
 .on-guide .guide-try-stage.is-jump .try-art[data-art="jump"],
+.on-guide .guide-try-stage.is-gesture .try-art[data-art="gesture"],
 .on-guide .guide-try-stage.is-offbeat .try-art[data-art="offbeat"] {
   display: block;
 }
 
 .on-guide .try-al .al-stage {
-  width: min(360px, 100%);
+  width: min(176px, 100%);
   height: auto;
 }
 
 .on-guide .try-al .al-trio {
-  width: min(320px, 100%);
+  width: min(168px, 100%);
 }
 
 .on-guide .try-al .al-shouter {
-  width: 120px;
+  width: 132px;
   height: auto;
 }
 
 .on-guide .try-al .al-shout {
   max-width: 100%;
-}
-
-/* 安靜聽：小人站著不動、不唱，音符收起來 */
-.on-guide .guide-try-stage.is-listen .try-al * {
-  animation: none !important;
-}
-
-.on-guide .guide-try-stage.is-listen .try-al .al-note {
-  display: none;
-}
-
-.on-guide .guide-try-stage.is-listen .try-al .al-trio {
-  opacity: .55;
 }
 
 .on-guide .try-beats {

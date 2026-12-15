@@ -2875,9 +2875,9 @@ ${fullMain.replace("<!-- vf:langs -->", langs)}
 
     // ③ 應援動作：左邊一張舞台卡（示範圖、四拍格、說明、聲音開關），右邊六張動作卡（發光圖示、名稱、四拍節奏圖：亮的那格是要做的拍）；
     //    節奏、聲音、動畫由頁面腳本跑（tourInlineScript 的 [data-try]）
-    // 示範圖跟練習應援頁大字提醒的字卡同一套（shared/render.js 的 alertArt）：合唱三個小人、喊聲是握拳喊＋對話框、拍手和反拍拍手是兩隻手、揮手側面揮手燈、跳躍；
-    // 照動作卡的 id 找圖（反拍拍手的 act 也是 clap，圖不一樣）；安靜聽沿用合唱的小人（CSS 讓它不動）
-    const artOf = { sing: alertArt.trio, call: alertArt.shout(GC.tryCall), clap: alertArt.clap, offbeat: alertArt.offbeat, wave: alertArt.wave, jump: alertArt.jump };
+    // 示範圖跟練習應援頁大字提醒的字卡同一套（shared/render.js 的 alertArt）：16-bit Ado 布偶骨架 SVG 動畫；
+    // 照動作卡的 id 找圖（反拍拍手的 act 也是 clap，圖不一樣）
+    const artOf = { sing: alertArt.trio, call: alertArt.shout(GC.tryCall), clap: alertArt.clap, offbeat: alertArt.offbeat, wave: alertArt.wave, jump: alertArt.jump, gesture: alertArt.gesture(), listen: alertArt.listen };
     const tryFig = `<div class="try-al" aria-hidden="true">${GC.tryActs.filter(x => artOf[x.id]).map(x => `<div class="try-art" data-art="${esc(x.id)}">${artOf[x.id]}</div>`).join("")}</div>`;
     const beatMini = hits => `<span class="try-mini" aria-hidden="true">${[...String(hits)].map(h => `<i${h === "1" ? ' class="on"' : ""}></i>`).join("")}</span>`;
     const tryHtml = `<section class="guide-sec" id="try" aria-labelledby="tryH">

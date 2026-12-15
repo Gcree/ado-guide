@@ -3292,10 +3292,11 @@
   // 字卡動畫：畫成現場真的會做的樣子（兩隻手在拍、小人在跳、舉著手燈揮）。
   // 時間不靠 CSS 自己跑：alerts() 每格寫入 --ph（這拍走了多少，0＝拍點）和 --ph2（兩拍一輪），
   // CSS 動畫停住、用負的 animation-delay 對到那個相位，所以暫停、拖時間軸都跟著 MV 走
-  // 字卡上的圖（三個小人合唱、兩隻手拍、側面揮手燈、跳、握拳喊）在 shared/render.js，新手須知頁的「應援動作試看」也用同一套
+  // 字卡上的圖（16-bit Ado 布偶骨架 SVG 動畫）在 shared/render.js，新手須知頁的「應援動作試看」也用同一套
   const ART = SHARED.alertArt;
-  const AL_TRIO = ART.trio, AL_CLAP = ART.clap, AL_OFFBEAT = ART.offbeat, AL_WAVE = ART.wave, AL_JUMP = ART.jump;
+  const AL_TRIO = ART.trio, AL_CLAP = ART.clap, AL_OFFBEAT = ART.offbeat, AL_WAVE = ART.wave, AL_JUMP = ART.jump, AL_LISTEN = ART.listen;
   const alShout = text => ART.shout(text);
+  const alGesture = text => ART.gesture(text);
   function cardFor(cue, l) {
     const offbeat = isOffbeat(l.call) || isOffbeat(cue.name);
     if (offbeat) {
@@ -3312,18 +3313,23 @@
     const head = { act, name: ACT[act].name + (extra.length ? `<em>＋${extra.join(T("、"))}</em>` : "") };
     // 整句都要唱（沒標要唱哪幾個字）時，整句放大
     const words = l.sing.length ? l.sing : act === "sing" && l.ja && !l.call ? [l.ja] : null;
-    // 大合唱：三個小人一起晃著唱，下面是要唱的字（唱到的亮起）和這句的進度線
     if (words) return { ...head, kind: "sing", words, body: `${AL_TRIO}<div class="words">${words.map(w => jaHTML(w)).join("　")}</div><div class="al-prog"><i></i></div>`, how: "" };
+    if (act === "gesture") return { ...head, kind: "gesture", body: alGesture(l.call || ACT.gesture.how), how: "" };
     if (l.call) return { ...head, kind: "big", body: alShout(l.call), how: "" };
     if (act === "clap") return { ...head, kind: "clap", body: AL_CLAP, how: ACT.clap.how };
     if (act === "wave") return { ...head, kind: "wave", body: AL_WAVE, how: ACT.wave.how };
     if (act === "jump") return { ...head, kind: "jump", body: AL_JUMP, how: ACT.jump.how };
+    if (act === "listen") return { ...head, kind: "listen", body: AL_LISTEN, how: ACT.listen.how };
     return { ...head, kind: "big", body: alShout(ACT[act].how), how: "" };
   }
   function showCard(key, c) {
     if (key === alKey) return;
     alKey = key; alKind = c.kind; alSing = c.words || [];
-    al.className = `alert show a-${c.act}`;
+    const pen = S ? penOf(S) : { keys: [], cols: [] };
+    const isRb = pen.keys.includes("彩");
+    al.className = `alert show a-${c.act}${isRb ? " pen-rainbow" : ""}`;
+    if (!isRb && pen.cols[0]) al.style.setProperty("--pen", pen.cols[0]);
+    else al.style.removeProperty("--pen");
     alIcon.innerHTML = `<use href="#${ACT[c.act].icon}"/>`;
     alName.innerHTML = c.name; alBody.innerHTML = c.body; alHow.textContent = c.how;
     alDots = [...alBody.querySelectorAll(".dots i")];
@@ -3379,8 +3385,9 @@
     const nextKey = "l" + cue.key;
     if (nextKey !== alKey) showCard(nextKey, cardFor(cue, l));
     cueFrame.style.opacity = (.6 + .4 * pulse).toFixed(2);
-    // 字卡動畫的時間：沒有拍點資料時當成每秒 2 拍；減少動態時停在拍點姿勢，只剩下面的拍子記號在亮
-    const bx = b ? b.x : (t - l.t) * 2, bk = Math.floor(bx), bf = bx - bk;
+    // 字卡動畫的時間：現場版沒有對齊好的第一拍偏移時，仍沿用該首已知 BPM（對齊句首）；完全沒拍點資料才當成每秒 2 拍；減少動態時停在拍點姿勢，只剩下面的拍子記號在亮
+    const fallbackBps = (S && BEAT[S.id] && BEAT[S.id][0] > 0) ? (BEAT[S.id][0] / 60) : 2;
+    const bx = b ? b.x : (t - l.t) * fallbackBps, bk = Math.floor(bx), bf = bx - bk;
     const bar = b && b.known ? b.bar : ((bk % 4) + 4) % 4;
     al.style.setProperty("--ph", reduce ? "0" : bf.toFixed(3));
     al.style.setProperty("--ph2", reduce ? "0" : (((bar % 2) + bf) / 2).toFixed(3));
@@ -5116,14 +5123,14 @@
   // 一般段落每 2 拍換色；拍手、喊聲、跳躍、135 BPM 以上每拍換；副歌高潮（8 拍）連續鼓聲每半拍換；沒有拍點資料每 4 秒換；安靜聽亮度減半
   function lampLook(t) {
     const isLive = S && currentVideoSource(S) === "live";
-    const n = penOf(S).cols.length || 1, bd = isLive ? null : BEAT[S.id], cueName = currentCue(t), cx = isLive ? null : CLIMAX[S.id];
+    const n = penOf(S).cols.length || 1, bd = S ? BEAT[S.id] : null, cueName = currentCue(t), cx = isLive ? null : CLIMAX[S.id];
     const bpm = bd && bd[0] > 0 ? bd[0] : 0;
     const climax = cx != null && t >= cx && t < cx + (bpm ? 8 * 60 / bpm : 4);
     const listen = cueName === "listen", hype = cueName === "jump" || cueName === "call" || cueName === "clap" || climax;
     const mod = k => ((k % n) + n) % n;
     let idx = 0;
     if (n > 1 && bpm) {
-      const x = (t - bd[1]) / (60 / bpm), k = Math.floor(x), bar = mod4(k);
+      const x = (t - (isLive ? 0 : bd[1])) / (60 / bpm), k = Math.floor(x), bar = mod4(k);
       const roll = climax || (hype && bpm >= 125) || (bar === 3 && x - k >= .5 && bpm >= 115);
       idx = mod(roll ? Math.floor(x * 2) : (hype || bpm >= 135) ? k : Math.floor(k / 2));
     } else if (n > 1) idx = mod(Math.floor(t / 4));
