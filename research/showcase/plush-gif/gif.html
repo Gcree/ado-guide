@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>Ado 布偶應援字卡｜純享 GIF</title>
+<!-- 純享 GIF 的畫面：布偶、8 個動作、手燈色全部來自網站本體（shared/render.js 的 alertArt／PENC、style.css 的「字卡動畫」段落），不另外畫。
+     ?act=jump 等＝單一動作；不給＝8 個動作的八宮格。?t=秒 停在某一秒預覽。逐格輸出用 render.mjs。 -->
+<style id="site-css"></style>
+<style>
+html, body { margin: 0; background: #05080f; }
+#stage { position: relative; overflow: hidden; background: #0b1220; }
+/* 網站的深色主題變數（.try-al 的四拍記號、軌道色會用到） */
+#stage { --line: #334155; --faint: #94a3b8; --text: #f8fafc; --raised: #1c2439; --ease: cubic-bezier(.2, 0, 0, 1); --ease-out: cubic-bezier(.05, .7, .1, 1); }
+/* 逐格輸出：拍子記號不要過場，換拍那一格就亮 */
+#stage .al-beats * { transition: none !important; }
+/* 彩色手燈：網站上是 3 秒一輪自己跑，這裡改由時間軸給相位（顏色、速度不變） */
+.plush.pen-rainbow .ap-pen-blade, .plush.pen-rainbow .ap-pen-glow { animation-play-state: paused !important; animation-delay: calc(var(--rbt, 0) * -1s) !important; }
+.tile { position: absolute; background: #151e33; border-radius: 16px; }
+.plush { position: absolute; }
+.plush .al-stage { width: var(--w); height: var(--w); margin: 0; }
+.plush[data-kind=clap] .al-stage, .plush[data-kind=offbeat] .al-stage { height: calc(var(--w) * 62 / 56); }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<script src="/shared/render.js"></script>
+<script src="gif.js"></script>
+</body>
+</html>
