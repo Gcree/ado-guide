@@ -20,6 +20,8 @@ const HELP = `新歌工作站命令列：node tools/studio/cli.mjs <指令> [參
   add --id <id> --yt <網址或ID> --ja <日文歌名> --len m:ss [--zh 中文] [--en 英文] [--ro 羅馬拼音] [--date YYYY-MM-DD] [--cover]
   add --id <id> --nico <niconico 網址或 sm ID> --ja <日文歌名> [--cover] …   只在 niconico 的歌（長度、日期、縮圖自動從 niconico 帶入）
                                             新增一首「整理中」的歌（songs.js＋空的歌詞）
+  video <id> <YouTube網址或ID> [--len m:ss] [--date YYYY-MM-DD] [--keep-date]
+                                            替既有的歌（例如預留曲目或先行音源）補上或替換官方 YouTube 影片
 
 拍點與副歌高潮（音訊分析）
   analyze <id> [--apply] [--overwrite] [--bpm 195] [--climax 148.08] [--fresh]
@@ -30,8 +32,8 @@ const HELP = `新歌工作站命令列：node tools/studio/cli.mjs <指令> [參
 
 自動對時與翻譯（M3）
   separate <id> [--fresh]                   分離人聲 → tools/studio/work/<id>/vocals.wav（Demucs）
-  align <id> [--apply] [--model large-v3] [--rebuild-gaps]
-                                            把目前的日文歌詞對到人聲上，列出每句的新時間和信心；--apply 寫回
+  align <id> [--apply] [--model large-v3] [--language ja|es|en|…] [--rebuild-gaps]
+                                            把目前的歌詞對到人聲上，列出每句的新時間和信心；--apply 寫回
                                             --rebuild-gaps 依對齊結果重新補（間奏）（尾奏）（貼的是沒時間的歌詞時用）
   translate <id> [--apply] [--all]          沒有中文的句子交給 agy 翻（--all 全部重翻）；--apply 寫進 tr，標記待確認
 
@@ -46,7 +48,7 @@ const HELP = `新歌工作站命令列：node tools/studio/cli.mjs <指令> [參
   lines <id> --file edits.json [--live]     一次改很多句；edits.json＝[{"n":3,"tr":"…","acts":["clap"]}, …]（--file - 從標準輸入讀）
   shift <id> --by 0.3 [--from N] [--to M] [--live]
                                             整段平移時間
-  lyrics-import <id> --file 歌詞.json|.tsv|.lrc [--keep-acts] [--live] [--align]
+  lyrics-import <id> --file 歌詞.json|.tsv|.lrc [--keep-acts] [--live] [--align] [--language ja|es|en|…]
                                             整首換掉；.tsv 每行「時間<Tab>日文<Tab>中文」，.json 是 [{time,jp,tr,…}]
                                             沒有時間也可以：每行「日文<Tab>中文」，加 --align 匯入後馬上自動對時（--live 不支援 --align）
   fix-overlaps <id> [--live] [--apply]      檢查並修剪與下一句重疊的 duration；加上 --apply 寫回
@@ -70,7 +72,7 @@ const HELP = `新歌工作站命令列：node tools/studio/cli.mjs <指令> [參
 const BOOL_FLAGS = new Set([
   "dryRun", "json", "help", "live", "cover", "noAudio", "apply",
   "overwrite", "fresh", "download", "rebuildGaps", "all", "keepActs",
-  "align", "penGuess"
+  "align", "penGuess", "keepDate"
 ]);
 
 function parse(argv) {
@@ -251,6 +253,14 @@ async function main() {
       return write(core.addSong({ id: opt.id, yt: opt.yt, nico: opt.nico, nicoThumb, ja: opt.ja, zh: opt.zh, en: opt.en, ro: opt.ro, len, date, cover: !!opt.cover }));
     }
 
+    case "video": {
+      const onLog = opt.json ? () => {} : m => process.stderr.write(`  ${m}`);
+      const r = await core.updateVideo(need(id, "要給 id，例如 video lagata https://youtu.be/twOUCvWppnY"), need(arg2, "要給 YouTube 網址或 11 碼 ID"), {
+        len: opt.len, date: opt.date, keepDate: !!opt.keepDate, onLog
+      });
+      return write(r);
+    }
+
     case "meta": {
       need(id, "要給 id");
       const o = {};
@@ -292,7 +302,7 @@ async function main() {
       if (opt.dryRun) return write(r);
       core.commit(r);
       if (!core.audioFile(id)) await core.fetchAudio(id, { onLog: m => process.stderr.write(`  ${m}`) });
-      const a = await core.align(id, { apply: true, dryRun: !!opt.dryRun, rebuildGaps: !!r.untimed, onLog: m => process.stderr.write(`  ${m}`) });
+      const a = await core.align(id, { apply: true, dryRun: !!opt.dryRun, language: opt.language === true ? undefined : opt.language, rebuildGaps: !!r.untimed, onLog: m => process.stderr.write(`  ${m}`) });
       return write({ files: a.files, changes: [...r.changes, ...a.changes], warnings: a.warnings });
     }
 
@@ -314,7 +324,7 @@ async function main() {
 
     case "align": {
       need(id, "要給 id，例如 align shinka");
-      const r = await core.align(id, { apply: !!opt.apply, dryRun: !!opt.dryRun, model: opt.model === true ? undefined : opt.model, fresh: !!opt.fresh, rebuildGaps: !!opt.rebuildGaps, onLog: opt.json ? undefined : m => process.stderr.write(`  ${m}`) });
+      const r = await core.align(id, { apply: !!opt.apply, dryRun: !!opt.dryRun, model: opt.model === true ? undefined : opt.model, language: opt.language === true ? undefined : opt.language, fresh: !!opt.fresh, rebuildGaps: !!opt.rebuildGaps, onLog: opt.json ? undefined : m => process.stderr.write(`  ${m}`) });
       const res = core.commit(r, { dryRun: !!opt.dryRun });
       if (opt.json) { const { files, ...rest } = r; return out(opt, { ok: true, ...rest, written: res.written }, ""); }
       const NAME = { high: "高", mid: "中", low: "低", none: "—" };

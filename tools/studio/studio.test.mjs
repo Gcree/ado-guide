@@ -734,4 +734,50 @@ test("預留曲目（upcoming: true, yt: '', len: ''）：SongMetaStore、Lyrics
   assert.equal(afterViva.cover, true);
   assert.equal(afterViva.collab, true);
   assert.match(resViva.songs, /\{ id: "vivahappy",[^\n]*free: true, cover: true, collab: true  \}/);
+
+  // 5. SongMetaStore.setSongVideo 與 core.setVideo：補齊預留曲目影片、替換既有 MV（保留 date 與歌詞）、擋重複 yt
+  const vidRes = core.setVideo("delta", { yt: "https://youtu.be/twOUCvWppnY?list=RDtwOUCvWppnY", len: "3:44", date: "2026-12-16" }, db);
+  const deltaAfter = SongMetaStore.evalUmd(vidRes.files["songs.js"]).SONGS.find(s => s.id === "delta");
+  assert.equal(deltaAfter.yt, "twOUCvWppnY");
+  assert.equal(deltaAfter.len, "3:44");
+  assert.equal(deltaAfter.date, "2026-12-16");
+  assert.equal(deltaAfter.upcoming, undefined);
+  assert.equal(deltaAfter.ja, "デルタ");
+  assert.equal(deltaAfter.zh, "Delta");
+  assert.equal(deltaAfter.en, "Delta");
+  assert.equal(deltaAfter.ro, "Delta");
+  const deltaLyricsAfter = LyricsStore.parse(vidRes.files["song-lyrics.js"], "mv").songs.find(s => s.id === "delta");
+  assert.equal(deltaLyricsAfter.youtubeId, "twOUCvWppnY");
+  assert.equal(deltaLyricsAfter.duration, 224);
+
+  // 匯入 1 句歌詞後再換成正式 MV（未傳 date 時保留既有 date、保留歌詞；若新曲長更短則給提醒但不刪歌詞）
+  const dbDeltaWithLyrics = core.loadFrom({
+    "songs.js": vidRes.files["songs.js"],
+    "i18n.js": MOCK_I18N_JS,
+    "song-lyrics.js": LyricsStore.merge(vidRes.files["song-lyrics.js"], {
+      id: "delta",
+      title: "デルタ",
+      youtubeId: "twOUCvWppnY",
+      duration: 224,
+      lyrics: [{ time: 12.5, jp: "第一句", tr: "第一句中文" }]
+    }).text,
+    "song-lyrics-live.js": placeholderLyricsJs.replace(/SONGS/g, "LIVE_SONGS")
+  });
+  const mvRes = core.setVideo("delta", { yt: "mv123456789", len: "3:50" }, dbDeltaWithLyrics);
+  const deltaMv = SongMetaStore.evalUmd(mvRes.files["songs.js"]).SONGS.find(s => s.id === "delta");
+  assert.equal(deltaMv.yt, "mv123456789");
+  assert.equal(deltaMv.len, "3:50");
+  assert.equal(deltaMv.date, "2026-12-16");
+  const mvLyrics = LyricsStore.parse(mvRes.files["song-lyrics.js"], "mv").songs.find(s => s.id === "delta");
+  assert.equal(mvLyrics.youtubeId, "mv123456789");
+  assert.equal(mvLyrics.duration, 230);
+  assert.equal(mvLyrics.lyrics.length, 1);
+
+  // 另一首歌不能使用同一支 yt
+  assert.throws(() => core.setVideo("gamma", { yt: "mv123456789", len: "3:00" }, core.loadFrom({
+    "songs.js": mvRes.files["songs.js"],
+    "i18n.js": MOCK_I18N_JS,
+    "song-lyrics.js": mvRes.files["song-lyrics.js"],
+    "song-lyrics-live.js": placeholderLyricsJs.replace(/SONGS/g, "LIVE_SONGS")
+  })), /已經在歌單裡了/);
 });

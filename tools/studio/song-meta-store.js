@@ -286,5 +286,50 @@
     return out;
   }
 
-  return { PEN_KEYS, VALID_ACTS, STATUSES, STATUS_NAME, evalUmd, readMeta, validate, applyMeta, setMapEntry, addSong };
+  // ── 更新既有歌曲的影片（yt、len、date、upcoming），例如把預留曲目補上先行音源或換成官方 MV ──
+  function setSongVideo(songsSrc, { id, yt, len, date, upcoming } = {}) {
+    if (!/^[\w-]{11}$/.test(yt || "")) throw new Error(`YouTube ID 要是 11 碼（收到 ${yt}）`);
+    if (!/^\d+:[0-5]\d$/.test(len || "")) throw new Error(`歌曲長度要寫成 m:ss（收到 ${len}）`);
+    if (date != null && !/^\d{4}-\d\d-\d\d$/.test(date)) throw new Error(`發布日期要寫成 YYYY-MM-DD（收到 ${date}）`);
+    const data = evalUmd(songsSrc);
+    const dup = data.SONGS.find(s => s.id !== id && s.yt && s.yt === yt);
+    if (dup) throw new Error(`這支影片已經在歌單裡了：〈${dup.ja}〉（${dup.id}）`);
+
+    const p = splitLines(songsSrc), lines = p.lines;
+    const si = lines.findIndex(l => l.startsWith(`    { id: ${str(id)},`));
+    if (si < 0) throw new Error(`songs.js 裡找不到 ${id} 那一行`);
+    const trail = lines[si].endsWith(",") ? "," : "";
+    const song = new Function(`return (${lines[si].trim().replace(/,$/, () => "")});`)();
+    const close = /  },?$/.test(lines[si]) ? "  }" : " }";
+    if (`    ${objLine(song, close)}${trail}` !== lines[si]) {
+      throw new Error(`songs.js 裡 ${id} 那一行的排版跟預期不同，為了不改壞，沒有寫入`);
+    }
+
+    const next = {};
+    for (const [k, v] of Object.entries(song)) {
+      if (k === "nico" || k === "nicoThumb") continue;
+      if (k === "upcoming") {
+        if (upcoming === true) next.upcoming = true;
+        continue;
+      }
+      if (k === "yt") next.yt = yt;
+      else if (k === "len") next.len = len;
+      else if (k === "date" && date != null) next.date = date;
+      else next[k] = v;
+    }
+    if (upcoming === true && !Object.hasOwn(next, "upcoming")) next.upcoming = true;
+
+    const newLine = `    ${objLine(next, close)}${trail}`;
+    if (newLine === lines[si]) return { songs: songsSrc, changed: false, prev: song, next };
+    lines[si] = newLine;
+    const out = joinLines(p, lines);
+    const got = evalUmd(out).SONGS.find(s => s.id === id);
+    const wantDate = date != null ? date : song.date;
+    if (!got || got.yt !== yt || got.len !== len || got.date !== wantDate || Boolean(got.upcoming) !== Boolean(upcoming)) {
+      throw new Error("songs.js 更新影片後讀回來不一致，沒有寫入");
+    }
+    return { songs: out, changed: true, prev: song, next };
+  }
+
+  return { PEN_KEYS, VALID_ACTS, STATUSES, STATUS_NAME, evalUmd, readMeta, validate, applyMeta, setMapEntry, addSong, setSongVideo };
 });

@@ -208,6 +208,84 @@ export function addSong(o, db = load()) {
   };
 }
 
+// 更新既有歌曲的影片（預留曲目補上影片，或將先行音源替換成官方 MV）
+export function setVideo(id, { yt, len, date, upcoming = false }, db = load()) {
+  assertSongId(id);
+  const song = songOrThrow(db, id);
+  const vid = youtubeId(yt);
+  if (!vid) throw new Error("--yt 要是 YouTube 網址或 11 碼 ID");
+  if (!/^\d+:[0-5]\d$/.test(len || "")) throw new Error(`--len 要寫成 m:ss，例如 3:44（收到 ${len}）`);
+  if (date != null && !/^\d{4}-\d\d-\d\d$/.test(date)) throw new Error(`--date 要寫成 YYYY-MM-DD（收到 ${date}）`);
+
+  const metaRes = MetaStore.setSongVideo(db.src["songs.js"], { id, yt: vid, len, date, upcoming });
+  const dur = lenToSec(len);
+  let e;
+  try {
+    e = lyricsEntry(db, id, false);
+  } catch {
+    e = { id, title: song.zh !== song.ja ? `${song.ja} (${song.zh})` : song.ja, youtubeId: vid, duration: dur, lyrics: [] };
+  }
+  e.youtubeId = vid;
+  e.duration = dur;
+
+  const warnings = [];
+  if (e.lyrics.length > 0) {
+    const overLines = e.lyrics.filter(l => typeof l.time === "number" && l.time > dur);
+    const val = LyricsStore.validate(e, { ...song, yt: vid, len });
+    const fatal = val.errors.filter(err => !err.includes("超出曲長"));
+    if (fatal.length) throw new Error(fatal.slice(0, 15).join("\n"));
+    if (overLines.length) {
+      warnings.push(`已有 ${overLines.length} 句歌詞時間超過新影片長度 ${len}（${dur}s），已保留歌詞，請重新對時（align ${id} --apply）或調整時間軸`);
+    }
+  } else {
+    warnings.push(`還沒有歌詞：請匯入歌詞（lyrics-import ${id} --file …）`);
+  }
+
+  const ly = LyricsStore.merge(db.src["song-lyrics.js"], e);
+  const files = {};
+  if (metaRes.changed) files["songs.js"] = metaRes.songs;
+  if (!ly.unchanged) files[ly.file] = ly.text;
+
+  if (song.yt && song.yt !== vid && audioFile(id)) {
+    warnings.push(`tools/studio/work/${id}/ 仍保留舊影片（${song.yt}）的音訊與分析快取，未自動刪除；若新 MV 音訊或前奏不同，請手動備份或改存後重新 fetch-audio / align`);
+  }
+
+  const changes = [];
+  if (metaRes.changed) {
+    const parts = [song.yt ? `影片：${song.yt} → ${vid}（${len}）` : `影片：${vid}（${len}）`];
+    if (song.upcoming && !upcoming) parts.push("解除預留（upcoming）");
+    if (date && date !== song.date) parts.push(`發布日：${song.date} → ${date}`);
+    changes.push(parts.join("；"));
+  }
+  if (!ly.unchanged) changes.push(`song-lyrics.js 同步影片 ID（${vid}）與曲長（${dur}s）`);
+  return { files, changes, warnings };
+}
+
+export async function updateVideo(id, urlOrId, { len, date, keepDate = false, upcoming = false, onLog = () => {} } = {}, db = load()) {
+  assertSongId(id);
+  const song = songOrThrow(db, id);
+  const vid = youtubeId(urlOrId);
+  if (!vid) throw new Error("不是 YouTube 網址或 11 碼 ID");
+
+  let resolvedLen = len === true ? undefined : len;
+  let resolvedDate = date === true ? undefined : date;
+  const needInfo = !resolvedLen || (!resolvedDate && !keepDate && song.upcoming);
+  if (needInfo) {
+    onLog("讀取影片資訊…\n");
+    const info = JSON.parse((await ytdlp(["-J", "--skip-download", `https://www.youtube.com/watch?v=${vid}`], { onLog })).out);
+    if (!resolvedLen) {
+      const duration = Math.round(info.duration || 0);
+      if (!duration) throw new Error("讀不到影片長度");
+      resolvedLen = `${Math.floor(duration / 60)}:${String(duration % 60).padStart(2, "0")}`;
+    }
+    if (!resolvedDate && !keepDate && song.upcoming) {
+      const d = info.release_date || info.upload_date || "";
+      if (/^\d{8}$/.test(d)) resolvedDate = `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6)}`;
+    }
+  }
+  return setVideo(id, { yt: vid, len: resolvedLen, date: resolvedDate, upcoming }, db);
+}
+
 // 改一首歌的歌詞：edits 是 [{ n, time?, by?, jp?, tr?, acts?, sing?, call?, how?, duration? }]，n 從 1 開始
 export function editLines(id, edits, { live = false } = {}, db = load()) {
   assertSongId(id);
@@ -269,6 +347,10 @@ export function importLyrics(id, input, { live = false, liveMeta = null, keepAct
   } else {
     e = (() => { try { return lyricsEntry(db, id, false); } catch { return { id, title: song.ja, youtubeId: song.yt || song.nico || "", duration: lenToSec(song.len), lyrics: [] }; } })();
     prevLyrics = e.lyrics || [];
+    const expectedVid = song.yt || song.nico || "";
+    const expectedDur = lenToSec(song.len);
+    if (expectedVid && e.youtubeId !== expectedVid) e.youtubeId = expectedVid;
+    if (expectedDur > 0 && (!e.duration || Math.abs(e.duration - expectedDur) > 2)) e.duration = expectedDur;
   }
   let untimed = false;
   let lines = typeof input === "string" ? (() => { const p = parseText(input, e.duration || lenToSec(song.len) || 180); untimed = p.untimed; return p.lines; })() : input;
@@ -1105,8 +1187,11 @@ function withGaps(lines, ends, duration) {
 
 // 自動對時：把目前的歌詞（日文）對到人聲上。apply 時寫回時間；沒對上的句子夾在前後之間平均排
 // rebuildGaps：拿掉舊的（間奏）（尾奏），依對齊結果重新補（給「沒有時間的歌詞」用）
-export async function align(id, { apply = false, dryRun = false, model, fresh = false, rebuildGaps = false, autoCommit = false, onLog = () => {} } = {}, db) {
+export async function align(id, { apply = false, dryRun = false, model, language, fresh = false, rebuildGaps = false, autoCommit = false, onLog = () => {} } = {}, db) {
   assertSongId(id);
+  if (language != null && (typeof language !== "string" || !/^[a-z]{2,3}$/.test(language))) {
+    throw new Error(`--language 要是 2–3 碼語言代碼（例如 ja、es、en），收到 ${language}`);
+  }
   const hasExplicitDb = db != null;
   const initialDb = db || load();
   const initialSong = songOrThrow(initialDb, id);
@@ -1121,7 +1206,7 @@ export async function align(id, { apply = false, dryRun = false, model, fresh = 
   const out = path.join(dir, "align.json");
   const [cmd, ...pre] = pythonCommand();
   const m = model || studioConfig().whisperModel;
-  const r = await runSplit(cmd, [...pre, path.join(STUDIO_PY, "align.py"), vocals, "--lines", path.join(dir, "align-lines.json"), "--out", out, ...(m ? ["--model", m] : [])], { onLog });
+  const r = await runSplit(cmd, [...pre, path.join(STUDIO_PY, "align.py"), vocals, "--lines", path.join(dir, "align-lines.json"), "--out", out, ...(m ? ["--model", m] : []), ...(language ? ["--language", language] : [])], { onLog });
   if (r.code !== 0) throw new Error(`自動對時失敗：\n${(r.err || r.out).trim().split("\n").slice(-8).join("\n")}`);
   const res = JSON.parse(fs.readFileSync(out, "utf8"));
   const byN = new Map(res.lines.map(x => [x.n, x]));
