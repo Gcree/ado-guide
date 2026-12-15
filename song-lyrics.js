@@ -40764,7 +40764,7 @@
     "duration": 224,
     "lyrics": [
       {
-        "time": 16.94,
+        "time": 16.125,
         "jp": "Amor",
         "tr": "親愛的"
       },
@@ -40786,17 +40786,20 @@
       {
         "time": 35.3,
         "jp": "Amor",
-        "tr": "親愛的"
+        "tr": "親愛的",
+        "duration": 1.48
       },
       {
-        "time": 38.16,
+        "time": 38.227,
         "jp": "Lo nuestro solo fue casualidad",
-        "tr": "我們之間不過是一場偶然"
+        "tr": "我們之間不過是一場偶然",
+        "duration": 4.08
       },
       {
         "time": 43.6,
         "jp": "La misma hora, el mismo bulevar",
-        "tr": "同一個時刻，同一條大道"
+        "tr": "同一個時刻，同一條大道",
+        "duration": 4.78
       },
       {
         "time": 49.5,
@@ -40852,22 +40855,25 @@
         "time": 80.18,
         "jp": "（間奏）",
         "tr": "",
-        "duration": 10.42
+        "duration": 9.95
       },
       {
-        "time": 90.6,
+        "time": 90.125,
         "jp": "Amor",
-        "tr": "親愛的"
+        "tr": "親愛的",
+        "duration": 1.26
       },
       {
-        "time": 92.9,
+        "time": 92.581,
         "jp": "Lo sé, no digas nada, de verdad",
-        "tr": "我懂，什麼都別說，真的"
+        "tr": "我懂，什麼都別說，真的",
+        "duration": 4.04
       },
       {
         "time": 98.1,
         "jp": "Si ves alguna lágrima, perdón",
-        "tr": "要是看見眼淚，請原諒我"
+        "tr": "要是看見眼淚，請原諒我",
+        "duration": 4.26
       },
       {
         "time": 103.54,
@@ -40877,17 +40883,20 @@
       {
         "time": 108.46,
         "jp": "Amor",
-        "tr": "親愛的"
+        "tr": "親愛的",
+        "duration": 2.05
       },
       {
         "time": 111.52,
         "jp": "Si alguna vez nos vemos por ahí",
-        "tr": "如果哪天我們偶然遇見"
+        "tr": "如果哪天我們偶然遇見",
+        "duration": 4.46
       },
       {
         "time": 117.08,
         "jp": "Invítame a un café y hazme el amor",
-        "tr": "請我喝杯咖啡，再與我相愛吧"
+        "tr": "請我喝杯咖啡，再與我相愛吧",
+        "duration": 4.01
       },
       {
         "time": 122.56,
