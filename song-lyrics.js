@@ -40760,9 +40760,232 @@
   {
     "id": "lagata",
     "title": "La Gata Bajo La Lluvia",
-    "youtubeId": "",
-    "duration": 0,
-    "lyrics": []
+    "youtubeId": "twOUCvWppnY",
+    "duration": 224,
+    "lyrics": [
+      {
+        "time": 16.94,
+        "jp": "Amor",
+        "tr": "親愛的"
+      },
+      {
+        "time": 18.76,
+        "jp": "Tranquilo, no te voy a molestar",
+        "tr": "放心吧，我不會打擾你"
+      },
+      {
+        "time": 24.84,
+        "jp": "Mi suerte estaba echada, ya lo sé",
+        "tr": "我的命運早已註定，我明白"
+      },
+      {
+        "time": 30.08,
+        "jp": "Y sé que hay un torrente dando vueltas por tu mente",
+        "tr": "也知道有股洪流正在你腦海翻湧"
+      },
+      {
+        "time": 35.3,
+        "jp": "Amor",
+        "tr": "親愛的"
+      },
+      {
+        "time": 38.16,
+        "jp": "Lo nuestro solo fue casualidad",
+        "tr": "我們之間不過是一場偶然"
+      },
+      {
+        "time": 43.6,
+        "jp": "La misma hora, el mismo bulevar",
+        "tr": "同一個時刻，同一條大道"
+      },
+      {
+        "time": 49.5,
+        "jp": "No temas, no hay cuidado, no te culpo del pasado",
+        "tr": "別害怕，別掛心，過去的事我不怪你"
+      },
+      {
+        "time": 54.14,
+        "jp": "Ya lo ves",
+        "tr": "你看吧"
+      },
+      {
+        "time": 55.88,
+        "jp": "La vida es así",
+        "tr": "人生就是這樣"
+      },
+      {
+        "time": 59.92,
+        "jp": "Tú te vas",
+        "tr": "你離去"
+      },
+      {
+        "time": 61.68,
+        "jp": "Y yo me quedo aquí",
+        "tr": "而我留在原地"
+      },
+      {
+        "time": 65.12,
+        "jp": "Lloverá",
+        "tr": "雨會落下"
+      },
+      {
+        "time": 66.96,
+        "jp": "Y ya no seré tuya",
+        "tr": "而我不再屬於你"
+      },
+      {
+        "time": 70.24,
+        "jp": "Seré la gata",
+        "tr": "我會成為那隻貓"
+      },
+      {
+        "time": 72.96,
+        "jp": "Bajo la lluvia",
+        "tr": "在雨中"
+      },
+      {
+        "time": 76.6,
+        "jp": "Y maullaré por ti",
+        "tr": "為你哀鳴呼喚"
+      },
+      {
+        "time": 80.18,
+        "jp": "（間奏）",
+        "tr": "",
+        "duration": 10.42
+      },
+      {
+        "time": 90.6,
+        "jp": "Amor",
+        "tr": "親愛的"
+      },
+      {
+        "time": 92.9,
+        "jp": "Lo sé, no digas nada, de verdad",
+        "tr": "我懂，什麼都別說，真的"
+      },
+      {
+        "time": 98.1,
+        "jp": "Si ves alguna lágrima, perdón",
+        "tr": "要是看見眼淚，請原諒我"
+      },
+      {
+        "time": 103.54,
+        "jp": "Ya sé que no has querido hacer llorar a un gato herido",
+        "tr": "我知道你並非存心讓受傷的貓落淚"
+      },
+      {
+        "time": 108.46,
+        "jp": "Amor",
+        "tr": "親愛的"
+      },
+      {
+        "time": 111.52,
+        "jp": "Si alguna vez nos vemos por ahí",
+        "tr": "如果哪天我們偶然遇見"
+      },
+      {
+        "time": 117.08,
+        "jp": "Invítame a un café y hazme el amor",
+        "tr": "請我喝杯咖啡，再與我相愛吧"
+      },
+      {
+        "time": 122.56,
+        "jp": "Y si ya no vuelvo a verte, ojalá que tengas suerte",
+        "tr": "要是再也見不到你，願你一切順遂"
+      },
+      {
+        "time": 127.74,
+        "jp": "Ya lo ves",
+        "tr": "你看吧"
+      },
+      {
+        "time": 129.22,
+        "jp": "La vida es así",
+        "tr": "人生就是這樣"
+      },
+      {
+        "time": 132.98,
+        "jp": "Tú te vas",
+        "tr": "你離去"
+      },
+      {
+        "time": 134.78,
+        "jp": "Y yo me quedo aquí",
+        "tr": "而我留在原地"
+      },
+      {
+        "time": 138.56,
+        "jp": "Lloverá",
+        "tr": "雨會落下"
+      },
+      {
+        "time": 140.38,
+        "jp": "Y ya no seré tuya",
+        "tr": "而我不再屬於你"
+      },
+      {
+        "time": 143.66,
+        "jp": "Seré la gata",
+        "tr": "我會成為那隻貓"
+      },
+      {
+        "time": 146.34,
+        "jp": "Bajo la lluvia",
+        "tr": "在雨中"
+      },
+      {
+        "time": 150.06,
+        "jp": "Ya lo ves",
+        "tr": "你看吧"
+      },
+      {
+        "time": 151.12,
+        "jp": "La vida es así",
+        "tr": "人生就是這樣"
+      },
+      {
+        "time": 155.06,
+        "jp": "Tú te vas",
+        "tr": "你離去"
+      },
+      {
+        "time": 156.68,
+        "jp": "Y yo me quedo aquí",
+        "tr": "而我留在原地"
+      },
+      {
+        "time": 160.28,
+        "jp": "Lloverá",
+        "tr": "雨會落下"
+      },
+      {
+        "time": 161.96,
+        "jp": "Y ya no seré tuya",
+        "tr": "而我不再屬於你"
+      },
+      {
+        "time": 165.76,
+        "jp": "Seré la gata",
+        "tr": "我會成為那隻貓"
+      },
+      {
+        "time": 168.12,
+        "jp": "Bajo la lluvia",
+        "tr": "在雨中"
+      },
+      {
+        "time": 171.74,
+        "jp": "Y maullaré por ti",
+        "tr": "為你哀鳴呼喚"
+      },
+      {
+        "time": 178.02,
+        "jp": "（尾奏）",
+        "tr": "",
+        "duration": 45.98
+      }
+    ]
   },
   {
     "id": "minagoroshi",

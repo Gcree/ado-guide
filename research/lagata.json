@@ -1,0 +1,12 @@
+{
+  "id": "lagata",
+  "updated": "2026-12-16",
+  "sources": [
+    { "url": "https://www.youtube.com/watch?v=twOUCvWppnY", "who": "Ado（YouTube 官方先行音源／Topic）", "kind": "video", "date": "2026-12-16" }
+  ],
+  "pen": null,
+  "status": "hold",
+  "tips": [],
+  "lines": [],
+  "notes": "預留《Adoの歌ってみたアルバム その２》曲目（原預定 2026-12-23 發行）。twOUCvWppnY（3:44，Universal Music LLC，2026-12-16 先行公開）為 YouTube 官方 Topic 先行音源，暫時填入預留位置，待官方 MV 上架後以 node tools/studio/cli.mjs video lagata <MV網址> 替換（若 MV 前奏或曲長不同，需再重跑 fetch-audio / align / analyze）。目前尚無現場演唱與應援資料，狀態維持整理中（hold）；歌詞使用使用者提供的 42 句西文並先補上繁體中文翻譯，以 Whisper medium（--language es）對齊人聲（高 29、中 9、低 4、沒對上 0）。"
+}
