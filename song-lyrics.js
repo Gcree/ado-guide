@@ -40760,8 +40760,8 @@
   {
     "id": "lagata",
     "title": "La Gata Bajo La Lluvia",
-    "youtubeId": "twOUCvWppnY",
-    "duration": 224,
+    "youtubeId": "ejeFP2Elz-s",
+    "duration": 215,
     "lyrics": [
       {
         "time": 16.125,
@@ -40791,13 +40791,13 @@
       },
       {
         "time": 38.227,
-        "jp": "Lo nuestro solo fue casualidad",
+        "jp": "Lo nuestro sólo fue casualidad",
         "tr": "我們之間不過是一場偶然",
         "duration": 4.08
       },
       {
         "time": 43.6,
-        "jp": "La misma hora, el mismo bulevar",
+        "jp": "La misma hora, el mismo boulevard",
         "tr": "同一個時刻，同一條大道",
         "duration": 4.78
       },
@@ -40992,7 +40992,7 @@
         "time": 178.02,
         "jp": "（尾奏）",
         "tr": "",
-        "duration": 45.98
+        "duration": 36.98
       }
     ]
   },

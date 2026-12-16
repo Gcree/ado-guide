@@ -2,11 +2,12 @@
   "id": "lagata",
   "updated": "2026-12-16",
   "sources": [
-    { "url": "https://www.youtube.com/watch?v=twOUCvWppnY", "who": "Ado（YouTube 官方先行音源／Topic）", "kind": "video", "date": "2026-12-16" }
+    { "url": "https://www.youtube.com/watch?v=ejeFP2Elz-s", "who": "Ado（YouTube 官方 MV／官方 es・ja 字幕）", "kind": "video", "date": "2026-12-16" },
+    { "url": "https://www.youtube.com/watch?v=twOUCvWppnY", "who": "Ado（YouTube 官方先行音源／Topic，已由正式 MV 替換）", "kind": "video", "date": "2026-12-16" }
   ],
   "pen": null,
   "status": "hold",
   "tips": [],
   "lines": [],
-  "notes": "預留《Adoの歌ってみたアルバム その２》曲目（原預定 2026-12-23 發行）。twOUCvWppnY（3:44，Universal Music LLC，2026-12-16 先行公開）為 YouTube 官方 Topic 先行音源，暫時填入預留位置，待官方 MV 上架後以 node tools/studio/cli.mjs video lagata <MV網址> 替換（若 MV 前奏或曲長不同，需再重跑 fetch-audio / align / analyze）。目前尚無現場演唱與應援資料，狀態維持整理中（hold）；歌詞使用使用者提供的 42 句西文並先補上繁體中文翻譯，以 Whisper medium（--language es）對齊人聲（高 29、中 9、低 4、沒對上 0）。"
+  "notes": "收錄於《Adoの歌ってみたアルバム その２》（2026-12-23 發行），原曲為 Rocío Dúrcal〈La Gata Bajo La Lluvia〉（1981，詞曲 Rafael Pérez-Botija García，編曲 Toshiki Asai）。2026-12-16 19:00 正式 MV（ejeFP2Elz-s，3:35 / 215s）上架後，已從先行 Topic 音源（twOUCvWppnY，3:44 / 224s）替換為正式 MV。對照 MV 官方西文（es）字幕與 Rocío Dúrcal 原曲歌詞：將第 6 句修正為「Lo nuestro sólo fue casualidad」、第 7 句修正為「La misma hora, el mismo boulevard」；重新下載 MV 音訊並以 Demucs 分離人聲、Whisper medium（--language es）對時驗證（高 30、中 9、低 3、沒對上 0），高信心句與原精調時間差在 ±0.02s 內，故保留既有精調句時並將第 44 句（尾奏）duration 調整為 36.98s 以配合 215s 曲長（BPM 88.29、climax 150.06s 維持不變）。目前尚無現場演唱與應援資料，狀態維持整理中（hold，無應援不標正式）。"
 }

@@ -170,7 +170,7 @@
     { id: "mousoushikkan", ja: "妄想疾患■ガール", zh: "妄想疾患■ガール", en: "妄想疾患■ガール", ro: "Mousou Shikkan Girl", date: "2026-12-23", yt: "", len: "", hold: true, cover: true, upcoming: true  },
     { id: "entersandman", ja: "Enter Sandman", zh: "Enter Sandman", en: "Enter Sandman", ro: "Enter Sandman", date: "2026-12-23", yt: "", len: "", hold: true, cover: true, upcoming: true  },
     { id: "kawakiwoameku", ja: "カワキヲアメク", zh: "カワキヲアメク", en: "カワキヲアメク", ro: "Kawaki wo Ameku", date: "2026-12-23", yt: "", len: "", hold: true, cover: true, upcoming: true  },
-    { id: "lagata", ja: "La Gata Bajo La Lluvia", zh: "La Gata Bajo La Lluvia", en: "La Gata Bajo La Lluvia", ro: "La Gata Bajo La Lluvia", date: "2026-12-16", yt: "twOUCvWppnY", len: "3:44", hold: true, cover: true  },
+    { id: "lagata", ja: "La Gata Bajo La Lluvia", zh: "La Gata Bajo La Lluvia", en: "La Gata Bajo La Lluvia", ro: "La Gata Bajo La Lluvia", date: "2026-12-16", yt: "ejeFP2Elz-s", len: "3:35", hold: true, cover: true  },
     { id: "minagoroshi", ja: "みなごろし", zh: "みなごろし", en: "みなごろし", ro: "Minagoroshi", date: "2026-12-23", yt: "", len: "", hold: true, cover: true, upcoming: true  },
     { id: "gerende", ja: "ゲレンデがとけるほど恋したい Live ver.", zh: "ゲレンデがとけるほど恋したい Live ver.", en: "ゲレンデがとけるほど恋したい Live ver.", ro: "Gerende ga Tokeru hodo Koishitai Live ver.", date: "2026-12-23", yt: "", len: "", hold: true, cover: true, upcoming: true  },
     { id: "senbonzakura", ja: "千本桜", zh: "千本櫻", en: "Senbonzakura", ro: "Senbonzakura", date: "2021-12-29", yt: "3tPBEjxqEc4", len: "3:59", acts: ["call", "wave"], tips: ["前奏尾端與第一段間奏隨重拍推棒喊「Hey!」，2A 可接「ワン・ツー・サン・シ！」", "副歌與尾奏大力揮棒，C 段長音放緩輕晃、等鼓點漸強再舉高"], cover: true  },
