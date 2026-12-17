@@ -6,6 +6,15 @@ const DEFAULT_FLUSH_COUNT = 25;
 const DEFAULT_FLUSH_INTERVAL_MS = 180_000; // 3 分鐘
 const DEFAULT_READ_TTL_MS = 60_000;        // 1 分鐘
 
+const BOT_UA_RE = /(?:meta-externalagent|facebookexternalhit|meta-webindexer|googlebot|bingbot|gptbot|oai-searchbot|chatgpt-user|claudebot|perplexitybot|applebot|duckassistbot|crawler|spider|headless|\bbot\b|[a-z0-9]bot(?:[^a-z]|$))/i;
+
+export function isBotRequest(request) {
+  const ua = request.headers.get("User-Agent") || "";
+  if (BOT_UA_RE.test(ua)) return true;
+  if (request.cf?.botManagement?.verifiedBot === true) return true;
+  return false;
+}
+
 // Isolate 記憶體批次狀態：避免每次 POST 都直寫 KV（免費方案每日寫入上限 1,000 次）
 let baseCount = null;     // 目前已知最高的 KV 累計值（單調遞增，不倒退）
 let pendingDelta = 0;     // 尚未送出寫入的新增次數
@@ -186,6 +195,9 @@ export default {
 
     if (request.method === "POST") {
       await ensureBaseCount(env, now);
+      if (isBotRequest(request)) {
+        return json({ count: currentCount(), counted: false }, 200, allowOrigin);
+      }
       pendingDelta += 1;
       const count = currentCount();
       if (shouldFlush(env, now)) {
