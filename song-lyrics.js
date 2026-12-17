@@ -41851,6 +41851,310 @@
     "youtubeId": "x5OXBk3Qjsc",
     "duration": 205,
     "lyrics": []
+  },
+  {
+    "id": "stranger",
+    "title": "\"STRANGER THAN HEAVEN\" Main Theme",
+    "youtubeId": "U38-9iHDxKo",
+    "duration": 239,
+    "lyrics": [
+      {
+        "time": 5.8,
+        "jp": "I found a place where I'm not alone",
+        "tr": "我尋得一處歸所，不再孤身徬徨"
+      },
+      {
+        "time": 11.52,
+        "jp": "Tore down the gates, took all my pain and made a weapon",
+        "tr": "推倒重重高門，將傷痛鑄成鋒芒"
+      },
+      {
+        "time": 18.98,
+        "jp": "You know I can take you somewhere, oh",
+        "tr": "你知道，我能引你去往某處遠方"
+      },
+      {
+        "time": 25.12,
+        "jp": "Stranger than heaven",
+        "tr": "陌生奇幻，異於天堂"
+      },
+      {
+        "time": 28.32,
+        "jp": "Back streets, walking on the edge of the night",
+        "tr": "穿行暗巷，漫步於夜色邊際"
+      },
+      {
+        "time": 30.9,
+        "jp": "Senses sharper than the edge of the knife",
+        "tr": "感官警覺，較寒光刀鋒更銳利"
+      },
+      {
+        "time": 33.3,
+        "jp": "Looking to my left, something don't feel right (Hey)",
+        "tr": "側目左顧，總覺暗藏幾分詭異（Hey）"
+      },
+      {
+        "time": 38.1,
+        "jp": "ただただ荒れていく時代に",
+        "tr": "在愈發荒蕪動盪的時代裡"
+      },
+      {
+        "time": 40.7,
+        "jp": "過去の輝きに価値はない",
+        "tr": "過往的輝煌早已毫無意義"
+      },
+      {
+        "time": 42.66,
+        "jp": "今たぎらせるこの覚悟のみ (Hey)",
+        "tr": "此刻沸騰於胸的，唯這份覺悟而已（Hey）"
+      },
+      {
+        "time": 47.14,
+        "jp": "彷徨う暗い暗い街",
+        "tr": "徘徊於幽暗深沉的孤城"
+      },
+      {
+        "time": 52.92,
+        "jp": "明かりの灯し方さえ知らず",
+        "tr": "甚至不知如何點亮微燈"
+      },
+      {
+        "time": 56.968,
+        "jp": "心の形を作る",
+        "tr": "試著將心靈的形狀緩緩拼湊"
+      },
+      {
+        "time": 61.6,
+        "jp": "手はいつも汚れだらけ痛みの果て",
+        "tr": "雙手卻總污穢滿佈，行至傷痛盡頭"
+      },
+      {
+        "time": 65.846,
+        "jp": "I found a place where I'm not alone",
+        "tr": "我尋得一處歸所，不再孤身徬徨"
+      },
+      {
+        "time": 70.8,
+        "jp": "Tore down the gates, took all my pain and made a weapon",
+        "tr": "推倒重重高門，將傷痛鑄成鋒芒"
+      },
+      {
+        "time": 77.6,
+        "jp": "錆ひとつない 触らせやしない 媚びる気はない",
+        "tr": "纖鏽不染，不容觸犯，絕不討好誰的眼光"
+      },
+      {
+        "time": 80.698,
+        "jp": "I found a place that I can call homе",
+        "tr": "我尋得一方歸宿，終於能稱作家鄉"
+      },
+      {
+        "time": 85.651,
+        "jp": "Tested my fate, took all my pain and madе a weapon",
+        "tr": "迎向命運試煉，將傷痛鑄成鋒芒"
+      },
+      {
+        "time": 92.42,
+        "jp": "連れ往くその場所は",
+        "tr": "攜你同赴的那處彼方"
+      },
+      {
+        "time": 95.556,
+        "jp": "Stranger than heaven",
+        "tr": "陌生奇幻，異於天堂"
+      },
+      {
+        "time": 97.104,
+        "jp": "Following the echoes where the lamp light dims",
+        "tr": "追隨回聲，直到殘燈光影消散"
+      },
+      {
+        "time": 99.159,
+        "jp": "In the cracks of the wall, feel the weight of old sins",
+        "tr": "牆縫之間，感受陳年舊罪重擔"
+      },
+      {
+        "time": 101.96,
+        "jp": "Nothing stays buried, no names, not a word",
+        "tr": "無物能永遠深埋，哪怕無名無聲息"
+      },
+      {
+        "time": 104.224,
+        "jp": "Die through the silence where the memories blurred",
+        "tr": "在寂靜之中凋零，記憶已變得迷離"
+      },
+      {
+        "time": 106.7,
+        "jp": "Ash on a wood and a hush in the air",
+        "tr": "殘木浮灰，靜謐將空氣籠罩"
+      },
+      {
+        "time": 109.24,
+        "jp": "Men come and go, but few leave a prayer",
+        "tr": "世人來來往往，鮮少留下禱告"
+      },
+      {
+        "time": 111.653,
+        "jp": "A secret ain't buried the presence and the past",
+        "tr": "秘密從未將當下與過往掩埋"
+      },
+      {
+        "time": 114.2,
+        "jp": "Rumors rise slow, but the truth moves fast",
+        "tr": "流言緩緩滋長，真相飛快傳開"
+      },
+      {
+        "time": 116.606,
+        "jp": "Under lock and death, some names still burn",
+        "tr": "枷鎖與死亡之下，有些名字依然熾燃"
+      },
+      {
+        "time": 118.976,
+        "jp": "Don't read between the lines, close your eyes and observe the answer",
+        "tr": "莫去細究字裡行間，閉上眼洞察答案"
+      },
+      {
+        "time": 122.3,
+        "jp": "汚れだらけ痛みの果て",
+        "tr": "污穢滿佈，行至傷痛盡頭"
+      },
+      {
+        "time": 125.273,
+        "jp": "I found a place where I'm not alone",
+        "tr": "我尋得一處歸所，不再孤身徬徨"
+      },
+      {
+        "time": 129.98,
+        "jp": "Tore down the gates, took all my pain and made a weapon",
+        "tr": "推倒重重高門，將傷痛鑄成鋒芒"
+      },
+      {
+        "time": 136.9,
+        "jp": "錆ひとつない 触らせやしない 媚びる気はない",
+        "tr": "纖鏽不染，不容觸犯，絕不討好誰的眼光"
+      },
+      {
+        "time": 140.46,
+        "jp": "I found a place that I can call home",
+        "tr": "我尋得一方歸宿，終於能稱作家鄉"
+      },
+      {
+        "time": 145.26,
+        "jp": "Tested my fate, took all my pain and made a weapon",
+        "tr": "迎向命運試煉，將傷痛鑄成鋒芒"
+      },
+      {
+        "time": 151.78,
+        "jp": "連れ往くその場所は",
+        "tr": "攜你同赴的那處彼方"
+      },
+      {
+        "time": 154.99,
+        "jp": "Stranger than heaven",
+        "tr": "陌生奇幻，異於天堂"
+      },
+      {
+        "time": 157.583,
+        "jp": "Ah, ooh-mm, yeah (Yeah)",
+        "tr": "啊，嗯～ 耶（耶）"
+      },
+      {
+        "time": 163.554,
+        "jp": "Ooh, ooh, oh-yeah (Hey)",
+        "tr": "嗚，嗚，哦耶（Hey）"
+      },
+      {
+        "time": 168.312,
+        "jp": "Yeah, yeah, ayy-yeah, yeah (Hey)",
+        "tr": "耶，耶，欸耶，耶（Hey）"
+      },
+      {
+        "time": 173.16,
+        "jp": "Oh (Hey), alright (Yeah)",
+        "tr": "哦（Hey），無妨（耶）"
+      },
+      {
+        "time": 175.772,
+        "jp": "Paved my way, won't live in my past",
+        "tr": "親手闢出前路，不再滯留過往"
+      },
+      {
+        "time": 178.68,
+        "jp": "Once you come here, you'll never look back (The moon shine; yeah)",
+        "tr": "一旦踏足此地，便再也不回望（明月綻光；耶）"
+      },
+      {
+        "time": 180.868,
+        "jp": "Moon don't shine 'til you're part of this pack",
+        "tr": "唯有歸入這群同類，明月方才綻光"
+      },
+      {
+        "time": 183.42,
+        "jp": "It's stranger than heaven (Stranger than heaven; yeah)",
+        "tr": "此處陌生奇幻，異於天堂（異於天堂；耶）"
+      },
+      {
+        "time": 185.84,
+        "jp": "Paved my way, won't live in my past",
+        "tr": "親手闢出前路，不再滯留過往"
+      },
+      {
+        "time": 188.2,
+        "jp": "Once you come here, you'll never look back (Oh, yeah)",
+        "tr": "一旦踏足此地，便再也不回望（哦，耶）"
+      },
+      {
+        "time": 190.82,
+        "jp": "Moon don't shine 'til you're part of this pack",
+        "tr": "唯有歸入這群同類，明月方才綻光"
+      },
+      {
+        "time": 193.36,
+        "jp": "It's stranger than heaven",
+        "tr": "此處陌生奇幻，異於天堂"
+      },
+      {
+        "time": 195.5,
+        "jp": "I found a place where I'm not alone",
+        "tr": "我尋得一處歸所，不再孤身徬徨"
+      },
+      {
+        "time": 199.26,
+        "jp": "Tore down the gates, took all my pain and made a weapon",
+        "tr": "推倒重重高門，將傷痛鑄成鋒芒"
+      },
+      {
+        "time": 206.4,
+        "jp": "錆ひとつない 触らせやしない 媚びる気はない",
+        "tr": "纖鏽不染，不容觸犯，絕不討好誰的眼光"
+      },
+      {
+        "time": 209.38,
+        "jp": "I found a place (Oh, woah) that I can call home",
+        "tr": "我尋得一方歸宿（哦，喔），終於能稱作家鄉"
+      },
+      {
+        "time": 214.261,
+        "jp": "Tested my fate (Tested my fate), took all my pain and made a weapon",
+        "tr": "迎向命運試煉（試煉命運），將傷痛鑄成鋒芒"
+      },
+      {
+        "time": 220.815,
+        "jp": "連れ往くその場所は、oh",
+        "tr": "攜你同赴的那處彼方，哦"
+      },
+      {
+        "time": 226.74,
+        "jp": "Stranger than heaven",
+        "tr": "陌生奇幻，異於天堂"
+      },
+      {
+        "time": 228.68,
+        "jp": "（尾奏）",
+        "tr": "",
+        "duration": 10.32
+      }
+    ]
   }
 ];
 
