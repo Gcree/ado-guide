@@ -1665,6 +1665,61 @@ main.col {
   will-change: transform;
 }
 
+/* 短過門：4 格節拍燈，最後 4 拍一拍亮一格（app.js 加 .on） */
+.gap-beats {
+  display: flex;
+  flex: 1;
+  gap: 5px;
+}
+
+.gap-beats i {
+  width: 14px;
+  height: 8px;
+  border-radius: 1px;
+  background: color-mix(in srgb, var(--line) 75%, transparent);
+}
+
+.gap-node.now .gap-beats i {
+  height: 10px;
+}
+
+.gap-beats i.on {
+  background: var(--act, var(--primary));
+  box-shadow: 0 0 8px color-mix(in srgb, var(--act, var(--primary)) 55%, transparent);
+}
+
+/* 尾端預告：下一個動作的顏色和圖示 */
+.gap-next {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  color: var(--act);
+  background: color-mix(in srgb, var(--act) 14%, transparent);
+}
+
+.gap-next svg {
+  width: 14px;
+  height: 14px;
+}
+
+.gap-node.now.charge .gap-next,
+.gap-node.now.charge .gap-track i {
+  animation: gap-charge .5s steps(2, jump-none) infinite alternate;
+}
+
+@keyframes gap-charge {
+  from { filter: brightness(1); }
+  to { filter: brightness(1.5); }
+}
+
+.gap-node.now.charge .gap-next {
+  outline: 2px solid color-mix(in srgb, var(--act) 60%, transparent);
+  outline-offset: 1px;
+}
+
 .ln.now .ja,
 .ln.now.a-listen .ja {
   color: var(--text);
@@ -1933,6 +1988,18 @@ main.col {
   align-items: center;
   gap: 10px;
   padding: 20px 12px;
+}
+
+.empty.is-loading .ap-cameo,
+.empty-cameo .ap-cameo {
+  width: 44px;
+  height: 40px;
+}
+
+.empty-cameo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
 }
 
 .empty.is-loading .spinner {
@@ -2627,6 +2694,259 @@ main.col {
 @keyframes al-pop {
   0% { transform: scale(1.08); }
   35%, 100% { transform: scale(1); }
+}
+
+/* ── 像素質感：逐格手感、深色剪影描邊 ──
+   角色動畫一律逐格（steps）走，像 16-bit 遊戲一格一格跳；深色主題在 .ap-char 套 shared/render.js 帶的 1 像素淺色描邊，外面再一圈冷色背光，眼角餘光也看得出動作 */
+.al-plush * {
+  animation-timing-function: steps(4, jump-end);
+}
+
+.al-plush .ap-char {
+  filter: var(--rim, none);
+}
+
+.al-plush {
+  filter: drop-shadow(0 0 6px rgba(56, 189, 248, .24));
+}
+
+:root[data-theme="light"] .al-plush,
+:root[data-theme="light"] .al-plush .ap-char {
+  filter: none;
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme]) .al-plush,
+  :root:not([data-theme]) .al-plush .ap-char {
+    filter: none;
+  }
+}
+
+/* 9. 間奏待機 → 最後 3 拍預備動作（app.js 的 gapCard 加 .ap-ready-*）→ 歸零換成正式動作字卡 */
+:is(.alert, .try-al) .ap-idle .ap-pen { display: inline; }
+:is(.alert, .try-al) .ap-idle .ap-char,
+:is(.alert, .try-al) .ap-idle .ap-head { animation-delay: calc(var(--ph2, 0) * -1s); }
+:is(.alert, .try-al) .ap-idle .ap-char  { animation-name: ap-idle-sway; }
+:is(.alert, .try-al) .ap-idle .ap-head  { animation-name: ap-idle-head; }
+:is(.alert, .try-al) .ap-idle .ap-arm-l { transform: rotate(-4deg); }
+:is(.alert, .try-al) .ap-idle .ap-arm-r { transform: translate(0, 1px) rotate(-8deg); }
+:is(.alert, .try-al) .ap-idle .ap-pen   { transform: rotate(18deg) translateY(3px); }
+
+@keyframes ap-idle-sway {
+  0%, 100% { transform: rotate(-2.5deg); }
+  25%, 75% { transform: rotate(0) translateY(-.5px); }
+  50% { transform: rotate(2.5deg); }
+}
+@keyframes ap-idle-head {
+  0%, 100% { transform: rotate(-2deg); }
+  50% { transform: rotate(3deg); }
+}
+
+/* 預備動作跟著單拍抖（--ph），表情換成準備好的笑臉 */
+:is(.alert, .try-al) .ap-idle:is(.ap-ready-jump, .ap-ready-pen, .ap-ready-clap) :is(.ap-char, .ap-arm-l, .ap-arm-r, .ap-shadow) { animation-delay: calc(var(--ph, 0) * -1s); }
+:is(.alert, .try-al) .ap-idle:is(.ap-ready-jump, .ap-ready-pen, .ap-ready-clap) .ap-head { animation-name: none; }
+:is(.alert, .try-al) .ap-idle:is(.ap-ready-jump, .ap-ready-pen, .ap-ready-clap) :is(.ap-face-happy, .ap-mouth-happy) { display: inline; }
+:is(.alert, .try-al) .ap-idle:is(.ap-ready-jump, .ap-ready-pen, .ap-ready-clap) :is(.ap-face-cool, .ap-mouth-cool) { display: none; }
+
+/* 要跳：微蹲蓄力，手燈壓低 */
+:is(.alert, .try-al) .ap-idle.ap-ready-jump .ap-char   { animation-name: ap-ready-crouch; }
+:is(.alert, .try-al) .ap-idle.ap-ready-jump .ap-shadow { animation-name: ap-ready-shadow; }
+:is(.alert, .try-al) .ap-idle.ap-ready-jump .ap-arm-l  { transform: rotate(-16deg); }
+:is(.alert, .try-al) .ap-idle.ap-ready-jump .ap-arm-r  { transform: translate(1px, -2px) rotate(-46deg) scale(1.08); }
+:is(.alert, .try-al) .ap-idle.ap-ready-jump .ap-pen    { transform: rotate(36deg) scale(1.1, .9); }
+
+@keyframes ap-ready-crouch {
+  0%, 100% { transform: translateY(1px) scale(1.07, .88); }
+  50% { transform: translateY(.5px) scale(1.04, .93); }
+}
+@keyframes ap-ready-shadow {
+  0%, 100% { transform: scale(1.18, 1); opacity: .5; }
+  50% { transform: scale(1.1, 1); opacity: .42; }
+}
+
+/* 要揮手燈、喊、唱、轉手臂：先把手燈舉起來 */
+:is(.alert, .try-al) .ap-idle.ap-ready-pen .ap-char  { animation-name: ap-bob; }
+:is(.alert, .try-al) .ap-idle.ap-ready-pen .ap-arm-l { transform: rotate(10deg); }
+:is(.alert, .try-al) .ap-idle.ap-ready-pen .ap-arm-r { animation-name: ap-ready-raise; }
+:is(.alert, .try-al) .ap-idle.ap-ready-pen .ap-pen   { transform: rotate(56deg); }
+
+@keyframes ap-ready-raise {
+  0%, 100% { transform: translate(1px, -2px) rotate(-58deg) scale(1.06); }
+  50% { transform: translate(1px, -3px) rotate(-68deg) scale(1.02); }
+}
+
+/* 要拍手：雙手先張開舉到頭旁邊 */
+:is(.alert, .try-al) .ap-idle.ap-ready-clap .ap-pen   { display: none; }
+:is(.alert, .try-al) .ap-idle.ap-ready-clap .ap-char  { animation-name: ap-bob; }
+:is(.alert, .try-al) .ap-idle.ap-ready-clap .ap-arm-l { transform: translate(-1px, -4px) rotate(78deg) scale(1.25); }
+:is(.alert, .try-al) .ap-idle.ap-ready-clap .ap-arm-r { transform: translate(1px, -4px) rotate(-78deg) scale(1.25); }
+
+/* 間奏字卡：左邊待機的像素 Ado，右邊倒數；短過門是 4 格節拍燈，長間奏是進度條（最後 4 拍才閃） */
+.alert .al-gap {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.alert .al-gap .al-stage {
+  width: 84px;
+  height: 84px;
+  margin: 0;
+  flex: none;
+}
+
+.alert .al-gap-info {
+  display: grid;
+  gap: 8px;
+  min-width: 132px;
+  justify-items: start;
+}
+
+.alert .al-gap-sec {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.alert .al-gap-sec b {
+  color: var(--text);
+  font-size: 30px;
+  font-weight: 800;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.alert .al-gap-bar {
+  justify-self: stretch;
+  height: 6px;
+  border-radius: 1px;
+  background: var(--al-track);
+  overflow: hidden;
+}
+
+.alert .al-gap-bar i {
+  display: block;
+  height: 100%;
+  background: var(--act);
+  transform-origin: 0 50%;
+  transform: scaleX(var(--gp, 0));
+}
+
+.alert .al-gap-beats {
+  display: flex;
+  gap: 6px;
+}
+
+.alert .al-gap-beats i {
+  width: 18px;
+  height: 18px;
+  border-radius: 2px;
+  background: var(--al-track);
+  box-shadow: inset 0 -3px 0 rgba(0, 0, 0, .22);
+}
+
+.alert .al-gap-beats i.on {
+  background: var(--act);
+  box-shadow: inset 0 -3px 0 rgba(0, 0, 0, .22), 0 0 10px color-mix(in srgb, var(--act) 60%, transparent);
+}
+
+/* 長間奏前段：字卡退半透明、不跟拍放大，避免盯太久；最後 4 拍（.is-charge）才亮起來、閃 */
+.alert.is-gap:not(.is-charge) .card {
+  opacity: .78;
+  transform: none;
+}
+
+.alert.is-gap.is-long:not(.is-charge) .al-gap .al-stage {
+  width: 64px;
+  height: 64px;
+}
+
+.alert.is-gap.is-charge .al-gap-bar i,
+.alert.is-gap.is-charge .ahead {
+  animation: al-charge 1s steps(2, jump-none) infinite paused both;
+  animation-delay: calc(var(--ph, 0) * -1s);
+}
+
+@keyframes al-charge {
+  0% { filter: brightness(1.45); }
+  100% { filter: brightness(1); }
+}
+
+/* 歸零那拍：正式動作字卡逐格彈進來 */
+.alert.al-enter .al-stage {
+  animation: al-enter .3s steps(3, jump-end) both;
+}
+
+@keyframes al-enter {
+  0% { transform: translateY(4px) scale(.86); }
+  50% { transform: translateY(-3px) scale(1.08); }
+  100% { transform: none; }
+}
+
+/* 跳轉時間軸（Seek）：字卡、間奏倒數、歌詞狀態不淡入淡出、直接切到新位置，再加一下逐格小彈跳 */
+body.seek-snap :is(.alert, .alert .card, .gap-node, .gap-track i, .ln) {
+  transition: none !important;
+}
+
+.alert .card.al-bump,
+.gap-node.now.al-bump {
+  animation: al-bump .24s steps(3, jump-end);
+}
+
+@keyframes al-bump {
+  0% { translate: 0 3px; }
+  50% { translate: 0 -2px; }
+  100% { translate: 0 0; }
+}
+
+/* 過場、空狀態的像素 Ado 客串（shared/render.js 的 alertArt.cameo），CSS 自己跑、逐格 */
+.al-plush.ap-cameo {
+  display: block;
+  width: 56px;
+  height: 50px;
+  overflow: visible;
+  flex: none;
+}
+
+.al-plush.ap-cameo :is(.ap-pen, .ap-face-cool, .ap-mouth-cool, .ap-face-shout, .ap-mouth-shout) { display: none; }
+.al-plush.ap-cameo :is(.ap-face-happy, .ap-mouth-happy) { display: inline; }
+.ap-cameo .ap-shadow     { transform-origin: 24px 43px; }
+.ap-cameo .ap-char       { transform-origin: 24px 42px; animation: ap-cameo-bob 1s steps(4, jump-end) infinite; }
+.ap-cameo .ap-head       { transform-origin: 24px 27px; animation: ap-idle-head 2s steps(6, jump-end) infinite; }
+.ap-cameo .ap-arm-l      { transform-origin: 18px 29px; }
+.ap-cameo .ap-arm-r      { transform-origin: 30px 29px; }
+.ap-cameo .ap-phones-led { fill: var(--primary, #22b8ff); animation: ap-cameo-led 1s steps(2, jump-none) infinite; }
+.ap-cameo-phones .ap-arm-l { transform: translate(-1px, -6px) rotate(118deg) scale(1.2); }
+.ap-cameo-phones .ap-arm-r { transform: translate(1px, -6px) rotate(-118deg) scale(1.2); }
+.ap-cameo-record .ap-arm-l { transform: translate(1px, -1px) rotate(-34deg); }
+.ap-cameo-record .ap-arm-r { transform: translate(-1px, -1px) rotate(34deg); }
+.ap-cameo .ap-record     { animation: ap-cameo-record 2s steps(8, jump-end) infinite; }
+.ap-cameo .ap-record-label { fill: var(--primary, #22b8ff); }
+
+@keyframes ap-cameo-bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-1px); }
+}
+@keyframes ap-cameo-led {
+  0% { opacity: 1; }
+  100% { opacity: .45; }
+}
+@keyframes ap-cameo-record {
+  0%, 60%, 100% { transform: translateY(0); }
+  30% { transform: translateY(-3px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ap-cameo *,
+  .alert.al-enter .al-stage,
+  .alert .card.al-bump,
+  .gap-node.now.al-bump,
+  .alert.is-gap.is-charge :is(.al-gap-bar i, .ahead) {
+    animation: none !important;
+  }
 }
 
 @media (max-width: 900px) {

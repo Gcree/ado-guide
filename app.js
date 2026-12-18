@@ -175,6 +175,12 @@
   const cueLabel = l => l.call || (l.sing.length ? T("唱「{0}」", l.sing.join(T("」「"))) : l.acts.map(a => ACT[a].name).join(T("、")));
   const store = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} } };
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  // 一拍幾秒：有拍點用拍點；現場版沒有對齊的第一拍時仍用這首的 BPM；都沒有就當每秒 2 拍
+  const beatLen = (t, b = beatAt(t)) => b ? b.P : (S && BEAT[S.id] && BEAT[S.id][0] > 0 ? 60 / BEAT[S.id][0] : .5);
+  // 間奏倒數：幾秒以內算短過門（節拍燈），以上算長間奏（進度條）
+  const GAP_SHORT = 6;
+  // 間奏後那句的主要動作（反拍算拍手、有要唱的字算唱）
+  const gapActOf = l => (isOffbeat(l.call) ? "clap" : l.sing.length ? "sing" : mainAct(l.acts));
   // 重播一次 CSS 進場動畫：拿掉 class、強迫重排、再加回去；播完就收掉，下次重畫不會又播
   const replay = (el, cls, ms = 500) => { if (!el || reduce) return; el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); clearTimeout(el._replay); el._replay = setTimeout(() => el.classList.remove(cls), ms); };
   // 換頁、換主題、切上下首時做 View Transition；點清單卡片時順帶把縮圖無縫變形進影片框
@@ -548,7 +554,7 @@
       } else if (term) {
         emptyEl.innerHTML = `<p>${esc(T("找不到「{0}」，試試日文、中文或英文歌名。", rawTerm))}</p>`;
       } else if (filter === "setlist") {
-        emptyEl.innerHTML = `<p>${esc(T("待練清單是空的，點歌曲右側的書籤圖示即可加入。"))}</p>`;
+        emptyEl.innerHTML = `<p class="empty-cameo">${SHARED.alertArt.cameo("record")}<span>${esc(T("待練清單是空的，點歌曲右側的書籤圖示即可加入。"))}</span></p>`;
       } else {
         emptyEl.innerHTML = `<p>${esc(T("這個分類目前沒有歌。"))}</p>`;
       }
@@ -1987,7 +1993,7 @@
     lastTrackPct = -1;
     queueMicrotask(() => { trackSig = null; upHtml = ""; fitCueMore(); });
     box.innerHTML = "";
-    if (!lyHave(S) && !lyFailed) { box.innerHTML = `<div class="empty is-loading"><span class="spinner" aria-hidden="true"></span><span>${T("正在載入歌詞…")}</span></div>`; legend.innerHTML = ""; legend.hidden = true; SING = []; singJump.hidden = true; return; }
+    if (!lyHave(S) && !lyFailed) { box.innerHTML = `<div class="empty is-loading">${SHARED.alertArt.cameo("phones")}<span>${T("正在載入歌詞…")}</span></div>`; legend.innerHTML = ""; legend.hidden = true; SING = []; singJump.hidden = true; return; }
     if (!LINES.length) {
       box.innerHTML = `<div class="empty"><b>${T("這首還沒有逐行時間軸")}</b>${S.tips.length ? `<ul class="summary">${S.tips.map(t => `<li>${esc(t)}</li>`).join("")}</ul><span>${T("先邊看 MV 邊照上面的重點練。")}</span>` : `<span>${T("應援還在整理，先看 MV 熟悉旋律，副歌跟著現場氣氛就好。")}</span>`}<span>${T('歌詞請看<a href="{0}" target="_blank" rel="noopener">歌ネット的正版歌詞頁</a>。', S.ut)}</span></div>`;
       legend.innerHTML = ""; legend.hidden = true; SING = []; singJump.hidden = true; setTop(0); padEnd(); return;
@@ -2003,13 +2009,21 @@
       const est = Math.min(6.0, Math.max(2.6, plain.length * 0.28));
       return Math.min(nextT, l.t + est);
     };
-    const makeGapEl = (start, end, jumpTo) => {
+    // 間奏倒數：短過門（<= GAP_SHORT 秒）用 4 格節拍燈抓起拍，長間奏用進度條；尾端預告下一個動作的顏色和圖示
+    const gapInner = (start, end, ni) => {
+      const nl = LINES[ni], m = nl && nl.acts.length ? gapActOf(nl) : "", nx = m && m !== "listen" ? m : "";
+      return `<span class="gap-badge"><span class="gap-note" aria-hidden="true">♪</span><b>${Math.max(1, Math.ceil(end - start))}</b></span>`
+        + (end - start <= GAP_SHORT ? `<span class="gap-beats${nx ? " a-" + nx : ""}" aria-hidden="true"><i></i><i></i><i></i><i></i></span>` : `<span class="gap-track" aria-hidden="true"><i></i></span>`)
+        + (nx ? `<span class="gap-next a-${nx}" title="${esc(cueLabel(nl))}"><svg aria-hidden="true"><use href="#${ACT[nx].icon}"/></svg></span>` : "");
+    };
+    const makeGapEl = (start, end, jumpTo, ni = -1) => {
       const gEl = document.createElement("div");
       gEl.className = "gap-node";
       gEl.tabIndex = 0;
       gEl.dataset.gapStart = String(start);
       gEl.dataset.gapEnd = String(end);
-      gEl.innerHTML = `<span class="gap-badge"><span class="gap-note" aria-hidden="true">♪</span><b>${Math.max(1, Math.ceil(end - start))}</b></span><span class="gap-track" aria-hidden="true"><i></i></span>`;
+      gEl.dataset.next = String(ni);
+      gEl.innerHTML = gapInner(start, end, ni);
       gEl.addEventListener("click", () => seek(Math.max(0, jumpTo)));
       gEl.addEventListener("keydown", e => { if (e.key === "Enter") seek(Math.max(0, jumpTo)); });
       return gEl;
@@ -2046,15 +2060,17 @@
         const gapDur = l.t - prevEnd;
         const minGap = i === 0 ? 3.0 : 4.0;
         if (gapDur >= minGap) {
-          box.appendChild(makeGapEl(prevEnd, l.t, l.t - 2));
+          box.appendChild(makeGapEl(prevEnd, l.t, l.t - 2, i));
         }
       }
       // 連續相同應援動作只在第一句顯示動作圖示，避免每行重複洗版
       const actsHtml = l.acts.length && !samePrev ? `<div class="acts">${l.acts.map(icon).join("")}</div>` : "";
       if (explicitGap) {
+        const ni = l.acts.length ? -1 : i + 1;
         el.dataset.gapStart = String(l.t);
         el.dataset.gapEnd = String(nextT);
-        el.innerHTML = `<span class="gap-badge"><span class="gap-note" aria-hidden="true">♪</span><b>${Math.max(1, Math.ceil(nextT - l.t))}</b></span><span class="gap-track" aria-hidden="true"><i></i></span>${actsHtml}${callHtml}`;
+        el.dataset.next = String(ni);
+        el.innerHTML = `${gapInner(l.t, nextT, ni)}${actsHtml}${callHtml}`;
       } else {
         el.innerHTML = `<div class="ja" lang="ja" role="button" tabindex="0">${ja}</div>${roHtml}${zh ? `<div class="zh">${zh}</div>` : ""}${actsHtml}${callHtml}<button type="button" class="ln-loop" aria-label="重複這句" title="重複這句">${LOOP_ICO}</button>`;
       }
@@ -2086,9 +2102,11 @@
       el._rws = [...el.querySelectorAll(".rw")];
     });
     gapEls = [...box.querySelectorAll(".gap-node")].map(el => ({
-      el, secEl: el.querySelector("b"), fillEl: el.querySelector(".gap-track i"),
-      start: +el.dataset.gapStart, end: +el.dataset.gapEnd, dur: Math.max(0.5, +el.dataset.gapEnd - +el.dataset.gapStart)
+      el, secEl: el.querySelector("b"), fillEl: el.querySelector(".gap-track i"), cells: [...el.querySelectorAll(".gap-beats i")],
+      start: +el.dataset.gapStart, end: +el.dataset.gapEnd, dur: Math.max(0.5, +el.dataset.gapEnd - +el.dataset.gapStart),
+      next: el.dataset.next != null ? +el.dataset.next : -1
     }));
+    gapEls.forEach(g => { g.short = g.end - g.start <= GAP_SHORT; });
     curGap = -1;
     clearLoop();
     setFollow(true);
@@ -3282,7 +3300,8 @@
   const al = document.getElementById("alert"), alIcon = document.getElementById("alIcon"), alName = document.getElementById("alName"),
         alBody = document.getElementById("alBody"), alHow = document.getElementById("alHow"), cueFrame = document.getElementById("cueFrame");
   const screenEl = document.getElementById("screen");
-  let alertOn = store.get("alert-off") !== "1", alKey = "", alKind = "", alDots = [], alWords = [], alSing = [], alBeats = [];
+  let alertOn = store.get("alert-off") !== "1", alKey = "", alKind = "", alDots = [], alWords = [], alSing = [], alBeats = [], alGap = null;
+  const alCard = al.querySelector(".card");
   // 大字提醒開關：Phase 3 統一以 [data-alert] 驅動桌機工具列與手機設定抽屜，零雙軌同步債
   const alertBtns = [...document.querySelectorAll("[data-alert]")];
   const paintAlert = () => alertBtns.forEach(b => b.setAttribute("aria-pressed", alertOn));
@@ -3324,10 +3343,13 @@
   }
   function showCard(key, c) {
     if (key === alKey) return;
+    // 從間奏字卡接到正式動作：像素 Ado 逐格彈進來，跟剛才的預備動作接上
+    const fromGap = alKind === "gap" && c.kind !== "gap";
     alKey = key; alKind = c.kind; alSing = c.words || [];
     const pen = S ? penOf(S) : { keys: [], cols: [] };
     const isRb = pen.keys.includes("彩");
-    al.className = `alert show a-${c.act}${isRb ? " pen-rainbow" : ""}`;
+    al.className = `alert show a-${c.act}${isRb ? " pen-rainbow" : ""}${c.cls ? " " + c.cls : ""}${fromGap && !reduce ? " al-enter" : ""}`;
+    if (fromGap) { clearTimeout(al._enter); al._enter = setTimeout(() => al.classList.remove("al-enter"), 320); }
     if (!isRb && pen.cols[0]) al.style.setProperty("--pen", pen.cols[0]);
     else al.style.removeProperty("--pen");
     alIcon.innerHTML = `<use href="#${ACT[c.act].icon}"/>`;
@@ -3335,6 +3357,8 @@
     alDots = [...alBody.querySelectorAll(".dots i")];
     alWords = [...alBody.querySelectorAll(".k")];
     alBeats = [...alBody.querySelectorAll(".al-beats > *")];
+    alGap = c.kind === "gap" ? { svg: alBody.querySelector(".al-stage"), sec: alBody.querySelector(".al-gap-sec b"), cells: [...alBody.querySelectorAll(".al-gap-beats i")], ready: c.ready, on: "" } : null;
+    if (Date.now() - snapAt < 300) replay(alCard, "al-bump", 260);
     placeCard();
   }
   function placeCard() {
@@ -3345,12 +3369,75 @@
     al.style.setProperty("--al-top", Math.round(Math.max(8, Math.min(top, innerHeight - al.offsetHeight - 12))) + "px");
   }
   addEventListener("resize", () => { if (alKey) placeCard(); });
-  function hideAlert() { if (alKey) { al.className = "alert"; alKey = ""; } cueFrame.style.opacity = 0; }
+  function hideAlert() { if (alKey) { al.className = "alert"; alKey = ""; alKind = ""; alGap = null; } cueFrame.style.opacity = 0; }
+  // 跳轉時間軸：這一小段時間字卡、間奏倒數、歌詞都不做淡入淡出，直接切到新狀態，再加一下逐格小彈跳
+  let snapAt = 0, snapTimer = 0;
+  function seekSnap() {
+    snapAt = Date.now();
+    document.body.classList.add("seek-snap");
+    clearTimeout(snapTimer);
+    snapTimer = setTimeout(() => {
+      document.body.classList.remove("seek-snap");
+      const g = curGap >= 0 && gapEls[curGap];
+      if (g) replay(g.el, "al-bump", 260);
+    }, 90);
+    if (alKey) replay(alCard, "al-bump", 260);
+  }
+  // 間奏字卡：前奏／間奏（安靜、沒有動作的空檔）而且空檔一結束就有動作時出現。
+  // 像素 Ado 先跟拍搖擺待機，最後 3 拍換預備動作（要跳就微蹲、要揮就舉手燈、要拍手就張手），歸零接正式字卡。
+  // 短過門（<= GAP_SHORT 秒）是 4 格節拍燈；長間奏是進度條，前段字卡退半透明，最後 4 拍才亮、閃
+  function gapCard(t, cue, b) {
+    const g = curGap >= 0 ? gapEls[curGap] : null;
+    const nl = g && g.next >= 0 ? LINES[g.next] : null;
+    if (!nl || !nl.acts.length || (cue && !cue.listen) || !TAGGED) return false;
+    const act = gapActOf(nl);
+    if (!act || act === "listen") return false;
+    const rem = Math.max(0, g.end - t), P = beatLen(t, b);
+    const key = "g" + curGap;
+    if (alKey !== key) {
+      const call = nl.call && !isOffbeat(nl.call) ? `<em>「${esc(nl.call)}」</em>` : "";
+      const meter = g.short ? `<div class="al-gap-beats"><i></i><i></i><i></i><i></i></div>` : `<div class="al-gap-bar"><i></i></div>`;
+      showCard(key, {
+        act, kind: "gap", cls: `is-gap ${g.short ? "is-short" : "is-long"}`,
+        ready: act === "jump" ? "jump" : act === "clap" ? "clap" : "pen",
+        name: esc(T("下一個 {0}", ACT[act].name)) + call,
+        body: `<div class="al-gap">${ART.idle}<div class="al-gap-info"><div class="al-gap-sec"><span aria-hidden="true">♪</span><b></b></div>${meter}</div></div>`,
+        how: ""
+      });
+    }
+    const charge = rem <= P * 4, ready = rem <= P * 3;
+    al.classList.toggle("is-charge", charge);
+    if (alGap) {
+      const sec = String(Math.max(1, Math.ceil(rem)));
+      if (alGap.sec && alGap.sec.textContent !== sec) alGap.sec.textContent = sec;
+      const want = ready ? "ap-ready-" + alGap.ready : "";
+      if (want !== alGap.on && alGap.svg) {
+        if (alGap.on) alGap.svg.classList.remove(alGap.on);
+        if (want) alGap.svg.classList.add(want);
+        alGap.on = want;
+      }
+      if (alGap.cells.length) {
+        const lit = charge ? Math.min(4, Math.floor(4 - rem / P) + 1) : 0;
+        alGap.cells.forEach((c, j) => c.classList.toggle("on", j < lit));
+      } else {
+        al.style.setProperty("--gp", Math.min(1, Math.max(0, 1 - rem / g.dur)).toFixed(4));
+      }
+    }
+    // 跟拍：待機搖擺走兩拍一輪（--ph2），預備動作走單拍（--ph）；減少動態時停住
+    const bx = b ? b.x : (t - g.start) / P, bk = Math.floor(bx), bf = bx - bk;
+    const bar = b && b.known ? b.bar : ((bk % 4) + 4) % 4;
+    al.style.setProperty("--ph", reduce ? "0" : bf.toFixed(3));
+    al.style.setProperty("--ph2", reduce ? "0" : (((bar % 2) + bf) / 2).toFixed(3));
+    cueFrame.style.opacity = charge ? (.15 + .35 * (1 - rem / (P * 4))).toFixed(2) : 0;
+    return true;
+  }
   function alerts(t, playing, cue) {
     // 測驗中不提示：字卡和邊框光都會洩題
-    if (!alertOn || !playing || !cue) return hideAlert();
+    if (!alertOn || !playing) return hideAlert();
     const b = beatAt(t), pulse = b && !reduce ? beatPulse(b) * (b.known && !b.down ? .6 : 1) : 0;
     al.style.setProperty("--pulse", pulse.toFixed(3));
+    if (gapCard(t, cue, b)) return;
+    if (!cue) return hideAlert();
     // 「唱」最後的 Clap Clap Clap：三下圓點
     if (cue.claps && currentVideoSource(S) !== "live" && t >= cue.claps && t < cue.claps + 2.2) {
       if (alKey !== "claps3") showCard("claps3", { act: "clap", name: T("拍三下"), kind: "claps3", body: dotsHTML(3), how: T("啪、啪、啪") });
@@ -3360,7 +3447,7 @@
     }
     const l = LINES[cue.key];
     if (cue.listen || cue.whole || !l) {
-      if (alKey) { al.className = "alert"; alKey = ""; }
+      if (alKey) { al.className = "alert"; alKey = ""; alKind = ""; alGap = null; }
       // 預告：下一個動作前一小節（沒有拍點資料時 2 秒），邊框慢慢亮起
       const nx = nextChange(t), lead = b ? b.P * 4 : 2, left = nx ? nx.t - t : Infinity;
       cueFrame.style.opacity = left > 0 && left < lead ? (.15 + .35 * (1 - left / lead)).toFixed(2) : 0;
@@ -3377,7 +3464,7 @@
     const sw = l.sing.length && SHARED.singWindow ? SHARED.singWindow(l, end, wordTimings) : null;
     // 只唱句子裡前面或中間的一小段（沒有其他持續動作）時，唱完該片段就收起大字提醒，不在後面領唱段空轉
     if (sw && sw.endRatio < 0.98 && t > sw.t1 + 0.35 && l.acts.every(a => a === "sing")) {
-      if (alKey) { al.className = "alert"; alKey = ""; }
+      if (alKey) { al.className = "alert"; alKey = ""; alKind = ""; alGap = null; }
       const nx = nextChange(t), lead = b ? b.P * 4 : 2, left = nx ? nx.t - t : Infinity;
       cueFrame.style.opacity = left > 0 && left < lead ? (.15 + .35 * (1 - left / lead)).toFixed(2) : 0;
       return;
@@ -3559,6 +3646,8 @@
   function update() {
     if (!S || songV.hidden) return null;
     const t = now(), playing = isPlaying();
+    // 跳轉偵測（點歌詞、拖時間軸、YouTube 自己的進度條都算）：往回跳，或一格往前超過 1.2 秒
+    if (lastUpdateT >= 0 && (t < lastUpdateT - .25 || t > lastUpdateT + 1.2)) seekSnap();
     paintCueMore(t);
     if (mobPlayBtn) mobPlayBtn.setAttribute("aria-pressed", String(playing));
     // 行內間奏倒數節點：前奏／間奏／尾奏一律依時間區間高亮、更新倒數秒數與進度線，並自動置中
@@ -3569,16 +3658,24 @@
         gi = gapEls.findIndex(g => t >= g.start - 0.1 && t < g.end);
       }
       if (gi >= 0 && !gapEls[gi].el.classList.contains("ln")) activeImplicitGap = true;
+      const P = beatLen(t);
       gapEls.forEach((g, idx) => {
         const isNow = idx === gi;
         g.el.classList.toggle("now", isNow);
         g.el.classList.toggle("past", t >= g.end);
+        const rem = Math.max(0, g.end - t);
+        // 最後 4 拍：節拍燈一拍亮一格、進度條和下一個動作的圖示開始閃
+        g.el.classList.toggle("charge", isNow && rem <= P * 4);
         if (isNow) {
-          const rem = Math.max(0, g.end - t);
           if (g.secEl) g.secEl.textContent = String(Math.max(1, Math.ceil(rem)));
           if (g.fillEl) g.fillEl.style.transform = `scaleX(${Math.min(1, Math.max(0, 1 - rem / g.dur)).toFixed(4)})`;
-        } else if (g.fillEl) {
-          g.fillEl.style.transform = t >= g.end ? "scaleX(1)" : "scaleX(0)";
+          if (g.cells.length) {
+            const lit = rem <= P * 4 ? Math.min(4, Math.floor(4 - rem / P) + 1) : 0;
+            g.cells.forEach((c, j) => c.classList.toggle("on", j < lit));
+          }
+        } else {
+          if (g.fillEl) g.fillEl.style.transform = t >= g.end ? "scaleX(1)" : "scaleX(0)";
+          if (g.cells.length) g.cells.forEach(c => c.classList.toggle("on", t >= g.end));
         }
       });
       if (gi !== curGap) {

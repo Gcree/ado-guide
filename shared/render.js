@@ -525,8 +525,15 @@
     const beatRow = off => `<g class="al-beats">${[12, 20, 28, 36].map((x, j) => off && !(j % 2)
       ? `<line class="rest" x1="${x - 2}" y1="49" x2="${x + 2}" y2="49"/>`
       : `<circle${off ? ' class="tgt"' : ""} cx="${x}" cy="49" r="${off ? 1.8 : j ? 1.4 : 1.8}"/>`).join("")}</g>`;
-    const plushSvg = (act, extraCls = "", fx = "", vb = "-4 -8 56 56", tail = "") =>
-      `<svg class="al-stage al-plush ap-${act}${extraCls ? " " + extraCls : ""}" viewBox="${vb}" shape-rendering="crispEdges" aria-hidden="true">${PLUSH_BODY}${fx}${tail}</svg>`;
+    // 深色主題的剪影描邊：每張圖自帶一個 1 像素（SVG 座標 1 格）外擴的淺色描邊濾鏡，套在 .ap-char 上；淺色主題由 style.css 關掉
+    let rimN = 0;
+    const plushSvg = (act, extraCls = "", fx = "", vb = "-4 -8 56 56", tail = "", over = "") => {
+      const rim = `ap-rim-${++rimN}`;
+      const body = PLUSH_BODY.replace('<g class="ap-char">', `<g class="ap-char" style="--rim:url(#${rim})">`).replace(/<\/g>$/, `${over}</g>`);
+      return `<svg class="al-stage al-plush ap-${act}${extraCls ? " " + extraCls : ""}" viewBox="${vb}" shape-rendering="crispEdges" aria-hidden="true">`
+        + `<defs><filter id="${rim}" x="-20%" y="-20%" width="140%" height="140%" color-interpolation-filters="sRGB"><feMorphology in="SourceAlpha" operator="dilate" radius="1" result="d"/><feFlood class="ap-rim-c" flood-color="#cfe6ff" flood-opacity=".88"/><feComposite in2="d" operator="in" result="o"/><feMerge><feMergeNode in="o"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>`
+        + `${body}${fx}${tail}</svg>`;
+    };
 
     const AL_TRIO = plushSvg("sing", "al-trio", FX.sing);
     const AL_CLAP = plushSvg("clap", "", FX.clap, "-4 -8 56 62", beatRow(false));
@@ -540,7 +547,13 @@
     const alGesture = text => text
       ? `<div class="al-shout">${AL_GESTURER}<div class="al-bubble"><div class="big">${esc(text)}</div></div></div>`
       : plushSvg("gesture", "", FX.gesture);
-    return { trio: AL_TRIO, clap: AL_CLAP, offbeat: AL_OFFBEAT, wave: AL_WAVE, jump: AL_JUMP, shout: alShout, gesture: alGesture, listen: AL_LISTEN };
+    // 間奏待機：跟著兩拍一輪輕輕搖；最後 3 拍 app.js 加上 .ap-ready-jump／-pen／-clap 換成預備動作（微蹲、舉手燈、張手）
+    const AL_IDLE = plushSvg("idle", "al-idle");
+    // 過場、空狀態的客串小彩蛋（CSS 自己跑、不跟拍）：phones 戴耳機、record 抱著唱片
+    const PHONES = `<g class="ap-phones"><rect x="14" y="7" width="20" height="1" fill="#0f172a"/><rect x="12" y="8" width="3" height="2" fill="#0f172a"/><rect x="33" y="8" width="3" height="2" fill="#0f172a"/><rect x="11" y="10" width="2" height="6" fill="#0f172a"/><rect x="35" y="10" width="2" height="6" fill="#0f172a"/><rect x="15" y="6" width="18" height="1" fill="#475569"/><rect x="9" y="15" width="5" height="8" fill="#0f172a"/><rect x="34" y="15" width="5" height="8" fill="#0f172a"/><rect class="ap-phones-led" x="10" y="16" width="3" height="6"/><rect class="ap-phones-led" x="35" y="16" width="3" height="6"/></g>`;
+    const RECORD = `<g class="ap-record"><rect x="18" y="26" width="12" height="12" fill="#0b1120"/><rect x="17" y="27" width="14" height="10" fill="#0b1120"/><rect x="19" y="28" width="10" height="8" fill="#1e293b"/><rect x="20" y="29" width="8" height="6" fill="#0b1120"/><rect class="ap-record-label" x="22" y="30" width="4" height="4"/><rect x="23" y="31" width="2" height="2" fill="#0b1120"/><rect x="19" y="28" width="2" height="1" fill="#64748b"/></g>`;
+    const cameo = kind => plushSvg("cameo", `ap-cameo-${kind === "record" ? "record" : "phones"}`, "", "-4 -2 56 50", "", kind === "record" ? RECORD : PHONES);
+    return { trio: AL_TRIO, clap: AL_CLAP, offbeat: AL_OFFBEAT, wave: AL_WAVE, jump: AL_JUMP, shout: alShout, gesture: alGesture, listen: AL_LISTEN, idle: AL_IDLE, cameo };
   })();
 
   return {
