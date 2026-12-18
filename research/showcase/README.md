@@ -1,5 +1,7 @@
 # 作品展示縮圖
 
+> 做好的影片、配樂、海報、Threads 圖和中間檔（算圖格、QA 截圖）都放在 `~/Movies/ado-guide-showcase/`（照這裡的子資料夾分），不放在 repo；縮圖和 GIF 也在那裡另存一份。重新輸出後再搬過去。
+
 ## 定稿
 
 **網站縮圖：`thumbnail.jpg`**（1600×1200，4:3，Awwwards 規格），高解析度版 `thumbnail@2x.png`（3200×2400）。
