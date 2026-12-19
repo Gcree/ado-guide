@@ -33,16 +33,19 @@ jobs:
           key: ${{ runner.os }}-npm-${{ hashFiles('package.json') }}
           restore-keys: |
             ${{ runner.os }}-npm-
+      - name: Install dependencies
+        run: npm install --no-package-lock
+      # 瀏覽器快取跟著實際裝到的 Playwright 版本走：沒有 lock 檔，package.json 沒改 Playwright 也可能升版，
+      # 用 package.json 當 key 會命中舊版瀏覽器、跳過安裝，UI 測試就找不到瀏覽器（2026-12-18、19 兩次發布因此失敗）
+      - name: Playwright version
+        id: pw-ver
+        run: echo "v=$(node -p "require('playwright/package.json').version")" >> "$GITHUB_OUTPUT"
       - name: Cache Playwright browsers
         id: pw-cache
         uses: actions/cache@v4
         with:
           path: ~/.cache/ms-playwright
-          key: ${{ runner.os }}-playwright-${{ hashFiles('package.json') }}
-          restore-keys: |
-            ${{ runner.os }}-playwright-
-      - name: Install dependencies
-        run: npm install --no-package-lock
+          key: ${{ runner.os }}-playwright-${{ steps.pw-ver.outputs.v }}
       - name: Check data
         run: npm run check
       - name: Test karaoke
