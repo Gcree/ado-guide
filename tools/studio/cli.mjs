@@ -43,9 +43,9 @@ const HELP = `新歌工作站命令列：node tools/studio/cli.mjs <指令> [參
                                             手燈色開頭加 ? ＝ 預測（網站不顯示）
 
 歌詞
-  line <id> <N> [--time 12.3|+0.05|-0.1] [--jp …] [--tr …] [--acts call,sing|none] [--sing 字1,字2|none] [--call …] [--how …] [--duration 秒|none] [--live]
-                                            改第 N 句（從 1 開始）
-  lines <id> --file edits.json [--live]     一次改很多句；edits.json＝[{"n":3,"tr":"…","acts":["clap"]}, …]（--file - 從標準輸入讀）
+  line <id> <N> [--time 12.3|+0.05|-0.1] [--jp …] [--tr …] [--acts call,sing|none] [--sing 字1,字2|none] [--call …] [--offbeat] [--how …] [--duration 秒|none] [--live]
+                                            改第 N 句（從 1 開始）；--offbeat 設反拍拍手（acts 含 clap＋call「反拍」）
+  lines <id> --file edits.json [--live]     一次改很多句；edits.json＝[{"n":3,"tr":"…","acts":["clap"],"offbeat":true}, …]（--file - 從標準輸入讀）
   shift <id> --by 0.3 [--from N] [--to M] [--live]
                                             整段平移時間
   lyrics-import <id> --file 歌詞.json|.tsv|.lrc [--keep-acts] [--live] [--align] [--language ja|es|en|…]
@@ -72,7 +72,7 @@ const HELP = `新歌工作站命令列：node tools/studio/cli.mjs <指令> [參
 const BOOL_FLAGS = new Set([
   "dryRun", "json", "help", "live", "cover", "noAudio", "apply",
   "overwrite", "fresh", "download", "rebuildGaps", "all", "keepActs",
-  "align", "penGuess", "keepDate"
+  "align", "penGuess", "keepDate", "offbeat"
 ]);
 
 function parse(argv) {
@@ -274,6 +274,7 @@ async function main() {
       need(id, "要給 id"); const n = num(need(arg2, "要給句子編號，例如 line shinka 12 --tr …"), "句子編號");
       const ed = { n };
       for (const k of ["time", "jp", "tr", "acts", "sing", "call", "how", "duration"]) if (opt[k] != null && opt[k] !== true) ed[k] = opt[k];
+      if (opt.offbeat) ed.offbeat = true;
       return write(core.editLines(id, [ed], { live: !!opt.live }));
     }
 

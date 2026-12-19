@@ -93,6 +93,9 @@
         if (/offbeat/i.test(l.call)) errors.push(`第 ${n} 句的反拍拍手 call 請寫「反拍」，不要寫英文 offbeat`);
         if (!Array.isArray(l.acts) || !l.acts.includes("clap")) errors.push(`第 ${n} 句的 call 含「反拍」時，acts 必須包含 "clap"`);
       }
+      if (typeof l.how === "string" && /反拍|offbeat/i.test(l.how)) {
+        errors.push(`第 ${n} 句的反拍拍手請設 acts 含 "clap" 與 call: "反拍"（CLI 可用 --offbeat），不要寫在 how 欄位`);
+      }
       const jp = (l.jp || "").trim();
       if (!(l.tr || "").trim() && jp && !/^[（(].*[）)]$/.test(jp)) missingTr++;
     });

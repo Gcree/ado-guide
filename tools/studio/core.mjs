@@ -308,6 +308,12 @@ export function editLines(id, edits, { live = false } = {}, db = load()) {
     for (const k of ["jp", "tr", "call", "how"]) if (ed[k] != null) { if (ed[k] === "") delete l[k]; else l[k] = ed[k]; }
     if (ed.duration != null) { if (ed.duration === "none" || ed.duration === "") delete l.duration; else l.duration = round(parseFloat(ed.duration)); }
     if (ed.acts != null) { const a = normActs(ed.acts); if (a.length) l.acts = a; else delete l.acts; }
+    if (ed.offbeat) {
+      const a = Array.isArray(l.acts) ? l.acts.slice() : [];
+      if (!a.includes("clap")) a.push("clap");
+      l.acts = a;
+      if (!l.call || !l.call.includes("反拍")) l.call = "反拍";
+    }
     if (ed.sing != null) {
       const s = Array.isArray(ed.sing) ? ed.sing : ed.sing === "none" || ed.sing === "" ? [] : String(ed.sing).split(",").map(x => x.trim()).filter(Boolean);
       if (s.length) l.sing = s; else delete l.sing;

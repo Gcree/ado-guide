@@ -220,6 +220,9 @@ function validateLyricsBlock(b, dur, { label, song = null, isLive = false }) {
         error(`${prefix} 第 ${lineNum} 行: call 含「反拍」時 acts 必須包含 "clap"`);
       }
     }
+    if (typeof l.how === "string" && /反拍|offbeat/i.test(l.how)) {
+      error(`${prefix} 第 ${lineNum} 行: 反拍拍手請設 acts 含 "clap" 與 call: "反拍"（CLI 可用 --offbeat），不要寫在 how 欄位 ("${l.how}")`);
+    }
 
     const jp = (l.jp || "").trim();
     if (!/^[（(].*[)）]$/.test(jp) && !(l.tr || "").trim()) missingTr++;

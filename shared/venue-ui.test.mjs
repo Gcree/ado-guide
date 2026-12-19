@@ -5,6 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
 import * as venueUi from "../scripts/venue-ui.mjs";
+import * as studioCore from "../tools/studio/core.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const require = createRequire(import.meta.url);
@@ -61,4 +62,17 @@ test("LyricsStore.validate 強制執行反拍拍手慣例（acts 含 clap，call
 
   const englishOffbeat = LyricsStore.validate({ ...base, lyrics: [{ time: 1, jp: "（間奏）", tr: "", acts: ["clap"], call: "offbeat" }] });
   assert.ok(englishOffbeat.errors.some(e => e.includes("反拍")), `預期拒絕英文 offbeat，收到：${englishOffbeat.errors}`);
+
+  const howOffbeat = LyricsStore.validate({ ...base, lyrics: [{ time: 1, jp: "（間奏）", tr: "", acts: ["clap"], how: "反拍拍手" }] });
+  assert.ok(howOffbeat.errors.some(e => e.includes("how")), `預期拒絕把反拍寫在 how，收到：${howOffbeat.errors}`);
+});
+
+test("studio core.editLines 支援 offbeat: true 自動設 acts: [\"clap\"] 與 call: \"反拍\"", () => {
+  const db = studioCore.load();
+  const r = studioCore.editLines("sukideite", [{ n: 1, offbeat: true }], {}, db);
+  assert.ok(r.files["song-lyrics.js"], "預期寫入 song-lyrics.js");
+  const after = studioCore.loadFrom({ ...db.src, ...r.files });
+  const l1 = after.lyrics.find(x => x.id === "sukideite").lyrics[0];
+  assert.ok(l1.acts.includes("clap"), "offbeat 必須自動加入 clap");
+  assert.equal(l1.call, "反拍");
 });
