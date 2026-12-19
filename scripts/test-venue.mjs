@@ -852,9 +852,9 @@ await test("示意場館（臺北大巨蛋、世運、林口）：沒有場次�
 
 await test("場館列表頁：照國家 → 地區分組、每個場館一張有平面圖的卡、三種語言、場館頁連回列表", async page => {
   for (const [dir, h, countries, regions, demo, demoPast] of [
-    ["", "沉浸導覽", ["日本", "台灣"], ["關東", "中部", "關西", "北部", "南部"], "尚無場次・示意", "沒有新場次・示意"],
-    ["en/", "Immersive View", ["Japan", "Taiwan"], ["Kanto", "Chubu", "Kansai", "Northern Taiwan", "Southern Taiwan"], "No shows yet · mock-up", "No new shows · mock-up"],
-    ["jp/", "没入ビュー", ["日本", "台湾"], ["関東", "中部", "関西", "北部", "南部"], "公演なし・イメージ", "新しい公演なし・イメージ"]
+    ["", "有明競技場", ["日本", "台灣"], ["關東", "中部", "關西", "北部", "南部"], "尚無場次・示意", "沒有新場次・示意"],
+    ["en/", "Ariake Arena", ["Japan", "Taiwan"], ["Kanto", "Chubu", "Kansai", "Northern Taiwan", "Southern Taiwan"], "No shows yet · mock-up", "No new shows · mock-up"],
+    ["jp/", "有明アリーナ", ["日本", "台湾"], ["関東", "中部", "関西", "北部", "南部"], "公演なし・イメージ", "新しい公演なし・イメージ"]
   ]) {
     await page.goto(BASE + dir + "venue/");
     assert.equal((await page.textContent("h1")).trim(), h);
@@ -1039,14 +1039,45 @@ await test("全螢幕版面（有明）：整頁就是場館，沒有主站頂�
     assert.equal(await page.locator(".venue-main, .venue-faq").count(), 0, `${v} 不能還有舊版面`);
   }
   assert.equal(await page.locator('#vfMenu a[href="venue/#faq"]').count(), 0, "選單不應再連到已拿掉的常見問題");
-  // 列表頁：主視覺有三個場館（連到各場館頁）、每個場館一張平面圖；常見問題拿掉了，頂欄還沒捲動時是淺色字（在暗舞台上）
+  // 列表頁：全幅 3D 主視覺（無右上 chips、右下左右切換按鈕、4 格數據條、拖曳即結束燈亮動畫並接手旋轉）
   await page.goto(BASE + "venue/");
   assert.equal(await page.locator("#faq, .faq-item").count(), 0, "列表頁不應再有常見問題");
-  const items = await page.locator(".vh-item").count();
-  assert.ok(items >= 3, "主視覺應列出各場館");
-  assert.equal(await page.locator(".vh-plane .venue-map").count(), items, "每個場館一張平面圖");
-  await page.hover(".vh-item >> nth=1");
-  await page.waitForFunction(() => document.querySelectorAll(".vh-plane")[1].classList.contains("is-on"));
+  assert.equal(await page.locator(".vh-chip").count(), 0, "右上切換 chips 應已移除");
+  assert.equal(await page.locator("#vhPrev, #vhNext").count(), 2, "右下應有左右切換按鈕");
+  assert.equal(await page.textContent("#vhCount"), "01 / 03");
+  assert.equal(await page.locator(".vh-plane .venue-map").count(), 3, "每個巡演場館複用現有場館平面圖");
+  assert.equal(await page.locator(".vh-stat").count(), 4, "底部數據條應有 4 格");
+  // 下滑不縮小 Hero（不設 --hp、無 clip-path inset）
+  await page.evaluate(() => window.scrollTo(0, 420));
+  await page.waitForTimeout(100);
+  assert.equal(await page.evaluate(() => getComputedStyle(document.getElementById("venueStage")).clipPath), "none", "3D 場館 Hero 下滑不應縮小裁切");
+  await page.evaluate(() => window.scrollTo(0, 0));
+  // 拖曳 viewport 立即結束開場動畫並接手控制
+  const vpBox = await page.locator("#vhViewport").boundingBox();
+  await page.mouse.move(vpBox.x + vpBox.width * 0.5, vpBox.y + vpBox.height * 0.48);
+  await page.mouse.down();
+  await page.mouse.move(vpBox.x + vpBox.width * 0.65, vpBox.y + vpBox.height * 0.44, { steps: 5 });
+  await page.mouse.up();
+  assert.equal(await page.evaluate(() => document.getElementById("venueStage").classList.contains("is-ready")), true, "拖曳應立即結束燈亮動畫");
+  // 用右下左右按鈕切換場館：大標、kicker、CTA、頁碼、數據條、3D 模型同步換
+  await page.click("#vhNext");
+  await page.waitForFunction(() => document.getElementById("venueListH").textContent.trim() === "Asue 競技場大阪");
+  assert.equal(await page.textContent("#vhCount"), "02 / 03");
+  assert.equal(await page.getAttribute("#vhCta", "href"), "venue/asue-arena-osaka/");
+  assert.equal(await page.textContent("#vhKicker"), "OSAKA · ASUE");
+  assert.equal(await page.evaluate(() => document.querySelectorAll(".vh-plane")[1].classList.contains("is-on")), true);
+  assert.match(await page.textContent("#vhStation"), /朝潮橋/);
+  await page.click("#vhNext");
+  await page.waitForFunction(() => document.getElementById("venueListH").textContent.trim() === "Port Messe 名古屋");
+  assert.equal(await page.textContent("#vhCount"), "03 / 03");
+  assert.equal(await page.getAttribute("#vhCta", "href"), "venue/port-messe-nagoya/");
+  assert.match(await page.textContent("#vhStation"), /金城ふ頭/);
+  await page.click("#vhNext");
+  await page.waitForFunction(() => document.getElementById("venueListH").textContent.trim() === "有明競技場");
+  assert.equal(await page.textContent("#vhCount"), "01 / 03");
+  await page.click("#vhPrev");
+  await page.waitForFunction(() => document.getElementById("venueListH").textContent.trim() === "Port Messe 名古屋");
+  assert.equal(await page.textContent("#vhCount"), "03 / 03");
   const listLd = await page.$$eval('script[type="application/ld+json"]', els => els.map(e => e.textContent).join(""));
   assert.equal(/FAQPage/.test(listLd), false, "沒有常見問題就不放 FAQPage");
 });

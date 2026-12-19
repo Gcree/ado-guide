@@ -158,6 +158,22 @@
     id: "asue-arena-osaka",
     name: { zh: "Asue 競技場大阪", en: "Asue Arena Osaka", ja: "Asueアリーナ大阪" },
     city: { zh: "大阪", en: "Osaka", ja: "大阪" },
+    // 列表頁主視覺與場館資訊卡共用的單一來源（容量／最近車站／置物櫃）
+    info: {
+      chip: { zh: "Asue 大阪", en: "Asue Osaka", ja: "Asue 大阪" },
+      kicker: "OSAKA · ASUE",
+      capacity: { zh: "約 10,000", en: "~10,000", ja: "約 10,000" },
+      station: {
+        zh: "朝潮橋 步行約 3 分",
+        en: "Asashiobashi · 3 min walk",
+        ja: "朝潮橋駅 徒歩約 3 分"
+      },
+      lockers: {
+        zh: "館內極少・無 cloak",
+        en: "Very few inside · no cloak",
+        ja: "館内ごく少数・クロークなし"
+      }
+    },
     // 場館列表（venue/）照國家→地區分組；代碼的名稱和排列順序在 shared/venue-copy.js 的 countries
     country: "JP", region: "kansai",
     updated: "2026-12-10",

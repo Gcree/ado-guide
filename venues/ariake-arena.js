@@ -34,6 +34,22 @@
     id: "ariake-arena",
     name: { zh: "有明競技場", en: "Ariake Arena", ja: "有明アリーナ" },
     city: { zh: "東京", en: "Tokyo", ja: "東京" },
+    // 列表頁主視覺與場館資訊卡共用的單一來源（容量／最近車站／置物櫃）
+    info: {
+      chip: { zh: "有明", en: "Ariake", ja: "有明" },
+      kicker: "TOKYO · ARIAKE",
+      capacity: { zh: "約 15,000", en: "~15,000", ja: "約 15,000" },
+      station: {
+        zh: "有明テニスの森 步行約 8 分",
+        en: "Ariake-Tennis-no-Mori · 8 min walk",
+        ja: "有明テニスの森駅 徒歩約 8 分"
+      },
+      lockers: {
+        zh: "145 個・大型少・無 cloak",
+        en: "145 lockers · few large · no cloak",
+        ja: "145 個・大型少・クロークなし"
+      }
+    },
     // 場館列表（venue/）照國家→地區分組；代碼的名稱和排列順序在 shared/venue-copy.js 的 countries
     country: "JP", region: "kanto",
     updated: "2026-12-10",

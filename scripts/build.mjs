@@ -1272,8 +1272,8 @@ function renderLang(L) {
     if(bar)heroSec.style.setProperty("--bar-h",Math.round(bar.offsetHeight)+"px");
   }
   heroFit();addEventListener("resize",heroFit);
-  // 主視覺往下捲：滿版的暗舞台慢慢內縮成內容欄寬的圓角卡（--hp 0→1，捲過半個畫面高就縮完）；減少動態時不縮
-  var hpBand=document.querySelector(".tour-hero-band, .stage-band:not(.gs-stage)");
+  // 主視覺往下捲：滿版的暗舞台慢慢內縮成內容欄寬的圓角卡（--hp 0→1，捲過半個畫面高就縮完）；減少動態時不縮；3D 場館列表頁維持全幅不縮
+  var hpBand=document.querySelector(".tour-hero-band, .stage-band:not(.gs-stage):not(.venue-band)");
   if(hpBand&&!reduce){
     var hpTick=0;
     function hpSync(){
@@ -1896,28 +1896,192 @@ function renderLang(L) {
     addEventListener("resize",gsSync);
     gsSync();
   }
-  // 3D 場館列表主視覺：每 4.2 秒換下一個場館的平面圖；滑到（或 Tab 到）左邊的場館名就換成那一個、停在那裡；
-  // 滑鼠在舞台上移動，平面圖跟著傾斜（--tx、--ty），柔光跟著走
+  // 3D 場館列表全幅主視覺：
+  // 1) 開場「燈亮」動畫（黑場 → 燈束逐盞亮起 → 場館分層亮起 → 文字與數據條淡入上浮，約 1.6s）
+  // 2) 使用者一拖曳（或按方向鍵／切換鍵）立即結束動畫並接手 3D 旋轉（慣性阻尼）
+  // 3) 右下左右按鈕同步切換 kicker、場館大標、說明、CTA、4 格數據條、頁碼與 3D 模型，鏡頭滑回正面展示角
+  // 4) 短點舞台不拖曳時，觸發一次舞台燈光閃亮脈衝
   var vStage=document.getElementById("venueStage");
   if(vStage){
-    var vItems=[].slice.call(vStage.querySelectorAll(".vh-item")),vPlanes=[].slice.call(vStage.querySelectorAll(".vh-plane")),vOn=0,vT=0,vHold=false;
-    var vSet=function(i){vOn=i;vItems.forEach(function(a,k){a.classList.toggle("is-on",k===i);});vPlanes.forEach(function(p,k){p.classList.toggle("is-on",k===i);});};
-    var vNext=function(){clearTimeout(vT);if(reduce||vPlanes.length<2)return;vT=setTimeout(function(){if(!vHold&&!document.hidden)vSet((vOn+1)%vPlanes.length);vNext();},4200);};
-    vItems.forEach(function(a,k){
-      a.addEventListener("pointerenter",function(){vHold=true;vSet(k);});
-      a.addEventListener("focus",function(){vHold=true;vSet(k);});
-      a.addEventListener("pointerleave",function(){vHold=false;});
-      a.addEventListener("blur",function(){vHold=false;});
-    });
+    var vDataEl=document.getElementById("vhData");
+    var vData=[];
+    try{vData=vDataEl?JSON.parse(vDataEl.textContent):[];}catch(e){vData=[];}
+    var vPrev=document.getElementById("vhPrev");
+    var vNext=document.getElementById("vhNext");
+    var vCount=document.getElementById("vhCount");
+    var vPlanes=[].slice.call(vStage.querySelectorAll(".vh-plane"));
+    var vCam=document.getElementById("vhCamera");
+    var vPort=document.getElementById("vhViewport");
+    var elKicker=document.getElementById("vhKicker");
+    var elTitle=document.getElementById("venueListH");
+    var elLead=document.getElementById("vhLead");
+    var elCta=document.getElementById("vhCta");
+    var elCap=document.getElementById("vhCap");
+    var elStation=document.getElementById("vhStation");
+    var elTimeLbl=document.getElementById("vhTimeLbl");
+    var elTime=document.getElementById("vhTime");
+    var elLockers=document.getElementById("vhLockers");
+    var elStats=document.getElementById("vhStats");
+    var vOn=0,vDone=false,vT=0,vSwapT=0,vFlashT=0;
+
+    var vFinishIntro=function(){
+      if(vDone)return;
+      vDone=true;clearTimeout(vT);
+      vStage.classList.remove("is-intro");
+      vStage.classList.add("is-ready");
+    };
+    if(reduce){
+      vFinishIntro();
+    }else{
+      requestAnimationFrame(function(){
+        vStage.classList.add("is-lighting");
+      });
+      vT=setTimeout(vFinishIntro,1620);
+    }
+
+    var vFlash=function(){
+      if(reduce)return;
+      clearTimeout(vFlashT);
+      vStage.classList.remove("is-flash");
+      void vStage.offsetWidth;
+      vStage.classList.add("is-flash");
+      vFlashT=setTimeout(function(){vStage.classList.remove("is-flash");},720);
+    };
+
+    // 3D 拖曳旋轉（yaw / pitch + 慣性阻尼 + 鍵盤方向鍵；未操作前緩慢微轉；切換場館時滑回正面展示角）
+    var BASE_YAW=-22,BASE_PITCH=56;
+    var yaw=BASE_YAW,pitch=BASE_PITCH,vy=0,vp=0,tYaw=null,tPitch=null;
+    var drag=false,interacted=false,lastX=0,lastY=0,downX=0,downY=0,pid=null,raf=0;
+    var clamp=function(x,a,b){return Math.max(a,Math.min(b,x));};
+    var paintCam=function(){
+      if(!vCam)return;
+      vCam.style.setProperty("--yaw",yaw.toFixed(2)+"deg");
+      vCam.style.setProperty("--pitch",pitch.toFixed(2)+"deg");
+    };
+    var tickCam=function(){
+      raf=0;
+      var keep=false;
+      if(!drag){
+        if(tYaw!==null&&tPitch!==null){
+          var dy=tYaw-yaw,dp=tPitch-pitch;
+          if(Math.abs(dy)<0.15&&Math.abs(dp)<0.15){
+            yaw=tYaw;pitch=tPitch;tYaw=null;tPitch=null;
+          }else{
+            yaw+=dy*0.14;pitch+=dp*0.14;
+            keep=true;
+          }
+        }else if(Math.abs(vy)>0.02||Math.abs(vp)>0.02){
+          yaw+=vy;pitch=clamp(pitch+vp,24,74);
+          vy*=0.91;vp*=0.91;
+          keep=true;
+        }else if(!reduce&&!interacted&&!document.hidden){
+          yaw+=0.055;
+          keep=true;
+        }
+      }
+      paintCam();
+      if(keep)raf=requestAnimationFrame(tickCam);
+    };
+    var kickCam=function(){if(!raf)raf=requestAnimationFrame(tickCam);};
+    paintCam();
+    if(!reduce)kickCam();
+
+    var resetCam=function(){
+      vy=0;vp=0;
+      if(reduce){yaw=BASE_YAW;pitch=BASE_PITCH;tYaw=null;tPitch=null;paintCam();return;}
+      // 取最短旋轉路徑回到正面展示角
+      var diff=((BASE_YAW-yaw)%360+540)%360-180;
+      tYaw=yaw+diff;
+      tPitch=BASE_PITCH;
+      kickCam();
+    };
+
+    var pad2=function(n){return n<10?"0"+n:""+n;};
+    var vSet=function(i){
+      if(!vData.length)return;
+      i=((i%vData.length)+vData.length)%vData.length;
+      if(i===vOn||!vData[i])return;
+      vOn=i;
+      var d=vData[i];
+      vStage.setAttribute("data-venue",d.id);
+      if(vCount)vCount.textContent=pad2(i+1)+" / "+pad2(vData.length);
+      vPlanes.forEach(function(p,k){p.classList.toggle("is-on",k===i);});
+      resetCam();
+      clearTimeout(vSwapT);
+      vStage.classList.add("is-swapping");
+      var applyText=function(){
+        if(elKicker)elKicker.textContent=d.kicker;
+        if(elTitle)elTitle.textContent=d.name;
+        if(elLead&&d.lead)elLead.textContent=d.lead;
+        if(elCta)elCta.setAttribute("href","venue/"+d.id+"/");
+        if(elCap)elCap.textContent=d.capacity;
+        if(elStation)elStation.textContent=d.station;
+        if(elTimeLbl)elTimeLbl.textContent=d.timeLabel;
+        if(elTime)elTime.textContent=d.time;
+        if(elLockers)elLockers.textContent=d.lockers;
+        vStage.classList.remove("is-swapping");
+      };
+      if(reduce)applyText();
+      else vSwapT=setTimeout(applyText,120);
+      if(elStats&&!reduce){
+        elStats.classList.remove("is-pulse");
+        void elStats.offsetWidth;
+        elStats.classList.add("is-pulse");
+      }
+    };
+    if(vPrev)vPrev.addEventListener("click",function(){vFinishIntro();vSet(vOn-1);});
+    if(vNext)vNext.addEventListener("click",function(){vFinishIntro();vSet(vOn+1);});
+
+    var markInteracted=function(){
+      if(!interacted){interacted=true;vStage.classList.add("is-interacted");}
+      vFinishIntro();
+    };
+    if(vPort){
+      vPort.addEventListener("pointerdown",function(e){
+        if(e.button!==0&&e.pointerType==="mouse")return;
+        drag=true;pid=e.pointerId;downX=lastX=e.clientX;downY=lastY=e.clientY;vy=0;vp=0;tYaw=null;tPitch=null;
+        markInteracted();
+        vStage.classList.add("is-dragging");
+        try{vPort.setPointerCapture(pid);}catch(err){}
+      });
+      vPort.addEventListener("pointermove",function(e){
+        if(!drag||e.pointerId!==pid)return;
+        var dx=e.clientX-lastX,dy=e.clientY-lastY;
+        lastX=e.clientX;lastY=e.clientY;
+        vy=dx*0.34;vp=-dy*0.24;
+        yaw+=vy;
+        pitch=clamp(pitch+vp,24,74);
+        paintCam();
+      });
+      var endDrag=function(e){
+        if(!drag||(e&&e.pointerId!==undefined&&e.pointerId!==pid))return;
+        var moved=Math.hypot((e&&e.clientX!==undefined?e.clientX:lastX)-downX,(e&&e.clientY!==undefined?e.clientY:lastY)-downY);
+        drag=false;pid=null;
+        vStage.classList.remove("is-dragging");
+        if(moved<6){vy=0;vp=0;vFlash();}
+        kickCam();
+      };
+      vPort.addEventListener("pointerup",endDrag);
+      vPort.addEventListener("pointercancel",endDrag);
+      vPort.addEventListener("keydown",function(e){
+        var step=8,used=true;
+        tYaw=null;tPitch=null;
+        if(e.key==="ArrowLeft")vy=-2.4,yaw-=step;
+        else if(e.key==="ArrowRight")vy=2.4,yaw+=step;
+        else if(e.key==="ArrowUp")vp=1.2,pitch=clamp(pitch+step*0.6,24,74);
+        else if(e.key==="ArrowDown")vp=-1.2,pitch=clamp(pitch-step*0.6,24,74);
+        else used=false;
+        if(used){e.preventDefault();markInteracted();paintCam();kickCam();}
+      });
+    }
     if(!reduce&&matchMedia("(hover: hover)").matches){
       vStage.addEventListener("pointermove",function(e){
-        var r=vStage.getBoundingClientRect(),x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;
-        vStage.style.setProperty("--mx",(x*100).toFixed(1)+"%");vStage.style.setProperty("--my",(y*100).toFixed(1)+"%");
-        vStage.style.setProperty("--tx",((x-.5)*16).toFixed(2)+"deg");vStage.style.setProperty("--ty",((y-.5)*-12).toFixed(2)+"deg");
+        var r=vStage.getBoundingClientRect();
+        vStage.style.setProperty("--mx",(((e.clientX-r.left)/r.width)*100).toFixed(1)+"%");
+        vStage.style.setProperty("--my",(((e.clientY-r.top)/r.height)*100).toFixed(1)+"%");
       });
-      vStage.addEventListener("pointerleave",function(){vStage.style.setProperty("--tx","0deg");vStage.style.setProperty("--ty","0deg");});
     }
-    vNext();
+    document.addEventListener("visibilitychange",function(){if(!document.hidden&&!reduce&&!interacted)kickCam();});
   }
   if("serviceWorker"in navigator&&document.documentElement.dataset.lyrics){var r=document.documentElement.dataset.root||"";addEventListener("load",function(){navigator.serviceWorker.register(new URL(r+"sw.js",document.baseURI).href,{scope:new URL(r||"./",document.baseURI).pathname}).catch(function(){});});}
 })();
@@ -2738,13 +2902,49 @@ ${fullMain.replace("<!-- vf:langs -->", langs)}
         const c = VC.countries[v.country];
         if (!c || !c.regions[v.region]) throw new Error(`venue list: ${v.id} 的 country／region（${v.country}／${v.region}）不在 shared/venue-copy.js 的 countries（${L.code}）`);
       }
-      const card = x => `<li><a class="venue-card${x.demo ? " is-demo" : ""}" href="venue/${x.v.id}/">
-          <span class="venue-card-map">${venueMapSvg(x.v, x.prod, L.code, VC, { thumb: true })}</span>
+      // 場館同源資訊（主視覺底部數據條＋下方場館資訊卡共用同一份資料）
+      const venueInfoOf = x => {
+        const { v, tour, demo } = x;
+        const inf = v.info || {};
+        const shows = demo ? [] : showsOf(v, tour).slice().sort((a, b) => a.date.localeCompare(b.date));
+        const first = shows[0];
+        const fmtMd = s => {
+          const [, m, d] = s.date.split("-").map(Number);
+          return L.code === "en" ? `${m}/${d}` : `${m}/${d}`;
+        };
+        return {
+          id: v.id,
+          chip: inf.chip ? inf.chip[L.code] : (v.short ? v.short[L.code] : v.name[L.code]),
+          kicker: inf.kicker || String(v.city.en || v.city[L.code]).toUpperCase(),
+          name: v.short && v.id === "port-messe-nagoya" ? v.short[L.code] : v.name[L.code],
+          lead: VC.heroLead,
+          capacity: inf.capacity ? inf.capacity[L.code] : (v.official && v.official.max ? `~${v.official.max.toLocaleString("en-US")}` : "—"),
+          station: inf.station ? inf.station[L.code] : v.city[L.code],
+          timeLabel: first ? vf(VC.heroTime, fmtMd(first)) : VC.heroTimeNone,
+          time: first ? `${first.open || "—"} / ${first.start || "—"} JST` : "—",
+          lockers: inf.lockers ? inf.lockers[L.code] : "—"
+        };
+      };
+      // 每座場館的平面圖只產生一次，Hero 與下方場館卡共用同一份 SVG（不重複算座位與幾何）
+      const mapSvgCache = new Map();
+      const cachedMapSvg = x => {
+        if (!mapSvgCache.has(x.v.id)) {
+          mapSvgCache.set(x.v.id, venueMapSvg(x.v, x.prod, L.code, VC, { thumb: true }));
+        }
+        return mapSvgCache.get(x.v.id);
+      };
+      const card = x => {
+        const inf = x.v.info ? venueInfoOf(x) : null;
+        const shortName = x.v.short && x.v.short[L.code];
+        return `<li><a class="venue-card${x.demo ? " is-demo" : ""}" href="venue/${x.v.id}/">
+          <span class="venue-card-map">${cachedMapSvg(x)}</span>
           <span class="venue-card-body">
-            <strong class="venue-card-name">${esc(x.v.name[L.code])}</strong>
+            <strong class="venue-card-name"${shortName ? ` title="${esc(x.v.name[L.code])}"` : ""}>${esc(shortName || x.v.name[L.code])}</strong>
             <span class="venue-card-meta"><span>${esc(x.v.city[L.code])}</span><span>${esc(showLine(x))}</span></span>
+            ${inf ? `<span class="venue-card-facts"><span>${esc(inf.capacity)}</span><span>${esc(inf.station)}</span></span>` : ""}
           </span>
         </a></li>`;
+      };
       // 有場次的照第一場日期排，示意場館排最後
       const firstShow = x => (x.demo ? "9999" : showsOf(x.v, x.tour).map(sh => sh.date).sort()[0] || "");
       const groups = Object.entries(VC.countries).map(([code, c]) => ({
@@ -2753,30 +2953,94 @@ ${fullMain.replace("<!-- vf:langs -->", langs)}
           rc, name: rName, items: listed.filter(x => x.v.country === code && x.v.region === rc).sort((a, b) => firstShow(a).localeCompare(firstShow(b)))
         })).filter(r => r.items.length)
       })).filter(g => g.regions.length);
-      // 主視覺：暗舞台上斜躺一張霓虹藍圖的場館平面圖，慢慢轉；每 4 秒換一個場館，滑到左邊的場館名就換成那一個；
-      // 滑鼠帶動平面圖傾斜，往下捲時攤平（跟其他頁同一套 .stage-hero：往下捲縮成圓角卡）
-      const heroVenues = listed.slice().sort((a, b) => firstShow(a).localeCompare(firstShow(b)));
-      const heroItem = (x, i) => {
-        const { v } = x;
-        return `<li><a class="vh-item${i ? "" : " is-on"}" href="venue/${v.id}/" data-vh="${i}">
-            <span class="vh-n" aria-hidden="true">${String(i + 1).padStart(2, "0")}</span>
-            <span class="vh-name">${esc(v.name[L.code])}</span>
-            <span class="vh-meta">${esc(v.city[L.code])}・${esc(showLine(x))}</span>
-            <svg class="vh-go" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
-          </a></li>`;
+
+      // 主視覺直接複用現有 3D 場館的平面圖 SVG（cachedMapSvg），只用 CSS 3D 疊層＋陰影層＋舞台光柱做出立體感
+      const stageCenterPct = svg => {
+        const vb = (svg.match(/viewBox="([\d.\-]+) ([\d.\-]+) ([\d.\-]+) ([\d.\-]+)"/) || []).slice(1).map(Number);
+        const st = svg.match(/<rect class="vm-stage"[^>]*x="([\d.\-]+)"[^>]*y="([\d.\-]+)"[^>]*width="([\d.\-]+)"[^>]*height="([\d.\-]+)"/);
+        if (vb.length !== 4 || !st) return [50, 26];
+        const [vx, vy, vw, vh] = vb;
+        const cx = Number(st[1]) + Number(st[3]) / 2;
+        const cy = Number(st[2]) + Number(st[4]) / 2;
+        const s = Math.min(1 / vw, 1 / vh);
+        const ox = (1 - vw * s) / 2, oy = (1 - vh * s) / 2;
+        return [+((ox + (cx - vx) * s) * 100).toFixed(1), +((oy + (cy - vy) * s) * 100).toFixed(1)];
       };
-      const heroPlane = ({ v, prod }, i) => `<div class="vh-plane${i ? "" : " is-on"}" data-vh="${i}">${venueMapSvg(v, prod, L.code, VC, { thumb: true })}</div>`;
+      const buildHeroPlane = (x, i) => {
+        const svg = cachedMapSvg(x);
+        const [sx, sy] = stageCenterPct(svg);
+        // 主層保留 .venue-map 供跨頁 view-transition 變形；陰影層抽掉 class 避免選取衝突與重複動畫
+        const shadowSvg = svg.replace('class="venue-map venue-map-thumb"', 'class="vh-shadow-svg"');
+        const lamps = [0, 1, 2, 3, 4, 5, 6, 7].map(k => `<i style="--li:${k}"></i>`).join("");
+        return `<div class="vh-plane${i ? "" : " is-on"}" data-vh="${i}" data-vid="${esc(x.v.id)}">
+          <div class="vh-model vh-model-${esc(x.v.id)}">
+            <div class="vh-layer vh-rings" style="--lz:-26px" aria-hidden="true"><span></span><span></span><span></span></div>
+            <div class="vh-layer vh-extrude" style="--lz:-12px" aria-hidden="true">${shadowSvg}</div>
+            <div class="vh-layer vh-map-layer" style="--lz:0px">${svg}</div>
+            <div class="vh-cage-beam" style="--cx:${sx}%;--cy:${sy}%" aria-hidden="true"></div>
+            <div class="vh-layer vh-truss" style="--lz:62px" aria-hidden="true">${lamps}</div>
+          </div>
+        </div>`;
+      };
+
+      // 全幅 3D 主視覺只放本次巡演的 3 個主要場館（其餘示意場館在下方分組清單）
+      const heroVenues = listed.filter(x => !x.demo).sort((a, b) => firstShow(a).localeCompare(firstShow(b)));
+      const heroInfos = heroVenues.map(venueInfoOf);
+      const firstInfo = heroInfos[0];
+      const heroModels = heroVenues.map(buildHeroPlane).join("");
+      const heroDataJson = JSON.stringify(heroInfos).replace(/</g, "\\u003c");
+      const heroCountStr = `01 / ${String(heroInfos.length).padStart(2, "0")}`;
+
       const listMain = `<main class="col venue-main venue-list-main" id="main">
       <section class="stage-hero venue-hero" aria-labelledby="venueListH">
-        <div class="stage-band venue-band" id="venueStage">
-          <div class="vh-txt">
-            <p class="home-eyebrow" aria-hidden="true">Immersive view</p>
-            <h1 class="venue-list-h1" id="venueListH">${esc(VC.listH1)}</h1>
-            <p class="vh-lead">${esc(VC.listLead)}</p>
-            <ol class="vh-list">${heroVenues.map(heroItem).join("")}</ol>
-            <p class="vh-note">${esc(VC.listNote)}</p>
+        <div class="stage-band venue-band is-intro" id="venueStage" data-venue="${esc(firstInfo.id)}">
+          <div class="vh-atmos" aria-hidden="true">
+            <div class="vh-grid"></div>
+            <div class="vh-beams">
+              <span class="vh-beam" style="--bx:22%;--ba:-18deg;--bw:260px;--bi:0"></span>
+              <span class="vh-beam" style="--bx:36%;--ba:-9deg;--bw:290px;--bi:1"></span>
+              <span class="vh-beam" style="--bx:50%;--ba:0deg;--bw:340px;--bi:2"></span>
+              <span class="vh-beam" style="--bx:64%;--ba:9deg;--bw:290px;--bi:3"></span>
+              <span class="vh-beam" style="--bx:78%;--ba:18deg;--bw:260px;--bi:4"></span>
+            </div>
+            <div class="vh-pool"></div>
+            <div class="vh-motes"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
           </div>
-          <div class="vh-scene" aria-hidden="true"><div class="vh-tilt"><div class="vh-tip"><div class="vh-spin">${heroVenues.map(heroPlane).join("")}</div></div></div></div>
+
+          <div class="vh-viewport" id="vhViewport" tabindex="0" role="region" aria-label="${esc(VC.heroCanvasLabel)}">
+            <div class="vh-scene" aria-hidden="true">
+              <div class="vh-camera" id="vhCamera">
+                <div class="vh-models">${heroModels}</div>
+              </div>
+            </div>
+          </div>
+
+          <p class="vh-tag" aria-hidden="true"><span class="vh-dot"></span><span>${esc(VC.heroTag)}</span></p>
+
+          <div class="vh-copy">
+            <p class="vh-kicker" id="vhKicker">${esc(firstInfo.kicker)}</p>
+            <h1 class="vh-title" id="venueListH">${esc(firstInfo.name)}</h1>
+            <p class="vh-lead" id="vhLead">${esc(firstInfo.lead)}</p>
+            <a class="vh-cta" id="vhCta" href="venue/${esc(firstInfo.id)}/">${esc(VC.heroCta)}</a>
+          </div>
+
+          <div class="vh-br">
+            <p class="vh-drag" aria-hidden="true"><span>${esc(VC.heroDrag)}</span><span class="vh-drag-arr">← →</span></p>
+            <div class="vh-pager" role="group" aria-label="${esc(VC.ui.switchVenue)}">
+              <button type="button" class="vh-arrow" id="vhPrev" aria-label="${esc(VC.heroPrev)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
+              <span class="vh-count" id="vhCount" aria-live="polite">${heroCountStr}</span>
+              <button type="button" class="vh-arrow" id="vhNext" aria-label="${esc(VC.heroNext)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+            </div>
+          </div>
+
+          <dl class="vh-stats" id="vhStats">
+            <div class="vh-stat"><dt>${esc(VC.heroCap)}</dt><dd id="vhCap">${esc(firstInfo.capacity)}</dd></div>
+            <div class="vh-stat"><dt>${esc(VC.heroStation)}</dt><dd id="vhStation">${esc(firstInfo.station)}</dd></div>
+            <div class="vh-stat"><dt id="vhTimeLbl">${esc(firstInfo.timeLabel)}</dt><dd id="vhTime">${esc(firstInfo.time)}</dd></div>
+            <div class="vh-stat"><dt>${esc(VC.heroLockers)}</dt><dd id="vhLockers">${esc(firstInfo.lockers)}</dd></div>
+          </dl>
+
+          <script type="application/json" id="vhData">${heroDataJson}</script>
         </div>
       </section>
       ${groups.map(g => `<section class="venue-country" aria-labelledby="vc-${g.code}">

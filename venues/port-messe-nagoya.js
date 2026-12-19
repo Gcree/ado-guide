@@ -46,6 +46,22 @@
     name: { zh: "Port Messe 名古屋 第1展示館", en: "Port Messe Nagoya Hall 1", ja: "ポートメッセなごや 第1展示館" },
     short: { zh: "Port Messe 名古屋", en: "Port Messe Nagoya", ja: "ポートメッセなごや" },   // 3D 頁左上座位卡用（窄）
     city: { zh: "名古屋", en: "Nagoya", ja: "名古屋" },
+    // 列表頁主視覺與場館資訊卡共用的單一來源（容量／最近車站／置物櫃）
+    info: {
+      chip: { zh: "Port Messe 名古屋", en: "Port Messe Nagoya", ja: "ポートメッセ名古屋" },
+      kicker: "NAGOYA · KINJOFUTO",
+      capacity: { zh: "約 15,000", en: "~15,000", ja: "約 15,000" },
+      station: {
+        zh: "金城ふ頭 步行約 5 分",
+        en: "Kinjofuto · 5 min walk",
+        ja: "金城ふ頭駅 徒歩約 5 分"
+      },
+      lockers: {
+        zh: "52 個（2F）・IC 專用",
+        en: "52 lockers (2F) · IC cards",
+        ja: "52 個（2F）・電子マネー"
+      }
+    },
     // 場館列表（venue/）照國家→地區分組；代碼的名稱和排列順序在 shared/venue-copy.js 的 countries
     country: "JP", region: "chubu",
     updated: "2026-12-13",
