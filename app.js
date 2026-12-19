@@ -2314,6 +2314,8 @@
   // 播放：同 Vaundy 版，YouTube 播放器只建立一次，換歌用 cueVideoById 換影片
   // 直接點開檔案（file://）時瀏覽器不送來源網址，YouTube 會拒絕嵌入，所以改顯示提示
   let player = null, ready = false, vid = "", readyTimer = 0, playerRetries = 0, ytScriptEl = null, START = 0, muteTimer = 0, vloadTimer = 0;
+  // 換語系前是暫停的：新語言的頁面接著同一秒，但播放器一準備好或一開始播就停住（ADO_HANDOFF.restore 設的，開別首歌時清掉）
+  let resumePaused = false;
   const vstatus = document.getElementById("vstatus"), vmsg = document.getElementById("vmsg"), vload = document.getElementById("vload");
 
   // ── 影片版本（MV / Live）控制 ──
@@ -2903,7 +2905,10 @@
           if (!S || songV.hidden) { try { player.pauseVideo(); } catch (e) {} START = 0; return; }
           // 等播放器的期間換了歌：交給 loadVideo 換片
           if (vid !== activeVideoKey(activeVideoSpec(S))) { loadVideo(); return; }
-          if (startPlaying) {
+          if (startPlaying && resumePaused) {
+            resumePaused = false;
+            try { player.seekTo(spec.start + START, true); player.pauseVideo(); } catch (e) {}
+          } else if (startPlaying) {
             // 點連結時播放器先建好，之後才知道網址上的 @秒數
             if (START && START !== startAt) seek(START);
             try { player.unMute(); autoMuted = false; player.playVideo(); } catch (e) {}
@@ -2916,6 +2921,7 @@
           if (e.data === 3) setVideoLoading(true);
           else if (e.data === 0 || e.data === 1 || e.data === 2 || e.data === 5) setVideoLoading(false);
           if (e.data === 1) {
+            if (resumePaused) { resumePaused = false; try { player.pauseVideo(); } catch (err) {} }
             videoMsg("");
             applyRate();
             const spec = activeVideoSpec(S);
@@ -3142,7 +3148,7 @@
     closeSheets(); playerRetries = 0;
     switchSeq++; karaokeLoadSeq++; karaokeLoadingId = null; karaokeTiming = null;
     clearRippleTimers(); lastCueNextHtml = ""; lastTrackPct = -1; blasted = false;
-    S = s; curKey = null; hideAlert(); START = t; clearLoop(); resetPracticeCount();
+    S = s; curKey = null; hideAlert(); START = t; resumePaused = false; clearLoop(); resetPracticeCount();
     if (routeSource) {
       videoSourceOverride = routeSource;
       routeSource = null;
@@ -5455,10 +5461,10 @@
       ...(s ? { song_id: s.id, song_name: s.ja } : {})
     });
   }
-  // 語言切換的連結跟著目前這首歌走：中文在根目錄、英文在 en/、日文在 jp/
+  // 語言切換的連結跟著目前這首歌走：中文在根目錄、英文在 en/、日文在 jp/；沒開歌時留在同一種頁（歌曲練習頁連到另一語言的歌曲練習頁，不是首頁）
   const LANG_DIR = { zh: "", en: "en/", ja: "jp/" };
   function syncLangLinks(s) {
-    const rest = s ? `song/${s.id}/` : "";
+    const rest = s ? `song/${s.id}/` : PAGE_KIND === "songs" ? "songs/" : "";
     document.querySelectorAll("[data-lang-link]").forEach(a => {
       const code = a.dataset.langLink, here = code === LANG;
       a.href = (here ? "" : ROOT + LANG_DIR[code]) + rest || "./";
@@ -5990,6 +5996,8 @@
   function syncHeroVisit() {
     const el = document.getElementById("heroVisit");
     if (!el || homeV.hidden || visitInited) return;
+    // 換語系的預先載入（js/nav.js）：還在背景、使用者不一定會切過來，等真的顯示了才登記
+    if (document.prerendering) { document.addEventListener("prerenderingchange", syncHeroVisit, { once: true }); return; }
     visitInited = true;
     const KEY = "ado-visitor-nth";
     const saved = Number.parseInt(store.get(KEY) || "", 10);
@@ -6017,6 +6025,38 @@
       })
       .catch(() => {});
   }
+
+  // ── 換語系接著看（js/nav.js 呼叫）：按語言連結時 save() 記下這首歌播到哪、MV 或 Live、在播還是暫停（歌單頁則是 # 後面的篩選），
+  // 新語言的頁面一顯示就 restore()。另一語言的頁面常常已在背景預先載好、開過這首歌，所以這裡是「接回同一秒」不是重開
+  window.ADO_HANDOFF = {
+    save() {
+      if (S && !songV.hidden) {
+        const out = { song: S.id, src: currentVideoSource(S) };
+        // 播放器還沒準備好（還在載入）就不記秒數和播放狀態，新頁面照平常自己開始播
+        if (ready && vid) { out.t = Math.round(now() * 10) / 10; out.paused = !isPlaying(); }
+        return out;
+      }
+      return location.hash.length > 1 ? { hash: location.hash } : null;
+    },
+    restore(d) {
+      if (!d || typeof d !== "object") return;
+      if (d.song) {
+        if (!S || S.id !== d.song || songV.hidden) return;
+        const src = d.src === "live" && S.liveVideo ? "live" : "mv";
+        const t = Math.max(0, +d.t || 0);
+        if (t < 1 && !d.paused && src === currentVideoSource(S)) return;
+        routeSource = src;
+        openSong(S, t);
+        resumePaused = !!d.paused;
+        return;
+      }
+      const h = typeof d.hash === "string" ? d.hash : "";
+      if (h.length > 1 && !location.hash && !PAGE_SONG && !songsPageHash(h)) {
+        history.replaceState(null, "", hereHash(h));
+        route();
+      }
+    }
+  };
 
   route();
   // 從首頁搜尋帶過來的字（songs/?q=…）：填進歌單篩選，網址拿掉 ?q
