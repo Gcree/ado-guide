@@ -68,11 +68,34 @@ test("LyricsStore.validate 強制執行反拍拍手慣例（acts 含 clap，call
 });
 
 test("studio core.editLines 支援 offbeat: true 自動設 acts: [\"clap\"] 與 call: \"反拍\"", () => {
-  const db = studioCore.load();
-  const r = studioCore.editLines("sukideite", [{ n: 1, offbeat: true }], {}, db);
+  const songsSrc = `((r,f)=>{if(typeof module==="object")module.exports=f();})(this,()=>{
+  const SONGS = [
+    { id: "demo", ja: "デモ", zh: "Demo", en: "Demo", ro: "Demo", date: "2026-01-01", yt: "abcdefghijk", len: "1:00", sug: true  }
+  ];
+  const UT = {};
+  const PEN = {};
+  const BEAT = {};
+  const CLIMAX = {};
+  const LIVES = {};
+  const LIVE_VIDEOS = {
+  };
+  return { SONGS, UT, PEN, BEAT, CLIMAX, LIVES, LIVE_VIDEOS };
+});\n`;
+  const lyricsSrc = `((r,f)=>{if(typeof module==="object")module.exports=f();})(this,()=>{
+  var SONGS = ${JSON.stringify([{ id: "demo", title: "デモ", youtubeId: "abcdefghijk", duration: 60, lyrics: [{ time: 1, jp: "テスト", tr: "測試" }] }], null, 2)};
+
+  return SONGS;
+});\n`;
+  const liveSrc = `((r,f)=>{if(typeof module==="object")module.exports=f();})(this,()=>{
+  var LIVE_SONGS = [];
+
+  return LIVE_SONGS;
+});\n`;
+  const db = studioCore.loadFrom({ "songs.js": songsSrc, "song-lyrics.js": lyricsSrc, "song-lyrics-live.js": liveSrc, "i18n.js": "module.exports={en:{},ja:{}};\n" });
+  const r = studioCore.editLines("demo", [{ n: 1, offbeat: true }], {}, db);
   assert.ok(r.files["song-lyrics.js"], "預期寫入 song-lyrics.js");
   const after = studioCore.loadFrom({ ...db.src, ...r.files });
-  const l1 = after.lyrics.find(x => x.id === "sukideite").lyrics[0];
+  const l1 = after.lyrics.find(x => x.id === "demo").lyrics[0];
   assert.ok(l1.acts.includes("clap"), "offbeat 必須自動加入 clap");
   assert.equal(l1.call, "反拍");
 });

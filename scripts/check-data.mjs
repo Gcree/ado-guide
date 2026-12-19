@@ -266,6 +266,15 @@ for (const s of SONGS) {
       error(`[${s.id}] 未標記 free／hold／sug，且未填寫任何 tips 應援重點`);
     }
   }
+  if (!s.free && !s.hold) {
+    const b = lyricsMap.get(s.id);
+    const songActs = new Set(s.acts || []);
+    const lineActs = new Set((b?.lyrics || []).flatMap(l => l.acts || []));
+    const missing = [...lineActs].filter(a => !songActs.has(a));
+    if (missing.length) {
+      error(`[${s.id}] 逐句歌詞包含動作 [${missing.join(", ")}]，但 songs.js 的 acts 未同步收錄`);
+    }
+  }
 }
 
 // 4. 各資料表的歌曲 ID 存在檢查

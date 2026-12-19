@@ -66,100 +66,25 @@
 
 ---
 
-## 開發與維護說明
+## 開發與建置
 
-以下給維護應援指南網站的人參考。
-
-### 專案結構
-
-平時直接修改原始檔並用本機靜態伺服器開啟即可預覽；發布時 GitHub Actions 會自動執行檢查、測試並建置靜態檔到 `dist/`（含每首歌的獨立頁、專題頁、三語系頁面與分首歌詞快取）。
-
-```text
-index.html                  ← 網站版面模板（首頁、歌曲練習頁、歌曲頁、選單與頁尾；scripts/build.mjs 依頁面剝掉用不到的區塊）
-style.css                   ← 全站樣式（深淺主題、動畫、手機與平板版面）
-app.js                      ← 主要互動邏輯（播放、同步歌詞、大字提醒、搜尋與燈光）
-shared/render.js            ← 建置期與瀏覽器共用的渲染函式（手燈色、動作表、歌詞／速覽）
-js/                         ← 獨立功能模組（setlist.js 待練清單、penlight.js 手燈連線、share-card.js 分享圖卡、micro.js 微互動、paper.js 歌曲練習頁的紙張輪播 WebGL、preview.js 底部試聽條）
-apple-previews.js           ← Apple Music 30 秒試聽對照表（底部試聽條用；由 scripts/apple-previews.mjs 產生，不要手改）
-songs.js                    ← 歌曲主資料（SONGS、UT、PEN、BEAT、CLIMAX、LIVES、LIVE_VIDEOS、PRACTICE 等）
-song-lyrics.js              ← MV 版逐行同步歌詞、繁中翻譯與應援標記（免建置本機預覽用）
-song-lyrics-live.js         ← 現場版（Live）逐行同步歌詞與應援標記（免建置本機預覽用）
-guide-data.js               ← 「演唱會新手須知＆全曲手燈顏色」（/guide/）三語文案資料
-tours.js                    ← 巡演預習專頁（/tour/<id>/）日程、預熱分組與各場歌單資料
-venues/                     ← 3D 場館頁的場館資料（一個場館一份，格式見 venues/ariake-arena.js 開頭；出處在 research/venue/）；座位心得在 venues/notes/<id>.json（審核後才放）
-shared/venue.js             ← 從場館資料算座位位置、對帳官方座位數、距離角度與迷你座位圖（建置期、檢查與瀏覽器共用）
-productions/                ← 3D 場館頁的舞台製作：舞台、籠子、螢幕、地板分區、票種（一個巡演一份，全部標預測；依據在 research/production/）
-shared/venue-copy.js        ← 3D 場館頁（venue/<id>/）的三語文案
-shared/show.js              ← 3D 場館頁的演出時鐘：歌曲逐句應援 → 觀眾動作、手燈色、火柱（規則同沉浸模式）
-js/venue-page.js            ← 3D 場館頁的頁面腳本：選座位、資訊卡、座位圖、網址記座位、載入 3D（建置時內嵌）
-scripts/venue-ui.mjs        ← 3D 場館頁的介面元件（每個場館同一套全螢幕版面；說明見 docs/venue-ui.md）
-karaoke-sources.js          ← 卡拉 OK 逐字時間來源與對齊邏輯
-karaoke-cache.json          ← 靜態卡拉 OK 逐字時間快取（建置時拆分為 dist/karaoke/<id>.json）
-i18n.js                     ← 英文、日文介面與資料翻譯字典（建置時拆分為 dist/i18n/en.js、ja.js）
-manifest.webmanifest        ← PWA 設定檔（建置時另產 en/ 與 jp/ 版本）
-sw.js                       ← Service Worker 離線快取（原子快取核心與依單曲雜湊復用歌詞）
-assets/                     ← 網站圖示、分享預覽圖 og.jpg、3D 腳本 stage3d.js（沉浸模式）與 venue3d.js（3D 場館頁）、社群圖示
-scripts/                    ← 建置、資料驗證、卡拉 OK 測試、Playwright UI／無障礙測試與 lastmod 計算腳本
-tools/romaji/               ← 英文版歌詞羅馬拼音產生器（kuromoji）與讀音覆寫表 overrides.json
-tools/stage3d/              ← 3D 原始碼與建置設定：venue.js（沉浸模式 → assets/stage3d.js）、venue3d.js（3D 場館頁 → assets/venue3d.js）；兩邊共用的燈光、LED、火柱、觀眾手燈著色器在 fx/
-docs/                       ← 網站架構圖（architecture.md）與沉浸模式設計說明（immersive-mode.md）
-CHANGELOG.md                ← 更新日誌（頁尾「更新日誌」直接讀取，建置時自動擷取最新版本號）
-.github/workflows/pages.yml ← push / PR 到 main 時執行驗證並部署 dist/ 到 GitHub Pages
-開啟網站.command             ← Mac 本機雙擊快速啟動靜態伺服器預覽網站
-```
-
-### 核心資料表說明
-
-| 檔案 | 變數／欄位 | 用途 |
-| --- | --- | --- |
-| `songs.js` | `SONGS` | 歌單主表：歌名、MV ID、曲長、分類（原創／合作／翻唱）、應援重點；`hold: true` 或 `sug: true` 的曲目保留資料但不當作正式應援顯示 |
-| `songs.js` | `PEN` | 每首歌的推薦手燈色；以 `?` 開頭表示推測顏色，畫面暫不顯示 |
-| `songs.js` | `BEAT` / `CLIMAX` | BPM、第一小節起點與副歌高潮時間（燈光、拍點聲、手燈閃爍與彩帶特效用） |
-| `songs.js` | `LIVE_VIDEOS` / `LIVES` | 官方現場影片（支援 `start`／`end` 區間播放）與官方現場音源資訊 |
-| `songs.js` | `UT` / `PRACTICE` | Uta-Net 正版歌詞連結編號、首頁「推薦練習」與「常唱精選」分層清單 |
-| `song-lyrics.js` | `SONG_LYRICS` | MV 版逐行資料 `{ time, jp, tr, acts, sing, call }`（建置時自動拆成 `dist/lyrics/<id>.json`） |
-| `song-lyrics-live.js` | `SONG_LYRICS_LIVE` | 現場版逐行資料（建置時自動拆成 `dist/lyrics-live/<id>.json`） |
-| `app.js` | `ACT` / `PENC` / `REPORT` | 7 種應援動作定義、手燈色碼表與 Google 回報表單對應欄位 |
-
-### 多語言（中文／English／日本語）
-
-- **網址結構**：中文位於根目錄 `/`，英文位於 `/en/`，日文位於 `/jp/`（`hreflang` 對應 `zh-Hant`、`en`、`ja`），全站頁面與 `sitemap.xml` 皆完整對應三語系。
-- **介面翻譯**：原始檔維持繁體中文，互動文字以 `T("中文")` 包裹並於 `i18n.js` 補齊英日翻譯；執行 `npm run build` 時會列出尚未翻譯的字串。
-- **英文羅馬拼音**：GitHub Actions 建置前會自動執行 `npm run romaji` 產生 `song-romaji.json`（不進版控），若個別字詞斷詞或讀音有誤可寫入 `tools/romaji/overrides.json`。
-
-### 本機預覽、建置與測試
-
-直接雙擊 `index.html` 開啟時，YouTube 會封鎖嵌入式播放，請透過本機伺服器開啟（Mac 可直接雙擊 `開啟網站.command`）：
+本機預覽（需透過 HTTP 伺服器，避免 YouTube 封鎖 `file://` 嵌入）：
 
 ```bash
 python3 -m http.server 8000
 ```
 
-再開啟 <http://localhost:8000/>。免建置直開時會自動載入整份 `song-lyrics.js`／`song-lyrics-live.js`。
-
-安裝開發相依後，可執行完整的檢查、建置與測試流程：
+安裝開發相依後執行檢查、建置與測試（完整腳本見 `package.json`，CI 流程見 `.github/workflows/pages.yml`）：
 
 ```bash
 npm install --no-package-lock
-npm test        # 依序執行資料檢查（check）、卡拉 OK 測試與單元測試
-npm run romaji  # 產生英文版歌詞用的 song-romaji.json
-npm run build   # 使用 esbuild 壓縮並建置三語系頁面、分首歌詞與 SEO 檔案至 dist/
+npm test          # 資料驗證、卡拉 OK 測試、單元測試
+npm run build     # 建置三語系靜態站至 dist/
+npm run test:ui   # Playwright 畫面與無障礙冒煙測試
+npm run test:venue # 3D 場館頁冒煙測試（需本機 GPU）
 ```
 
-若修改了畫面或互動行為，可再執行 Playwright 畫面冒煙與 axe-core 無障礙測試（首次需安裝瀏覽器）：
-
-```bash
-npx playwright install chromium-headless-shell
-npm run build && npm run test:ui
-```
-
-若修改了 3D 原始碼（`tools/stage3d/`），執行 `npm run stage3d:build` 重新打包 `assets/stage3d.js` 和 `assets/venue3d.js`（打包好的檔案要一起 commit）。3D 場館頁的冒煙測試：`npm run build && npm run test:venue`（截圖存在系統暫存資料夾的 `ado-venue-shots`）。場館資料、舞台製作或 3D 改過之後，重跑 `npm run build && node scripts/venue-og.mjs dist` 更新每區的分享預覽圖（`assets/venue-og/<場館>/`，一起 commit；可以只跑某個場館：`node scripts/venue-og.mjs dist asue-arena-osaka`）。
-
-### 部署、SEO 與改版流程
-
-- **自動部署**：儲存庫透過 GitHub Actions（`.github/workflows/pages.yml`）在推送至 `main` 後執行全套驗證並部署 `dist/` 至 GitHub Pages（自訂網域 `https://ado.kuti.cc/`）。
-- **SEO 與 AI 友善**：建置時自動產生每首歌的獨立頁面（`/song/<id>/`）、新手須知（`/guide/`）、巡演專頁（`/tour/<id>/`）、`sitemap.xml`（依 git 歷史寫入每頁實際更新日期）、`robots.txt`、`llms.txt`、`llms-full.txt` 與結構化資料（schema.org）。尚在整理中或未發行預留曲會自動標記 `noindex, follow` 並移出網站地圖。
-- **快取與版本號**：原始檔使用 `?v=dev`，建置時依檔案內容雜湊自動替換版本參數；更新 `CHANGELOG.md`（格式 `## vX.Y.Z — YYYY-MM-DD`，同日小更動併入當日版本、新功能或大改版第二碼 +1、小更動第三碼 +1）後，頁尾版本號會於建置時自動同步。
+修改 `tools/stage3d/` 後請執行 `npm run stage3d:build` 更新 `assets/stage3d.js`、`assets/venue3d.js` 並一起提交。
 
 ---
 
