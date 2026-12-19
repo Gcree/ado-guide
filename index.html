@@ -460,6 +460,7 @@
             <div class="top"><h2>現在要做的事</h2></div>
             <div class="now"><svg id="cueIcon" aria-hidden="true"><use href="#i-clap"/></svg><strong id="cueName" aria-live="polite">按播放開始</strong></div>
             <div class="next" id="cueNext"></div>
+            <span class="cue-beats" id="cueBeats" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
             <div class="how" id="cueHow"></div>
             <ul class="summary" id="cueSummary"></ul>
             <!-- 電腦版提示框下半部：框夠高才顯示（app.js 依高度決定） -->
@@ -552,6 +553,18 @@
 </div>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="next-up" id="nextUp" hidden role="region" aria-label="自動播放下一首倒數">
+  <div class="next-up-art" id="nextUpArt" aria-hidden="true"></div>
+  <div class="next-up-info">
+    <span class="next-up-kicker">即將播放下一首</span>
+    <strong class="next-up-title" id="nextUpTitle" lang="ja"></strong>
+  </div>
+  <div class="next-up-acts">
+    <button type="button" class="next-up-go" id="nextUpGo">立即播放</button>
+    <button type="button" class="next-up-x" id="nextUpCancel" aria-label="取消">取消</button>
+  </div>
+  <span class="next-up-prog" aria-hidden="true"><i id="nextUpFill"></i></span>
+</div>
 <button type="button" class="unmute-pill" id="unmutePill" hidden></button>
 <div class="toast pwa-toast" id="pwaToast" hidden role="status" aria-live="polite">
   <span class="pwa-toast-text" id="pwaToastText">將網站加到主畫面練習？</span>

@@ -1791,6 +1791,86 @@ await test("首頁訪客人數徽章：未設端點隱藏、有端點首次 POST
   assert.equal(postHits, 1, "切語言頁應沿用同一組序號不重複計數");
 });
 
+await test("像素 Ado 與倒數強化：多色跟拍變色、高潮閃星、主歌 4 拍預告、拍三下、客串與自動下一首倒數條", async page => {
+  await openSong(page, "#show?src=mv");
+  // 1. 影片載入遮罩已替換為戴耳機的像素 Ado 客串
+  assert.equal(await page.locator("#vload .ap-cameo-phones").count(), 1, "#vload 應使用戴耳機像素 Ado");
+  assert.equal(await page.locator("#vstatus .ap-cameo-phones").count(), 1, "#vstatus 應使用戴耳機像素 Ado");
+
+  // 2. 無間奏主歌接動作（idx=33, 116.8s clap）前 4 拍出現精簡倒數預告（.is-gap.is-short.is-charge + 4 格節拍燈）
+  await page.evaluate(() => { window.__yt.seekTo(116.0); window.__yt.playVideo(); });
+  await page.waitForFunction(() => {
+    const al = document.getElementById("alert");
+    return al && al.classList.contains("is-gap") && al.classList.contains("is-charge") && al.querySelectorAll(".al-gap-beats i.on").length >= 1;
+  });
+
+  // 3. 副歌高潮（show CLIMAX = 154.95s, 雙色橙黄）：出現 .is-climax 且 --pen 跟拍變色
+  const pens = new Set();
+  await page.evaluate(() => { window.__yt.seekTo(155.8); window.__yt.playVideo(); });
+  await page.waitForFunction(() => document.getElementById("alert")?.classList.contains("is-climax"));
+  for (let i = 0; i < 6; i++) {
+    pens.add(await page.evaluate(() => getComputedStyle(document.getElementById("alert")).getPropertyValue("--pen").trim()));
+    await page.waitForTimeout(160);
+  }
+  assert.ok(pens.size >= 2, `多色曲高潮時 --pen 應隨拍切換顏色，實際只看到: ${[...pens].join(", ")}`);
+
+  // 提醒窗邊界檢查（桌機與手機）：長英文不溢位出 .card、底緣不壓住 #dock
+  const checkAlertBounds = async label => {
+    const m = await page.evaluate(() => {
+      const al = document.getElementById("alert");
+      const card = al.querySelector(".card");
+      const body = document.getElementById("alBody");
+      const dock = document.getElementById("dock");
+      const ar = al.getBoundingClientRect();
+      const cr = card.getBoundingClientRect();
+      const dr = dock ? dock.getBoundingClientRect() : null;
+      const dockVisible = dr && dr.height > 0 && dr.top > innerHeight * .5 && dr.top < innerHeight;
+      return {
+        bodyScrollW: body.scrollWidth,
+        cardW: cr.width,
+        alBottom: ar.bottom,
+        dockTop: dockVisible ? dr.top : null
+      };
+    });
+    assert.ok(m.bodyScrollW <= m.cardW + 2, `${label} 提醒窗內容寬度不應超出 .card (${m.bodyScrollW} > ${m.cardW})`);
+    if (m.dockTop != null) {
+      assert.ok(m.alBottom <= m.dockTop + 2, `${label} 提醒窗底緣不應壓到 #dock (${m.alBottom} > ${m.dockTop})`);
+    }
+  };
+  await checkAlertBounds("桌機高潮");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.evaluate(() => { window.dispatchEvent(new Event("resize")); });
+  await page.waitForTimeout(120);
+  await checkAlertBounds("手機高潮");
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.evaluate(() => { window.dispatchEvent(new Event("resize")); });
+
+  // 4. 〈唱〉尾段拍三下（claps = 180.94s）：出現 .ap-claps3 像素 Ado 與 3 格燈
+  await page.evaluate(() => { window.__yt.seekTo(181.1); window.__yt.playVideo(); });
+  await page.waitForFunction(() => document.querySelector("#alert .ap-claps3") !== null);
+  assert.equal(await page.locator("#alert .al-claps3-wrap .dots i").count(), 3);
+  await page.waitForTimeout(120);
+  await checkAlertBounds("桌機拍三下");
+
+  // 5. 播完自動下一首：浮出 #nextUp 倒數條，按「取消」不跳歌；再播畢按「立即播放」會切歌
+  await page.evaluate(() => window.__yt.fireState(0));
+  await page.waitForFunction(() => !document.getElementById("nextUp").hidden && document.getElementById("nextUp").classList.contains("show"));
+  assert.equal(await page.locator("#nextUpArt .ap-wave").count(), 1, "倒數條應含揮手燈像素 Ado");
+  await page.click("#nextUpCancel");
+  await page.waitForFunction(() => document.getElementById("nextUp").hidden);
+  assert.equal(await page.evaluate(() => location.hash), "#show?src=mv", "取消倒數後應留在原曲");
+
+  await page.evaluate(() => { window.__yt.seekTo(100); window.__yt.fireState(1); window.__yt.fireState(0); });
+  await page.waitForFunction(() => !document.getElementById("nextUp").hidden);
+  await page.click("#nextUpGo");
+  await page.waitForFunction(() => !location.hash.startsWith("#show"));
+
+  // 6. 搜尋無結果出現拿放大鏡的像素 Ado 客串
+  await page.goto(BASE + "songs/");
+  await page.fill("#listQ", "完全找不到這首歌xyz");
+  assert.equal(await page.locator("#songEmpty .ap-cameo-search").count(), 1, "搜尋無結果應出現放大鏡像素 Ado");
+});
+
 await browser.close();
 server.close();
 console.log(`\n${passed} passed, ${failed} failed`);

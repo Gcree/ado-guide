@@ -720,3 +720,25 @@ test("tools/visitor-worker: batches KV writes, never rolls back, and survives KV
   assert.equal((await rAfterFail.json()).count, 1027);
   assert.equal(puts, 4); // backed off, did not hammer KV again
 });
+
+test("shared/render: alertArt claps3, climax sparkles, and cameo variants have unique filter IDs", () => {
+  const { alertArt } = ADO_SHARED;
+  assert.ok(alertArt.claps3.includes("ap-claps3"), "claps3 應包含 .ap-claps3");
+  assert.ok(alertArt.claps3.includes("ap-fx-climax"), "正式字卡應包含高潮閃星圖層 .ap-fx-climax");
+  assert.ok(alertArt.wave.includes("ap-fx-climax"), "wave 字卡應包含 .ap-fx-climax");
+
+  const ids = new Set();
+  for (const kind of ["phones", "record", "search", "notes", "cheer"]) {
+    const svg = alertArt.cameo(kind);
+    assert.ok(svg.includes(`ap-cameo-${kind}`), `cameo(${kind}) 應包含 .ap-cameo-${kind}`);
+    assert.equal(svg.includes("ap-fx-climax"), false, `cameo(${kind}) 不應包含高潮閃星圖層`);
+    const m = svg.match(/id="(ap-rim-\d+)"/);
+    assert.ok(m, `cameo(${kind}) 應有濾鏡 ID`);
+    assert.equal(ids.has(m[1]), false, `cameo(${kind}) 濾鏡 ID 應唯一`);
+    ids.add(m[1]);
+  }
+  assert.ok(alertArt.cameo("search").includes("ap-search"));
+  assert.ok(alertArt.cameo("notes").includes("ap-notes"));
+  assert.ok(alertArt.cameo("cheer").includes("ap-fx-cheer"));
+  assert.ok(alertArt.cameo("unknown").includes("ap-cameo-phones"));
+});

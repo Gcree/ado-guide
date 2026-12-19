@@ -458,12 +458,20 @@ main.col {
   display: none;
 }
 
-.vstatus .spinner {
+.vstatus .spinner,
+.vstatus .ap-cameo {
   display: none;
 }
 
-.vstatus.is-loading .spinner {
+.vstatus.is-loading .spinner,
+.vstatus.is-loading .ap-cameo {
   display: block;
+}
+
+.vload .ap-cameo,
+.vstatus .ap-cameo {
+  width: 58px;
+  height: 54px;
 }
 
 .vstatus.is-loading .btn {
@@ -521,6 +529,147 @@ main.col {
   opacity: 1;
   transform: translate(-50%, 0);
   transition: opacity var(--dur-base) var(--ease-out), transform var(--dur-slow) var(--ease-out);
+}
+
+.toast.has-cameo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 16px 8px 10px;
+  text-align: left;
+}
+
+.toast.has-cameo .ap-cameo {
+  width: 44px;
+  height: 40px;
+}
+
+/* 播完自動下一首：3.5 秒視覺倒數條（像素 Ado 揮手燈待機） */
+.next-up {
+  position: fixed;
+  z-index: 28;
+  left: 50%;
+  bottom: max(24px, env(safe-area-inset-bottom, 0px));
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: min(460px, calc(100vw - 24px));
+  box-sizing: border-box;
+  padding: 10px 12px 13px;
+  border-radius: 18px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--raised) 94%, transparent);
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+  border: 1px solid color-mix(in srgb, var(--primary) 35%, var(--line));
+  box-shadow: 0 14px 36px rgba(0, 0, 0, .48);
+  color: var(--text);
+  transform: translate(-50%, 14px) scale(.97);
+  opacity: 0;
+  transition: opacity var(--dur-base) var(--ease-out), transform var(--dur-slow) var(--ease-out);
+}
+
+.next-up[hidden] {
+  display: none;
+}
+
+.next-up.show {
+  opacity: 1;
+  transform: translate(-50%, 0) scale(1);
+}
+
+.next-up-art {
+  flex: none;
+  width: 46px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+}
+
+.next-up-art .al-plush {
+  width: 46px;
+  height: 44px;
+  overflow: visible;
+}
+
+.next-up-art .ap-wave :is(.ap-pen, .ap-face-happy, .ap-mouth-happy) { display: inline; }
+.next-up-art .ap-wave :is(.ap-face-cool, .ap-mouth-cool, .ap-face-shout, .ap-mouth-shout) { display: none; }
+.next-up-art .ap-wave .ap-char  { transform-origin: 24px 42px; animation: ap-bob 1s steps(4, jump-end) infinite; }
+.next-up-art .ap-wave .ap-arm-l { transform-origin: 18px 29px; transform: rotate(8deg); }
+.next-up-art .ap-wave .ap-arm-r { transform-origin: 30px 29px; animation: ap-wave-arm 1.1s steps(4, jump-end) infinite; }
+.next-up-art .ap-wave .ap-pen   { transform-origin: 35px 32px; animation: ap-wave-stick 1.1s steps(4, jump-end) infinite; }
+.next-up-art .ap-wave .ap-fx-wave { animation: ap-fx-wave 1.1s steps(4, jump-end) infinite; }
+
+.next-up-info {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.next-up-kicker {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--muted);
+  line-height: 1.2;
+}
+
+.next-up-title {
+  font-family: var(--font-ja);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.next-up-acts {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.next-up-go,
+.next-up-x {
+  min-height: 34px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 0;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: var(--tr-color), var(--tr-press);
+}
+
+.next-up-go {
+  background: var(--primary);
+  color: #04101d;
+}
+
+.next-up-x {
+  background: color-mix(in srgb, var(--fill) 92%, transparent);
+  border: 1px solid var(--line);
+  color: var(--text);
+}
+
+.next-up-prog {
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 3px;
+  background: color-mix(in srgb, var(--line) 65%, transparent);
+  pointer-events: none;
+}
+
+.next-up-prog i {
+  display: block;
+  height: 100%;
+  background: var(--primary);
+  transform-origin: 0 50%;
+  transform: scaleX(0);
 }
 
 /* 自動靜音時的互動開聲膠囊：對齊 3D 場館頁毛玻璃語言，浮在底部工具列上方、不遮擋按鈕 */
@@ -2145,6 +2294,8 @@ main.col {
 }
 
 .alert .card {
+  box-sizing: border-box;
+  max-width: 100%;
   display: grid;
   justify-items: center;
   gap: 8px;
@@ -2157,6 +2308,12 @@ main.col {
   border: 1px solid rgba(255, 255, 255, .15);
   box-shadow: 0 12px 36px rgba(0, 0, 0, .55), 0 0 0 1px rgba(255, 255, 255, .1);
   transform: scale(calc(1 + var(--pulse, 0) * .02));
+}
+
+.alert .abody {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
 }
 
 /* 標題是一顆小膠囊：動作色只留在這裡和動畫上，字卡外框不再上色 */
@@ -2195,12 +2352,18 @@ main.col {
 
 /* 大合唱：把要唱的字放大，唱到的字亮起來 */
 .alert .words {
+  max-width: 100%;
+  overflow-wrap: anywhere;
   font-family: var(--font-ja);
   font-size: clamp(28px, 3.6vw, 44px);
   font-weight: 600;
   line-height: 1.3;
   color: var(--color-slate-400);
   text-wrap: balance;
+}
+
+.alert .words .kw {
+  white-space: normal;
 }
 
 .alert .words .k {
@@ -2743,10 +2906,10 @@ main.col {
 }
 
 /* 預備動作跟著單拍抖（--ph），表情換成準備好的笑臉 */
-:is(.alert, .try-al) .ap-idle:is(.ap-ready-jump, .ap-ready-pen, .ap-ready-clap) :is(.ap-char, .ap-arm-l, .ap-arm-r, .ap-shadow) { animation-delay: calc(var(--ph, 0) * -1s); }
-:is(.alert, .try-al) .ap-idle:is(.ap-ready-jump, .ap-ready-pen, .ap-ready-clap) .ap-head { animation-name: none; }
-:is(.alert, .try-al) .ap-idle:is(.ap-ready-jump, .ap-ready-pen, .ap-ready-clap) :is(.ap-face-happy, .ap-mouth-happy) { display: inline; }
-:is(.alert, .try-al) .ap-idle:is(.ap-ready-jump, .ap-ready-pen, .ap-ready-clap) :is(.ap-face-cool, .ap-mouth-cool) { display: none; }
+:is(.alert, .try-al) .ap-idle:is(.ap-ready-jump, .ap-ready-pen, .ap-ready-clap, .ap-ready-gesture) :is(.ap-char, .ap-arm-l, .ap-arm-r, .ap-shadow) { animation-delay: calc(var(--ph, 0) * -1s); }
+:is(.alert, .try-al) .ap-idle:is(.ap-ready-jump, .ap-ready-pen, .ap-ready-clap, .ap-ready-gesture) .ap-head { animation-name: none; }
+:is(.alert, .try-al) .ap-idle:is(.ap-ready-jump, .ap-ready-pen, .ap-ready-clap, .ap-ready-gesture) :is(.ap-face-happy, .ap-mouth-happy) { display: inline; }
+:is(.alert, .try-al) .ap-idle:is(.ap-ready-jump, .ap-ready-pen, .ap-ready-clap, .ap-ready-gesture) :is(.ap-face-cool, .ap-mouth-cool) { display: none; }
 
 /* 要跳：微蹲蓄力，手燈壓低 */
 :is(.alert, .try-al) .ap-idle.ap-ready-jump .ap-char   { animation-name: ap-ready-crouch; }
@@ -2775,13 +2938,94 @@ main.col {
   50% { transform: translate(1px, -3px) rotate(-68deg) scale(1.02); }
 }
 
+/* 副歌高潮像素閃星（shared/render.js 的 .ap-fx-climax），平常隱藏、CLIMAX 高潮時顯示並跟拍閃爍 */
+.al-plush .ap-fx-climax {
+  display: none;
+}
+
+.alert.is-climax .al-plush .ap-fx-climax {
+  display: inline;
+}
+
+.alert.is-climax .ap-star {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.alert.is-climax .ap-star-1,
+.alert.is-climax .ap-star-4 {
+  animation: ap-climax-star 1s steps(2, jump-none) infinite paused both;
+  animation-delay: calc(var(--ph, 0) * -1s);
+}
+
+.alert.is-climax .ap-star-2,
+.alert.is-climax .ap-star-3 {
+  animation: ap-climax-star 1s steps(2, jump-none) infinite paused both;
+  animation-delay: calc((var(--ph, 0) + .5) * -1s);
+}
+
+.alert.is-climax .ap-pen-glow {
+  opacity: .58;
+}
+
+.alert.is-climax .card {
+  border-color: color-mix(in srgb, var(--pen, var(--act)) 55%, rgba(255, 255, 255, .22));
+  box-shadow: 0 12px 36px rgba(0, 0, 0, .55), 0 0 22px color-mix(in srgb, var(--pen, var(--act)) 36%, transparent);
+}
+
+@keyframes ap-climax-star {
+  0% { opacity: 1; transform: scale(1.1); }
+  100% { opacity: .28; transform: scale(.85); }
+}
+
+/* 〈唱〉尾段「拍三下」：像素 Ado 待命張手 → 命中拍點時合掌＋黃色火花＋三格像素燈 */
+.alert .al-claps3-wrap {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+}
+
+.alert .al-claps3-wrap .al-stage {
+  width: 96px;
+  height: 92px;
+  margin: 0;
+}
+
+.alert .al-claps3-wrap .dots {
+  height: 20px;
+  gap: 10px;
+}
+
+.alert .al-claps3-wrap .dots i {
+  width: 16px;
+  height: 16px;
+  border-radius: 3px;
+}
+
+.alert .ap-claps3 .ap-pen { display: none; }
+.alert .ap-claps3 .ap-mouth-cool { display: none; }
+.alert .ap-claps3 .ap-mouth-happy { display: inline; }
+.alert .ap-claps3 .ap-arm-l { transform: translate(-1px, -4px) rotate(78deg) scale(1.25); }
+.alert .ap-claps3 .ap-arm-r { transform: translate(1px, -4px) rotate(-78deg) scale(1.25); }
+.alert .ap-claps3 .ap-fx-clap { opacity: 0; }
+.alert.is-clap-hit .ap-claps3 .ap-char { transform: translateY(-1px) scale(1.04, .96); }
+.alert.is-clap-hit .ap-claps3 .ap-arm-l { transform: translate(3px, -6px) rotate(135deg) scale(1.42); }
+.alert.is-clap-hit .ap-claps3 .ap-arm-r { transform: translate(-3px, -6px) rotate(-135deg) scale(1.42); }
+.alert.is-clap-hit .ap-claps3 .ap-fx-clap { opacity: 1; transform: scale(1.18) translateY(-1.5px); }
+
 /* 要拍手：雙手先張開舉到頭旁邊 */
 :is(.alert, .try-al) .ap-idle.ap-ready-clap .ap-pen   { display: none; }
 :is(.alert, .try-al) .ap-idle.ap-ready-clap .ap-char  { animation-name: ap-bob; }
 :is(.alert, .try-al) .ap-idle.ap-ready-clap .ap-arm-l { transform: translate(-1px, -4px) rotate(78deg) scale(1.25); }
 :is(.alert, .try-al) .ap-idle.ap-ready-clap .ap-arm-r { transform: translate(1px, -4px) rotate(-78deg) scale(1.25); }
 
-/* 間奏字卡：左邊待機的像素 Ado，右邊倒數；短過門是 4 格節拍燈，長間奏是進度條（最後 4 拍才閃） */
+/* 要轉手臂：單手高舉手燈預備畫圓 */
+:is(.alert, .try-al) .ap-idle.ap-ready-gesture .ap-char  { animation-name: ap-bob; }
+:is(.alert, .try-al) .ap-idle.ap-ready-gesture .ap-arm-l { transform: rotate(-10deg); }
+:is(.alert, .try-al) .ap-idle.ap-ready-gesture .ap-arm-r { transform: translate(-1px, -5px) rotate(-108deg) scale(1.12); }
+:is(.alert, .try-al) .ap-idle.ap-ready-gesture .ap-pen   { transform: rotate(96deg); }
+
+/* 間奏字卡：左邊待機的像素 Ado，右邊倒數；長間奏前段是進度條，最後 4 拍統一收斂成 4 格節拍燈＋4→3→2→1 彈跳 */
 .alert .al-gap {
   display: flex;
   align-items: center;
@@ -2793,6 +3037,8 @@ main.col {
   height: 84px;
   margin: 0;
   flex: none;
+  transform-origin: center;
+  transition: transform .2s steps(2, jump-end);
 }
 
 .alert .al-gap-info {
@@ -2812,6 +3058,7 @@ main.col {
 }
 
 .alert .al-gap-sec b {
+  display: inline-block;
   color: var(--text);
   font-size: 30px;
   font-weight: 800;
@@ -2819,8 +3066,25 @@ main.col {
   font-variant-numeric: tabular-nums;
 }
 
+.alert .al-gap-sec b.al-tick {
+  animation: al-tick .18s steps(2, jump-end);
+}
+
+@keyframes al-tick {
+  0% { transform: scale(1.3); color: var(--act); }
+  100% { transform: scale(1); }
+}
+
+.alert .al-gap-meter {
+  position: relative;
+  display: flex;
+  align-items: center;
+  align-self: stretch;
+  height: 18px;
+}
+
 .alert .al-gap-bar {
-  justify-self: stretch;
+  width: 100%;
   height: 6px;
   border-radius: 1px;
   background: var(--al-track);
@@ -2840,6 +3104,15 @@ main.col {
   gap: 6px;
 }
 
+.alert.is-gap.is-long:not(.is-charge) .al-gap-beats {
+  display: none;
+}
+
+.alert.is-gap.is-short .al-gap-bar,
+.alert.is-gap.is-charge .al-gap-bar {
+  display: none;
+}
+
 .alert .al-gap-beats i {
   width: 18px;
   height: 18px;
@@ -2853,15 +3126,14 @@ main.col {
   box-shadow: inset 0 -3px 0 rgba(0, 0, 0, .22), 0 0 10px color-mix(in srgb, var(--act) 60%, transparent);
 }
 
-/* 長間奏前段：字卡退半透明、不跟拍放大，避免盯太久；最後 4 拍（.is-charge）才亮起來、閃 */
+/* 長間奏前段：字卡退半透明、用 scale 縮小角色不引發高度跳動；最後 4 拍（.is-charge）才亮起來、閃 */
 .alert.is-gap:not(.is-charge) .card {
   opacity: .78;
   transform: none;
 }
 
 .alert.is-gap.is-long:not(.is-charge) .al-gap .al-stage {
-  width: 64px;
-  height: 64px;
+  transform: scale(.8);
 }
 
 .alert.is-gap.is-charge .al-gap-bar i,
@@ -2875,14 +3147,25 @@ main.col {
   100% { filter: brightness(1); }
 }
 
-/* 歸零那拍：正式動作字卡逐格彈進來 */
+/* 歸零那拍：正式動作字卡逐格彈進來；連續動作切換（.al-swap）做較克制的兩格彈跳 */
 .alert.al-enter .al-stage {
   animation: al-enter .3s steps(3, jump-end) both;
+}
+
+.alert.al-swap .al-stage,
+.alert.al-swap .ahead {
+  animation: al-swap .2s steps(2, jump-end) both;
 }
 
 @keyframes al-enter {
   0% { transform: translateY(4px) scale(.86); }
   50% { transform: translateY(-3px) scale(1.08); }
+  100% { transform: none; }
+}
+
+@keyframes al-swap {
+  0% { transform: scale(.92); }
+  50% { transform: scale(1.05); }
   100% { transform: none; }
 }
 
@@ -2892,7 +3175,8 @@ body.seek-snap :is(.alert, .alert .card, .gap-node, .gap-track i, .ln) {
 }
 
 .alert .card.al-bump,
-.gap-node.now.al-bump {
+.gap-node.now.al-bump,
+.cue-track .loop-band.al-bump {
   animation: al-bump .24s steps(3, jump-end);
 }
 
@@ -2925,6 +3209,36 @@ body.seek-snap :is(.alert, .alert .card, .gap-node, .gap-track i, .ln) {
 .ap-cameo-record .ap-arm-r { transform: translate(-1px, -1px) rotate(34deg); }
 .ap-cameo .ap-record     { animation: ap-cameo-record 2s steps(8, jump-end) infinite; }
 .ap-cameo .ap-record-label { fill: var(--primary, #22b8ff); }
+.ap-cameo-search .ap-arm-l { transform: translate(0, -1px) rotate(-18deg); }
+.ap-cameo-search .ap-search { transform-origin: 14px 26px; animation: ap-cameo-search 2.2s steps(6, jump-end) infinite; }
+.ap-cameo-notes .ap-arm-l  { transform: translate(1px, -1px) rotate(-32deg); }
+.ap-cameo-notes .ap-arm-r  { transform: translate(-1px, -1px) rotate(32deg); }
+.ap-cameo-notes .ap-notes  { animation: ap-cameo-record 2.4s steps(6, jump-end) infinite; }
+.ap-cameo-cheer .ap-pen    { display: inline; transform: rotate(20deg); }
+.ap-cameo-cheer .ap-arm-l  { transform: translate(-1px, -4px) rotate(68deg); }
+.ap-cameo-cheer .ap-arm-r  { transform: translate(1px, -4px) rotate(-68deg); }
+.ap-cameo-cheer .ap-char   { animation: ap-guide-hop .8s steps(4, jump-end) infinite; }
+.ap-cameo-cheer .ap-fx-cheer { animation: ap-climax-star .9s steps(2, jump-none) infinite; }
+
+.empty > .ap-cameo {
+  margin: 0 auto 4px;
+}
+
+.is-prep .ap-guide,
+.empty-cameo .ap-cameo,
+.empty > .ap-cameo {
+  cursor: pointer;
+}
+
+.al-plush.ap-boop {
+  animation: ap-boop .36s steps(3, jump-end) !important;
+}
+
+@keyframes ap-boop {
+  0% { transform: translateY(0) scale(1); filter: brightness(1); }
+  45% { transform: translateY(-7px) scale(1.1); filter: brightness(1.22); }
+  100% { transform: translateY(0) scale(1); filter: brightness(1); }
+}
 
 @keyframes ap-cameo-bob {
   0%, 100% { transform: translateY(0); }
@@ -2938,12 +3252,22 @@ body.seek-snap :is(.alert, .alert .card, .gap-node, .gap-track i, .ln) {
   0%, 60%, 100% { transform: translateY(0); }
   30% { transform: translateY(-3px); }
 }
+@keyframes ap-cameo-search {
+  0%, 100% { transform: rotate(-6deg) translate(0, 0); }
+  50% { transform: rotate(8deg) translate(1px, -1px); }
+}
 
 @media (prefers-reduced-motion: reduce) {
   .ap-cameo *,
+  .al-plush.ap-boop,
   .alert.al-enter .al-stage,
+  .alert.al-swap :is(.al-stage, .ahead),
+  .alert .al-gap-sec b.al-tick,
+  .alert.is-climax .ap-star,
   .alert .card.al-bump,
   .gap-node.now.al-bump,
+  .cue-track .loop-band.al-bump,
+  .next-up-art .al-plush *,
   .alert.is-gap.is-charge :is(.al-gap-bar i, .ahead) {
     animation: none !important;
   }
@@ -3621,6 +3945,29 @@ body.immersive-mode .cue .next {
 
 body.immersive-mode .cue .next:empty {
   display: none;
+}
+
+.cue-beats {
+  display: none;
+}
+
+body.immersive-mode .cue.is-charge .cue-beats {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 2px;
+}
+
+body.immersive-mode .cue-beats i {
+  width: 6px;
+  height: 10px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, .2);
+}
+
+body.immersive-mode .cue-beats i.on {
+  background: var(--cb-col, var(--mesh-c1, #02b4f5));
+  box-shadow: 0 0 8px var(--cb-col, var(--mesh-c1, #02b4f5));
 }
 
 body.immersive-mode .cue .next b {
@@ -13664,6 +14011,12 @@ body.immersive-mode .dock.autohide {
   border-radius: 6px;
   background: var(--fill);
   cursor: pointer;
+  touch-action: none;
+  user-select: none;
+}
+
+.cue-track.is-scrubbing {
+  cursor: grabbing;
 }
 
 .cue-track .segs {
@@ -13691,6 +14044,39 @@ body.immersive-mode .dock.autohide {
   border-radius: 2px;
   background: var(--text);
   box-shadow: 0 0 0 2px var(--surface);
+  transition: transform 120ms var(--ease-out);
+}
+
+.cue-track.is-scrubbing .head {
+  transform: scaleX(1.6) scaleY(1.2);
+  background: var(--primary, #02b4f5);
+  transition: none;
+}
+
+.cue-track .track-tip {
+  position: absolute;
+  z-index: 6;
+  bottom: calc(100% + 10px);
+  left: 0;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--on-paper);
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, .35);
+  transform: translate(-50%, 4px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms var(--ease-out), transform 120ms var(--ease-out);
+}
+
+.cue-track .track-tip.show {
+  opacity: 1;
+  transform: translate(-50%, 0);
 }
 
 /* 「接下來」清單出現時，上面那行「下一個」就不重複顯示 */

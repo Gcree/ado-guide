@@ -522,6 +522,12 @@
       gesture: `<g class="ap-fx ap-fx-gesture"><rect x="15" y="-2" width="18" height="1" fill="#38bdf8" opacity=".45"/><rect x="11" y="-1" width="4" height="1" fill="#38bdf8" opacity=".5"/><rect x="33" y="-1" width="4" height="1" fill="#38bdf8" opacity=".5"/><rect x="9" y="0" width="2" height="2" fill="#7dd3fc" opacity=".8"/><rect x="37" y="0" width="2" height="2" fill="#7dd3fc" opacity=".8"/><rect x="11" y="2" width="5" height="1" fill="#7dd3fc" opacity=".9"/><rect x="32" y="2" width="5" height="1" fill="#7dd3fc" opacity=".9"/><rect x="16" y="3" width="16" height="1" fill="#bae6fd" opacity=".95"/></g>`,
       jump: `<g class="ap-fx ap-fx-jump"><rect x="7" y="9" width="3" height="1" fill="#7dd3fc"/><rect x="8" y="8" width="1" height="3" fill="#7dd3fc"/><rect x="39" y="6" width="3" height="1" fill="#7dd3fc"/><rect x="40" y="5" width="1" height="3" fill="#7dd3fc"/><rect x="41" y="16" width="1" height="1" fill="#38bdf8"/></g>`
     };
+    const FX_CLIMAX = `<g class="ap-fx-climax" aria-hidden="true">`
+      + `<g class="ap-star ap-star-1"><rect x="-1" y="-4" width="3" height="1" fill="#ffd84a"/><rect x="0" y="-5" width="1" height="3" fill="#ffd84a"/></g>`
+      + `<g class="ap-star ap-star-2"><rect x="-2" y="32" width="3" height="1" fill="var(--pen, #7dd3fc)"/><rect x="-1" y="31" width="1" height="3" fill="var(--pen, #7dd3fc)"/></g>`
+      + `<g class="ap-star ap-star-3"><rect x="45" y="-3" width="3" height="1" fill="var(--pen, #7dd3fc)"/><rect x="46" y="-4" width="1" height="3" fill="var(--pen, #7dd3fc)"/></g>`
+      + `<g class="ap-star ap-star-4"><rect x="46" y="31" width="3" height="1" fill="#ffd84a"/><rect x="47" y="30" width="1" height="3" fill="#ffd84a"/></g>`
+      + `</g>`;
     const beatRow = off => `<g class="al-beats">${[12, 20, 28, 36].map((x, j) => off && !(j % 2)
       ? `<line class="rest" x1="${x - 2}" y1="49" x2="${x + 2}" y2="49"/>`
       : `<circle${off ? ' class="tgt"' : ""} cx="${x}" cy="49" r="${off ? 1.8 : j ? 1.4 : 1.8}"/>`).join("")}</g>`;
@@ -530,13 +536,15 @@
     const plushSvg = (act, extraCls = "", fx = "", vb = "-4 -8 56 56", tail = "", over = "") => {
       const rim = `ap-rim-${++rimN}`;
       const body = PLUSH_BODY.replace('<g class="ap-char">', `<g class="ap-char" style="--rim:url(#${rim})">`).replace(/<\/g>$/, `${over}</g>`);
+      const climaxFx = act !== "cameo" && act !== "guide" ? FX_CLIMAX : "";
       return `<svg class="al-stage al-plush ap-${act}${extraCls ? " " + extraCls : ""}" viewBox="${vb}" shape-rendering="crispEdges" aria-hidden="true">`
         + `<defs><filter id="${rim}" x="-20%" y="-20%" width="140%" height="140%" color-interpolation-filters="sRGB"><feMorphology in="SourceAlpha" operator="dilate" radius="1" result="d"/><feFlood class="ap-rim-c" flood-color="#cfe6ff" flood-opacity=".88"/><feComposite in2="d" operator="in" result="o"/><feMerge><feMergeNode in="o"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>`
-        + `${body}${fx}${tail}</svg>`;
+        + `${body}${fx}${climaxFx}${tail}</svg>`;
     };
 
     const AL_TRIO = plushSvg("sing", "al-trio", FX.sing);
     const AL_CLAP = plushSvg("clap", "", FX.clap, "-4 -8 56 62", beatRow(false));
+    const AL_CLAPS3 = plushSvg("claps3", "al-claps3", FX.clap, "-4 -8 56 56");
     const AL_OFFBEAT = plushSvg("offbeat", "", FX.clap, "-4 -8 56 62", beatRow(true));
     const AL_WAVE = plushSvg("wave", "al-wave", FX.wave);
     const AL_JUMP = plushSvg("jump", "", FX.jump);
@@ -547,12 +555,26 @@
     const alGesture = text => text
       ? `<div class="al-shout">${AL_GESTURER}<div class="al-bubble"><div class="big">${esc(text)}</div></div></div>`
       : plushSvg("gesture", "", FX.gesture);
-    // 間奏待機：跟著兩拍一輪輕輕搖；最後 3 拍 app.js 加上 .ap-ready-jump／-pen／-clap 換成預備動作（微蹲、舉手燈、張手）
+    // 間奏待機：跟著兩拍一輪輕輕搖；最後 3 拍 app.js 加上 .ap-ready-jump／-pen／-clap／-gesture 換成預備動作（微蹲、舉手燈、張手、高舉待轉）
     const AL_IDLE = plushSvg("idle", "al-idle");
-    // 過場、空狀態的客串小彩蛋（CSS 自己跑、不跟拍）：phones 戴耳機、record 抱著唱片
+    // 過場、空狀態的客串小彩蛋（CSS 自己跑、不跟拍）：phones 戴耳機、record 抱著唱片、search 放大鏡、notes 筆記本、cheer 舉手燈慶祝
     const PHONES = `<g class="ap-phones"><rect x="14" y="7" width="20" height="1" fill="#0f172a"/><rect x="12" y="8" width="3" height="2" fill="#0f172a"/><rect x="33" y="8" width="3" height="2" fill="#0f172a"/><rect x="11" y="10" width="2" height="6" fill="#0f172a"/><rect x="35" y="10" width="2" height="6" fill="#0f172a"/><rect x="15" y="6" width="18" height="1" fill="#475569"/><rect x="9" y="15" width="5" height="8" fill="#0f172a"/><rect x="34" y="15" width="5" height="8" fill="#0f172a"/><rect class="ap-phones-led" x="10" y="16" width="3" height="6"/><rect class="ap-phones-led" x="35" y="16" width="3" height="6"/></g>`;
     const RECORD = `<g class="ap-record"><rect x="18" y="26" width="12" height="12" fill="#0b1120"/><rect x="17" y="27" width="14" height="10" fill="#0b1120"/><rect x="19" y="28" width="10" height="8" fill="#1e293b"/><rect x="20" y="29" width="8" height="6" fill="#0b1120"/><rect class="ap-record-label" x="22" y="30" width="4" height="4"/><rect x="23" y="31" width="2" height="2" fill="#0b1120"/><rect x="19" y="28" width="2" height="1" fill="#64748b"/></g>`;
-    const cameo = kind => plushSvg("cameo", `ap-cameo-${kind === "record" ? "record" : "phones"}`, "", "-4 -2 56 50", "", kind === "record" ? RECORD : PHONES);
+    const SEARCH = `<g class="ap-search"><rect x="9" y="21" width="9" height="9" fill="#0f172a"/><rect x="10" y="20" width="7" height="11" fill="#0f172a"/><rect x="8" y="22" width="11" height="7" fill="#0f172a"/><rect x="10" y="22" width="7" height="7" fill="#bae6fd"/><rect x="10" y="22" width="3" height="2" fill="#f0f9ff"/><rect x="12" y="27" width="5" height="2" fill="#7dd3fc"/><rect x="16" y="29" width="3" height="3" fill="#0f172a"/><rect x="18" y="31" width="3" height="3" fill="#0f172a"/><rect x="17" y="30" width="2" height="2" fill="#64748b"/><rect x="19" y="32" width="1" height="1" fill="#94a3b8"/></g>`;
+    const NOTES = `<g class="ap-notes"><rect x="17" y="26" width="14" height="12" fill="#0f172a"/><rect x="18" y="27" width="12" height="10" fill="#1d4ed8"/><rect x="19" y="27" width="10" height="10" fill="#0284c7"/><rect x="20" y="28" width="8" height="8" fill="#f8fafc"/><rect x="21" y="30" width="6" height="1" fill="#64748b"/><rect x="21" y="32" width="5" height="1" fill="#94a3b8"/><rect x="21" y="34" width="6" height="1" fill="#64748b"/><rect x="18" y="28" width="2" height="1" fill="#0f172a"/><rect x="18" y="31" width="2" height="1" fill="#0f172a"/><rect x="18" y="34" width="2" height="1" fill="#0f172a"/></g>`;
+    const CHEER_FX = `<g class="ap-fx ap-fx-cheer"><rect x="4" y="9" width="3" height="1" fill="#ffd84a"/><rect x="5" y="8" width="1" height="3" fill="#ffd84a"/><rect x="41" y="7" width="3" height="1" fill="#ffd84a"/><rect x="42" y="6" width="1" height="3" fill="#ffd84a"/><rect x="8" y="17" width="2" height="2" fill="#7dd3fc"/><rect x="39" y="16" width="2" height="2" fill="#7dd3fc"/></g>`;
+    const CAMEO_MAP = {
+      phones: { over: PHONES, fx: "" },
+      record: { over: RECORD, fx: "" },
+      search: { over: SEARCH, fx: "" },
+      notes: { over: NOTES, fx: "" },
+      cheer: { over: "", fx: CHEER_FX }
+    };
+    const cameo = kind => {
+      const k = CAMEO_MAP[kind] ? kind : "phones";
+      const c = CAMEO_MAP[k];
+      return plushSvg("cameo", `ap-cameo-${k}`, c.fx, "-4 -4 56 52", "", c.over);
+    };
 
     // 首頁新手須知輪播專用：6 種對應裝扮的 16-bit 像素 Ado
     const GUIDE_COSTUMES = {
@@ -819,7 +841,7 @@
       const c = GUIDE_COSTUMES[key];
       return plushSvg("guide", `ap-guide ap-guide-${key}`, c.fx, "-6 -8 60 58", "", c.over);
     };
-    return { trio: AL_TRIO, clap: AL_CLAP, offbeat: AL_OFFBEAT, wave: AL_WAVE, jump: AL_JUMP, shout: alShout, gesture: alGesture, listen: AL_LISTEN, idle: AL_IDLE, cameo, guide };
+    return { trio: AL_TRIO, clap: AL_CLAP, claps3: AL_CLAPS3, offbeat: AL_OFFBEAT, wave: AL_WAVE, jump: AL_JUMP, shout: alShout, gesture: alGesture, listen: AL_LISTEN, idle: AL_IDLE, cameo, guide };
   })();
 
   return {
