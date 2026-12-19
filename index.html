@@ -60,8 +60,23 @@
       var r = el.getBoundingClientRect();
       return r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < innerHeight;
     };
+    // 轉場被瀏覽器中斷時三個 promise 會 reject，沒人接就在主控台冒出 Uncaught (in promise)。
+    // 換頁兩邊都在這裡最先接住：不受下面的條件提早 return 影響，舊頁面的 js/nav.js 還沒載入就換頁也接得到
+    var hush = function (e) {
+      var vt = e && e.viewTransition, nop = function () {};
+      if (!vt) return;
+      [vt.updateCallbackDone, vt.ready, vt.finished].forEach(function (p) { if (p && p.catch) p.catch(nop); });
+    };
+    addEventListener("pageswap", hush);
+    // 分頁在背景時換頁：Chrome 在 pagereveal 之前就把進場轉場中斷（「Page already revealed」），pagereveal 拿到的
+    // viewTransition 是 null，被 reject 的那個 promise 從沒交給網頁，接不到。只能在這裡把「轉場被中斷／略過」這一種擋掉，其他錯誤照常
+    addEventListener("unhandledrejection", function (e) {
+      var r = e.reason;
+      if (r && (r.name === "InvalidStateError" || r.name === "AbortError") && /^Transition was (aborted|skipped)/.test(r.message || "")) e.preventDefault();
+    });
     window.__adoVt = { classify: classify, kind: kind, inView: inView };
     addEventListener("pagereveal", function (e) {
+      hush(e);
       if (!e.viewTransition || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
       var act = window.navigation && window.navigation.activation;
       if (!act || !act.from || !act.entry) return;
