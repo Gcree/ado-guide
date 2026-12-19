@@ -833,31 +833,77 @@ function renderLang(L) {
           <div class="ht-band is-a"><div class="ht-track">${tape(tapeA)}</div></div>
         </div>`, "home #homeTape");
   }
-  // 新手須知：標題在上，底下是不規則格子——
-  //   兩條禁令是「禁止」標誌卡（上緣一條警示膠帶、大大的禁止符號，跟主視覺一樣有紅藍錯位殘影），各佔半列；
-  //   其他三條規定各一張圖示卡（手燈那張用會換色的手燈）；整張卡都能點（標題連結撐滿卡片），連到新手須知頁那一條，滑過時圖示各有動畫；
-  //   最後一張是演唱會門票：左邊票根（ADMIT ONE、條碼、下一場日期），右邊行前注意事項勾選清單；全部勾完票根蓋上「READY!」章。
+  // 新手須知：標題在上，底下是 3D 輪播（5 條現場規定＋1 張行前注意事項門票卡）；
+  //   每張卡片用切角演唱會通行證造型，左邊是換上對應裝扮的 16-bit 像素 Ado，中間虛線撕線與上下半圓缺口，右邊是大編號＋規定重點／勾選清單。
   //   勾選記在這台裝置，跟新手須知頁的出發檢查清單共用（localStorage guide-check）。**字** 顯示成紅字
   {
     const rich = str => esc(str).replace(/\*\*(.+?)\*\*/g, '<strong class="guide-hot">$1</strong>');
     const svg = d => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
     const checkIco = svg('<path d="M5 12.5l4.5 4.5L19 7.5"/>');
-    const penKeys = PEN_ORDER.filter(k => PENC[k] && k !== "彩");
-    const stick = `<span class="hl-lamp-stick hn-stick" style="${penKeys.map((k, i) => `--c${i}:${PENC[k][1]}`).join(";")}"><i></i></span>`;
-    // 每條規定的裝飾：英文小標＋圖示（只是裝飾，讀屏跳過；沒列到的規定用 i 圖示）
-    const ART = Object.fromEntries(Object.entries(RULE_ART).map(([id, [kicker, d]]) => [id, [kicker, d ? svg(d) : ""]]));
-    const info = svg(GUIDE_ICONS.info);
+    const prevIco = svg('<path d="M19 12H5M11 6l-6 6 6 6"/>');
+    const nextIco = svg('<path d="M5 12h14M13 6l6 6-6 6"/>');
+    const CAROUSEL_UI = {
+      zh: {
+        role: "輪播",
+        region: "新手須知輪播：左右滑動、點擊兩側卡片或按方向鍵切換",
+        prev: "上一張",
+        next: "下一張",
+        dots: "選擇卡片",
+        dotN: n => `第 ${n} 張`,
+        prepKicker: "PRE-SHOW CHECK"
+      },
+      en: {
+        role: "carousel",
+        region: "Beginner guide carousel: swipe, click side cards, or use arrow keys",
+        prev: "Previous card",
+        next: "Next card",
+        dots: "Choose card",
+        dotN: n => `Card ${n}`,
+        prepKicker: "PRE-SHOW CHECK"
+      },
+      ja: {
+        role: "カルーセル",
+        region: "初心者ガイドカルーセル：スワイプ、左右のカード、または矢印キーで切り替え",
+        prev: "前へ",
+        next: "次へ",
+        dots: "カードを選択",
+        dotN: n => `${n}枚目`,
+        prepKicker: "PRE-SHOW CHECK"
+      }
+    };
+    const ui = CAROUSEL_UI[L.code] || CAROUSEL_UI.zh;
+    const totalSlides = GC.rules.length + 1;
+    const posOf = i => {
+      const half = Math.floor(totalSlides / 2);
+      let d = (i - 0) % totalSlides;
+      if (d > half) d -= totalSlides;
+      if (d < -half) d += totalSlides;
+      return d === 0 ? "center" : d === -1 ? "prev" : d === 1 ? "next" : d < -1 ? "far-l" : "far-r";
+    };
+    const ART = Object.fromEntries(Object.entries(RULE_ART).map(([id, [kicker]]) => [id, kicker]));
     // 首頁用短版文案（guide-data 的 homeRules／homeChecks），沒寫的沿用完整版
-    const ruleHtml = r0 => {
+    const ruleHtml = (r0, idx) => {
       const r = { ...r0, ...((GC.homeRules || {})[r0.id] || {}) };
-      const [kicker, ico] = ART[r.id] || ["", info];
-      const art = r.id === "rule-penlight" ? stick : r.warn ? `<span class="hn-sign">${ico}</span>` : `<span class="hn-ico">${ico}</span>`;
-      return `<li class="home-note${r.warn ? " is-warn" : ""}" data-rule="${r.id}">
-            <span class="hn-art" aria-hidden="true">${art}</span>
-            ${kicker ? `<p class="hn-kicker" aria-hidden="true">${kicker}</p>` : ""}
-            <h3><a href="guide/#${r.id}">${rich(r.title)}</a></h3>
-            <p class="hn-body">${rich(r.body)}</p>${(r.points || []).length ? `
-            <ul class="home-note-extra">${r.points.map(x => `<li>${rich(x)}</li>`).join("")}</ul>` : ""}
+      const kicker = ART[r.id] || "";
+      const num = String(idx + 1).padStart(2, "0");
+      const pos = posOf(idx);
+      const artSvg = alertArt.guide(r.id);
+      return `<li class="home-note hnc-slide${r.warn ? " is-warn" : ""}" data-rule="${esc(r.id)}" data-idx="${idx}" data-pos="${pos}">
+            <div class="hnc-shell">
+              <div class="hnc-card">
+                <div class="hnc-art" aria-hidden="true">${artSvg}</div>
+                <span class="hnc-perf" aria-hidden="true"></span>
+                <div class="hnc-content">
+                  <div class="hnc-meta">
+                    <span class="hnc-num">${num}</span>
+                    ${kicker ? `<span class="hn-kicker" aria-hidden="true">${esc(kicker)}</span>` : ""}
+                  </div>
+                  <h3><a href="guide/#${esc(r.id)}"${pos === "center" ? "" : ' tabindex="-1"'}>${rich(r.title)}</a></h3>
+                  <p class="hn-body">${rich(r.body)}</p>${(r.points || []).length ? `
+                  <ul class="home-note-extra">${r.points.map(x => `<li>${rich(x)}</li>`).join("")}</ul>` : ""}
+                </div>
+              </div>
+            </div>
           </li>`;
     };
     // 票根上的日期：進行中巡演的下一場（都演完就最後一場；沒有巡演就不寫）
@@ -865,21 +911,33 @@ function renderLang(L) {
     const todayIso = new Date().toISOString().slice(0, 10);
     const showDates = tourNow ? (tourNow.shows || []).map(sh => sh.date).filter(Boolean).sort() : [];
     const nextDate = showDates.find(d => d >= todayIso) || showDates[showDates.length - 1] || "";
-    const prepHtml = `<li class="home-note is-prep">
-            <div class="hn-stub" aria-hidden="true">
-              <span class="hn-admit">ADMIT ONE</span>
-              <b class="hn-stub-t">PRE-SHOW<br>CHECK</b>
-              <span class="hn-code"></span>
-              <span class="hn-serial">${nextDate ? `No. ${nextDate.replace(/-/g, ".")}` : "No. 0001"}</span>
-              <span class="hn-stamp">READY!</span>
-            </div>
-            <div class="hn-ticket">
-              <h3><a href="guide/#check">${esc(GC.homePrep)}</a></h3>
-              <p class="hn-body">${esc(GC.homePrepSub)}</p>
-              <ul class="home-check" data-check-key="guide-check">${GC.checks.filter(c => c.home !== false).map(c => `<li><label><input type="checkbox" data-check="${esc(c.id)}"><span class="home-check-box" aria-hidden="true">${checkIco}</span><span class="home-check-txt">${rich((GC.homeChecks || {})[c.id] || c.text)}</span></label></li>`).join("")}</ul>
+    const prepIdx = GC.rules.length;
+    const prepNum = String(prepIdx + 1).padStart(2, "0");
+    const prepPos = posOf(prepIdx);
+    const prepArt = alertArt.guide("is-prep");
+    const prepHtml = `<li class="home-note hnc-slide is-prep" data-idx="${prepIdx}" data-pos="${prepPos}">
+            <div class="hnc-shell">
+              <div class="hnc-card">
+                <div class="hnc-art" aria-hidden="true">
+                  ${prepArt}
+                  <span class="hnc-serial">${nextDate ? `No. ${nextDate.replace(/-/g, ".")}` : "No. 0001"}</span>
+                  <span class="hn-stamp">READY!</span>
+                </div>
+                <span class="hnc-perf" aria-hidden="true"></span>
+                <div class="hnc-content">
+                  <div class="hnc-meta">
+                    <span class="hnc-num">${prepNum}</span>
+                    <span class="hn-kicker" aria-hidden="true">${esc(ui.prepKicker)}</span>
+                  </div>
+                  <h3><a href="guide/#check"${prepPos === "center" ? "" : ' tabindex="-1"'}>${esc(GC.homePrep)}</a></h3>
+                  <p class="hn-body">${esc(GC.homePrepSub)}</p>
+                  <ul class="home-check" data-check-key="guide-check">${GC.checks.filter(c => c.home !== false).map(c => `<li><label><input type="checkbox" data-check="${esc(c.id)}"${prepPos === "center" ? "" : ' tabindex="-1"'}><span class="home-check-box" aria-hidden="true">${checkIco}</span><span class="home-check-txt">${rich((GC.homeChecks || {})[c.id] || c.text)}</span></label></li>`).join("")}</ul>
+                </div>
+              </div>
             </div>
           </li>`;
-    const notesHtml = `<section class="home-notes" id="homeNotes" aria-labelledby="homeNotesH">
+    const dotsHtml = Array.from({ length: totalSlides }, (_, i) => `<button type="button" class="hnc-dot" data-hnc-to="${i}" role="tab" aria-selected="${i === 0 ? "true" : "false"}" aria-label="${esc(ui.dotN(i + 1))}"></button>`).join("");
+    const notesHtml = `<section class="home-notes is-carousel" id="homeNotes" aria-labelledby="homeNotesH">
         <div class="home-notes-head">
           <div class="home-head">
             <p class="home-eyebrow" aria-hidden="true">Before the show</p>
@@ -888,10 +946,21 @@ function renderLang(L) {
           </div>
           <a class="tint-link home-notes-more" href="guide/">${esc(GC.homeMore)}${arrowIco}</a>
         </div>
-        <ul class="home-notes-list">
-          ${GC.rules.map(ruleHtml).join("\n          ")}
-          ${prepHtml}
-        </ul>
+        <div class="hnc" data-hnc data-count="${totalSlides}" role="region" aria-roledescription="${esc(ui.role)}" aria-label="${esc(ui.region)}">
+          <div class="hnc-stage" tabindex="0">
+            <ul class="hnc-track">
+              ${GC.rules.map(ruleHtml).join("\n              ")}
+              ${prepHtml}
+            </ul>
+          </div>
+          <div class="hnc-controls">
+            <div class="hnc-dots" role="tablist" aria-label="${esc(ui.dots)}">${dotsHtml}</div>
+            <div class="hnc-nav">
+              <button type="button" class="hnc-btn" data-hnc-dir="-1" aria-label="${esc(ui.prev)}">${prevIco}</button>
+              <button type="button" class="hnc-btn" data-hnc-dir="1" aria-label="${esc(ui.next)}">${nextIco}</button>
+            </div>
+          </div>
+        </div>
       </section>`;
     homeHtml = mustReplace(homeHtml, '<section class="home-notes" id="homeNotes" hidden></section>', () => notesHtml, "home #homeNotes");
   }

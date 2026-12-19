@@ -5181,6 +5181,750 @@ a.home-link:focus-visible {
   outline-offset: 2px;
 }
 
+/* ── 首頁新手須知 3D 輪播（切角演唱會通行證卡＋6 種像素 Ado 裝扮）──
+   只套用在首頁的 .home-notes.is-carousel；新手須知頁（/guide/）沿用原本的 .home-notes-list／.home-note／.is-prep 樣式 */
+.home-notes.is-carousel {
+  gap: 24px;
+}
+
+.hnc {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-width: 0;
+}
+
+.hnc-stage {
+  position: relative;
+  perspective: 1400px;
+  overflow: hidden;
+  padding: 22px 0 48px;
+  outline: none;
+  touch-action: pan-y;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 9%, #000 91%, transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0, #000 9%, #000 91%, transparent 100%);
+}
+
+.hnc-stage:focus-visible {
+  outline: 2px solid var(--tint);
+  outline-offset: 4px;
+  border-radius: 16px;
+}
+
+.hnc-track {
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* 覆蓋原本 .home-note 的格狀外框，避免干擾 /guide/ */
+.home-notes.is-carousel .hnc-slide,
+.home-notes.is-carousel .hnc-slide.is-warn,
+.home-notes.is-carousel .hnc-slide.is-prep {
+  --card-accent: #02b4f5;
+  position: relative;
+  grid-area: 1 / 1;
+  grid-column: 1 / 2;
+  display: block;
+  width: min(760px, calc(100% - 28px));
+  min-width: 0;
+  min-height: 356px;
+  padding: 0;
+  overflow: visible;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  transform-origin: 50% 50%;
+  transition: transform 420ms cubic-bezier(.22, 1, .36, 1), opacity 360ms var(--ease), filter 360ms var(--ease);
+  will-change: transform, opacity;
+}
+
+.home-notes.is-carousel .hnc-slide[data-rule="rule-photo"] { --card-accent: #ff5a5f; }
+.home-notes.is-carousel .hnc-slide[data-rule="rule-binoculars"] { --card-accent: #ff7b4a; }
+.home-notes.is-carousel .hnc-slide[data-rule="rule-penlight"] { --card-accent: #02b4f5; }
+.home-notes.is-carousel .hnc-slide[data-rule="rule-dresscode"] { --card-accent: #3b82f6; }
+.home-notes.is-carousel .hnc-slide[data-rule="rule-etiquette"] { --card-accent: #a374ff; }
+.home-notes.is-carousel .hnc-slide.is-prep { --card-accent: #2dc7ff; }
+.home-notes.is-carousel .hnc-slide.is-prep.is-ready { --card-accent: #4ee08a; }
+
+/* 關掉舊版 .home-note 的 hover 浮起／警示條／光暈 */
+.home-notes.is-carousel .hnc-slide::before,
+.home-notes.is-carousel .hnc-slide::after,
+.home-notes.is-carousel .hnc-slide.is-warn::before,
+.home-notes.is-carousel .hnc-slide.is-warn::after,
+.home-notes.is-carousel .hnc-slide[data-rule]:not(.is-warn)::before {
+  content: none;
+}
+
+.home-notes.is-carousel .hnc-slide[data-pos="center"] {
+  transform: translateX(0) scale(1) rotateY(0deg);
+  opacity: 1;
+  z-index: 3;
+  filter: drop-shadow(0 20px 34px rgba(0, 0, 0, .5));
+}
+
+.home-notes.is-carousel .hnc-slide[data-pos="prev"] {
+  transform: translateX(-60%) scale(.84) rotateY(12deg);
+  opacity: .34;
+  z-index: 2;
+  cursor: pointer;
+}
+
+.home-notes.is-carousel .hnc-slide[data-pos="next"] {
+  transform: translateX(60%) scale(.84) rotateY(-12deg);
+  opacity: .34;
+  z-index: 2;
+  cursor: pointer;
+}
+
+.home-notes.is-carousel .hnc-slide[data-pos="far-l"] {
+  transform: translateX(-92%) scale(.72) rotateY(18deg);
+  opacity: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.home-notes.is-carousel .hnc-slide[data-pos="far-r"] {
+  transform: translateX(92%) scale(.72) rotateY(-18deg);
+  opacity: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+
+/* 兩側預覽卡本身可點，但裡面連結與核取方塊暫停互動 */
+.home-notes.is-carousel .hnc-slide[data-pos="prev"] .hnc-shell,
+.home-notes.is-carousel .hnc-slide[data-pos="next"] .hnc-shell {
+  pointer-events: none;
+}
+
+@media (hover: hover) {
+  .home-notes.is-carousel .hnc-slide[data-pos="prev"]:hover,
+  .home-notes.is-carousel .hnc-slide[data-pos="next"]:hover {
+    opacity: .56;
+  }
+
+  .home-notes.is-carousel .hnc-slide[data-rule]:hover {
+    box-shadow: none;
+  }
+
+  .home-notes.is-carousel .hnc-slide[data-pos="center"][data-rule]:hover {
+    transform: translateX(0) translateY(-3px) scale(1) rotateY(0deg);
+  }
+}
+
+/* 切角演唱會通行證造型外框（右上、左下 26px 斜切） */
+.hnc-shell {
+  position: relative;
+  padding: 1.5px;
+  clip-path: polygon(0 0, calc(100% - 26px) 0, 100% 26px, 100% 100%, 26px 100%, 0 calc(100% - 26px));
+  background: color-mix(in srgb, var(--line) 55%, transparent);
+  transition: background 240ms var(--ease);
+}
+
+.hnc-card {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(210px, 244px) 1px minmax(0, 1fr);
+  align-items: stretch;
+  min-height: 354px;
+  overflow: hidden;
+  clip-path: polygon(0 0, calc(100% - 25px) 0, 100% 25px, 100% 100%, 25px 100%, 0 calc(100% - 25px));
+  background: var(--band);
+}
+
+.hnc-slide[data-rule="rule-dresscode"] .hnc-card {
+  background: var(--band);
+}
+
+/* 禁令卡上緣斜紋警示膠帶 */
+.hnc-slide.is-warn .hnc-card::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 2;
+  height: 10px;
+  background: repeating-linear-gradient(-45deg, var(--card-accent) 0 12px, transparent 12px 24px);
+  opacity: .85;
+  pointer-events: none;
+}
+
+/* 右上角裝飾小孔／票號橫紋 */
+.hnc-card::after {
+  content: "";
+  position: absolute;
+  right: 18px;
+  top: 18px;
+  width: 28px;
+  height: 4px;
+  border-radius: 2px;
+  background: repeating-linear-gradient(90deg, color-mix(in srgb, var(--card-accent) 65%, transparent) 0 4px, transparent 4px 7px);
+  opacity: .6;
+  pointer-events: none;
+}
+
+/* 左側像素 Ado 舞台 */
+.hnc-art {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 28px 18px 24px;
+  background: radial-gradient(color-mix(in srgb, var(--text) 8%, transparent) 1px, transparent 1px);
+  background-size: 12px 12px;
+}
+
+.hnc-serial {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: .1em;
+  color: color-mix(in srgb, var(--card-accent) 88%, var(--text));
+  opacity: .85;
+}
+
+.hnc-slide.is-prep .hnc-art .hn-stamp {
+  top: 22%;
+  left: 50%;
+  font-size: 22px;
+  padding: 4px 10px;
+  border-width: 3px;
+}
+
+/* 中間虛線撕線與上下半圓缺口 */
+.hnc-perf {
+  position: relative;
+  width: 1px;
+  background: repeating-linear-gradient(to bottom,
+    color-mix(in srgb, var(--line) 88%, transparent) 0 6px,
+    transparent 6px 12px);
+}
+
+.hnc-perf::before,
+.hnc-perf::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  width: 24px;
+  height: 24px;
+  margin-left: -12px;
+  border-radius: 50%;
+  background: var(--ground);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--line) 55%, transparent);
+  pointer-events: none;
+  z-index: 3;
+}
+
+.hnc-perf::before { top: -13px; }
+.hnc-perf::after { bottom: -13px; }
+
+/* 右側內容區 */
+.hnc-content {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+  padding: 30px 34px 28px 30px;
+}
+
+.hnc-meta {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+
+.hnc-num {
+  font-size: clamp(32px, 3.2vw, 42px);
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: -.04em;
+  font-variant-numeric: tabular-nums;
+  color: var(--card-accent);
+}
+
+.hnc-slide .hn-kicker {
+  color: color-mix(in srgb, var(--card-accent) 82%, var(--text));
+  opacity: .9;
+}
+
+.home-notes.is-carousel .hnc-slide h3 {
+  font-size: clamp(21px, 2vw, 25px);
+  line-height: 1.25;
+  letter-spacing: -.03em;
+}
+
+.home-notes.is-carousel .hnc-slide.is-warn h3 {
+  font-size: clamp(22px, 2.2vw, 26px);
+}
+
+.home-notes.is-carousel .hnc-slide h3 a {
+  position: relative;
+  z-index: 1;
+}
+
+.home-notes.is-carousel .hnc-slide[data-rule] h3 a::after {
+  content: "";
+  position: fixed;
+  inset: auto;
+  display: none;
+}
+
+.home-notes.is-carousel .hnc-slide[data-pos="center"][data-rule] h3 a::after {
+  content: "";
+  display: block;
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border-radius: 0;
+}
+
+.home-notes.is-carousel .hnc-slide[data-pos="center"][data-rule] h3 a {
+  position: static;
+}
+
+.home-notes.is-carousel .hnc-slide[data-rule]:has(h3 a:focus-visible) {
+  outline: none;
+}
+
+.home-notes.is-carousel .hnc-slide[data-pos="center"][data-rule]:has(h3 a:focus-visible) .hnc-shell {
+  filter: drop-shadow(0 0 0 var(--tint));
+  outline: 2px solid var(--tint);
+  outline-offset: 4px;
+}
+
+.home-notes.is-carousel .hnc-slide .hn-body {
+  font-size: 15.5px;
+  line-height: 1.6;
+}
+
+.home-notes.is-carousel .hnc-slide .home-note-extra {
+  margin-top: 4px;
+  gap: 7px;
+}
+
+.home-notes.is-carousel .hnc-slide .home-note-extra li::before {
+  background: var(--card-accent);
+  box-shadow: none;
+}
+
+/* 第 6 張行前注意事項：緊湊兩欄勾選清單，高度跟規定卡對齊 */
+.home-notes.is-carousel .hnc-slide.is-prep .hnc-content {
+  padding: 22px 26px 20px 26px;
+  gap: 6px;
+}
+
+.home-notes.is-carousel .hnc-slide.is-prep .hn-body {
+  font-size: 14px;
+}
+
+.home-notes.is-carousel .hnc-slide.is-prep .home-check {
+  gap: 2px 10px;
+  margin: 4px -8px 0;
+}
+
+.home-notes.is-carousel .hnc-slide.is-prep .home-check label {
+  gap: 8px;
+  min-height: 34px;
+  padding: 5px 8px;
+  font-size: 13.5px;
+  line-height: 1.38;
+}
+
+.home-notes.is-carousel .hnc-slide.is-prep .home-check-box {
+  width: 19px;
+  height: 19px;
+  margin-top: 1px;
+  border-radius: 6px;
+}
+
+.home-notes.is-carousel .hnc-slide.is-prep .home-check-box svg {
+  width: 13px;
+  height: 13px;
+}
+
+/* 輪播控制列：左下指示點，右下左右箭頭 */
+.hnc-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  width: min(760px, 100%);
+  margin: 0 auto;
+}
+
+.hnc-dots {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.hnc-dot {
+  position: relative;
+  width: 8px;
+  height: 8px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text) 24%, transparent);
+  cursor: pointer;
+  transition: width 260ms var(--ease-spring), background-color 200ms var(--ease);
+}
+
+.hnc-dot::before {
+  content: "";
+  position: absolute;
+  inset: -14px -6px;
+}
+
+.hnc-dot[aria-selected="true"] {
+  width: 32px;
+  background: var(--text);
+}
+
+.hnc-dot:focus-visible {
+  outline: 2px solid var(--tint);
+  outline-offset: 4px;
+}
+
+.hnc-nav {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.hnc-btn {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--band);
+  box-shadow: var(--tile-line);
+  color: var(--text);
+  cursor: pointer;
+  transition: transform var(--dur-spring) var(--ease-spring), background-color var(--dur-hover) var(--ease);
+}
+
+.hnc-btn svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+@media (hover: hover) {
+  .hnc-btn:hover {
+    background: var(--fill-hover);
+    transform: translateY(-2px);
+  }
+}
+
+.hnc-btn:active {
+  transform: scale(.93);
+}
+
+.hnc-btn:focus-visible {
+  outline: 2px solid var(--tint);
+  outline-offset: 3px;
+}
+
+/* ── 6 種像素 Ado 裝扮（.al-plush.ap-guide）── */
+.al-plush.ap-guide {
+  display: block;
+  width: 176px;
+  height: 170px;
+  overflow: visible;
+  filter: drop-shadow(0 10px 18px rgba(0, 0, 0, .35));
+}
+
+.al-plush.ap-guide :where(.ap-pen, .ap-face-cool, .ap-mouth-cool, .ap-face-happy, .ap-mouth-happy, .ap-face-shout, .ap-mouth-shout) {
+  display: none;
+}
+
+.al-plush.ap-guide .ap-char {
+  transform-origin: 24px 42px;
+}
+
+.al-plush.ap-guide .ap-head {
+  transform-origin: 24px 27px;
+}
+
+.al-plush.ap-guide .ap-arm-l { transform-origin: 18px 29px; }
+.al-plush.ap-guide .ap-arm-r { transform-origin: 30px 29px; }
+
+/* 1. photo：嚴肅搖頭，警告標誌閃爍 */
+.al-plush.ap-guide-photo :is(.ap-face-shout, .ap-mouth-cool) { display: inline; }
+.ap-guide-photo .ap-char { animation: ap-guide-bob 1.6s steps(4, jump-end) infinite; }
+.ap-guide-photo .ap-head { animation: ap-guide-nope 1.8s steps(6, jump-end) infinite; }
+.ap-guide-photo .ap-gfx-photo { animation: ap-guide-float 1.8s steps(4, jump-end) infinite; }
+
+/* 2. binoculars：酷炫墨鏡微晃，右側打叉望遠鏡輕飄 */
+.al-plush.ap-guide-binoculars :is(.ap-face-cool, .ap-mouth-cool) { display: inline; }
+.ap-guide-binoculars .ap-char { animation: ap-guide-bob 2.2s steps(4, jump-end) infinite; }
+.ap-guide-binoculars .ap-head { animation: ap-guide-sway 2.8s steps(6, jump-end) infinite; }
+.ap-guide-binoculars .ap-gfx-binoculars { animation: ap-guide-float 2.2s steps(4, jump-end) infinite; }
+
+/* 3. penlight：雙手舉九色手燈輪換顏色，電波閃爍 */
+.al-plush.ap-guide-penlight :is(.ap-face-happy, .ap-mouth-happy, .ap-pen) { display: inline; }
+.ap-guide-penlight .ap-char { animation: ap-guide-bob .9s steps(4, jump-end) infinite; }
+.ap-guide-penlight .ap-arm-r { animation: ap-guide-wave-r 1.2s steps(4, jump-end) infinite; }
+.ap-guide-penlight .ap-pen-l { transform-origin: 11px 30px; animation: ap-guide-wave-l 1.2s steps(4, jump-end) infinite; }
+.ap-guide-penlight .ap-pen-blade,
+.ap-guide-penlight .ap-pen-blade-l { fill: #02b4f5; animation: ap-guide-pen-color 4.5s steps(9, jump-none) infinite; }
+.ap-guide-penlight .ap-pen-glow,
+.ap-guide-penlight .ap-pen-glow-l { display: none; }
+.ap-guide-penlight .ap-gfx-penlight { animation: ap-guide-pulse 1.4s steps(3, jump-end) infinite; }
+
+/* 4. dresscode：藍玫瑰開心搖擺，花瓣漂浮 */
+.al-plush.ap-guide-dresscode :is(.ap-face-happy, .ap-mouth-happy) { display: inline; }
+.ap-guide-dresscode .ap-char { animation: ap-guide-sway-body 2s steps(6, jump-end) infinite; }
+.ap-guide-dresscode .ap-gfx-dresscode { animation: ap-guide-float 2.4s steps(4, jump-end) infinite; }
+
+/* 5. etiquette：開心大喊／唱歌彈跳，音符浮動 */
+.al-plush.ap-guide-etiquette :is(.ap-face-shout, .ap-mouth-shout) { display: inline; }
+.ap-guide-etiquette .ap-char { animation: ap-guide-hop 1s steps(4, jump-end) infinite; }
+.ap-guide-etiquette .ap-gfx-etiquette { animation: ap-guide-float 1.6s steps(4, jump-end) infinite; }
+
+/* 6. prep：專注檢查，全部勾完切換開心臉＋金色閃光 */
+.al-plush.ap-guide-prep :is(.ap-face-cool, .ap-mouth-cool) { display: inline; }
+.ap-guide-prep .ap-ready-fx { opacity: .28; }
+.ap-guide-prep .ap-char { animation: ap-guide-bob 2s steps(4, jump-end) infinite; }
+.is-prep.is-ready .al-plush.ap-guide-prep :is(.ap-face-cool, .ap-mouth-cool) { display: none; }
+.is-prep.is-ready .al-plush.ap-guide-prep :is(.ap-face-happy, .ap-mouth-happy) { display: inline; }
+.is-prep.is-ready .ap-guide-prep .ap-char { animation: ap-guide-hop .9s steps(4, jump-end) infinite; }
+.is-prep.is-ready .ap-guide-prep .ap-ready-fx { opacity: 1; animation: ap-guide-pulse .8s steps(2, jump-none) infinite; }
+
+/* 非中央卡片暫停角色動畫，省資源 */
+.hnc-slide[data-pos]:not([data-pos="center"]) .ap-guide * {
+  animation-play-state: paused !important;
+}
+
+@keyframes ap-guide-bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-1px); }
+}
+
+@keyframes ap-guide-hop {
+  0%, 100% { transform: translateY(0); }
+  40% { transform: translateY(-3px); }
+  75% { transform: translateY(1px); }
+}
+
+@keyframes ap-guide-nope {
+  0%, 60%, 100% { transform: rotate(0deg); }
+  15% { transform: rotate(-5deg); }
+  30% { transform: rotate(5deg); }
+  45% { transform: rotate(-3deg); }
+}
+
+@keyframes ap-guide-sway {
+  0%, 100% { transform: rotate(-2deg); }
+  50% { transform: rotate(2deg); }
+}
+
+@keyframes ap-guide-sway-body {
+  0%, 100% { transform: rotate(-2deg) translateY(0); }
+  50% { transform: rotate(2deg) translateY(-1px); }
+}
+
+@keyframes ap-guide-wave-r {
+  0%, 100% { transform: rotate(-6deg); }
+  50% { transform: rotate(12deg); }
+}
+
+@keyframes ap-guide-wave-l {
+  0%, 100% { transform: rotate(8deg); }
+  50% { transform: rotate(-10deg); }
+}
+
+@keyframes ap-guide-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-2px); }
+}
+
+@keyframes ap-guide-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: .45; }
+}
+
+@keyframes ap-guide-pen-color {
+  0% { fill: #5d9dfe; }
+  11% { fill: #5fd4ff; }
+  22% { fill: #f2efe8; }
+  33% { fill: #ff4a5a; }
+  44% { fill: #ff7ab8; }
+  55% { fill: #a374ff; }
+  66% { fill: #ff9a3c; }
+  77% { fill: #ffd84a; }
+  88% { fill: #4ee08a; }
+}
+
+/* 淺色主題調整 */
+:root[data-theme="light"] .home-notes.is-carousel .hnc-slide[data-pos="center"] {
+  filter: drop-shadow(0 16px 28px rgba(15, 23, 42, .12));
+}
+
+:root[data-theme="light"] .home-notes.is-carousel .hnc-slide[data-rule="rule-photo"] { --card-accent: #d92d20; }
+:root[data-theme="light"] .home-notes.is-carousel .hnc-slide[data-rule="rule-binoculars"] { --card-accent: #c2410c; }
+:root[data-theme="light"] .home-notes.is-carousel .hnc-slide[data-rule="rule-penlight"] { --card-accent: #0075aa; }
+:root[data-theme="light"] .home-notes.is-carousel .hnc-slide[data-rule="rule-dresscode"] { --card-accent: #1d4ed8; }
+:root[data-theme="light"] .home-notes.is-carousel .hnc-slide[data-rule="rule-etiquette"] { --card-accent: #6d28d9; }
+:root[data-theme="light"] .home-notes.is-carousel .hnc-slide.is-prep { --card-accent: #0075aa; }
+:root[data-theme="light"] .home-notes.is-carousel .hnc-slide.is-prep.is-ready { --card-accent: #15803d; }
+
+:root[data-theme="light"] .al-plush.ap-guide {
+  filter: drop-shadow(0 8px 14px rgba(15, 23, 42, .16));
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme]) .home-notes.is-carousel .hnc-slide[data-pos="center"] {
+    filter: drop-shadow(0 16px 28px rgba(15, 23, 42, .12));
+  }
+  :root:not([data-theme]) .home-notes.is-carousel .hnc-slide[data-rule="rule-photo"] { --card-accent: #d92d20; }
+  :root:not([data-theme]) .home-notes.is-carousel .hnc-slide[data-rule="rule-binoculars"] { --card-accent: #c2410c; }
+  :root:not([data-theme]) .home-notes.is-carousel .hnc-slide[data-rule="rule-penlight"] { --card-accent: #0075aa; }
+  :root:not([data-theme]) .home-notes.is-carousel .hnc-slide[data-rule="rule-dresscode"] { --card-accent: #1d4ed8; }
+  :root:not([data-theme]) .home-notes.is-carousel .hnc-slide[data-rule="rule-etiquette"] { --card-accent: #6d28d9; }
+  :root:not([data-theme]) .home-notes.is-carousel .hnc-slide.is-prep { --card-accent: #0075aa; }
+  :root:not([data-theme]) .home-notes.is-carousel .hnc-slide.is-prep.is-ready { --card-accent: #15803d; }
+  :root:not([data-theme]) .al-plush.ap-guide {
+    filter: drop-shadow(0 8px 14px rgba(15, 23, 42, .16));
+  }
+}
+
+/* 響應式：平板與手機 */
+@media (max-width: 900px) {
+  .hnc-stage {
+    -webkit-mask-image: none;
+    mask-image: none;
+    padding: 12px 0 24px;
+  }
+
+  .home-notes.is-carousel .hnc-slide,
+  .home-notes.is-carousel .hnc-slide.is-warn,
+  .home-notes.is-carousel .hnc-slide.is-prep {
+    width: min(640px, calc(100% - 16px));
+  }
+
+  .home-notes.is-carousel .hnc-slide[data-pos="prev"] {
+    transform: translateX(-76%) scale(.82) rotateY(10deg);
+    opacity: .22;
+  }
+
+  .home-notes.is-carousel .hnc-slide[data-pos="next"] {
+    transform: translateX(76%) scale(.82) rotateY(-10deg);
+    opacity: .22;
+  }
+}
+
+@media (max-width: 680px) {
+  .hnc-stage {
+    padding: 8px 0 22px;
+  }
+
+  .hnc-track {
+    position: relative;
+    display: block;
+  }
+
+  .home-notes.is-carousel .hnc-slide,
+  .home-notes.is-carousel .hnc-slide.is-warn,
+  .home-notes.is-carousel .hnc-slide.is-prep {
+    width: 100%;
+    min-height: 0;
+  }
+
+  .home-notes.is-carousel .hnc-slide[data-pos="center"] {
+    position: relative;
+  }
+
+  .home-notes.is-carousel .hnc-slide:not([data-pos="center"]) {
+    position: absolute;
+    inset: 0 0 auto;
+    pointer-events: none;
+  }
+
+  .home-notes.is-carousel .hnc-slide[data-pos="prev"],
+  .home-notes.is-carousel .hnc-slide[data-pos="next"] {
+    transform: translateX(0) scale(.92);
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .hnc-shell {
+    clip-path: polygon(0 0, calc(100% - 20px) 0, 100% 20px, 100% 100%, 20px 100%, 0 calc(100% - 20px));
+  }
+
+  .hnc-card {
+    grid-template-columns: 1fr;
+    min-height: 0;
+    clip-path: polygon(0 0, calc(100% - 19px) 0, 100% 19px, 100% 100%, 19px 100%, 0 calc(100% - 19px));
+  }
+
+  .hnc-art {
+    padding: 24px 16px 14px;
+  }
+
+  .al-plush.ap-guide {
+    width: 140px;
+    height: 136px;
+  }
+
+  .hnc-perf {
+    width: auto;
+    height: 1px;
+    background: repeating-linear-gradient(to right,
+      color-mix(in srgb, var(--line) 88%, transparent) 0 6px,
+      transparent 6px 12px);
+  }
+
+  .hnc-perf::before,
+  .hnc-perf::after {
+    top: 50%;
+    bottom: auto;
+    margin-left: 0;
+    margin-top: -12px;
+  }
+
+  .hnc-perf::before { left: -13px; }
+  .hnc-perf::after { left: auto; right: -13px; }
+
+  .hnc-content {
+    padding: 20px 20px 22px;
+  }
+
+  .home-notes.is-carousel .hnc-slide.is-prep .hnc-content {
+    padding: 18px 20px 20px;
+  }
+
+  .home-notes.is-carousel .hnc-slide.is-prep .home-check {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-notes.is-carousel .hnc-slide,
+  .hnc-dot,
+  .hnc-btn {
+    transition: none !important;
+  }
+
+  .al-plush.ap-guide * {
+    animation: none !important;
+  }
+}
+
 /* 常見問題：排成對話。問題是右邊的藍色泡泡（像自己傳的訊息），回答是左邊站長（網站圖示）的泡泡；捲到時從兩邊滑進來。
    新手須知頁（.on-guide）、巡演頁（.on-tour）的常見問題也用這一套 */
 html[data-page="home"] .faq,

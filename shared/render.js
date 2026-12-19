@@ -553,7 +553,273 @@
     const PHONES = `<g class="ap-phones"><rect x="14" y="7" width="20" height="1" fill="#0f172a"/><rect x="12" y="8" width="3" height="2" fill="#0f172a"/><rect x="33" y="8" width="3" height="2" fill="#0f172a"/><rect x="11" y="10" width="2" height="6" fill="#0f172a"/><rect x="35" y="10" width="2" height="6" fill="#0f172a"/><rect x="15" y="6" width="18" height="1" fill="#475569"/><rect x="9" y="15" width="5" height="8" fill="#0f172a"/><rect x="34" y="15" width="5" height="8" fill="#0f172a"/><rect class="ap-phones-led" x="10" y="16" width="3" height="6"/><rect class="ap-phones-led" x="35" y="16" width="3" height="6"/></g>`;
     const RECORD = `<g class="ap-record"><rect x="18" y="26" width="12" height="12" fill="#0b1120"/><rect x="17" y="27" width="14" height="10" fill="#0b1120"/><rect x="19" y="28" width="10" height="8" fill="#1e293b"/><rect x="20" y="29" width="8" height="6" fill="#0b1120"/><rect class="ap-record-label" x="22" y="30" width="4" height="4"/><rect x="23" y="31" width="2" height="2" fill="#0b1120"/><rect x="19" y="28" width="2" height="1" fill="#64748b"/></g>`;
     const cameo = kind => plushSvg("cameo", `ap-cameo-${kind === "record" ? "record" : "phones"}`, "", "-4 -2 56 50", "", kind === "record" ? RECORD : PHONES);
-    return { trio: AL_TRIO, clap: AL_CLAP, offbeat: AL_OFFBEAT, wave: AL_WAVE, jump: AL_JUMP, shout: alShout, gesture: alGesture, listen: AL_LISTEN, idle: AL_IDLE, cameo };
+
+    // 首頁新手須知輪播專用：6 種對應裝扮的 16-bit 像素 Ado
+    const GUIDE_COSTUMES = {
+      photo: {
+        // 糾察遮陽帽＋紅色警示徽章＋紅袖章；右側漂浮打叉相機
+        over: `<g class="ap-gc ap-gc-photo">`
+          // Visor cap
+          + `<rect x="15" y="4" width="18" height="4" fill="#161e31"/>`
+          + `<rect x="16" y="5" width="16" height="3" fill="#2b3a5c"/>`
+          + `<rect x="17" y="5" width="14" height="1" fill="#475b85"/>`
+          + `<rect x="12" y="8" width="24" height="2" fill="#161e31"/>`
+          + `<rect x="13" y="8" width="22" height="1" fill="#ff5a5f"/>`
+          // Red caution badge on cap
+          + `<rect x="21" y="2" width="6" height="4" fill="#161e31"/>`
+          + `<rect x="22" y="3" width="4" height="2" fill="#ff5a5f"/>`
+          + `<rect x="23" y="3" width="2" height="1" fill="#fff"/>`
+          // Red armband on left sleeve
+          + `<rect x="14" y="29" width="4" height="2" fill="#161e31"/>`
+          + `<rect x="14" y="29" width="3" height="2" fill="#ff5a5f"/>`
+          + `<rect x="15" y="29" width="1" height="2" fill="#ffe1e1"/>`
+          + `</g>`,
+        fx: `<g class="ap-fx ap-gfx-photo">`
+          // Floating pixel camera + red prohibition X
+          + `<rect x="37" y="10" width="13" height="10" fill="#161e31"/>`
+          + `<rect x="40" y="8" width="5" height="2" fill="#161e31"/>`
+          + `<rect x="41" y="9" width="3" height="1" fill="#94a3b8"/>`
+          + `<rect x="38" y="11" width="11" height="8" fill="#334155"/>`
+          + `<rect x="39" y="12" width="2" height="1" fill="#fde047"/>`
+          + `<rect x="41" y="12" width="5" height="5" fill="#0f172a"/>`
+          + `<rect x="42" y="13" width="3" height="3" fill="#38bdf8"/>`
+          + `<rect x="42" y="13" width="1" height="1" fill="#e0f2fe"/>`
+          // Red X overlay
+          + `<rect x="37" y="9" width="2" height="2" fill="#ff5a5f"/>`
+          + `<rect x="39" y="11" width="2" height="2" fill="#ff5a5f"/>`
+          + `<rect x="41" y="13" width="2" height="2" fill="#ff5a5f"/>`
+          + `<rect x="43" y="15" width="2" height="2" fill="#ff5a5f"/>`
+          + `<rect x="45" y="17" width="2" height="2" fill="#ff5a5f"/>`
+          + `<rect x="47" y="19" width="2" height="2" fill="#ff5a5f"/>`
+          + `<rect x="47" y="9" width="2" height="2" fill="#ff5a5f"/>`
+          + `<rect x="45" y="11" width="2" height="2" fill="#ff5a5f"/>`
+          + `<rect x="43" y="13" width="2" height="2" fill="#ff5a5f"/>`
+          + `<rect x="41" y="15" width="2" height="2" fill="#ff5a5f"/>`
+          + `<rect x="39" y="17" width="2" height="2" fill="#ff5a5f"/>`
+          + `<rect x="37" y="19" width="2" height="2" fill="#ff5a5f"/>`
+          // Alert ! on left
+          + `<rect x="4" y="11" width="2" height="5" fill="#ff5a5f"/>`
+          + `<rect x="4" y="17" width="2" height="2" fill="#ff5a5f"/>`
+          + `</g>`
+      },
+      binoculars: {
+        // 酷炫像素墨鏡＋青色反光＋深色高領披風；右側漂浮打叉望遠鏡
+        over: `<g class="ap-gc ap-gc-binoculars">`
+          // Dark mysterious collar / cape trim
+          + `<rect x="16" y="25" width="16" height="4" fill="#0f172a"/>`
+          + `<rect x="17" y="26" width="14" height="2" fill="#1e293b"/>`
+          + `<rect x="17" y="27" width="14" height="1" fill="#ff7b4a"/>`
+          // Cool dark sunglasses
+          + `<rect x="15" y="17" width="18" height="1" fill="#0f172a"/>`
+          + `<rect x="15" y="18" width="7" height="4" fill="#0f172a"/>`
+          + `<rect x="26" y="18" width="7" height="4" fill="#0f172a"/>`
+          + `<rect x="16" y="19" width="5" height="2" fill="#1e293b"/>`
+          + `<rect x="27" y="19" width="5" height="2" fill="#1e293b"/>`
+          // Cyan lens glint
+          + `<rect x="17" y="19" width="2" height="1" fill="#38bdf8"/>`
+          + `<rect x="18" y="20" width="1" height="1" fill="#7dd3fc"/>`
+          + `<rect x="28" y="19" width="2" height="1" fill="#38bdf8"/>`
+          + `<rect x="29" y="20" width="1" height="1" fill="#7dd3fc"/>`
+          // Bridge
+          + `<rect x="22" y="18" width="4" height="2" fill="#0f172a"/>`
+          + `</g>`,
+        fx: `<g class="ap-fx ap-gfx-binoculars">`
+          // Floating pixel binoculars
+          + `<rect x="37" y="11" width="5" height="8" fill="#161e31"/>`
+          + `<rect x="44" y="11" width="5" height="8" fill="#161e31"/>`
+          + `<rect x="41" y="13" width="4" height="2" fill="#161e31"/>`
+          + `<rect x="38" y="12" width="3" height="6" fill="#475569"/>`
+          + `<rect x="45" y="12" width="3" height="6" fill="#475569"/>`
+          + `<rect x="38" y="17" width="3" height="2" fill="#38bdf8"/>`
+          + `<rect x="45" y="17" width="3" height="2" fill="#38bdf8"/>`
+          + `<rect x="42" y="14" width="2" height="1" fill="#94a3b8"/>`
+          // Red X overlay
+          + `<rect x="36" y="10" width="2" height="2" fill="#ff7b4a"/>`
+          + `<rect x="38" y="12" width="2" height="2" fill="#ff7b4a"/>`
+          + `<rect x="40" y="14" width="2" height="2" fill="#ff7b4a"/>`
+          + `<rect x="42" y="15" width="2" height="2" fill="#ff7b4a"/>`
+          + `<rect x="44" y="16" width="2" height="2" fill="#ff7b4a"/>`
+          + `<rect x="46" y="18" width="2" height="2" fill="#ff7b4a"/>`
+          + `<rect x="48" y="10" width="2" height="2" fill="#ff7b4a"/>`
+          + `<rect x="46" y="12" width="2" height="2" fill="#ff7b4a"/>`
+          + `<rect x="44" y="14" width="2" height="2" fill="#ff7b4a"/>`
+          + `<rect x="42" y="14" width="2" height="2" fill="#ff7b4a"/>`
+          + `<rect x="40" y="16" width="2" height="2" fill="#ff7b4a"/>`
+          + `<rect x="38" y="18" width="2" height="2" fill="#ff7b4a"/>`
+          + `<rect x="36" y="18" width="2" height="2" fill="#ff7b4a"/>`
+          + `<rect x="48" y="18" width="2" height="2" fill="#ff7b4a"/>`
+          // Small pixel shimmer on left
+          + `<rect x="3" y="14" width="3" height="1" fill="#7dd3fc"/>`
+          + `<rect x="4" y="13" width="1" height="3" fill="#7dd3fc"/>`
+          + `</g>`
+      },
+      penlight: {
+        // 雙手應援手燈＋手繩；頭頂無線中控電波
+        over: `<g class="ap-gc ap-gc-penlight">`
+          // Second penlight in left hand
+          + `<g class="ap-pen-l">`
+          + `<rect class="ap-pen-glow-l" x="8" y="18" width="5" height="11"/>`
+          + `<rect x="9" y="18" width="3" height="11" fill="#161e31"/>`
+          + `<rect class="ap-pen-blade-l" x="9" y="19" width="3" height="9"/>`
+          + `<rect x="10" y="20" width="1" height="7" fill="#fff" opacity=".85"/>`
+          + `<rect x="9" y="29" width="3" height="4" fill="#161e31"/>`
+          + `<rect x="10" y="29" width="1" height="3" fill="#d8e1ed"/>`
+          // Left wrist strap
+          + `<rect x="8" y="32" width="1" height="3" fill="#7dd3fc"/>`
+          + `<rect x="9" y="34" width="2" height="1" fill="#38bdf8"/>`
+          + `</g>`
+          // Right wrist strap
+          + `<rect x="37" y="32" width="1" height="3" fill="#7dd3fc"/>`
+          + `<rect x="35" y="34" width="2" height="1" fill="#38bdf8"/>`
+          + `</g>`,
+        fx: `<g class="ap-fx ap-gfx-penlight">`
+          // Wireless sync signal arcs above head
+          + `<rect x="23" y="3" width="2" height="2" fill="#02b4f5"/>`
+          + `<rect x="20" y="0" width="8" height="1" fill="#38bdf8"/>`
+          + `<rect x="18" y="1" width="2" height="1" fill="#38bdf8"/>`
+          + `<rect x="28" y="1" width="2" height="1" fill="#38bdf8"/>`
+          + `<rect x="17" y="-3" width="14" height="1" fill="#7dd3fc"/>`
+          + `<rect x="14" y="-2" width="3" height="1" fill="#7dd3fc"/>`
+          + `<rect x="31" y="-2" width="3" height="1" fill="#7dd3fc"/>`
+          + `<rect x="13" y="-1" width="1" height="1" fill="#7dd3fc"/>`
+          + `<rect x="34" y="-1" width="1" height="1" fill="#7dd3fc"/>`
+          // Small pixel sparkles around lights
+          + `<rect x="3" y="15" width="3" height="1" fill="#ffd84a"/>`
+          + `<rect x="4" y="14" width="1" height="3" fill="#ffd84a"/>`
+          + `<rect x="42" y="12" width="3" height="1" fill="#ff7ab8"/>`
+          + `<rect x="43" y="11" width="1" height="3" fill="#ff7ab8"/>`
+          + `</g>`
+      },
+      dresscode: {
+        // 頭上盛開的藍色玫瑰髮飾＋手持藍玫瑰＋舒適球鞋；周圍花瓣飄落
+        over: `<g class="ap-gc ap-gc-dresscode">`
+          // Blue rose hair ornament (top-left of head)
+          + `<rect x="12" y="7" width="8" height="7" fill="#161e31"/>`
+          + `<rect x="11" y="9" width="2" height="3" fill="#161e31"/>`
+          + `<rect x="19" y="8" width="3" height="2" fill="#161e31"/>`
+          // Green leaves
+          + `<rect x="11" y="10" width="2" height="2" fill="#4ee08a"/>`
+          + `<rect x="19" y="9" width="2" height="1" fill="#4ee08a"/>`
+          + `<rect x="20" y="10" width="2" height="2" fill="#22c55e"/>`
+          // Blue rose petals
+          + `<rect x="13" y="8" width="6" height="5" fill="#1d4ed8"/>`
+          + `<rect x="14" y="9" width="4" height="3" fill="#02b4f5"/>`
+          + `<rect x="15" y="9" width="2" height="2" fill="#76d9ff"/>`
+          + `<rect x="16" y="10" width="1" height="1" fill="#eff9ff"/>`
+          // Handheld mini blue rose (left side)
+          + `<rect x="9" y="29" width="2" height="5" fill="#22c55e"/>`
+          + `<rect x="8" y="31" width="1" height="1" fill="#4ee08a"/>`
+          + `<rect x="7" y="25" width="6" height="5" fill="#161e31"/>`
+          + `<rect x="8" y="26" width="4" height="3" fill="#02b4f5"/>`
+          + `<rect x="9" y="27" width="2" height="1" fill="#b6e9ff"/>`
+          // Comfy light sneakers
+          + `<rect x="18" y="40" width="5" height="3" fill="#161e31"/>`
+          + `<rect x="19" y="40" width="3" height="2" fill="#f1f5f9"/>`
+          + `<rect x="19" y="41" width="3" height="1" fill="#02b4f5"/>`
+          + `<rect x="25" y="40" width="5" height="3" fill="#161e31"/>`
+          + `<rect x="26" y="40" width="3" height="2" fill="#f1f5f9"/>`
+          + `<rect x="26" y="41" width="3" height="1" fill="#02b4f5"/>`
+          + `</g>`,
+        fx: `<g class="ap-fx ap-gfx-dresscode">`
+          // Floating blue rose petals & pink/blue sparkles
+          + `<rect x="4" y="15" width="2" height="2" fill="#02b4f5"/>`
+          + `<rect x="5" y="16" width="2" height="1" fill="#76d9ff"/>`
+          + `<rect x="42" y="10" width="2" height="2" fill="#ff6fae"/>`
+          + `<rect x="41" y="11" width="2" height="1" fill="#fda4af"/>`
+          + `<rect x="44" y="20" width="3" height="1" fill="#76d9ff"/>`
+          + `<rect x="45" y="19" width="1" height="3" fill="#76d9ff"/>`
+          + `<rect x="2" y="24" width="3" height="1" fill="#ff6fae"/>`
+          + `<rect x="3" y="23" width="1" height="3" fill="#ff6fae"/>`
+          + `</g>`
+      },
+      etiquette: {
+        // 手持舞台麥克風＋胸前通行證掛繩；漂浮音符與聲波
+        over: `<g class="ap-gc ap-gc-etiquette">`
+          // Stage pass lanyard on torso
+          + `<rect x="21" y="27" width="1" height="6" fill="#a374ff"/>`
+          + `<rect x="26" y="27" width="1" height="6" fill="#a374ff"/>`
+          + `<rect x="22" y="32" width="4" height="4" fill="#161e31"/>`
+          + `<rect x="23" y="33" width="2" height="2" fill="#f1f5f9"/>`
+          + `<rect x="23" y="33" width="2" height="1" fill="#a374ff"/>`
+          // Pixel stage microphone (left hand raised slightly)
+          + `<rect x="9" y="24" width="3" height="8" fill="#161e31"/>`
+          + `<rect x="10" y="25" width="1" height="6" fill="#475569"/>`
+          + `<rect x="8" y="18" width="5" height="6" fill="#161e31"/>`
+          + `<rect x="9" y="19" width="3" height="4" fill="#cbd5e1"/>`
+          + `<rect x="9" y="20" width="1" height="1" fill="#fff"/>`
+          + `<rect x="10" y="21" width="1" height="1" fill="#64748b"/>`
+          + `<rect x="11" y="19" width="1" height="1" fill="#76d9ff"/>`
+          + `</g>`,
+        fx: `<g class="ap-fx ap-gfx-etiquette">`
+          // Floating music notes
+          + `<rect x="3" y="10" width="1" height="6" fill="#a374ff"/>`
+          + `<rect x="4" y="10" width="3" height="1" fill="#a374ff"/>`
+          + `<rect x="1" y="15" width="3" height="2" fill="#c4b5fd"/>`
+          + `<rect x="40" y="8" width="1" height="6" fill="#38bdf8"/>`
+          + `<rect x="41" y="8" width="3" height="1" fill="#38bdf8"/>`
+          + `<rect x="44" y="8" width="1" height="5" fill="#38bdf8"/>`
+          + `<rect x="38" y="13" width="3" height="2" fill="#7dd3fc"/>`
+          + `<rect x="42" y="12" width="3" height="2" fill="#7dd3fc"/>`
+          // Soundwave bars
+          + `<rect x="44" y="21" width="2" height="5" fill="#a374ff"/>`
+          + `<rect x="47" y="19" width="2" height="9" fill="#c4b5fd"/>`
+          + `</g>`
+      },
+      prep: {
+        // 雙肩應援背包背帶＋手持迷你門票；完成時（.is-ready）切換開心臉與金色閃光
+        over: `<g class="ap-gc ap-gc-prep">`
+          // Backpack straps over shoulders
+          + `<rect x="18" y="27" width="2" height="8" fill="#161e31"/>`
+          + `<rect x="18" y="28" width="1" height="6" fill="#2dc7ff"/>`
+          + `<rect x="28" y="27" width="2" height="8" fill="#161e31"/>`
+          + `<rect x="29" y="28" width="1" height="6" fill="#2dc7ff"/>`
+          // Backpack peeking from sides
+          + `<rect x="15" y="27" width="2" height="6" fill="#075073"/>`
+          + `<rect x="31" y="27" width="2" height="6" fill="#075073"/>`
+          // Mini glowing concert ticket held in left hand
+          + `<rect x="6" y="25" width="9" height="7" fill="#161e31"/>`
+          + `<rect x="7" y="26" width="7" height="5" fill="#f1f5f9"/>`
+          + `<rect x="7" y="26" width="2" height="5" fill="#2dc7ff"/>`
+          + `<rect x="10" y="27" width="3" height="1" fill="#0f172a"/>`
+          + `<rect x="10" y="29" width="2" height="1" fill="#64748b"/>`
+          + `</g>`,
+        fx: `<g class="ap-fx ap-gfx-prep">`
+          // Checklist badge on top-right
+          + `<rect x="39" y="7" width="9" height="11" fill="#161e31"/>`
+          + `<rect x="40" y="8" width="7" height="9" fill="#1e293b"/>`
+          + `<rect x="41" y="6" width="5" height="2" fill="#2dc7ff"/>`
+          + `<rect x="41" y="10" width="2" height="1" fill="#4ee08a"/>`
+          + `<rect x="44" y="10" width="2" height="1" fill="#cbd5e1"/>`
+          + `<rect x="41" y="12" width="2" height="1" fill="#4ee08a"/>`
+          + `<rect x="44" y="12" width="2" height="1" fill="#cbd5e1"/>`
+          + `<rect x="41" y="14" width="2" height="1" fill="#64748b"/>`
+          + `<rect x="44" y="14" width="2" height="1" fill="#cbd5e1"/>`
+          // Golden ready sparkles (shown prominently when .is-ready)
+          + `<g class="ap-ready-fx">`
+          + `<rect x="4" y="11" width="3" height="1" fill="#ffd84a"/>`
+          + `<rect x="5" y="10" width="1" height="3" fill="#ffd84a"/>`
+          + `<rect x="23" y="1" width="3" height="1" fill="#4ee08a"/>`
+          + `<rect x="24" y="0" width="1" height="3" fill="#4ee08a"/>`
+          + `<rect x="45" y="21" width="3" height="1" fill="#ffd84a"/>`
+          + `<rect x="46" y="20" width="1" height="3" fill="#ffd84a"/>`
+          + `</g>`
+          + `</g>`
+      }
+    };
+    const GUIDE_KEYS = {
+      "rule-photo": "photo",
+      "rule-binoculars": "binoculars",
+      "rule-penlight": "penlight",
+      "rule-dresscode": "dresscode",
+      "rule-etiquette": "etiquette",
+      "is-prep": "prep"
+    };
+    const guide = id => {
+      const key = GUIDE_KEYS[id] || "prep";
+      const c = GUIDE_COSTUMES[key];
+      return plushSvg("guide", `ap-guide ap-guide-${key}`, c.fx, "-6 -8 60 58", "", c.over);
+    };
+    return { trio: AL_TRIO, clap: AL_CLAP, offbeat: AL_OFFBEAT, wave: AL_WAVE, jump: AL_JUMP, shout: alShout, gesture: alGesture, listen: AL_LISTEN, idle: AL_IDLE, cameo, guide };
   })();
 
   return {

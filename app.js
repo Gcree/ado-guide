@@ -1008,7 +1008,7 @@
     if (MICRO) {
       document.querySelectorAll(".chips, .sub-chips").forEach(box => MICRO.seg(box, { item: ".chip, .sub-chip", target: el => el.firstElementChild || el, mode: "ring" }));
       // 書架卡片、首頁入口卡與新手須知、常見問題捲進畫面時依序浮現（長歌單不做，找歌不用等）
-      MICRO.reveal(document.querySelectorAll("#latestShelf > li, #faq .faq-q, #faq .faq-a, .home-links-grid > li, .home-note"));
+      MICRO.reveal(document.querySelectorAll("#latestShelf > li, #faq .faq-q, #faq .faq-a, .home-links-grid > li, #homeNotes .hnc"));
       // 進頁當下首屏可見的卡片也做輕量交錯彈簧浮現
       if (MICRO.enter) MICRO.enter(document.querySelectorAll("#latestShelf > li, .home-links-grid > li"));
       // 段落標題進場：英文小標劃出來、大標題從底下升上來（跟巡演頁同一套）
@@ -5893,6 +5893,75 @@
       rw = innerWidth; rh = innerHeight;
       if (!homeV.hidden) { measure(); paint(); }
     });
+    }
+  }
+  // ── 首頁新手須知 3D 輪播：左右按鈕、底部圓點、點擊兩側卡片、鍵盤方向鍵、觸控／指標水平滑動 ──
+  {
+    const root = document.querySelector("#homeNotes [data-hnc]");
+    if (root) {
+      const stage = root.querySelector(".hnc-stage");
+      const slides = [...root.querySelectorAll(".hnc-slide")];
+      const dots = [...root.querySelectorAll(".hnc-dot[data-hnc-to]")];
+      const n = slides.length;
+      if (n > 0) {
+        let cur = 0;
+        const posOf = i => {
+          const half = Math.floor(n / 2);
+          let d = (i - cur) % n;
+          if (d > half) d -= n;
+          if (d < -half) d += n;
+          return d === 0 ? "center" : d === -1 ? "prev" : d === 1 ? "next" : d < -1 ? "far-l" : "far-r";
+        };
+        const sync = () => {
+          slides.forEach((el, i) => {
+            const p = posOf(i);
+            const active = p === "center";
+            el.dataset.pos = p;
+            el.querySelectorAll("a, input").forEach(ctrl => {
+              if (active) ctrl.removeAttribute("tabindex");
+              else ctrl.setAttribute("tabindex", "-1");
+            });
+          });
+          dots.forEach((dot, i) => dot.setAttribute("aria-selected", i === cur ? "true" : "false"));
+        };
+        const go = next => {
+          cur = ((next % n) + n) % n;
+          sync();
+        };
+        sync();
+        root.addEventListener("click", ev => {
+          const btn = ev.target.closest("[data-hnc-dir]");
+          if (btn) { go(cur + Number(btn.dataset.hncDir)); return; }
+          const dot = ev.target.closest("[data-hnc-to]");
+          if (dot) { go(Number(dot.dataset.hncTo)); return; }
+          const side = ev.target.closest(".hnc-slide");
+          if (side && (side.dataset.pos === "prev" || side.dataset.pos === "next")) {
+            go(Number(side.dataset.idx));
+          }
+        });
+        root.addEventListener("keydown", ev => {
+          if (ev.key === "ArrowLeft") { ev.preventDefault(); go(cur - 1); }
+          else if (ev.key === "ArrowRight") { ev.preventDefault(); go(cur + 1); }
+        });
+        if (stage) {
+          let sx = 0, sy = 0, tracking = false;
+          stage.addEventListener("pointerdown", ev => {
+            if (ev.pointerType === "mouse" && ev.button !== 0) return;
+            if (ev.target.closest("label, input, a, button")) return;
+            sx = ev.clientX; sy = ev.clientY; tracking = true;
+          });
+          const end = ev => {
+            if (!tracking) return;
+            tracking = false;
+            const dx = ev.clientX - sx, dy = ev.clientY - sy;
+            if (Math.abs(dx) >= 42 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+              go(cur + (dx < 0 ? 1 : -1));
+            }
+          };
+          stage.addEventListener("pointerup", end);
+          stage.addEventListener("pointercancel", () => { tracking = false; });
+        }
+      }
     }
   }
   // ── 首頁新手須知：行前注意事項的勾選框記在這台裝置，跟新手須知頁的出發檢查清單共用同一份（localStorage「guide-check」，{ id: 1 }） ──

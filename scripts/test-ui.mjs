@@ -92,17 +92,27 @@ await test("首頁（落地頁）：入口卡、新手須知重點、常見問�
   assert.deepEqual(links, ["songs/", "guide/", "venue/"], "入口卡應連到歌曲練習、新手須知、3D 場館");
   const total = await page.evaluate(() => window.ADO_SONGS.SONGS.length);
   assert.equal(await page.textContent("#homeLinkSongsN"), `${total} 首`);
-  // 新手須知：5 條現場規定（兩條禁令是禁止標誌卡、排前面）＋一張門票式的行前注意事項；沒有「我記住了！」和完成進度
-  assert.equal(await page.locator("#homeNotes .home-note").count(), 6);
-  assert.equal(await page.locator("#homeNotes .home-note.is-warn .hn-sign").count(), 2);
-  assert.equal(await page.getAttribute("#homeNotes .home-note:first-child h3 a", "href"), "guide/#rule-photo");
-  assert.equal(await page.locator("#homeNotes button, #homeNotesProg").count(), 0, "新手須知不應再有「我記住了！」或完成進度");
+  // 新手須知：3D 輪播 6 張切角通行證卡（5 條現場規定＋1 張行前注意事項），每張各有裝扮的像素 Ado；沒有「我記住了！」和完成進度
+  assert.equal(await page.locator("#homeNotes .hnc-slide").count(), 6);
+  assert.equal(await page.locator("#homeNotes .hnc-slide.is-warn").count(), 2);
+  assert.equal(await page.locator("#homeNotes .hnc-slide .al-plush.ap-guide").count(), 6);
+  assert.equal(await page.getAttribute("#homeNotes .hnc-slide:first-child h3 a", "href"), "guide/#rule-photo");
+  assert.equal(await page.getAttribute("#homeNotes .hnc-slide[data-idx='0']", "data-pos"), "center");
+  assert.equal(await page.locator("#homeNotesProg").count(), 0, "新手須知不應再有完成進度");
+  // 輪播控制：下一張 → 上一張 → 再上一張環狀切到第 6 張（行前注意事項）
+  await page.click('#homeNotes [data-hnc-dir="1"]');
+  assert.equal(await page.getAttribute("#homeNotes .hnc-slide[data-idx='1']", "data-pos"), "center");
+  await page.click('#homeNotes [data-hnc-dir="-1"]');
+  assert.equal(await page.getAttribute("#homeNotes .hnc-slide[data-idx='0']", "data-pos"), "center");
+  await page.click('#homeNotes [data-hnc-dir="-1"]');
+  assert.equal(await page.getAttribute("#homeNotes .hnc-slide[data-idx='5']", "data-pos"), "center");
   // 行前注意事項每項前面一個勾選框：勾了記在這台裝置，跟新手須知頁的出發檢查清單共用（重新整理、換到新手須知頁都還在）
   assert.equal(await page.locator('#homeNotes .is-prep input[type="checkbox"][data-check]').count(), 8);
   await page.click('#homeNotes .is-prep li:first-child label');
   const firstCheck = await page.getAttribute('#homeNotes .is-prep li:first-child input', "data-check");
   assert.deepEqual(JSON.parse(await page.evaluate(() => localStorage.getItem("guide-check"))), { [firstCheck]: 1 });
   await page.reload();
+  await page.click('#homeNotes [data-hnc-dir="-1"]');
   assert.equal(await page.isChecked('#homeNotes .is-prep li:first-child input'), true, "重新整理後應記得勾過哪項");
   // 全部勾完，門票蓋上「READY!」章
   assert.equal(await page.locator("#homeNotes .is-prep.is-ready").count(), 0);
@@ -118,10 +128,12 @@ await test("首頁（落地頁）：入口卡、新手須知重點、常見問�
   await page.waitForFunction(() => document.getElementById("reportDlg").open);
   assert.equal(await page.textContent("#reportH"), "意見回饋");
   await page.keyboard.press("Escape");
-  // 規定卡整張都能點（不只標題）：點說明文字也會到新手須知頁那一條
+  // 規定卡整張都能點（不只標題）：先切到「不能帶望遠鏡」那張，再點說明文字也會到新手須知頁那一條
   await page.waitForFunction(() => !document.getElementById("reportDlg").open);
+  await page.click('#homeNotes [data-hnc-to="1"]');
+  await page.waitForTimeout(500);
   await page.locator('[data-rule="rule-binoculars"]').scrollIntoViewIfNeeded();
-  await page.waitForTimeout(700);
+  await page.waitForTimeout(300);
   const bodyBox = await page.locator('[data-rule="rule-binoculars"] .hn-body').boundingBox();
   await page.mouse.click(bodyBox.x + bodyBox.width / 2, bodyBox.y + bodyBox.height / 2);
   await page.waitForURL(/\/guide\/#rule-binoculars$/);
