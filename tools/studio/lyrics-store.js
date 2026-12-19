@@ -89,6 +89,10 @@
           else if (!(l.jp || "").includes(w)) errors.push(`第 ${n} 句的合唱詞「${w}」不在日文歌詞「${l.jp}」裡`);
         });
       }
+      if (typeof l.call === "string" && /反拍|offbeat/i.test(l.call)) {
+        if (/offbeat/i.test(l.call)) errors.push(`第 ${n} 句的反拍拍手 call 請寫「反拍」，不要寫英文 offbeat`);
+        if (!Array.isArray(l.acts) || !l.acts.includes("clap")) errors.push(`第 ${n} 句的 call 含「反拍」時，acts 必須包含 "clap"`);
+      }
       const jp = (l.jp || "").trim();
       if (!(l.tr || "").trim() && jp && !/^[（(].*[）)]$/.test(jp)) missingTr++;
     });

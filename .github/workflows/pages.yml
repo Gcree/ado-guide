@@ -48,6 +48,15 @@ jobs:
           key: ${{ runner.os }}-playwright-${{ steps.pw-ver.outputs.v }}
       - name: Check data
         run: npm run check
+      - name: Cache stage3d npm
+        uses: actions/cache@v4
+        with:
+          path: tools/stage3d/node_modules
+          key: ${{ runner.os }}-stage3d-${{ hashFiles('tools/stage3d/package-lock.json') }}
+      - name: Install stage3d dependencies
+        run: npm ci --prefix tools/stage3d
+      - name: Check stage3d bundles
+        run: npm run check:stage3d
       - name: Test karaoke
         run: npm run test:karaoke
       - name: Unit tests

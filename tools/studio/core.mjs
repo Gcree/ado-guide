@@ -159,6 +159,13 @@ export function setMeta(id, opts, db = load()) {
   }
   const { errors, warnings } = MetaStore.validate(m);
   if (errors.length) throw new Error(errors.join("\n"));
+  const hasResearch = fs.existsSync(path.join(root, "research", `${id}.json`));
+  if (opts.status != null && m.status === "" && cur.status !== "" && !hasResearch) {
+    warnings.push(`轉為正式應援但尚未建立 research/${id}.json 來源檔；無現場來源請維持 sug（暫定）`);
+  }
+  if (opts.pen != null && m.pen && !m.penGuess && (cur.pen !== m.pen || cur.penGuess) && !hasResearch) {
+    warnings.push(`設定正式手燈色（未加 ? 預測前綴）但尚無 research/${id}.json 來源檔；若為推測請改用 --pen "?${m.pen}"`);
+  }
   const r = MetaStore.applyMeta(db.src["songs.js"], db.src["i18n.js"], m);
   const files = {}, changes = [...r.changes];
   if (r.songsChanged) files["songs.js"] = r.songs;

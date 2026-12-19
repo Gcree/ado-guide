@@ -212,6 +212,15 @@ function validateLyricsBlock(b, dur, { label, song = null, isLive = false }) {
       }
     }
 
+    if (typeof l.call === "string" && /反拍|offbeat/i.test(l.call)) {
+      if (/offbeat/i.test(l.call)) {
+        error(`${prefix} 第 ${lineNum} 行: 反拍拍手的 call 請寫「反拍」，不要寫英文 offbeat ("${l.call}")`);
+      }
+      if (!Array.isArray(l.acts) || !l.acts.includes("clap")) {
+        error(`${prefix} 第 ${lineNum} 行: call 含「反拍」時 acts 必須包含 "clap"`);
+      }
+    }
+
     const jp = (l.jp || "").trim();
     if (!/^[（(].*[)）]$/.test(jp) && !(l.tr || "").trim()) missingTr++;
   });
@@ -543,6 +552,161 @@ for (const f of fs.existsSync(prodDir) ? fs.readdirSync(prodDir).filter(f => f.e
 }
 for (const t of (require(path.join(root, "tours.js")).TOURS || [])) {
   for (const sh of t.shows || []) if (sh.venue3d && !venueIds.has(sh.venue3d)) error(`tours.js：${t.id} ${sh.id} 的 venue3d 指到不存在的場館 ${sh.venue3d}`);
+}
+
+// 8d. 工作站資料檔排版相容性（避免手改壞掉導致 tools/studio/cli.mjs 與工作站無法寫入）
+{
+  const LyricsStore = require(path.join(root, "tools/studio/lyrics-store.js"));
+  const MetaStore = require(path.join(root, "tools/studio/song-meta-store.js"));
+  const songsRaw = fs.readFileSync(path.join(root, "songs.js"), "utf8");
+  const lyRaw = fs.readFileSync(path.join(root, "song-lyrics.js"), "utf8");
+  const lyLiveRaw = fs.readFileSync(path.join(root, "song-lyrics-live.js"), "utf8");
+  try { LyricsStore.parse(lyRaw, "mv"); } catch (e) { error(`[studio-format] ${e.message}`); }
+  try { LyricsStore.parse(lyLiveRaw, "live"); } catch (e) { error(`[studio-format] ${e.message}`); }
+  for (const s of SONGS) {
+    try {
+      const m = MetaStore.readMeta(songsRaw, i18nRaw, s.id);
+      MetaStore.applyMeta(songsRaw, i18nRaw, m);
+    } catch (e) {
+      error(`[studio-format] [${s.id}] ${e.message}`);
+    }
+  }
+}
+
+// 8e. 應援情報包 schema 檢查（research/<id>.json）
+{
+  const ALLOWED_KINDS = new Set(["note", "x", "blog", "video"]);
+  const ALLOWED_STATUS = new Set(["", "sug", "free", "hold"]);
+  const researchDir = path.join(root, "research");
+  for (const f of fs.existsSync(researchDir) ? fs.readdirSync(researchDir).filter(x => x.endsWith(".json")).sort() : []) {
+    const id = f.replace(/\.json$/, "");
+    const at = `research/${f}`;
+    let d;
+    try { d = JSON.parse(fs.readFileSync(path.join(researchDir, f), "utf8")); } catch (e) { error(`${at}：JSON 解析失敗（${e.message}）`); continue; }
+    if (!d || typeof d !== "object" || Array.isArray(d)) { error(`${at}：根結構必須是物件`); continue; }
+    if (d.id !== id) error(`${at}：id (${d.id}) 必須跟檔名 ${id} 一樣`);
+    if (!songsMap.has(id)) error(`${at}：歌曲 ID "${id}" 不存在於 songs.js`);
+    if (!isValidDate(d.updated)) error(`${at}：updated (${d.updated}) 必須是有效 YYYY-MM-DD 日期`);
+    if (!Array.isArray(d.sources) || !d.sources.length) {
+      error(`${at}：sources 必須是非空陣列`);
+    } else {
+      d.sources.forEach((src, i) => {
+        if (!src || typeof src !== "object") { error(`${at}：sources[${i}] 必須是物件`); return; }
+        if (typeof src.url !== "string" || !/^https?:\/\//.test(src.url)) error(`${at}：sources[${i}].url 必須是 http(s) 網址`);
+        if (typeof src.who !== "string" || !src.who.trim()) error(`${at}：sources[${i}].who 不能為空`);
+        if (!ALLOWED_KINDS.has(src.kind)) error(`${at}：sources[${i}].kind ("${src.kind}") 只能是 note|x|blog|video`);
+        if (src.date && !/^\d{4}-\d{2}(-\d{2})?$/.test(src.date)) error(`${at}：sources[${i}].date ("${src.date}") 應為 YYYY-MM 或 YYYY-MM-DD`);
+      });
+    }
+    const srcLen = Array.isArray(d.sources) ? d.sources.length : 0;
+    const checkSrcIdx = (arr, field) => {
+      if (!Array.isArray(arr)) { error(`${at}：${field} 必須是陣列`); return; }
+      for (const idx of arr) {
+        if (!Number.isInteger(idx) || idx < 0 || idx >= srcLen) error(`${at}：${field} 索引 ${idx} 超出 sources 範圍 (0..${srcLen - 1})`);
+      }
+    };
+    if (d.pen !== undefined && d.pen !== null) {
+      if (typeof d.pen !== "object" || Array.isArray(d.pen)) error(`${at}：pen 必須是物件或 null`);
+      else {
+        if (!Array.isArray(d.pen.colors)) error(`${at}：pen.colors 必須是陣列`);
+        else for (const c of d.pen.colors) if (!ALLOWED_PENS.has(c)) error(`${at}：pen.colors 包含無效顏色 "${c}"`);
+        if (d.pen.src !== undefined) checkSrcIdx(d.pen.src, "pen.src");
+        if (d.pen.sure !== undefined && typeof d.pen.sure !== "boolean") error(`${at}：pen.sure 必須是布林值`);
+      }
+    }
+    if (d.status !== undefined && !ALLOWED_STATUS.has(d.status)) error(`${at}：status ("${d.status}") 只能是 ""|sug|free|hold`);
+    if (d.tips !== undefined && (!Array.isArray(d.tips) || d.tips.some(t => typeof t !== "string" || !t.trim()))) error(`${at}：tips 必須是非空字串陣列`);
+    if (d.lines !== undefined) {
+      if (!Array.isArray(d.lines)) error(`${at}：lines 必須是陣列`);
+      else d.lines.forEach((l, i) => {
+        if (!l || typeof l !== "object") { error(`${at}：lines[${i}] 必須是物件`); return; }
+        if (typeof l.jp !== "string" || !l.jp.trim()) error(`${at}：lines[${i}].jp 不能為空`);
+        if (l.acts !== undefined) {
+          if (!Array.isArray(l.acts)) error(`${at}：lines[${i}].acts 必須是陣列`);
+          else for (const a of l.acts) if (!ALLOWED_ACTS.has(a)) error(`${at}：lines[${i}].acts 包含無效動作 "${a}"`);
+        }
+        if (l.src !== undefined) checkSrcIdx(l.src, `lines[${i}].src`);
+        if (l.sure !== undefined && typeof l.sure !== "boolean") error(`${at}：lines[${i}].sure 必須是布林值`);
+      });
+    }
+  }
+}
+
+// 8f. 3D 場館三語文案對齊（shared/venue-copy.js）與場館國家／地區／短名檢查
+{
+  const VC = require(path.join(root, "shared/venue-copy.js"));
+  const walkCopy = (obj, prefix = "") => {
+    const out = {};
+    for (const [k, v] of Object.entries(obj || {})) {
+      const p = prefix ? `${prefix}.${k}` : k;
+      if (Array.isArray(v)) {
+        out[`${p}.length`] = String(v.length);
+        v.forEach((item, i) => {
+          if (item && typeof item === "object") Object.assign(out, walkCopy(item, `${p}[${i}]`));
+          else out[`${p}[${i}]`] = item;
+        });
+      } else if (v && typeof v === "object") {
+        Object.assign(out, walkCopy(v, p));
+      } else {
+        out[p] = v;
+      }
+    }
+    return out;
+  };
+  const phOf = s => [...new Set(String(s).match(/\{\d+\}/g) || [])].sort().join(",");
+  const zhMap = walkCopy(VC.zh);
+  for (const lang of ["en", "ja"]) {
+    const langMap = walkCopy(VC[lang]);
+    for (const k of Object.keys(zhMap)) {
+      if (!Object.hasOwn(langMap, k)) error(`[venue-copy] ${lang} 缺少 key「${k}」`);
+      else {
+        if (typeof langMap[k] !== "string" || !langMap[k].trim()) error(`[venue-copy] ${lang}.${k} 不能為空`);
+        if (phOf(zhMap[k]) !== phOf(langMap[k])) error(`[venue-copy] ${lang}.${k} 佔位符與 zh 不一致（zh: "${phOf(zhMap[k])}", ${lang}: "${phOf(langMap[k])}"）`);
+      }
+    }
+    for (const k of Object.keys(langMap)) {
+      if (!Object.hasOwn(zhMap, k)) error(`[venue-copy] ${lang} 多出 zh 沒有的 key「${k}」`);
+    }
+  }
+  for (const f of fs.existsSync(venueDir) ? fs.readdirSync(venueDir).filter(x => x.endsWith(".js")).sort() : []) {
+    const v = require(path.join(venueDir, f));
+    for (const lang of ["zh", "en", "ja"]) {
+      const c = VC[lang]?.countries?.[v.country];
+      if (!c || !c.regions?.[v.region]) error(`venues/${f}：country/region (${v.country}/${v.region}) 在 shared/venue-copy.js[${lang}].countries 找不到`);
+    }
+    if (v.short !== undefined && (!v.short || !v.short.zh || !v.short.en || !v.short.ja)) {
+      error(`venues/${f}：short 必須同時包含 zh、en、ja`);
+    }
+  }
+}
+
+// 8g. CHANGELOG.md 格式與遞減版本／日期檢查
+{
+  const clLines = fs.readFileSync(path.join(root, "CHANGELOG.md"), "utf8").split(/\r?\n/);
+  const headings = clLines.map((l, idx) => ({ l, line: idx + 1 })).filter(x => x.l.startsWith("## "));
+  if (!headings.length) error("[CHANGELOG.md] 找不到任何「## vX.Y.Z — YYYY-MM-DD」版本標題");
+  const seenVers = new Set();
+  let prev = null;
+  for (const { l, line } of headings) {
+    const m = l.match(/^## (v(\d+)\.(\d+)\.(\d+)) — (\d{4}-\d{2}-\d{2})$/);
+    if (!m) { error(`[CHANGELOG.md:${line}] 版本標題格式錯誤（應為 "## vX.Y.Z — YYYY-MM-DD"）：${l}`); continue; }
+    const ver = m[1], tuple = [+m[2], +m[3], +m[4]], date = m[5];
+    if (!isValidDate(date)) error(`[CHANGELOG.md:${line}] 日期無效：${date}`);
+    if (seenVers.has(ver)) error(`[CHANGELOG.md:${line}] 版本號重複：${ver}`);
+    seenVers.add(ver);
+    if (prev) {
+      const cmp = (prev.tuple[0] - tuple[0]) || (prev.tuple[1] - tuple[1]) || (prev.tuple[2] - tuple[2]);
+      if (cmp <= 0) error(`[CHANGELOG.md:${line}] 版本順序未由新到舊遞減（${prev.ver} 在 ${ver} 之前）`);
+      if (prev.date < date) error(`[CHANGELOG.md:${line}] 日期順序未由新到舊遞減（${prev.date} 在 ${date} 之前）`);
+    }
+    prev = { ver, tuple, date };
+  }
+}
+
+// 8h. 3D 打包檔存在性檢查
+for (const asset of ["assets/stage3d.js", "assets/venue3d.js"]) {
+  const full = path.join(root, asset);
+  if (!fs.existsSync(full) || fs.statSync(full).size === 0) error(`[stage3d] 缺少或空白的 3D 打包檔：${asset}（請跑 npm run stage3d:build）`);
 }
 
 // 9. WARN 提醒（不使檢查失敗）

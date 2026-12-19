@@ -1,0 +1,64 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { createRequire } from "node:module";
+import * as venueUi from "../scripts/venue-ui.mjs";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const require = createRequire(import.meta.url);
+const V = require(path.join(root, "shared/venue.js"));
+const VC = require(path.join(root, "shared/venue-copy.js"));
+const LyricsStore = require(path.join(root, "tools/studio/lyrics-store.js"));
+
+test("venue-ui.mjs 與 js/venue-page.js、scripts/test-venue.mjs 的 DOM ID 契約一致", () => {
+  const venue = require(path.join(root, "venues/ariake-arena.js"));
+  const prod = require(path.join(root, "productions/utattemita-2027.js"));
+  const mapHtml = V.mapSvg(venue, prod);
+  const ctx = {
+    L: { code: "zh", name: "Ado 應援指南" },
+    VC: VC.zh,
+    venue,
+    venues: [
+      { id: "ariake-arena", name: venue.name.zh, city: venue.city?.zh || "", country: venue.country, region: venue.region, shows: 2, demo: false },
+      { id: "asue-arena-osaka", name: "Asue Arena", city: "大阪", country: "JP", region: "kansai", shows: 2, demo: false }
+    ],
+    vName: venue.name.zh,
+    h1: `${venue.name.zh} 3D`,
+    mapHtml,
+    demo: false,
+    roam: "cart",
+    shows: [{ id: "tokyo-1", date: "2027-01-10", city: "東京", time: "17:00" }],
+    tc: { name: "巡演", shortName: "巡演" },
+    tourRest: "tour/utattemita-2027/",
+    fmtShow: sh => `${sh.date} ${sh.time}`,
+    reportForm: "https://example.com",
+    cfgJson: "{}"
+  };
+
+  const rendered = venueUi.venuePage(ctx);
+  const renderedIds = new Set([...rendered.matchAll(/\bid="([^"]+)"/g)].map(m => m[1]));
+
+  const pageSrc = fs.readFileSync(path.join(root, "js/venue-page.js"), "utf8");
+  const pageIds = new Set([...pageSrc.matchAll(/\$\(\s*"([^"]+)"\s*\)|getElementById\(\s*"([^"]+)"\s*\)/g)].map(m => m[1] || m[2]));
+  const missingPage = [...pageIds].filter(id => !renderedIds.has(id));
+  assert.deepEqual(missingPage, [], `js/venue-page.js 查詢的 DOM ID 不存在於 venue-ui.mjs 渲染結果：${missingPage.join(", ")}`);
+
+  const testSrc = fs.readFileSync(path.join(root, "scripts/test-venue.mjs"), "utf8");
+  const testIds = new Set([...testSrc.matchAll(/#((?:venue|vf)[A-Za-z0-9_-]+)/g)].map(m => m[1]));
+  const missingTest = [...testIds].filter(id => !renderedIds.has(id));
+  assert.deepEqual(missingTest, [], `scripts/test-venue.mjs 查詢的 DOM ID 不存在於 venue-ui.mjs 渲染結果：${missingTest.join(", ")}`);
+});
+
+test("LyricsStore.validate 強制執行反拍拍手慣例（acts 含 clap，call 寫「反拍」）", () => {
+  const base = { id: "t", youtubeId: "abcdefghijk", duration: 60 };
+  const ok = LyricsStore.validate({ ...base, lyrics: [{ time: 1, jp: "（間奏）", tr: "", acts: ["clap"], call: "反拍" }] });
+  assert.deepEqual(ok.errors, []);
+
+  const missingClap = LyricsStore.validate({ ...base, lyrics: [{ time: 1, jp: "（間奏）", tr: "", acts: ["call"], call: "反拍" }] });
+  assert.ok(missingClap.errors.some(e => e.includes("clap")), `預期拒絕缺少 clap 的反拍標記，收到：${missingClap.errors}`);
+
+  const englishOffbeat = LyricsStore.validate({ ...base, lyrics: [{ time: 1, jp: "（間奏）", tr: "", acts: ["clap"], call: "offbeat" }] });
+  assert.ok(englishOffbeat.errors.some(e => e.includes("反拍")), `預期拒絕英文 offbeat，收到：${englishOffbeat.errors}`);
+});
