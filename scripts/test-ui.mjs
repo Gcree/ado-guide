@@ -503,11 +503,13 @@ await test("練習工具列：速度、選單（電腦浮出）", async page => 
   await page.waitForFunction(() => !document.getElementById("moreDlg").open);
 });
 
-await test("練習工具列：手機在底部，選單從下面拉出", async page => {
+await test("練習工具列：手機是右下角的圓鈕直排，選單從下面拉出", async page => {
   await openSong(page, "#usseewa");
-  const dock = await page.evaluate(() => { const r = document.getElementById("dock").getBoundingClientRect(); return [Math.round(r.bottom), innerHeight, getComputedStyle(document.getElementById("dock")).position]; });
-  assert.equal(dock[2], "fixed"); assert.ok(Math.abs(dock[0] - dock[1]) <= 1, `工具列要貼著畫面底部：${dock}`);
-  assert.equal(await page.isVisible("#toolLoop"), true, "手機的重複這句在底部工具列");
+  const dock = await page.evaluate(() => { const r = document.getElementById("dock").getBoundingClientRect(); return { bottom: Math.round(r.bottom), right: Math.round(r.right), w: Math.round(r.width), h: Math.round(r.height), vw: innerWidth, vh: innerHeight, pos: getComputedStyle(document.getElementById("dock")).position }; });
+  assert.equal(dock.pos, "fixed");
+  assert.ok(dock.vh - dock.bottom <= 40 && dock.vw - dock.right <= 24, `工具列要靠在畫面右下角：${JSON.stringify(dock)}`);
+  assert.ok(dock.h > dock.w * 3, `工具列要直排：${JSON.stringify(dock)}`);
+  assert.equal(await page.isVisible("#toolLoop"), true, "手機的重複這句在右側圓鈕直排");
   await page.click("#dockMore");
   await page.waitForFunction(() => document.getElementById("moreDlg").open);
   assert.equal(await page.evaluate(() => document.getElementById("moreDlg").classList.contains("as-sheet")), true);

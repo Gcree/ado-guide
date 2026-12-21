@@ -3672,13 +3672,15 @@
   const cueBeatsEl = document.getElementById("cueBeats"), cueBeatEls = cueBeatsEl ? [...cueBeatsEl.querySelectorAll("i")] : [];
   // ── 電腦版提示框下半部：「接下來」清單＋整首應援時間軸。框夠高才顯示，框矮時只留大字提醒 ──
   const cueMore = document.getElementById("cueMore"), cueUpWrap = document.getElementById("cueUpWrap"), cueUp = document.getElementById("cueUp"), cueTrack = document.getElementById("cueTrack"), miniCueTrack = document.getElementById("miniCueTrack");
-  let trackSig = "", trackDur = 0, upHtml = "";
+  // 手機弧形進度條兩端的時間：左邊已播、右邊剩餘（只在秒數變了才改字）
+  const mctNow = document.getElementById("mctNow"), mctLeft = document.getElementById("mctLeft");
+  let trackSig = "", trackDur = 0, upHtml = "", lastMctSec = -1;
   // 時間軸：每段動作依歌詞時間畫成色塊（同一個動作連續的句子併成一段）；同步寫入桌機 #cueTrack 與手機迷你 #miniCueTrack
   function buildTrack() {
     const d = DUR();
     const sig = S && LINES.length && TAGGED && d > 0 ? `${S.id}|${Math.round(d)}|${LINES.length}|${LINES[0].t}|${LINES[LINES.length - 1].t}` : "";
     if (sig === trackSig) return;
-    trackSig = sig; trackDur = d;
+    trackSig = sig; trackDur = d; lastMctSec = -1;
     if (!sig) {
       cueTrack.innerHTML = "";
       if (miniCueTrack) { miniCueTrack.innerHTML = ""; miniCueTrack.hidden = true; }
@@ -3718,6 +3720,14 @@
       const pStr = p.toFixed(4);
       if (!cueMore.hidden && !cueTrack.classList.contains("is-scrubbing")) cueTrack.style.setProperty("--p", pStr);
       if (miniCueTrack && !miniCueTrack.hidden && !miniCueTrack.classList.contains("is-scrubbing")) miniCueTrack.style.setProperty("--p", pStr);
+      if (mctNow && miniCueTrack && !miniCueTrack.hidden) {
+        const sec = Math.floor(Math.max(0, t));
+        if (sec !== lastMctSec) {
+          lastMctSec = sec;
+          mctNow.textContent = fmt(sec);
+          mctLeft.textContent = `-${fmt(Math.max(0, Math.ceil(trackDur - sec)))}`;
+        }
+      }
       const pct = Math.round(p * 100);
       if (pct !== lastTrackPct) {
         lastTrackPct = pct;
