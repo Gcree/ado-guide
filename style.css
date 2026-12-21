@@ -24968,37 +24968,41 @@ body.immersive-mode .ln-loop {
   display: none;
 }
 
-/* ══ 手機直拿練習頁「造型式」版面：MV 底邊彎成弧線、應援時間軸沿弧線走、歌詞放大置中、工具列改成右側圓鈕直排 ══
+/* ══ 手機直拿練習頁「造型式」版面：MV 下緣蓋一片弧形、應援時間軸沿弧線走、歌詞放大置中、工具列改成右側圓鈕直排 ══
    只改樣式：按鈕、時間軸、歌詞的 DOM 與行為都沒變（時間軸點擊仍以左右位置換算時間，弧線是 y = 底 − k·x² 的拋物線，左右位置一一對應）
-   幾何：MV 遮罩 viewBox 160×90，右下角往上收 11% 寬；時間軸盒子 7:1，弧線從 (0.7%, 94%) 拉到 (99.3%, 10%) */
+   影片本身不裁切、不改排版（iOS Safari 上把 .mv 改 flex＋遮罩 iframe 會讓影片一直被撐大），弧形與時間軸都是疊上去的絕對定位
+   幾何：弧形 viewBox 160×90，左端離底 4.5% 寬、右端再往上 11% 寬；時間軸盒子 7:1，弧線從 (0.7%, 94%) 拉到 (99.3%, 10%) */
 .mct-time {
   display: none;
 }
 
 @media (max-width: 900px) and (min-height: 501px) {
   body.on-song:not(.immersive-mode) .mv {
-    display: flex;
-    flex-direction: column;
     border-bottom: 0;
   }
 
-  body.on-song:not(.immersive-mode) .mv .screen {
-    order: 0;
-    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 90' preserveAspectRatio='none'%3E%3Cpath d='M0 0H160V72.4Q80 90 0 90Z'/%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat;
-    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 90' preserveAspectRatio='none'%3E%3Cpath d='M0 0H160V72.4Q80 90 0 90Z'/%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat;
+  /* 影片本身維持原本 16:9 大小、不裁切；弧形是一片底色蓋在影片下緣（不擋點擊） */
+  body.on-song:not(.immersive-mode) .mv .screen::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    pointer-events: none;
+    background: var(--ground);
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 90' preserveAspectRatio='none'%3E%3Cpath d='M0 82.8Q80 82.8 160 65.2V90H0Z'/%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 90' preserveAspectRatio='none'%3E%3Cpath d='M0 82.8Q80 82.8 160 65.2V90H0Z'/%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat;
   }
 
-  body.on-song:not(.immersive-mode) .mv .clipbar { order: 3; }
-  body.on-song:not(.immersive-mode) .mv .mvbar { order: 4; }
-
-  /* 弧形時間軸：盒子疊在 MV 底邊上（margin 百分比以 .mv 寬度計），左端留位置給已播時間 */
+  /* 弧形時間軸：絕對定位疊在影片下緣那片弧形上（margin 百分比以 .mv 寬度計：56.25% 是影片高、4.5% 是弧形左端高），左端留位置給已播時間 */
   body.on-song:not(.immersive-mode) .mv .mini-cue-track:not([hidden]) {
-    order: 1;
-    position: relative;
+    position: absolute;
     z-index: 3;
+    top: 0;
+    left: 50px;
+    right: 12px;
     height: auto;
     aspect-ratio: 7 / 1;
-    margin: calc(9px - .94 * (100% - 62px) / 7) 12px 0 50px;
+    margin: calc(51.75% + 9px - .94 * (100% - 62px) / 7) 0 0;
     border-radius: 0;
     background: transparent;
     box-shadow: none;
@@ -25060,9 +25064,11 @@ body.immersive-mode .ln-loop {
 
   /* 弧線兩端的時間：左邊已播、右邊剩餘（放在弧線右端下方的空角） */
   body.on-song:not(.immersive-mode) .mini-cue-track:not([hidden]) + .mct-time {
-    order: 2;
     display: block;
-    position: relative;
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
     height: 0;
     z-index: 3;
     pointer-events: none;
@@ -25081,12 +25087,12 @@ body.immersive-mode .ln-loop {
 
   body.on-song:not(.immersive-mode) .mct-time #mctNow {
     left: 12px;
-    margin-top: calc(-.06 * (100% - 62px) / 7 - 7px);
+    margin-top: calc(51.75% + 2px);
   }
 
   body.on-song:not(.immersive-mode) .mct-time #mctLeft {
     right: 12px;
-    margin-top: calc(-.9 * (100% - 62px) / 7 + 22px);
+    margin-top: calc(51.75% + 24px - .84 * (100% - 62px) / 7);
   }
 
   body.on-song:not(.immersive-mode) .mvbar {
