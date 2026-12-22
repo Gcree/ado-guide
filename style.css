@@ -547,7 +547,7 @@ main.col {
 /* 播完自動下一首：3.5 秒視覺倒數條（像素 Ado 揮手燈待機） */
 .next-up {
   position: fixed;
-  z-index: 28;
+  z-index: 32;
   left: 50%;
   bottom: max(24px, env(safe-area-inset-bottom, 0px));
   display: flex;

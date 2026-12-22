@@ -33,15 +33,39 @@ jobs:
           key: ${{ runner.os }}-npm-${{ hashFiles('package.json') }}
           restore-keys: |
             ${{ runner.os }}-npm-
+      - name: Detect changed areas
+        id: changes
+        run: |
+          if [ "${{ github.event_name }}" != "push" ] || [ "${{ github.event.before }}" = "0000000000000000000000000000000000000000" ] || ! git cat-file -e "${{ github.event.before }}^{commit}" 2>/dev/null; then
+            echo "ui=true" >> "$GITHUB_OUTPUT"
+            echo "stage3d=true" >> "$GITHUB_OUTPUT"
+            echo "Full verify (event=${{ github.event_name }})"
+            exit 0
+          fi
+          CHANGED=$(git diff --name-only "${{ github.event.before }}" "${{ github.sha }}")
+          echo "Changed files:"
+          echo "$CHANGED"
+          if echo "$CHANGED" | grep -Eq '^(index\.html|app\.js|style\.css|i18n\.js|sw\.js|manifest\.webmanifest|apple-previews\.js|karaoke-sources\.js|package\.json|js/|shared/|scripts/|venues/|assets/|\.github/workflows/pages\.yml)'; then
+            echo "ui=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ui=false" >> "$GITHUB_OUTPUT"
+          fi
+          if echo "$CHANGED" | grep -Eq '^(tools/stage3d/|assets/(stage3d|venue3d)\.js|venues/|scripts/check-stage3d\.mjs)'; then
+            echo "stage3d=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "stage3d=false" >> "$GITHUB_OUTPUT"
+          fi
       - name: Install dependencies
         run: npm install --no-package-lock
       # 瀏覽器快取跟著實際裝到的 Playwright 版本走：沒有 lock 檔，package.json 沒改 Playwright 也可能升版，
       # 用 package.json 當 key 會命中舊版瀏覽器、跳過安裝，UI 測試就找不到瀏覽器（2026-12-18、19 兩次發布因此失敗）
       - name: Playwright version
         id: pw-ver
+        if: steps.changes.outputs.ui == 'true'
         run: echo "v=$(node -p "require('playwright/package.json').version")" >> "$GITHUB_OUTPUT"
       - name: Cache Playwright browsers
         id: pw-cache
+        if: steps.changes.outputs.ui == 'true'
         uses: actions/cache@v4
         with:
           path: ~/.cache/ms-playwright
@@ -49,13 +73,16 @@ jobs:
       - name: Check data
         run: npm run check
       - name: Cache stage3d npm
+        if: steps.changes.outputs.stage3d == 'true'
         uses: actions/cache@v4
         with:
           path: tools/stage3d/node_modules
           key: ${{ runner.os }}-stage3d-${{ hashFiles('tools/stage3d/package-lock.json') }}
       - name: Install stage3d dependencies
+        if: steps.changes.outputs.stage3d == 'true'
         run: npm ci --prefix tools/stage3d
       - name: Check stage3d bundles
+        if: steps.changes.outputs.stage3d == 'true'
         run: npm run check:stage3d
       - name: Test karaoke
         run: npm run test:karaoke
@@ -68,13 +95,14 @@ jobs:
       - name: Build
         run: npm run build
       - name: Install Playwright browser
-        if: steps.pw-cache.outputs.cache-hit != 'true'
+        if: steps.changes.outputs.ui == 'true' && steps.pw-cache.outputs.cache-hit != 'true'
         run: npx playwright install --with-deps chromium-headless-shell
       - name: Install Playwright system deps
-        if: steps.pw-cache.outputs.cache-hit == 'true'
+        if: steps.changes.outputs.ui == 'true' && steps.pw-cache.outputs.cache-hit == 'true'
         run: npx playwright install-deps chromium-headless-shell
-      # 畫面冒煙測試：開建置好的網站走一遍首頁、歌曲頁、分享、測驗模式、離線；沒過就不發布
+      # 畫面冒煙測試：僅在修改前端／建置／測試檔案或 PR 時執行；純改歌單／歌詞資料時跳過以加速部署
       - name: UI test
+        if: steps.changes.outputs.ui == 'true'
         run: npm run test:ui
       # 3D 場館頁冒煙測試（npm run test:venue）不在這裡跑：CI 沒有顯卡、用軟體算 3D，一幀要將近一秒，
       # 開演、LED、影片這類有時間限制的項目一直逾時。改到場館、3D 時在本機跑（見 CLAUDE.md「發布」）
