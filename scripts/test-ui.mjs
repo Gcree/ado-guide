@@ -50,6 +50,7 @@ setTimeout(() => window.onYouTubeIframeAPIReady && window.onYouTubeIframeAPIRead
 
 const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || undefined });
 let failed = 0, passed = 0;
+const queue = [];
 function checkSync(name, fn) {
   try {
     fn();
@@ -58,7 +59,10 @@ function checkSync(name, fn) {
     console.log(`  ✗ ${name}\n    ${String(e.message).split("\n").join("\n    ")}`); failed++;
   }
 }
-async function test(name, fn, ctxOpts = {}) {
+function test(name, fn, ctxOpts = {}) {
+  queue.push({ name, fn, ctxOpts });
+}
+async function runOne({ name, fn, ctxOpts }) {
   const ctx = await browser.newContext({ serviceWorkers: "block", ...ctxOpts });
   await ctx.route("**/*", route => {
     const u = route.request().url();
@@ -1699,7 +1703,16 @@ await test("試聽條：巡演頁、新手須知頁也能試聽；手機版墊�
   await page.evaluate(() => scrollBy(0, 1));
   await btn.click({ force: true });
   await page.waitForFunction(() => document.getElementById("pvBar")?.classList.contains("is-on"));
-  await page.waitForTimeout(600);
+  await page.waitForFunction(() => {
+    const bar = document.getElementById("pvBar");
+    if (!bar) return false;
+    const br = bar.getBoundingClientRect();
+    const el = document.getElementById("tourLocal");
+    if (!el) return br.bottom <= innerHeight && br.top > 400;
+    const r = el.getBoundingClientRect(), cs = getComputedStyle(el);
+    const navVisible = cs.position === "fixed" && +cs.opacity > .05 && r.top < innerHeight && r.top > innerHeight / 2;
+    return br.bottom <= innerHeight && br.top > 400 && (!navVisible || br.bottom <= r.top + 1);
+  }, null, { timeout: 3000 });
   const st = await pvState(page);
   assert.equal(st.title, t);
   const nav = await page.evaluate(() => { const el = document.getElementById("tourLocal"); if (!el) return null; const r = el.getBoundingClientRect(), cs = getComputedStyle(el); return cs.position === "fixed" && +cs.opacity > .05 && r.top < innerHeight && r.top > innerHeight / 2 ? r.top : null; });
@@ -1872,6 +1885,12 @@ await test("像素 Ado 與倒數強化：多色跟拍變色、高潮閃星、主
   await page.fill("#listQ", "完全找不到這首歌xyz");
   assert.equal(await page.locator("#songEmpty .ap-cameo-search").count(), 1, "搜尋無結果應出現放大鏡像素 Ado");
 });
+
+const CONCURRENCY = Math.max(1, Number(process.env.UI_TEST_CONCURRENCY) || 4);
+let nextIdx = 0;
+await Promise.all(Array.from({ length: Math.min(CONCURRENCY, queue.length) }, async () => {
+  while (nextIdx < queue.length) await runOne(queue[nextIdx++]);
+}));
 
 await browser.close();
 server.close();

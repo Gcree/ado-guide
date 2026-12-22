@@ -1,4 +1,4 @@
-# 推到 main 就建置（每首歌一頁、網站地圖）並發布到 GitHub Pages；PR 僅執行驗證
+# 推到 main 就建置（每首歌一頁、網站地圖）並快速發布到 GitHub Pages；UI 冒煙測試在背景平行跑（PR 仍會擋合併）
 name: Deploy to GitHub Pages
 
 on:
@@ -16,8 +16,10 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  verify:
+  build:
     runs-on: ubuntu-latest
+    outputs:
+      ui: ${{ steps.changes.outputs.ui }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -57,19 +59,6 @@ jobs:
           fi
       - name: Install dependencies
         run: npm install --no-package-lock
-      # 瀏覽器快取跟著實際裝到的 Playwright 版本走：沒有 lock 檔，package.json 沒改 Playwright 也可能升版，
-      # 用 package.json 當 key 會命中舊版瀏覽器、跳過安裝，UI 測試就找不到瀏覽器（2026-12-18、19 兩次發布因此失敗）
-      - name: Playwright version
-        id: pw-ver
-        if: steps.changes.outputs.ui == 'true'
-        run: echo "v=$(node -p "require('playwright/package.json').version")" >> "$GITHUB_OUTPUT"
-      - name: Cache Playwright browsers
-        id: pw-cache
-        if: steps.changes.outputs.ui == 'true'
-        uses: actions/cache@v4
-        with:
-          path: ~/.cache/ms-playwright
-          key: ${{ runner.os }}-playwright-${{ steps.pw-ver.outputs.v }}
       - name: Check data
         run: npm run check
       - name: Cache stage3d npm
@@ -94,18 +83,6 @@ jobs:
         run: npm run romaji
       - name: Build
         run: npm run build
-      - name: Install Playwright browser
-        if: steps.changes.outputs.ui == 'true' && steps.pw-cache.outputs.cache-hit != 'true'
-        run: npx playwright install --with-deps chromium-headless-shell
-      - name: Install Playwright system deps
-        if: steps.changes.outputs.ui == 'true' && steps.pw-cache.outputs.cache-hit == 'true'
-        run: npx playwright install-deps chromium-headless-shell
-      # 畫面冒煙測試：僅在修改前端／建置／測試檔案或 PR 時執行；純改歌單／歌詞資料時跳過以加速部署
-      - name: UI test
-        if: steps.changes.outputs.ui == 'true'
-        run: npm run test:ui
-      # 3D 場館頁冒煙測試（npm run test:venue）不在這裡跑：CI 沒有顯卡、用軟體算 3D，一幀要將近一秒，
-      # 開演、LED、影片這類有時間限制的項目一直逾時。改到場館、3D 時在本機跑（見 CLAUDE.md「發布」）
       - name: Upload Pages artifact
         if: github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@v5
@@ -113,7 +90,7 @@ jobs:
           path: dist
 
   deploy:
-    needs: verify
+    needs: build
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     permissions:
@@ -126,3 +103,47 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v5
+
+  # 畫面冒煙測試：與 deploy 平行跑（不卡 main 上線，PR 仍會擋合併）；純改歌單／歌詞資料時跳過
+  # 3D 場館頁冒煙測試（npm run test:venue）不在這裡跑：CI 無顯卡，改到場館、3D 時在本機跑（見 CLAUDE.md）
+  ui-test:
+    needs: build
+    if: needs.build.outputs.ui == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Cache npm
+        uses: actions/cache@v4
+        with:
+          path: ~/.npm
+          key: ${{ runner.os }}-npm-${{ hashFiles('package.json') }}
+          restore-keys: |
+            ${{ runner.os }}-npm-
+      - name: Install dependencies
+        run: npm install --no-package-lock
+      - name: Playwright version
+        id: pw-ver
+        run: echo "v=$(node -p "require('playwright/package.json').version")" >> "$GITHUB_OUTPUT"
+      - name: Cache Playwright browsers
+        id: pw-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ steps.pw-ver.outputs.v }}
+      - name: Build
+        run: npm run build
+      - name: Install Playwright browser
+        if: steps.pw-cache.outputs.cache-hit != 'true'
+        run: npx playwright install --with-deps chromium-headless-shell
+      - name: Install Playwright system deps
+        if: steps.pw-cache.outputs.cache-hit == 'true'
+        run: npx playwright install-deps chromium-headless-shell
+      - name: UI test
+        env:
+          UI_TEST_CONCURRENCY: "4"
+        run: npm run test:ui
