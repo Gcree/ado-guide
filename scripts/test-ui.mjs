@@ -741,6 +741,7 @@ await test("Live 合輯片段（LIVE_VIDEOS start/end）：tsumitobatsu 預設 L
   await openSong(page, "#tsumitobatsu");
   assert.equal(await page.isVisible("#videoSourcePill"), true);
   assert.equal(await page.getAttribute('[data-video-source="live"]', "aria-pressed"), "true");
+  await page.waitForFunction(() => !document.getElementById("clipBar")?.hidden);
   assert.equal(await page.isVisible("#clipBar"), true, "合輯片段應顯示單曲控制列 #clipBar");
   const init1 = await page.evaluate(() => window.__ytInit);
   assert.equal(init1.videoId, "mYJshNOfv_w");
