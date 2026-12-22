@@ -907,7 +907,7 @@ checkSync("建置產物檢查：多語 manifest、字型剝離、karaoke JSON、
   const sitemap = fs.readFileSync(path.join(dir, "sitemap.xml"), "utf8");
   assert.equal(sitemap.includes("https://ado.kuti.cc/song/show/"), true, "sitemap 應包含已確認應援的歌曲頁");
   assert.equal(sitemap.includes("https://ado.kuti.cc/song/renaesaiban/"), false, "sitemap 不應包含無應援資料的 hold 頁");
-  assert.equal(sitemap.includes("https://ado.kuti.cc/song/unknownmothergoose/"), false, "sitemap 不應包含尚未發行的預留曲");
+  assert.equal(sitemap.includes("https://ado.kuti.cc/song/gerende/"), false, "sitemap 不應包含尚未發行的預留曲");
 
   const showSongHtml = fs.readFileSync(path.join(dir, "song/show/index.html"), "utf8");
   assert.equal(showSongHtml.includes('<meta name="robots" content="index, follow'), true, "已確認歌曲頁應為 index, follow");
@@ -926,7 +926,7 @@ checkSync("建置產物檢查：多語 manifest、字型剝離、karaoke JSON、
   const homeZhHtml = fs.readFileSync(path.join(dir, "index.html"), "utf8");
   assert.equal(homeZhHtml.includes('"@type":"FAQPage"'), true, "首頁有可見 FAQ，應保留 FAQPage JSON-LD");
 
-  for (const rel of ["song/renaesaiban/index.html", "en/song/renaesaiban/index.html", "jp/song/renaesaiban/index.html", "song/unknownmothergoose/index.html"]) {
+  for (const rel of ["song/renaesaiban/index.html", "en/song/renaesaiban/index.html", "jp/song/renaesaiban/index.html", "song/gerende/index.html"]) {
     const h = fs.readFileSync(path.join(dir, rel), "utf8");
     assert.equal(h.includes('<meta name="robots" content="noindex, follow">'), true, `${rel} 應標記 noindex, follow`);
   }
@@ -1052,7 +1052,7 @@ checkSync("攻略＆手燈小抄（guide/）：三語輸出、sitemap、hreflang
     const ids = [...h.matchAll(/<a class="guide-pill-song(?: is-must)?" href="song\/([^/]+)\/"/g)].map(m => m[1]);
     assert.equal(new Set(ids).size, ids.length, `${p.rel} 手燈顏色不應重複`);
     assert.deepEqual([...ids].sort(), [...indexableIds].sort(), `${p.rel} 手燈顏色應涵蓋全部可索引的歌`);
-    assert.equal(ids.includes("renaesaiban") || ids.includes("unknownmothergoose"), false, `${p.rel} 手燈顏色不應包含整理中或未發行的歌`);
+    assert.equal(ids.includes("renaesaiban") || ids.includes("gerende"), false, `${p.rel} 手燈顏色不應包含整理中或未發行的歌`);
     // 一個主色一張卡，照 PEN_ORDER 排，每張有可直接連結的 id、一支那個顏色的手燈
     const rowTags = [...h.matchAll(/<section class="guide-color" id="([\w-]+)" data-g="([^"]+)"/g)].map(m => ({ id: m[1], k: m[2] }));
     const rowKeys = rowTags.map(c => c.k);
@@ -1086,11 +1086,11 @@ checkSync("攻略＆手燈小抄（guide/）：三語輸出、sitemap、hreflang
   assert.deepEqual(longEn, [], "英文歌曲頁 <title> 不應超過 60 字");
 });
 
-await test("預留曲目（#unknownmothergoose）：顯示 #vstatus、#cardYt 不含 watch?v=、無空 ytimg 網址", async page => {
-  await page.goto(BASE + "#unknownmothergoose");
+await test("預留曲目（#gerende）：顯示 #vstatus、#cardYt 不含 watch?v=、無空 ytimg 網址", async page => {
+  await page.goto(BASE + "#gerende");
   await page.waitForFunction(() =>
     !document.getElementById("song").hidden &&
-    /アンノウン・マザーグース/.test(document.getElementById("sTitle")?.textContent || "") &&
+    /ゲレンデがとけるほど恋したい/.test(document.getElementById("sTitle")?.textContent || "") &&
     !document.getElementById("vstatus").hidden
   );
   assert.equal(await page.isVisible("#vstatus"), true);
@@ -1541,13 +1541,13 @@ await test("無障礙（A11y）稽核：圖片 alt、按鈕名稱、表單標籤
   await openSong(page, "#usseewa");
   await auditPage("歌曲頁 #usseewa");
 
-  await page.goto(BASE + "#unknownmothergoose");
+  await page.goto(BASE + "#gerende");
   await page.waitForFunction(() =>
     !document.getElementById("song").hidden &&
     !document.getElementById("vstatus").hidden &&
-    /アンノウン・マザーグース/.test(document.getElementById("sTitle")?.textContent || "")
+    /ゲレンデがとけるほど恋したい/.test(document.getElementById("sTitle")?.textContent || "")
   );
-  await auditPage("預留曲目頁 #unknownmothergoose");
+  await auditPage("預留曲目頁 #gerende");
 
   // 攻略＆手燈小抄：深色、淺色各稽核一次（禁令那塊、色票表膠囊的對比都在裡面）
   await page.evaluate(() => localStorage.setItem("theme", "dark"));
