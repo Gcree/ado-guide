@@ -99,7 +99,7 @@
     { id: "brain", ja: "BRAIN", zh: "BRAIN", en: "BRAIN", ro: "BRAIN", date: "2026-11-14", yt: "wodpaLwL7II", len: "2:37", hold: true, cover: true  },
     { id: "fairytale", ja: "Fairytale,", zh: "Fairytale,", en: "Fairytale,", ro: "Fairytale,", date: "2026-08-25", yt: "MhViuFoLkbs", len: "4:59", hold: true, cover: true  },
     { id: "eaasou", ja: "え？あぁ、そう。", zh: "え？あぁ、そう。", en: "え？あぁ、そう。", ro: "E? Aa, Sou.", date: "2026-03-31", yt: "u_xepAGGEGM", len: "3:14", hold: true, cover: true  },
-    { id: "kuchibashi", ja: "くちばしにチェリー", zh: "くちばしにチェリー", en: "くちばしにチェリー", ro: "Kuchibashi ni Cherry", date: "2026-03-10", yt: "-jJ5YUW1p0o", len: "4:20", hold: true, cover: true  },
+    { id: "kuchibashi", ja: "くちばしにチェリー", zh: "くちばしにチェリー", en: "くちばしにチェリー", ro: "Kuchibashi ni Cherry", date: "2026-03-10", yt: "D01v6U-3TfY", len: "4:18", hold: true, cover: true  },
     { id: "suiseiressha", ja: "彗星列車のベルが鳴る", zh: "彗星列車のベルが鳴る", en: "彗星列車のベルが鳴る", ro: "Suisei Ressha no Bell ga Naru", date: "2025-12-12", yt: "j3nwow5QXkw", len: "4:27", hold: true, cover: true  },
     { id: "wakaisayyo", ja: "和解Say Yo!", zh: "和解Say Yo!", en: "和解Say Yo!", ro: "Wakai Say Yo!", date: "2025-10-24", yt: "ErQTJSkle9g", len: "3:31", hold: true, collab: true  },
     { id: "yuukinoreason", ja: "勇気のReason", zh: "勇気のReason", en: "勇気のReason", ro: "Yuuki no Reason", date: "2025-10-04", yt: "JC0R7B3VRiA", len: "3:51", hold: true, cover: true  },

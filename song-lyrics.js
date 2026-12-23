@@ -24366,8 +24366,8 @@
   {
     "id": "kuchibashi",
     "title": "くちばしにチェリー",
-    "youtubeId": "-jJ5YUW1p0o",
-    "duration": 260,
+    "youtubeId": "D01v6U-3TfY",
+    "duration": 258,
     "lyrics": [
       {
         "time": 24.96,
@@ -24554,7 +24554,7 @@
         "time": 201.34,
         "jp": "（尾奏）",
         "tr": "",
-        "duration": 58.66
+        "duration": 56.66
       }
     ]
   },
