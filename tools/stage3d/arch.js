@@ -2,14 +2,15 @@
 //   前排玻璃＋金屬扶手欄杆、淡灰混凝土樓板前緣樑（Fascia）與低層看台落地裙牆、下層封實背陰通道牆＋混凝土壁柱、
 //   看台兩端實心收邊側牆（Side Caps）、室內場館低層環形角牆封閉、
 //   雙踏階混凝土區間與區內走道樓梯＋微亮安全條、後段進場通道門洞（Vomitory）與轉播室、
-//   室內凹頂桁架結構與頂棚燈陣列（ceilingGroup）、舞台燈架與曲線吊掛音響（Line Array）、
-//   大型露天體育場外圈結構柱與環形屋頂棚架、以及場內延遲音響塔（Delay Towers）與控台（FOH）。
+//   舞台燈架與曲線吊掛音響（Line Array）、大型露天體育場外圈結構柱與環形屋頂棚架（ceilingGroup，尺寸讀 venue.shell.canopy）、
+//   以及場內延遲音響塔（Delay Towers）與控台（FOH）。室內場館的屋頂、鋼構、頂棚燈在 shell.js。
 // 所有物件建立前都會用空間網格（seatClear）檢查是否碰觸任何座位，確保不穿模、不卡在座位上；
 // 全部用 InstancedMesh 批次繪製且關閉 raycast，確保不吃掉座位點擊事件、極少 draw call。
 import {
-  BoxGeometry, PlaneGeometry, CylinderGeometry, Group, InstancedMesh, Object3D,
-  MeshLambertMaterial, MeshBasicMaterial, FrontSide, DoubleSide, Color, BufferAttribute
+  BoxGeometry, PlaneGeometry, Group, InstancedMesh, Object3D,
+  MeshLambertMaterial, MeshBasicMaterial, FrontSide, Color, BufferAttribute
 } from "three";
+import { roofY as calcRoofY } from "./roof.js";
 
 const noRay = () => {};
 
@@ -261,6 +262,7 @@ export function collectVenueArch({ venue, prod, seats, zStage, big }) {
   }
 
   const d = new Object3D();
+  d.rotation.order = "YXZ";   // 先繞方塊自己的 x 軸傾斜（rx）再轉方位（yaw）；預設的 XYZ 會變成繞場館的 x 軸傾斜
   const pushM = (arr, x, y, z, yaw, sx, sy, sz, rx = 0) => {
     d.position.set(x, y, z);
     d.rotation.set(rx, yaw, 0);
@@ -275,16 +277,30 @@ export function collectVenueArch({ venue, prod, seats, zStage, big }) {
   const vomTunnels = [], vomHeaders = [], vomSigns = [];
   const cols = [], trusses = [], canopies = [], canopyLips = [];
   const darkMetal = [], spkBoxes = [], beacons = [], fohParts = [], fohGlow = [];
-  const ceilingTrusses = [], ceilingLights = [], stageRig = [];
+  const stageRig = [];
 
   const shell = venue.shell || { walls: { x: 57, z: 62 }, roof: { y0: 25, k: 0 } };
   const roof = shell.roof || { y0: 25, k: 0 };
-  const roofY = (x, z) => roof.y0 + (roof.k || 0) * (x * x + z * z);
+  const roofY = (x, z) => calcRoofY(venue, x, z);
   const openRoof = !!roof.open;
   const roofCap = roof.y0 ? roof.y0 - 3 : maxStandY + 14;
   const canopyY = Math.min(roofCap, maxStandY + 13);
   const outerThresh = maxStandY < 8 ? 0 : maxStandY * 0.65;
   let outerIdx = 0;
+  // 露天棚頂：外緣高 outerY、往場內伸 depth、內緣高 innerY（場館沒寫就用看台高度推一個水平的）
+  const canopy = shell.canopy || { depth: 28, outerY: canopyY, innerY: canopyY };
+  const canopyOut = 2.2;   // 外緣（結構柱）在最後一排後面幾公尺
+  // 正後方還有更高一段看台的不算最外圈（日產 2F 分前後兩段，前段也長棚頂的話會疊兩層、柱子立在看台中間）
+  const isOutermost = part => {
+    const rb = part.rows[part.rows.length - 1];
+    return !parts.some(q => {
+      const qb = q.rows[q.rows.length - 1];
+      if (qb.y <= rb.y || qb.nx * rb.nx + qb.nz * rb.nz < 0.9) return false;
+      const dx = qb.px - rb.px, dz = qb.pz - rb.pz;
+      const back = -(dx * rb.nx + dz * rb.nz), side = Math.abs(dx * rb.ax + dz * rb.az);
+      return back > 1 && back < 40 && side < part.partW / 2;
+    });
+  };
 
   // 記錄已建立的前緣護牆位置，供場館地板角落補牆時避免重複疊出 Z-fighting
   const frontWallLines = [];
@@ -593,19 +609,26 @@ export function collectVenueArch({ venue, prod, seats, zStage, big }) {
       }
     }
 
-    // 4. 露天體育場外圈結構柱與環形屋頂棚架（僅限露天場館；密閉巨蛋改由 ceilingGroup 繪製完整穹頂桁架）
-    if (openRoof && rb.y >= outerThresh) {
-      if (outerIdx % 2 === 0) {
-        const cx = rb.px - rb.nx * 2.2, cz = rb.pz - rb.nz * 2.2;
-        if (seatClear(cx, cz, rb.yaw, 0.7, 0.8, 0, canopyY)) {
-          pushM(cols, cx, canopyY / 2, cz, rb.yaw, 1.15, canopyY, 1.35);
-          pushM(trusses, rb.px + rb.nx * 11.4, canopyY + 0.35, rb.pz + rb.nz * 11.4, rb.yaw, 0.55, 0.75, 28);
+    // 4. 露天體育場外圈結構柱與環形屋頂棚架（僅限露天場館；室內屋頂在 shell.js）
+    //   從最後一排後面的結構柱往場內伸 canopy.depth，外緣 outerY 往下斜到內緣 innerY。
+    //   方塊自己的 +z 朝場內，rx 為正時 +z 端往下（y' = -z·sin rx）
+    if (openRoof && rb.y >= outerThresh && isOutermost(part)) {
+      const { depth: canopyD, outerY, innerY } = canopy;
+      const slope = Math.atan2(outerY - innerY, canopyD);
+      const slabLen = Math.hypot(canopyD, outerY - innerY);
+      const midY = (outerY + innerY) / 2, midOff = canopyD / 2 - canopyOut, lipOff = canopyD - canopyOut;
+      // 結構柱每兩區一支；一區超過 15m 寬（日產）就每區一支
+      if (fullW > 15 || outerIdx % 2 === 0) {
+        const cx = rb.px - rb.nx * canopyOut, cz = rb.pz - rb.nz * canopyOut;
+        if (seatClear(cx, cz, rb.yaw, 0.7, 0.8, 0, outerY)) {
+          pushM(cols, cx, outerY / 2, cz, rb.yaw, 1.15, outerY, 1.35);
+          pushM(trusses, rb.px + rb.nx * midOff, midY + 0.35, rb.pz + rb.nz * midOff, rb.yaw, 0.55, 0.75, slabLen, slope);
         }
       }
       const cw = fullW + 2.6;
       const cMid = bayCenter(rb, partMid, partMid);
-      pushM(canopies, cMid.x + rb.nx * 11.8, canopyY, cMid.z + rb.nz * 11.8, rb.yaw, cw, 1, 28);
-      pushM(canopyLips, cMid.x + rb.nx * 25.6, canopyY - 0.35, cMid.z + rb.nz * 25.6, rb.yaw, cw, 0.9, 0.45);
+      pushM(canopies, cMid.x + rb.nx * midOff, midY, cMid.z + rb.nz * midOff, rb.yaw, cw, 1, slabLen, slope);
+      pushM(canopyLips, cMid.x + rb.nx * lipOff, innerY - 0.35, cMid.z + rb.nz * lipOff, rb.yaw, cw, 0.9, 0.45);
       outerIdx++;
     }
   }
@@ -701,53 +724,7 @@ export function collectVenueArch({ venue, prod, seats, zStage, big }) {
     }
   }
 
-  // 6. 室內場館（含平頂展覽館／競技場／巨蛋）屋頂空間桁架與頂燈陣列（放進 ceilingGroup，俯瞰模式時自動隱藏）
-  if (!openRoof) {
-    const wx = shell.walls.x, wz = shell.walls.z;
-    const nxLines = 6, nzLines = 7, segs = 8;
-    const spanX = wx * 1.68, spanZ = wz * 1.68;
-    const xStart = -spanX / 2, zStart = -spanZ / 2;
-    const cs = Math.max(1, big * 0.9);
-    const trussDrop = 1.15 * cs;
-
-    // 縱向屋頂桁架（沿 z，貼合 roofY 曲線）
-    for (let ix = 0; ix < nxLines; ix++) {
-      const x = xStart + (spanX * ix) / (nxLines - 1);
-      for (let s = 0; s < segs; s++) {
-        const z0 = -wz * 0.9 + (wz * 1.8 * s) / segs;
-        const z1 = -wz * 0.9 + (wz * 1.8 * (s + 1)) / segs;
-        const y0 = roofY(x, z0) - 0.5 * cs, y1 = roofY(x, z1) - 0.5 * cs;
-        const len = Math.hypot(y1 - y0, z1 - z0);
-        const rx = -Math.atan2(y1 - y0, z1 - z0);
-        pushM(ceilingTrusses, x, (y0 + y1) / 2, (z0 + z1) / 2, 0, 0.34 * cs, 0.30 * cs, len, rx);
-        pushM(ceilingTrusses, x, (y0 + y1) / 2 - trussDrop, (z0 + z1) / 2, 0, 0.26 * cs, 0.24 * cs, len, rx);
-        pushM(ceilingTrusses, x, y0 - trussDrop / 2, z0, 0, 0.24 * cs, trussDrop, 0.24 * cs);
-      }
-    }
-    // 橫向屋頂桁架（沿 x，yaw = PI/2 使局部 z 指向 +x）
-    for (let iz = 0; iz < nzLines; iz++) {
-      const z = zStart + (spanZ * iz) / (nzLines - 1);
-      for (let s = 0; s < segs; s++) {
-        const x0 = -wx * 0.9 + (wx * 1.8 * s) / segs;
-        const x1 = -wx * 0.9 + (wx * 1.8 * (s + 1)) / segs;
-        const y0 = roofY(x0, z) - 0.5 * cs, y1 = roofY(x1, z) - 0.5 * cs;
-        const len = Math.hypot(y1 - y0, x1 - x0);
-        const rx = -Math.atan2(y1 - y0, x1 - x0);
-        pushM(ceilingTrusses, (x0 + x1) / 2, (y0 + y1) / 2, z, Math.PI / 2, 0.34 * cs, 0.30 * cs, len, rx);
-        pushM(ceilingTrusses, (x0 + x1) / 2, (y0 + y1) / 2 - trussDrop, z, Math.PI / 2, 0.26 * cs, 0.24 * cs, len, rx);
-      }
-    }
-    // 頂棚整齊照明燈盤（Downlights）
-    for (let ix = 0; ix < nxLines; ix++) {
-      const x = xStart + (spanX * ix) / (nxLines - 1);
-      for (let iz = 0; iz < nzLines; iz++) {
-        const z = zStart + (spanZ * iz) / (nzLines - 1);
-        pushM(ceilingLights, x, roofY(x, z) - 0.16 * cs, z, 0, 0.85 * cs, 0.08 * cs, 0.85 * cs);
-      }
-    }
-  }
-
-  // 7. 舞台上空輔助桁架與曲線吊掛主喇叭（Line-Array PA）
+  // 6. 舞台上空輔助桁架與曲線吊掛主喇叭（Line-Array PA）
   if (prod && prod.stage && !(prod.stage.hang && prod.stage.hang.length) && zStage) {
     const st = prod.stage;
     const scr = Array.isArray(prod.screens) ? prod.screens : [];
@@ -793,19 +770,19 @@ export function collectVenueArch({ venue, prod, seats, zStage, big }) {
     stairs, strips, vomTunnels, vomHeaders, vomSigns,
     cols, trusses, canopies, canopyLips,
     darkMetal, spkBoxes, beacons, fohParts, fohGlow,
-    ceilingTrusses, ceilingLights, stageRig
+    stageRig
   };
 }
 
 // 細節層：主鏡頭和比較鏡頭（cam2）要 enable 這一層才看得到；LED 的觀眾鏡頭（ccam，0 和 3）不拍
 const LAYER_DETAIL = 4;
 
-export function buildVenueArch({ scene, venue, prod, seats, zStage, big }) {
+// ceilingGroup：跟 shell.js 的室內屋頂共用的群組（俯瞰時整組隱藏），呼叫端自己加進 scene；沒傳就自己建一個加進去
+export function buildVenueArch({ scene, venue, prod, seats, zStage, big, ceilingGroup = null }) {
   const g = collectVenueArch({ venue, prod, seats, zStage, big });
   const box = new BoxGeometry(1, 1, 1);
   const canopyGeo = new PlaneGeometry(1, 1);
   canopyGeo.rotateX(Math.PI / 2);
-  const discGeo = new CylinderGeometry(0.5, 0.5, 1, 12);
 
   // 假的環境遮蔽：方塊下緣暗、上緣亮，用頂點色乘上 instanceColor
   const aoBox = new BoxGeometry(1, 1, 1);
@@ -854,10 +831,11 @@ export function buildVenueArch({ scene, venue, prod, seats, zStage, big }) {
   ];
   for (const m of meshes) if (m) scene.add(m);
 
-  const ceilingGroup = new Group();
+  if (!ceilingGroup) {
+    ceilingGroup = new Group();
+    scene.add(ceilingGroup);
+  }
   const cBatches = [
-    [box, new MeshLambertMaterial({ color: "#6a6f7a", side: DoubleSide }), g.ceilingTrusses],
-    [discGeo, new MeshBasicMaterial({ color: "#fff4e0", transparent: true, opacity: 0.95 }), g.ceilingLights],
     [box, new MeshLambertMaterial({ color: "#5a606c" }), g.trusses],
     [canopyGeo, new MeshBasicMaterial({ color: "#22252c", side: FrontSide }), g.canopies],
     [box, new MeshLambertMaterial({ color: "#3a3f4a" }), g.canopyLips]
@@ -866,7 +844,6 @@ export function buildVenueArch({ scene, venue, prod, seats, zStage, big }) {
     const m = makeInstanced(geo, mat, mats, LAYER_DETAIL);
     if (m) ceilingGroup.add(m);
   }
-  scene.add(ceilingGroup);
 
   return { ceilingGroup };
 }

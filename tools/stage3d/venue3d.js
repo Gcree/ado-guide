@@ -9,8 +9,8 @@
 import {
   WebGLRenderer, Scene, PerspectiveCamera, Color, Fog, Mesh, Group, InstancedMesh, Object3D, Vector3, Vector2, Raycaster,
   BoxGeometry, PlaneGeometry, CylinderGeometry, ConeGeometry, BufferGeometry, InstancedBufferGeometry, InstancedBufferAttribute, Float32BufferAttribute, Shape, ShapeGeometry,
-  MeshLambertMaterial, MeshStandardMaterial, MeshBasicMaterial, ShaderMaterial, LineBasicMaterial, LineSegments, SpriteMaterial, Sprite,
-  Points, PointsMaterial, HemisphereLight, DirectionalLight, PointLight, CanvasTexture, RepeatWrapping, SRGBColorSpace, AdditiveBlending, NoBlending, DoubleSide, BackSide, MathUtils, Matrix4, ACESFilmicToneMapping
+  MeshLambertMaterial, MeshStandardMaterial, MeshBasicMaterial, MeshMatcapMaterial, ShaderMaterial, SpriteMaterial, Sprite,
+  HemisphereLight, DirectionalLight, PointLight, CanvasTexture, RepeatWrapping, SRGBColorSpace, AdditiveBlending, NoBlending, DoubleSide, MathUtils, Matrix4, ACESFilmicToneMapping
 } from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { createUniforms, setPenUniforms, applyShowState } from "./fx/common.js";
@@ -22,6 +22,8 @@ import { createVenueFx } from "./fx/venue-fx.js";
 import { createImmersion } from "./fx/immersion.js";
 import { crowdGeo, headMaterial, stickMaterial } from "./fx/penlights.js";
 import { buildVenueArch } from "./arch.js";
+import { roofY as calcRoofY } from "./roof.js";
+import { buildVenueShell } from "./shell.js";
 
 const PEN = ["#5d9dfe", "#5fd4ff", "#f2efe8", "#ff4a5a", "#ff7ab8", "#a374ff", "#ffd84a", "#4ee08a"];
 // 樓層顏色：日本的場館寫 1F–4F；臺北大巨蛋照官方分層寫 B1（下層）、L2（中層）、L3（VIP）、L4、L5（上層）
@@ -100,7 +102,7 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
   camera.position.copy(overPos);
   camera.lookAt(overTarget);
 
-  const hemi = new HemisphereLight("#fff3e2", "#3a3b40", 1.6);
+  const hemi = new HemisphereLight("#fff3e2", "#a89f92", 1.6);        // 地面色＝地板反光，屋頂朝下那面靠它照亮
   scene.add(hemi);
   const key = new DirectionalLight("#fff6ea", 1.4);
   key.position.set(-30, 60, 40);
@@ -119,55 +121,22 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
   const floor = new Mesh(new ShapeGeometry(floorShape), new MeshStandardMaterial({ color: "#565960", map: floorTex, roughness: 0.88, metalness: 0.04 }));
   floor.rotation.x = -Math.PI / 2;
   scene.add(floor);
-  const ground = new Mesh(new PlaneGeometry(venue.shell.walls.x * 2, venue.shell.walls.z * 2), new MeshLambertMaterial({ color: "#1a1c22" }));
+  // 地面比外牆多 4m；圓形場館的圓心可能偏離原點（京瓷），要連偏移一起算才不會露出縫
+  const plan = venue.shell.plan || {};
+  const [pcx, pcz] = plan.center || [0, 0];
+  const gx = Math.max(venue.shell.walls.x, (plan.r || 0) + Math.abs(pcx)) + 4;
+  const gz = Math.max(venue.shell.walls.z, (plan.r || 0) + Math.abs(pcz)) + 4;
+  const ground = new Mesh(new PlaneGeometry(gx * 2, gz * 2), new MeshLambertMaterial({ color: "#1a1c22" }));
   ground.rotation.x = -Math.PI / 2;
   ground.position.y = -0.02;
   scene.add(ground);
 
-  // ── 外牆＋內凹屋頂（中間最低）：屋頂畫成桁架格線，看得出形狀又不擋光 ──
+  // ── 外牆、屋頂、鋼構、頂棚燈（露天是星點）：都在 shell.js；屋頂那組和 arch.js 的頂棚零件放 ceilingGroup，俯瞰時整組隱藏 ──
   const wx = venue.shell.walls.x, wz = venue.shell.walls.z, roof = venue.shell.roof;
-  const roofY = (x, z) => roof.y0 + roof.k * (x * x + z * z);
-  // 牆要高過屋頂最高的地方：屋頂內凹（有明）最高在角落、圓頂（大阪）最高在中間；牆頂那一面不然會變成一片低天花板
-  const wallH = Math.max(roofY(wx, wz), roofY(0, 0), roofY(wx, 0), roofY(0, wz)) + 1;
-  // 露天（roof.open，世運）：沒有外牆和屋頂，看台外面就是夜空星點
-  if (!roof.open) {
-    const wallTex = wallPanelTexture();
-    wallTex.repeat.set(Math.max(6, Math.round(wx / 6)), Math.max(3, Math.round(wallH / 8)));
-    const walls = new Mesh(new BoxGeometry(wx * 2, wallH, wz * 2), new MeshStandardMaterial({ color: "#4a4c52", map: wallTex, roughness: 0.90, metalness: 0.05, side: BackSide }));
-    walls.position.y = wallH / 2 - 0.05;
-    scene.add(walls);
-  } else {
-    const starPts = [];
-    for (let i = 0; i < (mobile ? 180 : 320); i++) {
-      const a = Math.sin(i * 12.9898) * 43758.5453, b = Math.sin(i * 78.233) * 43758.5453;
-      const th = (a - Math.floor(a)) * Math.PI * 2, ph = 0.14 + (b - Math.floor(b)) * 0.42;
-      const R = 210 * big;
-      starPts.push(Math.cos(th) * Math.cos(ph) * R, Math.sin(ph) * R + 20, Math.sin(th) * Math.cos(ph) * R);
-    }
-    const sg = new BufferGeometry();
-    sg.setAttribute("position", new Float32BufferAttribute(starPts, 3));
-    scene.add(new Points(sg, new PointsMaterial({ color: "#cfdcf5", size: 1.4 * big, transparent: true, opacity: 0.55, fog: false })));
-  }
-  if (!roof.open) {
-    const pts = [], step = 4;
-    for (let x = -wx; x <= wx + 0.01; x += step) for (let z = -wz; z < wz; z += step) pts.push(x, roofY(x, z), z, x, roofY(x, z + step), z + step);
-    for (let z = -wz; z <= wz + 0.01; z += step) for (let x = -wx; x < wx; x += step) pts.push(x, roofY(x, z), z, x + step, roofY(x + step, z), z);
-    const g = new BufferGeometry();
-    g.setAttribute("position", new Float32BufferAttribute(pts, 3));
-    // 屋頂（格線、頂面）和座椅放第 4 層：觀眾鏡頭（ledwall.js 的 IMAG）不拍，省頂點
-    const roofLines = new LineSegments(g, new LineBasicMaterial({ color: "#464b58", transparent: true, opacity: 0.45 }));
-    roofLines.layers.set(4);
-    scene.add(roofLines);
-    const roofGeo = new PlaneGeometry(wx * 2, wz * 2, 24, 24);
-    roofGeo.rotateX(Math.PI / 2);
-    const p = roofGeo.attributes.position;
-    for (let i = 0; i < p.count; i++) p.setY(i, roofY(p.getX(i), p.getZ(i)) + 0.3);
-    roofGeo.computeVertexNormals();
-    // 屋頂只畫朝下那一面：在場內往上看是一片屋頂，俯瞰時從上面看穿進去
-    const roofMesh = new Mesh(roofGeo, new MeshLambertMaterial({ color: "#3a3c42" }));
-    roofMesh.layers.set(4);
-    scene.add(roofMesh);
-  }
+  const roofY = (x, z) => calcRoofY(venue, x, z);
+  const ceilingGroup = new Group();
+  scene.add(ceilingGroup);
+  const shellRes = buildVenueShell({ scene, venue, roofY, big, mobile, ceilingGroup, wallPanelTexture });
   // ── 展覽館：展示廳之間從天花板垂下來的垂壁（venue.shell.dropWalls），和這個製作的隔間牆（layout.partition）──
   {
     const wallMat = new MeshLambertMaterial({ color: "#121829" });
@@ -198,7 +167,7 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
     }
   }
 
-  // ── 看台：每一排一塊踏階（從座位資料算：同區同排同方向的座位連成一條），座位是小方塊 ──
+  // ── 看台：每一排一塊踏階（從座位資料算：同區同排同方向的座位連成一條），座位是 10 個三角形的椅子 ──
   const dummy = new Object3D();
   {
     const rows = new Map();
@@ -234,17 +203,19 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
     }
     scene.add(treads);
   }
-  const { ceilingGroup } = buildVenueArch({ scene, venue, prod, seats, zStage, big });
-  // 座位：椅面＋椅背做成一個稍高的方塊，往後退一點；顏色分樓層，舞台後方的區暗一點
+  buildVenueArch({ scene, venue, prod, seats, zStage, big, ceilingGroup });
+  // 座位：椅面＋微傾椅背（seatGeometry，朝場內是 +z）；顏色分樓層，舞台後方的區暗一點
+  // 分 9 桶（地板區＋繞場館中心 8 個方位），每桶一個 InstancedMesh：鏡頭看不到的方位整桶不畫
+  // 座位的全域編號（seats 的索引）↔ 桶內編號：seatLoc[全域] = { mesh, localIdx }、mesh.userData.globalIndices[桶內] = 全域
   // 直接寫入 instanceMatrix 陣列並快取樓層 Color（約 10 個物件），避免大巨蛋 5.5 萬席建 5.5 萬個 Color 與四元數
-  const seatGeo = new BoxGeometry(0.42, 0.5, 0.36);
-  seatGeo.translate(0, 0.25, 0.12);
-  const seatMesh = new InstancedMesh(seatGeo, new MeshLambertMaterial({ color: "#ffffff" }), seats.length);
+  const seatGeo = seatGeometry();
+  const seatMat = new MeshLambertMaterial({ color: "#ffffff", vertexColors: true });
+  const seatMeshes = [];
+  const seatLoc = new Array(seats.length);
   const baseColor = new Array(seats.length);
   const seatIndex = new Map();
   let activeColor = baseColor, heatMode = "level";
   {
-    const matArr = seatMesh.instanceMatrix.array;
     const colorPool = new Map();
     const getColor = (lv, isBeh) => {
       const key = lv + (isBeh ? "|b" : "");
@@ -256,23 +227,42 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
       }
       return c;
     };
-    for (let i = 0; i < seats.length; i++) {
-      const s = seats[i], o = i * 16;
-      seatIndex.set(s, i);
-      const cy = Math.cos(s.yaw), sy = Math.sin(s.yaw);
-      matArr[o] = cy; matArr[o + 1] = 0; matArr[o + 2] = -sy; matArr[o + 3] = 0;
-      matArr[o + 4] = 0; matArr[o + 5] = 1; matArr[o + 6] = 0; matArr[o + 7] = 0;
-      matArr[o + 8] = sy; matArr[o + 9] = 0; matArr[o + 10] = cy; matArr[o + 11] = 0;
-      matArr[o + 12] = s.x; matArr[o + 13] = s.y; matArr[o + 14] = s.z; matArr[o + 15] = 1;
-      const c = getColor(s.kind === "floor" ? "1F" : s.level, behind.has(s.block));
-      baseColor[i] = c;
-      seatMesh.setColorAt(i, c);
+    const buckets = Array.from({ length: 9 }, () => []);
+    for (let gi = 0; gi < seats.length; gi++) {
+      const s = seats[gi];
+      buckets[s.kind === "floor" ? 0 : 1 + (Math.floor(((Math.atan2(s.x, s.z) + Math.PI) / (Math.PI * 2)) * 8) & 7)].push(gi);
     }
-    seatMesh.instanceMatrix.needsUpdate = true;
-    if (seatMesh.instanceColor) seatMesh.instanceColor.needsUpdate = true;
+    for (const bucket of buckets) {
+      const count = bucket.length;
+      if (!count) continue;
+      const m = new InstancedMesh(seatGeo, seatMat, count);
+      const matArr = m.instanceMatrix.array, gIdx = new Uint32Array(count);
+      for (let li = 0; li < count; li++) {
+        const gi = bucket[li], s = seats[gi], o = li * 16;
+        const cy = Math.cos(s.yaw), sy = Math.sin(s.yaw);
+        matArr[o] = cy; matArr[o + 1] = 0; matArr[o + 2] = -sy; matArr[o + 3] = 0;
+        matArr[o + 4] = 0; matArr[o + 5] = 1; matArr[o + 6] = 0; matArr[o + 7] = 0;
+        matArr[o + 8] = sy; matArr[o + 9] = 0; matArr[o + 10] = cy; matArr[o + 11] = 0;
+        matArr[o + 12] = s.x; matArr[o + 13] = s.y; matArr[o + 14] = s.z; matArr[o + 15] = 1;
+        const c = getColor(s.kind === "floor" ? "1F" : s.level, behind.has(s.block));
+        m.setColorAt(li, c);
+        gIdx[li] = gi;
+        seatLoc[gi] = { mesh: m, localIdx: li };
+        seatIndex.set(s, gi);
+        baseColor[gi] = c;
+      }
+      m.instanceMatrix.needsUpdate = true;
+      if (m.instanceColor) m.instanceColor.needsUpdate = true;
+      // 視錐剔除和點選都看這個範圍：矩陣寫完才能算
+      m.computeBoundingBox();
+      m.computeBoundingSphere();
+      m.frustumCulled = true;
+      m.layers.set(4);                                          // 第 4 層：觀眾鏡頭不拍；點選的 ray 也要開第 4 層
+      m.userData.globalIndices = gIdx;
+      scene.add(m);
+      seatMeshes.push(m);
+    }
   }
-  seatMesh.layers.set(4);                                       // 第 4 層：觀眾鏡頭不拍；點選的 ray 也要開第 4 層
-  scene.add(seatMesh);
 
   // 區名：浮在每區上方，俯瞰時才顯示；打包成單張 Texture Atlas + 單一 InstancedMesh，且第一次進俯瞰才建立（啟動成本 0ms、繪製只要 1 個 draw call）
   const labels = new Group();
@@ -474,8 +464,11 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
   //   場館配置可以直接寫 role 指定角色（side／wall／strip／panel／riser／box）
   let mainScreen = null;
   const screenHalos = [];
-  const bezelMat = new MeshStandardMaterial({ color: "#0b0f1a", roughness: 0.45, metalness: 0.65 });
-  const rigMat = new MeshStandardMaterial({ color: "#151c2c", roughness: 0.38, metalness: 0.78 });
+  // 螢幕框、橫樑＋落地柱、舞台燈架：拉絲鋼 matcap（不吃燈光，明暗由 updateShow 照場燈調）；籠子要隨演出發光，維持 MeshStandardMaterial
+  const steelMatcap = steelMatcapTexture();
+  const BEZEL_TINT = new Color("#3a404c"), RIG_TINT = new Color("#9aa4b8"), TRUSS_TINT = new Color("#768096");
+  const bezelMat = new MeshMatcapMaterial({ matcap: steelMatcap, color: BEZEL_TINT });
+  const rigMat = new MeshMatcapMaterial({ matcap: steelMatcap, color: RIG_TINT });
   const cableMat = new MeshBasicMaterial({ color: "#28324a" });
   const haloTex = adoGlowTex;
   const screenFrames = [], rigs = [], cables = [];                  // 螢幕框、橫樑＋落地柱、鋼索：收集矩陣，迴圈後各合成一個 InstancedMesh
@@ -532,7 +525,7 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
   fx.visible = false;
   scene.add(fx);
   const front = zStage(st.setback + st.d);
-  const darkMat = new MeshLambertMaterial({ color: "#151a26" });
+  const darkMat = new MeshMatcapMaterial({ matcap: steelMatcap, color: TRUSS_TINT });
   // 燈架在主螢幕上緣再上去 1m（至少 16m）：螢幕架高之後（中間層平台）燈架才不會橫在螢幕前面
   //   有整面螢幕牆（日產）就在燈架底下最高的那塊上緣再上去 1m
   const TRUSS_Y = Math.max(16, ...scr.filter(sc => Math.abs(sc.at[0]) - sc.w / 2 < st.w / 2 + 2).map(sc => sc.at[1] + sc.h / 2 + 1));
@@ -618,6 +611,7 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
   }
   // 場燈是中性暖白，開演後環境光轉成冷藍
   const WARM_HEMI = new Color("#fff3e2"), SHOW_HEMI = new Color("#7f93d8");
+  const WARM_GROUND = new Color("#a89f92"), SHOW_GROUND = new Color("#1d202b");
   const HOUSE_BG = new Color(roof.open ? "#090f1d" : "#15161a"), SHOW_BG = new Color("#020308");
   const FIRE_COL = new Color("#ff6b2b"), CAGE_BASE = new Color("#101c32"), dynCol = new Color();
   // 影片離線色彩時間軸狀態（分層混色：螢幕光暈／舞台反光／籠子背光 85% 跟隨影片主色與亮度；觀眾手燈海維持歌曲官方色）
@@ -637,10 +631,17 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
     house += (houseTo - house) * Math.min(1, dt * (reduce ? 60 : 2.5));
     hemi.intensity = 0.18 + 2.1 * house;
     hemi.color.copy(SHOW_HEMI).lerp(WARM_HEMI, house);
+    hemi.groundColor.copy(SHOW_GROUND).lerp(WARM_GROUND, house);
+    if (shellRes && shellRes.lightsMat) shellRes.lightsMat.opacity = 0.05 + 0.87 * house;   // 開演後頂棚燈只留一點餘光
     U.uHouse.value = house;
     key.intensity = 1.4 * house;
     scene.background.copy(SHOW_BG).lerp(HOUSE_BG, house);
     scene.fog.color.copy(scene.background);
+    // matcap 不吃燈光：場燈全亮是原色，開演後降到 0.32 倍
+    const steel = 0.32 + 0.68 * house;
+    bezelMat.color.copy(BEZEL_TINT).multiplyScalar(steel);
+    rigMat.color.copy(RIG_TINT).multiplyScalar(steel);
+    darkMat.color.copy(TRUSS_TINT).multiplyScalar(steel);
     // 主螢幕：開演前待機（暗），開演那一下閃幾下開機（2.7）
     if (mainScreen) {
       const k = bootAt < 0 ? 1 : Math.min(1, (now - bootAt) / 900);
@@ -1059,10 +1060,17 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
 
   const PICKED_HEAT = new Color("#ffffff");
   function highlight(i) {
-    if (seatIdx >= 0) seatMesh.setColorAt(seatIdx, activeColor[seatIdx] || baseColor[seatIdx]);
+    if (seatIdx >= 0 && seatLoc[seatIdx]) {
+      const prev = seatLoc[seatIdx];
+      prev.mesh.setColorAt(prev.localIdx, activeColor[seatIdx] || baseColor[seatIdx]);
+      prev.mesh.instanceColor.needsUpdate = true;
+    }
     seatIdx = i;
-    if (i >= 0) seatMesh.setColorAt(i, heatMode === "level" ? PICKED : PICKED_HEAT);
-    seatMesh.instanceColor.needsUpdate = true;
+    if (i >= 0 && seatLoc[i]) {
+      const cur = seatLoc[i];
+      cur.mesh.setColorAt(cur.localIdx, heatMode === "level" ? PICKED : PICKED_HEAT);
+      cur.mesh.instanceColor.needsUpdate = true;
+    }
   }
   // 俯瞰熱區色圖：hexList 為 null 回到樓層原色；否則照每個座位的十六進位色陣列重新上色
   function setHeat(name, hexList) {
@@ -1073,9 +1081,10 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
       activeColor = hexList.map((hex, i) => (hex ? new Color(hex) : baseColor[i]));
     }
     for (let i = 0; i < seats.length; i++) {
-      seatMesh.setColorAt(i, i === seatIdx ? (heatMode === "level" ? PICKED : PICKED_HEAT) : activeColor[i]);
+      const { mesh, localIdx } = seatLoc[i];
+      mesh.setColorAt(localIdx, i === seatIdx ? (heatMode === "level" ? PICKED : PICKED_HEAT) : activeColor[i]);
     }
-    seatMesh.instanceColor.needsUpdate = true;
+    for (const m of seatMeshes) m.instanceColor.needsUpdate = true;
   }
 
   // ── 操作：座位視角的拖曳、縮放；點座位 ──
@@ -1132,8 +1141,9 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
     }
     ndc.set(px * 2 - 1, -py * 2 + 1);
     ray.setFromCamera(ndc, camera);
-    const hit = ray.intersectObject(seatMesh, false)[0];
-    if (hit && hit.instanceId != null && onPick) onPick(seats[hit.instanceId]);
+    const hit = ray.intersectObjects(seatMeshes, false)[0];
+    const gi = hit && hit.instanceId != null ? hit.object.userData.globalIndices[hit.instanceId] : -1;
+    if (gi >= 0 && onPick) onPick(seats[gi]);
   }
 
   // ── 尺寸、畫面迴圈（看不到時暫停；太慢就降解析度） ──
@@ -1576,6 +1586,52 @@ function glowSpriteTexture() {
   gr.addColorStop(1, "rgba(255,255,255,0)");
   g.fillStyle = gr;
   g.fillRect(0, 0, 128, 128);
+  const tex = new CanvasTexture(c);
+  tex.colorSpace = SRGBColorSpace;
+  return tex;
+}
+
+// 10 三角形座椅（椅面＋前緣＋微傾椅背），含頂點色 AO；比原本 12 三角形方塊更擬真且省 17% 面數
+function seatGeometry() {
+  const q = [], col = [];
+  const quad = (a, b, c, d, k0, k1) => {
+    q.push(...a, ...b, ...c, ...a, ...c, ...d);
+    for (const k of [k0, k0, k1, k0, k1, k1]) col.push(k, k, k);
+  };
+  const w = 0.225, wb = 0.2;
+  quad([-w, .43, .2], [w, .43, .2], [w, .4, -.14], [-w, .4, -.14], 1.1, .5);           // 椅面
+  quad([-w, .33, .2], [w, .33, .2], [w, .43, .2], [-w, .43, .2], .5, 1.0);             // 椅面前緣
+  quad([-w, .42, -.12], [w, .42, -.12], [wb, .84, -.2], [-wb, .84, -.2], .5, 1.1);     // 椅背正面
+  quad([w, .3, -.18], [-w, .3, -.18], [-wb, .84, -.25], [wb, .84, -.25], .4, .9);      // 椅背背面
+  quad([-wb, .84, -.2], [wb, .84, -.2], [wb, .84, -.25], [-wb, .84, -.25], 1.25, 1.25); // 椅背頂緣
+  const g = new BufferGeometry();
+  g.setAttribute("position", new Float32BufferAttribute(q, 3));
+  g.setAttribute("color", new Float32BufferAttribute(col, 3));
+  g.computeVertexNormals();
+  return g;
+}
+
+// 拉絲鋼 matcap（螢幕框、橫樑、燈架共用）：左上受光的球、右下一圈冷色反光、細橫紋
+function steelMatcapTexture() {
+  const S = 128, [c, g] = canvas(S, S);
+  g.fillStyle = "#1e232c";
+  g.fillRect(0, 0, S, S);
+  const lit = g.createRadialGradient(48, 42, 0, 48, 42, 92);
+  lit.addColorStop(0, "#e8ecf4");
+  lit.addColorStop(0.42, "#6a7382");
+  lit.addColorStop(1, "#181d26");
+  g.fillStyle = lit;
+  g.fillRect(0, 0, S, S);
+  const rim = g.createRadialGradient(98, 102, 0, 98, 102, 40);
+  rim.addColorStop(0, "rgba(110,145,195,.25)");
+  rim.addColorStop(1, "rgba(110,145,195,0)");
+  g.fillStyle = rim;
+  g.fillRect(0, 0, S, S);
+  for (let y = 0; y < S; y += 2) {
+    const n = Math.sin(y * 12.9898) * 43758.5453;
+    g.fillStyle = n - Math.floor(n) > 0.5 ? "rgba(255,255,255,.04)" : "rgba(0,0,0,.04)";
+    g.fillRect(0, y, S, 1);
+  }
   const tex = new CanvasTexture(c);
   tex.colorSpace = SRGBColorSpace;
   return tex;

@@ -1,6 +1,7 @@
 // 3D 場館建築（arch.js）的座位檢查：9 個場館、每個有賣的座位
 //   1. 坐（1.15m）、站（1.55m）的眼睛不能落在任何不透明的建築方塊裡（鏡頭會看到牆的裡面、整片黑）
 //   2. 背陰牆（underWalls）和壁柱不能擋到看籠子、主螢幕的視線
+// 另外鎖住 roof.js 的 roofY 跟 shared/venue.js 的逐位相同
 // 用法：node --test tools/stage3d/arch.test.mjs（要先 npm ci --prefix tools/stage3d，arch.js 會 import three）
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -8,6 +9,7 @@ import path from "node:path";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { collectVenueArch } from "./arch.js";
+import { roofY as calcRoofY } from "./roof.js";
 
 const require = createRequire(import.meta.url);
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -110,6 +112,19 @@ test("檢查工具本身：方塊裡、方塊外、穿過方塊的視線都判�
   assert.equal(eyesInBoxes({ ...none, underWalls: [wall] }, [at(100)]).length, 0);
   assert.equal(blockedRays([wall], [at(-1.15, 5)], [e[12] - e[8] * 5, e[13], e[14] - e[10] * 5]).length > 0, true);
   assert.equal(sold.length < seats.length, true, "有明的舞台後方有不賣的區");
+});
+
+test("roofY：roof.js 跟 shared/venue.js 在 9 館逐位相同", () => {
+  for (const id of VENUES) {
+    const venue = require(path.join(root, `venues/${id}.js`)), { walls } = venue.shell;
+    // 0 中央、±0.37／±0.5 半跨、±1 牆和牆角、±1.3 牆外
+    const steps = [-1.3, -1, -0.5, -0.37, 0, 0.37, 0.5, 1, 1.3];
+    for (const fx of steps) for (const fz of steps) {
+      const x = walls.x * fx, z = walls.z * fz, y = calcRoofY(venue, x, z);
+      assert.ok(Number.isFinite(y), `${id} (${x}, ${z}) 不是數字`);
+      assert.equal(y, V.roofY(venue, x, z), `${id} (${x}, ${z})`);
+    }
+  }
 });
 
 for (const id of VENUES) {
