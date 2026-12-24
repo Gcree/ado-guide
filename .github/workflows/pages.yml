@@ -52,7 +52,7 @@ jobs:
           else
             echo "ui=false" >> "$GITHUB_OUTPUT"
           fi
-          if echo "$CHANGED" | grep -Eq '^(tools/stage3d/|assets/(stage3d|venue3d)\.js|venues/|scripts/check-stage3d\.mjs)'; then
+          if echo "$CHANGED" | grep -Eq '^(tools/stage3d/|assets/(stage3d|venue3d)\.js|venues/|productions/|scripts/check-stage3d\.mjs)'; then
             echo "stage3d=true" >> "$GITHUB_OUTPUT"
           else
             echo "stage3d=false" >> "$GITHUB_OUTPUT"
@@ -73,6 +73,9 @@ jobs:
       - name: Check stage3d bundles
         if: steps.changes.outputs.stage3d == 'true'
         run: npm run check:stage3d
+      - name: Test stage3d arch
+        if: steps.changes.outputs.stage3d == 'true'
+        run: npm run test:stage3d
       - name: Test karaoke
         run: npm run test:karaoke
       - name: Unit tests

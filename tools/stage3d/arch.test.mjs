@@ -1,0 +1,136 @@
+// 3D 場館建築（arch.js）的座位檢查：9 個場館、每個有賣的座位
+//   1. 坐（1.15m）、站（1.55m）的眼睛不能落在任何不透明的建築方塊裡（鏡頭會看到牆的裡面、整片黑）
+//   2. 背陰牆（underWalls）和壁柱不能擋到看籠子、主螢幕的視線
+// 用法：node --test tools/stage3d/arch.test.mjs（要先 npm ci --prefix tools/stage3d，arch.js 會 import three）
+import test from "node:test";
+import assert from "node:assert/strict";
+import path from "node:path";
+import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
+import { collectVenueArch } from "./arch.js";
+
+const require = createRequire(import.meta.url);
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+const V = require(path.join(root, "shared/venue.js"));
+const PROD = require(path.join(root, "productions/utattemita-2027.js"));
+
+const VENUES = [
+  "ariake-arena", "asue-arena-osaka", "kaohsiung-national-stadium", "kyocera-dome-osaka", "nissan-stadium",
+  "ntsu-arena", "port-messe-nagoya", "taipei-dome", "tokyo-dome"
+];
+const OPAQUE = [
+  "parapets", "fascia", "underWalls", "pilasters", "sideCaps", "concourses", "rearWalls", "stairs",
+  "vomTunnels", "vomHeaders", "cols", "darkMetal", "spkBoxes", "fohParts", "stageRig"
+];
+const EYES = [1.15, 1.55];
+const MAX_MS = 250;      // CI 的安全上限；本機（日產 8.6 萬席）約 30–40ms
+const CELL = 4;
+
+// 跟頁面一樣的算法：js/venue-page.js 的 forVenue／area，venue3d.js 的 z0／zStage／big／behind
+function setup(id) {
+  const venue = require(path.join(root, `venues/${id}.js`));
+  const prod = V.forVenue(PROD, venue);
+  const area = V.area(venue, prod);
+  const z0 = area ? area.z0 : -venue.floor.d / 2;
+  const zStage = z => z0 + z;
+  const big = Math.max(1, venue.shell.walls.x / 57);
+  const seats = V.allSeats(venue, prod);
+  const behind = new Set(V.layout(venue, prod).behind || []);
+  return { venue, prod, seats, zStage, big, sold: seats.filter(s => !behind.has(s.block)) };
+}
+
+// 場館座標 → 方塊自己的座標（單位方塊 ±0.5），位置、旋轉（含喇叭的 rx）、縮放都算進去
+const toLocal = (e, x, y, z) => [
+  e[0] * x + e[4] * y + e[8] * z + e[12],
+  e[1] * x + e[5] * y + e[9] * z + e[13],
+  e[2] * x + e[6] * y + e[10] * z + e[14]
+];
+const inside = p => p.every(v => Math.abs(v) <= 0.5);
+
+function segmentHits(a, b) {
+  let lo = 0, hi = 1;
+  for (let i = 0; i < 3; i++) {
+    const d = b[i] - a[i];
+    if (Math.abs(d) < 1e-12) {
+      if (Math.abs(a[i]) > 0.5) return false;
+      continue;
+    }
+    const p = (-0.5 - a[i]) / d, q = (0.5 - a[i]) / d;
+    lo = Math.max(lo, Math.min(p, q));
+    hi = Math.min(hi, Math.max(p, q));
+    if (lo > hi) return false;
+  }
+  return true;
+}
+
+function eyesInBoxes(arch, sold) {
+  const grid = new Map();
+  for (const s of sold) {
+    const k = `${Math.floor(s.x / CELL)},${Math.floor(s.z / CELL)}`;
+    if (!grid.has(k)) grid.set(k, []);
+    grid.get(k).push(s);
+  }
+  const found = [];
+  for (const batch of OPAQUE) {
+    for (const m of arch[batch]) {
+      const e = m.elements, inv = m.clone().invert().elements;
+      const rx = (Math.abs(e[0]) + Math.abs(e[4]) + Math.abs(e[8])) / 2, rz = (Math.abs(e[2]) + Math.abs(e[6]) + Math.abs(e[10])) / 2;
+      for (let gx = Math.floor((e[12] - rx) / CELL); gx <= Math.floor((e[12] + rx) / CELL); gx++) {
+        for (let gz = Math.floor((e[14] - rz) / CELL); gz <= Math.floor((e[14] + rz) / CELL); gz++) {
+          for (const s of grid.get(`${gx},${gz}`) || []) {
+            for (const h of EYES) if (inside(toLocal(inv, s.x, s.y + h, s.z))) found.push(`${batch} ${s.block}-${s.row}-${s.num} @${h}`);
+          }
+        }
+      }
+    }
+  }
+  return found;
+}
+
+function blockedRays(mats, seats, target) {
+  const boxes = mats.map(m => {
+    const inv = m.clone().invert().elements;
+    return { inv, t: toLocal(inv, ...target) };
+  });
+  const found = [];
+  for (const s of seats) for (const h of EYES) {
+    if (boxes.some(b => segmentHits(toLocal(b.inv, s.x, s.y + h, s.z), b.t))) found.push(`${s.block}-${s.row}-${s.num} @${h}`);
+  }
+  return found;
+}
+
+const summary = list => `${list.length} 個，例如：${list.slice(0, 5).join("、")}`;
+
+test("檢查工具本身：方塊裡、方塊外、穿過方塊的視線都判得出來", () => {
+  const { venue, prod, seats, zStage, big, sold } = setup("ariake-arena");
+  const wall = collectVenueArch({ venue, prod, seats, zStage, big }).underWalls[0], e = wall.elements;
+  const at = (dy, dn = 0) => ({ block: "T", row: 1, num: 1, x: e[12] + e[8] * dn, y: e[13] + dy, z: e[14] + e[10] * dn });
+  const none = Object.fromEntries(OPAQUE.map(k => [k, []]));
+  assert.equal(eyesInBoxes({ ...none, underWalls: [wall] }, [at(-1.15)]).length > 0, true);
+  assert.equal(eyesInBoxes({ ...none, underWalls: [wall] }, [at(100)]).length, 0);
+  assert.equal(blockedRays([wall], [at(-1.15, 5)], [e[12] - e[8] * 5, e[13], e[14] - e[10] * 5]).length > 0, true);
+  assert.equal(sold.length < seats.length, true, "有明的舞台後方有不賣的區");
+});
+
+for (const id of VENUES) {
+  test(`${id}：座位的眼睛不在牆裡，背陰牆不擋視線`, t => {
+    const { venue, prod, seats, zStage, big, sold } = setup(id);
+    const t0 = performance.now();
+    const arch = collectVenueArch({ venue, prod, seats, zStage, big });
+    const ms = performance.now() - t0;
+    for (const k of OPAQUE) assert.ok(Array.isArray(arch[k]), `collectVenueArch 沒有回傳 ${k}`);
+
+    const eyes = eyesInBoxes(arch, sold);
+    assert.equal(eyes.length, 0, `眼睛在方塊裡：${summary(eyes)}`);
+
+    const cage = prod.cage.at, main = V.screens(venue, prod).find(sc => sc.feed === "penlight");
+    const walls = [...arch.underWalls, ...arch.pilasters];
+    const toCage = blockedRays(walls, sold, [cage[0], cage[1] + 1.5, zStage(cage[2])]);
+    assert.equal(toCage.length, 0, `背陰牆擋到籠子：${summary(toCage)}`);
+    const toScreen = blockedRays(walls, sold, [main.at[0], main.at[1], zStage(main.at[2])]);
+    assert.equal(toScreen.length, 0, `背陰牆擋到主螢幕：${summary(toScreen)}`);
+
+    t.diagnostic(`${id}：有賣 ${sold.length} 席（全部檢查）、背陰牆 ${arch.underWalls.length} 跨、collectVenueArch ${ms.toFixed(1)}ms`);
+    assert.ok(ms < MAX_MS, `collectVenueArch 花了 ${ms.toFixed(1)}ms，上限 ${MAX_MS}ms`);
+  });
+}

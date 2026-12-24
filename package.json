@@ -4,6 +4,7 @@
   "scripts": {
     "check": "node scripts/check-data.mjs",
     "check:stage3d": "node scripts/check-stage3d.mjs",
+    "test:stage3d": "node --test tools/stage3d/arch.test.mjs",
     "test": "npm run check && npm run test:karaoke && npm run test:unit",
     "test:karaoke": "node scripts/test-karaoke.mjs",
     "test:unit": "node --test tools/studio/studio.test.mjs tools/romaji/kana.test.mjs shared/modules.test.mjs shared/venue.test.mjs shared/venue-ui.test.mjs shared/show.test.mjs shared/director.test.mjs",

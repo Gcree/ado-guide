@@ -37,8 +37,89 @@ function getFloorPoly(venue) {
   return [[-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd]];
 }
 
+// 背陰牆的視線檢查：有賣的座位（坐 1.15m、站 1.55m）看籠子和主螢幕的視線不能被牆擋到。
+// 每個目標先把座位照方位角分格，一面牆只看它張開的那個角度裡、比牆遠的座位（日產 6.4 萬席也只多幾毫秒）。
+// 回傳函式 (cx, cz, yaw, halfW, halfD, yb, yTop) → 不擋視線的最低牆底（每次抬 0.5m，最高到 yTop - 1.2），抬了還是擋就回傳 null。
+const EYES = [1.15, 1.55];
+const SIGHT_BINS = 1440;
+function makeSightCheck({ venue, prod, seats, zStage }) {
+  if (!prod || !zStage) return (cx, cz, yaw, halfW, halfD, yb) => yb;
+  const lay = (prod.venues && prod.venues[venue.id]) || {};
+  const behind = new Set(lay.behind || []);
+  const points = [];
+  const cg = prod.cage;
+  if (cg) points.push([cg.at[0], cg.at[1] + 1.5, zStage(cg.at[2])]);
+  // 主螢幕：場館配置可以蓋掉位置（跟 shared/venue.js 的 screens 一樣）
+  const main = (Array.isArray(prod.screens) ? prod.screens : []).find(sc => sc.feed === "penlight");
+  const at = main ? ((lay.screens && lay.screens[main.id]) || {}).at || main.at : [0, 10, 1];
+  points.push([at[0], at[1], zStage(at[2])]);
+
+  const sold = behind.size ? seats.filter(s => !behind.has(s.block)) : seats;
+  const n = sold.length, TAU = Math.PI * 2;
+  const binOf = a => Math.min(SIGHT_BINS - 1, Math.floor(((a + Math.PI) / TAU) * SIGHT_BINS));
+  // 計數排序：start[b]–start[b + 1] 是第 b 格的座位
+  const targets = points.map(([x, y, z]) => {
+    const bins = new Uint16Array(n), start = new Uint32Array(SIGHT_BINS + 1), order = new Uint32Array(n);
+    for (let i = 0; i < n; i++) start[(bins[i] = binOf(Math.atan2(sold[i].x - x, sold[i].z - z))) + 1]++;
+    for (let b = 0; b < SIGHT_BINS; b++) start[b + 1] += start[b];
+    const fill = start.slice();
+    for (let i = 0; i < n; i++) order[fill[bins[i]]++] = i;
+    return { x, y, z, start, order };
+  });
+
+  return (cx, cz, yaw, halfW, halfD, yb, yTop) => {
+    const ax = Math.cos(yaw), az = -Math.sin(yaw), nx = Math.sin(yaw), nz = Math.cos(yaw);
+    const maxYb = yTop - 1.2;
+    const w = halfW + 0.02, d = halfD + 0.02;
+    let need = yb;
+    for (const t of targets) {
+      // 目標在牆的座標系裡的位置（u 沿牆、v 朝場內）
+      const tu = (t.x - cx) * ax + (t.z - cz) * az, tv = (t.x - cx) * nx + (t.z - cz) * nz;
+      // 四個角張開的角度範圍（以牆中心的方位為準，避免跨過 ±180°）
+      const mid = Math.atan2(cx - t.x, cz - t.z);
+      let lo = 0, hi = 0;
+      for (const su of [-w, w]) for (const sv of [-d, d]) {
+        let a = Math.atan2(cx + ax * su + nx * sv - t.x, cz + az * su + nz * sv - t.z) - mid;
+        if (a > Math.PI) a -= TAU; else if (a < -Math.PI) a += TAU;
+        if (a < lo) lo = a;
+        if (a > hi) hi = a;
+      }
+      const b0 = Math.floor(((mid + lo + Math.PI) / TAU) * SIGHT_BINS), b1 = Math.floor(((mid + hi + Math.PI) / TAU) * SIGHT_BINS);
+      for (let b = b0; b <= b1; b++) {
+        const bin = ((b % SIGHT_BINS) + SIGHT_BINS) % SIGHT_BINS;
+        for (let k = t.start[bin]; k < t.start[bin + 1]; k++) {
+          const s = sold[t.order[k]];
+          // 視線（目標 → 座位）和牆的平面範圍相交的那一段 [k0, k1]
+          const du = (s.x - cx) * ax + (s.z - cz) * az - tu, dv = (s.x - cx) * nx + (s.z - cz) * nz - tv;
+          let k0 = 0, k1 = 1;
+          if (Math.abs(du) > 1e-9) {
+            const p = (-w - tu) / du, q = (w - tu) / du;
+            k0 = Math.max(k0, Math.min(p, q)); k1 = Math.min(k1, Math.max(p, q));
+          } else if (Math.abs(tu) > w) continue;
+          if (Math.abs(dv) > 1e-9) {
+            const p = (-d - tv) / dv, q = (d - tv) / dv;
+            k0 = Math.max(k0, Math.min(p, q)); k1 = Math.min(k1, Math.max(p, q));
+          } else if (Math.abs(tv) > d) continue;
+          if (k0 > k1) continue;
+          for (const eye of EYES) {
+            const dy = s.y + eye - t.y, ya = t.y + dy * k0, yc = t.y + dy * k1;
+            // 從牆頂上方或目前的牆底下面過去就沒擋到；不然牆底要抬到視線上面
+            if (Math.min(ya, yc) > yTop) continue;
+            while (Math.max(ya, yc) >= need) {
+              need += 0.5;
+              if (need > maxYb) return null;
+            }
+          }
+        }
+      }
+    }
+    return need;
+  };
+}
+
 export function collectVenueArch({ venue, prod, seats, zStage, big }) {
   const cell = 2;
+  const gridKey = (gx, gz) => gx * 65536 + gz;   // 數字鍵比字串鍵快，八萬席的場館差很多
   const grid = new Map();
   const standRowsByPart = new Map();
   let maxStandY = 0;
@@ -48,7 +129,7 @@ export function collectVenueArch({ venue, prod, seats, zStage, big }) {
 
   for (let i = 0; i < seats.length; i++) {
     const s = seats[i];
-    const gk = `${Math.floor(s.x / cell)},${Math.floor(s.z / cell)}`;
+    const gk = gridKey(Math.floor(s.x / cell), Math.floor(s.z / cell));
     let bucket = grid.get(gk);
     if (!bucket) { bucket = []; grid.set(gk, bucket); }
     bucket.push(s);
@@ -80,7 +161,8 @@ export function collectVenueArch({ venue, prod, seats, zStage, big }) {
     r.n++;
   }
 
-  // 檢查軸對齊／旋轉方塊是否碰到任何座位（含椅身 ±0.23m × ±0.22m、高度 0.6m）
+  // 檢查軸對齊／旋轉方塊是否碰到任何座位（含椅身 ±0.23m × ±0.22m、座位地板往上 2.1m：坐著或站著的人都不能卡進方塊，
+  //   鏡頭在座位地板上 1.15m（坐）／1.55m（站），只留椅子高度的話眼睛會落在牆裡面）
   function seatClear(cx, cz, yaw, halfW, halfD, yMin, yMax) {
     const ax = Math.cos(yaw), az = -Math.sin(yaw), nx = Math.sin(yaw), nz = Math.cos(yaw);
     const rad = Math.hypot(halfW, halfD) + 0.35;
@@ -88,11 +170,11 @@ export function collectVenueArch({ venue, prod, seats, zStage, big }) {
     const z0 = Math.floor((cz - rad) / cell), z1 = Math.floor((cz + rad) / cell);
     for (let gx = x0; gx <= x1; gx++) {
       for (let gz = z0; gz <= z1; gz++) {
-        const list = grid.get(`${gx},${gz}`);
+        const list = grid.get(gridKey(gx, gz));
         if (!list) continue;
         for (let i = 0; i < list.length; i++) {
           const s = list[i];
-          if (s.y + 0.6 <= yMin || s.y >= yMax) continue;
+          if (s.y + 2.1 <= yMin || s.y >= yMax) continue;
           const dx = s.x - cx, dz = s.z - cz;
           const u = dx * ax + dz * az, v = dx * nx + dz * nz;
           if (Math.abs(u) < halfW + 0.23 && Math.abs(v) < halfD + 0.22) return false;
@@ -101,6 +183,8 @@ export function collectVenueArch({ venue, prod, seats, zStage, big }) {
     }
     return true;
   }
+
+  const sightYBot = makeSightCheck({ venue, prod, seats, zStage });
 
   // 沿著該排右側邊緣測量到相鄰區第一張椅子的淨寬（避免樓梯插到隔壁區座位上）
   function measureStairGap(r) {
@@ -112,7 +196,7 @@ export function collectVenueArch({ venue, prod, seats, zStage, big }) {
     let minNext = 0.85;
     for (let gx = gx0; gx <= gx1; gx++) {
       for (let gz = gz0; gz <= gz1; gz++) {
-        const list = grid.get(`${gx},${gz}`);
+        const list = grid.get(gridKey(gx, gz));
         if (!list) continue;
         for (let i = 0; i < list.length; i++) {
           const s = list[i];
@@ -256,6 +340,8 @@ export function collectVenueArch({ venue, prod, seats, zStage, big }) {
           const ux = bc.x + r0.nx * 0.14, uz = bc.z + r0.nz * 0.14;
           const yTop = r0.y - 0.35;
           yb = findClearYBot(ux, uz, r0.yaw, bayW / 2 - 0.05, 0.24, yTop);
+          // 牆後面（低層）的座位看籠子、主螢幕不能被擋：抬高牆底，抬了還是擋就整跨不做
+          if (yb !== null) yb = sightYBot(ux, uz, r0.yaw, bayW / 2, 0.22, yb, yTop);
           if (yb !== null && yTop - yb >= 1.2) {
             pushM(underWalls, ux, yb + (yTop - yb) / 2, uz, r0.yaw, bayW, yTop - yb, 0.44);
           } else {
@@ -271,13 +357,15 @@ export function collectVenueArch({ venue, prod, seats, zStage, big }) {
       for (let p = 0; p <= nBays; p++) {
         const ybL = p > 0 ? bayBots[p - 1] : null;
         const ybR = p < nBays ? bayBots[p] : null;
-        const yb = ybL !== null && ybR !== null ? Math.max(ybL, ybR) : (ybL !== null ? ybL : ybR);
-        if (yb === null) continue;
+        const ybWall = ybL !== null && ybR !== null ? Math.max(ybL, ybR) : (ybL !== null ? ybL : ybR);
+        if (ybWall === null) continue;
         const pT = tLo + p * bayW;
         const pc = bayCenter(r0, partMid, pT);
         const px = pc.x + r0.nx * 0.22, pz = pc.z + r0.nz * 0.22;
         const yTop = r0.y - 0.35;
-        if (yTop - yb >= 1.2 && seatClear(px, pz, r0.yaw, 0.28, 0.28, yb + 0.08, yTop)) {
+        // 壁柱比牆凸出 0.33m、兩端多出半根，自己再檢查一次視線
+        const yb = sightYBot(px, pz, r0.yaw, 0.26, 0.25, ybWall, yTop);
+        if (yb !== null && yTop - yb >= 1.2 && seatClear(px, pz, r0.yaw, 0.28, 0.28, yb + 0.08, yTop)) {
           pushM(pilasters, px, yb + (yTop - yb) / 2, pz, r0.yaw, 0.52, yTop - yb, 0.50);
         }
       }
@@ -458,11 +546,13 @@ export function collectVenueArch({ venue, prod, seats, zStage, big }) {
         }
       } else {
         // 寬包廂／追蹤燈室（如 3F G 後排中央）
-        const bw = Math.min(cg.gap - 1.0, 8.2);
+        let bw = Math.min(cg.gap - 1.0, 8.2);
         const mx = (fCx + bCx) / 2, mz = (fCz + bCz) / 2;
         const depth = Math.max(1.8, Math.hypot(bCx - fCx, bCz - fCz) + 0.5);
         const bh = Math.max(2.2, rB.y - rF.y + 2.0);
-        if (seatClear(mx, mz, rB.yaw, bw / 2, depth / 2, rF.y - 0.1, rF.y + bh + 0.4)) {
+        // 包廂（連同屋頂）旁邊的座位斜看舞台不能被擋：每次收窄 0.5m，收到 3m 還是擋就不做
+        while (bw >= 3 && sightYBot(mx, mz, rB.yaw, bw / 2 + 0.15, depth / 2 + 0.125, rF.y, rF.y + bh + 0.28) !== rF.y) bw -= 0.5;
+        if (bw >= 3 && seatClear(mx, mz, rB.yaw, bw / 2, depth / 2, rF.y - 0.1, rF.y + bh + 0.4)) {
           pushM(underWalls, mx, rF.y + bh / 2, mz, rB.yaw, bw, bh, depth);
           pushM(fascia, mx, rF.y + bh + 0.14, mz, rB.yaw, bw + 0.3, 0.28, depth + 0.25);
           pushM(fohGlow, mx + rB.nx * (depth / 2 + 0.02), rF.y + bh * 0.58, mz + rB.nz * (depth / 2 + 0.02), rB.yaw, bw * 0.72, 0.22, 0.05);
