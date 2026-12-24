@@ -570,7 +570,7 @@ export function collectVenueArch({ venue, prod, seats, zStage, big }) {
           if (seatClear(vx, vz, rB.yaw, pw / 2 + 0.25, 0.7, rB.y - 0.1, rB.y + 2.5)) {
             pushM(vomTunnels, vx, rB.y + 1.0, vz, rB.yaw, pw, 2.0, 1.0);
             pushM(fascia, vx, rB.y + 2.15, vz, rB.yaw, pw + 0.5, 0.28, 1.15);
-            pushM(vomSigns, vx + rB.nx * 0.52, rB.y + 2.15, vz + rB.nz * 0.52, rB.yaw, 0.52, 0.15, 0.06);
+            pushM(vomSigns, vx + rB.nx * 0.62, rB.y + 2.15, vz + rB.nz * 0.62, rB.yaw, 0.52, 0.15, 0.06);
           }
           // 門洞兩側安全扶手
           for (const sgn of [-1, 1]) {
@@ -605,7 +605,7 @@ export function collectVenueArch({ venue, prod, seats, zStage, big }) {
       if (seatClear(vx, vz, rb.yaw, 1.5, 0.75, rb.y - 0.2, rb.y + 2.6)) {
         pushM(vomTunnels, vx, rb.y + 1.05, vz, rb.yaw, 2.4, 2.1, 1.1);
         pushM(vomHeaders, vx, rb.y + 2.22, vz, rb.yaw, 2.9, 0.32, 1.3);
-        pushM(vomSigns, rb.px - rb.nx * 0.77, rb.y + 2.22, rb.pz - rb.nz * 0.77, rb.yaw, 0.52, 0.14, 0.06);
+        pushM(vomSigns, rb.px - rb.nx * 0.66, rb.y + 2.22, rb.pz - rb.nz * 0.66, rb.yaw, 0.52, 0.14, 0.06);
       }
     }
 
@@ -818,18 +818,24 @@ export function buildVenueArch({ scene, venue, prod, seats, zStage, big, ceiling
       ["#a8adb8", g.rails],
       ["#7e8490", g.posts]
     ], LAYER_DETAIL),
-    // 不受光的不透明件：門洞、出口燈、警示燈
+    // 不受光的不透明件：門洞、警示燈
     makeColoredInstanced(box, new MeshBasicMaterial({}), [
       ["#0b0d12", g.vomTunnels],
-      ["#34d399", g.vomSigns],
       ["#ef4444", g.beacons]
     ]),
     // 半透明
     makeInstanced(box, new MeshBasicMaterial({ color: "#cfe0f2", transparent: true, opacity: 0.2, depthWrite: false }), g.glassPanels, LAYER_DETAIL),
-    makeInstanced(box, new MeshBasicMaterial({ color: "#e0c078", transparent: true, opacity: 0.45 }), g.strips, LAYER_DETAIL),
     makeInstanced(box, new MeshBasicMaterial({ color: "#38bdf8", transparent: true, opacity: 0.72 }), g.fohGlow)
   ];
   for (const m of meshes) if (m) scene.add(m);
+
+  // 非常口出口燈與走道階梯燈條：各用獨立材質並回傳，呼叫端可在場燈暗下時調亮（不吃 tone mapping）
+  const exitMat = new MeshBasicMaterial({ color: "#247a58", toneMapped: false });
+  const exitMesh = makeInstanced(box, exitMat, g.vomSigns);
+  if (exitMesh) scene.add(exitMesh);
+  const stripsMat = new MeshBasicMaterial({ color: "#c8b078", transparent: true, opacity: 0.25, toneMapped: false });
+  const stripsMesh = makeInstanced(box, stripsMat, g.strips, LAYER_DETAIL);
+  if (stripsMesh) scene.add(stripsMesh);
 
   if (!ceilingGroup) {
     ceilingGroup = new Group();
@@ -845,5 +851,5 @@ export function buildVenueArch({ scene, venue, prod, seats, zStage, big, ceiling
     if (m) ceilingGroup.add(m);
   }
 
-  return { ceilingGroup };
+  return { ceilingGroup, stripsMat: stripsMesh ? stripsMat : null, exitMat: exitMesh ? exitMat : null };
 }

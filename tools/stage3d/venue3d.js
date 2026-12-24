@@ -8,7 +8,7 @@
 // 飛行：沿著場館中間上方的曲線，先拉高再降下來（不直線穿牆）；減少動態效果時直接切換
 import {
   WebGLRenderer, Scene, PerspectiveCamera, Color, Fog, Mesh, Group, InstancedMesh, Object3D, Vector3, Vector2, Raycaster,
-  BoxGeometry, PlaneGeometry, CylinderGeometry, ConeGeometry, BufferGeometry, InstancedBufferGeometry, InstancedBufferAttribute, Float32BufferAttribute, Shape, ShapeGeometry,
+  BoxGeometry, PlaneGeometry, CylinderGeometry, ConeGeometry, BufferGeometry, InstancedBufferGeometry, InstancedBufferAttribute, Float32BufferAttribute,
   MeshLambertMaterial, MeshStandardMaterial, MeshBasicMaterial, MeshMatcapMaterial, ShaderMaterial, SpriteMaterial, Sprite,
   HemisphereLight, DirectionalLight, PointLight, CanvasTexture, RepeatWrapping, SRGBColorSpace, AdditiveBlending, NoBlending, DoubleSide, MathUtils, Matrix4, ACESFilmicToneMapping
 } from "three";
@@ -22,6 +22,8 @@ import { createVenueFx } from "./fx/venue-fx.js";
 import { createImmersion } from "./fx/immersion.js";
 import { crowdGeo, headMaterial, stickMaterial } from "./fx/penlights.js";
 import { buildVenueArch } from "./arch.js";
+import { buildVenueFloor } from "./floor.js";
+import { buildSectionSigns } from "./signs.js";
 import { roofY as calcRoofY } from "./roof.js";
 import { buildVenueShell } from "./shell.js";
 
@@ -111,15 +113,9 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
   stageLight.position.set(0, 20, -40);
   scene.add(stageLight);
 
-  // ── 地板：長方形四角切角（有明官方 76 × 54m）；球場、田徑場有自己的外形（floor.shape，跟 shared/venue.js 的 floorPoly 一樣）──
-  const floorTex = arenaFloorTexture();
-  floorTex.repeat.set(0.18, 0.18);
-  const f = venue.floor, hw = f.w / 2, hd = f.d / 2, ch = f.chamfer || 0;
-  const floorShape = new Shape();
-  (f.shape || [[-hw + ch, -hd], [hw - ch, -hd], [hw, -hd + ch], [hw, hd - ch], [hw - ch, hd], [-hw + ch, hd], [-hw, hd - ch], [-hw, -hd + ch]])
-    .forEach(([x, z], i) => (i ? floorShape.lineTo(x, -z) : floorShape.moveTo(x, -z)));
-  const floor = new Mesh(new ShapeGeometry(floorShape), new MeshStandardMaterial({ color: "#565960", map: floorTex, roughness: 0.88, metalness: 0.04 }));
-  floor.rotation.x = -Math.PI / 2;
+  // ── 地板：外形（切角長方形或 floor.shape）和各館的地面貼圖都在 floor.js ──
+  const f = venue.floor;
+  const { mesh: floor } = buildVenueFloor({ venue, seats, prod, zStage });
   scene.add(floor);
   // 地面比外牆多 4m；圓形場館的圓心可能偏離原點（京瓷），要連偏移一起算才不會露出縫
   const plan = venue.shell.plan || {};
@@ -203,7 +199,8 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
     }
     scene.add(treads);
   }
-  buildVenueArch({ scene, venue, prod, seats, zStage, big, ceilingGroup });
+  // 沒有出口燈（或燈條）的場館，對應的材質是 null
+  const { stripsMat, exitMat } = buildVenueArch({ scene, venue, prod, seats, zStage, big, ceilingGroup });
   // 座位：椅面＋微傾椅背（seatGeometry，朝場內是 +z）；顏色分樓層，舞台後方的區暗一點
   // 分 9 桶（地板區＋繞場館中心 8 個方位），每桶一個 InstancedMesh：鏡頭看不到的方位整桶不畫
   // 座位的全域編號（seats 的索引）↔ 桶內編號：seatLoc[全域] = { mesh, localIdx }、mesh.userData.globalIndices[桶內] = 全域
@@ -314,6 +311,8 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
   }
   // 演出效果共用的數值（fx/common.js，跟沉浸模式同一套著色器）
   const U = createUniforms();
+  // 看台區號牌（signs.js）：跟著 U.uHouse 變暗；俯瞰時隱藏，改看浮在上方的區名
+  const sectionSigns = buildSectionSigns({ scene, venue, seats, behind, big, U });
   U.uFog.value = 0.011;                                         // 場館大：80 公尺外的燈剩四成
   U.uCen.value = [0, 7];
   // 舞台前緣的 LED 燈條：顏色沿著燈條流動（fx/led.js）
@@ -525,12 +524,15 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
   fx.visible = false;
   scene.add(fx);
   const front = zStage(st.setback + st.d);
-  const darkMat = new MeshMatcapMaterial({ matcap: steelMatcap, color: TRUSS_TINT });
+  // 主桁架：方管外形貼鏤空遮罩，看得穿；雙面畫才看得到對面那側的桿件
+  const trussW = st.w + 4;
+  const trussAlpha = trussLatticeTexture(trussW);
+  const darkMat = new MeshMatcapMaterial({ matcap: steelMatcap, color: TRUSS_TINT, alphaMap: trussAlpha, alphaTest: 0.45, side: DoubleSide });
   // 燈架在主螢幕上緣再上去 1m（至少 16m）：螢幕架高之後（中間層平台）燈架才不會橫在螢幕前面
   //   有整面螢幕牆（日產）就在燈架底下最高的那塊上緣再上去 1m
   const TRUSS_Y = Math.max(16, ...scr.filter(sc => Math.abs(sc.at[0]) - sc.w / 2 < st.w / 2 + 2).map(sc => sc.at[1] + sc.h / 2 + 1));
   ledStage.truss = TRUSS_Y;
-  const truss = new Mesh(new BoxGeometry(st.w + 4, 0.5, 0.5), darkMat);
+  const truss = new Mesh(new BoxGeometry(trussW, 0.65, 0.65), darkMat);
   truss.position.set(0, TRUSS_Y + 0.3, zStage(st.setback + 3));
   stage.add(truss);
   // 舞台正面一排圓形 LED 燈，每拍單雙號輪流亮
@@ -613,6 +615,9 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
   const WARM_HEMI = new Color("#fff3e2"), SHOW_HEMI = new Color("#7f93d8");
   const WARM_GROUND = new Color("#a89f92"), SHOW_GROUND = new Color("#1d202b");
   const HOUSE_BG = new Color(roof.open ? "#090f1d" : "#15161a"), SHOW_BG = new Color("#020308");
+  // 走道階梯燈條、出口燈：場燈亮時低調，開演後變亮
+  const STRIP_HOUSE = new Color("#c8b078"), STRIP_SHOW = new Color("#f5c86b");
+  const EXIT_HOUSE = new Color("#247a58"), EXIT_SHOW = new Color("#34e09e");
   const FIRE_COL = new Color("#ff6b2b"), CAGE_BASE = new Color("#101c32"), dynCol = new Color();
   // 影片離線色彩時間軸狀態（分層混色：螢幕光暈／舞台反光／籠子背光 85% 跟隨影片主色與亮度；觀眾手燈海維持歌曲官方色）
   const vidCol = { active: false, c1: new Color("#02b4f5"), c2: new Color("#5fd4ff"), luma: 0.6 };
@@ -633,6 +638,11 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
     hemi.color.copy(SHOW_HEMI).lerp(WARM_HEMI, house);
     hemi.groundColor.copy(SHOW_GROUND).lerp(WARM_GROUND, house);
     if (shellRes && shellRes.lightsMat) shellRes.lightsMat.opacity = 0.05 + 0.87 * house;   // 開演後頂棚燈只留一點餘光
+    if (stripsMat) {
+      stripsMat.color.copy(STRIP_SHOW).lerp(STRIP_HOUSE, house);
+      stripsMat.opacity = 0.72 - 0.47 * house;
+    }
+    if (exitMat) exitMat.color.copy(EXIT_SHOW).lerp(EXIT_HOUSE, house);
     U.uHouse.value = house;
     key.intensity = 1.4 * house;
     scene.background.copy(SHOW_BG).lerp(HOUSE_BG, house);
@@ -965,6 +975,7 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
     orbit.enabled = false;
     labels.visible = false;
     if (ceilingGroup) ceilingGroup.visible = true;
+    if (sectionSigns && sectionSigns.mesh) sectionSigns.mesh.visible = true;
     pin.visible = !!seat;                                       // 從舞台上找得到你的座位
     showAdo(false);
     fwdYaw = 0;
@@ -986,6 +997,7 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
     orbit.enabled = false;
     labels.visible = false;
     if (ceilingGroup) ceilingGroup.visible = true;
+    if (sectionSigns && sectionSigns.mesh) sectionSigns.mesh.visible = true;
     pin.visible = true;
     showAdo(true);
     hfov = HFOV;
@@ -1029,6 +1041,7 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
     orbit.enabled = false;
     labels.visible = false;
     if (ceilingGroup) ceilingGroup.visible = true;
+    if (sectionSigns && sectionSigns.mesh) sectionSigns.mesh.visible = true;
     pin.visible = false;
     fwdYaw = seat.yaw;
     const to = eyePos();
@@ -1044,6 +1057,7 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
     ensureLabels();
     labels.visible = true;
     if (ceilingGroup) ceilingGroup.visible = false;
+    if (sectionSigns && sectionSigns.mesh) sectionSigns.mesh.visible = false;
     pin.visible = !!seat;
     setFov();
     let pos = overPos.clone(), target = overTarget.clone();
@@ -1265,6 +1279,7 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
     ensureLabels();
     labels.visible = true;
     if (ceilingGroup) ceilingGroup.visible = false;
+    if (sectionSigns && sectionSigns.mesh) sectionSigns.mesh.visible = false;
   }
   // 著色器先交給瀏覽器在背景編譯，全部好了才畫第一幀：直接畫會卡住整頁等編譯（實測約 1 秒）。
   // 不用 three 的 compileAsync：編譯途中 dispose() 會讓它的計時器丟錯，Promise 也不會結束。
@@ -1637,26 +1652,27 @@ function steelMatcapTexture() {
   return tex;
 }
 
-// 程序化場館地板貼圖（深灰板塊拼接＋細微顆粒，避免單色塑膠感）
-function arenaFloorTexture() {
-  const [c, g] = canvas(256, 256);
-  g.fillStyle = "#b8c2d8";
-  g.fillRect(0, 0, 256, 256);
-  g.fillStyle = "rgba(0,0,0,.08)";
-  for (let i = 0; i < 420; i++) {
-    const x = (Math.sin(i * 12.9898) * 43758.5453 % 1 + 1) % 1 * 256;
-    const y = (Math.sin(i * 78.233) * 43758.5453 % 1 + 1) % 1 * 256;
-    g.fillRect(x, y, 2, 2);
-  }
-  g.strokeStyle = "rgba(10,14,26,.28)";
-  g.lineWidth = 2;
-  for (let p = 0; p < 256; p += 64) {
-    g.beginPath(); g.moveTo(p, 0); g.lineTo(p, 256); g.stroke();
-    g.beginPath(); g.moveTo(0, p); g.lineTo(256, p); g.stroke();
-  }
+// 舞台主桁架的鏤空遮罩貼圖：上下弦桿＋直桿＋斜撐（白色保留、黑色鏤空），整支桁架 1 個 draw call
+function trussLatticeTexture(span) {
+  const [c, g] = canvas(256, 128);
+  g.fillStyle = "#000000";
+  g.fillRect(0, 0, 256, 128);
+  g.fillStyle = "#ffffff";
+  g.fillRect(0, 0, 256, 16);
+  g.fillRect(0, 112, 256, 16);
+  g.fillRect(0, 0, 12, 128);
+  g.fillRect(122, 0, 12, 128);
+  g.fillRect(244, 0, 12, 128);
+  g.strokeStyle = "#ffffff";
+  g.lineWidth = 10;
+  g.beginPath();
+  g.moveTo(6, 12); g.lineTo(128, 116); g.lineTo(250, 12);
+  g.moveTo(6, 116); g.lineTo(128, 12); g.lineTo(250, 116);
+  g.stroke();
   const tex = new CanvasTexture(c);
-  tex.wrapS = tex.wrapT = RepeatWrapping;
-  tex.colorSpace = SRGBColorSpace;
+  tex.wrapS = RepeatWrapping;
+  tex.wrapT = RepeatWrapping;
+  tex.repeat.set(Math.max(8, Math.round(span / 1.1)), 1);
   tex.anisotropy = 4;
   return tex;
 }
