@@ -35,10 +35,88 @@ const BILL = /* glsl */`
   float headTop() { return aMeta.y * mix(.74, 1.0, uStand); }   // 坐著頭頂約是身高的 74%
 `;
 
-// 剪影：頭＋肩；頭頂和肩膀上緣被自己手燈的顏色勾一條邊。base 是剪影的顏色；lit 是場燈亮著時的顏色（場館頁，跟著 uHouse 變）
+// 剪影的形狀（從背後看）：頭髮＋耳朵＋脖子＋斜肩，每個人四種髮型之一（短髮、鮑伯、長直髮、馬尾）。單位是公尺（再乘身材 aSeed.w）
+// 遮擋計算（shared/venue.js 的 occlusion）用的是同一個輪廓：頭頂 y = .69、肩膀以上半寬 .105，改髮型不能超出也不能縮小
+const BODY = /* glsl */`
+  float sdE(vec2 p, vec2 r) { return (length(p / r) - 1.0) * min(r.x, r.y); }
+  float sdR(vec2 p, vec2 b, float r) { vec2 q = abs(p) - b + r; return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r; }
+  float smin(float a, float b, float k) { float h = max(k - abs(a - b), 0.0) / k; return min(a, b) - h * h * k * .25; }
+  float hairKind(float seed) { return floor(fract(seed * 7.31) * 4.0); }   // 0 短髮、1 鮑伯、2 長直髮、3 馬尾
+  // 馬尾垂下來的那一束（微捲，往左或往右偏一點）
+  float tailSd(vec2 p, float seed) {
+    float cx = (fract(seed * 3.7) > .5 ? .013 : -.013) + .008 * sin(p.y * 38.0 + seed * 6.3);
+    return sdR(vec2(p.x - cx, p.y - .45), vec2(mix(.016, .037, smoothstep(.32, .46, p.y)) * mix(1.0, .5, smoothstep(.49, .55, p.y)), .125), .012);
+  }
+  float hairSd(vec2 p, float kind, float seed) {
+    float h;
+    if (kind < .5) h = sdE(p - vec2(0.0, .568), vec2(.098, .122));
+    else if (kind < 1.5) h = min(sdE(p - vec2(0.0, .56), vec2(.103, .13)), sdR(p - vec2(0.0, .5), vec2(.105 - .022 * smoothstep(.45, .395, p.y), .105), .05));
+    else if (kind < 2.5) h = min(sdE(p - vec2(0.0, .56), vec2(.105, .13)), sdR(p - vec2(0.0, .42), vec2(.103 - .026 * smoothstep(.42, .25, p.y), .175), .05));
+    else h = min(sdE(vec2(p.x * (1.0 + .015 * sin(p.y * 90.0 + seed * 20.0)), p.y - .568), vec2(.103, .122)), tailSd(p, seed));
+    return max(h, max(abs(p.x) - .105, p.y - .69));
+  }
+  // 頭髮蓋不到的皮膚：後腦下緣，短髮和馬尾再加兩邊的耳朵
+  float skinSd(vec2 p, float kind) {
+    float s = sdE(p - vec2(0.0, .545), vec2(.084, .115));
+    return kind < .5 || kind > 2.5 ? min(s, sdE(vec2(abs(p.x) - .092, p.y - .545), vec2(.013, .029))) : s;
+  }
+  // 脖子（半寬 .038–.042）順著接到斜肩，肩寬每個人差一點（半寬 .252–.264）
+  float torsoSd(vec2 p, float lit) {
+    float x = abs(p.x);
+    float neck = max(x - .042 + .004 * smoothstep(.36, .45, p.y), abs(p.y - .385) - .085);
+    vec2 q = vec2(dot(vec2(x - .04, p.y - .352), vec2(.3872, .922)), x - .252 - .012 * lit + .02 * smoothstep(.2, 0.0, p.y)) + .06;
+    return smin(neck, length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - .06, .03);
+  }
+`;
+// 場燈亮著時的樣子（場館頁）：深色頭髮有髮絲和一圈光澤、衣服大多是黑灰深藍，少數 Ado 藍和灰白；amb 是場燈打在身上的顏色
+const DRESSED = /* glsl */`
+  vec3 wardrobe(float k) {
+    if (k < .20) return vec3(.137, .149, .169);   // 炭灰
+    if (k < .42) return vec3(.075, .082, .098);   // 黑
+    if (k < .58) return vec3(.090, .122, .192);   // 深藍
+    if (k < .70) return vec3(.180, .220, .263);   // 石板灰
+    if (k < .79) return vec3(.176, .188, .149);   // 橄欖
+    if (k < .88) return vec3(.208, .106, .133);   // 酒紅
+    if (k < .92) return vec3(.114, .306, .471);   // Ado 藍
+    if (k < .96) return vec3(.157, .376, .565);
+    return vec3(.541, .557, .580);                // 灰白
+  }
+  vec3 dressed(vec2 p, float kind, float hair, float skin, float torso, float seed, float lit, float dist, vec3 amb) {
+    float x = abs(p.x);
+    vec3 hairCol = mix(vec3(.063, .071, .094), vec3(.145, .118, .102), fract(seed * 13.7 + lit * 3.1));
+    if (hair < 0.0) {
+      // 髮絲順著頭型往頭頂收；遠了看不出來就淡掉，免得閃
+      float up = max(p.y - .57, 0.0) / .13, u = p.x / sqrt(max(.08, 1.0 - up * up));
+      float strand = (sin(u * 430.0 + sin(p.y * 23.0 + seed * 40.0) * 1.3) * .6 + sin(u * 797.0 + p.y * 17.0 + seed * 60.0) * .4) * smoothstep(9.0, 2.5, dist);
+      float band = (p.y - .635 + p.x * p.x * 3.2) / .017;
+      float sheen = exp(-band * band) * smoothstep(.095, .03, x);
+      vec3 c = hairCol * (.62 + .5 * smoothstep(0.0, -.055, hair) + .17 * strand) + amb * sheen * (.32 + .16 * strand);
+      if (kind > 2.5) {
+        float tail = tailSd(p, seed);
+        c *= mix(.55, 1.0, smoothstep(0.0, .012, abs(tail)));   // 馬尾的邊壓暗，跟後腦分開
+        if (tail < 0.0) c = mix(c, mix(vec3(.03), vec3(.08, .17, .26), step(.7, lit)), smoothstep(.0065, .003, abs(p.y - .552 + p.x * p.x * 6.0)));   // 髮圈
+      }
+      return c;
+    }
+    float collar = .372 + 5.0 * x * x;
+    if (p.y > collar) {
+      // 鮑伯和長髮蓋住後頸：露出來的縫是頭髮的陰影
+      if (kind > .5 && kind < 2.5) return hairCol * .6;
+      vec3 c = mix(vec3(.40, .285, .225), vec3(.56, .425, .345), fract(seed * 5.3 + lit));
+      return c * mix(.6, 1.0, smoothstep(0.0, .025, hair)) * mix(.75, 1.0, smoothstep(0.0, -.02, min(skin, torso)));
+    }
+    vec3 c = wardrobe(fract(seed * 53.17 + lit * 17.9)) * (.9 + .2 * lit);
+    c *= mix(.58, 1.04, smoothstep(0.0, .33, p.y));
+    c += amb * smoothstep(-.05, 0.0, torso) * smoothstep(.15, .3, p.y) * .14;       // 肩膀上緣接到場燈
+    c *= mix(.6, 1.0, smoothstep(.006, .013, collar - p.y));                        // 領口
+    c *= 1.0 - .22 * smoothstep(.012, 0.0, abs(x - .188 - .05 * p.y)) * smoothstep(.24, .14, p.y);   // 手臂和身體的縫
+    return c * mix(.62, 1.0, smoothstep(0.0, .035, hair));                          // 頭髮落在衣服上的影子
+  }
+`;
+
+// 剪影：頭頂和肩膀上緣被手燈的顏色勾一條邊。base 是熄燈後剪影的顏色；lit 是場燈打在身上的顏色（場館頁，跟著 uHouse 變成看得到頭髮和衣服）
 export function headMaterial(U, { billboard = false, base = [.012, .014, .022], lit = null } = {}) {
   const v3 = c => `vec3(${c.map(v => v.toFixed(3)).join(", ")})`;
-  const baseCol = lit ? `mix(${v3(base)}, ${v3(lit)} * (.75 + .25 * vP.y), uHouse)` : v3(base);
   const place = billboard ? /* glsl */`
         vec2 o = vec2(position.x * .62, position.y * .78 + .39) * aSeed.w;
         vec3 b = aBase + vec3(0.0, headTop() - .69 * aSeed.w, 0.0);
@@ -49,7 +127,7 @@ export function headMaterial(U, { billboard = false, base = [.012, .014, .022], 
     uniforms: U,
     vertexShader: /* glsl */`
       attribute vec3 aBase; attribute vec4 aSeed;
-      varying vec2 vP; varying float vD; varying vec3 vCol;
+      varying vec2 vP; varying float vD; varying vec3 vCol; varying float vSeed; varying float vLit;
       ${CROWD}
       ${billboard ? BILL : ""}
       void main() {
@@ -57,28 +135,35 @@ export function headMaterial(U, { billboard = false, base = [.012, .014, .022], 
         w.y += bounce(aSeed.x);
         vP = vec2(position.x * .62, position.y * .78 + .39);
         vCol = palAt(uColIdx + aSeed.y);
+        vSeed = aSeed.x; vLit = aSeed.z;
         vec4 mv = modelViewMatrix * vec4(w, 1.0); vD = -mv.z;
         gl_Position = projectionMatrix * mv;
       }`,
     fragmentShader: /* glsl */`
-      varying vec2 vP; varying float vD; varying vec3 vCol;
-      uniform float uRaise, uHit, uBright, uHouse;
+      varying vec2 vP; varying float vD; varying vec3 vCol; varying float vSeed; varying float vLit;
+      uniform float uRaise, uHit, uBright${lit ? ", uHouse" : ""};
       ${FOG}
-      float sdE(vec2 p, vec2 r) { return (length(p / r) - 1.0) * min(r.x, r.y); }
+      ${BODY}
+      ${lit ? DRESSED : ""}
       void main() {
-        float head = sdE(vP - vec2(0.0, .56), vec2(.105, .13));
-        float body = sdE(vP - vec2(0.0, .12), vec2(.27, .2));
-        float d = min(head, body);
+        float kind = hairKind(vSeed);
+        float hair = hairSd(vP, kind, vSeed), skin = skinSd(vP, kind), torso = torsoSd(vP, vLit);
+        float d = min(min(hair, skin), torso);
         if (d > 0.0) discard;
-        float rim = smoothstep(-.03, 0.0, d) * smoothstep(.5, .7, vP.y);
-        vec3 lit = vCol * rim * (.16 + uRaise * .3 + uHit * .1) * uBright * fogK(vD);
-        gl_FragColor = vec4(${baseCol} + lit, 1.0);
+        // 勾邊：頭頂最亮，肩線淡一點，脖子和手臂不勾
+        float edge = smoothstep(.5, .7, vP.y) + .5 * smoothstep(.18, .3, vP.y) * smoothstep(.4, .33, vP.y);
+        float rim = smoothstep(-.03, 0.0, d) * edge;
+        vec3 glow = vCol * rim * (.16 + uRaise * .3 + uHit * .1) * uBright * fogK(vD);
+        vec3 col = ${v3(base)} + glow;
+        ${lit ? `if (uHouse > 0.0) col = mix(col, dressed(vP, kind, hair, skin, torso, vSeed, vLit, vD, ${v3(lit)}), uHouse);` : ""}
+        gl_FragColor = vec4(col, 1.0);
       }`
   });
 }
 
 // 手燈：以手為支點「前後」擺（往舞台倒、再往回），跟著拍子；拍手時放到胸前，跟著拍子平順地一開一合，合起來那下亮一點
 // 離鏡頭太近的淡掉（像相機的淺景深）；near 是開始淡掉的距離
+// 場館頁的巨蛋有幾萬支手燈疊在一起（加亮混色）：越遠越暗、光暈越小、白芯淡一點，才看得出一顆一顆的顏色，不會糊成一片白
 export function stickMaterial(U, { billboard = false, near = [9, 16] } = {}) {
   const place = billboard ? /* glsl */`
         vec3 R = billR(aBase), F = faceF(), S = vec3(F.z, 0.0, -F.x);
@@ -93,12 +178,13 @@ export function stickMaterial(U, { billboard = false, near = [9, 16] } = {}) {
         vec3 w = aBase + vec3(m.x * aSeed.w, 0.0, 0.0) + axis * (m.y * aSeed.w);
         w.x += side * open * .07 * aSeed.w;
         w.y += uRaise * (.3 + aSeed.z * .25) + uClap * (.1 + open * .02) + bounce(aSeed.x);`;
+  const far = billboard ? " varying float vFar;" : "";
   return new ShaderMaterial({
     uniforms: U, transparent: true, depthWrite: false, blending: AdditiveBlending,
     vertexShader: /* glsl */`
       attribute vec3 aBase; attribute vec4 aSeed;
       uniform float uAmp, uRaise, uBright;
-      varying vec2 vM; varying vec3 vCol; varying float vA;
+      varying vec2 vM; varying vec3 vCol; varying float vA;${far}
       const vec2 SIZE = vec2(.3, .36);
       ${FOG}
       ${CROWD}
@@ -117,10 +203,11 @@ export function stickMaterial(U, { billboard = false, near = [9, 16] } = {}) {
         float d = -mv.z;
         gl_Position = projectionMatrix * mv;
         vCol = palAt(uColIdx + aSeed.y);
-        vA = ${billboard ? "inversesqrt(grow) * 1.3 *" : ""} mix(.3, 1.0, fogK(d)) * mix(.35, 1.0, smoothstep(${near[0].toFixed(1)}, ${near[1].toFixed(1)}, d)) * (.55 + aSeed.z * .45) * uBright * (1.0 + pow(uClapPulse, 6.0) * uClap * .7);
+        ${billboard ? "vFar = smoothstep(20.0, 95.0, d);" : ""}
+        vA = ${billboard ? "pow(grow, -0.62) * mix(1.25, 0.9, smoothstep(18.0, 95.0, d)) *" : ""} mix(.3, 1.0, fogK(d)) * mix(.35, 1.0, smoothstep(${near[0].toFixed(1)}, ${near[1].toFixed(1)}, d)) * (.55 + aSeed.z * .45) * uBright * (1.0 + pow(uClapPulse, 6.0) * uClap * .7);
       }`,
     fragmentShader: /* glsl */`
-      varying vec2 vM; varying vec3 vCol; varying float vA;
+      varying vec2 vM; varying vec3 vCol; varying float vA;${far}
       uniform float uRaise, uHit;
       void main() {
         // 棒子：從看台看過去只剩一小截發光的棒子＋一團圓圓的光
@@ -128,10 +215,10 @@ export function stickMaterial(U, { billboard = false, near = [9, 16] } = {}) {
         float d = length(q);
         float core = smoothstep(.026, .014, d);
         float r = length(vM - vec2(0.0, .16));
-        float halo = exp(-r * r * 110.0) * .5 + exp(-d * d * 500.0) * .35;
+        float halo = exp(-r * r * ${billboard ? "mix(110.0, 170.0, vFar)" : "110.0"}) * ${billboard ? "mix(.5, .36, vFar)" : ".5"} + exp(-d * d * 500.0) * .35;
         float a = (core * .9 + halo) * vA * (.4 + uRaise * .25 + uHit * .2);
         if (a < .004) discard;
-        gl_FragColor = vec4(mix(vCol, vec3(1.0), core * .45), a);
+        gl_FragColor = vec4(mix(vCol, vec3(1.0), core * ${billboard ? ".35" : ".45"}), a);
       }`
   });
 }

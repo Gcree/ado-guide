@@ -8,17 +8,40 @@
 // 全部用 InstancedMesh 批次繪製且關閉 raycast，確保不吃掉座位點擊事件、極少 draw call。
 import {
   BoxGeometry, PlaneGeometry, CylinderGeometry, Group, InstancedMesh, Object3D,
-  MeshLambertMaterial, MeshBasicMaterial, FrontSide, DoubleSide
+  MeshLambertMaterial, MeshBasicMaterial, FrontSide, DoubleSide, Color, BufferAttribute
 } from "three";
 
 const noRay = () => {};
 
-function makeInstanced(geo, mat, mats) {
+function makeInstanced(geo, mat, mats, layer = 0) {
   if (!mats.length) return null;
   const mesh = new InstancedMesh(geo, mat, mats.length);
   mesh.raycast = noRay;
   for (let i = 0; i < mats.length; i++) mesh.setMatrixAt(i, mats[i]);
   mesh.instanceMatrix.needsUpdate = true;
+  mesh.layers.set(layer);
+  return mesh;
+}
+
+// 同材質、不同顏色的批次合成一個 InstancedMesh（一次 draw call），顏色寫在 instanceColor
+// entries：[[hexColor, matrices], ...]
+function makeColoredInstanced(geo, mat, entries, layer = 0) {
+  const total = entries.reduce((n, [, mats]) => n + mats.length, 0);
+  if (!total) return null;
+  const mesh = new InstancedMesh(geo, mat, total);
+  mesh.raycast = noRay;
+  const color = new Color();
+  let i = 0;
+  for (const [hex, mats] of entries) {
+    color.set(hex);
+    for (const m of mats) {
+      mesh.setMatrixAt(i, m);
+      mesh.setColorAt(i++, color);
+    }
+  }
+  mesh.instanceMatrix.needsUpdate = true;
+  if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+  mesh.layers.set(layer);
   return mesh;
 }
 
@@ -774,6 +797,9 @@ export function collectVenueArch({ venue, prod, seats, zStage, big }) {
   };
 }
 
+// 細節層：主鏡頭和比較鏡頭（cam2）要 enable 這一層才看得到；LED 的觀眾鏡頭（ccam，0 和 3）不拍
+const LAYER_DETAIL = 4;
+
 export function buildVenueArch({ scene, venue, prod, seats, zStage, big }) {
   const g = collectVenueArch({ venue, prod, seats, zStage, big });
   const box = new BoxGeometry(1, 1, 1);
@@ -781,45 +807,63 @@ export function buildVenueArch({ scene, venue, prod, seats, zStage, big }) {
   canopyGeo.rotateX(Math.PI / 2);
   const discGeo = new CylinderGeometry(0.5, 0.5, 1, 12);
 
-  const batches = [
-    [box, new MeshLambertMaterial({ color: "#232c42" }), g.parapets],
-    [box, new MeshLambertMaterial({ color: "#525e78" }), g.fascia],
-    [box, new MeshBasicMaterial({ color: "#a5c8f0", transparent: true, opacity: 0.22, depthWrite: false }), g.glassPanels],
-    [box, new MeshLambertMaterial({ color: "#8a98b8" }), g.rails],
-    [box, new MeshLambertMaterial({ color: "#5c6985" }), g.posts],
-    [box, new MeshLambertMaterial({ color: "#0d1220" }), g.underWalls],
-    [box, new MeshLambertMaterial({ color: "#3e4963" }), g.pilasters],
-    [box, new MeshLambertMaterial({ color: "#182034" }), g.sideCaps],
-    [box, new MeshLambertMaterial({ color: "#242d44" }), g.concourses],
-    [box, new MeshLambertMaterial({ color: "#141b2e" }), g.rearWalls],
-    [box, new MeshLambertMaterial({ color: "#4d5975" }), g.stairs],
-    [box, new MeshBasicMaterial({ color: "#e0c078", transparent: true, opacity: 0.45 }), g.strips],
-    [box, new MeshBasicMaterial({ color: "#05070d" }), g.vomTunnels],
-    [box, new MeshLambertMaterial({ color: "#2a334b" }), g.vomHeaders],
-    [box, new MeshBasicMaterial({ color: "#34d399" }), g.vomSigns],
-    [box, new MeshLambertMaterial({ color: "#1c2438" }), g.cols],
-    [box, new MeshLambertMaterial({ color: "#111726" }), g.darkMetal],
-    [box, new MeshLambertMaterial({ color: "#080b12" }), g.spkBoxes],
-    [box, new MeshBasicMaterial({ color: "#ef4444" }), g.beacons],
-    [box, new MeshLambertMaterial({ color: "#0e1320" }), g.fohParts],
-    [box, new MeshBasicMaterial({ color: "#38bdf8", transparent: true, opacity: 0.72 }), g.fohGlow],
-    [box, new MeshLambertMaterial({ color: "#384563" }), g.stageRig]
-  ];
-  for (const [geo, mat, mats] of batches) {
-    const m = makeInstanced(geo, mat, mats);
-    if (m) scene.add(m);
+  // 假的環境遮蔽：方塊下緣暗、上緣亮，用頂點色乘上 instanceColor
+  const aoBox = new BoxGeometry(1, 1, 1);
+  const aoPos = aoBox.attributes.position;
+  const aoCol = new Float32Array(aoPos.count * 3);
+  for (let i = 0; i < aoPos.count; i++) {
+    const k = aoPos.getY(i) > 0 ? 1.12 : 0.42;
+    aoCol[i * 3] = aoCol[i * 3 + 1] = aoCol[i * 3 + 2] = k;
   }
+  aoBox.setAttribute("color", new BufferAttribute(aoCol, 3));
+  const aoMat = new MeshLambertMaterial({ vertexColors: true });
+
+  const meshes = [
+    // 結構（不透明、受光）
+    makeColoredInstanced(aoBox, aoMat, [
+      ["#585d68", g.parapets],
+      ["#8c9099", g.fascia],
+      ["#2c303a", g.underWalls],
+      ["#707580", g.pilasters],
+      ["#4a4f5a", g.sideCaps],
+      ["#545964", g.concourses],
+      ["#42464f", g.rearWalls],
+      ["#606570", g.vomHeaders],
+      ["#4c515c", g.cols],
+      ["#282c34", g.darkMetal],
+      ["#181b22", g.spkBoxes],
+      ["#242832", g.fohParts],
+      ["#565c68", g.stageRig]
+    ]),
+    // 細節（不透明、受光）
+    makeColoredInstanced(aoBox, aoMat, [
+      ["#7c818c", g.stairs],
+      ["#a8adb8", g.rails],
+      ["#7e8490", g.posts]
+    ], LAYER_DETAIL),
+    // 不受光的不透明件：門洞、出口燈、警示燈
+    makeColoredInstanced(box, new MeshBasicMaterial({}), [
+      ["#0b0d12", g.vomTunnels],
+      ["#34d399", g.vomSigns],
+      ["#ef4444", g.beacons]
+    ]),
+    // 半透明
+    makeInstanced(box, new MeshBasicMaterial({ color: "#cfe0f2", transparent: true, opacity: 0.2, depthWrite: false }), g.glassPanels, LAYER_DETAIL),
+    makeInstanced(box, new MeshBasicMaterial({ color: "#e0c078", transparent: true, opacity: 0.45 }), g.strips, LAYER_DETAIL),
+    makeInstanced(box, new MeshBasicMaterial({ color: "#38bdf8", transparent: true, opacity: 0.72 }), g.fohGlow)
+  ];
+  for (const m of meshes) if (m) scene.add(m);
 
   const ceilingGroup = new Group();
   const cBatches = [
-    [box, new MeshLambertMaterial({ color: "#1f2942", side: DoubleSide }), g.ceilingTrusses],
-    [discGeo, new MeshBasicMaterial({ color: "#8c9cb8", transparent: true, opacity: 0.55 }), g.ceilingLights],
-    [box, new MeshLambertMaterial({ color: "#26304a" }), g.trusses],
-    [canopyGeo, new MeshBasicMaterial({ color: "#0c111d", side: FrontSide }), g.canopies],
-    [box, new MeshLambertMaterial({ color: "#141b2c" }), g.canopyLips]
+    [box, new MeshLambertMaterial({ color: "#6a6f7a", side: DoubleSide }), g.ceilingTrusses],
+    [discGeo, new MeshBasicMaterial({ color: "#fff4e0", transparent: true, opacity: 0.95 }), g.ceilingLights],
+    [box, new MeshLambertMaterial({ color: "#5a606c" }), g.trusses],
+    [canopyGeo, new MeshBasicMaterial({ color: "#22252c", side: FrontSide }), g.canopies],
+    [box, new MeshLambertMaterial({ color: "#3a3f4a" }), g.canopyLips]
   ];
   for (const [geo, mat, mats] of cBatches) {
-    const m = makeInstanced(geo, mat, mats);
+    const m = makeInstanced(geo, mat, mats, LAYER_DETAIL);
     if (m) ceilingGroup.add(m);
   }
   scene.add(ceilingGroup);

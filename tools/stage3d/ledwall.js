@@ -67,7 +67,7 @@ export function createLedWall({ renderer, scene, U, reduce = false, mobile = fal
       vertexShader: VERT, fragmentShader: FRAG
     });
     mesh.material = mat;
-    mesh.layers.set(2);                         // 觀眾鏡頭不拍 LED（不然自己拍自己）
+    mesh.layers.set(2);                         // 觀眾鏡頭不拍 LED（不然自己拍自己）；圖層約定見下面的 ccam
     const sf = { mesh, mat, role, side: o.side || (o.x > 0.5 ? "R" : "L"), w: o.w, h: o.h, x: o.x, y: o.y, group: o.group || null, cur: { m: "flow" }, from: { m: "flow" }, trAt: -1e9, trDur: 0, delay: 0 };
     surfaces.push(sf);
     return mat;
@@ -143,6 +143,13 @@ export function createLedWall({ renderer, scene, U, reduce = false, mobile = fal
 
   // ── 觀眾與舞台多機位轉播（IMAG render target）──
   const ccam = new PerspectiveCamera(60, 0.6, 0.5, 900);
+  // 全站圖層約定（three.js layers）：
+  //   0 場館主結構、舞台、觀眾、特效：主鏡頭和觀眾鏡頭（ccam）都拍
+  //   1 座位比較的光柱：只有主鏡頭 A 看得到
+  //   2 LED 螢幕、光暈、自己手上的手燈：ccam 不拍（不然自己拍自己）
+  //   3 你的座位標記 youMark：只有 ccam 看得到
+  //   4 只給主鏡頭的座椅、屋頂／天花桁架、細欄杆／樓梯／扶手：ccam 不拍，省轉播畫面的繪製量
+  // 所以 ccam 只開 0 和 3，不要開 4
   ccam.layers.set(0); ccam.layers.enable(3);
   let rt = null, rtH = 0, rtWant = 0, rtWantAt = 0, lastRender = -1e9, renders = 0, hz = 0, frameEMA = 16.7;
   let camShot = "", camT0 = 0, camLen = 8, camSeed = 0, wantCrowd = false, chartMode = false;
@@ -569,7 +576,7 @@ const FRAG = /* glsl */`
   varying vec2 vUv; varying vec3 vW; varying vec3 vN; varying vec3 vV;
   uniform vec3 uPal[8], uC1, uC2, uC3; uniform float uNCol, uColIdx, uTime, uSwing, uHit, uRaise, uFireK; uniform vec2 uCen;
   uniform vec4 uFrame; uniform float uGAsp, uAsp, uMirror, uModeA, uModeB, uVjA, uVjB, uTr, uTrType, uScreen, uDots, uSeed;
-  uniform float uLvl, uReduce;
+  uniform float uLvl, uReduce, uHouse;
   uniform sampler2D uCrowd; uniform float uCrowdAsp; uniform vec4 uYou; uniform sampler2D uYouTex; uniform float uYouAsp;
   uniform sampler2D uPopTex; uniform float uPop, uPopDim;
   uniform vec4 uNotes[${NOTE_MAX}]; uniform float uNoteN, uSpan, uBeatX, uBeatP; uniform sampler2D uIcons;
@@ -877,6 +884,8 @@ const FRAG = /* glsl */`
     } else c *= .94 + .06 * step(.5, fract(vUv.y * 180.0));
     float viewK = 0.72 + 0.28 * pow(abs(dot(normalize(vN), normalize(vV))), 0.45);
     c *= viewK;
+    // 場燈亮時的 LED 霧面黑玻環境反光，避免待機螢幕像純黑破洞；開演熄燈後歸零
+    c += vec3(0.055, 0.062, 0.075) * uHouse * (0.6 + 0.4 * seam) * (0.7 + 0.3 * (1.0 - viewK));
     float edge = min(min(vUv.x, 1.0 - vUv.x), min(vUv.y, 1.0 - vUv.y));
     gl_FragColor = vec4(c * smoothstep(0.0, .012, edge), 1.0);
   }`;
