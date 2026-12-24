@@ -6403,6 +6403,19 @@ html[data-page="home"] .faq-a p,
   text-wrap: pretty;
 }
 
+.faq-song-link {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 38%, transparent);
+  text-underline-offset: 3px;
+}
+
+.faq-song-link:hover,
+.faq-song-link:focus-visible {
+  color: var(--text);
+  text-decoration-color: currentColor;
+}
+
 .faq-q.rv {
   transform: translateX(32px) scale(.94);
 }
@@ -8209,12 +8222,17 @@ html[data-page="songs"] .list-bar .chips.is-stuck {
   color: var(--text);
 }
 
-.song-guide-inline .guide-inline-lead {
-  margin: 0 0 16px;
+.song-guide-inline .guide-inline-lead,
+.song-guide-inline .guide-inline-note {
+  margin: 0 0 12px;
   font-size: 14px;
   line-height: 1.7;
   color: var(--muted);
   overflow-wrap: anywhere;
+}
+
+.song-guide-inline .guide-inline-note {
+  margin-bottom: 16px;
 }
 
 .guide-cues {
@@ -24472,11 +24490,16 @@ body.on-song:not(.immersive-mode) .song-guide-inline .guide-inline-h::before {
   background: linear-gradient(90deg, var(--song-c1, var(--tint)), var(--song-c2, var(--tint)));
 }
 
-body.on-song:not(.immersive-mode) .song-guide-inline .guide-inline-lead {
+body.on-song:not(.immersive-mode) .song-guide-inline .guide-inline-lead,
+body.on-song:not(.immersive-mode) .song-guide-inline .guide-inline-note {
   max-width: 64ch;
-  margin: 0 0 clamp(12px, 2vw, 24px);
+  margin: 0 0 clamp(10px, 1.5vw, 16px);
   font-size: 16px;
   line-height: 1.75;
+}
+
+body.on-song:not(.immersive-mode) .song-guide-inline .guide-inline-note {
+  margin-bottom: clamp(12px, 2vw, 24px);
 }
 
 body.on-song:not(.immersive-mode) .song-guide-inline :is(.guide-cues, .song-guide-card) {

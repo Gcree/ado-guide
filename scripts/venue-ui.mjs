@@ -266,6 +266,7 @@ export function seatTab(c) {
                 ${pill("venueCardBtn", ICO.camera, VC.card, " hidden", "venue-copy")}
               </div>
               ${c.demo ? `<p class="venue-disclaimer is-demo"><strong>${esc(VC.demoTag)}</strong>${esc(c.demoNote)}</p>` : ""}
+              ${c.venueGuide ? `<p class="venue-disclaimer venue-guide-note">${esc(c.venueGuide)}</p>` : ""}
               <p class="venue-disclaimer" id="venueDisclaimer"><strong>${esc(VC.predicted)}</strong>${esc(VC.disclaimer)}</p>
             </div>
           </section>`;

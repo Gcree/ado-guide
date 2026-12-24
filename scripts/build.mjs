@@ -137,9 +137,24 @@ SONGS.forEach(s => {
 SONGS.sort((a, b) => a.date.localeCompare(b.date)).forEach((s, i) => (s.no = i + 1));
 // 只有已確認應援資料（有應援重點或確認為自由搖）且非未發行預留曲才納入索引與 sitemap；
 // 尚在整理中（hold／sug）或未發行的預留頁（upcoming）仍保留站內可看，但標 noindex, follow，避免薄頁拉低整站品質
-const isIndexableSong = s => !s.hold && !s.upcoming;
-const INDEXABLE_SONGS = SONGS.filter(isIndexableSong);
+// 單語可索引判定：目前三語條件相同，日後可依 GSC 報表按語系獨立收斂，並自動連動 robots、hreflang、sitemap 與 ItemList
+const isIndexable = (s, lang) => Boolean(s) && !s.hold && !s.upcoming;
+const indexableSongsOf = lang => SONGS.filter(s => isIndexable(s, lang));
+const INDEXABLE_SONGS = indexableSongsOf("zh");
 const SONG_BY_ID = new Map(SONGS.map(s => [s.id, s]));
+const RESEARCH_BY_ID = new Map();
+{
+  const rDir = path.join(root, "research");
+  if (fs.existsSync(rDir)) {
+    for (const f of fs.readdirSync(rDir)) {
+      if (!f.endsWith(".json")) continue;
+      try {
+        const obj = JSON.parse(fs.readFileSync(path.join(rDir, f), "utf8"));
+        if (obj && obj.id) RESEARCH_BY_ID.set(obj.id, obj);
+      } catch {}
+    }
+  }
+}
 const TOUR_BY_ID = new Map(TOURS.map(t => [t.id, t]));
 const hasLiveVideo = s => Boolean(s.liveVideo || (s.live && s.yt));
 // 縮圖、影片連結：YouTube 沒有官方版、只在 niconico 的歌（songs.js 的 nico／nicoThumb）用 niconico 的；跟 app.js 的 thumbSrc 一致
@@ -262,12 +277,65 @@ const VERSION = (read("CHANGELOG.md").match(/^## (v\d+\.\d+\.\d+)/m) || [])[1];
 if (!VERSION) throw new Error("CHANGELOG.md 找不到版本標題（## vX.Y.Z）");
 // 最後更新日：CHANGELOG 最新一版的日期。頁尾看得到、結構化資料的 dateModified 和網站地圖的 lastmod 都用它，三邊一致
 const UPDATED = (read("CHANGELOG.md").match(/^## v\d+\.\d+\.\d+ — (\d{4}-\d{2}-\d{2})/m) || [])[1] || new Date().toISOString().slice(0, 10);
-// 每首歌頁的更新日：那首歌的資料或歌詞最後一次改動的日期（scripts/song-lastmod.mjs）；拿不到 git 歷史就全部用網站更新日
+// 推薦練習 9 首的人工撰寫實戰補充（只在建置期按語系注入對應頁面，不打包進 app.js；不重複前半段 tips，只寫實戰節奏與現場提醒）
+const STARTER_GUIDE_UPDATED = "2026-12-24";
+const STARTER_GUIDE_NOTES = {
+  odo: {
+    zh: "實戰練習建議先把「接唱」跟「跳躍」拆開記：第 1 段主歌拍點緊湊，開 0.75× 先練順進點會輕鬆許多；2:37 最後副歌前拍手容易搶快，跟著原曲節奏穩穩進拍即可。不同整理者在紅藍手燈順序上略有差異，現場有中控時以中控為準。",
+    en: "Practice the call-and-response pickups separately from the jumps: verse 1 cues arrive quickly, so 0.75x speed helps lock in the entries, and stay steady on the clap build at 2:37 so you don't rush. Different fan guides swap red and blue order; follow central control when active.",
+    ja: "予習では掛け合いとジャンプを分けて覚えるのがおすすめです。1番のテンポは詰まりやすいため0.75倍速で入りを掴むと安心で、2:37のラスサビ前手拍子も走らないよう曲のビートに合わせましょう。赤・青の順番はまとめによって差があるため、無線制御時は制御に任せて問題ありません。"
+  },
+  show: {
+    zh: "練習時先從開頭與每次副歌的英文句切入最容易上手，再抓主歌與副歌中段 Ado 留下的換氣接唱空拍；尾段喊『Clap Clap Clap』的同時拍三下節奏俐落，提前半拍收揮棒會更好對齊。不同整理者有橘黃與紅橘兩說，中控場以中控為準。",
+    en: "Start with the English hook opening each chorus, then lock into the breath gaps where Ado hands off phrases in the verses and choruses. On \"Clap Clap Clap\" in the finale, clap three times in sync with the shout—stopping your wave half a beat early makes it much cleaner. Fan notes split between orange/yellow and red/orange; follow central control when used.",
+    ja: "まずは冒頭と各サビ頭の英語フレーズから馴染ませ、Aメロ・サビ中盤の掛け合いの入りを押さえるとスムーズです。終盤「Clap Clap Clap」は叫ぶのと同時に3連手拍子を入れるため、半拍前に構えておくと揃いやすくなります。ペンライト色は橙黄・赤橙の両説があり、無線制御時は制御に従いましょう。"
+  },
+  gyakkou: {
+    zh: "最容易拍亂的轉折在前奏：從第 2、4 拍反拍切回正拍『Hey! Hey!』時先數清楚空拍，其餘副歌轉手與 C 段拍手都很有規律。若曲前出現『パパン パン パパン パン』拍手暗號，就能提前切紅色手燈準備。",
+    en: "The trickiest transition is in the intro, shifting from offbeat claps (beats 2 and 4) into on-beat \"Hey! Hey!\" shouts—count the rests cleanly there and the rest falls into place. If the \"pa-pan pan, pa-pan pan\" clap pattern starts before the track, switch to red right away.",
+    ja: "一番ズレやすいのはイントロの裏拍手拍子（2・4拍）から表拍の「Hey! Hey!」へ切り替わる瞬間です。休符を意識して切り替えればサビの手回しやCメロの手拍子は覚えやすく、曲前に「パパン パン パパン パン」の手拍子が起きたら赤に切り替える合図になります。"
+  },
+  usseewa: {
+    zh: "門檻最低、最適合第一次參加建立信心：主歌快嘴段落專心留給 Ado 發揮，只要把力氣集中在副歌歌名大合唱與間奏、尾奏的『Hey! Hey!』即可。不同整理者有單純藍色或藍紅搭配兩說，沒開中控時先切藍色最穩妥。",
+    en: "An easy confidence-builder for a first show: leave the rapid-fire verses to Ado and put your energy into the chorus title sing-along and on-beat \"Hey! Hey!\" shouts in the breaks and outro. Fan notes list either pure blue or blue-and-red; starting on blue is the safest default without central control.",
+    ja: "初参戦でもすぐ馴染める定番曲です。早口のA・BメロはAdoのボーカルに任せ、サビのタイトル合唱と間奏・アウトロの「Hey! Hey!」に集中しましょう。色は青単色説と青赤説がありますが、無線制御がない時は青にしておくと合わせやすいです。"
+  },
+  utakata: {
+    zh: "這首速度極快、饒舌與副歌間幾乎沒有緩衝，建議先對照下方時間軸重點把副歌穿插的『Hey』『Haha!』『Ooh-ooh-yeah』喊聲、『堂々と』『いけないの？』跟唱，以及結尾『Doo wop wop waaah』聽熟。不同整理者對手燈色分歧較大（桃色與綠青紅皆有），現場優先看中控或周圍顏色。",
+    en: "Because the rap-to-chorus switches leave almost no buffer, preview the timeline below to nail the chorus callouts (\"Hey\", \"Haha!\", \"Ooh-ooh-yeah\"), quick sing-along replies (\"Doudou to\", \"Ikenai no?\"), and the closing \"Doo wop wop waaah\". Penlight guides differ widely (pink vs. green/blue/red), so match central control or the crowd.",
+    ja: "高速ラップとサビの切り替えが一瞬なので、下のタイムラインでサビの「Hey」「Haha!」「Ooh-ooh-yeah」コールや「堂々と」「いけないの？」の掛け合い、終盤の「Doo wop wop waaah」の入りを先に確認しておくと安心です。ペンライト色は桃単色と緑青赤で情報差が大きいため、無線制御や周囲に合わせるのがおすすめです。"
+  },
+  shinjidai: {
+    zh: "開場清唱段落請安靜聆聽、不要搶拍，等鼓聲正式落下那瞬間再接上拍手與 Drop 喊聲，張力最到位。手燈在彩虹色或粉紅之間都很常見，有中控時交給現場連動即可。",
+    en: "Keep quiet through Ado's opening a cappella so her voice fills the arena, then jump into claps and drop shouts the instant the drums enter. Both rainbow and pink penlights are common; when central control is active, let it handle color changes.",
+    ja: "冒頭のアカペラは声を出さずに聴き入り、ドラムが入った瞬間に手拍子とドロップのコールへ切り替えると一体感が高まります。ペンライトはピンクやカラフル系がよく使われ、無線制御のある公演では制御に任せられます。"
+  },
+  freedom: {
+    zh: "這首歌的靈魂在於強烈的現場呼應感：若曲前帶起『パン パン パパン パン』拍手就可先切白或藍手燈，進曲後抓緊副歌前與 C 段尾聲的『1, 2, 3, 4』接唱及 C 段『Wow wow』互動，對上節拍會非常有成就感。",
+    en: "Built for crowd call-and-response: if a \"pan pan pa-pan pan\" clap cue starts beforehand, switch to white or blue, then lock in the \"1, 2, 3, 4\" pickups before the chorus and end of the bridge plus the \"Wow wow\" exchange with Ado.",
+    ja: "会場全体の一体感が魅力の1曲です。曲前に「パン パン パパン パン」の手拍子が起きたら白か青で構え、一番の盛り上がりどころであるサビ前・Cメロ終盤の「1, 2, 3, 4」とCメロの「Wow wow」の掛け合いを合わせましょう。"
+  },
+  kurakura: {
+    zh: "輕快爵士風格以精準合唱為主、不需刻意大喊。除了 A 段括號英文、副歌接唱與歌名外，開頭與結尾各有 4 句『(Question …)』跟唱，最後副歌也有一段較長的觀眾合唱句，建議先對照下方時間軸把斷句看熟。",
+    en: "With its breezy jazz-pop feel, participation centers on clean sing-alongs rather than heavy shouting. Alongside the verse A English responses and chorus pickups, catch the four \"(Question ...)\" lines at both the intro and outro plus the longer final-chorus line in the timeline below.",
+    ja: "軽快なジャズポップ調で、叫ぶコールより的確な合唱が中心です。Aメロのカッコ内英語やサビの掛け合いに加え、冒頭と終盤に各4行ある「(Question …)」の合唱とラスサビの長いパートも見落としやすいため、下のタイムラインで確認しておくと安心です。"
+  },
+  giragira: {
+    zh: "這首全曲統一使用白色單色手燈，主歌靜心聆聽 Ado 的情緒鋪陳即可，將聲音集中在副歌開頭疊字詞（『ギラギラ』『メラメラ』）、副歌中段英文句（『Rap Tap Tap Tap』與『Drag on Drag on』／第二段『Flap up Flap up』）以及尾段『ギラ ギラギラ ギラ』大合唱。",
+    en: "Performed with a unified single-color white penlight, this track lets Ado carry the verses uninterrupted. Save your voice for the doubled chorus openings (\"Gira Gira\", \"Mera Mera\"), the English lines (\"Rap Tap Tap Tap\", \"Drag on Drag on\" / \"Flap up Flap up\"), and the closing \"Gira GiraGira Gira\" sing-along.",
+    ja: "白の単色ペンライトで揃う曲です。A・Bメロはじっくり聴き入り、サビ頭の「ギラギラ」「メラメラ」、中盤の英語フレーズ（「Rap Tap Tap Tap」と「Drag on Drag on」／2番は「Flap up Flap up」）、そして終盤の「ギラ ギラギラ ギラ」の合唱に集中しましょう。"
+  }
+};
+
+// 每首歌頁的更新日：那首歌的資料或歌詞最後一次改動的日期（scripts/song-lastmod.mjs），若含人工實戰補充則同步納入更新日；拿不到 git 歷史就全部用網站更新日
 const SONG_DATES = songLastmod(root, SONGS.map(s => s.id));
 if (!SONG_DATES) console.warn("拿不到 git 歷史（淺層 clone？），歌曲頁的 lastmod 改用網站更新日 " + UPDATED);
-const songUpdated = id => (SONG_DATES && SONG_DATES[id]) || UPDATED;
-// 攻略頁的更新日：文案的更新日和表上任何一首歌最後改動的日期，取最新的
-const GUIDE_UPDATED = [GUIDE.updated, ...INDEXABLE_SONGS.map(s => songUpdated(s.id))].filter(Boolean).sort().pop();
+const songUpdated = id => {
+  const base = (SONG_DATES && SONG_DATES[id]) || UPDATED;
+  return STARTER_GUIDE_NOTES[id] && STARTER_GUIDE_UPDATED > base ? STARTER_GUIDE_UPDATED : base;
+};
+// 攻略頁的更新日（依語系）：文案的更新日和該語系色票牆上任何一首歌最後改動的日期，取最新的
+const guideUpdatedOf = lang => [GUIDE.updated, ...indexableSongsOf(lang).map(s => songUpdated(s.id))].filter(Boolean).sort().pop();
 // Ado 本人：維基百科與 Wikidata 讓搜尋引擎、AI 確定是哪一位 Ado（同名的人很多）
 const ADO = {
   "@type": "MusicGroup",
@@ -533,11 +601,23 @@ function langTemplate(L, T) {
   return html;
 }
 
-// hreflang：每一頁都列出三種語言的網址，中文當預設
-const altLinks = rest => [
-  ...LANGS.map(x => `<link rel="alternate" hreflang="${x.hreflang}" href="${SITE}${x.dir}${rest}">`),
-  `<link rel="alternate" hreflang="x-default" href="${SITE}${rest}">`
-].join("\n");
+// hreflang：只列出可索引的語言版本（noindex 頁不輸出 hreflang；只剩單一可索引語言也不輸出；中文可索引時才附 x-default）
+const indexableLangsForRest = rest => {
+  const m = /^song\/([^/]+)\/$/.exec(rest);
+  if (m) {
+    const s = SONG_BY_ID.get(m[1]);
+    return LANGS.filter(x => isIndexable(s, x.code));
+  }
+  return LANGS;
+};
+const altLinks = (rest, selfIndexable = true) => {
+  if (!selfIndexable) return "";
+  const langs = indexableLangsForRest(rest);
+  if (langs.length < 2) return "";
+  const links = langs.map(x => `<link rel="alternate" hreflang="${x.hreflang}" href="${SITE}${x.dir}${rest}">`);
+  if (langs.some(x => x.code === "zh")) links.push(`<link rel="alternate" hreflang="x-default" href="${SITE}${rest}">`);
+  return links.join("\n");
+};
 // 語言切換的連結：這一頁的三種語言版本（相對於這個語言的根目錄）
 function langLinks(html, L, rest) {
   return html.replace(/<a ([^>]*)data-lang-link="(\w+)"([^>]*) href="[^"]*"([^>]*)>/g, (m, a, code, b, c) => {
@@ -557,9 +637,10 @@ function page(tpl, L, T, { rest, title, desc, ld, base, song, robots, og, extra 
   const ogW = !og && song && thumbSrc(song, true) ? (song.yt ? 480 : 360) : 1200;
   const ogH = !og && song && thumbSrc(song, true) ? (song.yt ? 360 : 270) : 630;
   const ogAlt = og ? og.alt : song ? title : T("Ado 應援指南：看 MV，跟著同步歌詞先把應援練熟");
+  const selfIndexable = !robots || !/noindex/i.test(robots);
   const seoBlock = [
     `<link rel="canonical" href="${url}">`,
-    altLinks(rest),
+    altLinks(rest, selfIndexable),
     `<meta property="og:url" content="${url}">`,
     `<meta property="og:site_name" content="${L.name}">`,
     `<meta property="og:locale" content="${L.og}">`,
@@ -672,12 +753,13 @@ function renderLang(L) {
     .map(m => m.slice(1).map(t => t.replace(/<br\s*\/?>/g, " ").replace(/<[^>]+>/g, "").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim()));
   if (!FAQ.length) throw new Error("index.html 找不到常見問題（div.faq-item 裡的 h3.faq-q 和回答）");
   const home = SITE + L.dir;
+  const langIndexableSongs = indexableSongsOf(L.code);
   const COPY = {
     zh: {
       title: `Ado 應援指南｜演唱會手燈顏色、大合唱與拍手教學（${SONGS.length} 首）`,
       desc: `第一次去 Ado 演唱會也不慌：${SONGS.length} 首歌各有一頁，跟著官方 MV 和日中同步歌詞，哪裡拍手、哪裡大合唱、哪裡喊「Hey!」、手燈切什麼顏色都標好了。非官方粉絲製作，不照任何場次歌單，不暴雷。`,
       site: `非官方粉絲製作的 Ado 演唱會應援指南：收錄 ${SONGS.length} 首歌曲教學，看著 MV 跟同步歌詞，練哪裡拍手、哪裡大合唱、哪裡喊聲，還有每首手燈推薦顏色與藍牙手燈連動。`,
-      list: "Ado 演唱會歌曲應援清單", listDesc: `Ado ${INDEXABLE_SONGS.length} 首歌曲的演唱會應援教學與同步歌詞`,
+      list: "Ado 演唱會歌曲應援清單", listDesc: `Ado ${langIndexableSongs.length} 首歌曲的演唱會應援教學與同步歌詞`,
       songsTitle: `歌曲練習：Ado 全部 ${SONGS.length} 首應援教學｜Ado 應援指南`,
       songsDesc: `Ado ${SONGS.length} 首歌的應援練習清單：推薦先練的 9 首、最新歌曲，還能依原創、合作、翻唱、現場版、常唱精選篩選，存成自己的待練清單。`
     },
@@ -686,7 +768,7 @@ function renderLang(L) {
       // Google 摘要大約 155 字元：只留「每首一頁、MV＋同步歌詞、拍手合唱喊聲與手燈色」這幾個重點
       desc: `Ado concert chant guide for ${SONGS.length} songs: official MVs with synced lyrics and romaji show where to clap, sing along, shout "Hey!" and which penlight to use.`,
       site: `An unofficial fan-made guide to Ado concert chants: ${SONGS.length} songs with synced lyrics, romaji, sing-along parts, clap and call cues, and penlight / lightstick colors.`,
-      list: "Ado concert chant guide by song", listDesc: `Chant guides and synced lyrics for ${INDEXABLE_SONGS.length} Ado songs`,
+      list: "Ado concert chant guide by song", listDesc: `Chant guides and synced lyrics for ${langIndexableSongs.length} Ado songs`,
       songsTitle: `All ${SONGS.length} Ado Songs to Practice | Ado Fan Chant Guide`,
       songsDesc: `Practice chants for ${SONGS.length} Ado songs: 9 starter picks, the latest releases, and filters for originals, collabs, covers, live versions and setlist regulars. Save your own practice list.`
     },
@@ -694,7 +776,7 @@ function renderLang(L) {
       title: `Ado 応援ガイド｜ライブのペンライト色・コール・合唱（全${SONGS.length}曲）`,
       desc: `初めてのAdoライブでも大丈夫。${SONGS.length}曲それぞれに専用ページ、公式MVと同期歌詞で、手拍子・合唱・「Hey!」コールの場所とペンライトの色をチェックできます。ファンによる非公式サイト、セトリのネタバレなし。`,
       site: `ファンが作った非公式のAdoライブ応援ガイド。${SONGS.length}曲の同期歌詞、合唱パート、手拍子・コールのタイミング、ペンライト色をまとめています。`,
-      list: "Ado ライブ応援ガイド 曲一覧", listDesc: `Adoの${INDEXABLE_SONGS.length}曲の応援ガイドと同期歌詞`,
+      list: "Ado ライブ応援ガイド 曲一覧", listDesc: `Adoの${langIndexableSongs.length}曲の応援ガイドと同期歌詞`,
       songsTitle: `曲で練習：Ado 全${SONGS.length}曲の応援ガイド｜Ado 応援ガイド`,
       songsDesc: `Adoの${SONGS.length}曲を応援練習。まず練習したい9曲、最新曲、オリジナル・コラボ・カバー・ライブ版・定番曲で絞り込み、自分の練習リストも作れます。`
     }
@@ -738,6 +820,21 @@ function renderLang(L) {
   homeHtml = mustReplace(homeHtml, '<h1 id="sTitle" lang="ja"></h1>', '<p id="sTitle" lang="ja"></p>', "home #sTitle");
   homeHtml = stripSections(homeHtml, ["songsHero", "latest", "songs"], "home");
   homeHtml = markPage(homeHtml, "home");
+  // 首頁 FAQ 第一題已列出的「推薦練習 9 首」加上行內連結，集中站內權重到重點曲目且完全不動現有 UI 排版
+  {
+    const faqStarterLinks = L.code === "en"
+      ? [["Odo", "odo"], ["Show", "show"], ["Gyakko", "gyakkou"], ["Usseewa", "usseewa"], ["Fleeting Lullaby", "utakata"], ["New Genesis", "shinjidai"], ["FREEDOM", "freedom"], ["Kura Kura", "kurakura"], ["Gira Gira", "giragira"]]
+      : [["踊", "odo"], ["唱", "show"], ["逆光", "gyakkou"], ["うっせぇわ", "usseewa"], ["ウタカタララバイ", "utakata"], ["新時代", "shinjidai"], ["FREEDOM", "freedom"], ["クラクラ", "kurakura"], ["ギラギラ", "giragira"]];
+    homeHtml = homeHtml.replace(/(<div class="faq-item">[\s\S]*?<div class="faq-a">[\s\S]*?<p>)([\s\S]*?)(<\/p>)/, (m, open, body, close) => {
+      let linked = body;
+      for (const [label, id] of faqStarterLinks) {
+        const s = SONG_BY_ID.get(id);
+        if (!s || !isIndexable(s, L.code)) continue;
+        linked = linked.replace(label, `<a class="faq-song-link" href="song/${id}/">${label}</a>`);
+      }
+      return `${open}${linked}${close}`;
+    });
+  }
   // 入口卡（不規則格子，跟主視覺同一套玻璃感）：
   //   歌曲練習：大張，推薦練習前 5 首的 MV 縮圖沿斜線疊起來（中間最正，往外每張多轉 15°、放大，越外面疊越上面，跟主視覺一樣）
   //   新手須知：九色手燈一字排開；巡演預習：下一場的日期、城市；手燈連動：一支會換色的手燈＋只給這台電腦能用的那顆下載
@@ -992,8 +1089,8 @@ function renderLang(L) {
         "@id": `${home}songs/#songlist`,
         "name": COPY.list,
         "description": COPY.listDesc,
-        "numberOfItems": INDEXABLE_SONGS.length,
-        "itemListElement": INDEXABLE_SONGS.map((s, idx) => ({
+        "numberOfItems": langIndexableSongs.length,
+        "itemListElement": langIndexableSongs.map((s, idx) => ({
           "@type": "ListItem",
           "position": idx + 1,
           "name": songTitle(s, L.code),
@@ -1045,8 +1142,8 @@ function renderLang(L) {
     const tips = tipsOf(s);
     const rest = `song/${s.id}/`;
     const url = home + rest;
-    const indexable = isIndexableSong(s);
-    if (L.code === "zh" && indexable) urls.push(rest);
+    const indexable = isIndexable(s, L.code);
+    if (indexable && !urls.includes(rest)) urls.push(rest);
     const pageTitle = songPageTitle(s, L.code);
     const desc = songDesc(s, L.code, pen, tips, T);
     const dn = namePart(s, L.code);
@@ -1160,9 +1257,15 @@ function renderLang(L) {
     const cueHtml = cueSummary.items.length
       ? `<section class="guide-cues" aria-label="${esc(T("應援時間軸重點"))}"><h3 class="guide-cues-h">${esc(T("應援時間軸重點"))}</h3><p class="guide-cues-sub">${esc(T("整首歌共 {0} 句標記應援，以下整理主要段落與時間點：", cueSummary.totalLines))}</p><ol class="guide-cues-list">${cueSummary.items.map(it => `<li><time class="guide-cue-t">${esc(it.timeText)}</time><span class="guide-cue-acts">${it.actNames.map(n => `<b>${esc(n)}</b>`).join("")}</span><span class="guide-cue-txt">${esc(it.detail)}</span></li>`).join("")}</ol>${cueSummary.totalGroups > cueSummary.items.length ? `<p class="guide-cues-more">${esc(T("其餘還有 {0} 處應援段落，播放上方 MV 可跟著同步歌詞完整練習。", cueSummary.totalGroups - cueSummary.items.length))}</p>` : ""}</section>`
       : "";
-    const inlineDl = `<dl class="card-dl"><dt${tie ? "" : " hidden"}>${T("出處")}</dt><dd${tie ? "" : " hidden"}>${esc(tie)}</dd><dt${album ? "" : " hidden"}>${T("收錄專輯")}</dt><dd${album ? "" : " hidden"}>${esc(album)}</dd><dt>${T("官方 MV")}</dt><dd>${videoUrl(s) ? `<a href="${videoUrl(s)}" target="_blank" rel="noopener">${T(s.yt ? "在 YouTube 開啟 ↗" : "在 niconico 開啟 ↗")}</a>` : `<a>${T("尚未公開")}</a>`}</dd><dt>${T("正版歌詞")}</dt><dd><a href="${s.ut}" target="_blank" rel="noopener">${T("歌ネット ↗")}</a></dd><dt>${T("串流平台")}</dt><dd>${s.stream.map(x => `<a href="${x.url}" class="live-chip" target="_blank" rel="noopener">${esc(x.name)} ↗</a>`).join(" ")}</dd>${liveRows.replace(/ id="[^"]+"/g, "")}</dl>`;
+    const resInfo = RESEARCH_BY_ID.get(s.id);
+    const resSources = (resInfo && Array.isArray(resInfo.sources) ? resInfo.sources : []).filter(x => x && x.url && x.who);
+    const resRow = resSources.length
+      ? `<dt>${T("應援參考來源")}</dt><dd>${resSources.map(x => `<a href="${esc(x.url)}" class="live-chip" target="_blank" rel="noopener">${esc(x.who)}${x.date ? ` (${esc(x.date)})` : ""} ↗</a>`).join(" ")}</dd>`
+      : "";
+    const inlineDl = `<dl class="card-dl"><dt${tie ? "" : " hidden"}>${T("出處")}</dt><dd${tie ? "" : " hidden"}>${esc(tie)}</dd><dt${album ? "" : " hidden"}>${T("收錄專輯")}</dt><dd${album ? "" : " hidden"}>${esc(album)}</dd><dt>${T("官方 MV")}</dt><dd>${videoUrl(s) ? `<a href="${videoUrl(s)}" target="_blank" rel="noopener">${T(s.yt ? "在 YouTube 開啟 ↗" : "在 niconico 開啟 ↗")}</a>` : `<a>${T("尚未公開")}</a>`}</dd><dt>${T("正版歌詞")}</dt><dd><a href="${s.ut}" target="_blank" rel="noopener">${T("歌ネット ↗")}</a></dd><dt>${T("串流平台")}</dt><dd>${s.stream.map(x => `<a href="${x.url}" class="live-chip" target="_blank" rel="noopener">${esc(x.name)} ↗</a>`).join(" ")}</dd>${liveRows.replace(/ id="[^"]+"/g, "")}${resRow}</dl>`;
     const metaFold = `<details class="guide-meta-fold"><summary>${T("歌曲應援詳情")}</summary><div class="song-guide-card">${inlineDl}${creditRows.length ? `<dl class="card-dl card-credit">${creditRows.join("")}</dl>` : ""}</div></details>`;
-    const inlineHtml = `<h2 class="guide-inline-h">${T("〈{0}〉應援速覽", `${esc(s.ja)}${dn ? `（${esc(dn)}）` : ""}`)}</h2><p class="guide-inline-lead">${esc(inlineLead)}</p>${cueHtml}${metaFold}${relBlock}`;
+    const starterNote = (STARTER_GUIDE_NOTES[s.id] && STARTER_GUIDE_NOTES[s.id][L.code]) || "";
+    const inlineHtml = `<h2 class="guide-inline-h">${T("〈{0}〉應援速覽", `${esc(s.ja)}${dn ? `（${esc(dn)}）` : ""}`)}</h2><p class="guide-inline-lead">${esc(inlineLead)}</p>${starterNote ? `<p class="guide-inline-note">${esc(starterNote)}</p>` : ""}${cueHtml}${metaFold}${relBlock}`;
 
     // 轉換歌曲頁面的 HTML：預設展示歌曲 view，隱藏 home view 並移除首頁專屬的靜態文案（練習原則與常見問題）以減少跨頁重複內容；
     // 速覽彈窗（#guideDlg 裡的 #songGuideCard）由 app.js 載入時填值，不重複靜態輸出，避免與 #songGuideInline 疊字
@@ -2128,42 +2231,34 @@ function renderLang(L) {
             { "@type": "ListItem", "position": 2, "name": tc.shortName, "item": url }
           ]
         },
-        {
+        ...(tour.shows || []).map(sh => ({
           "@type": "MusicEvent",
-          "@id": `${url}#event`,
-          "name": tc.name,
+          "@id": `${url}#event-${sh.id}`,
+          "name": `${tc.name} (${sh.city[L.code]} ${sh.date})`,
           "description": tc.desc,
-          "startDate": tour.startDate,
-          "endDate": tour.endDate,
+          "image": (sh.venue3d && venueOg(sh.venue3d, "index")) || OG_IMG,
+          "startDate": `${sh.date}T${sh.start}:00+09:00`,
+          ...(sh.open ? { "doorTime": `${sh.date}T${sh.open}:00+09:00` } : {}),
           "eventStatus": "https://schema.org/EventScheduled",
           "eventAttendanceMode": "https://schema.org/OfflineEventAttendanceMode",
           "performer": ADO,
-          "url": tour.officialUrl || url,
-          "subEvent": (tour.shows || []).map(sh => ({
-            "@type": "MusicEvent",
-            "name": `${tc.name} (${sh.city[L.code]} ${sh.date})`,
-            "startDate": `${sh.date}T${sh.start}:00+09:00`,
-            "doorTime": `${sh.date}T${sh.open}:00+09:00`,
-            "eventStatus": "https://schema.org/EventScheduled",
-            "eventAttendanceMode": "https://schema.org/OfflineEventAttendanceMode",
-            "performer": ADO,
-            "location": {
-              "@type": "Place",
-              "name": sh.venue[L.code],
-              "address": {
-                "@type": "PostalAddress",
-                "addressLocality": sh.addressLocality,
-                "addressCountry": sh.addressCountry
-              }
+          "url": `${url}#show-${sh.id}`,
+          "location": {
+            "@type": "Place",
+            "name": sh.venue[L.code],
+            "address": {
+              "@type": "PostalAddress",
+              "addressLocality": sh.addressLocality,
+              "addressCountry": sh.addressCountry
             }
-          }))
-        },
+          }
+        })),
         {
           "@type": "ItemList",
           "@id": `${url}#preplist`,
           "name": tc.warmTitle,
-          "numberOfItems": uniqueTourSongs.filter(isIndexableSong).length,
-          "itemListElement": uniqueTourSongs.filter(isIndexableSong).map((s, idx) => ({
+          "numberOfItems": uniqueTourSongs.filter(s => isIndexable(s, L.code)).length,
+          "itemListElement": uniqueTourSongs.filter(s => isIndexable(s, L.code)).map((s, idx) => ({
             "@type": "ListItem",
             "position": idx + 1,
             "name": songTitle(s, L.code),
@@ -2793,9 +2888,76 @@ function renderLang(L) {
       t: Object.fromEntries(RUNTIME_KEYS.map(k => [k, VC[k]]))
     };
 
+    // 3 座 2027 正式巡演場館的實戰導覽文字（容量、樓層分區、依 3D 模型實算的視距範圍、遮擋提醒、最近車站與置物櫃、場次）：
+    // 放進既有底部面板「更多」展開區（.vf-extra），收合時完全不動 3D 主畫面與 HUD 排版，同時大幅充實場館頁實質資訊
+    let venueGuide = "";
+    if (!demo) {
+      const behindSet = new Set(VENUE.layout(venue, prod).behind || []);
+      const cageTgt = VENUE.targets(venue, prod).cage;
+      const floorDists = seats.filter(s => s.kind === "floor").map(s => VENUE.view(s, cageTgt).dist);
+      const standDists = seats.filter(s => s.kind !== "floor" && !behindSet.has(s.block)).map(s => VENUE.view(s, cageTgt).dist);
+      const fMin = floorDists.length ? Math.round(Math.min(...floorDists)) : 0;
+      const fMax = floorDists.length ? Math.round(Math.max(...floorDists)) : 0;
+      const sMin = standDists.length ? Math.round(Math.min(...standDists)) : 0;
+      const sMax = standDists.length ? Math.round(Math.max(...standDists)) : 0;
+      const lvList = Object.keys(venue.levels || {});
+      const inf = venue.info || {};
+      const cap = (inf.capacity && inf.capacity[L.code]) || "";
+      const stn = (inf.station && inf.station[L.code]) || "";
+      const lck = (inf.lockers && inf.lockers[L.code]) || "";
+      const showStr = shows.map(fmtShow).join(L.code === "en" ? " / " : "、");
+      const VENUE_TIPS = {
+        "ariake-arena": {
+          zh: `看台分 ${lvList.join("／")} 三層固定席（${venue.official?.totalFixed?.toLocaleString() || "11,232"} 席）與 2F 可動席（${venue.official?.totalRetractable?.toLocaleString() || "2,928"} 席），整體呈碗狀包圍；3F、4F 階差明顯較不易被前排擋住，地板後方則建議開身高遮擋預覽確認視線。`,
+          en: `Seating spans ${lvList.join("/")} fixed tiers (${venue.official?.totalFixed?.toLocaleString() || "11,232"} seats) plus 2F retractable stands (${venue.official?.totalRetractable?.toLocaleString() || "2,928"} seats) in a steep bowl: 3F and 4F have strong vertical sightlines with minimal head obstruction, while back floor seats benefit from checking the viewer height preview.`,
+          ja: `スタンドは${lvList.join("・")}の固定席（${venue.official?.totalFixed?.toLocaleString() || "11,232"}席）と2F可動席（${venue.official?.totalRetractable?.toLocaleString() || "2,928"}席）のボウル構造。3F・4Fは段差が大きく視界が開けやすい一方、アリーナ後方は身長・遮蔽シミュレーションでの確認がおすすめです。`
+        },
+        "asue-arena-osaka": {
+          zh: `場館為緊湊橢圓看台，固定席分為 1F（1–9 排）與 2F（10–24 排）共 ${venue.official?.totalFixed?.toLocaleString() || "5,932"} 席，另配地板側可動席 ${venue.official?.totalRetractable?.toLocaleString() || "1,390"} 席；正對舞台的是另一端短邊（E 區一帶）但距離最遠，長邊看台離舞台較近但需側看。`,
+          en: `This compact oval arena holds ${venue.official?.totalFixed?.toLocaleString() || "5,932"} fixed seats across 1F (rows 1–9) and 2F (rows 10–24) plus ${venue.official?.totalRetractable?.toLocaleString() || "1,390"} retractable seats. The far short end (around Block E) faces the stage head-on at the longest distance, while the long side stands are closer with an angled view.`,
+          ja: `コンパクトな楕円形アリーナで、固定席は1F（1–9列）・2F（10–24列）の計${venue.official?.totalFixed?.toLocaleString() || "5,932"}席、可動席${venue.official?.totalRetractable?.toLocaleString() || "1,390"}席。ステージ正面は反対側の短辺（Eブロック付近）ですが距離が最も遠く、長辺スタンドは近いぶん斜めからの視界になります。`
+        },
+        "port-messe-nagoya": {
+          zh: `本館為 210m × 96m 全平展覽館，沒有永久固定看台，除大面積平面地板席外，兩側與北端設有 17 排階梯式可動席「ブリージア」（共 ${venue.official?.totalRetractable?.toLocaleString() || "5,848"} 席）。因平面地板中後段較容易受前排觀眾遮擋，建議善用身高設定與側螢幕視角確認觀賞高度。`,
+          en: `Hall 1 is a 210m × 96m flat exhibition hall with no permanent stands—paired with wide flat floor blocks, 17-row tiered retractable stands ("Breezia", ${venue.official?.totalRetractable?.toLocaleString() || "5,848"} seats) line the sides and back. Mid-to-back flat floor seats face more standing obstruction, so check the height tool and side-screen sightlines.`,
+          ja: `210m×96mのフラットな展示館で常設スタンドはなく、広い平面アリーナ席に加えて17段の可動階段席「ブリージア」（計${venue.official?.totalRetractable?.toLocaleString() || "5,848"}席）が配置されます。平面アリーナ中〜後方は前方の人で視界が遮られやすいため、身長設定とサイドスクリーンの見え方を事前に確認するのがおすすめです。`
+        }
+      }[venue.id];
+      const tipText = (VENUE_TIPS && VENUE_TIPS[L.code]) || "";
+      if (L.code === "en") {
+        venueGuide = [
+          `${vName} (${vCity}) hosts ${tc.name} on ${showStr}.`,
+          cap ? `Capacity: ${cap}.` : "",
+          fMin && sMin ? `Estimated distance from your seat to Ado's cage: floor ${fMin}–${fMax} m, stands ${sMin}–${sMax} m.` : "",
+          tipText,
+          stn ? `Nearest station: ${stn}.` : "",
+          lck ? `Lockers: ${lck}.` : ""
+        ].filter(Boolean).join(" ");
+      } else if (L.code === "ja") {
+        venueGuide = [
+          `${vName}（${vCity}）では「${tc.name}」を ${showStr} に開催。`,
+          cap ? `収容人数：${cap}。` : "",
+          fMin && sMin ? `本モデル試算によるAdoの檻までの距離目安：アリーナ席 約${fMin}〜${fMax}m、スタンド／階段席 約${sMin}〜${sMax}m。` : "",
+          tipText,
+          stn ? `最寄り駅：${stn}。` : "",
+          lck ? `ロッカー：${lck}。` : ""
+        ].filter(Boolean).join("");
+      } else {
+        venueGuide = [
+          `${vName}（${vCity}）為「${tc.name}」演出場館，場次時間：${showStr}。`,
+          cap ? `總容納人數約 ${cap.replace(/^約\s*/, "")} 人。` : "",
+          fMin && sMin ? `依 3D 模型實算至 Ado 籠子距離：地板區約 ${fMin}–${fMax} 公尺、看台區約 ${sMin}–${sMax} 公尺。` : "",
+          tipText,
+          stn ? `交通：${stn}。` : "",
+          lck ? `置物櫃：${lck}。` : ""
+        ].filter(Boolean).join("");
+      }
+    }
+
     // 頁面本體：scripts/venue-ui.mjs 的元件組起來（每個場館同一套全螢幕版面）
     const fullMain = venueUi.venuePage({
       L, VC, venue, vName, h1: vf(VC.h1, vName), mapHtml, shows, tc, tourRest, fmtShow, reportForm: REPORT_FORM, cfgJson: json(cfg), demo, demoNote: demo ? vf(past ? VC.demoNotePast : VC.demoNote, basisTpl, pastYear) : "", demoShort: demo ? (past ? vf(VC.demoShortPast, pastYear) : VC.demoShort) : "",
+      venueGuide,
       roam: ((VENUE.layout(venue, prod) || {}).fx || {}).roam || "",
       venues: VENUE_PAGES.map(x => x.v), venueDemo: VENUE_PAGES.filter(x => x.demo).map(x => x.v.id)
     });
@@ -3078,10 +3240,10 @@ ${fullMain.replace("<!-- vf:langs -->", langs)}
     const fill = (str, map) => String(str).replace(/\{(\w+)\}/g, (m, k) => (k in map ? map[k] : m));
     const sep = L.code === "en" ? ", " : T("、");
 
-    // 色票牆上的歌：所有可索引的歌（已確認應援或自由搖、已發行）；每首只放進主色（第一個顏色）那張卡，
+    // 色票牆上的歌：該語系可索引的歌（已確認應援或自由搖、已發行）；每首只放進主色（第一個顏色）那張卡，
     // 卡內必練曲照 PRACTICE[1] 的順序排最前面，其餘照發行日期
     const MUST = PRACTICE[1] || [];
-    const wallSongs = INDEXABLE_SONGS.slice().sort((a, b) => {
+    const wallSongs = langIndexableSongs.slice().sort((a, b) => {
       const ia = MUST.indexOf(a.id), ib = MUST.indexOf(b.id);
       if (ia >= 0 || ib >= 0) return (ia < 0 ? 1e3 : ia) - (ib < 0 ? 1e3 : ib);
       return a.date.localeCompare(b.date) || a.no - b.no;
@@ -3285,7 +3447,7 @@ ${fullMain.replace("<!-- vf:langs -->", langs)}
           "inLanguage": L.html,
           "isPartOf": { "@type": "WebSite", "@id": `${home}#website` },
           "about": ADO,
-          "dateModified": GUIDE_UPDATED,
+          "dateModified": guideUpdatedOf(L.code),
           "author": { "@type": "Person", "@id": `${SITE}#author`, "name": "Kuti", "sameAs": [THREADS, INSTAGRAM] },
           "breadcrumb": { "@id": `${url}#breadcrumb` }
         },
@@ -3339,19 +3501,25 @@ write("404.html", `<!doctype html><html lang="zh-Hant-TW"><meta charset="utf-8">
 
 // 網站地圖：每個網址列出三種語言版本（xhtml:link），Google 才知道它們是同一頁的不同語言
 // lastmod：首頁用 CHANGELOG 最新一版的日期；歌曲頁用那首歌自己最後改動的日期。只有內容真的變了日期才動，Google 才會相信
-const lastmodOf = rest => {
+const lastmodOf = (rest, lang = "zh") => {
   const m = /^song\/([^/]+)\/$/.exec(rest);
   if (m) return songUpdated(m[1]);
   const tm = /^tour\/([^/]+)\/$/.exec(rest);
   if (tm) return TOUR_BY_ID.get(tm[1])?.updated || UPDATED;
-  if (rest === "guide/") return GUIDE_UPDATED;
+  if (rest === "guide/") return guideUpdatedOf(lang);
   return UPDATED;
 };
-const alts = rest => LANGS.map(x => `    <xhtml:link rel="alternate" hreflang="${x.hreflang}" href="${SITE}${x.dir}${rest}"/>`).concat(`    <xhtml:link rel="alternate" hreflang="x-default" href="${SITE}${rest}"/>`).join("\n");
+const alts = rest => {
+  const langs = indexableLangsForRest(rest);
+  if (langs.length < 2) return "";
+  const lines = langs.map(x => `    <xhtml:link rel="alternate" hreflang="${x.hreflang}" href="${SITE}${x.dir}${rest}"/>`);
+  if (langs.some(x => x.code === "zh")) lines.push(`    <xhtml:link rel="alternate" hreflang="x-default" href="${SITE}${rest}"/>`);
+  return "\n" + lines.join("\n");
+};
 write(
   "sitemap.xml",
-  `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${LANGS.flatMap(L => urls.map(
-    rest => `  <url>\n    <loc>${SITE}${L.dir}${rest}</loc>\n    <lastmod>${lastmodOf(rest)}</lastmod>\n${alts(rest)}\n  </url>`
+  `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${LANGS.flatMap(L => urls.filter(rest => indexableLangsForRest(rest).some(x => x.code === L.code)).map(
+    rest => `  <url>\n    <loc>${SITE}${L.dir}${rest}</loc>\n    <lastmod>${lastmodOf(rest, L.code)}</lastmod>${alts(rest)}\n  </url>`
   )).join("\n")}\n</urlset>\n`
 );
 

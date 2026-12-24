@@ -1584,6 +1584,32 @@ await test("Mobile-First SEO：手機直拿歌曲頁顯示速覽、時間軸與�
   const leaked = prepList.itemListElement.map(x => x.url).filter(u => !smSet.has(u));
   assert.deepEqual(leaked, [], `巡演頁 JSON-LD ItemList 不應包含未收錄／noindex 網址：${leaked.slice(0, 5).join(", ")}`);
 
+  // 1b. 巡演頁 6 場獨立 MusicEvent（含 location、各自獨立 #show- URL、無推算 endDate）、noindex 頁無 hreflang、首頁 9 條 FAQ 連結、3 座正式場館導覽
+  const musicEvents = tourGraph.filter(g => g["@type"] === "MusicEvent");
+  assert.equal(musicEvents.length, 6, `巡演頁應輸出 6 個獨立 MusicEvent，實際 ${musicEvents.length}`);
+  const evUrls = new Set();
+  for (const ev of musicEvents) {
+    assert.ok(ev.location?.name && ev.location?.address?.addressCountry, "每個 MusicEvent 應含完整 location");
+    assert.equal(ev.endDate, undefined, "未公布結束時間不應輸出推算的 endDate");
+    assert.match(ev.url || "", /#show-/, `每個 MusicEvent 的 url 應指向獨立場次錨點：${ev.url}`);
+    evUrls.add(ev.url);
+  }
+  assert.equal(evUrls.size, 6, "6 場 MusicEvent 的 url 應互不重複");
+
+  const noidxSample = fs.readFileSync(path.join(dir, "song/kuchibashi/index.html"), "utf8");
+  assert.ok(!/rel="alternate"\s+hreflang=/.test(noidxSample), "noindex 歌曲頁不應輸出 hreflang");
+
+  for (const homeFile of ["index.html", "en/index.html", "jp/index.html"]) {
+    const hh = fs.readFileSync(path.join(dir, homeFile), "utf8");
+    const faqLinks = [...hh.matchAll(/class="faq-song-link" href="song\/([^/]+)\/"/g)].map(m => m[1]);
+    assert.equal(faqLinks.length, 9, `${homeFile} FAQ 第一題應連到 9 首推薦練習曲，實際 ${faqLinks.length}`);
+  }
+
+  for (const vid of ["ariake-arena", "asue-arena-osaka", "port-messe-nagoya"]) {
+    const vh = fs.readFileSync(path.join(dir, `venue/${vid}/index.html`), "utf8");
+    assert.ok(/class="venue-disclaimer venue-guide-note">[^<]{100,}</.test(vh), `${vid} 應含正式場館導覽文字`);
+  }
+
   // 2. Portrait mobile rendering checks (Googlebot Smartphone 412x823)
   for (const [route, expectCues] of [
     ["song/usseewa/", true],

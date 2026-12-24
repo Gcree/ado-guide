@@ -76,6 +76,30 @@ test("tokensToRomaji: 助詞は／へ／を、標點與詞間黏合規則", () =
   assert.equal(tokensToRomaji(tokens), "watashi wa saikyou e yume o mite iru!");
 });
 
+test("tokensToRomaji: 跨詞促音（笑っ｜て、待っ｜てる、なっ｜ちゃっ｜て）與片假名中點", () => {
+  assert.equal(kanaToRomaji("アイ・アイ・ア"), "ai ai a");
+  assert.equal(tokensToRomaji([
+    { surface_form: "笑っ", pos: "動詞", reading: "ワラッ" },
+    { surface_form: "て", pos: "助詞", pos_detail_1: "接続助詞", reading: "テ" },
+    { surface_form: "も", pos: "助詞", reading: "モ" }
+  ]), "waratte mo");
+  assert.equal(tokensToRomaji([
+    { surface_form: "待っ", pos: "動詞", reading: "マッ" },
+    { surface_form: "てる", pos: "動詞", pos_detail_1: "非自立", reading: "テル" }
+  ]), "matteru");
+  assert.equal(tokensToRomaji([
+    { surface_form: "なっ", pos: "動詞", reading: "ナッ" },
+    { surface_form: "ちゃっ", pos: "動詞", pos_detail_1: "非自立", reading: "チャッ" },
+    { surface_form: "て", pos: "助詞", pos_detail_1: "接続助詞", reading: "テ" }
+  ]), "natchatte");
+  // 獨立感動詞「あっ」不跨詞借子音
+  assert.equal(tokensToRomaji([
+    { surface_form: "あっ", pos: "感動詞", reading: "アッ" },
+    { surface_form: "待っ", pos: "動詞", reading: "マッ" },
+    { surface_form: "て", pos: "助詞", pos_detail_1: "接続助詞", reading: "テ" }
+  ]), "a matte");
+});
+
 test("applyRuby: 漢字括號讀音標記替換為假名", () => {
   assert.equal(applyRuby("模(かたど)る"), "かたどる");
   assert.equal(applyRuby("一ヶ月（いっかげつ）の夢"), "いっかげつの夢");

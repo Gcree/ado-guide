@@ -47,9 +47,9 @@ export function kanaToRomaji(kana) {
     else if (BASE[one] !== undefined) r = BASE[one];
     if (one === "っ" || one === "ッ") { sokuon = true; i++; continue; }
     if (one === "ー") { const m = out.match(/[aeiou]$/); out += m ? m[0] : ""; i++; continue; }
-    if (r === null) { // 不是假名：英文字母、數字、符號照抄
+    if (r === null) { // 不是假名：英文字母、數字、符號照抄；片假名複合詞裡的中點轉空白
       if (sokuon) sokuon = false;
-      out += one; i++; continue;
+      out += one === "・" ? " " : one; i++; continue;
     }
     if (one === "ん") {
       const nextTwo = s.slice(i + 1, i + 3), nextOne = s[i + 1];
@@ -79,12 +79,11 @@ function glue(t, prev) {
 
 // tokens：kuromoji 的斷詞結果
 export function tokensToRomaji(tokens) {
-  const parts = [];
-  let prev = null;
+  const items = [];
   for (const t of tokens) {
     const surf = t.surface_form;
-    if (/^[\s　]+$/.test(surf)) { parts.push(" "); prev = null; continue; }
-    let r;
+    if (/^[\s　]+$/.test(surf)) { items.push({ space: true }); continue; }
+    let r = "", endsSokuon = false;
     if (PUNCT[surf] !== undefined) r = PUNCT[surf];
     else if (/^[\x00-\x7f]+$/.test(surf)) r = surf; // 英文照抄
     else if (t.pos === "助詞" && surf === "は") r = "wa";
@@ -92,9 +91,28 @@ export function tokensToRomaji(tokens) {
     else if (t.pos === "助詞" && surf === "を") r = "o";
     else {
       const reading = t.reading && t.reading !== "*" ? t.reading : surf;
+      endsSokuon = /[っッ]$/.test(reading);
       r = kanaToRomaji(reading);
     }
-    const sticky = glue(t, prev) || (PUNCT[surf] !== undefined && /^[,.!?~):;]/.test(r));
+    items.push({ t, surf, r, endsSokuon });
+  }
+  // 跨詞促音：kuromoji 常將「笑っ｜て」「待っ｜てる」「なっ｜ちゃっ｜て」「真っ｜二つ」拆開，
+  // 詞尾的 っ/ッ 需借用下一詞首子音補成雙子音並黏合為同一個發音詞（獨立感動詞如「あっ」不跨詞黏合）
+  for (let i = 0; i < items.length - 1; i++) {
+    const cur = items[i], next = items[i + 1];
+    if (!cur.endsSokuon || !next || next.space || !next.r) continue;
+    if (cur.t.pos === "感動詞" || PUNCT[next.surf] !== undefined) continue;
+    const m = /^([bcdfghjklmnpqrstvwxyz])/i.exec(next.r);
+    if (!m) continue;
+    cur.r += /^ch/i.test(next.r) ? "t" : m[1].toLowerCase();
+    next.forceSticky = true;
+  }
+  const parts = [];
+  let prev = null;
+  for (const it of items) {
+    if (it.space) { parts.push(" "); prev = null; continue; }
+    const { t, surf, r, forceSticky } = it;
+    const sticky = forceSticky || glue(t, prev) || (PUNCT[surf] !== undefined && /^[,.!?~):;]/.test(r));
     if (parts.length && !sticky && parts[parts.length - 1] !== " ") parts.push(" ");
     parts.push(r);
     prev = t;
