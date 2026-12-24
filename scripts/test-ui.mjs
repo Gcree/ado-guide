@@ -1846,6 +1846,22 @@ await test("像素 Ado 與倒數強化：多色跟拍變色、高潮閃星、主
     return al && al.classList.contains("is-gap") && al.classList.contains("is-charge") && al.querySelectorAll(".al-gap-beats i.on").length >= 1;
   });
 
+  // 2b. 起拍提示音（預設關閉）：打開後同一段倒數，每拍剛好一聲
+  assert.equal(await page.getAttribute("#tool-cue-sound", "aria-pressed"), "false", "起拍提示音預設關閉");
+  await page.evaluate(() => {
+    window.__yt.pauseVideo();
+    window.__cueN = 0;
+    const make = AudioContext.prototype.createOscillator;
+    AudioContext.prototype.createOscillator = function () { window.__cueN++; return make.call(this); };
+    document.getElementById("tool-cue-sound").click();
+  });
+  await page.waitForFunction(() => window.__cueN === 1);   // 打開時試響一聲
+  const cueBeats = await page.evaluate(() => { window.__yt.seekTo(114.6); window.__yt.playVideo(); return document.getElementById("tool-cue-sound").getAttribute("aria-pressed"); });
+  assert.equal(cueBeats, "true");
+  await page.waitForFunction(() => window.__yt.getCurrentTime() > 117);
+  assert.equal(await page.evaluate(() => window.__cueN) - 1, 4, "倒數 4 拍應各響一聲");
+  await page.evaluate(() => document.getElementById("tool-cue-sound").click());
+
   // 3. 副歌高潮（show CLIMAX = 154.95s, 雙色橙黄）：出現 .is-climax 且 --pen 跟拍變色
   const pens = new Set();
   await page.evaluate(() => { window.__yt.seekTo(155.8); window.__yt.playVideo(); });

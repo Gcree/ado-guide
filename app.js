@@ -3483,6 +3483,32 @@
     }, 90);
     if (alKey) replay(alCard, "al-bump", 260);
   }
+  // 起拍提示（預設關閉，在「更多」裡開）：倒數最後 4 拍跟著節拍燈各滴一聲木魚、手機各震一下，最後一拍高一點、長一點
+  let cueAc = null;
+  function cueAudio() {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!cueAc && AC) { try { cueAc = new AC(); } catch (e) {} }
+    if (cueAc && cueAc.state !== "running") Promise.resolve(cueAc.resume()).catch(() => {});
+    return cueAc;
+  }
+  function cueHint(left) {
+    const last = left === 1;
+    if (TOOL["cue-vibe"] && navigator.vibrate) navigator.vibrate(last ? 45 : 20);
+    if (!TOOL["cue-sound"]) return;
+    const ac = cueAudio();
+    if (!ac || ac.state !== "running") return;
+    const at = ac.currentTime + .005, o = ac.createOscillator(), g = ac.createGain(), f = last ? 1175 : 880;
+    o.type = "triangle";
+    o.frequency.setValueAtTime(f * 1.35, at);
+    o.frequency.exponentialRampToValueAtTime(f, at + .02);
+    g.gain.setValueAtTime(.0001, at);
+    g.gain.exponentialRampToValueAtTime(.22, at + .004);
+    g.gain.exponentialRampToValueAtTime(.0001, at + .09);
+    o.connect(g); g.connect(ac.destination);
+    o.start(at); o.stop(at + .1);
+  }
+  // 上次開著提示音：瀏覽器要使用者先點過或按過鍵才准出聲
+  ["pointerdown", "keydown"].forEach(ev => document.addEventListener(ev, () => { if (TOOL["cue-sound"]) cueAudio(); }, { passive: true }));
   // 共用倒數字卡：間奏（gapCard）與無間奏主歌進動作最後 4 拍預告（leadCard）統一走同一套視覺與節奏
   function renderCountdownCard(key, { act, callText, short, startT, endT, dur, t, b }) {
     const rem = Math.max(0, endT - t), P = beatLen(t, b);
@@ -3506,6 +3532,8 @@
       if (alGap.sec && sec !== alGap.lastSec) {
         alGap.sec.textContent = sec;
         if (charge && !reduce) replay(alGap.sec, "al-tick", 180);
+        // 剛跨進這一拍才提示：從一拍中間開始播或拖進來時，等下一拍，才不會打在拍子外
+        if (charge && beatRem - rem / P < .3) cueHint(beatRem);
         alGap.lastSec = sec;
       }
       const want = ready ? "ap-ready-" + alGap.ready : "";
@@ -4276,9 +4304,9 @@
 
   // ── 練習工具 ──
   // 優先級判斷：現場影片 (Live Video) > MV > 演唱會音源 (Live Audio)；有現場影片時預設 Live 優先；播完自動下一首預設開啟
-  const TOOL_DEFAULTS = { autonext: true, shuffle: false, related: false, lamp: false, "prefer-live": true };
+  const TOOL_DEFAULTS = { autonext: true, shuffle: false, related: false, lamp: false, "prefer-live": true, "cue-sound": false, "cue-vibe": false };
   const readTool = k => { const v = store.get("tool-" + k); return v === null ? TOOL_DEFAULTS[k] : v === "1"; };
-  const TOOL = { autonext: readTool("autonext"), shuffle: readTool("shuffle"), related: readTool("related") && !readTool("shuffle"), lamp: readTool("lamp"), "prefer-live": readTool("prefer-live") };
+  const TOOL = { autonext: readTool("autonext"), shuffle: readTool("shuffle"), related: readTool("related") && !readTool("shuffle"), lamp: readTool("lamp"), "prefer-live": readTool("prefer-live"), "cue-sound": readTool("cue-sound"), "cue-vibe": readTool("cue-vibe") };
 
   // ── 隨機播放：下一首（按鈕、播完自動下一首、歌詞小窗的下一首）照洗過的順序走，全部輪過一次才會重複；上一首回到剛剛聽的那首 ──
   // 洗好的順序和聽過的紀錄只記在這個分頁（sessionStorage），關掉分頁就重來
@@ -4502,6 +4530,9 @@
     ev.preventDefault();
     goSong(a.dataset.id);
   });
+  // 震動只有支援的手機才有（iPhone 的 Safari 沒有）
+  const cueVibeBtn = document.getElementById("tool-cue-vibe");
+  if (cueVibeBtn) cueVibeBtn.hidden = !(navigator.vibrate && matchMedia("(pointer: coarse)").matches);
   const paintTools = () => document.querySelectorAll("[data-tool]").forEach(b => b.setAttribute("aria-pressed", TOOL[b.dataset.tool]));
 
   // ── 沉浸模式 (Folia Immersive Stage) ──
@@ -5357,6 +5388,15 @@
       else toast(TOOL.related ? T("接關聯曲：下一首先接同一位創作者或同一部作品的歌") : T("已關閉接關聯曲"));
     }
     if (k === "autonext" && !TOOL.autonext) cancelNextUp();
+    if (k === "cue-sound" || k === "cue-vibe") {
+      if (TOOL[k]) {
+        // 提示跟著大字提醒的倒數走：提醒關著就一起打開；馬上試一下，知道是什麼感覺
+        if (!alertOn) { alertOn = true; paintAlert(); store.set("alert-off", "0"); }
+        if (k === "cue-vibe") navigator.vibrate(45);
+        else { const ac = cueAudio(); if (ac) Promise.resolve(ac.resume()).then(() => cueHint(1)).catch(() => {}); }
+      }
+      toast(TOOL[k] ? T("已開啟：動作開始前 4 拍會提示") : T("已關閉起拍提示"));
+    }
     if (k === "lamp") {
       if (TOOL.lamp) { lampConnect(); }
       else { lampDisconnect(true); }
