@@ -492,22 +492,30 @@
     return true;
   }
 
-  // 迷你座位圖：俯視，舞台在上（-z 往上）。每區一個 <g data-block>，每段畫成一塊多邊形；上下層重疊時在 2D 往外展開，不改動 3D 座標
-  function mapSvg(venue, opts = {}) {
-    const scale = opts.scale || 6;
-    const pad = 4;
-    const W = venue.shell.walls.x + pad, D = venue.shell.walls.z + pad;
-    const X = x => r2((x + W) * scale), Y = z => r2((z + D) * scale);
-    const floorPts = floorPoly(venue);
-    const pts = arr => arr.map(([x, z]) => `${X(x)},${Y(z)}`).join(" ");
-    const seats = opts.seats || buildSeats(venue);
+  // 看台區的 2D 幾何（mapSvg 的第 1、2 步）：只跟場館和座位有關，跟語言、縮放、標籤無關。
+  // 同一個 seats 陣列只算一次（用陣列本身當 key）；所以傳進來的 seats 不能事後改內容，座位不同就給新陣列
+  const mapGeo = new WeakMap();
+  function mapItems(venue, seats, levels) {
+    if (levels) return buildMapItems(venue, seats, levels);
+    const hit = mapGeo.get(seats);
+    if (hit && hit.venue === venue) return hit.items;
+    const items = buildMapItems(venue, seats);
+    mapGeo.set(seats, { venue, items });
+    return items;
+  }
+  function buildMapItems(venue, seats, levels) {
+    const byBlock = new Map();
+    for (const s of seats) {
+      const g = byBlock.get(s.block);
+      if (g) g.push(s); else byBlock.set(s.block, [s]);
+    }
 
     // 1. 先收集每個看台區的多邊形、標籤位置、最低高度與往外展開法線
     const items = [];
     for (const block of blocks(venue)) {
-      if (opts.levels && !opts.levels.includes(block.level)) continue;
-      const own = seats.filter(s => s.block === block.id);
-      if (!own.length) continue;                                   // 這個配置沒用到的區（例如收起來的可動席）不畫
+      if (levels && !levels.includes(block.level)) continue;
+      const own = byBlock.get(block.id);
+      if (!own) continue;                                   // 這個配置沒用到的區（例如收起來的可動席）不畫
       const polys = [];
       let nxSum = 0, nzSum = 0;
       for (const kind of ["retractable", "fixed"]) {
@@ -576,6 +584,20 @@
         it.label = [it.label[0] + it.dx, it.label[1] + it.dz];
       }
     }
+    return items;
+  }
+
+  // 迷你座位圖：俯視，舞台在上（-z 往上）。每區一個 <g data-block>，每段畫成一塊多邊形；上下層重疊時在 2D 往外展開，不改動 3D 座標
+  function mapSvg(venue, opts = {}) {
+    const scale = opts.scale || 6;
+    const pad = 4;
+    const W = venue.shell.walls.x + pad, D = venue.shell.walls.z + pad;
+    const X = x => r2((x + W) * scale), Y = z => r2((z + D) * scale);
+    const floorPts = floorPoly(venue);
+    const pts = arr => arr.map(([x, z]) => `${X(x)},${Y(z)}`).join(" ");
+    const seats = opts.seats || buildSeats(venue);
+
+    const items = mapItems(venue, seats, opts.levels);
 
     // 3. 擴充 viewBox 包住所有展開後的看台（原本的 X/Y 座標與 floor/extra 完全不動）
     let vx0 = 0, vy0 = 0, vx1 = r2(2 * W * scale), vy1 = r2(2 * D * scale);

@@ -20030,6 +20030,19 @@ main.col.venue-list-main {
   translate: 4% -5%;
 }
 
+/* 防止鏡頭每幀更新 --yaw / --pitch 時沿 DOM 樹向下繼承到場館 SVG 內數千個子節點，避免待機全樹樣式重算 */
+@property --yaw {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: -22deg;
+}
+
+@property --pitch {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 56deg;
+}
+
 .vh-camera {
   position: absolute;
   inset: 0;

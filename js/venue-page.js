@@ -702,8 +702,8 @@
     var songsReady = ensureSongs();
     Promise.all([import(new URL(cfg.asset, document.baseURI).href), qSong ? songsReady : Promise.resolve()]).then(function (arr) {
       var m = arr[0];
-      var initSeat = state.seat, initCompare = state.vs || null;
-      v3d = m.createVenue3D(stage, {
+      var initSeat = state.seat, initCompare = state.vs || null, initEye = eyeOf(), initStand = state.eye !== "sit";
+      var made = m.createVenue3D(stage, {
         venue: venue, prod: prod, seats: seats, targets: tg, reduce: reduce,
         screens: V.screens(venue, prod), area: V.area(venue, prod), screenText: cfg.screenText || null,
         heights: seats.map(V.crowdHeight),
@@ -711,8 +711,8 @@
         canvas: p ? p.canvas : null,
         context: p ? p.context : null,
         initialSeat: initSeat,
-        initialEye: eyeOf(),
-        initialStand: state.eye !== "sit",
+        initialEye: initEye,
+        initialStand: initStand,
         initialCompare: initCompare,
         onPick: function (s) { choose(s, { fly: true }); },
         onZoom: function (z, isLife) {
@@ -721,34 +721,40 @@
           vf.zoom(z, isLife);
         }
       });
-      $("venueLoading").hidden = true;
-      app.classList.add("is-3d");
-      window.__venue3d = v3d;
-      sideInfo(); sideSong();
-      if (v3d.setSideText) v3d.setSideText(sideNow);
-      if (life.on) v3d.lifeSize({ mm: life.mm, dist: life.dist });
-      $("venueShow").hidden = false;
-      $("venueSong").hidden = false;
-      if (song.data) v3d.setPen(song.data.pen);
-      if (state.show) v3d.setShow(true, showFrame);
-      if (state.vs !== initCompare) v3d.setCompare(state.vs);
-      if (heatMode !== "level") applyHeat(heatMode);
-      if (ledChartOn && v3d.setLedChart) v3d.setLedChart(true);
-      tryAutoplay();
-      if (state.seat !== initSeat) {
-        if (state.seat) { v3d.setSeat(state.seat, eyeOf(), { fly: false, stand: state.eye !== "sit" }); setMode("seat"); renderInfo(); }
-        else setMode("over");
-      } else if (state.seat) {
-        setMode("seat");
-        renderInfo();
-      } else {
-        setMode("over");
-      }
-      renderCompare();
+      // 著色器在背景編譯，第一幀畫好才收掉「載入中」、接上控制；這段時間頁面可以操作，v3d 還是 null，改了什麼下面補套用
+      return made.ready.then(function (ok) { if (ok) start3d(made, initSeat, initCompare, initEye, initStand); });
     }).catch(function (err) {
       console.warn("venue3d", err);
       show2d(T.noGl, false);
     });
+  }
+  function start3d(made, initSeat, initCompare, initEye, initStand) {
+    v3d = made;
+    $("venueLoading").hidden = true;
+    app.classList.add("is-3d");
+    window.__venue3d = v3d;
+    sideInfo(); sideSong();
+    if (v3d.setSideText) v3d.setSideText(sideNow);
+    if (life.on) v3d.lifeSize({ mm: life.mm, dist: life.dist });
+    $("venueShow").hidden = false;
+    $("venueSong").hidden = false;
+    if (song.data) v3d.setPen(song.data.pen);
+    if (state.show) v3d.setShow(true, showFrame);
+    if (eyeOf() !== initEye || (state.eye !== "sit") !== initStand) v3d.setEye(eyeOf(), state.eye !== "sit");
+    if ((state.vs || null) !== initCompare) v3d.setCompare(state.vs || null);
+    if (heatMode !== "level") applyHeat(heatMode);
+    if (ledChartOn && v3d.setLedChart) v3d.setLedChart(true);
+    tryAutoplay();
+    if (state.seat !== initSeat) {
+      if (state.seat) { v3d.setSeat(state.seat, eyeOf(), { fly: false, stand: state.eye !== "sit" }); setMode("seat"); renderInfo(); }
+      else setMode("over");
+    } else if (state.seat) {
+      setMode("seat");
+      renderInfo();
+    } else {
+      setMode("over");
+    }
+    renderCompare();
   }
   $("venueOpen3d").addEventListener("click", load3d);
 

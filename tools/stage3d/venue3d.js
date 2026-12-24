@@ -61,6 +61,8 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
   const rendererOpts = { antialias: !mobile, alpha: true, powerPreference: "high-performance" };
   if (initCanvas && initContext) { rendererOpts.canvas = initCanvas; rendererOpts.context = initContext; }
   const renderer = new WebGLRenderer(rendererOpts);
+  // 檢查著色器錯誤要等 GPU 把整支編完，會卡住畫面；平常關掉，除錯時網址加 ?debug=1（或 ?debug3d）打開
+  renderer.debug.checkShaderErrors = /[?&]debug(3d)?(=|&|$)/.test(location.search);
   let pixelRatio = Math.min(devicePixelRatio || 1, mobile ? 1.5 : 2);
   renderer.setPixelRatio(pixelRatio);
   renderer.outputColorSpace = SRGBColorSpace;
@@ -1122,12 +1124,14 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
   ro.observe(container);
   resize();
 
+  // ready：著色器編好、可以畫了（見下面 whenReady）；在那之前捲進畫面、切回分頁都不畫，不然會卡住等編譯
+  let ready = false, disposed = false;
   let visible = true, raf = 0, frames = 0, tAcc = 0, last = performance.now();
   const io = new IntersectionObserver(es => { visible = es[0].isIntersecting; if (visible && !raf) loop(); });
   io.observe(container);
   function loop() {
     raf = 0;
-    if (!visible || document.hidden) return;
+    if (!ready || disposed || !visible || document.hidden) return;
     const now = performance.now();
     updateShow(now, Math.min(0.1, (now - last) / 1000));
     if (fly) stepFly(now);
@@ -1203,9 +1207,30 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
     labels.visible = true;
     if (ceilingGroup) ceilingGroup.visible = false;
   }
-  loop();
+  // 著色器先交給瀏覽器在背景編譯，全部好了才畫第一幀：直接畫會卡住整頁等編譯（實測約 1 秒）。
+  // 不用 three 的 compileAsync：編譯途中 dispose() 會讓它的計時器丟錯，Promise 也不會結束。
+  // 瀏覽器不支援背景編譯、context 掉了、或等超過 15 秒：不再等，直接畫（跟以前一樣）。
+  // 結果：true 第一幀畫好了；false 還沒好就被 dispose() 了。第一幀畫不出來會 reject
+  function shadersDone() {
+    return renderer.getContext().isContextLost() || renderer.info.programs.every(p => p.isReady());
+  }
+  renderer.compile(scene, camera);
+  const compileAt = performance.now();
+  const whenReady = new Promise((resolve, reject) => {
+    (function check() {
+      if (disposed) { resolve(false); return; }
+      if (!shadersDone() && performance.now() - compileAt < 15000) { setTimeout(check, 10); return; }
+      try {
+        ready = true;
+        last = performance.now();
+        if (!raf) loop();
+        resolve(true);
+      } catch (e) { reject(e); }
+    })();
+  });
 
   return {
+    ready: whenReady,
     setSeat(s, eye, opts = {}) {
       seat = s;
       eyeH = eye;
@@ -1311,7 +1336,7 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
     pump: () => immersion.pump(),
     confetti: () => immersion.launchConfetti(),
     resize,
-    dispose() { cancelAnimationFrame(raf); ro.disconnect(); io.disconnect(); orbit.dispose(); renderer.dispose(); led.dispose(); el.remove(); if (vLayer) vLayer.remove(); }
+    dispose() { disposed = true; cancelAnimationFrame(raf); ro.disconnect(); io.disconnect(); orbit.dispose(); renderer.dispose(); led.dispose(); el.remove(); if (vLayer) vLayer.remove(); }
   };
 }
 

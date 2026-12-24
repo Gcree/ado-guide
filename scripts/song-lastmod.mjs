@@ -2,10 +2,16 @@
 // 用 git blame 看這首歌在 songs.js 那一行、song-lyrics.js 和 song-lyrics-live.js 那一段，取最晚一次 commit 的日期。
 // 只有那首歌的資料真的改了日期才會變，Google 才會相信 lastmod；換版型、改別首歌都不影響。
 // 沒算進去：songs.js 裡多首共用的對照表（PEN、UT 這種一行列很多首的），改其中一首會讓整行的日期變，分不出是哪首。
+// 結果快取在 node_modules/.cache/ado-guide/（key＝HEAD＋三個資料檔和這支程式的內容），資料沒動就不重跑 blame；
+// 有還沒 commit 的行時不存：那些行算「今天」，隔天就變了。快取壞掉或刪掉都只是重算。
 // 拿不到歷史（不是 git、或 GitHub Actions 只抓了最新一個 commit）就回傳 null，由呼叫的人改用網站更新日。
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const FILES = ["songs.js", "song-lyrics.js", "song-lyrics-live.js"];
 
 const git = (root, args) => execFileSync("git", args, { cwd: root, encoding: "utf8", maxBuffer: 512 * 1024 * 1024, stdio: ["ignore", "pipe", "ignore"] });
 
@@ -19,7 +25,8 @@ function localDate(epoch, tz) {
 // 每一行最後被哪次 commit 改的日期；還沒 commit 的行是 null（當成今天）
 function blameDates(root, file) {
   if (!fs.existsSync(path.join(root, file))) return [];
-  const out = git(root, ["blame", "--line-porcelain", "--", file]);
+  // --porcelain：每個 commit 的資料只列第一次（--line-porcelain 每行都重列一次，歌詞檔會慢三倍以上）
+  const out = git(root, ["blame", "--porcelain", "--", file]);
   const commits = {}, dates = [];
   let sha = null;
   for (const line of out.split("\n")) {
@@ -37,13 +44,37 @@ function blameDates(root, file) {
 
 const later = (a, b) => (!a ? b : !b ? a : a > b ? a : b);
 
+function cacheKey(root, head, ids) {
+  const h = createHash("sha256").update(JSON.stringify([head, ids]));
+  for (const p of [fileURLToPath(import.meta.url), ...FILES.map(f => path.join(root, f))]) {
+    const text = fs.existsSync(p) ? fs.readFileSync(p) : "";
+    h.update(`\0${text.length}\0`).update(text);
+  }
+  return h.digest("hex");
+}
+
 export function songLastmod(root, ids) {
+  let head;
   try {
-    if (git(root, ["rev-parse", "--is-shallow-repository"]).trim() === "true") return null;
+    const [shallow, sha] = git(root, ["rev-parse", "--is-shallow-repository", "HEAD"]).trim().split("\n");
+    if (shallow === "true") return null;
+    head = sha;
   } catch { return null; }
+
+  const modules = path.join(root, "node_modules"), cacheFile = path.join(modules, ".cache/ado-guide/song-lastmod.json");
+  const key = cacheKey(root, head, ids);
+  try {
+    const c = JSON.parse(fs.readFileSync(cacheFile, "utf8"));
+    if (c.key === key) return c.result;
+  } catch { /* 沒有快取或讀不了：重算 */ }
+
   const today = new Date().toISOString().slice(0, 10);
+  let uncommitted = false;
   const result = Object.fromEntries(ids.map(id => [id, null]));
-  const touch = (id, d) => { if (id in result) result[id] = later(result[id], d === null ? today : d); };
+  const touch = (id, d) => {
+    if (d === null) uncommitted = true;
+    if (id in result) result[id] = later(result[id], d === null ? today : d);
+  };
 
   // songs.js：一首一行（{ id: "xxx", ... }）
   const songsLines = fs.readFileSync(path.join(root, "songs.js"), "utf8").split("\n");
@@ -64,6 +95,14 @@ export function songLastmod(root, ids) {
       if (m) cur = m[1].replace(/-live$/, "");
       if (cur) touch(cur, dates[i]);
     });
+  }
+  if (!uncommitted && fs.existsSync(modules)) {
+    try {
+      fs.mkdirSync(path.dirname(cacheFile), { recursive: true });
+      const tmp = `${cacheFile}.${process.pid}`;
+      fs.writeFileSync(tmp, JSON.stringify({ key, result }));
+      fs.renameSync(tmp, cacheFile);
+    } catch { /* 存不了就算了，下次重算 */ }
   }
   return result;
 }

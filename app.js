@@ -2148,11 +2148,27 @@
     }
   }
 
-  // ── 卡拉 OK 逐字時間整合 ──
+  // ── 卡拉 OK 逐字時間整合（按需動態載入 karaoke-sources.js，避免首頁與歌單頁初始解析開銷） ──
   let karaokeTiming = null;
   let karaokeLoadSeq = 0;
   let karaokeLoadingId = null;
+  let karaokeApiPromise = null;
   let lastUpdateT = -1;
+
+  function ensureKaraokeSources() {
+    if (window.KARAOKE_SOURCES) return Promise.resolve(window.KARAOKE_SOURCES);
+    if (karaokeApiPromise) return karaokeApiPromise;
+    const kv = document.documentElement.dataset.karaoke || "dev";
+    karaokeApiPromise = new Promise(resolve => {
+      const sc = document.createElement("script");
+      sc.src = `${ROOT}karaoke-sources.js?v=${encodeURIComponent(kv)}`;
+      sc.async = true;
+      sc.onload = () => resolve(window.KARAOKE_SOURCES || null);
+      sc.onerror = () => { karaokeApiPromise = null; resolve(null); };
+      document.head.appendChild(sc);
+    });
+    return karaokeApiPromise;
+  }
 
   function applyKaraokeTimingToDom(song) {
     if (!song || !lineEls.length || !LINES.length) return;
@@ -2206,7 +2222,8 @@
     karaokeLoadingId = song.id;
     karaokeTiming = null;
 
-    const api = window.KARAOKE_SOURCES;
+    const api = await ensureKaraokeSources();
+    if (seq !== karaokeLoadSeq || S !== song) return;
     if (!api || typeof api.load !== "function" || typeof api.alignToLocalLyrics !== "function") {
       if (seq === karaokeLoadSeq) karaokeLoadingId = null;
       applyKaraokeTimingToDom(song);
