@@ -108,9 +108,15 @@
     },
     floor: { w: 2 * R_FENCE + 2, d: 2 * 68.5, shape: fl.pts.map(p => [Math.round(p[0] * 100) / 100, Math.round(p[1] * 100) / 100]) },
     shell: {
+      kind: "dome",
       walls: { x: 128, z: 138 },
-      // 圓頂：中間最高 74.5m（官方天井高），往外降（推估）
-      roof: { y0: 74.5, k: -0.0011 }
+      // 館體半徑沒有來源：包住看台的外接圓再加約 6m（推估）
+      plan: { shape: "circle", r: 121, center: [0, 16] },
+      // 中心高有來源、緣高推估；屋頂內部造型沒有來源，先用素面球冠（不畫膜格、拱肋、吊環）
+      roof: { y0: 74.5, k: -0.0011, profile: "cap", edgeY: 48, edgeR: 121 },
+      structure: { type: "none" },
+      finish: { roof: "neutral-dome", wall: "neutral" },
+      estimated: ["plan.r", "plan.center", "roof.edgeY"]
     },
     levels: { B1: { y: 1.2 }, L2: { y: 15.5 }, L3: { y: 27 }, L4: { y: 32.5 }, L5: { y: 36.5 } },
     blocks,

@@ -60,7 +60,16 @@
     // 官方只有固定座位總數
     official: { totalFixed: 11000, totalRetractable: 0, max: 15000 },
     floor: { w: 2 * (HW - 1), d: 72, shape: field },
-    shell: { walls: { x: 54, z: 66 }, roof: { y0: 32, k: -0.002 } },
+    shell: {
+      kind: "dome",
+      walls: { x: 54, z: 66 },
+      plan: { shape: "circle", r: 66, center: [0, 0] },           // 圓形巨蛋外徑 132m
+      // 室內淨高、起拱高度沒有來源（47.61m 是底層到鋼架頂點，不是場內淨高）：中心 32m、周邊 22m 是推估
+      roof: { y0: 32, k: -0.002, profile: "cap", edgeY: 22, edgeR: 66 },
+      structure: { type: "trigrid", rings: 5, segments: 24, side: "below" }, // 三角鋼架屋頂（建築師檔案）；格數推估
+      finish: { roof: "steel", wall: "concrete" },
+      estimated: ["roof.y0", "roof.edgeY", "structure.rings", "structure.segments", "finish.wall"]
+    },
     levels: { "2F": { y: 2.6 }, "3F": { y: 11 } },
     blocks,
     meta,

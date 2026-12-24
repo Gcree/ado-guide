@@ -191,9 +191,16 @@
     // 地板範圍（畫圖、檢查用）：官方地板 77×46m 量到看台最外側，看台前緣是圓角，所以這裡取小一點、四角切 10m
     floor: { w: 44, d: 75, chamfer: 10 },
     shell: {
+      kind: "dome",
       walls: { x: 50, z: 52 },
+      // 混凝土圓頂外徑 110m（r 55）；內側半徑沒有來源，取 53（推估）
+      plan: { shape: "circle", r: 53, center: [0, 0] },
       // 圓頂：中間最高 26m、往外降到周邊約 19m（官方「天井高 中央部26m・周辺部19m」）
-      roof: { y0: 26, k: -0.0025 }
+      // 19m 量在哪個半徑沒有來源，放在內牆（推估）
+      roof: { y0: 26, k: -0.00231, profile: "cap", edgeY: 19, edgeR: 53 },
+      structure: { type: "none" },                                // 混凝土圓頂，沒有鋼桁架
+      finish: { roof: "concrete", wall: "concrete" },
+      estimated: ["plan.r", "roof.edgeR", "finish.wall"]
     },
     // 樓層高度：1F スタンド第 1 排、2F スタンド第 10 排的地板（推估）
     levels: { "1F": { y: 2.4 }, "2F": { y: 7.5 } },

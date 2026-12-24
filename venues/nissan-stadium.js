@@ -113,9 +113,14 @@
     },
     floor: { w: 2 * (R - 1), d: 2 * (ST + R - 1), shape: field },
     shell: {
+      kind: "canopy",
       walls: { x: 110, z: 150 },
+      plan: { shape: "track" },
       // 露天（看台約 3/4 有棚頂、場中間沒有）：不畫屋頂，檢查用的高度給 52m（最高 51.96m）
-      roof: { y0: 52, k: 0, open: true }
+      roof: { y0: 52, k: 0, open: true },
+      // 封閉環形棚頂：外緣高取官方軒高 43.86m（當成外緣是推估）；懸挑深度、內緣高推估
+      canopy: { depth: 20, outerY: 43.86, innerY: 42.0, openDeg: 0 },
+      estimated: ["canopy.depth", "canopy.innerY", "canopy.outerY"]
     },
     levels: { "1F": { y: 1.2 }, "2F": { y: f2Y0 } },
     blocks,

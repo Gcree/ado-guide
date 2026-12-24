@@ -160,18 +160,33 @@
     if (overlaps > 5) errors.push(`…另外還有 ${overlaps - 5} 組重疊`);
 
     const { shell } = venue;
+    const circle = shell.plan && shell.plan.shape === "circle" && shell.plan.r > 0 ? shell.plan : null;
+    const [cx, cz] = (circle && circle.center) || [0, 0];
     for (const s of seats) {
       const key = `${s.block} ${s.row} 排 ${s.num} 號`;
       if (s.kind === "fixed" && onFloor(venue, s.x, s.z)) errors.push(`${key} 是固定席卻在地板範圍內`);
       if (Math.abs(s.x) > shell.walls.x || Math.abs(s.z) > shell.walls.z) errors.push(`${key} 在外牆外面`);
+      if (circle && Math.hypot(s.x - cx, s.z - cz) > circle.r) errors.push(`${key} 在圓形外牆外面`);
       if (s.y + 2.2 > roofY(venue, s.x, s.z)) errors.push(`${key} 頭頂離屋頂不到 2.2m`);
     }
     return errors.slice(0, 40);
   }
 
+  // 屋頂（天井面）在 (x, z) 的高度。中心點是 shell.plan.center（預設原點）
+  //   open 露天、flat 平頂：固定 y0；cap 球冠：中心 y0、離中心 edgeR 處剛好 edgeY；其他（paraboloid、沒寫 profile）：y0 + k·d²
   function roofY(venue, x, z) {
     const r = venue.shell.roof;
-    return r.y0 + r.k * (x * x + z * z);
+    if (r.open || r.profile === "flat") return r.y0;
+    const c = (venue.shell.plan && venue.shell.plan.center) || [0, 0];
+    const dx = x - c[0], dz = z - c[1], d2 = dx * dx + dz * dz;
+    if (r.profile === "cap") {
+      const h = r.y0 - r.edgeY;
+      if (h > 0 && r.edgeR > 0) {
+        const R = (r.edgeR * r.edgeR + h * h) / (2 * h);
+        return r.y0 - R + Math.sqrt(Math.max(0, R * R - Math.min(d2, R * R)));
+      }
+    }
+    return r.y0 + (r.k || 0) * d2;
   }
 
   // 地板的外形：[[x, z], …]。預設是 w × d、四個角切掉 chamfer 的八邊形；球場、田徑場（扇形、跑道）寫 floor.shape

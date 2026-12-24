@@ -13,6 +13,10 @@
 //              seats 這些排有哪些座號（預設 slots 全部）；rowSeats 個別排的例外
 //     skip     沒有座位的地方（出入口、輪椅區、機房）：rows、seats、why
 //   like + rot180：跟另一區一樣，整個轉 180 度（有明的看台是點對稱的）
+//   外殼（shell，屋頂高度由 shared/venue.js 的 roofY 算）：
+//     walls    外框半寬 { x, z }（平面圖、鏡頭、檢查用）；plan 外牆平面：rect、circle（r、center）、track
+//     roof     profile：flat 平頂 y0；paraboloid y0 + k·d²；cap 球冠（中心 y0、離中心 edgeR 處 edgeY，k 只留給還沒改用 roofY 的舊畫法）；open 露天
+//     structure 屋頂構造；canopy 看台棚頂；finish 表面材質；estimated 沒有來源、推估的欄位路徑
 //   kind：fixed 固定席；retractable 可動席（2F 1–12 排，舞台製作可以決定收起來）
 (function (root, factory) {
   if (typeof module === "object" && module.exports) module.exports = factory();
@@ -67,9 +71,15 @@
 
     floor: { w: 54, d: 76, chamfer: 4.2 },
     shell: {
+      kind: "arena",
       walls: { x: 57, z: 62 },
-      // 內凹屋頂：中間最低（約 23m，官方「高さ」），往外慢慢升高（推估）
-      roof: { y0: 23, k: 0.0012 }
+      plan: { shape: "rect" },
+      // 內凹屋頂：中間最低（約 23m，官方「高さ」），往外慢慢升高（曲率推估：角落不超過軒高約 30m）
+      roof: { y0: 23, k: 0.00098, profile: "paraboloid" },
+      // 東西向主桁架 22 連（官方，最大深約 9m）；depth 是畫面用的推估深度
+      structure: { type: "trusses", axis: "x", count: 22, depth: 3.5, side: "above" },
+      finish: { roof: "timber-louver", wall: "neutral" },         // 國產杉木百葉天花（官方）
+      estimated: ["roof.k", "structure.spacing", "structure.depth", "finish.louverColor"]
     },
 
     levels: {

@@ -420,3 +420,72 @@ test("2D 平面圖（mapSvg）：全站 9 座場館跨樓層不重疊，懸挑�
     if (id === "nissan-stadium") assert.ok(groups.some(g => g.level === "2F" && g.hasShift));
   }
 });
+
+const VENUE_IDS = ["ariake-arena", "asue-arena-osaka", "port-messe-nagoya", "ntsu-arena", "taipei-dome", "kaohsiung-national-stadium", "nissan-stadium", "tokyo-dome", "kyocera-dome-osaka"];
+
+test("roofY：露天、平頂、拋物面、球冠", () => {
+  const near = (a, b, msg) => assert.ok(Math.abs(a - b) < 1e-9, `${msg || ""} ${a} ≠ ${b}`);
+  const at = (shell, x, z) => V.roofY({ shell }, x, z);
+  // open、flat 不管 k，到處都是 y0
+  assert.equal(at({ roof: { y0: 52, k: 0.5, open: true } }, 80, -30), 52);
+  assert.equal(at({ roof: { y0: 20, k: 0.5, profile: "flat" } }, 48, 105), 20);
+  // paraboloid：沒寫 profile 的舊資料算法一樣；沒寫 k 當 0
+  near(at({ roof: { y0: 23, k: 0.001, profile: "paraboloid" } }, 30, 40), 25.5);
+  near(at({ roof: { y0: 23, k: 0.001 } }, 30, 40), 25.5);
+  assert.equal(at({ roof: { y0: 23 } }, 30, 40), 23);
+  // 圓心偏移：從 plan.center 量距離
+  const off = { plan: { shape: "circle", r: 60, center: [5, -10] }, roof: { y0: 23, k: 0.001, profile: "paraboloid" } };
+  assert.equal(at(off, 5, -10), 23);
+  near(at(off, 35, 30), 25.5);
+  // cap：中心剛好 y0、edgeR 處剛好 edgeY（四面八方一樣），中間平滑下降、比同高的拋物面略高
+  const cap = { plan: { shape: "circle", r: 121, center: [0, 8.5] }, roof: { y0: 61.7, k: -0.0012, profile: "cap", edgeY: 38, edgeR: 121 } };
+  near(at(cap, 0, 8.5), 61.7, "中心");
+  for (const a of [0, 1, 2, 3, 4, 5]) near(at(cap, 121 * Math.cos(a), 8.5 + 121 * Math.sin(a)), 38, "邊緣");
+  const ys = Array.from({ length: 122 }, (_, d) => at(cap, d, 8.5));
+  for (let d = 1; d < ys.length; d++) assert.ok(ys[d] < ys[d - 1] && ys[d - 1] - ys[d] < 0.5, `離中心 ${d}m 平滑下降`);
+  const R = (121 ** 2 + 23.7 ** 2) / (2 * 23.7);
+  near(ys[60], 61.7 - R + Math.sqrt(R * R - 3600), "球面");
+  assert.ok(ys[60] > 61.7 - 23.7 * (60 / 121) ** 2);
+  assert.ok(Number.isFinite(at(cap, 9999, 0)), "超出球半徑不會變 NaN");
+});
+
+test("九館外殼：資料檢查通過、固定席和可動席都在牆內、離屋頂 ≥2.2m、推估欄位有標", () => {
+  for (const id of VENUE_IDS) {
+    const v = require(path.join(root, "venues", `${id}.js`)), { walls, plan, roof, kind, canopy, estimated } = v.shell;
+    assert.deepEqual(V.validate(v), [], id);
+    assert.ok(["hall", "arena", "dome", "canopy"].includes(kind) && ["rect", "circle", "track"].includes(plan.shape), id);
+    assert.ok(Array.isArray(estimated) && estimated.length, `${id} 有標推估欄位`);
+    assert.equal(!!roof.open, kind === "canopy", id);
+    assert.equal(!!canopy, kind === "canopy", id);
+    const [cx, cz] = plan.center || [0, 0];
+    // validate 最多回報 40 筆又不含地板，這裡直接量每一席和地板外形
+    for (const s of V.buildSeats(v)) {
+      const where = `${id} ${s.block}-${s.row}-${s.num}`;
+      assert.ok(Math.abs(s.x) <= walls.x && Math.abs(s.z) <= walls.z, `${where} 在外框內`);
+      if (plan.shape === "circle") assert.ok(Math.hypot(s.x - cx, s.z - cz) <= plan.r, `${where} 在圓牆內`);
+      assert.ok(V.roofY(v, s.x, s.z) - s.y >= 2.2, `${where} 頭頂淨空`);
+    }
+    if (plan.shape === "circle") {
+      for (const [x, z] of V.floorPoly(v)) assert.ok(Math.hypot(x - cx, z - cz) <= plan.r, `${id} 地板在圓牆內`);
+      assert.equal(roof.edgeR, plan.r, `${id} 球冠邊緣接在圓牆上`);
+    }
+  }
+  // 對得上來源的屋頂高度
+  const load = id => require(path.join(root, "venues", `${id}.js`));
+  assert.ok(V.roofY(ARIAKE, ARIAKE.shell.walls.x, ARIAKE.shell.walls.z) <= 30, "有明角落不超過軒高約 30m");
+  assert.ok(Math.abs(V.roofY(load("asue-arena-osaka"), 53, 0) - 19) < 1e-9, "Asue 周邊 19m");
+  assert.equal(V.roofY(load("port-messe-nagoya"), 48, 105), 20, "名古屋桁架下 20m");
+});
+
+test("validate：座位超出圓形外牆會被抓到", () => {
+  const mk = plan => ({
+    floor: { w: 10, d: 10 }, official: { totalFixed: 1 },
+    // 唯一一席在 (40, 40)：在方形外框內，離原點 56.6m
+    blocks: [{ id: "T", level: "1F", parts: [{ c: [40, 40], dir: [1, 0], slots: [1, 1], pitch: 0.5, bands: [{ rows: [1, 1], d0: 0, dd: 0.8, y0: 1, dy: 0 }] }] }],
+    shell: { walls: { x: 50, z: 50 }, plan, roof: { y0: 20, k: 0, profile: "flat" } }
+  });
+  assert.deepEqual(V.validate(mk({ shape: "rect" })), []);
+  assert.deepEqual(V.validate(mk({ shape: "circle", r: 57 })), [], "沒寫 center 從原點量");
+  assert.deepEqual(V.validate(mk({ shape: "circle", r: 50, center: [0, 0] })), ["T 1 排 1 號 在圓形外牆外面"]);
+  assert.deepEqual(V.validate(mk({ shape: "circle", r: 50, center: [10, 10] })), [], "圓心偏移後在牆內");
+});

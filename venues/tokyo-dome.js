@@ -175,8 +175,15 @@
     },
     floor: { w: 2 * R_FENCE + 2, d: 2 * 68.5, shape: floorPts.map(p => [Math.round(p[0] * 100) / 100, Math.round(p[1] * 100) / 100]) },
     shell: {
+      kind: "dome",
       walls: { x: 138, z: 138 },
-      roof: { y0: 61.7, k: -0.0012 }
+      // 館體半徑沒有來源：包住看台的外接圓再加約 5m（推估）
+      plan: { shape: "circle", r: 121, center: [0, 8.5] },
+      // 中心高有來源、緣高推估；屋頂內部造型沒有來源，先用素面球冠（不畫膜格、拱肋、吊環）
+      roof: { y0: 61.7, k: -0.0012, profile: "cap", edgeY: 38, edgeR: 121 },
+      structure: { type: "none" },
+      finish: { roof: "neutral-dome", wall: "neutral" },
+      estimated: ["plan.r", "plan.center", "roof.edgeY"]
     },
     levels: { "1F": { y: A_Y0 }, BAL: { y: 14.3 }, "2F": { y: D_Y0 } },
     mapLabelFit: true,

@@ -78,9 +78,15 @@
 
     floor: { w: 96, d: 210, chamfer: 0 },
     shell: {
+      kind: "hall",
       walls: { x: 48, z: 105 },
-      roof: { y0: 20, k: 0 },                             // 平屋頂：トラス下 20m
-      dropWalls: { z: [-35, 0, 35], y: 13 }               // 展示ホールの間的垂壁，下緣 13m
+      plan: { shape: "rect" },
+      roof: { y0: 20, k: 0, profile: "flat" },            // 平屋頂：トラス下 20m
+      dropWalls: { z: [-35, 0, 35], y: 13 },              // 展示ホールの間的垂壁，下緣 13m
+      // 20m 是桁架下緣：桁架從 20m 往上長（到 22.4m）；數量、方向、深度沒有來源
+      structure: { type: "trusses", axis: "x", count: 16, depth: 2.4, side: "above" },
+      finish: { roof: "steel", wall: "neutral" },
+      estimated: ["structure.count", "structure.depth", "structure.axis", "finish.roof"]
     },
     levels: { "1F": { y: 0 } },
     blocks: [

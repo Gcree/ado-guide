@@ -130,8 +130,15 @@
     },
     floor: { w: 2 * R_FENCE, d: 2 * R_FENCE, shape: floorPts },
     shell: {
+      kind: "dome",
       walls: { x: 96, z: 96 },
-      roof: { y0: 60, k: -0.0029 }
+      // 館體半徑沒有來源：包住看台的外接圓再加約 4m（推估）
+      plan: { shape: "circle", r: 96, center: [0, -1] },
+      // 中心高有來源、緣高推估；屋頂內部造型沒有來源，先用素面球冠（不畫膜格、拱肋、吊環）
+      roof: { y0: 60, k: -0.0029, profile: "cap", edgeY: 32, edgeR: 96 },
+      structure: { type: "none" },
+      finish: { roof: "neutral-dome", wall: "neutral" },
+      estimated: ["plan.r", "plan.center", "roof.edgeY"]
     },
     levels: { 下段: { y: 0.55 }, 上段: { y: 14.6 } },
     mapLabelFit: true,
