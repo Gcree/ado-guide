@@ -179,13 +179,21 @@
       walls: { x: 138, z: 138 },
       // 館體半徑沒有來源：包住看台的外接圓再加約 5m（推估）
       plan: { shape: "circle", r: 121, center: [0, 8.5] },
-      // 中心高有來源、緣高推估；屋頂內部造型沒有來源，先用素面球冠（不畫膜格、拱肋、吊環）
+      // 中心高有來源、緣高推估；屋頂是白色膜＋28 條鋼索（官方），鋼索兩向斜交成菱形格是照場內照片
       roof: { y0: 61.7, k: -0.0012, profile: "cap", edgeY: 38, edgeR: 121 },
-      structure: { type: "none" },
-      finish: { roof: "neutral-dome", wall: "neutral" },
-      estimated: ["plan.r", "plan.center", "roof.edgeY"]
+      structure: { type: "crossed", count: 28, thick: 0.26, color: "#4b4e53" },
+      finish: { roof: "membrane", wall: "neutral" },
+      // 尺寸有來源（主螢幕寬約 125.6m、中央往下加一段；環帶兩面合計約 107m、高 1.28m，在外野圍欄上緣）；高度、離圓心多遠是照照片推估
+      boards: [
+        { id: "main", w: 125.6, h: 7.5, r: 95.8, a: 180, y0: 14, curve: true },
+        { id: "main-low", w: 20, h: 4.5, r: 95.4, a: 180, y0: 9.3 },
+        { id: "ribbon", w: 53.5, h: 1.28, r: 75, a: 133, y0: 2.72, c: [0, 5.9], pad: 0, curve: true, mirror: true }
+      ],
+      estimated: ["plan.r", "plan.center", "roof.edgeY", "structure.layout", "boards.position"]
     },
     levels: { "1F": { y: A_Y0 }, BAL: { y: 14.3 }, "2F": { y: D_Y0 } },
+    // 看台椅色：場內照片（深藍）；坐進座位才用，俯瞰維持樓層色
+    seatColors: { rules: [{ colors: ["#2c3b7a"] }] },
     mapLabelFit: true,
     blocks,
     meta,

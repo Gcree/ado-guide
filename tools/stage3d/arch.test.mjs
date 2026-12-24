@@ -10,6 +10,8 @@ import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { collectVenueArch } from "./arch.js";
 import { roofY as calcRoofY } from "./roof.js";
+import { boardMatrix, collectBoards } from "./boards.js";
+import { seatColorOf } from "./seatcolor.js";
 
 const require = createRequire(import.meta.url);
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -149,3 +151,49 @@ for (const id of VENUES) {
     assert.ok(ms < MAX_MS, `collectVenueArch 花了 ${ms.toFixed(1)}ms，上限 ${MAX_MS}ms`);
   });
 }
+
+// 計分板、環帶（boards.js）：不能擋到看籠子的視線、不能壓到座位，也不能穿出屋頂
+for (const id of ["tokyo-dome", "kyocera-dome-osaka", "taipei-dome"]) {
+  test(`${id}：計分板不擋視線、不壓座位、在屋頂下面`, () => {
+    const { venue, prod, sold, zStage } = setup(id), parts = collectBoards(venue), mats = parts.map(boardMatrix);
+    assert.ok(parts.length, "三座巨蛋都有計分板");
+    const c = prod.cage.at, target = [c[0], c[1] + 1.6, zStage(c[2])];
+    const blocked = blockedRays(mats, sold, target);
+    assert.equal(blocked.length, 0, `擋到看籠子的視線：${summary(blocked)}`);
+    const all = V.allSeats(venue, prod).filter(s => s.kind !== "floor"), hit = [];
+    for (const m of mats) {
+      const inv = m.clone().invert().elements;
+      // 椅子到站著的頭頂（2.1m）都不能碰到
+      for (const s of all) for (const h of [0.4, 0.9, 1.4, 1.9, 2.1]) if (inside(toLocal(inv, s.x, s.y + h, s.z))) hit.push(`${s.block}-${s.row}-${s.num}`);
+    }
+    assert.equal(hit.length, 0, `壓到座位：${summary(hit)}`);
+    for (const p of parts) for (const k of [-0.5, 0.5]) {
+      const x = p.x + Math.cos(p.yaw) * p.w * k, z = p.z - Math.sin(p.yaw) * p.w * k;
+      assert.ok(p.y + p.h / 2 + 0.3 < calcRoofY(venue, x, z), `${p.id} 上緣穿出屋頂`);
+    }
+  });
+}
+
+// 中小型館的控台：每館都畫得出來（沒被座位擋掉）；眼睛、視線檢查在上面的 OPAQUE 迴圈
+for (const id of ["ariake-arena", "asue-arena-osaka", "port-messe-nagoya", "ntsu-arena"]) {
+  test(`${id}：控台不壓座位、不擋看台看籠子`, () => {
+    const { venue, prod, seats, zStage, big, sold } = setup(id), arch = collectVenueArch({ venue, prod, seats, zStage, big });
+    const z = zStage(prod.venues[id].foh.at[1]);
+    const desk = arch.fohParts.filter(m => Math.abs(m.elements[14] - z) < 3 && Math.abs(m.elements[12]) < 6 && m.elements[13] < 1.3);
+    assert.ok(desk.length >= 7, "控台沒有畫出來");
+    const c = prod.cage.at, blocked = blockedRays(desk, sold, [c[0], c[1] + 1.6, zStage(c[2])]);
+    assert.equal(blocked.length, 0, `擋到看籠子的視線：${summary(blocked)}`);
+  });
+}
+
+test("實際椅色：有資料的館每張看台椅都對得到顏色，沒資料的館不套", () => {
+  for (const id of VENUES) {
+    const { venue, seats } = setup(id), of = seatColorOf(venue, seats);
+    if (!venue.seatColors) { assert.equal(of, null, id); continue; }
+    for (const s of seats) {
+      const hex = of(s);
+      if (s.kind === "floor") assert.equal(hex, null);
+      else assert.match(hex || "", /^#[0-9a-f]{6}$/, `${id} ${s.block}-${s.row}-${s.num}`);
+    }
+  }
+});

@@ -5,18 +5,26 @@
 //   hall     室內館、展覽館（有明、大阪、林口、名古屋）：整面模組地板
 // 每館都疊：舞台前的護欄溝、走道上的線槽蓋板。全部霧面、低彩度，不畫廣告和標誌。
 //   貼圖一次鋪滿整塊地板，用公尺畫（toCX／toCY 換成像素）；三角形數、draw call 跟原本的地板一樣
-// 顏色都是示意：跑道、草皮、地板的實際顏色沒有來源
+// 顏色：跑道、草皮、警戒區的色相照場內照片（出處在 research/venue/<id>.json 的 floor.colors），壓暗、降彩度，才不會搶走舞台；
+//   室內館、展覽館的地板查不到照片，是示意
 import { CanvasTexture, Mesh, MeshStandardMaterial, SRGBColorSpace, Shape, ShapeGeometry } from "three";
 
 const W = 1024, H = 1024;
 const TRACK = { half: 84.39 / 2, r: 36.5, lane: 1.22 };   // 標準 400m 跑道：直道一半長、彎道內圈半徑、每道寬
 // 道數、草皮尺寸出處：research/venue/<id>.json；世運的草皮尺寸沒有來源，不畫邊
 const TRACK_SPEC = {
-  "nissan-stadium": { lanes: 9, pitch: [72, 107] },
-  "kaohsiung-national-stadium": { lanes: 8 }
+  "nissan-stadium": { lanes: 9, pitch: [72, 107], track: "#613b37", line: "#8c7673", outer: "#39443f", turf: ["#27382a", "#314633"] },
+  "kaohsiung-national-stadium": { lanes: 8, track: "#43566c", line: "#7b8b9d", outer: "#593d38", turf: ["#2a3a25", "#35482d"] }
 };
+const TRACK_DEFAULT = { lanes: 8, track: "#3d434e", line: "#525a68", outer: "#393e48", turf: ["#25332a", "#2f4035"] };
 // 本壘在哪（場館座標 z），跟 venues/*.js 的球場幾何一樣
 const HOME_Z = { "tokyo-dome": 53.5, "taipei-dome": 53.5, "kyocera-dome-osaka": 43.75 };
+// 棒球巨蛋：草皮、警戒區的顏色
+const DIAMOND = {
+  "tokyo-dome": { turf: "#2a4434", warn: "#4c362d" },
+  "taipei-dome": { turf: "#384327", warn: "#623f31" },
+  "kyocera-dome-osaka": { turf: "#313f29", warn: "#5b322b" }
+};
 const BASE = 27.43;                                       // 壘間距離
 const MAT_PAD = 1.4;                                      // 保護墊比座位區多鋪幾公尺
 
@@ -105,8 +113,8 @@ function floorTexture({ venue, seats, prod, zStage, poly, x0, x1, y0, y1 }) {
   const kind = floorKind(venue);
   if (kind === "hall") drawHall(ctx);
   else {
-    if (kind === "track") drawTrack(ctx, TRACK_SPEC[venue.id] || { lanes: 8 });
-    else drawBaseball(ctx, HOME_Z[venue.id] ?? hd * 0.78);
+    if (kind === "track") drawTrack(ctx, { ...TRACK_DEFAULT, ...TRACK_SPEC[venue.id] });
+    else drawBaseball(ctx, HOME_Z[venue.id] ?? hd * 0.78, DIAMOND[venue.id]);
     if (box) drawTiles(ctx, "#3e414a", box.x0 - MAT_PAD, zFront, box.x1 + MAT_PAD, Math.min(zMax, box.z1 + MAT_PAD), true);
   }
   grain(g);
@@ -184,7 +192,7 @@ function drawHall(ctx) {
 }
 
 // ── 田徑場 ──
-function drawTrack({ g, x0, x1, zMin, zMax, rect, inMetres }, { lanes, pitch }) {
+function drawTrack({ g, x0, x1, zMin, zMax, rect, inMetres }, { lanes, pitch, track, line, outer, turf }) {
   const { half, r, lane } = TRACK;
   // 兩條直線＋兩個半圓
   const oval = rad => {
@@ -195,12 +203,12 @@ function drawTrack({ g, x0, x1, zMin, zMax, rect, inMetres }, { lanes, pitch }) 
     g.arc(0, half, rad, 0, Math.PI);
     g.closePath();
   };
-  rect("#393e48", x0, zMin, x1, zMax);                    // 跑道外的緩衝區
+  rect(outer, x0, zMin, x1, zMax);                    // 跑道外的緩衝區
   inMetres(() => {
     oval(r + lanes * lane);
-    g.fillStyle = "#3d434e";
+    g.fillStyle = track;
     g.fill();
-    g.strokeStyle = "#525a68";
+    g.strokeStyle = line;
     g.lineWidth = 0.14;
     for (let i = 0; i <= lanes; i++) { oval(r + i * lane); g.stroke(); }
     // 場內草皮：割草深淺帶
@@ -208,7 +216,7 @@ function drawTrack({ g, x0, x1, zMin, zMax, rect, inMetres }, { lanes, pitch }) 
     g.clip();
     const n = 26, band = ((half + r) * 2) / n;
     for (let i = 0; i < n; i++) {
-      g.fillStyle = i % 2 ? "#25332a" : "#2f4035";
+      g.fillStyle = turf[i % 2 ? 0 : 1];
       g.fillRect(-r, -half - r + i * band, r * 2, band + 0.1);
     }
     if (!pitch) return;
@@ -232,8 +240,8 @@ function roundedRect(g, x, y, w, h, r) {
 }
 
 // ── 棒球巨蛋：外野在舞台那端（-z），本壘在 +z ──
-function drawBaseball({ g, x0, x1, zMin, zMax, rect, inMetres, strokePoly }, homeZ) {
-  rect("#293832", x0, zMin, x1, zMax);
+function drawBaseball({ g, x0, x1, zMin, zMax, rect, inMetres, strokePoly }, homeZ, { turf = "#293832", warn = "#3c3834" } = {}) {
+  rect(turf, x0, zMin, x1, zMax);
   const band = 6;
   for (let z = zMin, i = 0; z < zMax; z += band, i++) if (i % 2) rect("rgba(0,0,0,.13)", x0, z, x1, Math.min(zMax, z + band));
   inMetres(() => {
@@ -259,5 +267,5 @@ function drawBaseball({ g, x0, x1, zMin, zMax, rect, inMetres, strokePoly }, hom
   });
   // 警戒區：沿著地板邊緣一圈，蓋掉線的末端
   strokePoly("#322f2c", 4.7);
-  strokePoly("#3c3834", 4.5);
+  strokePoly(warn, 4.5);
 }

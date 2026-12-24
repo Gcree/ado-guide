@@ -134,13 +134,27 @@
       walls: { x: 96, z: 96 },
       // 館體半徑沒有來源：包住看台的外接圓再加約 4m（推估）
       plan: { shape: "circle", r: 96, center: [0, -1] },
-      // 中心高有來源、緣高推估；屋頂內部造型沒有來源，先用素面球冠（不畫膜格、拱肋、吊環）
+      // 中心高有來源、緣高推估；屋頂是 6 圈圓環＋中央圓盤（スーパーリング，現在固定不動），環的直徑照場內照片推估
       roof: { y0: 60, k: -0.0029, profile: "cap", edgeY: 32, edgeR: 96 },
-      structure: { type: "none" },
-      finish: { roof: "neutral-dome", wall: "neutral" },
-      estimated: ["plan.r", "plan.center", "roof.edgeY"]
+      structure: { type: "rings", color: "#8e9399" },
+      finish: { roof: "super-ring", wall: "neutral" },
+      // 尺寸有來源（主螢幕 34.0×8.7m、本壘後副計分板 14.9×2.6m、一三壘側影像 14.4×4.0m＋文字 20×0.9m）；掛的高度、方位是照照片推估
+      boards: [
+        { id: "main", w: 34, h: 8.7, r: 91.6, a: 180, y0: 24.7 },
+        { id: "sub", w: 14.9, h: 2.6, r: 93, a: 0, y0: 25.4 },
+        { id: "side", w: 14.4, h: 4, r: 93, a: 62, y0: 26.2, mirror: true },
+        { id: "side-text", w: 20, h: 0.9, r: 92.6, a: 62, y0: 24.8, mirror: true }
+      ],
+      estimated: ["plan.r", "plan.center", "roof.edgeY", "structure.layout", "boards.position"]
     },
     levels: { 下段: { y: 0.55 }, 上段: { y: 14.6 } },
+    // 看台椅色（日文維基＋場內照片）：本壘後水藍、其他內野藍紫、外野藍、中外野計分板下深藍；分界的角度是推估
+    seatColors: { rules: [
+      { a: [0, 22], colors: ["#7298c4"] },
+      { a: [22, 104], colors: ["#4c4f92"] },
+      { a: [104, 169], colors: ["#456fa0"] },
+      { a: [169, 180], colors: ["#26375e"] }
+    ] },
     mapLabelFit: true,
     blocks,
     meta,

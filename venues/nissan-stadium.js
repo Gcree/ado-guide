@@ -122,6 +122,8 @@
       canopy: { depth: 29, outerY: 43.86, innerY: 42.0, openDeg: 0 },
       estimated: ["canopy.depth", "canopy.innerY", "canopy.outerY"]
     },
+    // 看台椅色（場內照片）：藍紫和淺灰一塊一塊混著；哪一塊是哪個顏色沒有來源，用固定的亂數分
+    seatColors: { rules: [{ colors: ["#8385b0", "#8385b0", "#b6b7c0"], patch: [7, 8] }] },
     levels: { "1F": { y: 1.2 }, "2F": { y: f2Y0 } },
     blocks,
     meta,

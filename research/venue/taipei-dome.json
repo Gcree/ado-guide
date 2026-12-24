@@ -1,6 +1,6 @@
 {
   "id": "taipei-dome",
-  "updated": "2026-12-13",
+  "updated": "2026-12-24",
   "note": "venues/taipei-dome.js 每個數字的出處。official＝場館官方；press＝新聞報導引述官方規格；chart＝演唱會售票座位圖（只拿來讀擺法）；secondary＝第三方整理；estimate＝推估。Ado 目前沒有在這個場館的場次，場館頁是示意（productions/utattemita-2027.js 的 demo 配置）。",
   "sources": [
     {
@@ -136,6 +136,51 @@
       "url": "https://www.wahaha.com.tw/?p=8965",
       "accessed": "2026-12-13",
       "usedFor": "L2 極側邊（201／224）受全壘打標竿與結構柱影響、L4 前排欄杆與後排通道感、L5 陡坡與走道樓梯遮擋實測"
+    },
+    {
+      "id": "taipei-wiki",
+      "kind": "secondary",
+      "title": "臺北大巨蛋",
+      "publisher": "維基百科",
+      "url": "https://zh.wikipedia.org/wiki/%E8%87%BA%E5%8C%97%E5%A4%A7%E5%B7%A8%E8%9B%8B",
+      "accessed": "2026-12-24",
+      "usedFor": "屋頂全部用圓形鋼管、跨距 230×170m、最高 74.5m；椅子黑灰白三色不規則交錯；主螢幕 30.72×17.28m、左右外野 11×6m"
+    },
+    {
+      "id": "taipei-gvm",
+      "kind": "press",
+      "title": "臺北大巨蛋場館報導",
+      "publisher": "遠見",
+      "url": "https://www.gvm.com.tw/article/107185",
+      "accessed": "2026-12-24",
+      "usedFor": "螢幕尺寸、黑白椅色"
+    },
+    {
+      "id": "taipei-ltn",
+      "kind": "press",
+      "title": "臺北大巨蛋座椅報導",
+      "publisher": "自由時報",
+      "url": "https://sports.ltn.com.tw/news/breakingnews/4471571",
+      "accessed": "2026-12-24",
+      "usedFor": "椅子黑、白、米白三色"
+    },
+    {
+      "id": "taipei-ntu",
+      "kind": "secondary",
+      "title": "大跨度網殼論文",
+      "publisher": "臺灣大學機構典藏",
+      "url": "https://tdr.lib.ntu.edu.tw/handle/123456789/94210",
+      "accessed": "2026-12-24",
+      "usedFor": "不對稱大跨度網殼"
+    },
+    {
+      "id": "taipei-photo",
+      "kind": "secondary",
+      "title": "Interior of Taipei Dome 20231118 01.jpg",
+      "publisher": "Wikimedia Commons（場內照片）",
+      "url": "https://commons.wikimedia.org/wiki/File:Interior_of_Taipei_Dome_20231118_01.jpg",
+      "accessed": "2026-12-24",
+      "usedFor": "深色屋頂襯淺色鋼管、兩向斜交、邊緣一圈照明、螢幕位置、椅色、草皮與警戒區的色相"
     }
   ],
   "facts": [
@@ -208,6 +253,26 @@
       "key": "acoustics.concert",
       "value": "單場外野舞台實售約 3.8–4 萬席（消防上限 59,833）；無內建演唱會 PA，需架設 10 座以上延遲喇叭塔，B1 112–114 與 L2 中央聽感較佳、L4／L5 較易有回音",
       "source": "newslens-concert, line-acoustics, veritickets-dome"
+    },
+    {
+      "key": "shell.roof",
+      "value": "圓形鋼管網殼，兩向各 18 條斜 45°；格子大小推估，屋頂平面仍簡化成圓形",
+      "source": "taipei-wiki, taipei-ntu, taipei-photo, estimate"
+    },
+    {
+      "key": "shell.boards",
+      "value": "中外野 30.72×17.28m、左右外野各 11×6m；高度與方位推估",
+      "source": "taipei-wiki, taipei-gvm, taipei-photo, estimate"
+    },
+    {
+      "key": "seatColors",
+      "value": "黑、灰、米白不規則交錯；每張椅子是哪一色用固定亂數",
+      "source": "taipei-wiki, taipei-ltn, taipei-photo"
+    },
+    {
+      "key": "floor.colors",
+      "value": "人工草皮黃綠、警戒區橘紅：色相照照片，壓暗降彩度",
+      "source": "taipei-photo, estimate"
     }
   ],
   "checks": [
@@ -220,6 +285,7 @@
     "外野那一條細長的 VIP（官方圖上 334、343 兩端標號）有沒有座位、算不算在 1,416 裡",
     "號碼方向（面向球場從左到右是推估）",
     "入口：Gate 1–5、6・7、8・9 和各區的對應",
-    "Ado 公布台灣場次後，照主辦的座位圖改 productions/utattemita-2027.js 的配置，拿掉 demo"
+    "Ado 公布台灣場次後，照主辦的座位圖改 productions/utattemita-2027.js 的配置，拿掉 demo",
+    "本壘後方上層看台前緣環形螢幕的長度（查不到，沒有畫）"
   ]
 }

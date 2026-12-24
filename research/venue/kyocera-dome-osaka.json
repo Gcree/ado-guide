@@ -1,6 +1,6 @@
 {
   "id": "kyocera-dome-osaka",
-  "updated": "2026-12-14",
+  "updated": "2026-12-24",
   "note": "venues/kyocera-dome-osaka.js 每個數字的出處。official＝場館官方；press＝日本媒體現場報導；estimate＝推估。Ado 2025 年在這裡舉辦 DOME TOUR 2025「よだか」，目前沒有 2027 巡演場次，場館頁是示意（productions/utattemita-2027.js 的 demoPast 配置）。",
   "sources": [
     {
@@ -38,6 +38,42 @@
       "url": "https://natalie.mu/",
       "accessed": "2026-12-14",
       "usedFor": "2025-11-22／23 大阪場延續「よだか」巡演外野主舞台、LED 圓柱舞台、高空交叉雷射與造型氣球繞場配置"
+    },
+    {
+      "id": "mhi-superring",
+      "kind": "official",
+      "title": "スーパーリング（昇降式可変天井）",
+      "publisher": "三菱重工グループ",
+      "url": "https://www.mhi.com/jp/products/living/culture_sports_movable_equipment_case.html",
+      "accessed": "2026-12-24",
+      "usedFor": "昇降天花由 6 枚圓環組成"
+    },
+    {
+      "id": "kyocera-wiki",
+      "kind": "secondary",
+      "title": "大阪ドーム",
+      "publisher": "Wikipedia（日本語）",
+      "url": "https://ja.wikipedia.org/wiki/%E5%A4%A7%E9%98%AA%E3%83%89%E3%83%BC%E3%83%A0",
+      "accessed": "2026-12-24",
+      "usedFor": "外側 6 環＋中央圓盤、天花高現在固定 60m；主螢幕 8.7×34.0m、副計分板 2.6×14.9m、側螢幕影像 4.0×14.4m＋文字 0.9×20m（一、三壘側）；椅色（本壘後水藍、其他內野藍、外野藍、計分板下深藍）"
+    },
+    {
+      "id": "kyocera-photo",
+      "kind": "secondary",
+      "title": "Binnenkant van Kyocera Dome Osaka, -22 maart 2019.jpg",
+      "publisher": "Wikimedia Commons（場內照片）",
+      "url": "https://commons.wikimedia.org/wiki/File:Binnenkant_van_Kyocera_Dome_Osaka,_-22_maart_2019.jpg",
+      "accessed": "2026-12-24",
+      "usedFor": "圓環與露出桁架的比例、照明位置、計分板位置、草皮與紅土的色相"
+    },
+    {
+      "id": "kyocera-photo2",
+      "kind": "secondary",
+      "title": "Kyocera Dome Osaka (15984073809).jpg",
+      "publisher": "Wikimedia Commons（場內照片）",
+      "url": "https://commons.wikimedia.org/wiki/File:Kyocera_Dome_Osaka_(15984073809).jpg",
+      "accessed": "2026-12-24",
+      "usedFor": "內野椅色偏藍紫"
     }
   ],
   "facts": [
@@ -60,6 +96,26 @@
       "key": "stage.yodaka",
       "value": "外野主舞台＋LED 圓柱＋高空交叉雷射＋大氣球繞場；舞台後方 R701–R601、A601–A721、Y721–Y621、B621–B721、X721–X621、C621–C721 推測不賣；地板 A–F × 1–8 區",
       "source": "yodaka-osaka, estimate"
+    },
+    {
+      "key": "shell.roof",
+      "value": "6 圈圓環＋中央圓盤，環間與外圍露出桁架；環的直徑、寬度、高低差照照片推估",
+      "source": "mhi-superring, kyocera-wiki, kyocera-photo, estimate"
+    },
+    {
+      "key": "shell.boards",
+      "value": "主螢幕 34.0×8.7m、副計分板 14.9×2.6m、側螢幕 14.4×4.0m＋文字 20×0.9m；高度與方位是推估",
+      "source": "kyocera-wiki, kyocera-photo, estimate"
+    },
+    {
+      "key": "seatColors",
+      "value": "本壘後水藍、其他內野藍紫、外野藍、計分板下深藍；分界角度推估",
+      "source": "kyocera-wiki, kyocera-photo2, estimate"
+    },
+    {
+      "key": "floor.colors",
+      "value": "人工草皮綠、紅土紅：色相照照片，壓暗降彩度",
+      "source": "kyocera-photo, estimate"
     }
   ],
   "checks": [
@@ -69,6 +125,7 @@
   "open": [
     "模型比官方座席檢索少 158 席（34,364 vs 34,522）：有幾區的末排或通路缺口未逐席核對",
     "ビスタルーム（包廂）未建模",
-    "Ado 2025「よだか」大阪公演實際地板分區圖與注釈付き指定席範圍"
+    "Ado 2025「よだか」大阪公演實際地板分區圖與注釈付き指定席範圍",
+    "スーパーリング 各環的直徑"
   ]
 }

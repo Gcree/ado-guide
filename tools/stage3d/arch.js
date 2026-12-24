@@ -724,6 +724,23 @@ export function collectVenueArch({ venue, prod, seats, zStage, big }) {
     }
   }
 
+  // 5b. 中小型館的控台：位置讀製作的設定（productions/ 的 foh，推測），沒寫就不畫。
+  //     只有矮平台、桌子、設備箱和幾片螢幕光，最高 1.3m：不搭棚，後面看台坐著也看得過去
+  const foh = prod && prod.venues && prod.venues[venue.id] && prod.venues[venue.id].foh;
+  if (foh && zStage) {
+    const [fx, fz] = [foh.at[0], zStage(foh.at[1])], { w, d } = foh;
+    if (seatClear(fx, fz, 0, w / 2, d / 2, -0.5, 1.4)) {
+      pushM(fohParts, fx, 0.08, fz, 0, w, 0.16, d);
+      pushM(fohParts, fx, 0.56, fz - d / 2 + 0.45, 0, w * 0.86, 0.8, 0.7);
+      for (const k of [-1, 1]) pushM(fohParts, fx + k * w * 0.36, 0.7, fz + d / 2 - 0.35, 0, w * 0.2, 1.08, 0.55);
+      // 螢幕：立在桌上、面向後方（操作的人），從後面看台看得到一點光
+      for (const k of [-0.28, 0, 0.28]) {
+        pushM(fohParts, fx + k * w, 1.12, fz - d / 2 + 0.4, 0, 0.72, 0.34, 0.05);
+        pushM(fohGlow, fx + k * w, 1.12, fz - d / 2 + 0.44, 0, 0.62, 0.26, 0.03);
+      }
+    }
+  }
+
   // 6. 舞台上空輔助桁架與曲線吊掛主喇叭（Line-Array PA）
   if (prod && prod.stage && !(prod.stage.hang && prod.stage.hang.length) && zStage) {
     const st = prod.stage;

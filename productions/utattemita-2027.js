@@ -44,7 +44,9 @@
         floor: {
           rows: ["A", "B", "C", "D"], cols: [24, 30, 24], rowsPer: 13,
           z0: 18, dd: 0.9, pitch: 0.5, colAisle: 2.5, crossAisle: 2
-        }
+        },
+        // 控台（FOH）：放在地板最後一排後面、看台前的空地。位置和大小都是推測；只畫到桌面高，不會擋到後面看台
+        foh: { at: [0, 73.1], w: 8, d: 2.8, status: "predicted" }
       },
       "asue-arena-osaka": {
         // 舞台放在 N 那端（座位表上地板座位往 E 那端排、N 那端空著）。
@@ -61,6 +63,7 @@
           rows: ["A", "B", "C", "D"], cols: [11, 12, 12, 12, 12, 12, 11], rowsPer: 13,
           z0: 18, dd: 0.9, pitch: 0.48, colAisle: 1, crossAisle: 2, fit: 1
         },
+        foh: { at: [0, 72.6], w: 8, d: 2.6, status: "predicted" },   // 控台：推測，地板最後面
         // 票種：這個場館的看台分 1F（1–9 排、可動席）和 2F（10–24 排）
         tickets: {
           S: { floor: ["B", "C", "D"], stand: ["*:1-9"] },
@@ -78,6 +81,7 @@
           rows: ["A", "B", "C", "D", "E", "F", "G", "H"], cols: [9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9], rowsPer: 11,
           z0: 18, dd: 0.9, pitch: 0.5, colAisle: 1.2, crossAisle: 2
         },
+        foh: { at: [0, 112.8], w: 10, d: 2.8, status: "predicted" },   // 控台：推測，地板最後面、西端ブリージア前
         behind: [],
         // 票種：沒有固定看台；S 席到地板中段為止，A 席是地板後段和ブリージア
         tickets: {
@@ -187,7 +191,9 @@
         floor: {
           rows: ["A", "C"], names: [["A", "B"], ["C", "D"]], cols: [40, 40], rowsPer: 28,
           z0: 17, dd: 0.9, pitch: 0.5, colAisle: 2.5, crossAisle: 2.5, fit: 1
-        }
+        },
+        // 控台：座位圖標在 C、D 中間後面；大小是推估
+        foh: { at: [0, 70.4], w: 7, d: 1.6, status: "predicted" }
       },
       "nissan-stadium": {
         // demoPast：Ado 2026-07-04／05 在這裡開過（STADIUM LIVE 2026「Ao」），目前沒有新場次——說明文字用 2026 年過去式

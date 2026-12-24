@@ -1,6 +1,6 @@
 {
   "id": "kaohsiung-national-stadium",
-  "updated": "2026-12-13",
+  "updated": "2026-12-24",
   "note": "venues/kaohsiung-national-stadium.js 每個數字的出處。official＝官方；chart＝演唱會售票座位圖（只拿來讀區號與位置）；secondary＝第三方整理；estimate＝推估。Ado 目前沒有在這個場館的場次，場館頁是示意（productions/utattemita-2027.js 的 demo 配置）。",
   "sources": [
     {
@@ -109,6 +109,42 @@
       "url": "https://twconcertview.com/venue/kaohsiung-national-stadium-center-stage/",
       "accessed": "2026-12-13",
       "usedFor": "V09（僅 4 排）、G21 1 排腿部空間與螢幕視角、平面搖滾區身高遮擋實測心得"
+    },
+    {
+      "id": "reddot",
+      "kind": "secondary",
+      "title": "Kaohsiung National Stadium",
+      "publisher": "Red Dot",
+      "url": "https://www.red-dot.org/project/kaohsiung-national-stadium-49116",
+      "accessed": "2026-12-24",
+      "usedFor": "座椅顏色是分區導視的一部分"
+    },
+    {
+      "id": "kaohsiung-photo",
+      "kind": "secondary",
+      "title": "The Main Stadium for 2009 World Games panorama.jpg",
+      "publisher": "Wikimedia Commons（場內照片）",
+      "url": "https://commons.wikimedia.org/wiki/File:The_Main_Stadium_for_2009_World_Games_panorama.jpg",
+      "accessed": "2026-12-24",
+      "usedFor": "椅色分區（深藍、淺藍、綠）"
+    },
+    {
+      "id": "kaohsiung-photo2",
+      "kind": "secondary",
+      "title": "WorldGame2009 Stadium Spectator Areas.jpg",
+      "publisher": "Wikimedia Commons（場內照片）",
+      "url": "https://commons.wikimedia.org/wiki/File:WorldGame2009_Stadium_Spectator_Areas.jpg",
+      "accessed": "2026-12-24",
+      "usedFor": "椅色分區、藍灰跑道、紅土色外圍"
+    },
+    {
+      "id": "kaohsiung-aerial",
+      "kind": "secondary",
+      "title": "2019年的高雄世運主場館",
+      "publisher": "Wikimedia Commons（空拍照片）",
+      "url": "https://commons.wikimedia.org/wiki/File:2019%E5%B9%B4%E7%9A%84%E9%AB%98%E9%9B%84%E4%B8%96%E9%81%8B%E4%B8%BB%E5%A0%B4%E9%A4%A8.jpg",
+      "accessed": "2026-12-24",
+      "usedFor": "開口端也是綠色、兩側藍色"
     }
   ],
   "facts": [
@@ -160,6 +196,16 @@
       "key": "gates.access",
       "value": "捷運紅線 R17 世運站 1 號出口沿世運大道西行約 800m；演唱會實測門別：平面／搖滾區走 B／F 門，看台 C／V 走 C／D 門，D／E／F／G 各自對應 D／E／F／G 門",
       "source": "johohotel, udn-bp"
+    },
+    {
+      "key": "seatColors",
+      "value": "兩端綠、轉角淺藍、兩側深藍；分界角度推估",
+      "source": "reddot, kaohsiung-photo, kaohsiung-photo2, kaohsiung-aerial, estimate"
+    },
+    {
+      "key": "floor.colors",
+      "value": "藍灰跑道、紅土色外圍、草皮：色相照照片，壓暗降彩度",
+      "source": "kaohsiung-photo2, estimate"
     }
   ],
   "checks": [

@@ -3,8 +3,9 @@
 //   外牆、星點加進 scene；屋頂面、鋼構、燈加進 ceilingGroup（俯瞰時整組隱藏）
 //   圖層：外牆在第 0 層；屋頂那組和星點在第 4 層（觀眾鏡頭 IMAG 不拍）
 //   每館最多 4 個 draw call、8k 三角形；全部關掉 raycast，不擋座位點選
+//   計分板、環帶另外在 boards.js
 import {
-  BackSide, BoxGeometry, BufferGeometry, CanvasTexture, CylinderGeometry, Float32BufferAttribute, FrontSide,
+  BackSide, BoxGeometry, BufferGeometry, CanvasTexture, CylinderGeometry, DoubleSide, Float32BufferAttribute, FrontSide,
   InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, MeshStandardMaterial, PlaneGeometry,
   Points, PointsMaterial, Quaternion, RepeatWrapping, SRGBColorSpace, Vector3
 } from "three";
@@ -41,6 +42,8 @@ export function buildVenueShell({ scene, venue, roofY = (x, z) => venueRoofY(ven
   const steel = [], lights = [];
   if (struct.type === "trusses") (ctx.profile === "flat" ? warrenTrusses : curvedTrusses)(ctx, steel, lights);
   else if (struct.type === "trigrid") trigrid(ctx, steel, lights);
+  else if (struct.type === "crossed") crossedRibs(ctx, steel, lights);
+  else if (struct.type === "rings") superRing(ctx, steel, lights);
   else {
     lightRing(ctx, lights, 12, plan.r * 0.35);
     lightRing(ctx, lights, 18, plan.r * 0.68);
@@ -49,7 +52,7 @@ export function buildVenueShell({ scene, venue, roofY = (x, z) => venueRoofY(ven
   const lightsMat = lights.length ? new MeshBasicMaterial({ color: "#fff4e0", transparent: true, opacity: 0.92 }) : null;
   const meshes = [
     buildRoof(ctx),
-    instanced(strutGeometry(), new MeshLambertMaterial({ color: "#626873" }), steel),
+    instanced(strutGeometry(), new MeshLambertMaterial({ color: struct.color || "#626873" }), steel),
     instanced(new CylinderGeometry(0.5, 0.5, 1, 12), lightsMat, lights)
   ];
   for (const mesh of meshes) {
@@ -102,11 +105,26 @@ function buildWall({ wx, wz, plan, struct, finish, roof, center: [cx, cz], profi
   return mesh;
 }
 
+// 圓頂底色。membrane 白色膜、super-ring 深色屋頂襯著淺色圓環、lattice 深色屋頂襯著淺色鋼管
+const CAP_COLOR = { concrete: "#7a7e86", steel: "#454a54", membrane: "#d3dae4", "super-ring": "#666b72", lattice: "#2b2e34" };
+
 // ── 屋頂面：正面朝下（FrontSide），從上面看會被剔除 ──
 function buildRoof({ wx, wz, plan, struct, finish, roof, center, profile, depth, yAt }) {
   if (profile === "cap") {
-    const color = finish.roof === "concrete" ? "#7a7e86" : finish.roof === "steel" ? "#454a54" : "#646874";
-    return new Mesh(capGeometry(center, plan.r + 0.5, yAt), new MeshLambertMaterial({ color, vertexColors: true, side: FrontSide }));
+    const color = CAP_COLOR[finish.roof] || "#646874", rings = struct.type === "rings";
+    const mat = new MeshLambertMaterial({ color, vertexColors: true, side: rings ? DoubleSide : FrontSide });
+    const geo = capGeometry(center, plan.r + 0.5, yAt, rings ? (pos, col, idx) => ringBands({ plan, center, yAt }, pos, col, idx) : null);
+    if (finish.roof === "membrane") {
+      // 貼圖的格線對齊鋼索（crossedRibs 的兩個方向），一格一片膜
+      const { pitch, offset } = ribGrid(plan, struct), p = geo.attributes.position, uv = [];
+      for (let i = 0; i < p.count; i++) {
+        const dx = p.getX(i) - center[0], dz = p.getZ(i) - center[1];
+        uv.push((dx + dz) * Math.SQRT1_2 / pitch - offset, (dz - dx) * Math.SQRT1_2 / pitch - offset);
+      }
+      geo.setAttribute("uv", new Float32BufferAttribute(uv, 2));
+      mat.map = membraneTexture();
+    }
+    return new Mesh(geo, mat);
   }
   const flat = profile === "flat", div = flat ? 2 : 28;
   const geo = new PlaneGeometry(wx * 2, wz * 2, div, div);
@@ -126,7 +144,8 @@ function buildRoof({ wx, wz, plan, struct, finish, roof, center, profile, depth,
 }
 
 // 圓頂：中心一點＋同心圓環；頂點色由中央往牆邊漸暗（假 AO）
-function capGeometry([cx, cz], radius, yAt) {
+// extra：同一個 mesh 再多畫的東西（京瓷的圓環），往 pos／col／idx 後面加
+function capGeometry([cx, cz], radius, yAt, extra) {
   const seg = 48, rings = 10, pos = [], col = [], idx = [];
   const vertex = (x, z, ri) => {
     pos.push(x, yAt(x, z) + SKIN, z);
@@ -144,12 +163,33 @@ function capGeometry([cx, cz], radius, yAt) {
     idx.push(a, b, c);                                    // 內 → 外 → 順著角度：法線朝下
     if (ri) idx.push(a, c, d);
   }
+  if (extra) extra(pos, col, idx);
   const geo = new BufferGeometry();
   geo.setAttribute("position", new Float32BufferAttribute(pos, 3));
   geo.setAttribute("color", new Float32BufferAttribute(col, 3));
   geo.setIndex(idx);
   geo.computeVertexNormals();
   return geo;
+}
+
+// 膜屋頂的一格：四邊（鋼索的位置）暗、中間鼓起來比較亮，中間各一道淡淡的膜片接縫
+function membraneTexture() {
+  const n = 128, c = document.createElement("canvas");
+  c.width = c.height = n;
+  const g = c.getContext("2d"), img = g.createImageData(n, n);
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const u = Math.min(x, n - 1 - x) / (n / 2), v = Math.min(y, n - 1 - y) / (n / 2);
+    const puff = 1 - 0.17 * Math.pow(1 - u, 4) - 0.17 * Math.pow(1 - v, 4);
+    const seam = Math.abs(x - n / 2) < 1 || Math.abs(y - n / 2) < 1 ? 0.95 : 1;
+    const k = Math.round(255 * puff * seam), o = (y * n + x) * 4;
+    img.data[o] = k; img.data[o + 1] = k; img.data[o + 2] = Math.round(k * 0.985); img.data[o + 3] = 255;
+  }
+  g.putImageData(img, 0, 0);
+  const tex = new CanvasTexture(c);
+  tex.wrapS = tex.wrapT = RepeatWrapping;
+  tex.colorSpace = SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
 }
 
 // 杉木格柵天花：沿 X 的木條＋深色吸音縫，再疊兩道橫向貓道暗帶（四邊可無縫重複）
@@ -270,4 +310,81 @@ function trigrid({ plan, struct, center: [cx, cz], yAt, big }, steel, lights) {
   // 燈放在兩圈環向桿中間，不跟桿件重疊
   lightRing({ center: [cx, cz], yAt, big }, lights, 8, (R * 1.5) / rings);
   lightRing({ center: [cx, cz], yAt, big }, lights, 24, (R * (rings - 1.5)) / rings);
+}
+
+// ── 東京（鋼索）、臺北（鋼管）：兩個斜 45° 方向的平行線交叉成菱形格，貼著屋頂面走 ──
+//   struct.count：兩個方向加起來幾條，平均分在屋頂上；struct.thick：粗細
+function ribGrid(plan, struct) {
+  const n = Math.round(struct.count / 2), pitch = (plan.r * 2) / (n + 1);
+  return { n, pitch, offset: ((n - 1) / 2) % 1 };         // 第 i 條離圓心 (i - (n-1)/2) × pitch
+}
+function crossedRibs({ plan, struct, center: [cx, cz], yAt, big }, steel, lights) {
+  const { n, pitch } = ribGrid(plan, struct), R = plan.r - 0.4, t = struct.thick, k = Math.SQRT1_2;
+  for (let i = 0; i < n; i++) {
+    const off = (i - (n - 1) / 2) * pitch, half = Math.sqrt(R * R - off * off);
+    // 節點放在跟另一個方向的交點，兩端收在圓周上；兩個方向的節點同一個高度才會接在一起
+    const ts = [-half];
+    for (let j = 0; j < n; j++) { const v = (j - (n - 1) / 2) * pitch; if (Math.abs(v) < half - 0.5) ts.push(v); }
+    ts.push(half);
+    for (const flip of [1, -1]) {
+      const node = v => {
+        // flip 1：off 沿著 (1, 1)、線沿著 (-1, 1)；flip -1 反過來
+        const x = cx + (flip > 0 ? off - v : v - off) * k, z = cz + (off + v) * k;
+        return [x, yAt(x, z) + SKIN - t / 2, z];
+      };
+      for (let j = 1; j < ts.length; j++) pushSegment(steel, node(ts[j - 1]), node(ts[j]), t, t);
+    }
+  }
+  lightRing({ center: [cx, cz], yAt: (x, z) => yAt(x, z) - t, big }, lights, 36, plan.r * 0.94);
+}
+
+// ── 京瓷：6 圈圓環＋中央圓盤（スーパーリング），環跟環之間、最外圈到牆邊露出桁架 ──
+//   環的直徑沒有來源，照場內照片的比例推估；RING_BANDS 是 [內緣, 外緣] ÷ 館體半徑
+const RING_BANDS = [[0.24, 0.3], [0.3, 0.36], [0.405, 0.465], [0.465, 0.525], [0.565, 0.63], [0.63, 0.695]];
+const RING_DISC = 0.21, RING_SEG = 48;
+function ringBands({ plan, center: [cx, cz], yAt }, pos, col, idx) {
+  const y = r => yAt(cx + r, cz);
+  // 底色是屋頂的灰（CAP_COLOR）：頂點色大於 1 把環提亮成淺灰白
+  const band = (r0, y0, r1, y1, k0, k1) => {
+    const base = pos.length / 3;
+    for (let s = 0; s < RING_SEG; s++) {
+      const a = (s / RING_SEG) * Math.PI * 2, c = Math.cos(a), d = Math.sin(a);
+      pos.push(cx + c * r0, y0, cz + d * r0, cx + c * r1, y1, cz + d * r1);
+      col.push(k0, k0, k0, k1, k1, k1);
+    }
+    for (let s = 0; s < RING_SEG; s++) {
+      const a = base + s * 2, b = a + 1, n = (s + 1) % RING_SEG, d = base + n * 2, c = d + 1;
+      idx.push(a, b, c, a, c, d);
+    }
+  };
+  const L = 2.9;
+  for (const [f0, f1] of RING_BANDS) {
+    const r0 = f0 * plan.r, r1 = f1 * plan.r, low = y(r1) - 0.45, high = low + (y(r0) - y(r1)) * 0.45;
+    band(r0, high, r1, low, L * 0.82, L);
+    band(r0, y(r0) + SKIN, r0, high, L * 0.3, L * 0.55);  // 內側立面：階梯的陰影
+    band(r1, low, r1, y(r1) + SKIN, L * 0.6, L * 0.35);
+  }
+  const rd = RING_DISC * plan.r, yd = y(rd) - 0.45;
+  band(0.02, yd + 1.1, rd * 0.5, yd + 0.8, L * 0.75, L * 0.85);
+  band(rd * 0.5, yd + 0.8, rd, yd, L * 0.85, L);
+  band(rd, yd, rd, y(rd) + SKIN, L * 0.6, L * 0.35);
+}
+function superRing({ plan, center: [cx, cz], yAt, big }, steel, lights) {
+  const seg = RING_SEG, node = (f, s, dy) => {
+    const a = (s / seg) * Math.PI * 2, x = cx + Math.cos(a) * f * plan.r, z = cz + Math.sin(a) * f * plan.r;
+    return [x, yAt(x, z) + dy, z];
+  };
+  // 環跟環之間：一圈之字形斜桿
+  for (const [f0, f1] of [[RING_DISC, 0.24], [0.36, 0.405], [0.525, 0.565]]) {
+    for (let s = 0; s < seg; s++) pushSegment(steel, node(s % 2 ? f0 : f1, s, -0.3), node(s % 2 ? f1 : f0, s + 1, -0.3), 0.22, 0.22);
+  }
+  // 最外圈到牆邊：兩層菱形桁架
+  const outer = [0.7, 0.845, 0.99];
+  for (let i = 1; i < outer.length; i++) for (let s = 0; s < seg; s++) {
+    const flip = (i + s) % 2;
+    pushSegment(steel, node(outer[i], s, -0.45), node(outer[i], s + 1, -0.45), 0.4, 0.4);
+    pushSegment(steel, node(outer[i - 1], s + flip, -0.45), node(outer[i], s + 1 - flip, -0.45), 0.36, 0.36);
+  }
+  // 照明沿著最外圈圓環的外緣一圈（照片上最亮的那條）
+  lightRing({ center: [cx, cz], yAt: (x, z) => yAt(x, z) - 0.6, big }, lights, 36, plan.r * 0.712);
 }

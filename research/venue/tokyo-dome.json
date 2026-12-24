@@ -1,6 +1,6 @@
 {
   "id": "tokyo-dome",
-  "updated": "2026-12-14",
+  "updated": "2026-12-24",
   "note": "venues/tokyo-dome.js 每個數字的出處。official＝場館官方；press＝日本媒體現場報導；secondary＝第三方整理；estimate＝推估。Ado 2025 年在這裡舉辦 DOME TOUR 2025「よだか」，目前沒有 2027 巡演場次，場館頁是示意（productions/utattemita-2027.js 的 demoPast 配置）。",
   "sources": [
     {
@@ -47,6 +47,42 @@
       "url": "https://realsound.jp/",
       "accessed": "2026-12-14",
       "usedFor": "2025-11-11／12 東京巨蛋公演配置：外野端主舞台、中央 LED 圓柱舞台、穹頂高空交叉雷射、中後段／安可搭乘造型氣球（はちゃん、鮪魚壽司）繞場"
+    },
+    {
+      "id": "tokyodome-roof",
+      "kind": "official",
+      "title": "東京ドームについて（建築概要）",
+      "publisher": "東京ドーム公式サイト",
+      "url": "https://www.tokyo-dome.co.jp/dome/about/",
+      "accessed": "2026-12-24",
+      "usedFor": "屋頂 28 條鋼索、二重膜（氟樹脂塗層玻璃纖維）；鋼索的排列和間距沒有寫"
+    },
+    {
+      "id": "tokyodome-facility",
+      "kind": "official",
+      "title": "東京ドーム 施設・設備",
+      "publisher": "東京ドーム公式サイト",
+      "url": "https://www.tokyo-dome.co.jp/dome/about/facility",
+      "accessed": "2026-12-24",
+      "usedFor": "主螢幕寬約 125.6m、面積約 1,050㎡；環帶從兩翼標竿旁沿外野圍欄上緣"
+    },
+    {
+      "id": "tokyodome-ribbon",
+      "kind": "press",
+      "title": "東京ドーム 大型ビジョン・リボンビジョン（2021）",
+      "publisher": "Impress Watch",
+      "url": "https://www.watch.impress.co.jp/docs/news/1373836.html",
+      "accessed": "2026-12-24",
+      "usedFor": "環帶兩面合計約 107m、高 1.28m（4m 圍欄的上 1/3）"
+    },
+    {
+      "id": "tokyodome-photo",
+      "kind": "secondary",
+      "title": "202311191053 IMG 2158.jpg",
+      "publisher": "Wikimedia Commons（場內照片）",
+      "url": "https://commons.wikimedia.org/wiki/File:202311191053_IMG_2158.jpg",
+      "accessed": "2026-12-24",
+      "usedFor": "膜屋頂的顏色、鋼索兩向斜交、屋頂邊緣一圈照明、主螢幕的位置、椅色（深藍）、草皮與警戒區的色相"
     }
   ],
   "facts": [
@@ -74,6 +110,26 @@
       "key": "stage.yodaka",
       "value": "外野主舞台＋LED 圓柱＋高空交叉雷射＋大氣球繞場；中外野 F02–F07 推測不賣；地板 A–F × 1–8 區",
       "source": "yodaka-oricon, estimate"
+    },
+    {
+      "key": "shell.roof",
+      "value": "白色膜＋28 條鋼索；兩向各 14 條斜 45° 平均分是照照片推估",
+      "source": "tokyodome-roof, tokyodome-photo, estimate"
+    },
+    {
+      "key": "shell.boards",
+      "value": "主螢幕 125.6×7.5m＋中央往下 20×4.5m；外野圍欄環帶左右各 53.5×1.28m。高度、離圓心距離、起點方位是推估；上段與中央的高度出自報導的搜尋摘要，還沒逐頁核對",
+      "source": "tokyodome-facility, tokyodome-ribbon, tokyodome-photo, estimate"
+    },
+    {
+      "key": "seatColors",
+      "value": "看台椅子深藍（照片）",
+      "source": "tokyodome-photo"
+    },
+    {
+      "key": "floor.colors",
+      "value": "人工草皮綠、警戒區紅棕：色相照照片，壓暗降彩度",
+      "source": "tokyodome-photo, estimate"
     }
   ],
   "checks": [
@@ -83,6 +139,8 @@
   "open": [
     "官方 1F／2F 各自的席數（目前依容量比例推估）",
     "エキサイトシート（G 區）與包廂未建模",
-    "Ado 2025「よだか」東京巨蛋公演實際地板分區圖與注釈付き指定席範圍"
+    "Ado 2025「よだか」東京巨蛋公演實際地板分區圖與注釈付き指定席範圍",
+    "屋頂鋼索的實際間距與方向",
+    "主螢幕上段、中央段的官方高度"
   ]
 }

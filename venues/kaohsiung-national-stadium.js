@@ -93,6 +93,14 @@
       canopy: { depth: 24, outerY: 40.5, innerY: 39.0, openDeg: 35 },
       estimated: ["canopy.depth", "canopy.outerY", "canopy.innerY", "canopy.openDeg"]
     },
+    // 看台椅色（場內照片、空拍）：兩端綠、轉角淺藍、兩側深藍；分界的角度是推估（整區同一個顏色）
+    seatColors: { rules: [
+      { a: [0, 38], colors: ["#1c8a5c"] },
+      { a: [38, 56], colors: ["#5797d8"] },
+      { a: [56, 124], colors: ["#2b3f86"] },
+      { a: [124, 146], colors: ["#5797d8"] },
+      { a: [146, 180], colors: ["#1c8a5c"] }
+    ] },
     levels: { "1F": { y: 1 }, "2F": { y: 12 } },
     blocks,
     meta,

@@ -26,6 +26,8 @@ import { buildVenueFloor } from "./floor.js";
 import { buildSectionSigns } from "./signs.js";
 import { roofY as calcRoofY } from "./roof.js";
 import { buildVenueShell } from "./shell.js";
+import { buildBoards } from "./boards.js";
+import { seatColorOf } from "./seatcolor.js";
 
 const PEN = ["#5d9dfe", "#5fd4ff", "#f2efe8", "#ff4a5a", "#ff7ab8", "#a374ff", "#ffd84a", "#4ee08a"];
 // 樓層顏色：日本的場館寫 1F–4F；臺北大巨蛋照官方分層寫 B1（下層）、L2（中層）、L3（VIP）、L4、L5（上層）
@@ -133,6 +135,7 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
   const ceilingGroup = new Group();
   scene.add(ceilingGroup);
   const shellRes = buildVenueShell({ scene, venue, roofY, big, mobile, ceilingGroup, wallPanelTexture });
+  const { boardsMat } = buildBoards({ venue, ceilingGroup });   // 場館自己的計分板、環帶（只有查得到尺寸的館）
   // ── 展覽館：展示廳之間從天花板垂下來的垂壁（venue.shell.dropWalls），和這個製作的隔間牆（layout.partition）──
   {
     const wallMat = new MeshLambertMaterial({ color: "#121829" });
@@ -212,6 +215,9 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
   const baseColor = new Array(seats.length);
   const seatIndex = new Map();
   let activeColor = baseColor, heatMode = "level";
+  // 實際椅色（查得到來源的館）：坐進座位、走路、Ado 視角才用；俯瞰維持樓層色塊。第一次用到才算
+  const realHex = seatColorOf(venue, seats);
+  let realColor = null;
   {
     const colorPool = new Map();
     const getColor = (lv, isBeh) => {
@@ -638,6 +644,7 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
     hemi.color.copy(SHOW_HEMI).lerp(WARM_HEMI, house);
     hemi.groundColor.copy(SHOW_GROUND).lerp(WARM_GROUND, house);
     if (shellRes && shellRes.lightsMat) shellRes.lightsMat.opacity = 0.05 + 0.87 * house;   // 開演後頂棚燈只留一點餘光
+    if (boardsMat) boardsMat.color.setScalar(0.1 + 0.9 * house);
     if (stripsMat) {
       stripsMat.color.copy(STRIP_SHOW).lerp(STRIP_HOUSE, house);
       stripsMat.opacity = 0.72 - 0.47 * house;
@@ -972,6 +979,7 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
   function enterAdo(opts = {}) {
     walk = null;
     mode = "ado";
+    useSeatColors(false);
     orbit.enabled = false;
     labels.visible = false;
     if (ceilingGroup) ceilingGroup.visible = true;
@@ -993,6 +1001,7 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
     for (let i = 1; i < P.length; i++) cum.push(cum[i - 1] + P[i].distanceTo(P[i - 1]));
     const L = cum[cum.length - 1];
     mode = "walk";
+    useSeatColors(false);
     fly = null;
     orbit.enabled = false;
     labels.visible = false;
@@ -1038,6 +1047,7 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
     walk = null;
     showAdo(true);
     mode = "seat";
+    useSeatColors(false);
     orbit.enabled = false;
     labels.visible = false;
     if (ceilingGroup) ceilingGroup.visible = true;
@@ -1054,6 +1064,7 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
     walk = null;
     showAdo(true);
     mode = "over";
+    useSeatColors(true);
     ensureLabels();
     labels.visible = true;
     if (ceilingGroup) ceilingGroup.visible = false;
@@ -1086,19 +1097,35 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
       cur.mesh.instanceColor.needsUpdate = true;
     }
   }
+  // 俯瞰＝樓層色塊，其他視角＝實際椅色（有開熱區圖時都不動）。進各個視角時呼叫，顏色沒變就不重寫
+  function useSeatColors(over) {
+    if (heatMode !== "level") return;
+    paintSeats(over || !realHex ? baseColor : (realColor = realColor || buildRealColors()));
+  }
+  function buildRealColors() {
+    const pool = new Map();
+    return seats.map((s, i) => {
+      const hex = realHex(s);
+      if (!hex) return baseColor[i];
+      const dim = behind.has(s.block), key = dim ? hex + "|b" : hex;
+      if (!pool.has(key)) pool.set(key, new Color(hex).multiplyScalar(dim ? 0.45 : 1));
+      return pool.get(key);
+    });
+  }
+  function paintSeats(colors) {
+    if (colors === activeColor) return;
+    activeColor = colors;
+    for (let i = 0; i < seats.length; i++) {
+      const { mesh, localIdx } = seatLoc[i];
+      mesh.setColorAt(localIdx, i === seatIdx ? (heatMode === "level" ? PICKED : PICKED_HEAT) : colors[i]);
+    }
+    for (const m of seatMeshes) m.instanceColor.needsUpdate = true;
+  }
   // 俯瞰熱區色圖：hexList 為 null 回到樓層原色；否則照每個座位的十六進位色陣列重新上色
   function setHeat(name, hexList) {
     heatMode = hexList ? (name || "custom") : "level";
-    if (!hexList) {
-      activeColor = baseColor;
-    } else {
-      activeColor = hexList.map((hex, i) => (hex ? new Color(hex) : baseColor[i]));
-    }
-    for (let i = 0; i < seats.length; i++) {
-      const { mesh, localIdx } = seatLoc[i];
-      mesh.setColorAt(localIdx, i === seatIdx ? (heatMode === "level" ? PICKED : PICKED_HEAT) : activeColor[i]);
-    }
-    for (const m of seatMeshes) m.instanceColor.needsUpdate = true;
+    if (hexList) paintSeats(hexList.map((hex, i) => (hex ? new Color(hex) : baseColor[i])));
+    else useSeatColors(mode === "over");
   }
 
   // ── 操作：座位視角的拖曳、縮放；點座位 ──

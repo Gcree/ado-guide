@@ -1,6 +1,6 @@
 {
   "id": "nissan-stadium",
-  "updated": "2026-12-14",
+  "updated": "2026-12-24",
   "note": "venues/nissan-stadium.js 每個數字的出處。official＝場館官方；press＝日本媒體現場報導；secondary＝第三方整理；photo＝現場照片／影片截圖；estimate＝推估。Ado 2026 年在這裡舉辦 STADIUM LIVE 2026「Ao」，目前沒有 2027 巡演場次，場館頁是示意（productions/utattemita-2027.js 的 demoPast 配置）。",
   "sources": [
     {
@@ -46,6 +46,24 @@
       "publisher": "使用者提供",
       "accessed": "2026-12-14",
       "usedFor": "全場廣角比例：寬幅中央主螢幕＋左右各一面高挑直立 IMAG 螢幕（頂緣齊平）、中央螢幕兩旁黑色喇叭／桁架塔與最外側黑色側翼牆、平台上籠子與兩側藍色房間方塊；舞台設於球門後看台並延伸覆蓋兩側角落區（藍色空席）；地板中央為直走道"
+    },
+    {
+      "id": "nissan-photo-stand",
+      "kind": "secondary",
+      "title": "ISY Stand.jpg",
+      "publisher": "Wikimedia Commons（場內照片）",
+      "url": "https://commons.wikimedia.org/wiki/File:ISY_Stand.jpg",
+      "accessed": "2026-12-24",
+      "usedFor": "椅色（藍紫與淺灰混合）、跑道紅磚色、外圍灰綠"
+    },
+    {
+      "id": "nissan-photo-pitch",
+      "kind": "secondary",
+      "title": "ISY pitch.jpg",
+      "publisher": "Wikimedia Commons（場內照片）",
+      "url": "https://commons.wikimedia.org/wiki/File:ISY_pitch.jpg",
+      "accessed": "2026-12-24",
+      "usedFor": "同上；主看台有紅色字樣，沒有畫"
     }
   ],
   "facts": [
@@ -69,6 +87,16 @@
       "key": "stage.ao",
       "value": "依「Ao」廣角實景照與媒體報導配置：南側 S 端舞台寬 72m（往場內退 18m），三面主螢幕（寬幅中央 22×14m＋左右高挑 IMAG 12×17m）配中央桁架塔與兩翼黑牆；中央 24×6×3m 平台放籠子與兩側藍色方塊；南側 S 全區及角落 E11/E21/W16/W26 不賣；地板 9×8 區（中央留縱走道）",
       "source": "natalie-ao, nissan-realsound, nissan-ao-wide, block-layout, estimate"
+    },
+    {
+      "key": "seatColors",
+      "value": "藍紫和淺灰分塊混合；哪一塊是哪個顏色沒有來源，用固定亂數",
+      "source": "nissan-photo-stand, nissan-photo-pitch, estimate"
+    },
+    {
+      "key": "floor.colors",
+      "value": "紅磚色跑道、灰綠外圍、草皮：色相照照片，壓暗降彩度",
+      "source": "nissan-photo-stand, nissan-photo-pitch, estimate"
     }
   ],
   "checks": [

@@ -112,13 +112,20 @@
       walls: { x: 128, z: 138 },
       // 館體半徑沒有來源：包住看台的外接圓再加約 6m（推估）
       plan: { shape: "circle", r: 121, center: [0, 16] },
-      // 中心高有來源、緣高推估；屋頂內部造型沒有來源，先用素面球冠（不畫膜格、拱肋、吊環）
+      // 中心高有來源、緣高推估；屋頂是整片圓形鋼管網殼，兩向斜交成菱形格是照場內照片，格子大小推估
       roof: { y0: 74.5, k: -0.0011, profile: "cap", edgeY: 48, edgeR: 121 },
-      structure: { type: "none" },
-      finish: { roof: "neutral-dome", wall: "neutral" },
-      estimated: ["plan.r", "plan.center", "roof.edgeY"]
+      structure: { type: "crossed", count: 36, thick: 0.6, color: "#aeb2b4" },
+      finish: { roof: "lattice", wall: "neutral" },
+      // 尺寸有來源（中外野主螢幕 30.72×17.28m、左右外野各 11×6m）；高度、方位是照照片推估。本壘後的環形螢幕查不到長度，不畫
+      boards: [
+        { id: "main", w: 30.72, h: 17.28, r: 109, a: 180, y0: 26 },
+        { id: "side", w: 11, h: 6, r: 92, a: 113, y0: 8, mirror: true }
+      ],
+      estimated: ["plan.r", "plan.center", "roof.edgeY", "structure.layout", "boards.position"]
     },
     levels: { B1: { y: 1.2 }, L2: { y: 15.5 }, L3: { y: 27 }, L4: { y: 32.5 }, L5: { y: 36.5 } },
+    // 看台椅色（報導＋場內照片）：黑、灰、米白三色不規則交錯；坐進座位才用，俯瞰維持樓層色
+    seatColors: { rules: [{ colors: ["#2a2c30", "#85888c", "#d3d1ca"] }] },
     blocks,
     meta,
     // 入口：官方圖有 Gate 1–5（本壘後方、東邊）、6・7（三壘外野側）、8・9（一壘外野側），沒有每區走哪個門，先不放
