@@ -529,6 +529,10 @@ function serveStatic(req, res, url, rootReal) {
       } else if (s !== undefined) {
         start = s;
         end = e !== undefined ? Math.min(e, stat.size - 1) : stat.size - 1;
+      } else {
+        res.writeHead(416, { ...baseHeaders, "Content-Range": `bytes */${stat.size}` });
+        res.end();
+        return;
       }
       if (start > end || start >= stat.size) {
         res.writeHead(416, { ...baseHeaders, "Content-Range": `bytes */${stat.size}` });

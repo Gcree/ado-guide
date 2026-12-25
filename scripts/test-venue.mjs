@@ -1278,7 +1278,8 @@ await test("鍵盤控制與並排 A↔B 對調：? 開啟快捷鍵說明、Esc �
   }
 });
 
-const DEFAULT_CONCURRENCY = HAS_GL ? 2 : 4;
+// SwiftShader 軟體 WebGL 吃滿 CPU，預設併發 1 避免多實例互搶掉幀；無 GPU 2D 模式維持 4 併發（皆可用環境變數覆寫）
+const DEFAULT_CONCURRENCY = HAS_GL ? 1 : 4;
 const CONCURRENCY = Math.max(1, Number(process.env.VENUE_TEST_CONCURRENCY) || DEFAULT_CONCURRENCY);
 const results = new Array(queue.length);
 let nextIdx = 0, printIdx = 0;

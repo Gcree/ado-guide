@@ -5405,11 +5405,15 @@ a.home-link:focus-visible {
   50% { transform: translateY(-1px); }
 }
 
+/* route-css:end */
+/* route-css:start song,guide */
 @keyframes ap-guide-hop {
   0%, 100% { transform: translateY(0); }
   40% { transform: translateY(-3px); }
   75% { transform: translateY(1px); }
 }
+/* route-css:end */
+/* route-css:start home */
 
 @keyframes ap-guide-nope {
   0%, 60%, 100% { transform: rotate(0deg); }
@@ -8808,12 +8812,16 @@ body,
   padding: 0;
 }
 
-/* 首頁還沒往下捲時，頂欄是半透明毛玻璃，透出底下的舞台 */
+/* 首頁與歌曲練習頁還沒往下捲時，頂欄是半透明毛玻璃，透出底下的舞台 */
+/* route-css:end */
+/* route-css:start home,songs */
 body:has(#home:not([hidden])) .bar:not(.is-stuck) {
   background: color-mix(in srgb, var(--ground) 35%, transparent);
   -webkit-backdrop-filter: saturate(160%) blur(18px);
   backdrop-filter: saturate(160%) blur(18px);
 }
+/* route-css:end */
+/* route-css:start home */
 
 .hero-band {
   position: relative;
@@ -9466,6 +9474,7 @@ html[lang="ja"] .hero #heroH {
   object-fit: cover;
 }
 
+/* route-css:end */
 /* 區塊標題 */
 .starter,
 .all-songs,
@@ -9480,7 +9489,6 @@ html[lang="ja"] .hero #heroH {
   min-width: 0;
 }
 
-/* route-css:end */
 #songs,
 #faq {
   scroll-margin-top: 64px;
@@ -9714,11 +9722,15 @@ html[lang="ja"] .hero #heroH {
   animation: lw-spin 3.2s linear infinite paused;
 }
 
+/* route-css:end */
+/* route-css:start songs,tour */
 @keyframes lw-spin {
   to {
     rotate: 360deg;
   }
 }
+/* route-css:end */
+/* route-css:start songs */
 
 /* 主打：封套佔左邊四分之三，黑膠往右抽出一截；滑過再多抽一點、開始轉 */
 .latest-wall > li:first-child .lw-rec {
@@ -13888,6 +13900,8 @@ main.col.tour-main.tour-page {
   color: var(--text);
 }
 
+/* route-css:end */
+/* route-css:start tour,guide,venue-list */
 /* 頂欄停在暗舞台主視覺上面時（還沒捲動）字改成淺色；沒有暗舞台的頁面（舊的 3D 場館列表）不套 */
 :is(.on-tour:has(.tour-hero), body:has(.stage-hero)) .bar:not(.is-stuck) :is(.mark, .bar-nav, .bar-btn) {
   --text: #f8fafc;
@@ -13899,6 +13913,8 @@ main.col.tour-main.tour-page {
   color-scheme: dark;
   color: var(--text);
 }
+/* route-css:end */
+/* route-css:start tour */
 
 .tour-stage {
   position: absolute;
@@ -20200,6 +20216,7 @@ main.col.venue-list-main {
 
 /* route-css:end */
 /* route-css:start venue */
+/* venue-css:start */
 @media (max-width: 900px) {
   .venue-app {
     grid-template-columns: minmax(0, 1fr);
@@ -20211,6 +20228,7 @@ main.col.venue-list-main {
     min-height: 300px;
   }
 }
+/* venue-css:end */
 /* route-css:end */
 
 /* route-css:start guide */

@@ -62,13 +62,14 @@ jobs:
       - name: Check data
         run: npm run check
       - name: Cache stage3d npm
+        id: stage3d-cache
         if: steps.changes.outputs.stage3d == 'true'
         uses: actions/cache@v4
         with:
           path: tools/stage3d/node_modules
           key: ${{ runner.os }}-stage3d-${{ hashFiles('tools/stage3d/package-lock.json') }}
       - name: Install stage3d dependencies
-        if: steps.changes.outputs.stage3d == 'true'
+        if: steps.changes.outputs.stage3d == 'true' && steps.stage3d-cache.outputs.cache-hit != 'true'
         run: npm ci --prefix tools/stage3d
       - name: Check stage3d bundles
         if: steps.changes.outputs.stage3d == 'true'

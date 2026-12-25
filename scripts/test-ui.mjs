@@ -32,7 +32,8 @@ window.YT = { Player: function (el, o) {
   const sync = () => { const n = performance.now(); if (st === 1) t += (n - last) / 1000 * rate; last = n; };
   Object.assign(this, {
     getCurrentTime: () => { sync(); return t; }, getPlayerState: () => st, getDuration: () => 0,
-    playVideo: () => { sync(); st = 1; }, pauseVideo: () => { sync(); st = 2; },
+    playVideo: () => { sync(); const ch = st !== 1; st = 1; if (ch && o.events.onStateChange) o.events.onStateChange({ data: 1 }); },
+    pauseVideo: () => { sync(); const ch = st !== 2; st = 2; if (ch && o.events.onStateChange) o.events.onStateChange({ data: 2 }); },
     seekTo: x => { sync(); t = x; }, loadVideoById: v => { sync(); window.__ytLastLoad = v; t = (v && v.startSeconds) || 0; st = 1; },
     setPlaybackRate: r => { sync(); rate = r; }, mute() {}, unMute() {},
     fireState: s => { sync(); st = s; o.events.onStateChange && o.events.onStateChange({ data: s }); },

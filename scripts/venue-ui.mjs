@@ -255,7 +255,6 @@ export function topRight(c) {
   return `<div class="vf-tr">
       ${round("vfMenuBtn", UI.menu, ICO.menu, ` aria-expanded="false" aria-controls="vfMenu"`)}
       ${collapse("vfTrBtn", "vf-round", UI.minTr, UI.maxTr, ICO.up)}
-      ${round("venueHelpBtn", UI.help, ICO.help, ` aria-haspopup="dialog" aria-controls="venueHelpDlg" title="${esc(UI.help)} (?)"`)}
       ${adjust(c)}
       ${viewModes(c)}
       ${heatBar(c)}
@@ -272,6 +271,7 @@ export function actionBar(c) {
         <button type="button" class="vf-round vf-miniplay" id="vfMiniPlay" aria-pressed="false" aria-label="${esc(bare(VC.play))}" hidden>${ICO.play}</button>
         <button type="button" class="vf-pill vf-now" id="vfNowBtn" title="${esc(UI.openSong)}" hidden>${ICO.note}<span id="vfNowName"></span></button>
         <button type="button" class="vf-pill venue-show-btn" id="venueShow" aria-pressed="false" title="${esc(VC.showLabel)}" hidden><span aria-hidden="true">✦</span> ${esc(VC.show)}</button>
+        ${round("venueHelpBtn", UI.help, ICO.help, ` aria-haspopup="dialog" aria-controls="venueHelpDlg" title="${esc(UI.help)} (?)"`)}
         ${round("vfPureBtn", UI.hideUi, ICO.eyeOff, ` aria-pressed="false" title="${esc(UI.hideUi)} (H)"`)}
         ${collapse("vfSheetBtn", "vf-round", UI.minSheet, UI.maxSheet, ICO.chev, ` aria-controls="vfSheet"`)}
       </div>`;

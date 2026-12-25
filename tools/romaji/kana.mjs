@@ -188,6 +188,7 @@ export function tokensToRomaji(tokens) {
     const { t, surf, r, isSymbol, forceSticky } = it;
     if (r === "") {
       // 「」『』等轉成空字串的符號：不影響空格判定，但阻斷跨詞黏合
+      prev = null;
       continue;
     }
     const isCloseSym = isSymbol && (/^[,.!?~):;%\]”’']/.test(r) || /^[”’」』）)】、。！？，．～〜…‥･：；︕‼％]/.test(surf));

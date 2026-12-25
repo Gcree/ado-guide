@@ -728,7 +728,10 @@ function langTemplate(L, T) {
   const SHORT = { en: "Ado Chant Guide" };
   // 右上角的設定鈕（外觀、語言、手燈程式）：漢堡現在是站內導覽，這顆的名字講清楚裡面有什麼
   html = mustReplace(html, /(id="barMenuBtn" aria-label=")[^"]*(")/, (m, a, b) => `${a}${esc((NAV_COPY[L.code] || NAV_COPY.zh).settings)}${b}`, "langTemplate barMenuBtn");
-  if (SHORT[L.code]) html = mustReplace(html, /(<span class="mark-name">)[^<]*(<\/span>)/, (m, a, b) => `${a}${SHORT[L.code]}${b}`, "langTemplate mark-name");
+  if (SHORT[L.code]) {
+    html = mustReplace(html, /(<span class="mark-name">)[^<]*(<\/span>)/, (m, a, b) => `${a}${SHORT[L.code]}${b}`, "langTemplate mark-name");
+    html = mustReplace(html, /(<a class="mark" href="\.\/" aria-label=")[^"]*(")/, (m, a, b) => `${a}${esc(`${SHORT[L.code]} ${(NAV_COPY[L.code] || NAV_COPY.zh).home}`)}${b}`, "langTemplate mark aria-label");
+  }
   if (up) html = html.replace(/(\s(?:href|src)=")((?:favicon\.ico|assets\/|style\.css|songs\.js|karaoke-sources\.js|app\.js|page-ui\.js)[^"]*")/g, `$1${up}$2`);
   return html;
 }

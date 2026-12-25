@@ -1023,7 +1023,7 @@
     const useCrowdCache = heightOf === crowdHeight;
     let crowdH = null;
     if (useCrowdCache) {
-      crowdH = entry.crowdH || (entry.crowdH = new Float32Array(seats.length));
+      crowdH = entry.crowdH || (entry.crowdH = new Float64Array(seats.length));
     }
     const stand = opts.stand !== false;
     const skip = opts.skip || null;

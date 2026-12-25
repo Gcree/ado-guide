@@ -3230,7 +3230,7 @@
       if (!ready || !player || songV.hidden) return;
       try {
         const st = player.getPlayerState();
-        if (st === 1 || st === 2 || st === 3) return;  // 在播、使用者自己暫停了、或還在緩衝
+        if (st === 0 || st === 1 || st === 2 || st === 3 || nextUpState) return;  // 已播畢、在播、使用者自己暫停了、還在緩衝、或倒數下一首中
         player.mute(); player.playVideo(); autoMuted = true;
         showUnmutePill(true);
       } catch (e) {}
