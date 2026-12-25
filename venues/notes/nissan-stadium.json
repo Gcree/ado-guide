@@ -11,10 +11,54 @@
     }
   },
   {
+    "block": "N13",
+    "rows": [1, 18],
+    "lang": "en",
+    "text": "1F North front blocks (no B suffix) face the south main stage dead center with balanced sound and framing. Rows 1–18 have no overhead roof—bring a raincoat for rain and sun protection for daytime.",
+    "date": "2026-12",
+    "source": {
+      "name": "Nissan Stadium Official Site (Seating & Roof)",
+      "url": "https://www.nissan-stadium.jp/"
+    }
+  },
+  {
+    "block": "N13",
+    "rows": [1, 18],
+    "lang": "ja",
+    "text": "1階北側前方（Bなしのブロック）は南側メインステージの真正面で、構図も音響バランスも良好です。1〜18列付近は屋根がないため、雨天時はレインコート、昼間は日焼け対策が必須です。",
+    "date": "2026-12",
+    "source": {
+      "name": "日産スタジアム公式サイト（座席・屋根案内）",
+      "url": "https://www.nissan-stadium.jp/"
+    }
+  },
+  {
     "block": "N13B",
     "rows": [19, 31],
     "lang": "zh",
     "text": "1F 北側後段（B 區）在通道後方且上方有 2F 結構懸挑覆蓋，可擋住大部分雨勢與日曬，同時保留接近 1F 高度的正面視野。",
+    "date": "2026-12",
+    "source": {
+      "name": "日産スタジアム公式サイト（座席・屋根案内）",
+      "url": "https://www.nissan-stadium.jp/"
+    }
+  },
+  {
+    "block": "N13B",
+    "rows": [19, 31],
+    "lang": "en",
+    "text": "1F North rear blocks (B suffix) sit behind the concourse aisle under the 2F overhang, shielding you from most rain and direct sun while keeping a comfortable lower-tier straight-on view.",
+    "date": "2026-12",
+    "source": {
+      "name": "Nissan Stadium Official Site (Seating & Roof)",
+      "url": "https://www.nissan-stadium.jp/"
+    }
+  },
+  {
+    "block": "N13B",
+    "rows": [19, 31],
+    "lang": "ja",
+    "text": "1階北側後方（Bブロック）は通路より後ろで2階スタンドの庇の下に入るため、雨や直射日光の多くをしのぎながら1階ならではの正面視界を保てます。",
     "date": "2026-12",
     "source": {
       "name": "日産スタジアム公式サイト（座席・屋根案内）",
@@ -33,6 +77,28 @@
     }
   },
   {
+    "block": "N23B",
+    "rows": [13, 29],
+    "lang": "en",
+    "text": "2F North rear stands slope steeply (~30°) under full roof cover, offering a sweeping view of the penlight sea and triple screens. It is the farthest tier from the stage (mostly screen viewing) and evening breezes get chilly.",
+    "date": "2026-12",
+    "source": {
+      "name": "Nissan Stadium Official Site & Visitor Guide",
+      "url": "https://www.nissan-stadium.jp/"
+    }
+  },
+  {
+    "block": "N23B",
+    "rows": [13, 29],
+    "lang": "ja",
+    "text": "2階北側後方は約30°の急傾斜で全席屋根付き。ペンライトの海と3面大型スクリーンを真正面から一望できますが、ステージから最も遠くスクリーン中心になり、夜は風が吹き抜けて冷えやすいです。",
+    "date": "2026-12",
+    "source": {
+      "name": "日産スタジアム公式サイト・観戦ガイド整理",
+      "url": "https://www.nissan-stadium.jp/"
+    }
+  },
+  {
     "block": "E13",
     "rows": [1, 18],
     "lang": "zh",
@@ -44,10 +110,54 @@
     }
   },
   {
+    "block": "E13",
+    "rows": [1, 18],
+    "lang": "en",
+    "text": "East side (back stand) 1F front rows give a clear angled view of the stage depth and front-edge pyro/water effects. In this huge open stadium, wind direction can occasionally cause slight sound echo or drift.",
+    "date": "2026-12",
+    "source": {
+      "name": "Nissan Stadium concert sightline guide",
+      "url": "https://minute.jp/articles/4975"
+    }
+  },
+  {
+    "block": "E13",
+    "rows": [1, 18],
+    "lang": "ja",
+    "text": "東側（バックスタンド）1階前方はステージの奥行きや前縁の特効を斜めからよく見渡せます。大規模な屋外会場のため、風向きによってはわずかな音の反響やズレを感じることがあります。",
+    "date": "2026-12",
+    "source": {
+      "name": "日産スタジアム ライブ見え方まとめ",
+      "url": "https://minute.jp/articles/4975"
+    }
+  },
+  {
     "block": "E4",
     "rows": [1, 12],
     "lang": "zh",
     "text": "草皮上的地板（アリーナ）完全平坦無階梯，中後段容易被前排身高或舉手燈擋住視線；遇雨天禁止撐傘，須自備雨衣與防水袋。",
+    "date": "2026-12",
+    "source": {
+      "name": "日産スタジアム ライブ見え方まとめ",
+      "url": "https://minute.jp/articles/4975"
+    }
+  },
+  {
+    "block": "E4",
+    "rows": [1, 12],
+    "lang": "en",
+    "text": "Field-level arena seating is completely flat, so mid-to-rear rows are easily blocked by people and raised penlights ahead. Umbrellas are prohibited in the rain—pack a raincoat and waterproof bag.",
+    "date": "2026-12",
+    "source": {
+      "name": "Nissan Stadium concert sightline guide",
+      "url": "https://minute.jp/articles/4975"
+    }
+  },
+  {
+    "block": "E4",
+    "rows": [1, 12],
+    "lang": "ja",
+    "text": "ピッチ上のアリーナ席は段差のない完全フラットで、中〜後方は前の人の身長やペンライトで視界が隠れやすいです。雨天時は傘の使用が禁止されているため、レインコートと防水袋を用意しましょう。",
     "date": "2026-12",
     "source": {
       "name": "日産スタジアム ライブ見え方まとめ",

@@ -50,6 +50,36 @@ test("venue-ui.mjs 與 js/venue-page.js、scripts/test-venue.mjs 的 DOM ID 契�
   const testIds = new Set([...testSrc.matchAll(/#((?:venue|vf)[A-Za-z0-9_-]+)/g)].map(m => m[1]));
   const missingTest = [...testIds].filter(id => !renderedIds.has(id));
   assert.deepEqual(missingTest, [], `scripts/test-venue.mjs 查詢的 DOM ID 不存在於 venue-ui.mjs 渲染結果：${missingTest.join(", ")}`);
+
+  for (const requiredId of ["venueHelpDlg", "venueHelpBtn", "venueSwapVs", "venueSyncZoom", "vfPresets", "venueCtxLost", "venueCtxReload", "venueCtx2d"]) {
+    assert.ok(renderedIds.has(requiredId), `venue-ui.mjs 應渲染新互動元件 #${requiredId}`);
+  }
+});
+
+test("venues/notes/*.json 全部 9 座場館具備完整三語（zh/en/ja）對齊與長度限制", () => {
+  const notesDir = path.join(root, "venues/notes");
+  const files = fs.readdirSync(notesDir).filter(f => f.endsWith(".json")).sort();
+  assert.equal(files.length, 9, `預期 9 個場館心得檔，實際 ${files.length}`);
+  let total = 0;
+  for (const f of files) {
+    const notes = JSON.parse(fs.readFileSync(path.join(notesDir, f), "utf8"));
+    const byLang = { zh: 0, en: 0, ja: 0 };
+    for (const n of notes) {
+      byLang[n.lang] = (byLang[n.lang] || 0) + 1;
+      assert.ok(n.text && n.text.length <= 240, `${f} (${n.block}/${n.lang}) 字數超過 240：${n.text?.length}`);
+    }
+    assert.ok(byLang.zh > 0, `${f} 應有 zh 心得`);
+    assert.equal(byLang.en, byLang.zh, `${f} en 筆數 (${byLang.en}) 應等於 zh (${byLang.zh})`);
+    assert.equal(byLang.ja, byLang.zh, `${f} ja 筆數 (${byLang.ja}) 應等於 zh (${byLang.zh})`);
+    total += notes.length;
+  }
+  assert.equal(total, 132, `預期總計 132 筆三語心得（44×3），實際 ${total}`);
+});
+
+test("shared/venue-copy.js 英文文案統一採用美式拼字（無 colour / modelled）", () => {
+  const enText = JSON.stringify(VC.en);
+  assert.doesNotMatch(enText, /\bcolours?\b/i);
+  assert.doesNotMatch(enText, /\bmodelled\b/i);
 });
 
 test("LyricsStore.validate 強制執行反拍拍手慣例（acts 含 clap，call 寫「反拍」）", () => {

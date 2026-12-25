@@ -11,10 +11,54 @@
     }
   },
   {
+    "block": "A10",
+    "rows": [1, 26],
+    "lang": "en",
+    "text": "1F front infield (Block A, rows 1–26, Gates 20–24) feels close to the field with a clear view of the main stage and center cage, while still capturing full-dome lasers and encore balloon floats.",
+    "date": "2026-12",
+    "source": {
+      "name": "Tokyo Dome Official Seating Guide",
+      "url": "https://www.tokyo-dome.co.jp/"
+    }
+  },
+  {
+    "block": "A10",
+    "rows": [1, 26],
+    "lang": "ja",
+    "text": "1階内野前方（Aブロック1〜26列・20〜24ゲート入場）はグラウンドに近く、ステージ正面や中央の円柱構造をよく見渡せると同時に、ドーム全体のレーザーや気球周回も楽しめます。",
+    "date": "2026-12",
+    "source": {
+      "name": "東京ドーム座席案内",
+      "url": "https://www.tokyo-dome.co.jp/"
+    }
+  },
+  {
     "block": "C07",
     "rows": [1, 5],
     "lang": "zh",
     "text": "BAL 陽台席（C 區，30–33 閘門進場）位在 1F 與 2F 之間的獨立中層，僅約 5 排且前排視野開闊，是巨蛋裡進出與觀演都很舒適的樓層。",
+    "date": "2026-12",
+    "source": {
+      "name": "東京ドーム座席案内",
+      "url": "https://www.tokyo-dome.co.jp/"
+    }
+  },
+  {
+    "block": "C07",
+    "rows": [1, 5],
+    "lang": "en",
+    "text": "Balcony seats (Block C, Gates 30–33) sit on an exclusive mid-deck between 1F and 2F with only ~5 rows and open sightlines—one of the most comfortable tiers in the dome for both viewing and access.",
+    "date": "2026-12",
+    "source": {
+      "name": "Tokyo Dome Official Seating Guide",
+      "url": "https://www.tokyo-dome.co.jp/"
+    }
+  },
+  {
+    "block": "C07",
+    "rows": [1, 5],
+    "lang": "ja",
+    "text": "バルコニー席（Cブロック・30〜33ゲート入場）は1階と2階の間にある独立した中層エリア。約5列のみで視界が開けており、入退場も鑑賞環境もとても快適なフロアです。",
     "date": "2026-12",
     "source": {
       "name": "東京ドーム座席案内",
@@ -33,10 +77,54 @@
     }
   },
   {
+    "block": "E10",
+    "rows": [11, 23],
+    "lang": "en",
+    "text": "2F upper rear (Gates 40/41, nicknamed ceiling seats) is steep and farthest from the stage, so you mainly watch the triple screens and full-dome lasers—bonus: when encore balloons rise, they glide right at eye level.",
+    "date": "2026-12",
+    "source": {
+      "name": "Tokyo Dome Official Seating Guide",
+      "url": "https://www.tokyo-dome.co.jp/"
+    }
+  },
+  {
+    "block": "E10",
+    "rows": [11, 23],
+    "lang": "ja",
+    "text": "2階上層後方（40・41ゲート入場、通称天井席）は急傾斜でステージから最も遠く、3面スクリーンとドーム全体のレーザー中心になります。気球フロート上昇時は目線の高さで間近に見られます。",
+    "date": "2026-12",
+    "source": {
+      "name": "東京ドーム座席案内",
+      "url": "https://www.tokyo-dome.co.jp/"
+    }
+  },
+  {
     "block": "D4",
     "rows": [1, 12],
     "lang": "zh",
     "text": "球場地板（アリーナ）完全平坦，中後段容易受前方站立與身高影響；大巨蛋室內有冷氣與氣壓維持，散場須依管制閘門離場。",
+    "date": "2026-12",
+    "source": {
+      "name": "東京ドーム座席案内",
+      "url": "https://www.tokyo-dome.co.jp/"
+    }
+  },
+  {
+    "block": "D4",
+    "rows": [1, 12],
+    "lang": "en",
+    "text": "The arena floor is completely flat, so mid-to-back rows are easily affected by taller standing fans ahead. Tokyo Dome is air-conditioned and air-pressurized; follow staggered exit gate controls after the show.",
+    "date": "2026-12",
+    "source": {
+      "name": "Tokyo Dome Official Seating Guide",
+      "url": "https://www.tokyo-dome.co.jp/"
+    }
+  },
+  {
+    "block": "D4",
+    "rows": [1, 12],
+    "lang": "ja",
+    "text": "アリーナ席は完全フラットのため中〜後方は前の人の立ち見や身長差の影響を受けやすいです。ドーム内は空調と加圧が効いており、終演後は規制退場の案内に従ってゲートから退場します。",
     "date": "2026-12",
     "source": {
       "name": "東京ドーム座席案内",

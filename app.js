@@ -11,13 +11,22 @@
   // 這是哪一種頁：home＝首頁（落地頁，沒有歌單）、songs＝歌曲練習頁（songs/，沒有主視覺）；歌曲頁是空的，兩種區塊都有
   // 歌單從首頁搬到 songs/ 以後，舊的 #songs、#list=…、#…?f=… 連結轉過去，# 後面原封不動帶著
   const PAGE_KIND = document.documentElement.dataset.page || "";
+  const PAGE_SONG = document.documentElement.dataset.song || "", PAGE_TITLE = document.title;
   const songsPageHash = h => PAGE_KIND === "home" && (/^#(songs$|list=)/.test(h) || /^#[^?]*\?(.*&)?f=/.test(h));
   const toSongsPage = h => location.replace("songs/" + (h === "#songs" ? "" : h));
   // 只換 # 的網址：songs/ 和歌曲頁有 <base href="../">，直接寫 "#x" 會被解析成首頁的網址，要接在這一頁的路徑後面
   const hereHash = h => location.pathname + location.search + h;
   if (songsPageHash(location.hash)) { toSongsPage(location.hash); return; }
   const DICT = (window.ADO_I18N || {})[LANG] || {};
-  const T = (src, ...args) => (DICT[src] ?? src).replace(/\{(\d+)\}/g, (_, i) => args[i]);
+  const EN_SING_RE = /\b1 (songs|times|cues|matches|results|shows|cued lines)\b/g;
+  const EN_SING_MAP = { songs: "song", times: "time", cues: "cue", matches: "match", results: "result", shows: "show", "cued lines": "cued line" };
+  const T = (src, ...args) => {
+    let out = (DICT[src] ?? src).replace(/\{(\d+)\}/g, (_, i) => args[i]);
+    if (LANG === "en" && args.length) {
+      out = out.replace(EN_SING_RE, (_, w) => `1 ${EN_SING_MAP[w]}`).replace(/\b1 more cues appear\b/g, "1 more cue appears");
+    }
+    return out;
+  };
   // 英文版歌詞下面那行放羅馬拼音，日文版不放，中文版放中譯
   const subLine = item => (LANG === "en" ? item.ro || "" : LANG === "ja" ? "" : item.tr || "");
   // 反拍：喊聲標籤裡有「反拍」（或翻譯後的同一個詞）就用反拍的提示樣式
@@ -44,11 +53,13 @@
   SONGS.sort((a, b) => a.date.localeCompare(b.date)).forEach((s, i) => s.no = i + 1);
   const VALID_SONG_IDS = new Set(SONGS.map(s => s.id));
   // 歌詞：正式網站由 scripts/build.mjs 拆成每首一個檔（lyrics/<id>.json），<html data-lyrics> 是版本；
-  // 先讀小小的 lyrics/index.json（每首的應援數量）與 hashes.json（每首內容雜湊），打開哪首才載那首。直接開原始檔時沒有拆，改讀整份 song-lyrics.js
+  // 歌曲獨立頁帶有 data-song-ly-v 時直接 1-RTT 抓該首歌詞，不必等 hashes.json；首頁不主動抓 index.json／hashes.json，用到歌單或切歌才載。
+  // 直接開原始檔時沒有拆，改讀整份 song-lyrics.js
   // 應援數量：歌詞裡有動作的行數（「安靜聽」不算）；index.json 裡沒有的歌就是沒有逐行歌詞
   const LYV = document.documentElement.dataset.lyrics, LY = {}, lyWait = {}, LY_LIVE = {}, lyLiveWait = {}, lyLiveLoaded = new Set();
-  let lyReady = false, hashesFound = false;
+  let lyReady = false, hashesFound = false, lyRenderedKey = "";
   let lyHashes = { mv: {}, live: {}, karaoke: {} };
+  let hashesPromise = null, lyPromise = null;
   const loadScript = src => new Promise(res => {
     const el = document.createElement("script");
     el.src = src;
@@ -56,53 +67,71 @@
     document.head.appendChild(el);
   });
   const getJSON = url => fetch(url).then(r => (r.ok ? r.json() : null)).catch(() => null);
-  const hashesLoaded = LYV
-    ? getJSON(`${ROOT}lyrics/hashes.json?v=${LYV}`).then(h => {
-        if (h && typeof h === "object" && !Array.isArray(h)) {
-          hashesFound = true;
-          lyHashes = {
-            mv: (h.mv && typeof h.mv === "object") ? h.mv : {},
-            live: (h.live && typeof h.live === "object") ? h.live : {},
-            karaoke: (h.karaoke && typeof h.karaoke === "object") ? h.karaoke : {}
-          };
-        }
-        return lyHashes;
-      })
-    : Promise.resolve(lyHashes);
-  const lyLoaded = (LYV
-    ? Promise.all([getJSON(`${ROOT}lyrics/index.json?v=${LYV}`), hashesLoaded]).then(([idx]) => idx)
-    : Promise.all([
-        loadScript(ROOT + "song-lyrics.js"),
-        loadScript(ROOT + "song-lyrics-live.js")
-      ]).then(() => {
-        const idx = {};
-        (window.SONG_LYRICS || []).forEach(b => { LY[b.id] = b; if (b.lyrics && b.lyrics.length) idx[b.id] = b.lyrics.filter(l => (l.acts || []).some(a => a !== "listen")).length; });
-        (window.SONG_LYRICS_LIVE || []).forEach(b => {
-          const baseId = b.baseId || b.id.replace(/-live$/, "");
-          LY_LIVE[baseId] = b;
-          lyLiveLoaded.add(baseId);
-        });
-        return idx;
-      })
-  ).then(idx => {
-    lyReady = true;
-    SONGS.forEach(s => { s.lines = !!idx && s.id in idx; s.cheer = s.lines && !s.hold ? idx[s.id] : 0; });
-  });
-  // 這首的歌詞載好了沒（拆檔時打開才載）；網址一開始就指向的歌，和 index.json 一起先載
+  function ensureHashesLoaded() {
+    if (hashesPromise) return hashesPromise;
+    hashesPromise = LYV
+      ? getJSON(`${ROOT}lyrics/hashes.json?v=${LYV}`).then(h => {
+          if (h && typeof h === "object" && !Array.isArray(h)) {
+            hashesFound = true;
+            lyHashes = {
+              mv: (h.mv && typeof h.mv === "object") ? h.mv : {},
+              live: (h.live && typeof h.live === "object") ? h.live : {},
+              karaoke: (h.karaoke && typeof h.karaoke === "object") ? h.karaoke : {}
+            };
+          }
+          return lyHashes;
+        })
+      : Promise.resolve(lyHashes);
+    return hashesPromise;
+  }
+  function ensureLyLoaded() {
+    if (lyPromise) return lyPromise;
+    lyPromise = (LYV
+      ? Promise.all([getJSON(`${ROOT}lyrics/index.json?v=${LYV}`), ensureHashesLoaded()]).then(([idx]) => idx)
+      : Promise.all([
+          loadScript(ROOT + "song-lyrics.js"),
+          loadScript(ROOT + "song-lyrics-live.js")
+        ]).then(() => {
+          const idx = {};
+          (window.SONG_LYRICS || []).forEach(b => { LY[b.id] = b; if (b.lyrics && b.lyrics.length) idx[b.id] = b.lyrics.filter(l => (l.acts || []).some(a => a !== "listen")).length; });
+          (window.SONG_LYRICS_LIVE || []).forEach(b => {
+            const baseId = b.baseId || b.id.replace(/-live$/, "");
+            LY_LIVE[baseId] = b;
+            lyLiveLoaded.add(baseId);
+          });
+          return idx;
+        })
+    ).then(idx => {
+      lyReady = true;
+      SONGS.forEach(s => { s.lines = !!idx && s.id in idx; s.cheer = s.lines && !s.hold ? idx[s.id] : 0; });
+      if (typeof homeReady !== "undefined" && homeReady) renderList();
+      if (S && !songV.hidden) {
+        paintNav(S);
+        const curSrc = currentVideoSource(S);
+        if (lyRenderedKey !== `${S.id}:${curSrc}`) fillSong();
+      }
+    });
+    return lyPromise;
+  }
+  // 這首的歌詞載好了沒（拆檔時打開才載）；有直抓單曲 JSON 時不必等 lyReady 就直接可用
   const lyHave = (s, source = (typeof currentVideoSource === "function" ? currentVideoSource(s) : "mv")) => {
+    if (!LYV) return lyReady;
+    if (source === "live" && s.liveVideo) return lyLiveLoaded.has(s.id) || (lyReady && !s.lines);
+    if (LY[s.id]) return true;
     if (!lyReady) return false;
-    if (!LYV) return true;
-    if (!s.lines) return true;
-    if (source === "live" && s.liveVideo) return lyLiveLoaded.has(s.id);
-    return !!LY[s.id];
+    return !s.lines;
   };
   const fetchLy = id => {
     if (LY[id]) return Promise.resolve(true);
     if (!lyWait[id]) {
-      lyWait[id] = hashesLoaded.then(() => {
-        const v = (lyHashes.mv && lyHashes.mv[id]) || LYV;
-        return getJSON(`${ROOT}lyrics/${id}.json?v=${v}`);
-      }).then(b => {
+      const directV = id === PAGE_SONG && document.documentElement.dataset.songLyV;
+      const req = directV
+        ? getJSON(`${ROOT}lyrics/${id}.json?v=${directV}`)
+        : ensureHashesLoaded().then(() => {
+            const v = (lyHashes.mv && lyHashes.mv[id]) || LYV;
+            return getJSON(`${ROOT}lyrics/${id}.json?v=${v}`);
+          });
+      lyWait[id] = req.then(b => {
         if (b) { LY[id] = b; return true; }
         delete lyWait[id];
         return false;
@@ -116,7 +145,7 @@
   const fetchLyLive = id => {
     if (lyLiveLoaded.has(id)) return Promise.resolve(true);
     if (!lyLiveWait[id]) {
-      lyLiveWait[id] = hashesLoaded.then(() => {
+      lyLiveWait[id] = ensureHashesLoaded().then(() => {
         const v = (lyHashes.live && lyHashes.live[id]) || LYV;
         return fetch(`${ROOT}lyrics-live/${id}.json?v=${v}`);
       }).then(async r => {
@@ -140,17 +169,21 @@
     return lyLiveWait[id];
   };
   function loadLyrics(s, source = (typeof currentVideoSource === "function" ? currentVideoSource(s) : "mv")) {
-    if (!LYV || lyHave(s, source)) return Promise.resolve(true);
+    if (!LYV) return ensureLyLoaded().then(() => true);
+    if (lyHave(s, source)) return Promise.resolve(true);
     if (source === "live" && s.liveVideo) {
       return fetchLyLive(s.id).then(ok => (ok && !LY_LIVE[s.id] && !LY[s.id] ? fetchLy(s.id) : ok));
     }
     return fetchLy(s.id);
   }
-  const firstSong = (location.hash.slice(1) || document.documentElement.dataset.song || "").split(/[?@]/)[0];
+  const firstSong = (location.hash.slice(1) || PAGE_SONG || "").split(/[?@]/)[0];
   const firstSongObj = SONGS.find(s => s.id === firstSong);
   if (LYV && firstSongObj) {
     fetchLy(firstSong);
     if (firstSongObj.liveVideo) fetchLyLive(firstSong);
+  }
+  if (PAGE_KIND !== "home" || firstSongObj) {
+    ensureLyLoaded();
   }
   const BY = Object.fromEntries(SONGS.map(s => [s.id, s]));
   const PENC_RAW = SHARED.PENC || { 青: ["藍", "#5d9dfe"], 水: ["水藍", "#5fd4ff"], 白: ["白", "#f2efe8"], 赤: ["紅", "#ff4a5a"], 桃: ["粉紅", "#ff7ab8"], 紫: ["紫", "#a374ff"], 橙: ["橘", "#ff9a3c"], 黄: ["黃", "#ffd84a"], 緑: ["綠", "#4ee08a"] };
@@ -248,8 +281,8 @@
     ? `<img class="thumb" src="${thumbSrc(s)}" alt="" width="${w}" height="${h}" decoding="async"${lazy ? ' loading="lazy"' : ""}>`
     : `<span class="thumb thumb-ph" aria-hidden="true" data-ch="${esc([...s.ja][0] || "")}"><span>${esc(s.upcoming ? T("預留曲目") : T("尚無 MV"))}</span></span>`;
   // 歌名下面那行：中文名（和日文一樣時用英文名）、是不是翻唱
-  // 歌名下面那行：中文版放官方中文名，英文版放英文名，日文版不放；翻唱／合作曲加註
-  const otherName = s => (LANG === "ja" ? "" : LANG === "en" ? (s.en && s.en !== s.ja ? s.en : "") : (s.zh !== s.ja ? s.zh : (s.en && s.en !== s.ja ? s.en : "")));
+  // 歌名下面那行：中文版放官方中文名，英文版放英文名（若與日文相同則用羅馬拼音），日文版不放；翻唱／合作曲加註
+  const otherName = s => (LANG === "ja" ? "" : LANG === "en" ? (s.en && s.en !== s.ja ? s.en : (s.ro && s.ro !== s.ja ? s.ro : "")) : (s.zh !== s.ja ? s.zh : (s.en && s.en !== s.ja ? s.en : "")));
   const subOf = s => [otherName(s), s.cover ? T("翻唱") : (s.collab ? T("合作") : ""), s.upcoming ? T("即將發行") : ""].filter(Boolean).join("・");
   const actIcons = s => s.acts.filter(a => a !== "listen").map(icon).join("");
 
@@ -319,8 +352,19 @@
     // 電腦上的平滑捲動；練歌頁（歌詞會自己跟著捲）不接管，# 路由也交給主站自己處理
     if (MICRO.smooth) smoothCtrl = MICRO.smooth({ skip: () => document.body.classList.contains("on-song"), anchors: false });
   }
-  // 分享圖卡（js/share-card.js）：圖上的網址、日期、每首歌的手燈色
-  const CARD = window.ADO_CARD || null, CARD_SITE = "ado.kuti.cc";
+  // 分享圖卡（js/share-card.js）：按「存成圖片」才動態載入；圖上的網址、日期、每首歌的手燈色
+  const CARD_SITE = "ado.kuti.cc";
+  let shareCardPromise = null;
+  function ensureShareCard() {
+    if (window.ADO_CARD) return Promise.resolve(window.ADO_CARD);
+    if (shareCardPromise) return shareCardPromise;
+    const src = document.documentElement.dataset.shareCard || `${ROOT}js/share-card.js`;
+    shareCardPromise = loadScript(src).then(() => {
+      if (!window.ADO_CARD) shareCardPromise = null;
+      return window.ADO_CARD || null;
+    });
+    return shareCardPromise;
+  }
   const cardColors = s => { const p = penOf(s); return p.none ? [] : p.keys.map(k => (k === "彩" ? "rainbow" : PENC[k] ? PENC[k][1] : null)).filter(Boolean); };
   const cardDate = () => new Date().toLocaleDateString(LANG === "ja" ? "ja-JP" : LANG === "en" ? "en-US" : "zh-TW", { year: "numeric", month: "2-digit", day: "2-digit" });
 
@@ -630,21 +674,23 @@
       catch (e) { prompt(T("複製這個連結："), url); }
     });
   }
-  // 存成圖片：把清單畫成一張直式圖卡（歌名＋手燈色），手機叫出分享、電腦下載
+  // 存成圖片：把清單畫成一張直式圖卡（歌名＋手燈色），手機叫出分享、電腦下載（按下才動態載入 share-card.js）
   const setlistImgBtn = document.getElementById("setlistImgBtn");
-  if (setlistImgBtn && CARD) {
+  if (setlistImgBtn && (window.ADO_CARD || document.documentElement.dataset.shareCard || !LYV)) {
     setlistImgBtn.hidden = false;
     setlistImgBtn.addEventListener("click", async () => {
       const ids = activeSetlistIds();
       if (!ids.length || setlistImgBtn.disabled) return;
       setlistImgBtn.disabled = true;
       try {
+        const card = await ensureShareCard();
+        if (!card) throw new Error("share-card unavailable");
         const songs = ids.map(id => BY[id]).map(s => ({ ja: s.ja, sub: otherName(s) || "", colors: cardColors(s) }));
-        const blob = await CARD.setlist(songs, {
+        const blob = await card.setlist(songs, {
           brand: T("Ado 應援指南"), title: T(sharedList ? "待練清單" : "我的待練清單"), count: T("共 {0} 首", ids.length),
           more: n => T("……還有 {0} 首", n), site: CARD_SITE, date: cardDate(), tagline: T("看 MV 跟著歌詞一起練應援")
         });
-        const how = await CARD.deliver(blob, "ado-setlist.png", T("我的 Ado 待練清單") + ` ${CARD_SITE}`);
+        const how = await card.deliver(blob, "ado-setlist.png", T("我的 Ado 待練清單") + ` ${CARD_SITE}`);
         if (how === "downloaded") MICRO ? MICRO.done(setlistImgBtn, T("已下載")) : toast(T("已下載圖片"));
       } catch (e) { toast(T("圖片做不出來，請再試一次")); }
       finally { setlistImgBtn.disabled = activeSetlistIds().length === 0; }
@@ -1472,8 +1518,7 @@
     if (paper) (document.fonts ? document.fonts.ready : Promise.resolve()).then(() => songs.forEach((s, i) => paper.setBack(i, sheet(s, i))));
   }
 
-  if (!document.documentElement.dataset.song) ensureHomeReady();
-  lyLoaded.then(() => { if (homeReady) renderList(); });
+  if (!PAGE_SONG) ensureHomeReady();
 
   // 圖示說明：只列清單裡用得到的動作
   const usedActs = new Set(SONGS.flatMap(s => s.acts.filter(a => a !== "listen")));
@@ -1491,8 +1536,19 @@
   let barTick = 0;
   function syncBar() {
     barTick = 0;
-    bar.classList.toggle("is-stuck", scrollY > 4);
-    if (barSearchBtn) barSearchBtn.hidden = !(!homeEl.hidden && !isElInView(heroSearch) && !isElInView(listSearch));
+    const stuck = scrollY > 4;
+    let hideSearch = true;
+    if (barSearchBtn && !homeEl.hidden) {
+      const barH = bar.offsetHeight, ih = innerHeight;
+      const inView = el => {
+        if (!el) return false;
+        const r = el.getBoundingClientRect();
+        return r.bottom > barH + 8 && r.top < ih - 8;
+      };
+      hideSearch = inView(heroSearch) || inView(listSearch);
+    }
+    bar.classList.toggle("is-stuck", stuck);
+    if (barSearchBtn) barSearchBtn.hidden = hideSearch;
   }
   const onBarScrollOrResize = () => { if (!barTick) barTick = requestAnimationFrame(syncBar); };
   addEventListener("scroll", onBarScrollOrResize, { passive: true });
@@ -1559,15 +1615,14 @@
   // ── 外觀：淺色／深色／跟隨系統，記在這台裝置（head 裡的小段程式已經先套過一次） ──
   const sysLight = matchMedia("(prefers-color-scheme: light)");
   const themePref = () => { const p = store.get("theme"); return p === "light" || p === "dark" ? p : "system"; };
-  // 手機瀏覽器頂端的顏色跟著頁面底色；沉浸模式一律深色
+  // 手機瀏覽器頂端的顏色跟著頁面底色
   function syncThemeColor() {
-    const light = document.documentElement.dataset.theme === "light" && !document.body.classList.contains("immersive-mode");
+    const light = document.documentElement.dataset.theme === "light";
     document.querySelector('meta[name="theme-color"]').content = light ? "#ffffff" : "#070a12";
   }
   let pipWin = null, pipEls = null, canvasPip = null, isPipActive = false;
   let lastPipLine = -2, lastPipGap = -2, lastCanvasGapSig = "", lastPipPlayState = null, lastPipSongNo = -1, lastPipLines = null, lastPipPct = -1;
   let nextUpState = null;
-  let venue = null, venueP = null, venueRO = null, venueResizeHandler = null;
   function applyTheme() {
     const p = themePref();
     document.documentElement.dataset.theme = p === "light" || (p === "system" && sysLight.matches) ? "light" : "dark";
@@ -1800,7 +1855,6 @@
   // ── 歌曲頁 ──
   const box = document.getElementById("lines"), legend = document.getElementById("legend");
   const sTitleEl = document.getElementById("sTitle"), mvEl = document.querySelector("#song .mv");
-  const PAGE_SONG = document.documentElement.dataset.song || "", PAGE_TITLE = document.title;
   // 在歌曲獨立頁（song/<id>/）上切歌：網址換成那首的獨立頁，不重新載入整頁；從首頁進來的（#id）照舊用 #
   const backBtn = document.querySelector(".songbar a.ib");
   const getEntryReturnUrl = () => {
@@ -1850,15 +1904,17 @@
     goSong(getSongIdFromEl(a), dir);
   }));
   let LINES = [], TAGGED = false, lineEls = [], curLine = -1, curKey = "", lastCueNextHtml = "", lastTrackPct = -1, maxLitLine = -1;
-  let frameId = 0, stageT = 0, lastMs = 0, idleDrawn = false, penSong = null, blasted = false, crowdOn = false, venueOn = false, venueRaise = 0, venueClap = 0, venueJump = 0;
-  function ensureFrame() { if (!frameId) frameId = requestAnimationFrame(frame); }
+  let frameId = 0;
+  function ensureFrame() { if (!songV.hidden && S && !frameId) frameId = requestAnimationFrame(frame); }
+  function stopFrame() { if (frameId) { cancelAnimationFrame(frameId); frameId = 0; } }
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && !songV.hidden && S && isPlaying()) ensureFrame(); });
 
   // 歌詞捲動：自己做 0.26 秒先快後慢的動畫，把目前這行放到框的正中央；新的一行來了就從現在位置接著捲，不會疊在一起
   // 歌詞在唱到的那一刻亮起，不提前（提前會覺得歌詞比音樂快）
   const sc = document.getElementById("lyScroll");
   // 手機直拿：整頁捲動，不在歌詞框裡捲（Safari 要整頁捲動才會把網址列、工具列縮小）；歌曲切換列和 MV 黏在上面，歌詞從下面捲過去
   const pageScrollMq = matchMedia("(max-width: 900px) and (min-height: 501px)");
-  const pageScroll = () => pageScrollMq.matches && !document.body.classList.contains("immersive-mode");
+  const pageScroll = () => pageScrollMq.matches;
   // 歌曲切換列：往下捲（含自動捲歌詞）就收起來讓位給歌詞，往上滑一點、或回到最上面就出來，換歌不用捲回頂端
   const songBarEl = document.querySelector("#song .songbar");
   const setBar = hide => document.body.classList.toggle("songbar-hidden", hide);
@@ -1893,7 +1949,7 @@
   const followBtn = document.getElementById("followBtn");
   function setFollow(on) {
     follow = !!on;
-    if (followBtn) followBtn.hidden = follow || !OPT.scroll || curLine < 0 || document.body.classList.contains("immersive-mode");
+    if (followBtn) followBtn.hidden = follow || !OPT.scroll || curLine < 0;
     if (follow) {
       holdUntil = 0;
       if (curLine >= 0 && lineEls[curLine]) centerLine(lineEls[curLine]);
@@ -1923,7 +1979,7 @@
     if (!pageScroll() && !sc.contains(e.target)) return;
     if (e.target && e.target.closest && e.target.closest(".dock, .sheet, dialog, .songbar")) return;
     holdUntil = performance.now() + 3000;
-    if (follow && isPlaying() && OPT.scroll && curLine >= 0 && !document.body.classList.contains("immersive-mode")) {
+    if (follow && isPlaying() && OPT.scroll && curLine >= 0) {
       setFollow(false);
     }
     sc.classList.add("user-scrolling");
@@ -1932,14 +1988,10 @@
     if (glideId !== null) { cancelAnimationFrame(glideId); glideId = null; }
   }, { passive: true }));
   // 底部留半個框的空白，最後幾行也能捲到中間
-  // 沉浸模式：上面也留半個框，前幾句也能捲到正中間（字幕永遠在同一個高度）
-  // 留白放在歌詞清單（#lines）上，不放在捲動框上：捲動框的內距會撐住它自己的高度，視窗變矮時縮不回來
   const padEnd = () => {
-    const half = LINES.length ? Math.round((pageScroll() ? innerHeight : sc.clientHeight) / 2) + "px" : "", imm = document.body.classList.contains("immersive-mode"), list = document.getElementById("lines");
-    sc.style.paddingBottom = imm || pageScroll() ? "" : half;
+    const half = LINES.length ? Math.round((pageScroll() ? innerHeight : sc.clientHeight) / 2) + "px" : "";
+    sc.style.paddingBottom = pageScroll() ? "" : half;
     if (songBarEl.offsetHeight) document.getElementById("song").style.setProperty("--songbar-h", songBarEl.offsetHeight + "px");
-    list.style.paddingTop = imm ? half : "";
-    list.style.paddingBottom = imm ? half : "";
   };
   addEventListener("resize", padEnd);
 
@@ -2008,6 +2060,32 @@
     flush();
     return out.join("");
   }
+  // 歌詞列事件委派：整份歌詞只綁一組 click / keydown，避免每行建立獨立監聽器
+  box.addEventListener("click", ev => {
+    const loopBtn = ev.target.closest(".ln-loop");
+    if (loopBtn) {
+      ev.stopPropagation();
+      const ln = loopBtn.closest(".ln[data-idx]");
+      if (!ln) return;
+      const i = +ln.dataset.idx;
+      if (LOOP && LOOP.a === i && LOOP.b === i) clearLoop(true);
+      else setLoop(i);
+      return;
+    }
+    const ln = ev.target.closest(".ln[data-idx]");
+    if (ln) { lineTap(+ln.dataset.idx); return; }
+    const gap = ev.target.closest(".gap-node[data-jump-to]");
+    if (gap) seek(+gap.dataset.jumpTo);
+  });
+  box.addEventListener("keydown", ev => {
+    if (ev.key !== "Enter" && ev.key !== " ") return;
+    if (ev.target.closest(".ln-loop")) return;
+    const ln = ev.target.closest(".ln[data-idx]");
+    if (ln) { ev.preventDefault(); lineTap(+ln.dataset.idx); return; }
+    const gap = ev.target.closest(".gap-node[data-jump-to]");
+    if (gap) { ev.preventDefault(); seek(+gap.dataset.jumpTo); }
+  });
+
   function renderLines(lyFailed = false) {
     // 歌詞換了（換歌、切 MV／Live）：提示框下半部的時間軸重畫、重新看放不放得下
     clearRippleTimers();
@@ -2015,13 +2093,21 @@
     lastCueNextHtml = "";
     lastTrackPct = -1;
     queueMicrotask(() => { trackSig = null; upHtml = ""; fitCueMore(); });
+    if (!lyHave(S) && !lyFailed) {
+      // 歌曲獨立頁已由建置預渲染靜態歌詞：等待 JSON 時保留畫面不閃爍、不造成 CLS
+      if (S.id === PAGE_SONG && box.children.length > 0 && !box.querySelector(".empty.is-loading")) return;
+      box.innerHTML = `<div class="empty is-loading">${SHARED.alertArt.cameo("phones")}<span>${T("正在載入歌詞…")}</span></div>`;
+      legend.innerHTML = ""; legend.hidden = true; SING = []; singJump.hidden = true;
+      return;
+    }
+    lyRenderedKey = `${S.id}:${currentVideoSource(S)}`;
     box.innerHTML = "";
-    if (!lyHave(S) && !lyFailed) { box.innerHTML = `<div class="empty is-loading">${SHARED.alertArt.cameo("phones")}<span>${T("正在載入歌詞…")}</span></div>`; legend.innerHTML = ""; legend.hidden = true; SING = []; singJump.hidden = true; return; }
     if (!LINES.length) {
       box.innerHTML = `<div class="empty">${SHARED.alertArt.cameo("notes")}<b>${T("這首還沒有逐行時間軸")}</b>${S.tips.length ? `<ul class="summary">${S.tips.map(t => `<li>${esc(t)}</li>`).join("")}</ul><span>${T("先邊看 MV 邊照上面的重點練。")}</span>` : `<span>${T("應援還在整理，先看 MV 熟悉旋律，副歌跟著現場氣氛就好。")}</span>`}<span>${T('歌詞請看<a href="{0}" target="_blank" rel="noopener">歌ネット的正版歌詞頁</a>。', S.ut)}</span></div>`;
       legend.innerHTML = ""; legend.hidden = true; SING = []; singJump.hidden = true; setTop(0); padEnd(); return;
     }
     const LOOP_ICO = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3"/></svg>';
+    const loopLabel = esc(T("重複這句"));
     const isGapLine = l => !!(l && l.ja && isNote(l.ja) && /(間奏|前奏|尾奏|イントロ|アウトロ|Intro|Interlude|Outro)/i.test(l.ja));
     const estEndOf = (i, nextT) => {
       const l = LINES[i];
@@ -2042,16 +2128,17 @@
     const makeGapEl = (start, end, jumpTo, ni = -1) => {
       const gEl = document.createElement("div");
       gEl.className = "gap-node";
+      gEl.setAttribute("role", "button");
       gEl.tabIndex = 0;
       gEl.dataset.gapStart = String(start);
       gEl.dataset.gapEnd = String(end);
       gEl.dataset.next = String(ni);
+      gEl.dataset.jumpTo = String(Math.max(0, jumpTo));
       gEl.innerHTML = gapInner(start, end, ni);
-      gEl.addEventListener("click", () => seek(Math.max(0, jumpTo)));
-      gEl.addEventListener("keydown", e => { if (e.key === "Enter") seek(Math.max(0, jumpTo)); });
       return gEl;
     };
     const songDur = (getBuiltinSong(S.id) && +getBuiltinSong(S.id).duration) || DUR() || 0;
+    const frag = document.createDocumentFragment();
     LINES.forEach((l, i) => {
       const el = document.createElement("div");
       const m = lineAct(l);
@@ -2062,6 +2149,7 @@
       const nextT = LINES[i + 1] ? LINES[i + 1].t : Math.max(l.t + 4, songDur);
       const explicitGap = isGapLine(l);
       el.className = "ln" + (m ? " a-" + m : "") + (l.acts.includes("sing") ? " sing" : "") + cueCls + (explicitGap ? " gap-node is-gap-line" : "");
+      el.dataset.idx = String(i);
       if (explicitGap) { el.tabIndex = 0; el.setAttribute("role", "button"); }
       const ja = l.ja ? jaHTML(l.ja, l.sing) : `<span class="ph">${T("日文歌詞（{0}）", fmt(l.t))}</span>`;
       const roHtml = l.ro && LANG !== "en"
@@ -2083,7 +2171,7 @@
         const gapDur = l.t - prevEnd;
         const minGap = i === 0 ? 3.0 : 4.0;
         if (gapDur >= minGap) {
-          box.appendChild(makeGapEl(prevEnd, l.t, l.t - 2, i));
+          frag.appendChild(makeGapEl(prevEnd, l.t, l.t - 2, i));
         }
       }
       // 連續相同應援動作只在第一句顯示動作圖示，避免每行重複洗版
@@ -2095,19 +2183,9 @@
         el.dataset.next = String(ni);
         el.innerHTML = `${gapInner(l.t, nextT, ni)}${actsHtml}${callHtml}`;
       } else {
-        el.innerHTML = `<div class="ja" lang="ja" role="button" tabindex="0">${ja}</div>${roHtml}${zh ? `<div class="zh">${zh}</div>` : ""}${actsHtml}${callHtml}<button type="button" class="ln-loop" aria-label="重複這句" title="重複這句">${LOOP_ICO}</button>`;
+        el.innerHTML = `<div class="ja" lang="ja" role="button" tabindex="0">${ja}</div>${roHtml}${zh ? `<div class="zh">${zh}</div>` : ""}${actsHtml}${callHtml}<button type="button" class="ln-loop" aria-label="${loopLabel}" title="${loopLabel}">${LOOP_ICO}</button>`;
       }
-      const loopBtn = el.querySelector(".ln-loop");
-      if (loopBtn) {
-        loopBtn.addEventListener("click", ev => {
-          ev.stopPropagation();
-          if (LOOP && LOOP.a === i && LOOP.b === i) clearLoop(true);
-          else setLoop(i);
-        });
-      }
-      el.addEventListener("click", () => lineTap(i));
-      el.addEventListener("keydown", e => { if (e.target !== loopBtn && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); lineTap(i); } });
-      box.appendChild(el);
+      frag.appendChild(el);
     });
     // 尾奏倒數節點：最後一句唱完距離歌曲結束還有 >= 4.5 秒時補上尾奏倒數
     if (LINES.length && songDur > 0) {
@@ -2115,19 +2193,25 @@
       if (!isGapLine(LINES[lastIdx])) {
         const lastEnd = estEndOf(lastIdx, songDur);
         if (songDur - lastEnd >= 4.5) {
-          box.appendChild(makeGapEl(lastEnd, songDur, lastEnd));
+          frag.appendChild(makeGapEl(lastEnd, songDur, lastEnd));
         }
       }
     }
+    box.appendChild(frag);
     lineEls = [...box.querySelectorAll(".ln")];
     lineEls.forEach(el => {
       el._ks = [...el.querySelectorAll(".k")];
       el._rws = [...el.querySelectorAll(".rw")];
+      el._lastLit = 0;
+      el._lastRoLit = 0;
+      el._wordTimings = null;
+      el._sungStarts = null;
     });
     gapEls = [...box.querySelectorAll(".gap-node")].map(el => ({
       el, secEl: el.querySelector("b"), fillEl: el.querySelector(".gap-track i"), cells: [...el.querySelectorAll(".gap-beats i")],
       start: +el.dataset.gapStart, end: +el.dataset.gapEnd, dur: Math.max(0.5, +el.dataset.gapEnd - +el.dataset.gapStart),
-      next: el.dataset.next != null ? +el.dataset.next : -1
+      next: el.dataset.next != null ? +el.dataset.next : -1,
+      _state: -1, _lastSec: -1, _lastLit: -1
     }));
     gapEls.forEach(g => { g.short = g.end - g.start <= GAP_SHORT; });
     curGap = -1;
@@ -2186,6 +2270,8 @@
         const mapped = api.mapUnitsToWords(units, timedLine.words, lineData.t, nextTime);
         const matchRatio = mapped.totalMeaningfulUnits > 0 ? (mapped.matchedUnits / mapped.totalMeaningfulUnits) : 0;
         if (matchRatio >= 0.5) {
+          const wordTimings = [];
+          const sungStarts = [];
           ks.forEach((k, ki) => {
             const timing = mapped.timings[ki];
             if (timing && Number.isFinite(timing.start)) {
@@ -2193,13 +2279,18 @@
               k._kEnd = timing.end;
               k.dataset.start = String(timing.start);
               k.dataset.end = String(timing.end);
+              wordTimings.push({ start: timing.start, end: timing.end });
             } else {
               delete k._kStart;
               delete k._kEnd;
               delete k.dataset.start;
               delete k.dataset.end;
+              wordTimings.push({ start: null, end: null });
             }
+            if (k.classList.contains("sung")) sungStarts.push(k._kStart != null ? k._kStart : null);
           });
+          el._wordTimings = wordTimings;
+          el._sungStarts = sungStarts.length && sungStarts.every(Number.isFinite) ? sungStarts : null;
           el.dataset.karaokeSource = "word";
           return;
         }
@@ -2211,6 +2302,8 @@
         delete k.dataset.start;
         delete k.dataset.end;
       });
+      el._wordTimings = null;
+      el._sungStarts = null;
       el.dataset.karaokeSource = (timedLine && timedLine.granularity === "line") ? "line" : "fallback";
     });
   }
@@ -2230,7 +2323,7 @@
       return;
     }
 
-    if (LYV) await hashesLoaded;
+    if (LYV) await ensureHashesLoaded();
     if (seq !== karaokeLoadSeq || S !== song) return;
 
     const karaokeHash = lyHashes.karaoke && lyHashes.karaoke[song.id];
@@ -2422,7 +2515,7 @@
     if (liveBtn) {
       liveBtn.classList.toggle("active", isLive);
       liveBtn.setAttribute("aria-pressed", String(isLive));
-      liveBtn.title = S.liveVideo.concert ? `${S.ja} (${S.liveVideo.concert})` : T("現場版");
+      liveBtn.title = S.liveVideo.concert ? `${S.ja} (${T(S.liveVideo.concert)})` : T("現場版");
     }
   }
 
@@ -2488,7 +2581,6 @@
       loadSongData(targetSource);
       curKey = null;
       hideAlert();
-      blasted = false;
       renderLines(!ok);
 
       const targetSpec = activeVideoSpec(song, targetSource);
@@ -2528,6 +2620,7 @@
       }
       updateExternalLinks(song);
       updateClipBar(0, false);
+      ensureFrame();
 
       if (targetSource === "live") {
         karaokeLoadSeq++;
@@ -2541,7 +2634,7 @@
 
     if (!lyReady || !lyHave(song, targetSource)) {
       setVideoLoading(true);
-      (lyReady ? Promise.resolve() : lyLoaded)
+      (lyReady ? Promise.resolve() : ensureLyLoaded())
         .then(() => loadLyrics(song, targetSource))
         .then(ok => doSwitch(ok !== false));
     } else {
@@ -2740,15 +2833,17 @@
         }
       }
       player.playVideo();
+      ensureFrame();
     } catch (e) {}
   }
-  function pause() { clearTimeout(muteTimer); if (ready && player) try { player.pauseVideo(); } catch (e) {} }
+  function pause() { clearTimeout(muteTimer); if (ready && player) try { player.pauseVideo(); } catch (e) {} ensureFrame(); }
   function seek(t) {
     cancelNextUp();
     const spec = activeVideoSpec(S);
     if (!ready || !player || !S || !specVid(spec) || !vid) return;
     resetClipGuard(1000);
     try { player.seekTo(spec.start + Math.max(0, Math.min(DUR(), t)), true); player.playVideo(); } catch (e) {}
+    ensureFrame();
   }
 
   // 播放速度：放慢練應援時間點，記在這台裝置
@@ -2833,6 +2928,7 @@
     LOOP = null;
     paintLoop();
     if (was && announce) toast(T("已取消重複"));
+    if (was) ensureFrame();
   }
   function toggleLoop() {
     if (LOOP) return clearLoop(true);
@@ -2967,6 +3063,7 @@
             ensurePlaying();
           }
           START = 0;
+          ensureFrame();
         },
         // 換影片後 YouTube 會把速度重設成 1，播放或載入完成時再套一次
         onStateChange: e => {
@@ -2997,6 +3094,7 @@
               ended();
             }
           }
+          ensureFrame();
         },
         onError: () => { clearTimeout(muteTimer); setVideoLoading(false); videoMsg(nico ? T("無法播放影片，請到 niconico 觀看。") : T("無法播放影片，請到 YouTube 觀看。")); }
       }
@@ -3173,8 +3271,13 @@
     reloadYT = loadYT;
     window.onYouTubeIframeAPIReady = () => { loadVideo(); };
     if (!navigator.onLine) videoMsg(OFFLINE);
-    loadYT();
-    addEventListener("online", () => { if (!ready) { playerRetries = 0; if (!(S && !songV.hidden && !activeVideoId(S))) { videoMsg(T("正在載入影片…"), true); scheduleReadyCheck(); } loadYT(); } });
+    addEventListener("online", () => {
+      if (!ready && S && !songV.hidden) {
+        playerRetries = 0;
+        if (activeVideoId(S)) { videoMsg(T("正在載入影片…"), true); scheduleReadyCheck(); }
+        if (specKind(activeVideoSpec(S)) !== "nico") loadYT();
+      }
+    });
     addEventListener("offline", () => { if (!ready && !(S && !songV.hidden && !activeVideoId(S))) { clearTimeout(readyTimer); videoMsg(OFFLINE); } });
   }
   // 離線用的 Service Worker：只有建置過的網站才有 sw.js；ROOT 讓英文、日文版也註冊到網站根目錄
@@ -3203,7 +3306,7 @@
     cancelNextUp();
     closeSheets(); playerRetries = 0;
     switchSeq++; karaokeLoadSeq++; karaokeLoadingId = null; karaokeTiming = null;
-    clearRippleTimers(); lastCueNextHtml = ""; lastTrackPct = -1; blasted = false;
+    clearRippleTimers(); lastCueNextHtml = ""; lastTrackPct = -1; lyRenderedKey = "";
     S = s; curKey = null; hideAlert(); START = t; resumePaused = false; clearLoop(); resetPracticeCount();
     if (routeSource) {
       videoSourceOverride = routeSource;
@@ -3214,6 +3317,7 @@
     updateVideoSourceUi();
     if (typeof syncImmersiveBtn === "function") syncImmersiveBtn();
     const curSrc = currentVideoSource(s);
+    if (typeof reloadYT === "function" && navigator.onLine && specKind(activeVideoSpec(s, curSrc)) !== "nico") reloadYT();
     loadSongData(curSrc);
     // 上一首播不了留下的錯誤訊息，換歌時先收掉；播放器還沒好時保留載入動畫與提示
     if (ready) videoMsg("");
@@ -3255,13 +3359,17 @@
     const s = S;
     if (!s) return;
     const curSrc = currentVideoSource(s);
-    if (lyReady && !lyHave(s, curSrc)) {
-      loadLyrics(s, curSrc).then(ok => {
-        if (S === s && !songV.hidden && currentVideoSource(s) === curSrc) {
-          if (ok) fillSong();
-          else renderLines(true);
-        }
-      });
+    ensureLyLoaded();
+    if (!lyHave(s, curSrc)) {
+      const hasDirect = s.id === PAGE_SONG && document.documentElement.dataset.songLyV && curSrc === "mv";
+      if (lyReady || hasDirect) {
+        loadLyrics(s, curSrc).then(ok => {
+          if (S === s && !songV.hidden && currentVideoSource(s) === curSrc) {
+            if (ok) fillSong();
+            else if (lyReady) renderLines(true);
+          }
+        });
+      }
     }
     loadSongData(curSrc);
     renderLines();
@@ -3281,11 +3389,12 @@
     // 同步更新歌曲應援速覽卡片（若存在於 DOM 中）
     const cardJa = document.getElementById("cardJa");
     if (cardJa) {
-      cardJa.textContent = s.ja + (otherName(s) ? `（${otherName(s)}）` : "");
+      const sub = otherName(s);
+      cardJa.textContent = s.ja + (sub ? (LANG === "en" ? ` (${sub})` : `（${sub}）`) : "");
       const p = penOf(s);
       const penText = p.keys.map(penName).join(T("、")) + (p.none ? T("（未指定）") : "");
       document.getElementById("cardPen").textContent = penText;
-      const aka = LANG === "zh" ? [...new Set([s.zh !== s.ja ? s.zh : "", ...(s.alias || []), s.en && s.en !== s.ja ? s.en : ""].filter(Boolean))].join("・") : LANG === "en" ? [s.ro && s.ro !== s.en ? s.ro : ""].filter(Boolean).join("・") : "";
+      const aka = LANG === "zh" ? [...new Set([s.zh !== s.ja ? s.zh : "", ...(s.alias || []), s.en && s.en !== s.ja ? s.en : ""].filter(Boolean))].join("・") : LANG === "en" ? [s.ro && s.ro !== s.en && s.ro !== sub ? s.ro : ""].filter(Boolean).join("・") : "";
       [["cardAka", aka], ["cardTie", s.tie ? T(s.tie) : ""], ["cardAlbum", s.album ? T(s.album) : ""], ["cardDate", (s.date || "").replace(/-/g, "/")]].forEach(([k, v]) => {
         const dt = document.getElementById(k + "Dt"), dd = document.getElementById(k + "Dd");
         if (dt && dd) { dd.textContent = v; dt.hidden = dd.hidden = !v; }
@@ -3301,7 +3410,7 @@
         if (lives.length > 0) {
           cardLiveDt.hidden = false;
           cardLiveDd.hidden = false;
-          cardLiveDd.innerHTML = lives.map(l => `<a href="https://www.youtube.com/watch?v=${esc(l.yt)}" class="live-chip" target="_blank" rel="noopener">${esc(l.concert)} ↗</a>`).join(" ");
+          cardLiveDd.innerHTML = lives.map(l => `<a href="https://www.youtube.com/watch?v=${esc(l.yt)}" class="live-chip" target="_blank" rel="noopener">${esc(T(l.concert))} ↗</a>`).join(" ");
         } else {
           cardLiveDt.hidden = true;
           cardLiveDd.hidden = true;
@@ -3310,8 +3419,8 @@
       }
     }
     syncInlineCues(s);
+    ensureFrame();
   }
-  lyLoaded.then(() => { if (S && !songV.hidden) { fillSong(); paintNav(S); } });
 
   // 現在動作：以目前這一行為準。沒有動作的行不提示（聽 Ado 唱）
   // 整首沒有逐行標記的歌（自由搖、應援還在整理），整首用同一個提示，不跳字卡
@@ -3368,7 +3477,7 @@
   const alertBtns = [...document.querySelectorAll("[data-alert]")];
   const paintAlert = () => alertBtns.forEach(b => b.setAttribute("aria-pressed", alertOn));
   paintAlert();
-  alertBtns.forEach(b => b.addEventListener("click", () => { alertOn = !alertOn; paintAlert(); store.set("alert-off", alertOn ? "0" : "1"); }));
+  alertBtns.forEach(b => b.addEventListener("click", () => { alertOn = !alertOn; paintAlert(); store.set("alert-off", alertOn ? "0" : "1"); ensureFrame(); }));
   const dotsHTML = (n, first) => `<div class="dots">${Array.from({ length: n }, (_, i) => `<i${first && !i ? ' class="first"' : ""}></i>`).join("")}</div>`;
   // 字卡動畫：畫成現場真的會做的樣子（兩隻手在拍、小人在跳、舉著手燈揮）。
   // 時間不靠 CSS 自己跑：alerts() 每格寫入 --ph（這拍走了多少，0＝拍點）和 --ph2（兩拍一輪），
@@ -3590,14 +3699,14 @@
     // 測驗中不提示：字卡和邊框光都會洩題
     if (!alertOn || !playing) return hideAlert();
     const b = beatAt(t), pulse = b && !reduce ? beatPulse(b) * (b.known && !b.down ? .6 : 1) : 0;
-    al.style.setProperty("--pulse", pulse.toFixed(3));
-    if (gapCard(t, cue, b)) return;
+    if (gapCard(t, cue, b)) { al.style.setProperty("--pulse", pulse.toFixed(3)); return; }
     if (!cue) return hideAlert();
     const cx = S && currentVideoSource(S) !== "live" ? CLIMAX[S.id] : null;
     const isClimax = cx != null && t >= cx - .1 && t <= cx + 18 && OPT.light !== false && !reduce;
     // 「唱」最後的 Clap Clap Clap：像素 Ado 拍手＋三格像素燈
     if (cue.claps && currentVideoSource(S) !== "live" && t >= cue.claps && t < cue.claps + 2.2) {
       if (alKey !== "claps3") showCard("claps3", { act: "clap", name: T("拍三下"), kind: "claps3", body: `<div class="al-claps3-wrap">${ART.claps3}${dotsHTML(3)}</div>`, how: T("啪、啪、啪") });
+      al.style.setProperty("--pulse", pulse.toFixed(3));
       const d = t - cue.claps;
       let hitNow = false;
       alDots.forEach((x, j) => {
@@ -3613,7 +3722,7 @@
     }
     const l = LINES[cue.key];
     if (cue.listen || cue.whole || !l) {
-      if (!cue.whole && leadCard(t, cue, b)) return;
+      if (!cue.whole && leadCard(t, cue, b)) { al.style.setProperty("--pulse", pulse.toFixed(3)); return; }
       if (alKey) { al.className = "alert"; alKey = ""; alKind = ""; alGap = null; lastAlPen = ""; }
       // 預告：下一個動作前一小節（沒有拍點資料時 2 秒），邊框慢慢亮起
       const nx = nextChange(t), lead = b ? b.P * 4 : 2, left = nx ? nx.t - t : Infinity;
@@ -3622,16 +3731,11 @@
     }
     const end = lineEnd(cue.key);
     const lineEl = lineEls[cue.key];
-    const wordTimings = lineEl && lineEl.dataset.karaokeSource === "word"
-      ? (lineEl._ks || []).map(k => ({
-        start: k._kStart != null ? k._kStart : (k.dataset.start ? Number(k.dataset.start) : null),
-        end: k._kEnd != null ? k._kEnd : (k.dataset.end ? Number(k.dataset.end) : null)
-      }))
-      : null;
+    const wordTimings = lineEl && lineEl._wordTimings || null;
     const sw = l.sing.length && SHARED.singWindow ? SHARED.singWindow(l, end, wordTimings) : null;
     // 只唱句子裡前面或中間的一小段（沒有其他持續動作）時，唱完該片段就接下一招預告或收起字卡
     if (sw && sw.endRatio < 0.98 && t > sw.t1 + 0.35 && l.acts.every(a => a === "sing")) {
-      if (leadCard(t, cue, b)) return;
+      if (leadCard(t, cue, b)) { al.style.setProperty("--pulse", pulse.toFixed(3)); return; }
       if (alKey) { al.className = "alert"; alKey = ""; alKind = ""; alGap = null; lastAlPen = ""; }
       const nx = nextChange(t), lead = b ? b.P * 4 : 2, left = nx ? nx.t - t : Infinity;
       cueFrame.style.opacity = left > 0 && left < lead ? (.15 + .35 * (1 - left / lead)).toFixed(2) : 0;
@@ -3639,6 +3743,7 @@
     }
     const nextKey = "l" + cue.key;
     if (nextKey !== alKey) showCard(nextKey, cardFor(cue, l));
+    al.style.setProperty("--pulse", pulse.toFixed(3));
     al.classList.toggle("is-climax", isClimax);
     syncAlertPen(t);
     cueFrame.style.opacity = (.6 + .4 * pulse).toFixed(2);
@@ -3654,10 +3759,8 @@
       const t0 = sw ? sw.t0 : l.t;
       const t1 = sw ? sw.t1 : (l.t + Math.max(.5, (end - l.t) * .9));
       const singFrac = Math.max(0, Math.min(1, (t - t0) / Math.max(.25, t1 - t0)));
-      const sungWordTimings = wordTimings && lineEl && lineEl._ks
-        ? lineEl._ks.filter(k => k.classList.contains("sung")).map(k => k._kStart != null ? k._kStart : (k.dataset.start ? Number(k.dataset.start) : null))
-        : null;
-      if (sungWordTimings && sungWordTimings.length === alWords.length && sungWordTimings.every(s => Number.isFinite(s))) {
+      const sungWordTimings = lineEl && lineEl._sungStarts;
+      if (sungWordTimings && sungWordTimings.length === alWords.length) {
         alWords.forEach((k, i) => k.classList.toggle("lit", t >= sungWordTimings[i]));
       } else {
         const lit = Math.round(singFrac * alWords.length);
@@ -3900,21 +4003,38 @@
       const P = beatLen(t);
       gapEls.forEach((g, idx) => {
         const isNow = idx === gi;
-        g.el.classList.toggle("now", isNow);
-        g.el.classList.toggle("past", t >= g.end);
-        const rem = Math.max(0, g.end - t);
-        // 最後 4 拍：節拍燈一拍亮一格、進度條和下一個動作的圖示開始閃
-        g.el.classList.toggle("charge", isNow && rem <= P * 4);
         if (isNow) {
-          if (g.secEl) g.secEl.textContent = String(Math.max(1, Math.ceil(rem)));
+          const rem = Math.max(0, g.end - t);
+          if (g._state !== 1) {
+            g._state = 1;
+            g.el.classList.add("now");
+            g.el.classList.remove("past");
+          }
+          g.el.classList.toggle("charge", rem <= P * 4);
+          if (g.secEl) {
+            const sec = Math.max(1, Math.ceil(rem));
+            if (sec !== g._lastSec) { g._lastSec = sec; g.secEl.textContent = String(sec); }
+          }
           if (g.fillEl) g.fillEl.style.transform = `scaleX(${Math.min(1, Math.max(0, 1 - rem / g.dur)).toFixed(4)})`;
           if (g.cells.length) {
             const lit = rem <= P * 4 ? Math.min(4, Math.floor(4 - rem / P) + 1) : 0;
-            g.cells.forEach((c, j) => c.classList.toggle("on", j < lit));
+            if (lit !== g._lastLit) {
+              g._lastLit = lit;
+              g.cells.forEach((c, j) => c.classList.toggle("on", j < lit));
+            }
           }
         } else {
-          if (g.fillEl) g.fillEl.style.transform = t >= g.end ? "scaleX(1)" : "scaleX(0)";
-          if (g.cells.length) g.cells.forEach(c => c.classList.toggle("on", t >= g.end));
+          const st = t >= g.end ? 2 : 0;
+          if (g._state !== st) {
+            g._state = st;
+            g._lastSec = -1;
+            g._lastLit = -1;
+            const past = st === 2;
+            g.el.classList.remove("now", "charge");
+            g.el.classList.toggle("past", past);
+            if (g.fillEl) g.fillEl.style.transform = past ? "scaleX(1)" : "scaleX(0)";
+            if (g.cells.length) g.cells.forEach(c => c.classList.toggle("on", past));
+          }
         }
       });
       if (gi !== curGap) {
@@ -3974,7 +4094,10 @@
       if (OPT.karaoke && maxLitLine >= 0 && (li < curLine || (li >= 0 && maxLitLine > li) || (li < 0 && pastUntil <= maxLitLine))) {
         const clearFrom = li >= 0 ? li + 1 : Math.max(0, pastUntil);
         for (let i = clearFrom; i <= maxLitLine; i++) {
-          (lineEls[i] && lineEls[i]._ks || []).forEach(k => k.classList.remove("lit"));
+          const le = lineEls[i];
+          if (!le) continue;
+          (le._ks || []).forEach(k => { if (k._lit || k.classList.contains("lit")) { k.classList.remove("lit"); k._lit = false; } });
+          le._lastLit = 0;
         }
         maxLitLine = li >= 0 ? li : Math.max(-1, pastUntil - 1);
       }
@@ -3985,74 +4108,71 @@
       curLine = li;
     } else if (!started && maxLitLine >= 0) {
       for (let i = 0; i <= maxLitLine; i++) {
-        (lineEls[i] && lineEls[i]._ks || []).forEach(k => k.classList.remove("lit"));
+        const le = lineEls[i];
+        if (!le) continue;
+        (le._ks || []).forEach(k => { if (k._lit || k.classList.contains("lit")) { k.classList.remove("lit"); k._lit = false; } });
+        le._lastLit = 0;
       }
       maxLitLine = -1;
     }
     if (OPT.karaoke && li >= 0 && lineEls[li]) {
-      const ks = lineEls[li]._ks || [];
+      const le = lineEls[li], ks = le._ks || [];
       if (ks.length) {
         if (li > maxLitLine) maxLitLine = li;
-        const isWordTimed = lineEls[li].dataset.karaokeSource === "word";
-        if (isWordTimed) {
-          ks.forEach((k) => {
-            const start = k._kStart != null ? k._kStart : (k.dataset.start ? Number(k.dataset.start) : null);
-            const wasLit = k.classList.contains("lit");
-            const nowLit = start != null && Number.isFinite(start) && t >= start;
-            k.classList.toggle("lit", nowLit);
-            if (!wasLit && nowLit && k.classList.contains("sung") && !reduce && playing && Math.abs(t - lastUpdateT) < 0.35) {
-              spawnGlyphWave(k);
+        const canWave = !reduce && playing && Math.abs(t - lastUpdateT) < 0.35;
+        if (le.dataset.karaokeSource === "word") {
+          for (let i = 0; i < ks.length; i++) {
+            const k = ks[i], start = k._kStart;
+            const nowLit = start != null && t >= start;
+            if (nowLit !== !!k._lit) {
+              k._lit = nowLit;
+              k.classList.toggle("lit", nowLit);
+              if (nowLit && k.classList.contains("sung") && canWave) spawnGlyphWave(k);
             }
-          });
+          }
         } else {
           const end = lineEnd(li), frac = Math.max(0, Math.min(1, (t - LINES[li].t) / Math.max(.5, (end - LINES[li].t) * .9)));
           const lit = Math.round(frac * ks.length);
-          ks.forEach((k, i) => {
-            const wasLit = k.classList.contains("lit");
-            const nowLit = i < lit;
-            k.classList.toggle("lit", nowLit);
-            if (!wasLit && nowLit && k.classList.contains("sung") && !reduce && playing && Math.abs(t - lastUpdateT) < 0.35) {
-              spawnGlyphWave(k);
+          const prevLit = le._lastLit || 0;
+          if (lit !== prevLit) {
+            if (lit > prevLit) {
+              for (let i = prevLit; i < lit; i++) {
+                const k = ks[i];
+                k._lit = true;
+                k.classList.add("lit");
+                if (k.classList.contains("sung") && canWave) spawnGlyphWave(k);
+              }
+            } else {
+              for (let i = lit; i < prevLit; i++) {
+                ks[i]._lit = false;
+                ks[i].classList.remove("lit");
+              }
             }
-          });
+            le._lastLit = lit;
+          }
         }
       }
     }
     if (followBtn) {
-      followBtn.hidden = follow || !playing || !OPT.scroll || li < 0 || document.body.classList.contains("immersive-mode");
+      followBtn.hidden = follow || !playing || !OPT.scroll || li < 0;
     }
     if (OPT.ro && li >= 0 && lineEls[li]) {
-      const rws = lineEls[li]._rws || [];
+      const le = lineEls[li], rws = le._rws || [];
       if (rws.length) {
         const end = lineEnd(li), frac = Math.max(0, Math.min(1, (t - LINES[li].t) / Math.max(.4, (end - LINES[li].t) * .9)));
         const litRo = Math.round(frac * rws.length);
-        rws.forEach((w, i) => w.classList.toggle("lit", i < litRo));
+        const prevRo = le._lastRoLit || 0;
+        if (litRo !== prevRo) {
+          if (litRo > prevRo) {
+            for (let i = prevRo; i < litRo; i++) rws[i].classList.add("lit");
+          } else {
+            for (let i = litRo; i < prevRo; i++) rws[i].classList.remove("lit");
+          }
+          le._lastRoLit = litRo;
+        }
       }
     }
     lastUpdateT = t;
-    // 沉浸模式：最後 4 拍在提示膠囊裡亮起 4 格微光節拍燈
-    if (isImmersive && playing && TAGGED && cueBeatEls.length) {
-      const g = curGap >= 0 ? gapEls[curGap] : null;
-      const gl = g && g.next >= 0 ? LINES[g.next] : null;
-      const nx = gl ? { t: g.end, line: gl } : nextChange(t);
-      const act = nx && nx.line && nx.line.acts.length ? gapActOf(nx.line) : "";
-      const P = beatLen(t);
-      const rem = nx ? nx.t - t : Infinity;
-      const isCharge = !!act && act !== "listen" && rem > 0 && rem <= P * 4 && (!cue || cue.listen || curGap >= 0);
-      cueBox.classList.toggle("is-charge", isCharge);
-      if (isCharge) {
-        const beatRem = Math.min(4, Math.max(1, Math.ceil(rem / P)));
-        const lit = Math.min(4, Math.max(1, 5 - beatRem));
-        cueBox.classList.toggle("charge-a", true);
-        cueBox.style.setProperty("--cb-col", `var(--${act}, var(--accent))`);
-        cueBeatEls.forEach((c, j) => c.classList.toggle("on", j < lit));
-      } else {
-        cueBeatEls.forEach(c => c.classList.remove("on"));
-      }
-    } else if (cueBox.classList.contains("is-charge")) {
-      cueBox.classList.remove("is-charge");
-      cueBeatEls.forEach(c => c.classList.remove("on"));
-    }
     alerts(t, playing, cue);
     return cue;
   }
@@ -4079,7 +4199,8 @@
     box.classList.toggle("hide-ahead", !!OPT.hide);
     document.body.classList.toggle("no-lights", OPT.light === false);
     if (!OPT.karaoke) {
-      box.querySelectorAll(".k.lit").forEach(k => k.classList.remove("lit"));
+      box.querySelectorAll(".k.lit").forEach(k => { k.classList.remove("lit"); k._lit = false; });
+      lineEls.forEach(le => { le._lastLit = 0; });
       maxLitLine = -1;
     }
     document.querySelectorAll("[data-opt]").forEach(b => b.setAttribute("aria-pressed", !!OPT[b.dataset.opt]));
@@ -4093,14 +4214,11 @@
     store.set("view-opts", JSON.stringify(OPT));
     applyOpts();
     holdUntil = 0;
-    if (k === "light") {
-      idleDrawn = false;
-      ensureFrame();
-    }
     if (k === "karaoke" && v && S && !songV.hidden && currentVideoSource(S) === "mv" && LINES.length > 0 && (!karaokeTiming || karaokeTiming.songId !== S.id)) {
       loadKaraokeTiming(S);
     }
     if (OPT.scroll && lineEls[curLine]) centerLine(lineEls[curLine]);
+    ensureFrame();
   };
   document.querySelectorAll("[data-sing-only]").forEach(b => b.addEventListener("click", () => setOpt("sing", !OPT.sing)));
   document.querySelectorAll("[data-size]").forEach(b => b.addEventListener("click", () => setOpt("size", b.dataset.size)));
@@ -4208,7 +4326,7 @@
   }, { passive: true });
   addEventListener("resize", () => SHEETS.forEach(sh => { if (sh.dlg.open && sh.dlg.classList.contains("as-sheet") !== SHEET_MQ.matches) sh.dlg.close(); }));
   // 選單裡的動作（分享、回報、沉浸模式這些）做完就收起來；開關類的（日文、卡拉OK…）留著，可以連續切
-  document.querySelectorAll("#moreDlg button:not([aria-pressed]), #moreDlg a, #toolImmersiveMenuBtn, #toolPipMenuBtn, #rateDlg [data-rate]").forEach(el => el.addEventListener("click", () => setTimeout(closeSheets, 0)));
+  document.querySelectorAll("#moreDlg button:not([aria-pressed]), #moreDlg a, #toolPipMenuBtn, #rateDlg [data-rate]").forEach(el => el.addEventListener("click", () => setTimeout(closeSheets, 0)));
 
   // ── 歌曲頁左上角歌名下拉選單：快速搜尋、篩選、換歌 ──
   const songPickBtn = document.getElementById("songPickBtn");
@@ -4441,11 +4559,11 @@
     if (!card) return;
     let more = document.getElementById("cardMore");
     if (!more) { more = document.createElement("div"); more.id = "cardMore"; card.appendChild(more); }
-    const c = s.credit, who = list => list.map(n => `<span lang="ja">${esc(n)}</span>`).join("、");
+    const c = s.credit, who = list => list.map(n => `<span lang="ja">${esc(n)}</span>`).join(T("、"));
     const rows = !c ? [] : [[T("作詞"), c.w], [T("作曲"), c.c], [T("編曲"), c.a]].filter(([, v]) => v && v.length).map(([k, v]) => `<dt>${k}</dt><dd>${who(v)}</dd>`);
     if (c && c.x && c.x.length) rows.push(`<dt>${T("延伸聽")}</dt><dd><span class="card-note">${T("本站還沒收、Ado 也唱過的同作者作品")}</span>${c.x.map(t => `<a href="https://www.youtube.com/results?search_query=${encodeURIComponent("Ado " + t)}" target="_blank" rel="noopener" class="live-chip" lang="ja">${esc(t)} ${extIco}</a>`).join(" ")}</dd>`);
     const relHtmlStr = (rows.length ? `<dl class="card-dl card-credit">${rows.join("")}</dl>` : "")
-      + (n ? `<section class="rel-block" aria-label="${esc(T("關聯曲"))}"><h4 class="rel-title">${T("關聯曲")}<small>${T("同一位創作者、同一部作品，點了直接換歌")}</small></h4>${relHtml(s)}</section>` : "");
+      + (n ? `<section class="rel-block" aria-label="${esc(T("關聯曲"))}"><h3 class="rel-title">${T("關聯曲")}<small>${T("同一位創作者、同一部作品，點了直接換歌")}</small></h3>${relHtml(s)}</section>` : "");
     more.innerHTML = relHtmlStr;
     const inlineEl = document.getElementById("songGuideInline");
     if (inlineEl && inlineEl.dataset.song !== s.id) {
@@ -4476,7 +4594,7 @@
           : LANG === "ja"
           ? `「${s.ja}」${metaParts.length ? `（${metaParts.join("・")}）` : ""}。${p.none ? "ライブでのペンライト色の情報はまだありません。無線制御があればそのままで、なければステージの照明や周りに合わせましょう。" : `おすすめペンライト：${p.keys.map(penName).join("・")}。`}${tipText}`
           : `〈${s.ja}〉${dn ? `（${dn}）` : ""}${metaParts.length ? `（${metaParts.join("・")}）` : ""}。${p.none ? "本站還沒有這首的現場手燈色資料：有開中控就交給中控，沒有的話跟著舞台燈光或周圍觀眾。" : `推薦手燈：${p.keys.map(penName).join("、")}。`}${tipText}`);
-      inlineEl.innerHTML = `<h2 class="guide-inline-h">${T("〈{0}〉應援速覽", `${esc(s.ja)}${dn ? `（${esc(dn)}）` : ""}`)}</h2><p class="guide-inline-lead">${esc(lead)}</p>${buildCueSectionHtml(s)}`;
+      inlineEl.innerHTML = `<h2 class="guide-inline-h">${T("〈{0}〉應援速覽", `${esc(s.ja)}${dn ? (LANG === "en" ? ` (${esc(dn)})` : `（${esc(dn)}）`) : ""}`)}</h2><p class="guide-inline-lead">${esc(lead)}</p>${buildCueSectionHtml(s)}`;
       const fold = document.createElement("details");
       fold.className = "guide-meta-fold";
       const sum = document.createElement("summary");
@@ -4508,17 +4626,17 @@
       .slice(0, n)
       .map(x => x.id);
     const out = [], tag = {};
-    pick(mySetlist || [], 2, out).forEach(id => { out.push(id); tag[id] = "待練清單"; });
-    const mustPool = SONGS.filter(x => x.tour || x.hot || (x.tips && x.tips.length)).map(x => x.id);
-    pick(mustPool, 5 - out.length, out).forEach(id => { out.push(id); tag[id] = "推薦必練"; });
+    pick(mySetlist || [], 2, out).forEach(id => { out.push(id); tag[id] = T("待練清單"); });
+    const mustPool = SONGS.filter(x => FREQ_TIER.has(x.id) || (x.tips && x.tips.length)).map(x => x.id);
+    pick(mustPool, 5 - out.length, out).forEach(id => { out.push(id); tag[id] = T("推薦必練"); });
     if (out.length < 5) pick(SONGS.map(x => x.id), 5 - out.length, out).forEach(id => { out.push(id); tag[id] = ""; });
     if (!out.length) return "";
     const cards = out.map(id => {
       const x = BY[id], n = cnt(id);
-      const sub = [tag[id], n ? `練過 ${n} 次` : ""].filter(Boolean).join("・");
-      return `<li><a class="rel-link" href="${songHref(x.id)}" data-id="${x.id}">${thumb(x, 180, 180, true)}<span class="rel-t"><b lang="ja">${esc(x.ja)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}</span></a></li>`;
+      const sub = [tag[id], n ? T("練過 {0} 次", n) : ""].filter(Boolean).join("・");
+      return `<li><a class="rel-link" href="${songHref(x.id)}" data-id="${x.id}">${thumb(x, 320, 180, true)}<span class="rel-t"><b lang="ja">${esc(x.ja)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}</span></a></li>`;
     }).join("");
-    return `<section class="rel-block next-practice" aria-label="接著練"><h4 class="rel-title">接著練<small>優先挑你還沒練熟的歌，點了直接換歌</small></h4><ul class="rel-list">${cards}</ul></section>`;
+    return `<section class="rel-block next-practice" aria-label="${esc(T("接著練"))}"><h3 class="rel-title">${esc(T("接著練"))}<small>${esc(T("優先挑你還沒練熟的歌，點了直接換歌"))}</small></h3><ul class="rel-list">${cards}</ul></section>`;
   }
   // 點關聯曲：跟上一首、下一首一樣，在歌曲獨立頁不重新載入整頁
   document.addEventListener("click", ev => {
@@ -4535,157 +4653,15 @@
   if (cueVibeBtn) cueVibeBtn.hidden = !(navigator.vibrate && matchMedia("(pointer: coarse)").matches);
   const paintTools = () => document.querySelectorAll("[data-tool]").forEach(b => b.setAttribute("aria-pressed", TOOL[b.dataset.tool]));
 
-  // ── 沉浸模式 (Folia Immersive Stage) ──
-  const ambientMesh = document.getElementById("ambientMesh");
+  // ── 邊框光暈與沉浸導覽跳轉 ──
   const toolImmersive = document.getElementById("tool-immersive");
-  const toolImmersiveMenuBtn = document.getElementById("toolImmersiveMenuBtn");
-  const songbar = document.querySelector(".songbar"), dockEl = document.getElementById("dock");
-  let isImmersive = false;
-  let songbarHideTimer = null;
 
   function updateAmbientColors(s) {
-    if (!s) return;
+    if (!s || !cueFrame) return;
     const p = penOf(s);
     const cols = p && p.cols && p.cols.length ? p.cols : ["#5d9dfe", "#ff4a5a"];
-    if (cueFrame) {
-      cueFrame.style.setProperty("--c1", cols[0]);
-      cueFrame.style.setProperty("--c2", cols[1 % cols.length]);
-    }
-    if (!ambientMesh) return;
-    // 設在 body：場館光暈、舞台螢幕的光、字幕發光都用這首的手燈色
-    document.body.style.setProperty("--mesh-c1", cols[0]);
-    document.body.style.setProperty("--mesh-c2", cols[1] || cols[0]);
-    if (venue) venue.setPen(cols);
-  }
-
-  function resetSongbarAutohide() {
-    if (!isImmersive || !songbar) return;
-    [songbar, dockEl].forEach(el => el.classList.remove("autohide"));
-    clearTimeout(songbarHideTimer);
-    songbarHideTimer = setTimeout(() => {
-      if (isImmersive && !SHEETS.some(sh => sh.dlg.open)) [songbar, dockEl].forEach(el => el.classList.add("autohide"));
-    }, 3500);
-  }
-
-  // 開關沉浸模式：先熄燈（黑幕淡入），換版面，再亮出舞台螢幕；離開時像場燈亮起。instant：回首頁時直接關
-  let immBusy = false;
-  let immVeil = null, immVeilAnim = null, immIntroAnims = [], immIntroTimer = null, immCenterTimer = null;
-  function cancelImmersiveAnims() {
-    clearTimeout(immIntroTimer); immIntroTimer = null;
-    clearTimeout(immCenterTimer); immCenterTimer = null;
-    if (immIntroAnims.length) {
-      immIntroAnims.forEach(a => { try { if (a) a.cancel(); } catch (e) {} });
-      immIntroAnims = [];
-    }
-    if (immVeilAnim) { try { immVeilAnim.cancel(); } catch (e) {} immVeilAnim = null; }
-    if (immVeil) { immVeil.remove(); immVeil = null; }
-  }
-  const veilFade = (el, from, to, ms) => {
-    immVeilAnim = el.animate([{ opacity: from }, { opacity: to }], { duration: ms, easing: to ? "cubic-bezier(.4, 0, 1, 1)" : "cubic-bezier(0, 0, .2, 1)", fill: "forwards" });
-    return immVeilAnim.finished.catch(() => {});
-  };
-  async function setImmersive(on, instant) {
-    if (instant) {
-      cancelImmersiveAnims();
-      immBusy = false;
-    }
-    if (isImmersive === on || (immBusy && !instant)) return;
-    isImmersive = on;
-    [toolImmersive, toolImmersiveMenuBtn].forEach(b => b && b.setAttribute("aria-pressed", isImmersive));
-    const veil = !reduce && !instant ? document.body.appendChild(Object.assign(document.createElement("div"), { className: "imm-veil" })) : null;
-    if (veil) { immVeil = veil; immBusy = true; await veilFade(veil, 0, 1, on ? 260 : 180); }
-    if (isImmersive !== on) { if (veil) { veil.remove(); if (immVeil === veil) immVeil = null; } immBusy = false; return; }
-    document.body.classList.toggle("immersive-mode", isImmersive);
-    syncThemeColor();
-    padEnd();
-    if (isImmersive) {
-      updateAmbientColors(S);
-      ensureFrame();
-      ensureVenue().then(() => requestAnimationFrame(venueLayout));
-      toast(T("✨ 已開啟沉浸播放模式（按 Esc 或 F 退出）"));
-      resetSongbarAutohide();
-      // 舞台螢幕開機：從全黑淡入，提示和字幕隨後浮上來
-      // 影片框不用 filter：iPhone 上 YouTube 影片的父層套 filter 可能整個畫不出來。
-      // iPhone Safari 的 delay + fill: backwards 動畫偶爾停在透明的第一格，時間到了一律取消，保證看得到
-      if (!reduce) {
-        const ease = "cubic-bezier(.2, .7, .2, 1)";
-        const intro = [mvEl?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 900, delay: 200, easing: ease, fill: "backwards" })];
-        [cueBox, document.querySelector("#song .lyrics")].forEach((el, i) => el && intro.push(el.animate([{ opacity: 0, transform: "translateY(14px)" }, { opacity: 1, transform: "none" }], { duration: 800, delay: 650 + i * 70, easing: ease, fill: "backwards" })));
-        immIntroAnims = intro;
-        immIntroTimer = setTimeout(() => { intro.forEach(a => a && a.cancel()); immIntroAnims = []; }, 1800);
-      }
-    } else {
-      cancelImmersiveAnims();
-      [songbar, dockEl].forEach(el => el && el.classList.remove("autohide"));
-      clearTimeout(songbarHideTimer);
-      document.body.classList.remove("imm-crowd", "has-venue");
-      if (ambientMesh) ambientMesh.style.setProperty("--beat-hit", "0");
-      if (mvEl) mvEl.style.setProperty("--beat-hit", "0");
-      disposeVenue();
-    }
-    if (curLine >= 0 && lineEls[curLine]) immCenterTimer = setTimeout(() => centerLine(lineEls[curLine]), 80);
-    if (veil) { await veilFade(veil, 1, 0, on ? 700 : 380); veil.remove(); if (immVeil === veil) immVeil = null; immBusy = false; }
-  }
-
-  // ── 3D 場館（assets/stage3d.js，原始碼在 tools/stage3d）：第一次開沉浸模式才載入 ──
-  // 減少動態、沒有 WebGL、載入失敗：照舊用 2D 的燈光畫布
-  const pointer = { x: 0, y: 0 };
-  addEventListener("pointermove", e => { pointer.x = e.clientX / innerWidth * 2 - 1; pointer.y = e.clientY / innerHeight * 2 - 1; }, { passive: true });
-  function venueLayout() {
-    if (!venue || !isImmersive) return;
-    const cv = document.getElementById("venue"), scr = document.getElementById("screen");
-    if (!cv || !scr) return;
-    venue.layout(scr.getBoundingClientRect(), cv.clientWidth, cv.clientHeight);
-  }
-  function disposeVenue() {
-    if (venueRO) { try { venueRO.disconnect(); } catch (e) {} venueRO = null; }
-    if (venueResizeHandler) { removeEventListener("resize", venueResizeHandler); venueResizeHandler = null; }
-    const cv = document.getElementById("venue");
-    if (venue && typeof venue.dispose === "function") { try { venue.dispose(); } catch (e) {} }
-    if (cv) {
-      try {
-        const gl = cv.getContext("webgl2") || cv.getContext("webgl");
-        const ext = gl && gl.getExtension("WEBGL_lose_context");
-        if (ext) ext.loseContext();
-      } catch (e) {}
-      cv.remove();
-    }
-    venue = null;
-    venueP = null;
-    document.body.classList.remove("has-venue");
-  }
-  function ensureVenue() {
-    if (reduce) return Promise.resolve(null);
-    if (!venueP) {
-      const app = document.querySelector('script[src*="app.js"]');
-      const stage3dV = document.documentElement.dataset.stage3d;
-      const query = stage3dV ? `?v=${encodeURIComponent(stage3dV)}` : (app ? new URL(app.src).search : "");
-      const url = new URL("assets/stage3d.js" + query, app ? app.src : location.href).href;
-      venueP = import(url).then(m => {
-        if (!isImmersive || songV.hidden) { venueP = null; return null; }
-        let cv = document.getElementById("venue");
-        if (!cv) {
-          cv = document.createElement("canvas");
-          cv.id = "venue"; cv.setAttribute("aria-hidden", "true");
-          document.body.insertBefore(cv, document.getElementById("fx"));
-        }
-        venue = m.createVenue(cv, { mobile: matchMedia("(max-width: 900px), (pointer: coarse)").matches });
-        if (S) venue.setPen(penOf(S).cols);
-        if (/[?&]debug3d(&|$)/.test(location.search)) window.__venue = venue;
-        cv.addEventListener("webglcontextlost", e => { e.preventDefault(); disposeVenue(); });
-        venueResizeHandler = () => requestAnimationFrame(venueLayout);
-        addEventListener("resize", venueResizeHandler);
-        venueRO = new ResizeObserver(() => venueLayout());
-        const scr = document.getElementById("screen");
-        if (scr) venueRO.observe(scr);
-        return venue;
-      }).catch(err => {
-        console.warn("3D venue unavailable", err);
-        venueP = null;
-        return null;
-      });
-    }
-    return venueP;
+    cueFrame.style.setProperty("--c1", cols[0]);
+    cueFrame.style.setProperty("--c2", cols[1 % cols.length]);
   }
 
   // 「沉浸」（按鈕、更多選單、F 鍵）：到沉浸導覽（venue/<場館>/），在場館的座位上看這首，帶著秒數和影片版本。
@@ -4701,7 +4677,7 @@
   }
   function syncImmersiveBtn() {
     const ok = !!(S && immVenueFor(S));
-    [toolImmersive, toolImmersiveMenuBtn].forEach(b => { if (b) b.disabled = !ok; });
+    document.querySelectorAll("[data-immersive]").forEach(b => { b.disabled = !ok; });
   }
   function toggleImmersive() {
     if (!S || songV.hidden) return;
@@ -4721,9 +4697,6 @@
   }
 
   if (toolImmersive) toolImmersive.addEventListener("click", toggleImmersive);
-  if (toolImmersiveMenuBtn) {
-    toolImmersiveMenuBtn.addEventListener("click", toggleImmersive);
-  }
 
   // ── 歌詞子母畫面小窗 (Lyrics Document Picture-in-Picture & Fallback) ──
   const stripFurigana = s => (s || "").replace(/([\u4e00-\u9fff々〆ヵヶ]+)[(（]([\u3040-\u30ffー]+)[)）]/g, "$1");
@@ -5366,11 +5339,6 @@
     toolPipMenuBtn.addEventListener("click", togglePip);
   }
 
-  ["mousemove", "touchstart"].forEach(ev => {
-    document.addEventListener(ev, () => {
-      if (isImmersive) resetSongbarAutohide();
-    }, { passive: true });
-  });
   document.querySelectorAll("[data-tool]").forEach(b => b.addEventListener("click", () => {
     const k = b.dataset.tool;
     if (k === "lamp" && TOOL.lamp && lampStatusText === T("找不到 PenlightSync")) {
@@ -5831,11 +5799,6 @@
       return;
     }
     if (!S || songV.hidden) return;
-    if (e.key === "Escape" && isImmersive) {
-      e.preventDefault();
-      setImmersive(false);
-      return;
-    }
     if (e.key === "f" || e.key === "F") {
       e.preventDefault();
       toggleImmersive();
@@ -5974,19 +5937,17 @@
       }
       ensureHomeReady();
       closeSheets();
-      setImmersive(false, true);
+      stopFrame();
       clearTimeout(readyTimer); clearTimeout(muteTimer); clearRippleTimers();
       switchSeq++; karaokeLoadSeq++; karaokeLoadingId = null; karaokeTiming = null;
       if (pipWin && !pipWin.closed) { try { pipWin.close(); } catch (e) {} pipWin = null; pipEls = null; }
       if (document.pictureInPictureElement) { document.exitPictureInPicture().catch(() => {}); }
       stopCanvasPip();
       updatePipButtonStates(false);
-      disposeVenue();
       lampStop(); pause(); hideAlert(); cancelNextUp(); setVideoLoading(false); S = null;
       document.body.classList.remove("on-song"); document.documentElement.classList.remove("on-song"); syncThemeColor();
       songV.hidden = true; homeV.hidden = false;
       syncBar();
-      idleDrawn = false; ensureFrame();
       document.title = PAGE_SONG ? T("Ado 應援指南") : PAGE_TITLE;
       syncFilterChips();
       syncSubFilters();
@@ -6125,6 +6086,17 @@
         if (a < 2.2) hiRes(li);
       });
     }
+    const syncGoWidth = () => {
+      const w = goBtn.offsetWidth;
+      if (w) heroField.style.setProperty("--go-w", w + "px");
+    };
+    if (window.ResizeObserver && goBtn && heroField) {
+      new ResizeObserver(es => {
+        const boxSize = es[0].borderBoxSize;
+        const w = Math.round(boxSize && boxSize[0] ? boxSize[0].inlineSize : es[0].contentRect.width);
+        if (w) heroField.style.setProperty("--go-w", w + "px");
+      }).observe(goBtn);
+    }
     // 停下來以後：只有正中間那張可以 Tab 到；搜尋欄右端的「練這首」換成這首
     function settle() {
       const c = cur(), s = picks[c];
@@ -6137,14 +6109,14 @@
       goBtn.href = `song/${s.id}/`;
       goBtn.dataset.id = s.id;
       goBtn.setAttribute("aria-label", T("練這首〈{0}〉", s.ja));
-      // 按鈕上直接寫正中間那首的歌名；搜尋欄右邊留的空間跟著按鈕寬度走
+      // 按鈕上直接寫正中間那首的歌名；搜尋欄右邊留的空間由 ResizeObserver 非同步更新，避免同步重排
       if (goT.textContent !== s.ja) {
         goT.textContent = s.ja;
         goT.lang = "ja";
         goBtn.title = s.ja;
         if (!reduce) goT.animate([{ transform: "translateY(35%)", filter: "blur(3px)" }, { transform: "none", filter: "none" }], { duration: 320, easing: "cubic-bezier(.05, .7, .1, 1)" });
       }
-      if (goBtn.offsetWidth) heroField.style.setProperty("--go-w", goBtn.offsetWidth + "px");
+      if (!window.ResizeObserver) requestAnimationFrame(syncGoWidth);
     }
     // 每一步：一開始快、後面慢慢停（ease-out quart）
     function frame(now) {
@@ -6281,7 +6253,7 @@
         fades = [];
         const screen = document.getElementById("screen"), to = screen.getBoundingClientRect();
         screen.style.visibility = "hidden";
-        [songV, document.getElementById("fx")].forEach(el => el && el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 360, delay: 80, easing: "cubic-bezier(.05, .7, .1, 1)", fill: "backwards" }));
+        if (songV) songV.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 360, delay: 80, easing: "cubic-bezier(.05, .7, .1, 1)", fill: "backwards" });
         const radius = parseFloat(getComputedStyle(screen).borderTopLeftRadius) || 0;
         // 正方形的卡片拉成 16:9 的影片框：圖用 object-fit: cover，拉伸時跟著裁
         await ghost.animate([
@@ -6601,205 +6573,28 @@
     });
   }
 
-  // ── 舞台燈光 ──
-  const rgbCache = {};
-  const rgbOf = h => rgbCache[h] || (rgbCache[h] = (() => { const n = parseInt(h.slice(1), 16); return `${n >> 16 & 255},${n >> 8 & 255},${n & 255}`; })());
-  const rgba = (rgb, a) => `rgba(${rgb},${Math.max(0, Math.min(1, a))})`;
-  const BLUE = "#02b4f5", DEEP = "#075073", IVORY = "#f8fafc";
-  const BLUE_RGB = rgbOf(BLUE), DEEP_RGB = rgbOf(DEEP), IVORY_RGB = rgbOf(IVORY);
-  function stage(cv, o) {
-    const ctx = cv.getContext("2d"); let W = 0, H = 0;
-    const size = () => { const d = Math.min(2, devicePixelRatio || 1), r = cv.getBoundingClientRect(); W = r.width; H = r.height; cv.width = W * d; cv.height = H * d; ctx.setTransform(d, 0, 0, d, 0, 0); };
-    addEventListener("resize", size); size();
-    const sticks = Array.from({ length: o.sticks }, () => ({ x: Math.random(), y: Math.random(), ph: Math.random() * 6.28, c: BLUE_RGB }));
-    const petals = Array.from({ length: o.petals }, () => ({ x: Math.random(), y: Math.random(), r: 3 + Math.random() * 4, s: .2 + Math.random() * .4, a: Math.random() * 6.28 }));
-    // pal：這首的螢光棒顏色；null 是首頁的藍白
-    let pal = null, palRgb = [BLUE_RGB], beams = [];
-    const pen = cols => {
-      pal = cols && cols.length ? cols : null;
-      palRgb = pal ? pal.map(rgbOf) : [BLUE_RGB];
-      beams = pal ? [0, 1, 2, 3].map(i => palRgb[i % palRgb.length]) : [DEEP_RGB, BLUE_RGB, IVORY_RGB, DEEP_RGB];
-      sticks.forEach((s, i) => s.c = pal ? palRgb[i % palRgb.length] : Math.random() < .75 ? BLUE_RGB : IVORY_RGB);
-    };
-    pen(null);
-    // hit：重拍的亮度（1 → 0），beat：第幾拍，用來輪流換閃光的顏色
-    const draw = (tt, energy, hit, listen, playing, beat, dt = 0.016) => {
-      if (!cv.width) size();
-      if (!W) return;
-      ctx.clearRect(0, 0, W, H);
-      ctx.globalCompositeOperation = "lighter";
-      [.12, .34, .58, .86].forEach((bx, i) => {
-        const col = beams[i], sway = reduce ? 0 : Math.sin(tt * .45 + i * 1.7) * .16;
-        const ox = W * (bx + (i % 2 ? .08 : -.08)), oy = H * 1.05, tx = W * (bx + sway), w = W * (.06 + .03 * hit);
-        const g = ctx.createLinearGradient(ox, oy, tx, 0), a = (.05 + .12 * energy + .3 * hit) * o.k;
-        g.addColorStop(0, rgba(col, 0)); g.addColorStop(.4, rgba(col, a)); g.addColorStop(1, rgba(col, 0));
-        ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(ox - 4, oy); ctx.lineTo(tx - w, -20); ctx.lineTo(tx + w, -20); ctx.lineTo(ox + 4, oy); ctx.fill();
-      });
-      // 重拍：從台下往上整片亮一下
-      if (hit > .01) {
-        const col = palRgb[beat % palRgb.length], g = ctx.createRadialGradient(W / 2, H * 1.1, 0, W / 2, H * 1.1, Math.max(W, H) * .95);
-        g.addColorStop(0, rgba(col, .2 * hit * o.k)); g.addColorStop(1, rgba(col, 0));
-        ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-      }
-      petals.forEach((p, i) => {
-        if (!reduce && playing) { p.y += p.s * .09 * (1 + energy) * dt; p.a += .48 * dt; if (p.y > 1.05) { p.y = -.05; p.x = Math.random(); } }
-        ctx.save(); ctx.translate(p.x * W + Math.sin(p.a) * 12, p.y * H); ctx.rotate(p.a);
-        ctx.fillStyle = rgba(pal ? palRgb[i % palRgb.length] : BLUE_RGB, .28 * o.k); ctx.beginPath(); ctx.ellipse(0, 0, p.r, p.r * .55, 0, 0, 6.28); ctx.fill(); ctx.restore();
-      });
-      // raise：0 一般、沉浸模式約 .35、大合唱時 1；手燈海變高、往上舉、更亮
-      const rz = draw.raise * (Math.min(W, H) < 600 ? .45 : 1), baseY = H - 4, band = Math.min(70, H * .14) * (1 + rz * .8);
-      sticks.forEach(s => {
-        const swing = reduce ? 0 : Math.sin(tt * (playing ? 4.2 : 1.3) + s.ph) * (playing ? .5 : .2) * (listen ? .3 : 1);
-        ctx.save(); ctx.translate(s.x * W, baseY - s.y * band - 6 * hit - rz * 8); ctx.rotate(swing);
-        ctx.strokeStyle = rgba(s.c, (.16 + .3 * energy + .45 * hit) * (.45 + s.y * .55) * o.k * (1 + rz * .5));
-        ctx.lineWidth = 3 + rz; ctx.lineCap = "round"; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -(12 + s.y * 8 + rz * 6)); ctx.stroke(); ctx.restore();
-      });
-      ctx.globalCompositeOperation = "source-over";
-    };
-    draw.pen = pen;
-    draw.raise = 0;
-    return draw;
-  }
-  const bg = stage(document.getElementById("fx"), { sticks: 110, petals: 22, k: 1.25 });
-
-  // 彩帶砲：左右下角各噴一發，紙片會翻面飄落，長彩帶邊飛邊扭；只在有東西在飛的時候畫
-  function cannon(cv) {
-    const ctx = cv.getContext("2d"); let W = 0, H = 0, bits = [], run = false, last = 0;
-    const size = () => { const d = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = W * d; cv.height = H * d; ctx.setTransform(d, 0, 0, d, 0, 0); };
-    addEventListener("resize", size); size();
-    const rnd = (a, b) => a + Math.random() * (b - a);
-    const tick = ms => {
-      const dt = Math.min(.05, last ? (ms - last) / 1000 : .016); last = ms;
-      ctx.clearRect(0, 0, W, H);
-      bits = bits.filter(p => p.age < p.life && p.y < H + 80);
-      for (const p of bits) {
-        p.age += dt; if (p.age < 0) continue;
-        // 空氣阻力讓它很快慢下來，之後靠重力慢慢飄落
-        const k = Math.exp(-p.drag * dt);
-        p.vx *= k; p.vy = p.vy * k + 520 * dt;
-        p.x += (p.vx + Math.sin(p.age * p.fq + p.ph) * p.sway) * dt; p.y += p.vy * dt; p.spin += p.vs * dt;
-        const a = Math.min(1, (p.life - p.age) / 1.2);
-        if (p.trail) {
-          // 每移動一小段記一個點，飄得慢時彩帶也保持一樣長
-          const h = p.trail[0];
-          if (!h || Math.hypot(p.x - h[0], p.y - h[1]) > 7) { p.trail.unshift([p.x, p.y]); if (p.trail.length > 16) p.trail.pop(); }
-          ctx.fillStyle = rgba(rgbOf(p.c), a);
-          for (let i = 1; i < p.trail.length; i++) {
-            const [x0, y0] = p.trail[i - 1], [x1, y1] = p.trail[i], dx = x1 - x0, dy = y1 - y0, l = Math.hypot(dx, dy) || 1;
-            const w = 3.5 * Math.abs(Math.cos(p.spin + i * .55)) + .6, nx = -dy / l * w, ny = dx / l * w;
-            ctx.beginPath(); ctx.moveTo(x0 + nx, y0 + ny); ctx.lineTo(x1 + nx, y1 + ny); ctx.lineTo(x1 - nx, y1 - ny); ctx.lineTo(x0 - nx, y0 - ny); ctx.fill();
-          }
-        } else {
-          ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.spin * .6); ctx.scale(1, Math.cos(p.spin));
-          ctx.fillStyle = rgba(rgbOf(p.c), a); ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h); ctx.restore();
-        }
-      }
-      run = bits.length > 0;
-      if (run) requestAnimationFrame(tick); else { ctx.clearRect(0, 0, W, H); last = 0; }
-    };
-    return cols => {
-      if (reduce) return;
-      const pal = [...(cols && cols.length ? cols : [BLUE, IVORY]), "#ffd76a", "#eef2f8"], n = W < 600 ? 55 : 95;
-      [-1, 1].forEach(side => {
-        const ox = side < 0 ? -10 : W + 10, oy = H + 10;
-        for (let i = 0; i < n + 10; i++) {
-          // 往畫面中間偏上噴：角度離垂直 15–40 度，速度決定能衝多高
-          const ribbon = i >= n, ang = rnd(15, 40) * Math.PI / 180, v = H * rnd(1.5, 2.5) * (ribbon ? 1.1 : 1);
-          bits.push({ x: ox, y: oy, vx: -side * Math.sin(ang) * v, vy: -Math.cos(ang) * v, age: -rnd(0, .18), life: rnd(4.5, 6.5),
-            drag: ribbon ? rnd(1.6, 2.1) : rnd(2.2, 3), sway: rnd(20, 60), fq: rnd(2, 5), ph: rnd(0, 6.28), spin: rnd(0, 6.28), vs: rnd(4, 11) * (Math.random() < .5 ? -1 : 1),
-            w: rnd(6, 10), h: rnd(10, 16), c: pal[Math.floor(Math.random() * pal.length)], trail: ribbon ? [] : null });
-        }
-      });
-      if (!run) { run = true; requestAnimationFrame(tick); }
-    };
-  }
-  const blast = cannon(document.getElementById("confetti"));
-
-  // 背景燈光只在播放時動；沒播放時畫一次就停，不在閱讀時晃
-  addEventListener("resize", () => { idleDrawn = false; ensureFrame(); });
-  function frame(ms) {
+  // ── 播放同步迴圈：只在歌曲頁且播放中才排下一幀；首頁、歌單頁與暫停狀態完全停止 rAF ──
+  function frame() {
     frameId = 0;
-    let keepRunning = true;
+    let keepRunning = false;
     try {
+      if (songV.hidden || !S) return;
       guardClip();
-      const cue = update(), playing = S && !songV.hidden && isPlaying(), t = now();
+      update();
+      const playing = isPlaying(), t = now();
       updateClipBar(t, playing);
       lampFrame(t, playing);
       loopCheck(t, playing);
       countPractice(t, playing);
-      // 歌曲頁燈光換成這首的螢光棒顏色，回首頁換回藍白
-      const want = S && !songV.hidden ? S : null;
-      if (want !== penSong) { penSong = want; bg.pen(want && penOf(want).cols); idleDrawn = false; blasted = false; }
-      // 播到副歌高潮噴一次彩帶；倒回高潮前再播到會再噴（Live 版時間軸不同，不套用 MV 的 CLIMAX）
-      const cx = want && currentVideoSource(want) !== "live" ? CLIMAX[want.id] : null;
-      if (cx != null) {
-        if (t < cx - .3) blasted = false;
-        else if (playing && !blasted && t >= cx - .05 && t < cx + .8 && isImmersive && OPT.light !== false) { blasted = true; blast(penOf(want).cols); if (venueOn && venue && venue.fire) venue.fire(); }
-      }
-      // 「交給觀眾」：沉浸模式播到大合唱的句子，舞台螢幕退暗、字幕和手燈海亮起來
-      const cl = isImmersive && playing && LINES.length ? lineAt(t) : -1;
-      const crowd = cl >= 0 && LINES[cl].acts.includes("sing");
-      if (crowd !== crowdOn) { crowdOn = crowd; document.body.classList.toggle("imm-crowd", crowd); }
-      const prevMs = lastMs || ms;
-      const dt = Math.min(.1, Math.max(.001, (ms - prevMs) / 1000));
-      if (OPT.light !== false) {
-        if (playing) stageT += dt;
-        lastMs = ms;
-        // 每拍亮一下再退，小節第一拍最亮；這首沒有拍點資料時，改在每句歌詞開頭亮
-        const li = lineAt(t), l = LINES[li], b = beatAt(t);
-        let hit = 0, beat = Math.max(0, li);
-        if (playing && !reduce && b) { hit = beatPulse(b) * (b.down ? 1 : .5); beat = Math.max(0, Math.floor(b.k / 4)); }
-        else if (playing && !reduce && l) hit = Math.exp(-(t - l.t) / .4) * (l.acts.length ? 1 : .65);
-        const energy = playing && cue ? (cue.listen ? .2 : cue.beat ? 1 : .45) : .4;
-        if (isImmersive) {
-          const bh = (playing && !reduce) ? hit.toFixed(3) : "0";
-          if (ambientMesh) ambientMesh.style.setProperty("--beat-hit", bh);
-          if (mvEl) mvEl.style.setProperty("--beat-hit", bh);
-        }
-        // 沉浸模式的手燈海比較高；大合唱時整片舉起來
-        const raiseTo = isImmersive ? (crowd ? 1 : .35) : 0;
-        if (Math.abs(bg.raise - raiseTo) > .005) { bg.raise += (raiseTo - bg.raise) * Math.min(1, dt * 2.4); idleDrawn = false; }
-        // 3D 場館載好了就由它畫，2D 畫布休息
-        const useVenue = isImmersive && !!venue;
-        if (useVenue !== venueOn) { venueOn = useVenue; document.body.classList.toggle("has-venue", useVenue); idleDrawn = false; if (useVenue) venueLayout(); }
-        if (useVenue) {
-          const ease = Math.min(1, dt * 2.2), look = lampLook(t);
-          // 拍手：手燈放到胸前不擺，跟著拍子一開一合（反拍拍手只在第 2、4 拍合）；跳躍：全場跟著拍子彈
-          const offb = !!(cue && isOffbeat(cue.name)), clapOn = playing && (look.cue === "clap" || offb), jumpOn = playing && look.cue === "jump";
-          venueRaise += ((crowd ? 1 : 0) - venueRaise) * ease;
-          venueClap += ((clapOn ? 1 : 0) - venueClap) * Math.min(1, ease * 1.5);
-          venueJump += ((jumpOn ? .16 : 0) - venueJump) * ease;
-          // 兩手合起來的程度：拍點上是 1、兩拍中間張最開，用 cos 讓開合是平順的來回，不是一下彈回去
-          // 反拍拍手只拍第 2、4 拍，所以開合週期拉長成兩拍
-          const clapPulse = clapOn ? (b ? .5 + .5 * Math.cos(2 * Math.PI * (offb ? (b.x - 1) / 2 : b.x)) : hit) : 0;
-          venue.render({ t: ms / 1000, swing: b ? b.x : ms / 1000 * (playing ? 1.6 : .35), amp: playing ? (look.cue === "listen" && !crowd ? .14 : .42) : .08,
-            hit: playing && !reduce ? hit : 0, raise: venueRaise, px: pointer.x, py: pointer.y, still: reduce,
-            colIdx: look.idx, bright: look.bright, clap: venueClap, clapPulse, jump: venueJump });
-        } else if (isImmersive && (playing || !idleDrawn)) { bg(stageT, playing ? Math.max(energy, crowd ? .9 : 0) : energy, hit, cue && cue.listen && !crowd, playing, beat, dt); idleDrawn = !playing && Math.abs(bg.raise - raiseTo) <= .005; }
-      } else {
-        lastMs = ms;
-        if (venueOn) { venueOn = false; document.body.classList.remove("has-venue"); }
-        if (!idleDrawn) {
-          const cv = document.getElementById("fx");
-          if (cv) {
-            const ctx = cv.getContext("2d");
-            if (ctx) ctx.clearRect(0, 0, cv.width, cv.height);
-          }
-          if (ambientMesh) ambientMesh.style.setProperty("--beat-hit", "0");
-          if (mvEl) mvEl.style.setProperty("--beat-hit", "0");
-          idleDrawn = true;
-        }
-      }
       updatePip();
-      keepRunning = !songV.hidden || !idleDrawn;
+      keepRunning = playing;
     } catch (err) {
       console.error(err);
-      keepRunning = !songV.hidden;
+      keepRunning = !songV.hidden && !!S && isPlaying();
     } finally {
       if (keepRunning && !frameId) {
         frameId = requestAnimationFrame(frame);
       }
     }
   }
-  ensureFrame();
 })();

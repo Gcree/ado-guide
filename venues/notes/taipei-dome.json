@@ -12,12 +12,56 @@
   },
   {
     "block": "113",
+    "rows": [10, 22],
+    "lang": "en",
+    "text": "B1 dead center behind home plate (mid rows of sections 112–114) is widely rated the sweet spot: slightly above stage level with virtually zero obstruction and the best acoustic balance in the dome.",
+    "date": "2026-12",
+    "source": {
+      "name": "VeriTickets (Taipei Dome concert guide)",
+      "url": "https://www.veritickets.com/zh-TW/blog/taipei-dome-concert-guide"
+    }
+  },
+  {
+    "block": "113",
+    "rows": [10, 22],
+    "lang": "ja",
+    "text": "B1バックネット裏中央（112〜114区中段）は多くのファンに推される特等席。ステージより少し高い目線で視界の遮りがほぼなく、音響バランスも最も良好なエリアです。",
+    "date": "2026-12",
+    "source": {
+      "name": "VeriTickets（台北ドーム攻略ガイド）",
+      "url": "https://www.veritickets.com/zh-TW/blog/taipei-dome-concert-guide"
+    }
+  },
+  {
+    "block": "113",
     "rows": [25, 33],
     "lang": "zh",
     "text": "B1 第 25 排以後上方會進入 L2 層混凝土屋簷遮蔽範圍，視覺較有壓迫感，也可能擋到舞台高空燈光與特效。",
     "date": "2026-12",
     "source": {
       "name": "VeriTickets（大巨蛋演唱會攻略）",
+      "url": "https://www.veritickets.com/zh-TW/blog/taipei-dome-concert-guide"
+    }
+  },
+  {
+    "block": "113",
+    "rows": [25, 33],
+    "lang": "en",
+    "text": "From row 25 back in B1, the concrete L2 overhang sits directly above you, creating a lower-ceiling feel that can cut off upper stage lighting and high aerial effects.",
+    "date": "2026-12",
+    "source": {
+      "name": "VeriTickets (Taipei Dome concert guide)",
+      "url": "https://www.veritickets.com/zh-TW/blog/taipei-dome-concert-guide"
+    }
+  },
+  {
+    "block": "113",
+    "rows": [25, 33],
+    "lang": "ja",
+    "text": "B1の25列以降は上部にL2層のコンクリート庇がかぶさるためやや圧迫感があり、ステージ上空の照明や高い位置の特効が切れやすくなります。",
+    "date": "2026-12",
+    "source": {
+      "name": "VeriTickets（台北ドーム攻略ガイド）",
       "url": "https://www.veritickets.com/zh-TW/blog/taipei-dome-concert-guide"
     }
   },
@@ -33,6 +77,28 @@
     }
   },
   {
+    "block": "108",
+    "rows": [1, 24],
+    "lang": "en",
+    "text": "B1 infield side sections (around 108/118) view the main stage at an oblique angle, but if a show includes an extended runway or side route, these seats get remarkably close to the action.",
+    "date": "2026-12",
+    "source": {
+      "name": "VeriTickets (Taipei Dome concert guide)",
+      "url": "https://www.veritickets.com/zh-TW/blog/taipei-dome-concert-guide"
+    }
+  },
+  {
+    "block": "108",
+    "rows": [1, 24],
+    "lang": "ja",
+    "text": "B1内野サイド（108・118区周辺）はメインステージを斜めから見る角度になりますが、花道やサイド動線がある公演では逆にステージへ非常に近くなるエリアです。",
+    "date": "2026-12",
+    "source": {
+      "name": "VeriTickets（台北ドーム攻略ガイド）",
+      "url": "https://www.veritickets.com/zh-TW/blog/taipei-dome-concert-guide"
+    }
+  },
+  {
     "block": "208",
     "rows": [1, 20],
     "lang": "zh",
@@ -40,6 +106,28 @@
     "date": "2026-12",
     "source": {
       "name": "VeriTickets（大巨蛋演唱會攻略）",
+      "url": "https://www.veritickets.com/zh-TW/blog/taipei-dome-concert-guide"
+    }
+  },
+  {
+    "block": "208",
+    "rows": [1, 20],
+    "lang": "en",
+    "text": "L2 mid-tier stands (especially sections 207–208 and 218–219) are widely considered the best value: ideal height for full-dome lasers and staging, rarely blocked by rows ahead, and cleaner sound than the upper tiers.",
+    "date": "2026-12",
+    "source": {
+      "name": "VeriTickets (Taipei Dome concert guide)",
+      "url": "https://www.veritickets.com/zh-TW/blog/taipei-dome-concert-guide"
+    }
+  },
+  {
+    "block": "208",
+    "rows": [1, 20],
+    "lang": "ja",
+    "text": "L2中層スタンド（特に207〜208・218〜219区）はコスパ最強と評判。ドーム全体のレーザーや演出を見渡せる絶妙な高さで前列に遮られにくく、音響も上層よりクリアです。",
+    "date": "2026-12",
+    "source": {
+      "name": "VeriTickets（台北ドーム攻略ガイド）",
       "url": "https://www.veritickets.com/zh-TW/blog/taipei-dome-concert-guide"
     }
   },
@@ -55,6 +143,28 @@
     }
   },
   {
+    "block": "201",
+    "rows": [1, 20],
+    "lang": "en",
+    "text": "Extreme outfield-edge L2 sections (around 201/224) sit at a very sharp angle, where foul poles, structural columns, or stage side curtains can partially block the main screen.",
+    "date": "2026-12",
+    "source": {
+      "name": "wahaha (Taipei Dome sightline report)",
+      "url": "https://www.wahaha.com.tw/?p=8965"
+    }
+  },
+  {
+    "block": "201",
+    "rows": [1, 20],
+    "lang": "ja",
+    "text": "L2の外野寄りの端（201・224区周辺）はかなり深い斜め角度になるため、ファウルポールや柱、ステージ袖の幕によってメインスクリーンの一部が隠れる場合があります。",
+    "date": "2026-12",
+    "source": {
+      "name": "wahaha（台北ドーム見え方実測）",
+      "url": "https://www.wahaha.com.tw/?p=8965"
+    }
+  },
+  {
     "block": "409",
     "rows": [1, 6],
     "lang": "zh",
@@ -62,6 +172,28 @@
     "date": "2026-12",
     "source": {
       "name": "wahaha（大巨蛋視野實測）",
+      "url": "https://www.wahaha.com.tw/?p=8965"
+    }
+  },
+  {
+    "block": "409",
+    "rows": [1, 6],
+    "lang": "en",
+    "text": "L4 has shallow sections (~6 rows): front rows may have the safety railing across eye level, back rows sit tight against the concourse wall, and heights can feel intense. Performers look small, so you mostly watch the big screens.",
+    "date": "2026-12",
+    "source": {
+      "name": "wahaha (Taipei Dome sightline report)",
+      "url": "https://www.wahaha.com.tw/?p=8965"
+    }
+  },
+  {
+    "block": "409",
+    "rows": [1, 6],
+    "lang": "ja",
+    "text": "L4は1ブロック約6列と浅く、前列は安全柵が視界を横切る場合があり、後列は通路の低い壁に密着しています。高所が苦手な方は要注意で、人物は小さく大型スクリーン中心です。",
+    "date": "2026-12",
+    "source": {
+      "name": "wahaha（台北ドーム見え方実測）",
       "url": "https://www.wahaha.com.tw/?p=8965"
     }
   },
@@ -77,6 +209,28 @@
     }
   },
   {
+    "block": "508",
+    "rows": [1, 13],
+    "lang": "en",
+    "text": "L5 is the steepest deck in the dome (heads up if you dislike heights). Stair entries open in front of the rows so aisle seats see passing foot traffic, and upper-deck reverb is noticeable—mid-section seats feel best.",
+    "date": "2026-12",
+    "source": {
+      "name": "wahaha (Taipei Dome sightline report)",
+      "url": "https://www.wahaha.com.tw/?p=8965"
+    }
+  },
+  {
+    "block": "508",
+    "rows": [1, 13],
+    "lang": "ja",
+    "text": "L5は会場内で最も急傾斜のスタンドで高所恐怖症の方は要注意。階段出入口が座席前方にあるため通路側は人の往来が気になりやすく、上層特有の残響も出やすいためブロック中段がおすすめです。",
+    "date": "2026-12",
+    "source": {
+      "name": "wahaha（台北ドーム見え方実測）",
+      "url": "https://www.wahaha.com.tw/?p=8965"
+    }
+  },
+  {
     "block": "C8",
     "rows": [1, 15],
     "lang": "zh",
@@ -84,6 +238,28 @@
     "date": "2026-12",
     "source": {
       "name": "VeriTickets（大巨蛋演唱會攻略）",
+      "url": "https://www.veritickets.com/zh-TW/blog/taipei-dome-concert-guide"
+    }
+  },
+  {
+    "block": "C8",
+    "rows": [1, 15],
+    "lang": "en",
+    "text": "The B2 field floor uses reserved chairs on a completely flat surface, so mid-to-back rows are easily blocked by taller standing concertgoers, raised phones, or penlights in front.",
+    "date": "2026-12",
+    "source": {
+      "name": "VeriTickets (Taipei Dome concert guide)",
+      "url": "https://www.veritickets.com/zh-TW/blog/taipei-dome-concert-guide"
+    }
+  },
+  {
+    "block": "C8",
+    "rows": [1, 15],
+    "lang": "ja",
+    "text": "B2アリーナ特区は全席指定でも完全フラットな床面のため、中〜後方は前方の立ち見客の身長やスマホ・ペンライトで視界が遮られやすいです。",
+    "date": "2026-12",
+    "source": {
+      "name": "VeriTickets（台北ドーム攻略ガイド）",
       "url": "https://www.veritickets.com/zh-TW/blog/taipei-dome-concert-guide"
     }
   }

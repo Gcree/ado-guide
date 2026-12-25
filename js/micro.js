@@ -187,12 +187,28 @@
     if (smoothApi) return smoothApi;
     if (!hasWin || reduce() || !window.matchMedia || !matchMedia("(pointer: fine)").matches) return null;
     let tgt = scrollY, cur = scrollY, run = false, raf = 0, last = 0, tw = null;
+    let lastWheelTgt = null, lastWheelScroll = null, lastWheelAt = 0;
     const max = () => document.documentElement.scrollHeight - innerHeight;
+    const canScrollY = (el, dy) => el.scrollHeight > el.clientHeight + 1 && (dy > 0 ? el.scrollTop + el.clientHeight < el.scrollHeight - 1 : el.scrollTop > 0);
     const inner = (el, dy) => {
-      for (; el && el.nodeType === 1 && el !== document.body && el !== document.documentElement; el = el.parentElement) {
-        const oy = getComputedStyle(el).overflowY;
-        if ((oy === "auto" || oy === "scroll") && el.scrollHeight > el.clientHeight + 1 && (dy > 0 ? el.scrollTop + el.clientHeight < el.scrollHeight - 1 : el.scrollTop > 0)) return true;
+      const now = performance.now();
+      if (el === lastWheelTgt && now - lastWheelAt < 250) {
+        if (!lastWheelScroll) return false;
+        if (lastWheelScroll.isConnected && canScrollY(lastWheelScroll, dy)) return true;
       }
+      let found = null;
+      for (let n = el; n && n.nodeType === 1 && n !== document.body && n !== document.documentElement; n = n.parentElement) {
+        if (n.scrollHeight <= n.clientHeight + 1) continue;
+        const oy = getComputedStyle(n).overflowY;
+        if (oy === "auto" || oy === "scroll") {
+          if (!found) found = n;
+          if (canScrollY(n, dy)) {
+            lastWheelTgt = el; lastWheelScroll = n; lastWheelAt = now;
+            return true;
+          }
+        }
+      }
+      lastWheelTgt = el; lastWheelScroll = found; lastWheelAt = now;
       return false;
     };
     const stop = () => {
@@ -230,7 +246,7 @@
     // 不是這裡在捲（鍵盤、拖捲軸、程式捲動）：目標跟著現在的位置
     addEventListener("scroll", () => { if (!run) tgt = cur = scrollY; }, { passive: true });
     addEventListener("hashchange", stop);
-    addEventListener("resize", () => { tgt = Math.min(tgt, max()); });
+    addEventListener("resize", () => { lastWheelTgt = null; lastWheelScroll = null; tgt = Math.min(tgt, max()); });
     const to = y => {
       const b = Math.max(0, Math.min(max(), y)), a = scrollY;
       tw = { a, b, t0: performance.now(), d: Math.min(1400, 600 + Math.abs(b - a) * .18) };

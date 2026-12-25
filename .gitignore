@@ -6,12 +6,6 @@
 dist/
 .playwright-mcp/
 
-# Align tool workdir & venv
-tools/align/work/
-tools/align/.venv/
-
-# Optimize tool workdir
-tools/optimize/work/
 # 建置前自動產生的羅馬拼音（tools/romaji/romaji.mjs）
 song-romaji.json
 node_modules/

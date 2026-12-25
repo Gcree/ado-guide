@@ -394,7 +394,7 @@
     code === "ja"
       ? ""
       : code === "en"
-        ? (s.en && s.en !== s.ja ? s.en : "")
+        ? (s.en && s.en !== s.ja ? s.en : (s.ro && s.ro !== s.ja ? s.ro : ""))
         : (s.zh && s.zh !== s.ja ? s.zh : (s.en && s.en !== s.ja ? s.en : ""));
 
   function songInlineSummary(s, code, pen, tips, lines, T, namePart) {
@@ -411,7 +411,7 @@
     const actNames = (s.acts || []).filter(a => a !== "listen" && ACT_MAP[a]).map(a => t(ACT_MAP[a].name));
     const tie = s.tie ? t(s.tie) : "";
     const album = s.album ? t(s.album) : "";
-    const liveNames = (s.lives || []).map(l => l.concert);
+    const liveNames = (s.lives || []).map(l => t(l.concert));
     const dateSlash = String(s.date || "").replace(/-/g, "/");
     const lenEn = s.len ? ` (${s.len})` : "";
     const lenJa = s.len ? `（${s.len}）` : "";
@@ -427,7 +427,7 @@
           ? "No live penlight color on record yet: leave it to central control if the venue uses it, otherwise follow the stage lighting or the crowd."
           : `Recommended concert penlight color: ${(safePen.words || []).join(", ")}.`,
         safeTips.length
-          ? `Main audience participation${actNames.length ? ` (${actNames.join(", ")})` : ""}${cheerLines ? ` across ${cheerLines} cued lyric lines` : ""}: ${safeTips.join("; ")}.`
+          ? `Main audience participation${actNames.length ? ` (${actNames.join(", ")})` : ""}${cheerLines ? ` across ${cheerLines} cued lyric ${cheerLines === 1 ? "line" : "lines"}` : ""}: ${safeTips.join("; ")}.`
           : (s.free
             ? "There is no fixed chant or clap routine for this track—sway your penlight naturally to the beat and enjoy Ado's vocals."
             : s.upcoming

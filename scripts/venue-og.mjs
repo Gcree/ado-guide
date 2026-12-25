@@ -95,24 +95,47 @@ for (const f of fs.readdirSync(path.join(root, "venues")).filter(f => f.endsWith
   const tour = real || TOURS.find(t => t.active && (((PRODUCTIONS[t.production || t.id] || {}).venues || {})[venue.id] || {}).demo);
   const prod = tour && PRODUCTIONS[tour.production || tour.id] && V.forVenue(PRODUCTIONS[tour.production || tour.id], venue);
   if (!prod) continue;
-  const out = path.join(root, "assets/venue-og", venue.id);
-  fs.mkdirSync(out, { recursive: true });
-  for (const old of fs.readdirSync(out)) fs.unlinkSync(path.join(out, old));
+  const ogRoot = path.join(root, "assets/venue-og");
+  fs.mkdirSync(ogRoot, { recursive: true });
+  const out = path.join(ogRoot, venue.id);
+  const tmp = path.join(ogRoot, `.${venue.id}.tmp-${process.pid}`);
+  const bak = path.join(ogRoot, `.${venue.id}.bak-${process.pid}`);
+  fs.rmSync(tmp, { recursive: true, force: true });
+  fs.mkdirSync(tmp, { recursive: true });
   const seats = V.allSeats(venue, prod);
   const names = `${venue.name.ja} · ${venue.name.en}`, tag = "3D SEAT VIEW · ado.kuti.cc";
-  fs.writeFileSync(path.join(out, "index.jpg"), await shoot(`${BASE}venue/${venue.id}/`, [venue.name.ja, venue.name.en, tag]));
-  n++;
-  // 示意場館（沒有場次）只做總覽一張：大巨蛋、世運各有兩百多區，每區一張太慢、太佔空間（使用者 2026-12-11 決定）；
-  //   沒有分區圖的場館不做每區分享頁（build.mjs 的 shareBlocks 只挑有圖的區），分享座位連結時用總覽圖
-  if (!real) { console.log(` ${venue.id}（示意，只做總覽）`); continue; }
-  for (const b of [...new Set(seats.map(s => s.block))]) {
-    const s = V.blockSeat(seats, b), code = V.seatCode(s);
-    const label = s.kind === "floor" ? `ARENA ${b}` : `BLOCK ${V.blockName(venue, b)}`;
-    fs.writeFileSync(path.join(out, `${b.toLowerCase()}.jpg`), await shoot(`${BASE}venue/${venue.id}/?seat=${code}`, [label, names, `${code} · ${tag}`]));
+  try {
+    fs.writeFileSync(path.join(tmp, "index.jpg"), await shoot(`${BASE}venue/${venue.id}/`, [venue.name.ja, venue.name.en, tag]));
     n++;
-    process.stdout.write(".");
+    // 示意場館（沒有場次）只做總覽一張：大巨蛋、世運各有兩百多區，每區一張太慢、太佔空間（使用者 2026-12-11 決定）；
+    //   沒有分區圖的場館不做每區分享頁（build.mjs 的 shareBlocks 只挑有圖的區），分享座位連結時用總覽圖
+    if (!real) {
+      console.log(` ${venue.id}（示意，只做總覽）`);
+    } else {
+      for (const b of [...new Set(seats.map(s => s.block))]) {
+        const s = V.blockSeat(seats, b), code = V.seatCode(s);
+        const label = s.kind === "floor" ? `ARENA ${b}` : `BLOCK ${V.blockName(venue, b)}`;
+        fs.writeFileSync(path.join(tmp, `${b.toLowerCase()}.jpg`), await shoot(`${BASE}venue/${venue.id}/?seat=${code}`, [label, names, `${code} · ${tag}`]));
+        n++;
+        process.stdout.write(".");
+      }
+      console.log(` ${venue.id}`);
+    }
+    // 全部截圖成功後再原子替換目標目錄，避免中途失敗刪掉既有已提交的 OG 圖
+    fs.rmSync(bak, { recursive: true, force: true });
+    const hadOut = fs.existsSync(out);
+    if (hadOut) fs.renameSync(out, bak);
+    try {
+      fs.renameSync(tmp, out);
+    } catch (swapErr) {
+      if (hadOut && !fs.existsSync(out) && fs.existsSync(bak)) fs.renameSync(bak, out);
+      throw swapErr;
+    }
+    if (hadOut) fs.rmSync(bak, { recursive: true, force: true });
+  } catch (err) {
+    fs.rmSync(tmp, { recursive: true, force: true });
+    throw err;
   }
-  console.log(` ${venue.id}`);
 }
 console.log(`存了 ${n} 張到 assets/venue-og/`);
 await browser.close();

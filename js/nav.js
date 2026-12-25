@@ -104,7 +104,7 @@
   // 首屏交錯彈簧浮現（獨立頁：場館列表、攻略、巡演；返回上一頁時由 MICRO.enter 自動略過）
   if (window.ADO_MICRO && window.ADO_MICRO.enter) {
     var kickEnter = function () {
-      var els = document.querySelectorAll(".venue-card, .home-links-grid > li, .guide-hero-copy, .tour-hero-copy, .vh-item");
+      var els = document.querySelectorAll(".venue-card, .home-links-grid > li, .tour-hero-copy");
       if (els.length) window.ADO_MICRO.enter(els);
     };
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", kickEnter, { once: true });

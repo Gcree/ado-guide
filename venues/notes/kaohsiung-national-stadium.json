@@ -11,6 +11,28 @@
     }
   },
   {
+    "block": "V09",
+    "rows": [1, 4],
+    "lang": "en",
+    "text": "Section V has very few rows (V09 has just 4 rows) with clean, unobstructed tiered sightlines of the whole stage. You will still rely on the big screens for close-up details; entry is usually via Gate C or D.",
+    "date": "2026-12",
+    "source": {
+      "name": "TWConcertView (Kaohsiung Stadium report)",
+      "url": "https://twconcertview.com/venue/kaohsiung-national-stadium-center-stage/"
+    }
+  },
+  {
+    "block": "V09",
+    "rows": [1, 4],
+    "lang": "ja",
+    "text": "Vエリアは列数が少なく（V09は実測4列のみ）、段差のおかげで遮りのない視界でステージ全体を見渡せます。距離があるため細部は大型スクリーン中心になり、入場は主にC・Dゲートです。",
+    "date": "2026-12",
+    "source": {
+      "name": "TWConcertView（高雄国家体育場レポ）",
+      "url": "https://twconcertview.com/venue/kaohsiung-national-stadium-center-stage/"
+    }
+  },
+  {
     "block": "G21",
     "rows": [1, 10],
     "lang": "zh",
@@ -18,6 +40,28 @@
     "date": "2026-12",
     "source": {
       "name": "TWConcertView（世運主場館實測）",
+      "url": "https://twconcertview.com/venue/kaohsiung-national-stadium-center-stage/"
+    }
+  },
+  {
+    "block": "G21",
+    "rows": [1, 10],
+    "lang": "en",
+    "text": "Row 1 in Section G has generous legroom before the railing and a full view of the main screen (enter via Gate G). Side stands look at the stage from a steep angle, so stage wing rigging or delay towers can occasionally intrude.",
+    "date": "2026-12",
+    "source": {
+      "name": "TWConcertView (Kaohsiung Stadium report)",
+      "url": "https://twconcertview.com/venue/kaohsiung-national-stadium-center-stage/"
+    }
+  },
+  {
+    "block": "G21",
+    "rows": [1, 10],
+    "lang": "ja",
+    "text": "Gエリア1列目は手すりまでの間隔が広く、大型スクリーンも遮られず見えます（Gゲート入場）。サイドスタンドはステージを斜めに見る角度が強いため、袖の機材やディレイタワーの位置には注意が必要です。",
+    "date": "2026-12",
+    "source": {
+      "name": "TWConcertView（高雄国家体育場レポ）",
       "url": "https://twconcertview.com/venue/kaohsiung-national-stadium-center-stage/"
     }
   },
@@ -33,6 +77,28 @@
     }
   },
   {
+    "block": "E16",
+    "rows": [1, 20],
+    "lang": "en",
+    "text": "Section E faces the stadium head-on for a panoramic view of the lighting and penlight sea (enter via Gate E). Because the stadium is semi-open, evening breezes in fall and winter can be strong—bring a windbreaker.",
+    "date": "2026-12",
+    "source": {
+      "name": "JOHO Hotel (Kaohsiung Stadium guide)",
+      "url": "https://johohotel.com/tour/158.html"
+    }
+  },
+  {
+    "block": "E16",
+    "rows": [1, 20],
+    "lang": "ja",
+    "text": "Eエリアは会場全体を正面から一望でき、照明やペンライトの海を存分に楽しめます（Eゲート入場）。半開放型スタジアムのため夜間や秋冬は風が強く、防風の上着があると安心です。",
+    "date": "2026-12",
+    "source": {
+      "name": "JOHO Hotel（高雄国家体育場ガイド）",
+      "url": "https://johohotel.com/tour/158.html"
+    }
+  },
+  {
     "block": "E25",
     "rows": [1, 20],
     "lang": "zh",
@@ -44,6 +110,28 @@
     }
   },
   {
+    "block": "E25",
+    "rows": [1, 20],
+    "lang": "en",
+    "text": "The upper stands are steep and very far from the stage (performers look tiny), so you mostly take in the big screens, fireworks, and full-stadium lights. Wind is noticeably stronger up on the open upper tier.",
+    "date": "2026-12",
+    "source": {
+      "name": "PTT MayDay board (stadium stand review)",
+      "url": "https://www.pttweb.cc/bbs/MayDay/M.1314360159.A.07C"
+    }
+  },
+  {
+    "block": "E25",
+    "rows": [1, 20],
+    "lang": "ja",
+    "text": "上層スタンドは傾斜が急でステージからかなり遠く（人物は豆粒サイズ）、大型スクリーンと会場全体の花火・光の海を楽しむ席になります。半開放型の高所なので風を強く感じやすいです。",
+    "date": "2026-12",
+    "source": {
+      "name": "PTT MayDay板（高雄スタジアム座席レポ）",
+      "url": "https://www.pttweb.cc/bbs/MayDay/M.1314360159.A.07C"
+    }
+  },
+  {
     "block": "E4",
     "rows": [1, 12],
     "lang": "zh",
@@ -51,6 +139,28 @@
     "date": "2026-12",
     "source": {
       "name": "聯合報 UDN Style（世運現場報導）",
+      "url": "https://style.udn.com/style/story/8065/7041585"
+    }
+  },
+  {
+    "block": "E4",
+    "rows": [1, 12],
+    "lang": "en",
+    "text": "The field floor is completely flat, so once people stand and raise penlights or phones, mid-to-rear floor rows can have their view of the main stage heavily blocked (entry usually via Gate B or F).",
+    "date": "2026-12",
+    "source": {
+      "name": "UDN Style (Kaohsiung Stadium report)",
+      "url": "https://style.udn.com/style/story/8065/7041585"
+    }
+  },
+  {
+    "block": "E4",
+    "rows": [1, 12],
+    "lang": "ja",
+    "text": "アリーナ席は完全なフラット構造のため、開演後に前方が立ったりペンライト等を掲げたりすると、中〜後方はメインステージの視界が大きく遮られやすいです（入場は主にB・Fゲート）。",
+    "date": "2026-12",
+    "source": {
+      "name": "聯合報 UDN Style（高雄スタジアム現地記事）",
       "url": "https://style.udn.com/style/story/8065/7041585"
     }
   }

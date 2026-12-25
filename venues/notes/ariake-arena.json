@@ -11,6 +11,28 @@
     }
   },
   {
+    "block": "B",
+    "rows": [14, 16],
+    "lang": "en",
+    "text": "Front rows of 2F Block B balance height and distance well with a clear naked-eye stage view (GATE 2/3), usually clearer than rear floor seats. Seats right by the stage edge may have slight side obstruction.",
+    "date": "2026-12",
+    "source": {
+      "name": "chipisblog (Ariake seating guide)",
+      "url": "https://chipisblog.com/ariakearena-zaseki/"
+    }
+  },
+  {
+    "block": "B",
+    "rows": [14, 16],
+    "lang": "ja",
+    "text": "2F Bブロック前方は高さと距離のバランスが良く、メインステージを肉眼ではっきり見渡せます（GATE 2・3入場）。フラットなアリーナ後方より視界が開けやすい一方、ステージ寄りの端はやや見切れの可能性があります。",
+    "date": "2026-12",
+    "source": {
+      "name": "chipisblog（有明アリーナ座席まとめ）",
+      "url": "https://chipisblog.com/ariakearena-zaseki/"
+    }
+  },
+  {
     "block": "D",
     "rows": [20, 26],
     "lang": "zh",
@@ -18,6 +40,28 @@
     "date": "2026-12",
     "source": {
       "name": "chipisblog（有明座席整理）",
+      "url": "https://chipisblog.com/ariakearena-zaseki/"
+    }
+  },
+  {
+    "block": "D",
+    "rows": [20, 26],
+    "lang": "en",
+    "text": "Even toward the back of 2F Block D (around row 24, GATE 9), the stage feels closer than expected. The tiered step height between rows is generous, so people in front rarely block your view.",
+    "date": "2026-12",
+    "source": {
+      "name": "chipisblog (Ariake seating guide)",
+      "url": "https://chipisblog.com/ariakearena-zaseki/"
+    }
+  },
+  {
+    "block": "D",
+    "rows": [20, 26],
+    "lang": "ja",
+    "text": "2F Dブロックは後方（24列前後・GATE 9入場）でも想像以上にステージを近く感じます。前後列の段差がしっかりあり、前の人の頭で視界が遮られにくいブロックです。",
+    "date": "2026-12",
+    "source": {
+      "name": "chipisblog（有明アリーナ座席まとめ）",
       "url": "https://chipisblog.com/ariakearena-zaseki/"
     }
   },
@@ -33,6 +77,28 @@
     }
   },
   {
+    "block": "G",
+    "rows": [1, 10],
+    "lang": "en",
+    "text": "3F Block G faces the end stage head-on (GATE 14). Because 2F Block C below is shallow, row 1 has a sweeping full-arena view; row 6 sits right behind the cross aisle with almost zero obstruction—great for stage formations and penlight seas.",
+    "date": "2026-12",
+    "source": {
+      "name": "chipisblog (Ariake seating guide)",
+      "url": "https://chipisblog.com/ariakearena-zaseki/"
+    }
+  },
+  {
+    "block": "G",
+    "rows": [1, 10],
+    "lang": "ja",
+    "text": "3F Gブロックはエンドステージ正面（GATE 14入場）。下の2F Cブロックが浅いため1列目は開放感抜群で、6列目は横通路のすぐ後ろで視界がほぼ遮られません。演出全体やペンライトの海を楽しむのに最適です。",
+    "date": "2026-12",
+    "source": {
+      "name": "chipisblog（有明アリーナ座席まとめ）",
+      "url": "https://chipisblog.com/ariakearena-zaseki/"
+    }
+  },
+  {
     "block": "F",
     "rows": [5, 14],
     "lang": "zh",
@@ -44,6 +110,28 @@
     }
   },
   {
+    "block": "F",
+    "rows": [5, 14],
+    "lang": "en",
+    "text": "4F Block F sits high up (up to rows 13–14), offering a wide overview of the lighting and penlight sea. Because it is far from the stage and binoculars are banned at Ado shows, you will mostly watch the big screens.",
+    "date": "2026-12",
+    "source": {
+      "name": "Toyosu.tokyo (Ariake report)",
+      "url": "https://toyosu.tokyo/event/ariake-arena-sheet-and-stage/"
+    }
+  },
+  {
+    "block": "F",
+    "rows": [5, 14],
+    "lang": "ja",
+    "text": "4F Fブロックは高所から見下ろすエリア（最上段は13〜14列前後）。会場全体の照明やペンライトの海を一望できますが、ステージからは遠いため基本は大型スクリーン中心になります（双眼鏡は持ち込み禁止）。",
+    "date": "2026-12",
+    "source": {
+      "name": "とよすと（有明アリーナ現地レポ）",
+      "url": "https://toyosu.tokyo/event/ariake-arena-sheet-and-stage/"
+    }
+  },
+  {
     "block": "C2",
     "rows": [1, 13],
     "lang": "zh",
@@ -51,6 +139,28 @@
     "date": "2026-12",
     "source": {
       "name": "watagame（有明視野筆記）",
+      "url": "https://watagame.hateblo.jp/entry/a-arena"
+    }
+  },
+  {
+    "block": "C2",
+    "rows": [1, 13],
+    "lang": "en",
+    "text": "The 1F arena floor is completely flat, so mid-to-back rows are easily blocked by taller people in front. Back floor seats often feel less clear than front rows of the 2F tiered stands.",
+    "date": "2026-12",
+    "source": {
+      "name": "watagame (Ariake sightline notes)",
+      "url": "https://watagame.hateblo.jp/entry/a-arena"
+    }
+  },
+  {
+    "block": "C2",
+    "rows": [1, 13],
+    "lang": "ja",
+    "text": "1Fアリーナ席は完全なフラット構造のため、中盤〜後方は前の人の身長次第で視界が遮られやすいです。後方ブロックだと、段差のある2Fスタンド前方のほうがステージを見やすいと感じることが多いです。",
+    "date": "2026-12",
+    "source": {
+      "name": "watagame（有明アリーナ見え方メモ）",
       "url": "https://watagame.hateblo.jp/entry/a-arena"
     }
   }

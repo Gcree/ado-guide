@@ -32,7 +32,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.npm
-          key: ${{ runner.os }}-npm-${{ hashFiles('package.json') }}
+          key: ${{ runner.os }}-npm-${{ hashFiles('package-lock.json') }}
           restore-keys: |
             ${{ runner.os }}-npm-
       - name: Detect changed areas
@@ -47,18 +47,18 @@ jobs:
           CHANGED=$(git diff --name-only "${{ github.event.before }}" "${{ github.sha }}")
           echo "Changed files:"
           echo "$CHANGED"
-          if echo "$CHANGED" | grep -Eq '^(index\.html|app\.js|style\.css|i18n\.js|sw\.js|manifest\.webmanifest|apple-previews\.js|karaoke-sources\.js|package\.json|js/|shared/|scripts/|venues/|assets/|\.github/workflows/pages\.yml)'; then
+          if echo "$CHANGED" | grep -Eq '^(index\.html|app\.js|style\.css|i18n\.js|guide-data\.js|tours\.js|sw\.js|manifest\.webmanifest|apple-previews\.js|karaoke-sources\.js|package\.json|package-lock\.json|js/|shared/|scripts/|venues/|productions/|tools/romaji/|assets/|\.github/workflows/pages\.yml)'; then
             echo "ui=true" >> "$GITHUB_OUTPUT"
           else
             echo "ui=false" >> "$GITHUB_OUTPUT"
           fi
-          if echo "$CHANGED" | grep -Eq '^(tools/stage3d/|assets/(stage3d|venue3d)\.js|venues/|productions/|scripts/check-stage3d\.mjs)'; then
+          if echo "$CHANGED" | grep -Eq '^(tools/stage3d/|assets/venue3d\.js|shared/venue\.js|shared/director\.js|venues/|productions/|scripts/check-stage3d\.mjs)'; then
             echo "stage3d=true" >> "$GITHUB_OUTPUT"
           else
             echo "stage3d=false" >> "$GITHUB_OUTPUT"
           fi
       - name: Install dependencies
-        run: npm install --no-package-lock
+        run: npm ci
       - name: Check data
         run: npm run check
       - name: Cache stage3d npm
@@ -86,6 +86,13 @@ jobs:
         run: npm run romaji
       - name: Build
         run: npm run build
+      - name: Upload dist for UI test
+        if: steps.changes.outputs.ui == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist-site
+          path: dist
+          retention-days: 1
       - name: Upload Pages artifact
         if: github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@v5
@@ -108,7 +115,7 @@ jobs:
         uses: actions/deploy-pages@v5
 
   # 畫面冒煙測試：與 deploy 平行跑（不卡 main 上線，PR 仍會擋合併）；純改歌單／歌詞資料時跳過
-  # 3D 場館頁冒煙測試（npm run test:venue）不在這裡跑：CI 無顯卡，改到場館、3D 時在本機跑（見 CLAUDE.md）
+  # 直接下載 build 好的 dist/（含 romaji 與完整 git blame lastmod），並跑 UI 測試與無 WebGL 的 2D 場館測試（3D WebGL 改動仍於本機跑 npm run test:venue）
   ui-test:
     needs: build
     if: needs.build.outputs.ui == 'true'
@@ -124,11 +131,11 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.npm
-          key: ${{ runner.os }}-npm-${{ hashFiles('package.json') }}
+          key: ${{ runner.os }}-npm-${{ hashFiles('package-lock.json') }}
           restore-keys: |
             ${{ runner.os }}-npm-
       - name: Install dependencies
-        run: npm install --no-package-lock
+        run: npm ci
       - name: Playwright version
         id: pw-ver
         run: echo "v=$(node -p "require('playwright/package.json').version")" >> "$GITHUB_OUTPUT"
@@ -138,8 +145,11 @@ jobs:
         with:
           path: ~/.cache/ms-playwright
           key: ${{ runner.os }}-playwright-${{ steps.pw-ver.outputs.v }}
-      - name: Build
-        run: npm run build
+      - name: Download built dist
+        uses: actions/download-artifact@v4
+        with:
+          name: dist-site
+          path: dist
       - name: Install Playwright browser
         if: steps.pw-cache.outputs.cache-hit != 'true'
         run: npx playwright install --with-deps chromium-headless-shell
@@ -150,3 +160,8 @@ jobs:
         env:
           UI_TEST_CONCURRENCY: "4"
         run: npm run test:ui
+      - name: Venue 2D test (no WebGL)
+        env:
+          VENUE_NO_GL: "1"
+          VENUE_TEST_CONCURRENCY: "4"
+        run: npm run test:venue

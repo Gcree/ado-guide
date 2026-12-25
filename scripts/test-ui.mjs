@@ -135,9 +135,14 @@ await test("首頁（落地頁）：入口卡、新手須知重點、常見問�
   // 規定卡整張都能點（不只標題）：先切到「不能帶望遠鏡」那張，再點說明文字也會到新手須知頁那一條
   await page.waitForFunction(() => !document.getElementById("reportDlg").open);
   await page.click('#homeNotes [data-hnc-to="1"]');
-  await page.waitForTimeout(500);
+  await page.waitForFunction(() => document.querySelector('[data-rule="rule-binoculars"]')?.getAttribute("data-pos") === "center");
   await page.locator('[data-rule="rule-binoculars"]').scrollIntoViewIfNeeded();
-  await page.waitForTimeout(300);
+  await page.waitForFunction(() => {
+    const el = document.querySelector('[data-rule="rule-binoculars"] .hn-body');
+    if (!el) return false;
+    const r = el.getBoundingClientRect();
+    return r.width > 0 && r.height > 0 && el.getAnimations().every(a => a.playState !== "running");
+  });
   const bodyBox = await page.locator('[data-rule="rule-binoculars"] .hn-body').boundingBox();
   await page.mouse.click(bodyBox.x + bodyBox.width / 2, bodyBox.y + bodyBox.height / 2);
   await page.waitForURL(/\/guide\/#rule-binoculars$/);
@@ -457,9 +462,10 @@ await test("現場版：Live 用現場版歌詞、MV 用 MV 版歌詞", async pa
   assert.equal(await page.getAttribute('[data-video-source="live"]', "aria-pressed"), "true");
   const t0 = await seekTo();
   assert.ok(Math.abs(t0 - tLive) < 1, `Live 要用現場版歌詞的時間（第 6 句應在 ${tLive} 秒，實際跳到 ${t0.toFixed(2)} 秒）`);
+  await page.evaluate(() => { window.__prevLn = document.querySelector("#lines .ln"); });
   await page.click('[data-video-source="mv"]');
   assert.equal(await page.getAttribute('[data-video-source="mv"]', "aria-pressed"), "true");
-  await page.waitForTimeout(300);
+  await page.waitForFunction(() => document.querySelector("#lines .ln") && document.querySelector("#lines .ln") !== window.__prevLn);
   const t1 = await seekTo();
   assert.ok(Math.abs(t1 - tMv) < 1, `切到 MV 要用 MV 版歌詞的時間（第 6 句應在 ${tMv} 秒，實際跳到 ${t1.toFixed(2)} 秒）`);
 });
@@ -567,9 +573,11 @@ await test("首頁主視覺：撐滿一個畫面、「練這首」打開正中�
 });
 
 await test("加入主畫面提示：主視覺搜尋欄還在畫面上時不出來，捲過去才出來", async page => {
+  await page.clock.install();
   await page.goto(BASE);
-  await page.waitForTimeout(3200);
+  await page.clock.fastForward(3000);
   assert.equal(await page.isVisible("#pwaToast"), false, "提示不應蓋住主視覺的搜尋欄");
+  await page.clock.resume();
   await page.evaluate(() => scrollTo(0, document.querySelector(".hero").getBoundingClientRect().bottom + scrollY));
   await page.waitForFunction(() => document.getElementById("pwaToast").classList.contains("show"));
 });
@@ -592,7 +600,7 @@ await test("英文版：介面翻譯", async page => {
 await test("手機版面：首頁和歌曲頁沒有橫向捲動", async page => {
   for (const url of ["", "songs/", "#usseewa", "jp/#show"]) {
     await page.goto(BASE + url);
-    await page.waitForTimeout(300);
+    await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
     const [sw, cw] = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]);
     assert.ok(sw <= cw, `${url || "首頁"}：scrollWidth ${sw} > ${cw}`);
   }
@@ -685,21 +693,23 @@ await test("Live / MV 切換：#usseewa 切換 #videoSourcePill 正確更新歌�
   const tLive = await seekLine48();
   assert.ok(Math.abs(tLive - 167.96) < 0.8, `Live 第 49 句應在 167.96s 附近，實際 ${tLive.toFixed(2)}s`);
 
+  await page.evaluate(() => { window.__prevLn = document.querySelector("#lines .ln"); });
   await page.click('[data-video-source="mv"]');
   await page.waitForFunction(() =>
     document.querySelector('[data-video-source="mv"]')?.getAttribute("aria-pressed") === "true" &&
-    /Qp3b-RXtz4w/.test(document.getElementById("ytLink2")?.getAttribute("href") || "")
+    /Qp3b-RXtz4w/.test(document.getElementById("ytLink2")?.getAttribute("href") || "") &&
+    document.querySelector("#lines .ln") && document.querySelector("#lines .ln") !== window.__prevLn
   );
-  await page.waitForTimeout(250);
   const tMv = await seekLine48();
   assert.ok(Math.abs(tMv - 166.72) < 0.8, `MV 第 49 句應在 166.72s 附近，實際 ${tMv.toFixed(2)}s`);
 
+  await page.evaluate(() => { window.__prevLn = document.querySelector("#lines .ln"); });
   await page.click('[data-video-source="live"]');
   await page.waitForFunction(() =>
     document.querySelector('[data-video-source="live"]')?.getAttribute("aria-pressed") === "true" &&
-    /8dnjqzodjgo/.test(document.getElementById("ytLink2")?.getAttribute("href") || "")
+    /8dnjqzodjgo/.test(document.getElementById("ytLink2")?.getAttribute("href") || "") &&
+    document.querySelector("#lines .ln") && document.querySelector("#lines .ln") !== window.__prevLn
   );
-  await page.waitForTimeout(250);
   const tLiveBack = await seekLine48();
   assert.ok(Math.abs(tLiveBack - 167.96) < 0.8, `切回 Live 第 49 句應在 167.96s 附近，實際 ${tLiveBack.toFixed(2)}s`);
 });
@@ -956,8 +966,13 @@ checkSync("建置產物檢查：多語 manifest、字型剝離、karaoke JSON、
     for (const need of ['id="tourStage"', 'id="tourTumble"', 'id="tourCountData"', 'id="tourLocal"', 'id="tourLanyard"', 'id="tourWarm"', 'id="tourSetDlg"']) assert.equal(th.includes(need), true, `${rel} 應含 ${need}`);
     assert.equal((th.match(/class="tour-pass"/g) || []).length, 6, `${rel} 應有 6 張通行證`);
     for (const bad of ['id="tourRail"', 'id="tourFab"', "tour-foot-cta", 'class="tour-tape"', 'class="tour-route"', 'class="tour-crumb"']) assert.equal(th.includes(bad), false, `${rel} 不應再有 ${bad}`);
+    // CSS 拆分：巡演頁應載入 core.css + tour.css，不載入整包 style.css
+    assert.equal(/href="[^"]*(?:^|\/)style\.css(?:\?|"|$)/.test(th), false, `${rel} 不應載入整包 style.css`);
+    assert.equal(/href="(?:\.\.\/)?core\.css\?v=/.test(th), true, `${rel} 應載入 core.css`);
+    assert.equal(/href="(?:\.\.\/)?tour\.css\?v=/.test(th), true, `${rel} 應載入 tour.css`);
   }
   assert.equal(showSongHtml.includes('id="tourBanner"'), false, "歌曲頁不應夾帶隱藏的首頁巡演橫幅");
+  assert.equal(showSongHtml.includes('<h4 class="rel-title"'), false, "歌曲頁關聯曲標題不應跳級使用 h4.rel-title");
 });
 
 // 搜尋結果上看得到的字：<title>、description 解開 HTML 實體後的長度
@@ -990,8 +1005,14 @@ checkSync("攻略＆手燈小抄（guide/）：三語輸出、sitemap、hreflang
     }
     // guide/ 只有一層：中文、英文、日文的 <base> 都是回到該語言根目錄的 ../
     assert.equal(h.includes('<base href="../">'), true, `${p.rel} 的 <base> 應為 ../`);
-    assert.equal(/href="(?:\.\.\/)?style\.css\?v=/.test(h), true, `${p.rel} 應載入 style.css`);
-    if (p.code !== "zh") assert.equal(h.includes('href="../style.css?v='), true, `${p.rel} 的 style.css 應往上一層找`);
+    // CSS 拆分：攻略頁應載入 core.css + guide.css，不載入整包 style.css
+    assert.equal(/href="[^"]*(?:^|\/)style\.css(?:\?|"|$)/.test(h), false, `${p.rel} 不應載入整包 style.css`);
+    assert.equal(/href="(?:\.\.\/)?core\.css\?v=/.test(h), true, `${p.rel} 應載入 core.css`);
+    assert.equal(/href="(?:\.\.\/)?guide\.css\?v=/.test(h), true, `${p.rel} 應載入 guide.css`);
+    if (p.code !== "zh") {
+      assert.equal(h.includes('href="../core.css?v='), true, `${p.rel} 的 core.css 應往上一層找`);
+      assert.equal(h.includes('href="../guide.css?v='), true, `${p.rel} 的 guide.css 應往上一層找`);
+    }
     for (const [code, href] of Object.entries(p.langHref)) {
       assert.match(h, new RegExp(`data-lang-link="${code}"[^>]*href="${href.replace(/[./]/g, "\\$&")}"`), `${p.rel} 語言切換 ${code} 應連到 ${href}`);
     }
@@ -1178,7 +1199,14 @@ await test("巡演專頁（tour/utattemita-2027/）：首頁橫幅導流、倒�
   assert.match(page.url(), /\/tour\/utattemita-2027\/$/, "拖曳轉環不應進歌曲頁");
   // 通行證：點旁邊那張會滑到正中間；點正中間那張翻面（背面才可操作），Esc 翻回來
   await page.evaluate(() => document.getElementById("tourLanyard").scrollIntoView({ block: "center" }));
-  await page.waitForTimeout(1200);
+  await page.waitForFunction(() => {
+    const el = document.querySelector("#show-osaka-1 .tour-pass");
+    if (!el) return false;
+    const r = el.getBoundingClientRect();
+    const prev = window.__lyLastX;
+    window.__lyLastX = r.left;
+    return r.width > 0 && typeof prev === "number" && Math.abs(r.left - prev) < 0.5;
+  });
   await page.click("#show-osaka-1 .tour-pass");
   await page.waitForFunction(() => document.querySelectorAll(".ly-dot")[2].classList.contains("is-on"));
   await page.click("#show-osaka-1 .ps-flip");
@@ -1464,14 +1492,17 @@ await test("攻略＆手燈小抄（桌機版面）：規定兩張禁令＋三�
 await test("無障礙（A11y）稽核：圖片 alt、按鈕名稱、表單標籤、跳轉連結與 axe-core", async page => {
   const axeMod = await import("@axe-core/playwright").catch(() => null);
   const AxeBuilder = axeMod?.AxeBuilder || axeMod?.default || null;
-  if (!AxeBuilder) console.log("    (未安裝 @axe-core/playwright，執行內建 DOM A11y 稽核)");
+  if (!AxeBuilder) {
+    if (process.env.CI) throw new Error("CI 環境必須載入 @axe-core/playwright 執行無障礙稽核");
+    console.log("    (未安裝 @axe-core/playwright，執行內建 DOM A11y 稽核)");
+  }
 
-  const auditPage = async (label) => {
+  const auditPage = async (label, { checkSkipLink = true } = {}) => {
     // 滑鼠移到角落：前一步點選單留下的游標位置，換頁後可能剛好停在某顆按鈕上，量到的是滑過時的顏色
     await page.mouse.move(0, 0);
     // 主視覺的字、搜尋建議選單打開時都會淡入；等會停的動畫播完再量對比，不然會量到半透明的字
     await page.waitForFunction(() => document.getAnimations().every(a => a.playState !== "running" || a.effect?.getTiming().iterations === Infinity));
-    const issues = await page.evaluate(() => {
+    const issues = await page.evaluate(needSkip => {
       const errs = [];
       const isShown = el => {
         if (!el || el.closest("[hidden]")) return false;
@@ -1499,12 +1530,14 @@ await test("無障礙（A11y）稽核：圖片 alt、按鈕名稱、表單標籤
         const hasAria = (inp.getAttribute("aria-label") || inp.getAttribute("aria-labelledby") || "").trim();
         if (!hasFor && !hasWrap && !hasAria) errs.push(`表單欄位缺少 label: ${inp.outerHTML.slice(0, 80)}`);
       }
-      const skip = document.querySelector(".skip-link");
-      if (!skip || skip.getAttribute("href") !== "#main" || !document.getElementById("main")) {
-        errs.push("缺少有效的 .skip-link -> #main");
+      if (needSkip) {
+        const skip = document.querySelector(".skip-link");
+        if (!skip || skip.getAttribute("href") !== "#main" || !document.getElementById("main")) {
+          errs.push("缺少有效的 .skip-link -> #main");
+        }
       }
       return errs;
-    });
+    }, checkSkipLink);
     assert.deepEqual(issues, [], `${label} A11y 問題：\n${issues.join("\n")}`);
 
     if (AxeBuilder) {
@@ -1531,6 +1564,12 @@ await test("無障礙（A11y）稽核：圖片 alt、按鈕名稱、表單標籤
   await page.waitForFunction(() => document.querySelectorAll("#glass .glass-card").length > 0);
   await auditPage("首頁");
 
+  await page.click("#barMenuBtn");
+  await page.waitForFunction(() => !document.getElementById("barMenuPop").hidden);
+  await auditPage("首頁（#barMenuPop 選單展開）");
+  await page.keyboard.press("Escape");
+  await page.waitForFunction(() => document.getElementById("barMenuPop").hidden);
+
   await page.fill("#q", "a");
   await page.waitForFunction(() => !document.getElementById("heroSuggest").hidden && document.querySelectorAll("#heroSuggestList .qs-item").length > 0);
   await auditPage("首頁（深色快速搜尋展開）");
@@ -1543,8 +1582,20 @@ await test("無障礙（A11y）稽核：圖片 alt、按鈕名稱、表單標籤
   await page.waitForFunction(() => !document.getElementById("heroSuggest").hidden && document.querySelectorAll("#heroSuggestList .qs-item").length > 0);
   await auditPage("首頁（淺色快速搜尋展開）");
 
+  await page.evaluate(() => localStorage.setItem("theme", "dark"));
+  for (const [route, lbl] of [["en/", "英文首頁 en/"], ["jp/", "日文首頁 jp/"]]) {
+    await page.goto(BASE + route);
+    await page.waitForFunction(() => document.querySelectorAll("#glass .glass-card").length > 0);
+    await auditPage(lbl);
+  }
+
   await openSong(page, "#usseewa");
   await auditPage("歌曲頁 #usseewa");
+  await page.click("#dockMore");
+  await page.waitForFunction(() => document.getElementById("moreDlg").open);
+  await auditPage("歌曲頁 #usseewa（#moreDlg 展開）");
+  await page.keyboard.press("Escape");
+  await page.waitForFunction(() => !document.getElementById("moreDlg").open);
 
   await page.goto(BASE + "#gerende");
   await page.waitForFunction(() =>
@@ -1563,6 +1614,19 @@ await test("無障礙（A11y）稽核：圖片 alt、按鈕名稱、表單標籤
   await page.goto(BASE + "guide/");
   await page.waitForFunction(() => document.documentElement.dataset.theme === "light");
   await auditPage("攻略頁 guide/（淺色）");
+
+  await page.evaluate(() => localStorage.setItem("theme", "dark"));
+  await page.goto(BASE + "tour/utattemita-2027/");
+  await page.waitForFunction(() => Boolean(document.getElementById("tourH")));
+  await auditPage("巡演專頁 tour/utattemita-2027/");
+
+  await page.goto(BASE + "venue/");
+  await page.waitForFunction(() => document.querySelectorAll(".venue-card").length > 0);
+  await auditPage("場館列表頁 venue/");
+
+  await page.goto(BASE + "venue/ariake-arena/?seat=D-20-70");
+  await page.waitForFunction(() => Boolean(document.getElementById("venueSeatName")?.textContent.trim()));
+  await auditPage("3D 場館頁 venue/ariake-arena/", { checkSkipLink: false });
 });
 
 await test("Mobile-First SEO：手機直拿歌曲頁顯示速覽、時間軸與頁尾，首頁無 content-visibility 隱藏與巡演 JSON-LD 無 noindex", async page => {
@@ -1766,7 +1830,7 @@ await test("試聽條：換到站內別頁從同一秒接著播；瀏覽器擋�
   const t = await btn.getAttribute("data-pv-t"), id = await btn.getAttribute("data-pv");
   await btn.click({ force: true });
   await page.waitForFunction(() => document.getElementById("pvBar")?.classList.contains("is-playing"));
-  await page.waitForTimeout(2500);
+  await page.waitForFunction(() => parseInt((document.querySelector("#pvBar .pv-cur")?.textContent || "0:0").split(":")[1], 10) >= 2);
   // 點頂欄連結換到新手須知：試聽條還在、同一首、從原處接著播
   await page.click('header a[href="guide/"]');
   await page.waitForURL(/\/guide\/$/);
@@ -1786,7 +1850,8 @@ await test("試聽條：換到站內別頁從同一秒接著播；瀏覽器擋�
   await page.waitForFunction(() => document.getElementById("pvBar").classList.contains("is-playing"));
   // 進練歌頁：不接著播
   await page.goto(BASE + `song/${id}/`);
-  await page.waitForTimeout(800);
+  await page.waitForFunction(() => !document.getElementById("song")?.hidden);
+  await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
   const song = await pvState(page);
   assert.ok(!song || !song.on, "練歌頁不應接著播試聽");
 });
@@ -1927,6 +1992,66 @@ await test("像素 Ado 與倒數強化：多色跟拍變色、高潮閃星、主
   await page.goto(BASE + "songs/");
   await page.fill("#listQ", "完全找不到這首歌xyz");
   assert.equal(await page.locator("#songEmpty .ap-cameo-search").count(), 1, "搜尋無結果應出現放大鏡像素 Ado");
+});
+
+await test("效能回歸：首頁與暫停中的歌曲頁閒置時不持續空轉 requestAnimationFrame", async page => {
+  await page.addInitScript(() => {
+    window.__rafCount = 0;
+    const orig = window.requestAnimationFrame;
+    window.requestAnimationFrame = function (cb) {
+      return orig.call(window, function (ts) {
+        window.__rafCount++;
+        return cb(ts);
+      });
+    };
+  });
+  const sampleIdleRaf = async () => page.evaluate(() => new Promise(resolve => {
+    setTimeout(() => {
+      window.__rafCount = 0;
+      setTimeout(() => resolve(window.__rafCount), 600);
+    }, 450);
+  }));
+
+  await page.goto(BASE);
+  await page.waitForFunction(() => document.querySelectorAll("#glass .glass-card").length > 0);
+  // 聚焦搜尋框暫停主視覺自動輪播，只量是否存在背景空轉的 rAF 迴圈
+  await page.focus("#q");
+  const homeRafs = await sampleIdleRaf();
+  assert.ok(homeRafs <= 2, `首頁閒置 600ms 內 rAF 次數應 <= 2，實際 ${homeRafs}`);
+
+  await openSong(page, "song/usseewa/");
+  await page.evaluate(() => window.__yt.pauseVideo());
+  const songRafs = await sampleIdleRaf();
+  assert.ok(songRafs <= 2, `暫停中的歌曲頁閒置 600ms 內 rAF 次數應 <= 2，實際 ${songRafs}`);
+});
+
+await test("i18n 與標題階層回歸：英文版日文歌副標顯示羅馬拼音、英文歌曲頁無殘留中文、關聯曲用 h3.rel-title 不跳級", async page => {
+  await page.goto(BASE + "en/song/eaasou/");
+  await page.waitForFunction(() =>
+    !document.getElementById("song").hidden &&
+    /え？あぁ、そう。/.test(document.getElementById("sTitle")?.textContent || "")
+  );
+  const eaasouSub = (await page.textContent("#sTitle span") || "").trim();
+  assert.equal(eaasouSub, "E? Aa, Sou.", `英文版 /en/song/eaasou/ 應顯示羅馬拼音副標，實際：${eaasouSub}`);
+
+  await openSong(page, "en/song/usseewa/");
+  assert.equal(await page.locator('[aria-label="重複這句"]').count(), 0, "英文歌曲頁不應有中文 aria-label=\"重複這句\"");
+  assert.equal(await page.locator('[aria-label="接著練"]').count(), 0, "英文歌曲頁不應有中文 aria-label=\"接著練\"");
+  const relText = await page.evaluate(() => [...document.querySelectorAll("#song .rel-block")].map(el => el.textContent).join("\n"));
+  assert.equal(relText.includes("接著練"), false, "英文歌曲頁關聯區不應殘留中文「接著練」");
+
+  await openSong(page, "song/usseewa/");
+  assert.equal(await page.locator("#song h4.rel-title").count(), 0, "歌曲頁 .rel-block 不應跳級使用 h4.rel-title");
+  assert.ok(await page.locator("#song h3.rel-title").count() >= 1, "歌曲頁 .rel-block 應使用 h3.rel-title");
+  const skipped = await page.evaluate(() => {
+    const hs = [...document.querySelectorAll("#song h1, #song h2, #song h3, #song h4, #song h5, #song h6")]
+      .filter(el => !el.closest("[hidden]") && getComputedStyle(el).display !== "none")
+      .map(el => Number(el.tagName[1]));
+    const jumps = [];
+    for (let i = 1; i < hs.length; i++) if (hs[i] - hs[i - 1] > 1) jumps.push(`h${hs[i - 1]}->h${hs[i]}`);
+    return jumps;
+  });
+  assert.deepEqual(skipped, [], `歌曲頁標題階層不應跳級：${skipped.join(", ")}`);
 });
 
 const CONCURRENCY = Math.max(1, Number(process.env.UI_TEST_CONCURRENCY) || 4);

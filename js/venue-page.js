@@ -7,7 +7,7 @@
   var cfgEl = document.getElementById("venueCfg");
   if (!V || !cfgEl) return;
   var cfg = JSON.parse(cfgEl.textContent);
-  var T = cfg.t, lang = cfg.lang;
+  var T = cfg.t, lang = cfg.lang, UI = T.ui || {};
   var venue = window.ADO_VENUES[cfg.venue], prod = V.forVenue(window.ADO_PRODUCTIONS[cfg.prod], venue);
   var lay = V.layout(venue, prod);
   var seats = V.allSeats(venue, prod);
@@ -20,7 +20,9 @@
   (lay.behind || []).forEach(function (b) { behindSet[b] = true; });
   var adoBase = [tg.cage[0], tg.cage[1] - 1.3, tg.cage[2]];
   // 聲音延遲：喇叭假設吊在舞台前緣左右兩側、離地 12m（典型 end stage 的配置），聲速 343m/s，取近的那組
+  // 大型體育場／巨蛋會加設時間對齊的延遲音響塔（維持主舞台發聲基準避免重影，同時提升遠距清晰度）
   var PA = [-1, 1].map(function (k) { return V.toVenue(venue, [k * (prod.stage.w / 2 + 1), 12, prod.stage.setback + prod.stage.d], prod); });
+  var hasDelayTowers = !!(venue.delayTowers && venue.delayTowers.length) || !!(venue.shell && venue.shell.walls && Math.max(venue.shell.walls.x, venue.shell.walls.z) >= 90);
   function soundDelay(s, eye) {
     var e = [s.x, s.y + eye, s.z];
     return Math.min.apply(null, PA.map(function (p) { return Math.hypot(p[0] - e[0], p[1] - e[1], p[2] - e[2]); })) / 343;
@@ -72,6 +74,14 @@
     levelOf[s.block] = set.join("・");
   });
   var levelKeys = ["floor"].concat(Object.keys(lvSets).map(function (b) { return levelOf[b]; }).filter(function (k, i, a) { return a.indexOf(k) === i; }).sort());
+  function levelLabel(lv) {
+    if (lv === "floor") return T.floor;
+    return String(lv).split("・").map(function (part) {
+      if (part === "下段") return UI.levelLower || part;
+      if (part === "上段") return UI.levelUpper || part;
+      return part;
+    }).join(lang === "en" ? " / " : "・");
+  }
   var sel = $("venueBlock"), rowIn = $("venueRow"), numIn = $("venueNum"), codeIn = $("venueCode"), msg = $("venuePickMsg");
   levelKeys.forEach(function (lv) {
     var ids = blockIds.filter(function (b) { return levelOf[b] === lv; });
@@ -80,14 +90,79 @@
     else ids.sort();
     if (!ids.length) return;
     var g = document.createElement("optgroup");
-    g.label = lv === "floor" ? T.floor : lv;
+    var lvTxt = levelLabel(lv);
+    g.label = lvTxt;
     ids.forEach(function (b) {
       var o = document.createElement("option");
       o.value = b;
-      o.textContent = lv === "floor" ? T.floor + " " + b : lv + " " + V.blockName(venue, b);
+      o.textContent = lv === "floor" ? T.floor + " " + b : lvTxt + " " + V.blockName(venue, b);
       g.appendChild(o);
     });
     sel.appendChild(g);
+  });
+
+  // ── 快速視野預設（從各場館實際座位動態算出，適用全部 9 座場館）──
+  function presetSeat(kind) {
+    var pool = seats.filter(function (s) { return !behindSet[s.block]; });
+    if (!pool.length) pool = seats;
+    if (!pool.length) return null;
+    if (kind === "rand") {
+      var cand = pool.length > 1 && state.seat ? pool.filter(function (s) { return s !== state.seat; }) : pool;
+      return cand[Math.floor(Math.random() * cand.length)];
+    }
+    var cx = tg.cage[0], cz = tg.cage[2];
+    var distOf = function (s) { return Math.hypot(s.x - cx, s.z - cz); };
+    var stands = pool.filter(function (s) { return s.kind !== "floor"; });
+    var floors = pool.filter(function (s) { return s.kind === "floor"; });
+    var yMin = Infinity, yMax = -Infinity;
+    stands.forEach(function (s) { if (s.y < yMin) yMin = s.y; if (s.y > yMax) yMax = s.y; });
+    if (!stands.length) { yMin = 0; yMax = 0; }
+    var ySpan = Math.max(0.1, yMax - yMin);
+    if (kind === "front") {
+      var base = floors.length ? floors : stands;
+      return base.reduce(function (best, s) {
+        var sc = distOf(s) + Math.abs(s.x - cx) * 1.5;
+        return !best || sc < best.sc ? { s: s, sc: sc } : best;
+      }, null).s;
+    }
+    if (kind === "mid") {
+      var targetY = yMin + ySpan * 0.45;
+      var src = stands.length ? stands : pool;
+      var ds = src.map(distOf).sort(function (a, b) { return a - b; });
+      var medD = ds[Math.floor(ds.length / 2)] || 40;
+      return src.reduce(function (best, s) {
+        var sc = Math.abs(s.x - cx) * 2.2 + Math.abs(s.y - targetY) * 3.0 + Math.abs(distOf(s) - medD) * 0.4;
+        return !best || sc < best.sc ? { s: s, sc: sc } : best;
+      }, null).s;
+    }
+    if (kind === "high") {
+      var hiY = yMin + ySpan * 0.8;
+      var hiPool = stands.filter(function (s) { return s.y >= hiY; });
+      if (!hiPool.length) hiPool = stands.length ? stands : pool;
+      return hiPool.reduce(function (best, s) {
+        var sc = Math.abs(s.x - cx) * 2.4 - (s.y - yMin) * 1.6;
+        return !best || sc < best.sc ? { s: s, sc: sc } : best;
+      }, null).s;
+    }
+    if (kind === "side") {
+      var srcSide = stands.length ? stands : pool;
+      var maxX = 1;
+      srcSide.forEach(function (s) { var ax = Math.abs(s.x - cx); if (ax > maxX) maxX = ax; });
+      var targetYSide = yMin + ySpan * 0.35;
+      return srcSide.reduce(function (best, s) {
+        var ang = Math.abs(Math.atan2(s.x - cx, Math.max(1, s.z - cz)) * 180 / Math.PI);
+        var sc = Math.abs(ang - 62) * 1.8 - (Math.abs(s.x - cx) / maxX) * 25 + Math.abs(s.y - targetYSide) * 1.5;
+        return !best || sc < best.sc ? { s: s, sc: sc } : best;
+      }, null).s;
+    }
+    return pool[0];
+  }
+  var presetsBox = $("vfPresets");
+  if (presetsBox) presetsBox.addEventListener("click", function (e) {
+    var b = e.target.closest("[data-preset]");
+    if (!b) return;
+    var s = presetSeat(b.getAttribute("data-preset"));
+    if (s) choose(s, { fly: true });
   });
 
   var rowsOf = function (b) {
@@ -138,22 +213,28 @@
     var gates = V.gatesFor(venue, s);
     var notes = [];
     var eyeSz = V.nakedEye(vc.dist), occ = blockedAt(s, eye), delay = soundDelay(s, eye);
+    var useDelayTower = hasDelayTowers && vc.dist >= 45;
     state.delay = delay;
+    state.dist = vc.dist;
+    updateReverbMix(vc.dist);
     paintClick();
     if (eyeSz.screenFirst) notes.push({ html: esc(T.screenFirst) + (v3d && tg.screen ? ' <button type="button" class="chip sm" data-look="screen">' + esc(T.lookScreen) + '</button> <button type="button" class="chip sm" data-look="cage">' + esc(T.lookCage) + "</button>" : "") });
     notes.push(fmt(T.blockedNote, occ.tall));
     if (delay >= 0.1) notes.push(fmt(T.delayNote, delay.toFixed(2)));
+    if (useDelayTower && UI.delayTowerNote) notes.push(fmt(UI.delayTowerNote, delay.toFixed(2)));
     if (behindSet[s.block]) notes.push(T.behind);
     if (s.kind === "floor") notes.push(T.floorNote);
     $("venueSeatName").textContent = label(s);
     sideInfo();
+    var delayHtml = esc(fmt(T.delayVal, delay.toFixed(2))) + tag(T.approx);
+    if (useDelayTower && UI.delayTowerNote) delayHtml = '<span title="' + esc(fmt(UI.delayTowerNote, delay.toFixed(2))) + '">' + delayHtml + "</span>";
     var rows = [
       [T.toCage, "≈ " + Math.round(vc.dist) + " m"],
       [T.dir, esc(turn(vc.yaw)) + (tilt(vc.pitch) ? "・" + esc(tilt(vc.pitch)) : "")],
       vs ? [T.toScreen, "≈ " + Math.round(vs.dist) + " m"] : null,
       [T.adoSize, esc(fmt(T.adoSizeVal, eyeSz.deg.toFixed(1), String(eyeSz.fingers)))],
       [T.blocked, esc(fmt(T.blockedVal, occ.typ, occ.worst)) + tag(T.approx)],
-      [T.delay, esc(fmt(T.delayVal, delay.toFixed(2))) + tag(T.approx)],
+      [T.delay, delayHtml],
       [T.eyeH, esc(fmt(T.eyeVal, (s.y + eye).toFixed(1)))],
       lay.demo ? null : [T.ticket, (tix.length ? esc(tix.join("・")) : esc(T.noTicket)) + tag(T.predicted)],
       gates.ids.length ? [T.gate, esc(fmt(T.gateVal, gates.ids.join(lang === "en" ? ", " : "、"))) + (gates.approx ? tag(T.approx) : "") +
@@ -268,11 +349,15 @@
     numIn.value = s.num;
     codeIn.value = V.seatCode(s);
   }
+  var booted = false;
   function syncUrl() {
+    if (!booted) return;
     var u = new URL(location.href);
-    // 隨機帶入的座位不寫進網址：重新整理會換一個，分享出去也不會被當成誰的座位
+    // 隨機帶入的座位不寫進網址：重新整理會換一個，但分享連結（shareUrl）會明確帶上 ?seat=
     if (state.seat && !state.randomSeat) u.searchParams.set("seat", V.seatCode(state.seat)); else u.searchParams.delete("seat");
     if (state.eye === "sit") u.searchParams.set("eye", "sit"); else u.searchParams.delete("eye");
+    if ((state.mode === "over" && state.seat) || state.mode === "ado") u.searchParams.set("view", state.mode); else u.searchParams.delete("view");
+    if (heatMode && heatMode !== "level") u.searchParams.set("heat", heatMode); else u.searchParams.delete("heat");
     if (songsLoaded) {
       if (state.song) u.searchParams.set("song", state.song); else u.searchParams.delete("song");
       if (state.song && state.src === "mv" && songById[state.song] && songById[state.song].live) u.searchParams.set("src", "mv"); else u.searchParams.delete("src");
@@ -286,6 +371,7 @@
   function choose(s, opt) {
     opt = opt || {};
     if (!s) return;
+    if (booted) initView = null;
     state.seat = s;
     state.randomSeat = !!opt.random;
     if ($("vfRandNote")) $("vfRandNote").hidden = !state.randomSeat;
@@ -431,11 +517,14 @@
   });
 
   // ── 分享連結 ──
+  // 即使目前座位是隨機帶入（網址列不記），分享連結一律明確帶上 ?seat=，避免對方點開跳到別的座位
   // 這區有分享頁（每區一張預覽圖）就複製那個網址：venue/<場館>/b/<區>/?seat=…，打開會轉回這頁同一個座位
   function shareUrl() {
+    var u = new URL(location.href);
+    if (state.seat) u.searchParams.set("seat", V.seatCode(state.seat));
     var blk = state.seat && state.seat.block;
-    if (!blk || (cfg.shareBlocks || []).indexOf(blk) < 0) return location.href;
-    return location.origin + location.pathname.replace(/[^/]*$/, "") + "b/" + blk.toLowerCase() + "/" + location.search + location.hash;
+    if (!blk || (cfg.shareBlocks || []).indexOf(blk) < 0) return u.href;
+    return u.origin + u.pathname.replace(/[^/]*$/, "") + "b/" + blk.toLowerCase() + "/" + u.search + u.hash;
   }
   $("venueCopy").addEventListener("click", function () {
     var b = this, url = shareUrl();
@@ -444,9 +533,11 @@
     else prompt("", url);
   });
 
-  // ── 座位心得（2.9）：同一區的文字心得；投稿走回報表單，歌曲欄預先填好座號 ──
+  // ── 座位心得（2.9）：同一區的文字心得；若該區已有目前語言的心得則只顯示目前語言，避免重複塞入未翻譯段落 ──
   function renderReviews(s) {
-    var box = $("venueReviews"), list = V.notesFor(cfg.notes, s, lang);
+    var box = $("venueReviews"), all = V.notesFor(cfg.notes, s, lang);
+    var own = all.filter(function (n) { return n.lang === lang; });
+    var list = own.length ? own : all;
     box.hidden = false;
     $("venueReviewList").innerHTML = list.slice(0, 5).map(function (n) {
       var meta = [n.rows ? fmt(T.reviewTag, n.block, n.rows[0] === n.rows[1] ? n.rows[0] : n.rows[0] + "–" + n.rows[1]) : n.block, n.event, n.date].filter(Boolean).join("・");
@@ -454,22 +545,30 @@
       return '<li lang="' + esc(n.lang) + '"><p>' + esc(n.text) + '</p><span class="venue-review-meta">' + esc(meta) + "・" + src + "</span></li>";
     }).join("");
     $("venueReviewEmpty").hidden = list.length > 0;
-    if (cfg.form && cfg.form.url) $("venueReviewLink").href = cfg.form.url + "?usp=pp_url&entry." + cfg.form.entry + "=" + encodeURIComponent("【座位心得】" + cfg.venueName + " " + V.seatCode(s));
+    if (cfg.form && cfg.form.url) $("venueReviewLink").href = cfg.form.url + "?usp=pp_url&entry." + cfg.form.entry + "=" + encodeURIComponent((UI.reviewPrefix || "【座位心得】") + cfg.venueName + " " + V.seatCode(s));
   }
 
-  // ── 兩個座位並排（2.8）：輸入另一個座號，3D 畫面切兩半、下面一張比較表 ──
-  var vsIn = $("venueVs");
+  // ── 兩個座位並排（2.8）：輸入另一個座號，3D 畫面切兩半、下面一張比較表；支援 A↔B 互換與 1.0× 倍率同步 ──
+  var vsIn = $("venueVs"), swapVsBtn = $("venueSwapVs"), syncZoomBtn = $("venueSyncZoom"), syncZoom = false;
+  function enforceSyncZoom() {
+    if (!syncZoom || !state.vs || !v3d) return;
+    if (life.on) { life.on = false; paintLife(); saveLife(); }
+    if (Math.abs(v3d.getZoom() - 1) > 0.01) vf.zoom(v3d.zoom(1), false);
+  }
   function renderCompare() {
     var a = state.seat, b = state.vs, tb = $("venueCmpTable"), lb = $("venueCmpLabels");
     $("venueVsClear").hidden = !b;
+    if (swapVsBtn) swapVsBtn.hidden = !(a && b);
+    if (syncZoomBtn) { syncZoomBtn.hidden = !(a && b && v3d); syncZoomBtn.setAttribute("aria-pressed", String(syncZoom)); }
     tb.hidden = !(a && b);
     lb.hidden = !(a && b && v3d);
     stage.classList.toggle("is-cmp", !!(a && b && v3d));
     stage.classList.toggle("is-cmp-v", !!(a && b && v3d) && stage.clientHeight > stage.clientWidth * 1.05);
     if (!a || !b) { tb.innerHTML = ""; return; }
     var A = seatStats(a), B = seatStats(b);
-    lb.children[0].textContent = "A　" + label(a);
-    lb.children[1].textContent = "B　" + label(b);
+    var syncTag = syncZoom ? " · 1.0×" : "";
+    lb.children[0].textContent = "A　" + label(a) + syncTag;
+    lb.children[1].textContent = "B　" + label(b) + syncTag;
     var head = "<thead><tr><th></th><th>A　" + esc(label(a)) + "</th><th>B　" + esc(label(b)) + "</th></tr></thead>";
     var body = ["dist", "dir", "size", "blocked", "delay", "eyeH", "ticket", "gate"].filter(function (k) { return A[k] && B[k]; }).map(function (k) {
       var x = A[k], y = B[k], bx = "", by = "";
@@ -483,6 +582,7 @@
     vsIn.value = state.vs ? V.seatCode(state.vs).replace(/-/g, " ") : "";
     $("venueVsMsg").hidden = true;
     if (v3d) v3d.setCompare(state.vs);
+    enforceSyncZoom();
     renderCompare();
     syncUrl();
   }
@@ -495,6 +595,18 @@
     setVs(b);
   });
   $("venueVsClear").addEventListener("click", function () { setVs(null); });
+  if (swapVsBtn) swapVsBtn.addEventListener("click", function () {
+    if (!state.seat || !state.vs) return;
+    var prevA = state.seat, prevB = state.vs;
+    state.vs = prevA;
+    choose(prevB, { fly: false });
+    setVs(prevA);
+  });
+  if (syncZoomBtn) syncZoomBtn.addEventListener("click", function () {
+    syncZoom = !syncZoom;
+    enforceSyncZoom();
+    renderCompare();
+  });
   addEventListener("resize", function () { if (state.vs) renderCompare(); });
 
   // ── 存成圖片：座位卡（js/share-card.js 按下才動態載入）；有 3D 就放現在這個畫面 ──
@@ -530,7 +642,7 @@
           stage: [Math.min(st0[0], st1[0]), Math.min(st0[2], st1[2]), Math.max(st0[0], st1[0]), Math.max(st0[2], st1[2])] },
         rows: state.card.rows, site: "ado.kuti.cc", tagline: T.cardNote, colors: song.data ? song.data.pen : []
       }).then(function (blob) {
-        return CARD.deliver(blob, "ado-" + venue.id + "-" + V.seatCode(s) + ".png", state.card.title + " " + location.href);
+        return CARD.deliver(blob, "ado-" + venue.id + "-" + V.seatCode(s) + ".png", state.card.title + " " + shareUrl());
       });
     }).then(function (r) {
       if (!r || r === "cancel") return;
@@ -546,6 +658,7 @@
     if (app) app.classList.toggle("is-over", m === "over");
     [].forEach.call(document.querySelectorAll("[data-mode]"), function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-mode") === m)); });
     $("venueHint").textContent = m === "seat" ? T.hint : m === "ado" ? T.hintAdo : T.hintOver;
+    syncUrl();
   }
   // ── 俯瞰熱區色圖：依距離／遮擋率／票種幫全場座位上色（3D 俯瞰視角使用）──
   var heatMode = "level", heatCache = {};
@@ -638,6 +751,7 @@
     var res = heatColors(heatMode);
     paintHeatLegend(heatMode, res);
     if (v3d && v3d.setHeat) v3d.setHeat(heatMode, res.list);
+    syncUrl();
   }
   [].forEach.call(document.querySelectorAll("[data-heat]"), function (b) {
     b.addEventListener("click", function () {
@@ -654,20 +768,80 @@
     });
   });
 
-  // ── 鍵盤：/ 選座位、S 坐站切換、H 純觀演模式、1–3 切鏡頭（座位、俯瞰、Ado 視角）、空白鍵播放／暫停 ──
+  // ── 鍵盤操控與快捷鍵說明：1–3 視角、方向鍵／WASD 轉頭或旋轉、+/-/0 縮放、[/] 換號換排、? 快捷鍵視窗、/ 選座位、Shift+S 坐站、H 純觀演、Space 播放、P 揮手燈、F 特效 ──
+  var helpDlg = $("venueHelpDlg"), helpBtn = $("venueHelpBtn");
+  function toggleHelp() {
+    if (!helpDlg) return;
+    if (helpDlg.open) helpDlg.close();
+    else { vf.closePops(); helpDlg.showModal(); }
+  }
+  if (helpBtn) helpBtn.addEventListener("click", function (e) { e.stopPropagation(); toggleHelp(); });
+  function nudgeCanvas(dx, dy) {
+    var canvas = stage && stage.querySelector("canvas");
+    if (!canvas || typeof PointerEvent !== "function") return;
+    var r = canvas.getBoundingClientRect();
+    if (!r.width || !r.height) return;
+    var cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    var origCap = canvas.setPointerCapture, origRel = canvas.releasePointerCapture;
+    canvas.setPointerCapture = function () {};
+    canvas.releasePointerCapture = function () {};
+    try {
+      var base = { bubbles: true, cancelable: true, pointerId: 1, pointerType: "mouse", isPrimary: true, button: 0, buttons: 1 };
+      canvas.dispatchEvent(new PointerEvent("pointerdown", Object.assign({ clientX: cx, clientY: cy }, base)));
+      for (var i = 1; i <= 4; i++) {
+        canvas.dispatchEvent(new PointerEvent("pointermove", Object.assign({ clientX: cx + (dx * i) / 4, clientY: cy + (dy * i) / 4 }, base)));
+      }
+      canvas.dispatchEvent(new PointerEvent("pointerup", Object.assign({ clientX: cx + dx, clientY: cy + dy, buttons: 0 }, base)));
+    } catch (err) {} finally {
+      canvas.setPointerCapture = origCap;
+      canvas.releasePointerCapture = origRel;
+    }
+  }
+  function wheelCanvas(deltaY) {
+    var canvas = stage && stage.querySelector("canvas");
+    if (!canvas || typeof WheelEvent !== "function") return;
+    try { canvas.dispatchEvent(new WheelEvent("wheel", { deltaY: deltaY, bubbles: true, cancelable: true })); } catch (err) {}
+  }
+  function toggleEyePosture() {
+    var other = document.querySelector('input[name="venueEye"][value="' + (state.eye === "sit" ? "stand" : "sit") + '"]');
+    if (other) { other.checked = true; other.dispatchEvent(new Event("change")); }
+  }
   document.addEventListener("keydown", function (e) {
     if (e.target.closest("input,select,textarea,button") || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.key === "?") { e.preventDefault(); toggleHelp(); return; }
+    if (document.querySelector("dialog[open]")) return;
     var MODES = { 1: "seat", 2: "over", 3: "ado" };
     if (MODES[e.key]) { var mb = document.querySelector('[data-mode="' + MODES[e.key] + '"]'); if (mb && v3d) mb.click(); }
+    else if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") { if (v3d) { e.preventDefault(); nudgeCanvas(e.shiftKey ? 104 : 56, 0); } }
+    else if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") { if (v3d) { e.preventDefault(); nudgeCanvas(e.shiftKey ? -104 : -56, 0); } }
+    else if (e.key === "ArrowUp" || e.key === "w" || e.key === "W") { if (v3d) { e.preventDefault(); nudgeCanvas(0, e.shiftKey ? 76 : 42); } }
+    else if (e.key === "ArrowDown" || (e.key === "s" && !e.shiftKey && v3d)) { if (v3d) { e.preventDefault(); nudgeCanvas(0, e.shiftKey ? -76 : -42); } }
+    else if (e.key === "+" || e.key === "=") {
+      if (!v3d) return;
+      e.preventDefault();
+      if (state.mode === "over") wheelCanvas(-180);
+      else if (vf.stepZoom) vf.stepZoom(1);
+    } else if (e.key === "-" || e.key === "_") {
+      if (!v3d) return;
+      e.preventDefault();
+      if (state.mode === "over") wheelCanvas(180);
+      else if (vf.stepZoom) vf.stepZoom(-1);
+    } else if (e.key === "0") {
+      if (!v3d) return;
+      e.preventDefault();
+      if (state.mode === "over") v3d.setMode("over", { fly: !reduce });
+      else {
+        if (life.on) { life.on = false; paintLife(); saveLife(); }
+        vf.zoom(v3d.zoom(1), false);
+      }
+    } else if (e.key === "[" || e.key === "{") { e.preventDefault(); step(e.shiftKey || e.key === "{" ? "row" : "num", -1); }
+    else if (e.key === "]" || e.key === "}") { e.preventDefault(); step(e.shiftKey || e.key === "}" ? "row" : "num", 1); }
     else if (e.key === " " && v3d && !playBtn.disabled) { e.preventDefault(); playBtn.click(); }
     else if (e.key === "/") { e.preventDefault(); if (vf.isPure && vf.isPure()) vf.setPure(false); vf.openPick(); codeIn.select(); }
     else if (e.key === "h" || e.key === "H") { if (vf.setPure) { e.preventDefault(); vf.setPure(!vf.isPure()); } }
     else if ((e.key === "p" || e.key === "P") && v3d && state.show) { e.preventDefault(); if (v3d.pump) v3d.pump(); }
     else if ((e.key === "f" || e.key === "F") && v3d && state.show) { e.preventDefault(); if (v3d.fire) v3d.fire(); ambBoom(); }
-    else if (e.key === "s" || e.key === "S") {
-      var other = document.querySelector('input[name="venueEye"][value="' + (state.eye === "sit" ? "stand" : "sit") + '"]');
-      if (other) { other.checked = true; other.dispatchEvent(new Event("change")); }
-    }
+    else if (e.key === "S" || (e.key === "s" && !v3d)) { e.preventDefault(); toggleEyePosture(); }
   });
 
   // ── 3D：有 WebGL 才載；減少動態效果時先給 2D，按鈕再開 ──
@@ -716,9 +890,21 @@
         initialCompare: initCompare,
         onPick: function (s) { choose(s, { fly: true }); },
         onZoom: function (z, isLife) {
+          // 並排比較開啟同步倍率時，鎖定 A 鏡頭在 1.0× 與 B 鏡頭一致
+          if (syncZoom && state.vs && v3d && Math.abs(z - 1) > 0.01) {
+            if (life.on) { life.on = false; paintLife(); saveLife(); }
+            vf.zoom(v3d.zoom(1), false);
+            return;
+          }
           // 自己拉倍數（雙指、滾輪、＋－）會離開真實大小；3D 剛建好、還沒套真實大小時（v3d 還是 null）的回報不算
           if (!isLife && life.on && v3d) { life.on = false; paintLife(); saveLife(); }
           vf.zoom(z, isLife);
+        },
+        onContextLost: function () {
+          if ($("venueCtxLost")) $("venueCtxLost").hidden = false;
+        },
+        onContextRestored: function () {
+          if ($("venueCtxLost")) $("venueCtxLost").hidden = true;
         }
       });
       // 著色器在背景編譯，第一幀畫好才收掉「載入中」、接上控制；這段時間頁面可以操作，v3d 還是 null，改了什麼下面補套用
@@ -745,7 +931,13 @@
     if (heatMode !== "level") applyHeat(heatMode);
     if (ledChartOn && v3d.setLedChart) v3d.setLedChart(true);
     tryAutoplay();
-    if (state.seat !== initSeat) {
+    if (initView === "over" || initView === "ado") {
+      var v0 = initView;
+      initView = null;
+      v3d.setMode(v0, { fly: false });
+      setMode(v0);
+      if (state.seat) renderInfo();
+    } else if (state.seat !== initSeat) {
       if (state.seat) { v3d.setSeat(state.seat, eyeOf(), { fly: false, stand: state.eye !== "sit" }); setMode("seat"); renderInfo(); }
       else setMode("over");
     } else if (state.seat) {
@@ -754,9 +946,19 @@
     } else {
       setMode("over");
     }
+    enforceSyncZoom();
     renderCompare();
   }
+  function dispose3d() {
+    if (v3d) { try { v3d.dispose(); } catch (e) {} v3d = null; window.__venue3d = null; }
+    var stale = stage && stage.querySelector("canvas");
+    if (stale) stale.remove();
+    app.classList.remove("is-3d");
+    if ($("venueCtxLost")) $("venueCtxLost").hidden = true;
+  }
   $("venueOpen3d").addEventListener("click", load3d);
+  if ($("venueCtxReload")) $("venueCtxReload").addEventListener("click", function () { dispose3d(); load3d(); });
+  if ($("venueCtx2d")) $("venueCtx2d").addEventListener("click", function () { dispose3d(); show2d(T.noGl, true); openMap(); });
 
   // ── 演出：開演＝場燈熄掉、舞台燈光打開（3D 才有） ──
   function setShow(on) {
@@ -766,7 +968,7 @@
     app.classList.toggle("is-show", on);
     if (v3d) v3d.setShow(on, on ? showFrame : null);
     if (on && !wasOn) ambBlackout();
-    else if (!on) { ambDuck(false, true); if (v3d && v3d.setVideoColor) v3d.setVideoColor(null); }
+    else if (!on) { stopAmb(); if (v3d && v3d.setVideoColor) v3d.setVideoColor(null); }
     if (!on && song.playing) pauseSong();
   }
   $("venueShow").addEventListener("click", function () { setShow(!state.show); });
@@ -796,7 +998,6 @@
   // 影片放在 3D 舞台的主螢幕框裡（three.js CSS3DRenderer：照你的位置有透視，前面的籠子、人頭會擋住）
   // 有現場影片（和它的逐句歌詞）的歌預設放現場版，可以切回 MV（網址記 src=mv）
   var SHOW = window.ADO_SHOW;
-  var UI = T.ui || {};
   var songById = {}, songList = [];
   var songsLoaded = !cfg.songsUrl, songsPromise = null;
   var kanaNorm = function (str) { return str.replace(/[ァ-ヶ]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0x60); }); };
@@ -1159,11 +1360,17 @@
     if (v3d && v3d.setSideInfo) v3d.setSideInfo({ cues: T.cues, youTitle: (T.ui && T.ui.youHere) || "", you: state.seat ? label(state.seat) : "" });
   }
   // ── 拍點聲：舞台燈亮的那一下是拍點，「咚」照你的位置晚幾秒才聽到（2.5 聲音的時間差） ──
-  // 附場館空間殘響差異（Web Audio 合成脈衝響應，不載音訊檔）：巨蛋長回音、林口偏低頻、一般室內體育館中度殘響、露天場館乾脆無回音
-  var click = { on: false, ac: null, beat: null, rev: null };
+  // 附場館空間殘響差異（Web Audio 合成脈衝響應，不載音訊檔）並依座位距離動態調整乾濕比（前排清脆、遠距看台殘響較重）
+  var click = { on: false, ac: null, beat: null, rev: null, revWet: null, revBase: 0 };
   var clickBtn = $("venueClick");
+  function updateReverbMix(dist) {
+    if (!click.revWet || !click.ac || !click.revBase) return;
+    var k = Math.max(0, Math.min(1, ((dist || 35) - 12) / 95));
+    var wetVal = Math.min(0.85, click.revBase * (0.45 + 1.3 * k));
+    try { click.revWet.gain.setTargetAtTime(wetVal, click.ac.currentTime, 0.08); } catch (e) {}
+  }
   function buildReverb(ac) {
-    if (venue.shell && venue.shell.roof && venue.shell.roof.open) return null; // 露天場館（世運）：乾脆無室內回音
+    if (venue.shell && venue.shell.roof && venue.shell.roof.open) return null; // 露天場館（世運／日產）：乾脆無室內回音
     var prof = (venue.id === "taipei-dome" || venue.id === "tokyo-dome" || venue.id === "kyocera-dome-osaka") ? { sec: 1.65, wet: 0.42, lp: 2600 }
       : venue.id === "ntsu-arena" ? { sec: 0.95, wet: 0.36, lp: 950 }
       : { sec: 0.8, wet: 0.26, lp: 2200 };
@@ -1173,8 +1380,11 @@
       var conv = ac.createConvolver(), lp = ac.createBiquadFilter(), wet = ac.createGain();
       conv.buffer = buf;
       lp.type = "lowpass"; lp.frequency.value = prof.lp;
-      wet.gain.value = prof.wet;
+      var k = Math.max(0, Math.min(1, ((state.dist || 35) - 12) / 95));
+      wet.gain.value = Math.min(0.85, prof.wet * (0.45 + 1.3 * k));
       conv.connect(lp); lp.connect(wet); wet.connect(ac.destination);
+      click.revWet = wet;
+      click.revBase = prof.wet;
       return conv;
     } catch (e) { return null; }
   }
@@ -1193,15 +1403,17 @@
     paintClick();
     if (click.on && !state.show) setShow(true);
   });
-  // 每一幀：拍子跨過整數那一刻排一聲「咚」，延遲 = 你的位置的聲音延遲
+  // 每一幀：拍子跨過整數那一刻排一聲「咚」，延遲 = 你的位置的聲音延遲，乾聲隨距離微幅衰減
   function clickTick(swing, playing) {
     if (!click.on || !click.ac) return;
     var k = Math.floor(swing);
     if (click.beat != null && k === click.beat + 1 && playing) {
       var ac = click.ac, t = ac.currentTime + (state.seat ? state.delay || 0 : 0) + 0.02;
+      var dk = Math.max(0, Math.min(1, ((state.dist || 35) - 12) / 95));
+      var dryPeak = 0.42 - 0.12 * dk;
       var o = ac.createOscillator(), g = ac.createGain();
       o.frequency.value = k % 4 === 0 ? 1320 : 880;
-      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.4, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.07);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(dryPeak, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.07);
       o.connect(g); g.connect(ac.destination);
       if (click.rev) g.connect(click.rev);
       o.start(t); o.stop(t + 0.08);
@@ -1211,7 +1423,8 @@
   }
 
   // ── 現場環境音景（Web Audio 程序化合成，0 外部音訊檔）：熄燈萬人歡呼、場館低鳴、噴火／銀彩帶重低音爆破 ──
-  var amb = { on: true, src: null, gain: null, boomAt: -9, ducked: null };
+  // 關閉環境音或散場時實際 stop() 並 disconnect 節點（保留合成好的粉紅噪音 AudioBuffer 供重新開啟使用），零背景 CPU 浪費
+  var amb = { on: true, buf: null, src: null, gain: null, nodes: null, boomAt: -9, ducked: null };
   var ambBtn = $("venueAmbience");
   function ensureAudio() {
     if (!click.ac) {
@@ -1221,23 +1434,50 @@
     if (click.ac.state === "suspended") { try { click.ac.resume(); } catch (e) {} }
     return click.ac;
   }
+  function stopAmb() {
+    if (!amb.src) return;
+    var src = amb.src, g = amb.gain, nodes = amb.nodes || [];
+    amb.src = null; amb.gain = null; amb.nodes = null; amb.ducked = null;
+    var cleanup = function () {
+      try { src.disconnect(); } catch (e) {}
+      nodes.forEach(function (n) { try { n.disconnect(); } catch (e) {} });
+      try { if (g) g.disconnect(); } catch (e) {}
+    };
+    try {
+      if (click.ac && click.ac.state === "running" && g) {
+        var t = click.ac.currentTime;
+        g.gain.cancelScheduledValues(t);
+        g.gain.setValueAtTime(Math.max(0.0001, g.gain.value), t);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.05);
+        src.onended = cleanup;
+        src.stop(t + 0.06);
+      } else {
+        src.stop();
+        cleanup();
+      }
+    } catch (e) { cleanup(); }
+  }
   function ensureAmb() {
     if (!amb || !amb.on) return null;
     var ac = ensureAudio();
     if (!ac) return null;
-    if (amb.gain) return amb;
+    if (amb.src && amb.gain) return amb;
     try {
-      var sr = ac.sampleRate || 44100, len = sr * 4, buf = ac.createBuffer(1, len, sr), ch = buf.getChannelData(0);
-      var b0 = 0, b1 = 0, b2 = 0;
-      for (var i = 0; i < len; i++) {
-        var w = Math.random() * 2 - 1;
-        b0 = 0.997 * b0 + w * 0.029;
-        b1 = 0.985 * b1 + w * 0.032;
-        b2 = 0.950 * b2 + w * 0.048;
-        ch[i] = (b0 + b1 + b2 + w * 0.018) * 0.55;
+      var sr = ac.sampleRate || 44100;
+      if (!amb.buf || amb.buf.sampleRate !== sr) {
+        var len = sr * 4, buf = ac.createBuffer(1, len, sr), ch = buf.getChannelData(0);
+        var b0 = 0, b1 = 0, b2 = 0;
+        for (var i = 0; i < len; i++) {
+          var w = Math.random() * 2 - 1;
+          b0 = 0.997 * b0 + w * 0.029;
+          b1 = 0.985 * b1 + w * 0.032;
+          b2 = 0.950 * b2 + w * 0.048;
+          ch[i] = (b0 + b1 + b2 + w * 0.018) * 0.55;
+        }
+        amb.buf = buf;
       }
       var src = ac.createBufferSource();
-      src.buffer = buf; src.loop = true;
+      src.buffer = amb.buf; src.loop = true;
       var bp1 = ac.createBiquadFilter(); bp1.type = "bandpass"; bp1.frequency.value = 540; bp1.Q.value = 0.85;
       var bp2 = ac.createBiquadFilter(); bp2.type = "bandpass"; bp2.frequency.value = 1480; bp2.Q.value = 1.1;
       var lp = ac.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 2400;
@@ -1247,7 +1487,7 @@
       lp.connect(g); g.connect(ac.destination);
       if (click.rev) g.connect(click.rev);
       src.start();
-      amb.src = src; amb.gain = g;
+      amb.src = src; amb.gain = g; amb.nodes = [bp1, bp2, lp];
     } catch (e) { return null; }
     return amb;
   }
@@ -1266,8 +1506,10 @@
     } catch (e) {}
   }
   function ambDuck(playing, off) {
-    if (!amb || !amb.gain || !click.ac) return;
-    var target = (!amb.on || off || !state.show) ? 0.0001 : (playing ? 0.012 : 0.028);
+    if (!amb) return;
+    if (!amb.on || off || !state.show) { stopAmb(); return; }
+    if (!amb.gain || !click.ac) return;
+    var target = playing ? 0.012 : 0.028;
     if (amb.ducked === target) return;
     amb.ducked = target;
     var t = click.ac.currentTime;
@@ -1308,7 +1550,7 @@
     amb.on = !amb.on;
     ambBtn.setAttribute("aria-pressed", String(amb.on));
     if (amb.on && state.show) { ensureAmb(); ambDuck(song.playing, false); }
-    else ambDuck(false, true);
+    else stopAmb();
   });
 
   // ── 側螢幕應援譜面開關（預設關閉：走真實演唱會導播畫面；開啟才顯示應援練習譜面）──
@@ -1346,15 +1588,21 @@
     if (songPick) songPick.paint();
   }
   // ── 影片離線色彩時間軸（方案 A）：依 MV／現場版按需載入 video-colors/<id>[-live].json，每幀零配置線性插值 ──
+  // 透過 cfg.videoColors 解析成根目錄相對路徑（/en/、/jp/ 下才不會 404），並視需要帶上版本雜湊 ?v=
   var vidColSet = null, vidColCache = {}, vidColC1 = [0, 0, 0], vidColC2 = [0, 0, 0];
   function vidColKey(id, src) { return src === "live" ? id + "-live" : id; }
+  function vidColUrl(file) {
+    var base = cfg.videoColors || (lang === "en" || lang === "ja" ? "../video-colors/" : "video-colors/");
+    var qs = cfg.videoColorsV ? "?v=" + encodeURIComponent(cfg.videoColorsV) : "";
+    return new URL(base + file + qs, document.baseURI).href;
+  }
   function parseHexRgb(hex) {
     var n = parseInt(String(hex || "#02b4f5").slice(1), 16) || 0;
     return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
   }
   function loadVidColIndex() {
     if (vidColSet) return vidColSet;
-    vidColSet = fetch("video-colors/index.json").then(function (r) { return r.ok ? r.json() : null; })
+    vidColSet = fetch(vidColUrl("index.json")).then(function (r) { return r.ok ? r.json() : null; })
       .then(function (d) { return new Set((d && d.songs) || []); })
       .catch(function () { return new Set(); });
     return vidColSet;
@@ -1364,7 +1612,7 @@
     if (!key || vidColCache[key]) return;
     loadVidColIndex().then(function (set) {
       if (!set.has(key) || vidColCache[key]) return;
-      fetch("video-colors/" + encodeURIComponent(key) + ".json")
+      fetch(vidColUrl(encodeURIComponent(key) + ".json"))
         .then(function (r) { return r.ok ? r.json() : null; })
         .then(function (d) {
           if (!d || !Array.isArray(d.f) || !d.f.length) return;
@@ -1686,16 +1934,17 @@
         b.disabled = !v3d || (d < 0 ? !look || z <= 1.001 : look && z >= max - 0.001) || (d > 0 && !look && !state.seat);
       });
     }
+    function stepZoom(d) {
+      if (!v3d) return;
+      if (syncZoom && state.vs) { enforceSyncZoom(); return; }
+      if (state.mode !== "seat" && state.mode !== "ado") {
+        if (d < 0 || !state.seat) return;
+        setMode("seat"); v3d.setMode("seat", { fly: !reduce });
+      }
+      paintZoom(v3d.zoom(Math.round((zoomNow + d * ZSTEP) / ZSTEP) * ZSTEP));
+    }
     [].forEach.call(ui.querySelectorAll("[data-zoom]"), function (b) {
-      b.addEventListener("click", function () {
-        if (!v3d) return;
-        var d = +b.getAttribute("data-zoom");
-        if (state.mode !== "seat" && state.mode !== "ado") {
-          if (d < 0 || !state.seat) return;
-          setMode("seat"); v3d.setMode("seat", { fly: !reduce });
-        }
-        paintZoom(v3d.zoom(Math.round((zoomNow + d * ZSTEP) / ZSTEP) * ZSTEP));
-      });
+      b.addEventListener("click", function () { stepZoom(+b.getAttribute("data-zoom")); });
     });
     var setMode0 = setMode;
     setMode = function (m) { setMode0(m); if (v3d) paintZoom(v3d.getZoom(), v3d.isLife()); else paintZoom(1); };
@@ -1709,6 +1958,7 @@
       openSong: function () { setTab(songTab); },
       setPure: setPure,
       isPure: function () { return pure; },
+      stepZoom: stepZoom,
       zoom: paintZoom
     };
     paintZoom(1);
@@ -1781,12 +2031,16 @@
     pool = pool.filter(function (p) { return far(p) <= mid; });
     sr = pool.length ? pool[Math.floor(Math.random() * pool.length)] : null;
   }
+  var qView = q.get("view"), initView = (qView === "over" || qView === "ado") ? qView : null;
+  var qHeat = q.get("heat");
+  if (qHeat === "dist" || qHeat === "occ" || (qHeat === "ticket" && !lay.demo)) applyHeat(qHeat);
   if (s0) choose(s0, { fly: false });
   else if (sr) choose(sr, { fly: false, random: true });
   else { sel.value = blockIds.indexOf("D") >= 0 ? "D" : blockIds[0]; renderInfo(); renderMap(); }
-  setMode(s0 || sr ? "seat" : "over");
+  setMode(initView || (s0 || sr ? "seat" : "over"));
   var pv = s0 && V.parseAny(q.get("vs")), sv = pv && byCode.get(pv.block + "-" + pv.row + "-" + pv.num);
   if (sv) setVs(sv);
+  booted = true;
 
   tickCountdown();
   setInterval(tickCountdown, 1000);

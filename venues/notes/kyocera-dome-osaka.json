@@ -11,10 +11,54 @@
     }
   },
   {
+    "block": "M41",
+    "rows": [1, 17],
+    "lang": "en",
+    "text": "Lower center behind home plate (Center A–E, rows 1–17) faces the outfield main stage straight on, offering a wide view of the front stage and dome lasers. Enter through the 3F concourse gates following aisle signs.",
+    "date": "2026-12",
+    "source": {
+      "name": "Kyocera Dome Osaka Official Site",
+      "url": "https://www.kyoceradome-osaka.jp/"
+    }
+  },
+  {
+    "block": "M41",
+    "rows": [1, 17],
+    "lang": "ja",
+    "text": "下段バックネット裏中央（中央A〜E・1〜17列）は外野側メインステージを真正面に捉え、ステージ正面とドーム全体のレーザー演出を見渡せます。入場は3階コンコースのゲートから通路案内に従います。",
+    "date": "2026-12",
+    "source": {
+      "name": "京セラドーム大阪公式サイト",
+      "url": "https://www.kyoceradome-osaka.jp/"
+    }
+  },
+  {
     "block": "Y201",
     "rows": [1, 6],
     "lang": "zh",
     "text": "上段看台高度接近巨蛋穹頂、坡度陡，視野無遮蔽但距離舞台較遠；大氣球繞場升空時離上層看台很近。",
+    "date": "2026-12",
+    "source": {
+      "name": "京セラドーム大阪公式サイト",
+      "url": "https://www.kyoceradome-osaka.jp/"
+    }
+  },
+  {
+    "block": "Y201",
+    "rows": [1, 6],
+    "lang": "en",
+    "text": "Upper stand rows sit high near the dome ceiling with a steep rake—completely unobstructed, though far from the stage. When an encore balloon float rises around the dome, it passes very close to this upper tier.",
+    "date": "2026-12",
+    "source": {
+      "name": "Kyocera Dome Osaka Official Site",
+      "url": "https://www.kyoceradome-osaka.jp/"
+    }
+  },
+  {
+    "block": "Y201",
+    "rows": [1, 6],
+    "lang": "ja",
+    "text": "上段スタンドはドーム天井に近い高さで傾斜も急なため、視界の遮りはないもののステージからは遠めです。気球フロートが上昇して周回する演出では、上段スタンドのすぐ近くを通ります。",
     "date": "2026-12",
     "source": {
       "name": "京セラドーム大阪公式サイト",
@@ -33,10 +77,54 @@
     }
   },
   {
+    "block": "X201",
+    "rows": [7, 14],
+    "lang": "en",
+    "text": "Back upper-tier rows (row 7 and up) give a commanding bird's-eye view over the entire infield and sea of penlights, but sit farthest from the stage, so you will mainly watch the big screens.",
+    "date": "2026-12",
+    "source": {
+      "name": "Kyocera Dome Osaka Official Site",
+      "url": "https://www.kyoceradome-osaka.jp/"
+    }
+  },
+  {
+    "block": "X201",
+    "rows": [7, 14],
+    "lang": "ja",
+    "text": "上段後方（7列以降）はドーム内野とペンライトの海を一望できる見晴らしの良さがありますが、ステージからは最も遠いエリアのため大型スクリーン中心の鑑賞になります。",
+    "date": "2026-12",
+    "source": {
+      "name": "京セラドーム大阪公式サイト",
+      "url": "https://www.kyoceradome-osaka.jp/"
+    }
+  },
+  {
     "block": "D4",
     "rows": [1, 12],
     "lang": "zh",
     "text": "球場地板（アリーナ）完全平坦無階梯，中後段容易被前排身高或舉手燈擋住視線；京瓷巨蛋禁止站立跳躍應援，請留意場館規定。",
+    "date": "2026-12",
+    "source": {
+      "name": "京セラドーム大阪公式サイト",
+      "url": "https://www.kyoceradome-osaka.jp/"
+    }
+  },
+  {
+    "block": "D4",
+    "rows": [1, 12],
+    "lang": "en",
+    "text": "The arena floor is completely flat with no risers, so mid-to-back rows are easily blocked by taller people or raised penlights ahead. Note that jumping in unison is prohibited at Kyocera Dome due to venue regulations.",
+    "date": "2026-12",
+    "source": {
+      "name": "Kyocera Dome Osaka Official Site",
+      "url": "https://www.kyoceradome-osaka.jp/"
+    }
+  },
+  {
+    "block": "D4",
+    "rows": [1, 12],
+    "lang": "ja",
+    "text": "アリーナ席は段差のない完全フラットのため、中〜後方は前の人の身長やペンライトで視界が隠れやすいです。なお京セラドームは会場規約によりジャンプ応援が禁止されているのでご注意ください。",
     "date": "2026-12",
     "source": {
       "name": "京セラドーム大阪公式サイト",

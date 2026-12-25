@@ -17,7 +17,7 @@
     { "src": "assets/icon-maskable.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "maskable" }
   ],
   "shortcuts": [
-    { "name": "常唱精選", "url": "./#songs?f=frequent" },
+    { "name": "常唱精選", "url": "./songs/#?f=frequent" },
     { "name": "隨機練一首", "url": "./#random" }
   ]
 }

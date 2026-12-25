@@ -12,12 +12,56 @@
   },
   {
     "block": "J",
+    "rows": [1, 9],
+    "lang": "en",
+    "text": "Lower stand rows (1–9) have stepped elevation near stage eye level, reducing head obstruction from people in front, though there is still noticeable distance to the main stage.",
+    "date": "2026-12",
+    "source": {
+      "name": "smart-list (Asue Osaka sightline guide)",
+      "url": "https://smart-list.info/intec-arena-osaka/"
+    }
+  },
+  {
+    "block": "J",
+    "rows": [1, 9],
+    "lang": "ja",
+    "text": "下層スタンド（1〜9列）は段差があり目線の高さもステージに近いため、前の人の頭で視界が遮られにくいです。ただしメインステージまではそれなりに距離があります。",
+    "date": "2026-12",
+    "source": {
+      "name": "smart-list（Asueアリーナ大阪 見え方まとめ）",
+      "url": "https://smart-list.info/intec-arena-osaka/"
+    }
+  },
+  {
+    "block": "J",
     "rows": [10, 24],
     "lang": "zh",
     "text": "上層看台（10–24 排）傾斜度明顯較陡，俯瞰視角幾乎不受前排遮擋，能看清整場演出與舞台燈光，但看清人物細節需仰賴大螢幕。",
     "date": "2026-12",
     "source": {
       "name": "smart-list（Asue 大阪視野整理）",
+      "url": "https://smart-list.info/intec-arena-osaka/"
+    }
+  },
+  {
+    "block": "J",
+    "rows": [10, 24],
+    "lang": "en",
+    "text": "Upper stand rows (10–24) have a noticeably steeper rake, giving an unobstructed downward view of the full show and stage lighting, though you will rely on the big screens for close-up details.",
+    "date": "2026-12",
+    "source": {
+      "name": "smart-list (Asue Osaka sightline guide)",
+      "url": "https://smart-list.info/intec-arena-osaka/"
+    }
+  },
+  {
+    "block": "J",
+    "rows": [10, 24],
+    "lang": "ja",
+    "text": "上層スタンド（10〜24列）は傾斜がかなり急で見下ろす形になるため、前列による視界の遮りはほぼありません。演出や照明全体をよく見渡せますが、細部は大型スクリーン頼みになります。",
+    "date": "2026-12",
+    "source": {
+      "name": "smart-list（Asueアリーナ大阪 見え方まとめ）",
       "url": "https://smart-list.info/intec-arena-osaka/"
     }
   },
@@ -33,6 +77,28 @@
     }
   },
   {
+    "block": "A",
+    "rows": [10, 24],
+    "lang": "en",
+    "text": "Long-side stands (A/J side) view the end stage from an angle and feel closer than the far end stands, but seats at the extreme stage end may have partial equipment or screen blind spots.",
+    "date": "2026-12",
+    "source": {
+      "name": "NO LIVE, NO LIFE (Asue Osaka guide)",
+      "url": "https://mama-premama.com/asuearena-capacity/"
+    }
+  },
+  {
+    "block": "A",
+    "rows": [10, 24],
+    "lang": "ja",
+    "text": "長辺スタンド（A・J側）はエンドステージを斜め横から見る形で、正面後方のスタンドより距離は近めです。ただしステージに最も近い端の席は機材やスクリーンが見切れる場合があります。",
+    "date": "2026-12",
+    "source": {
+      "name": "NO LIVE, NO LIFE（Asueアリーナ大阪ガイド）",
+      "url": "https://mama-premama.com/asuearena-capacity/"
+    }
+  },
+  {
     "block": "C4",
     "rows": [1, 13],
     "lang": "zh",
@@ -40,6 +106,28 @@
     "date": "2026-12",
     "source": {
       "name": "NO LIVE, NO LIFE（Asue 大阪指南）",
+      "url": "https://mama-premama.com/asuearena-capacity/"
+    }
+  },
+  {
+    "block": "C4",
+    "rows": [1, 13],
+    "lang": "en",
+    "text": "The arena floor is completely flat, so mid-to-back rows are easily blocked by taller concertgoers ahead. Retractable seating has been suspended by the venue since March 19, 2026, leaving concerts mostly flat-floor configured.",
+    "date": "2026-12",
+    "source": {
+      "name": "NO LIVE, NO LIFE (Asue Osaka guide)",
+      "url": "https://mama-premama.com/asuearena-capacity/"
+    }
+  },
+  {
+    "block": "C4",
+    "rows": [1, 13],
+    "lang": "ja",
+    "text": "アリーナ席は完全フラットなため、中〜後方は前の人との身長差で視界が隠れやすいです。2026年3月19日以降は可動席の利用休止が公式発表されており、ライブは平土間アリーナ中心の配置になります。",
+    "date": "2026-12",
+    "source": {
+      "name": "NO LIVE, NO LIFE（Asueアリーナ大阪ガイド）",
       "url": "https://mama-premama.com/asuearena-capacity/"
     }
   }

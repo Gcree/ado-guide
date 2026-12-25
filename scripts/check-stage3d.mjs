@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 驗證 assets/stage3d.js 與 assets/venue3d.js 是否與 tools/stage3d/ 原始碼同步
+// 驗證 assets/venue3d.js 是否與 tools/stage3d/ 原始碼同步
 // 用法：node scripts/check-stage3d.mjs（需先安裝 tools/stage3d 的相依：npm ci --prefix tools/stage3d）
 import fs from "node:fs";
 import os from "node:os";
@@ -21,7 +21,7 @@ const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "ado-stage3d-check-"));
 const drifted = [];
 
 try {
-  for (const [entry, out] of [["venue.js", "stage3d.js"], ["venue3d.js", "venue3d.js"]]) {
+  for (const [entry, out] of [["venue3d.js", "venue3d.js"]]) {
     const tmpOut = path.join(tmpDir, out);
     await build({
       entryPoints: [path.join(stageDir, entry)],
@@ -46,4 +46,4 @@ if (drifted.length) {
   console.error(`3D 打包檔與 tools/stage3d/ 原始碼不同步：${drifted.join("、")}\n請執行 npm run stage3d:build 並將更新後的檔案一起 commit。`);
   process.exit(1);
 }
-console.log("3D 打包檔檢查通過：assets/stage3d.js、assets/venue3d.js 皆為最新。");
+console.log("3D 打包檔檢查通過：assets/venue3d.js 為最新。");

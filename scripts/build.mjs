@@ -31,13 +31,11 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const out = path.resolve(process.argv[2] || path.join(root, "dist"));
 const read = f => fs.readFileSync(path.join(root, f), "utf8");
 const hash = text => createHash("sha1").update(text).digest("hex").slice(0, 8);
-const stage3dPath = path.join(root, "assets/stage3d.js");
-const STAGE3DV = fs.existsSync(stage3dPath) ? hash(fs.readFileSync(stage3dPath)) : "";
 const esbuildMod = await import("esbuild")
   .catch(() => import(pathToFileURL(path.join(root, "tools/stage3d/node_modules/esbuild/lib/main.js")).href))
   .catch(() => null);
 const esbuild = esbuildMod?.transform ? esbuildMod : esbuildMod?.default?.transform ? esbuildMod.default : null;
-const minifyJs = async code => (esbuild ? (await esbuild.transform(code, { loader: "js", minify: true, target: "es2020", legalComments: "none" })).code : code);
+const minifyJs = async code => (esbuild ? (await esbuild.transform(code, { loader: "js", minify: true, charset: "utf8", target: "es2020", legalComments: "none" })).code : code);
 const minifyCss = async code => (esbuild ? (await esbuild.transform(code, { loader: "css", minify: true })).code : code);
 
 function mustReplace(str, target, repl, label) {
@@ -56,7 +54,6 @@ const FRONTEND_SCRIPTS = [
   "js/setlist.js",
   "js/penlight.js",
   "js/micro.js",
-  "js/share-card.js",
   "js/paper.js",
   "apple-previews.js",
   "js/preview.js",
@@ -224,24 +221,37 @@ function songDesc(s, code, p, tips, T) {
 }
 
 // 每首一個歌詞檔（沒有歌詞的歌也放一個空的，網頁就不會讀到 404）；index.json 記每首的應援數量（有動作、不是「安靜聽」的行數）
-// 有羅馬拼音的行多一個 ro，英文版歌詞下面顯示
-const lyFiles = {}, lyIndex = {}, mvHashes = {}, liveHashes = {};
-const withRo = (id, lines) => lines.map(l => (ROMAJI[id] && l.jp && ROMAJI[id][l.jp] ? { ...l, ro: ROMAJI[id][l.jp] } : l));
+// 同時打包一份 lyrics/offline-bundle.json 供 Service Worker 單次請求離線快取全部歌詞
+// 有羅馬拼音的行多一個 ro，英文版歌詞下面顯示；LYRICS_BY_ID 與 withRo 預先算一次，避免三語迴圈重複線性掃描
+const LYRICS_BY_ID = new Map(LYRICS.map(x => [x.id, x]));
+const LYRICS_WITH_RO = new Map();
+const lyFiles = {}, lyIndex = {}, mvHashes = {}, liveHashes = {}, offlineLyricsBundle = {};
+const withRo = (id, lines) => {
+  const roMap = ROMAJI[id];
+  if (!roMap) return lines;
+  return lines.map(l => (l.jp && roMap[l.jp] ? { ...l, ro: roMap[l.jp] } : l));
+};
 for (const s of SONGS) {
-  const b = LYRICS.find(x => x.id === s.id), lines = withRo(s.id, (b && b.lyrics) || []);
-  const text = JSON.stringify({ ...(b || { id: s.id }), lyrics: lines });
+  const b = LYRICS_BY_ID.get(s.id), lines = withRo(s.id, (b && b.lyrics) || []);
+  LYRICS_WITH_RO.set(s.id, lines);
+  const obj = { ...(b || { id: s.id }), lyrics: lines };
+  const text = JSON.stringify(obj);
   lyFiles[`lyrics/${s.id}.json`] = text;
+  offlineLyricsBundle[`${s.id}.json`] = obj;
   mvHashes[s.id] = hash(text);
   if (lines.length) lyIndex[s.id] = lines.filter(l => (l.acts || []).some(a => a !== "listen")).length;
 }
 for (const b of LYRICS_LIVE) {
   const baseId = b.baseId || b.id.replace("-live", "");
   const lines = withRo(baseId, b.lyrics || []);
-  const text = JSON.stringify({ ...b, lyrics: lines });
+  const obj = { ...b, lyrics: lines };
+  const text = JSON.stringify(obj);
   lyFiles[`lyrics-live/${baseId}.json`] = text;
+  offlineLyricsBundle[`${baseId}-live.json`] = obj;
   liveHashes[baseId] = hash(text);
 }
 lyFiles["lyrics/index.json"] = JSON.stringify(lyIndex);
+lyFiles["lyrics/offline-bundle.json"] = JSON.stringify(offlineLyricsBundle);
 
 // 靜態卡拉OK快取拆成每首一個小檔（karaoke/<id>.json）並與歌詞雜湊一併寫入 lyrics/hashes.json
 const karaokeHashes = {}, karaokeFiles = {};
@@ -352,20 +362,88 @@ const ADO = {
     "https://open.spotify.com/artist/6mEQK9m2krja6X1cfsAjfl"
   ]
 };
-const venueCssBlocks = [...css.matchAll(/\/\*\s*venue-css:start\s*\*\/([\s\S]*?)\/\*\s*venue-css:end\s*\*\//g)].map(m => m[1]);
-if (venueCssBlocks.length < 6) throw new Error(`build.mjs：style.css 裡的 venue-css 標記不足（找到 ${venueCssBlocks.length} 段）`);
-const [cssOut, songsOut, appOut, karaokeSrcOut, venueCssOut, pageUiOut] = await Promise.all([
-  minifyCss(css),
+// 依 style.css 的 /* route-css:start <routes> */ 與 /* venue-css:start */ 標記拆成各路由精簡樣式表
+// 本機開發直接讀整份 style.css，正式建置則拆為 core.css ＋ 各頁路由 CSS 與獨立的 venue.css
+const ROUTE_CSS_NAMES = ["home", "songs", "song", "tour", "guide", "venue-list"];
+function splitCss(source) {
+  const buckets = { core: [], venue: [], ...Object.fromEntries(ROUTE_CSS_NAMES.map(r => [r, []])) };
+  let activeRoutes = null, inVenue = false, venueCount = 0;
+  const lines = source.split("\n");
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i], t = line.trim();
+    const rs = t.match(/^\/\*\s*route-css:start\s+([a-z0-9,-]+)\s*\*\/$/);
+    if (rs) {
+      if (activeRoutes) throw new Error(`build.mjs：style.css 第 ${i + 1} 行出現巢狀 route-css:start`);
+      activeRoutes = rs[1].split(",").map(s => s.trim());
+      for (const r of activeRoutes) {
+        if (r !== "venue" && !buckets[r]) throw new Error(`build.mjs：style.css 第 ${i + 1} 行未知路由標記 ${r}`);
+      }
+      continue;
+    }
+    if (/^\/\*\s*route-css:end\s*\*\/$/.test(t)) {
+      if (!activeRoutes) throw new Error(`build.mjs：style.css 第 ${i + 1} 行出現未配對的 route-css:end`);
+      activeRoutes = null;
+      continue;
+    }
+    if (/^\/\*\s*venue-css:start\s*\*\/$/.test(t)) {
+      if (inVenue) throw new Error(`build.mjs：style.css 第 ${i + 1} 行出現巢狀 venue-css:start`);
+      inVenue = true;
+      venueCount++;
+      continue;
+    }
+    if (/^\/\*\s*venue-css:end\s*\*\/$/.test(t)) {
+      if (!inVenue) throw new Error(`build.mjs：style.css 第 ${i + 1} 行出現未配對的 venue-css:end`);
+      inVenue = false;
+      continue;
+    }
+    if (inVenue) buckets.venue.push(line);
+    if (!activeRoutes) buckets.core.push(line);
+    else {
+      for (const r of activeRoutes) {
+        if (r === "venue") continue;
+        buckets[r].push(line);
+      }
+    }
+  }
+  if (activeRoutes) throw new Error("build.mjs：style.css 有未關閉的 route-css:start");
+  if (inVenue) throw new Error("build.mjs：style.css 有未關閉的 venue-css:start");
+  if (venueCount < 6) throw new Error(`build.mjs：style.css 裡的 venue-css 標記不足（找到 ${venueCount} 段）`);
+  return Object.fromEntries(Object.entries(buckets).map(([k, arr]) => [k, arr.join("\n")]));
+}
+const cssParts = splitCss(css);
+const CSS_KEYS = Object.keys(cssParts);
+const [cssMinEntries, songsOut, appOut, karaokeSrcOut, pageUiOut] = await Promise.all([
+  Promise.all(CSS_KEYS.map(async k => [k, await minifyCss(cssParts[k])])),
   minifyJs(songsText),
   minifyJs(rawAppBundle),
   minifyJs(karaokeSrc),
-  minifyCss(venueCssBlocks.join("\n")),
   // 巡演／新手須知／場館列表共用互動腳本（不載主站 app.js／songs.js），合併壓縮為單一可跨頁快取檔 page-ui.js
   minifyJs(["js/micro.js", "js/preview.js", "js/nav.js", "js/page-ui.js"].map(read).join("\n;\n"))
 ]);
-const VENUE_CSS_V = hash(venueCssOut);
+const CSS_OUT = Object.fromEntries(cssMinEntries);
+const CSS_V = Object.fromEntries(Object.entries(CSS_OUT).map(([k, v]) => {
+  if (!v.trim()) throw new Error(`build.mjs：拆出的樣式表 ${k}.css 為空`);
+  return [k, hash(v)];
+}));
+const VENUE_CSS_V = CSS_V.venue;
 const PAGE_UI_V = hash(pageUiOut);
 const KARAOKE_V = hash(karaokeSrcOut);
+const setRouteCss = (html, up, routes, label) => mustReplace(
+  html,
+  /<link rel="stylesheet" href="(?:\.\.\/)?style\.css\?v=[^"]*">/,
+  () => routes.map(r => `<link rel="stylesheet" href="${up}${r}.css?v=${CSS_V[r]}">`).join("\n"),
+  label
+);
+
+// 影片離線色彩時間軸（video-colors/*.json）：預先讀取並計算雜湊 VCV 供場館頁與 Service Worker 快取
+const vcDir = path.join(root, "video-colors");
+const vcFiles = {};
+if (fs.existsSync(vcDir)) {
+  for (const name of fs.readdirSync(vcDir).filter(f => f.endsWith(".json")).sort()) {
+    vcFiles[name] = fs.readFileSync(path.join(vcDir, name), "utf8");
+  }
+}
+const VCV = Object.keys(vcFiles).length ? hash(Object.entries(vcFiles).map(([k, v]) => `${k}\n${v}`).join("\n")) : "";
 
 // 回報表單（跟 app.js 的 REPORT.form 同一份）：3D 場館頁的座位心得投稿也走這裡
 const REPORT_FORM = "https://docs.google.com/forms/d/e/1FAIpQLSd7f7-x0jHfDrObA4cD7D6HiAyZ2CN2BOiP1gTIffZYKW3XPg/viewform";
@@ -397,10 +475,17 @@ const VENUE_PRE = [`venue.css?v=${VENUE_CSS_V}`, `venue-app.js?v=${VENUE_APP_V}`
 const venueSongsFiles = {};
 // 場館用哪一個舞台製作：場次有 venue3d 指到這個場館的巡演（主打巡演優先）
 // 3D 場館的分享預覽圖（scripts/venue-og.mjs 產生）：assets/venue-og/<場館>/<區小寫>.jpg、總覽是 index.jpg；沒有圖回傳 null
+// 快取到 Map 避免同圖重複同步讀碟與雜湊（每個場館頁＋三語＋巡演頁都會查）
+const VENUE_OG_CACHE = new Map();
 const venueOg = (vid, name) => {
+  const key = `${vid}/${name}`;
+  if (VENUE_OG_CACHE.has(key)) return VENUE_OG_CACHE.get(key);
   const f = path.join(root, "assets/venue-og", vid, `${name}.jpg`);
-  return fs.existsSync(f) ? `${SITE}assets/venue-og/${vid}/${name}.jpg?v=${hash(fs.readFileSync(f))}` : null;
+  const res = fs.existsSync(f) ? `${SITE}assets/venue-og/${vid}/${name}.jpg?v=${hash(fs.readFileSync(f))}` : null;
+  VENUE_OG_CACHE.set(key, res);
+  return res;
 };
+const VENUE_BY_ID = new Map(VENUES.map(v => [v.id, v]));
 const venueTour = v => [...TOURS].sort((a, b) => (b.active ? 1 : 0) - (a.active ? 1 : 0)).find(t => (t.shows || []).some(sh => sh.venue3d === v.id));
 // 場館頁用哪個巡演、哪個舞台製作：有場次的照 venueTour；沒有場次但主打巡演的製作寫了這個場館（demo）的是示意場館
 //   示意場館：頁面照樣做，舞台借那個製作；不連巡演頁、不顯示票種、不進首頁的「下一場」。沒有頁面回傳 null
@@ -411,6 +496,7 @@ const venueSetup = v => {
   return d ? { v, tour: d, prod: VENUE.forVenue(PRODUCTIONS[d.production || d.id], v), demo: true } : null;
 };
 const VENUE_PAGES = VENUES.map(venueSetup).filter(Boolean);
+const VENUE_LIST_UPDATED = VENUE_PAGES.map(x => x.v.updated).filter(Boolean).sort().pop() || UPDATED;
 // 有 3D 場館列表（venue/）嗎：兩個以上場館有頁面才做；頂欄、頁尾的連結跟著它
 const HAS_VENUE_LIST = VENUE_PAGES.length > 1;
 // 同一對（場館＋製作）共用同一份座位陣列物件，供 shared/venue.js 的 mapSvg WeakMap 快取直接命中；
@@ -478,7 +564,6 @@ function venueMapSvg(venue, prod0, lang, VC, { seats = cachedSeats(venue, prod0)
 
 let src = read("index.html");
 src = mustReplace(src, /<span class="build">[^<]*<\/span>/, () => `<span class="build">${VERSION} · <time datetime="${UPDATED}">${UPDATED}</time></span>`, "index.html span.build");
-src = mustReplace(src, /style\.css\?v=[^"]*/, () => `style.css?v=${hash(cssOut)}`, "index.html style.css?v=");
 src = mustReplace(src, "songs.js?v=dev", () => `songs.js?v=${hash(songsOut)}`, "index.html songs.js?v=dev");
 src = mustReplace(
   src,
@@ -503,7 +588,7 @@ const IMM = (() => {
   return { def: demo.includes("taipei-dome") ? "taipei-dome" : demo[0] || Object.keys(lock)[0] || "", demo, lock, tours, ok, live };
 })();
 src = mustReplace(src, "</body>", `<script type="application/json" id="immData">${JSON.stringify(IMM).replace(/</g, "\\u003c")}</script>\n</body>`, "index.html </body> immData");
-src = mustReplace(src, '<html lang="zh-Hant-TW">', `<html lang="zh-Hant-TW" data-lyrics="${LYV}" data-karaoke="${KARAOKE_V}"${STAGE3DV ? ` data-stage3d="${STAGE3DV}"` : ""}${VENUE_PRE ? ` data-venue-pre="${VENUE_PRE}"` : ""}>`, 'index.html <html lang="zh-Hant-TW">');
+src = mustReplace(src, '<html lang="zh-Hant-TW">', `<html lang="zh-Hant-TW" data-lyrics="${LYV}" data-karaoke="${KARAOKE_V}"${VENUE_PRE ? ` data-venue-pre="${VENUE_PRE}"` : ""}>`, 'index.html <html lang="zh-Hant-TW">');
 
 // 每種語言的字典另存一個小檔，英文版只載英文、日文版只載日文；只保留執行期（app.js、共用模組與歌曲／歌詞資料）會用到的 key
 const runtimeKeySet = new Set([
@@ -520,6 +605,8 @@ for (const s of SONGS) {
   for (const t of (s.tips || [])) runtimeKeySet.add(t);
   if (s.tie) runtimeKeySet.add(s.tie);
   if (s.album) runtimeKeySet.add(s.album);
+  for (const lv of (s.lives || [])) if (lv && lv.concert) runtimeKeySet.add(lv.concert);
+  if (s.liveVideo && s.liveVideo.concert) runtimeKeySet.add(s.liveVideo.concert);
 }
 for (const g of (SERIES || [])) runtimeKeySet.add(g.name);
 for (const b of [...LYRICS, ...LYRICS_LIVE]) {
@@ -529,13 +616,38 @@ for (const b of [...LYRICS, ...LYRICS_LIVE]) {
     if (isNote(jp)) runtimeKeySet.add(jp);
   }
 }
-const isRuntimeKey = k => {
-  if (runtimeKeySet.has(k)) return true;
-  const escKey = JSON.stringify(k).slice(1, -1);
-  return rawAppBundle.includes(k) || rawAppBundle.includes(escKey)
-    || karaokeSrc.includes(k) || karaokeSrc.includes(escKey)
-    || songsText.includes(k) || songsText.includes(escKey);
+// 以精確語法抽取 app.js / 共用模組 / share-card.js / karaoke-sources.js 內所有 T(key)、tLabel(key)、三元式字串與常數表字串，取代全檔 O(K·N) .includes() 掃描
+const decodeJsStr = lit => {
+  try {
+    return lit[0] === "'"
+      ? JSON.parse(`"${lit.slice(1, -1).replace(/\\'/g, "'").replace(/(?<!\\)"/g, '\\"')}"`)
+      : JSON.parse(lit);
+  } catch { return lit.slice(1, -1); }
 };
+const JS_STR_RE = `"(?:\\\\.|[^"\\\\])*"|'(?:\\\\.|[^'\\\\])*'`;
+const shareCardSrc = read("js/share-card.js");
+const scanCode = `${rawAppBundle}\n;\n${shareCardSrc}\n;\n${karaokeSrc}`;
+for (const m of scanCode.matchAll(new RegExp(`\\b(?:T|tLabel)\\s*\\(\\s*(${JS_STR_RE})`, "g"))) {
+  runtimeKeySet.add(decodeJsStr(m[1]));
+}
+for (const m of scanCode.matchAll(new RegExp(`\\b(?:T|tLabel)\\s*\\([^()\\n]*\\?\\s*(${JS_STR_RE})\\s*:\\s*(${JS_STR_RE})`, "g"))) {
+  runtimeKeySet.add(decodeJsStr(m[1]));
+  runtimeKeySet.add(decodeJsStr(m[2]));
+}
+for (const modSrc of [read("shared/render.js"), read("js/paper.js"), shareCardSrc]) {
+  for (const m of modSrc.matchAll(new RegExp(`\\bt\\s*\\(\\s*(${JS_STR_RE})`, "g"))) runtimeKeySet.add(decodeJsStr(m[1]));
+  for (const m of modSrc.matchAll(new RegExp(`\\bt\\s*\\([^()\\n]*\\?\\s*(${JS_STR_RE})\\s*:\\s*(${JS_STR_RE})`, "g"))) {
+    runtimeKeySet.add(decodeJsStr(m[1]));
+    runtimeKeySet.add(decodeJsStr(m[2]));
+  }
+}
+for (const m of scanCode.matchAll(/\b(?:FILTER_LABEL|SORT_NAME)\s*=\s*\{([\s\S]*?)\}/g)) {
+  for (const sm of m[1].matchAll(new RegExp(JS_STR_RE, "g"))) runtimeKeySet.add(decodeJsStr(sm[0]));
+}
+for (const m of karaokeSrc.matchAll(new RegExp(`\\b(?:PROVIDER_KEY_\\w+\\s*=|source\\s*:)\\s*(${JS_STR_RE})`, "g"))) {
+  runtimeKeySet.add(decodeJsStr(m[1]));
+}
+const isRuntimeKey = k => runtimeKeySet.has(k);
 const i18nFiles = Object.fromEntries(await Promise.all(
   ["en", "ja"].map(async code => {
     const dict = I18N[code] || {};
@@ -610,7 +722,7 @@ function langTemplate(L, T) {
     (_, inner) => (L.code === "zh" ? inner : ""),
     "langTemplate fonts:tw"
   );
-  html = mustReplace(html, '<html lang="zh-Hant-TW" ', `<html lang="${L.html}" data-lang="${L.code}"${up ? ` data-root="${up}"` : ""} `, "langTemplate <html");
+  html = mustReplace(html, '<html lang="zh-Hant-TW" ', `<html lang="${L.html}" data-lang="${L.code}"${up ? ` data-root="${up}"` : ""} data-share-card="${up}share-card.js?v=${SHARE_CARD_V}" `, "langTemplate <html");
   html = mustReplace(html, "<!-- build:i18n -->", L.code === "zh" ? "" : `<script defer src="${up}i18n/${L.code}.js?v=${hash(i18nFiles[L.code])}"></script>`, "langTemplate build:i18n");
   // 頂欄的站名：英文用短名，手機上放得下
   const SHORT = { en: "Ado Chant Guide" };
@@ -723,6 +835,7 @@ const MANIFEST_COPY = {
 // ── 每種語言產生首頁＋每首歌的獨立頁 ──
 function renderLang(L) {
   const T = makeT(L.code);
+  const up = L.dir ? "../" : "";
   const GC = GUIDE.copy[L.code];
   const arrowIco = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 6l6 6-6 6"/></svg>`;
   // 頁尾「網站」那組在歌曲練習後面加 3D 場館（有列表頁才有）和攻略頁連結，順序跟頂欄一樣；文字放 NAV_COPY、guide-data.js，不進執行期字典
@@ -1120,6 +1233,7 @@ function renderLang(L) {
     ]
   };
   let songsHtml = page(tpl, L, T, { rest: "songs/", base: "../", title: COPY.songsTitle, desc: COPY.songsDesc, ld: songsLd });
+  songsHtml = setRouteCss(songsHtml, up, ["core", "songs", "song"], "songs route css");
   songsHtml = mustReplace(songsHtml, '<h1 id="sTitle" lang="ja"></h1>', '<p id="sTitle" lang="ja"></p>', "songs #sTitle");
   songsHtml = stripSections(songsHtml, ["hero", "homeLinks", "homeNotes", "faq"], "songs");
   songsHtml = markPage(songsHtml, "songs");
@@ -1156,8 +1270,8 @@ function renderLang(L) {
     const s = SONGS[i];
     const prevSong = SONGS[i - 1] || null;
     const nextSong = SONGS[i + 1] || null;
-    const b = LYRICS.find(x => x.id === s.id);
-    const lines = withRo(s.id, (b && b.lyrics) || []);
+    const b = LYRICS_BY_ID.get(s.id);
+    const lines = L.code === "en" ? (LYRICS_WITH_RO.get(s.id) || []) : ((b && b.lyrics) || []);
     const pen = penOf(s, T);
     const tips = tipsOf(s);
     const rest = `song/${s.id}/`;
@@ -1218,6 +1332,7 @@ function renderLang(L) {
       ]
     };
 
+    const songLyV = mvHashes[s.id] || "";
     let songHtml = page(tpl, L, T, {
       rest,
       base: "../../",
@@ -1225,8 +1340,11 @@ function renderLang(L) {
       title: pageTitle,
       desc,
       ld: songLd,
-      robots: indexable ? undefined : "noindex, follow"
+      robots: indexable ? undefined : "noindex, follow",
+      extra: songLyV ? `<link rel="preload" as="fetch" href="${up}lyrics/${s.id}.json?v=${songLyV}" crossorigin>` : ""
     });
+    if (songLyV) songHtml = mustReplace(songHtml, `data-song="${s.id}" `, `data-song="${s.id}" data-song-ly-v="${songLyV}" `, "song data-song-ly-v");
+    songHtml = setRouteCss(songHtml, up, ["core", "song"], "song route css");
 
     // 靜態預渲染歌詞行與應援標記；第二行：中文版放中譯、英文版放羅馬拼音、日文版不放
     const subLine = l => (L.code === "en" ? l.ro || "" : L.code === "ja" ? "" : l.tr || "");
@@ -1261,17 +1379,17 @@ function renderLang(L) {
       : (s.hold ? T("先熟悉旋律，跟著現場氣氛就好。") : (lines.length ? T("播放後，這裡會顯示現在要做的動作。") : T("這首還沒有逐行時間軸，照歌詞欄的重點練。")));
 
     const lives = s.lives;
-    const liveRows = lives.length ? `<dt id="cardLiveDt">${T("現場音源")}</dt><dd id="cardLiveDd">${lives.map(l => `<a href="https://www.youtube.com/watch?v=${l.yt}" class="live-chip" target="_blank" rel="noopener">${esc(l.concert)} ↗</a>`).join(" ")}</dd>` : `<dt id="cardLiveDt" hidden>${T("現場音源")}</dt><dd id="cardLiveDd" hidden></dd>`;
+    const liveRows = lives.length ? `<dt id="cardLiveDt">${T("現場音源")}</dt><dd id="cardLiveDd">${lives.map(l => `<a href="https://www.youtube.com/watch?v=${l.yt}" class="live-chip" target="_blank" rel="noopener">${esc(T(l.concert))} ↗</a>`).join(" ")}</dd>` : `<dt id="cardLiveDt" hidden>${T("現場音源")}</dt><dd id="cardLiveDd" hidden></dd>`;
 
     const tie = s.tie ? T(s.tie) : "";
     const album = s.album ? T(s.album) : "";
 
     const c = s.credit;
-    const who = list => list.map(n => `<span lang="ja">${esc(n)}</span>`).join("、");
+    const who = list => list.map(n => `<span lang="ja">${esc(n)}</span>`).join(T("、"));
     const creditRows = !c ? [] : [[T("作詞"), c.w], [T("作曲"), c.c], [T("編曲"), c.a]].filter(([, v]) => v && v.length).map(([k, v]) => `<dt>${k}</dt><dd>${who(v)}</dd>`);
     if (c && c.x && c.x.length) creditRows.push(`<dt>${T("延伸聽")}</dt><dd><span class="card-note">${T("本站還沒收、Ado 也唱過的同作者作品")}</span>${c.x.map(t => `<a href="https://www.youtube.com/results?search_query=${encodeURIComponent("Ado " + t)}" target="_blank" rel="noopener" class="live-chip" lang="ja">${esc(t)} ↗</a>`).join(" ")}</dd>`);
     const relGroups = relatedOf(s, T);
-    const relBlock = relGroups.length ? `<section class="rel-block" aria-label="${esc(T("關聯曲"))}"><h4 class="rel-title">${T("關聯曲")}<small>${T("同一位創作者、同一部作品，點了直接換歌")}</small></h4>${relGroups.map(g => `<div class="rel-g"><p class="rel-h"><b${g.kind === "who" ? ' lang="ja"' : ""}>${esc(g.name)}</b><small>${g.kind === "who" ? T("這首的{0}", esc(g.role)) : T("同一部作品")}</small></p><ul class="rel-list">${g.songs.map(({ s: x, role }) => `<li><a class="rel-link" href="song/${x.id}/" data-id="${x.id}">${thumbHtml(x, 64, 36, true)}<span class="rel-t"><b lang="ja">${esc(x.ja)}</b>${role || x.cover ? `<small>${[role, x.cover ? T("翻唱") : ""].filter(Boolean).join("・")}</small>` : ""}</span></a></li>`).join("")}</ul></div>`).join("")}</section>` : "";
+    const relBlock = relGroups.length ? `<section class="rel-block" aria-label="${esc(T("關聯曲"))}"><h3 class="rel-title">${T("關聯曲")}<small>${T("同一位創作者、同一部作品，點了直接換歌")}</small></h3>${relGroups.map(g => `<div class="rel-g"><p class="rel-h"><b${g.kind === "who" ? ' lang="ja"' : ""}>${esc(g.name)}</b><small>${g.kind === "who" ? T("這首的{0}", esc(g.role)) : T("同一部作品")}</small></p><ul class="rel-list">${g.songs.map(({ s: x, role }) => `<li><a class="rel-link" href="song/${x.id}/" data-id="${x.id}">${thumbHtml(x, 64, 36, true)}<span class="rel-t"><b lang="ja">${esc(x.ja)}</b>${role || x.cover ? `<small>${[role, x.cover ? T("翻唱") : ""].filter(Boolean).join("・")}</small>` : ""}</span></a></li>`).join("")}</ul></div>`).join("")}</section>` : "";
     const inlineLead = songInlineSummary(s, L.code, pen, tips, lines, T);
     const cueSummary = songCueHighlights(s, lines, L.code, T);
     const cueHtml = cueSummary.items.length
@@ -1884,8 +2002,9 @@ function renderLang(L) {
     </main>`;
 
     let tourHtml = page(tpl, L, T, { rest, base: "../../", title: tc.title, desc: tc.desc, ld: tourLd });
+    tourHtml = setRouteCss(tourHtml, up, ["core", "tour"], "tour route css");
     tourHtml = mustReplace(tourHtml, '<body>', '<body class="on-tour">', "tour <body>");
-    tourHtml = mustReplace(tourHtml, /<canvas id="fx"[\s\S]*?<div class="shell">/, '<div class="shell">', "tour strip canvases");
+    tourHtml = mustReplace(tourHtml, /(?:<canvas id="fx"|<div class="cueframe")[\s\S]*?<div class="shell">/, '<div class="shell">', "tour strip canvases");
     tourHtml = mustReplace(tourHtml, /<main class="col" id="main">[\s\S]*?<\/main>/, () => tourMainHtml, "tour <main>");
     tourHtml = tourHtml.replace(/<button type="button" id="(?:logBtn|feedbackBtn|pwaInstallBtn)"[^>]*>[^<]*<\/button>\s*/g, "");
     tourHtml = mustReplace(tourHtml, /<div class="toast" id="toast"[\s\S]*?<\/body>/, () => `${tourInlineScript}\n</body>`, "tour strip dialogs & app scripts");
@@ -1923,6 +2042,7 @@ function renderLang(L) {
     }
   }
   homeHtml = mustReplace(homeHtml, '<section class="tour-cd-sec" id="tourBanner" hidden></section>', () => homeCdHtml, "home #tourBanner");
+  homeHtml = setRouteCss(homeHtml, up, ["core", "song", "home"], "home route css");
   write(`${L.dir}index.html`, homeHtml);
 
   // ── 3D 場館頁（venue/<id>/）：獨立靜態頁，不載主站腳本；頁面腳本和資料內嵌，3D 另外載 ──
@@ -1971,7 +2091,7 @@ function renderLang(L) {
     const songGroups = groupSrc.map(g => ({
       name: g.name,
       songs: g.list.filter(x => x && !seenSong.has(x.id) && lyIndex[x.id] != null && (x.yt || x.nico) && seenSong.add(x.id)).map(x => {
-        const np = namePart(x, L.code), b = LYRICS.find(y => y.id === x.id);
+        const np = namePart(x, L.code), b = LYRICS_BY_ID.get(x.id);
         // 現場版：有現場影片和它的逐句歌詞（lyrics-live/）就預設放現場版；live 是這首的主影片本身就是現場
         // start／end：現場影片是整場演唱會的一段時，從哪一秒到哪一秒（逐句歌詞的時間從片段開頭算）
         const lv = x.liveVideo && liveHashes[x.id] ? { yt: x.liveVideo.yt, concert: x.liveVideo.concert || "", v: liveHashes[x.id], start: +x.liveVideo.start > 0 ? +x.liveVideo.start : 0, end: +x.liveVideo.end > 0 ? +x.liveVideo.end : 0 } : null;
@@ -1988,7 +2108,6 @@ function renderLang(L) {
       const songsJson = JSON.stringify(songGroups);
       venueSongsFiles[songsKey] = { text: songsJson, v: hash(songsJson) };
     }
-    const up = L.dir ? "../" : "";
     const cfg = {
       brand: L.name, tourName: demo ? `${tc.shortName}・${VC.demoTag}` : tc.shortName, venueName: vName,
       // 座位心得（venues/notes/<id>.json，人工審核後才放）和投稿表單（同 app.js 的回報表單：歌曲欄放「座位心得＋座號」）
@@ -2000,6 +2119,7 @@ function renderLang(L) {
       songsUrl: `${up}venue/songs/${songsKey}.json?v=${venueSongsFiles[songsKey].v}`,
       cardAsset: `${up}share-card.js?v=${SHARE_CARD_V}`,
       lyrics: `${up}lyrics/`, lyricsLive: `${up}lyrics-live/`,
+      videoColors: `${up}video-colors/`, ...(VCV ? { videoColorsV: VCV } : {}),
       // 這個場館的場次（開演倒數、開演時間到了自動熄燈）；時間是日本時間
       shows: shows.map(sh => {
         const [, m, d] = sh.date.split("-").map(Number), day = sh.day[L.code];
@@ -2114,8 +2234,8 @@ function renderLang(L) {
       `<script defer src="${up}venue-app.js?v=${VENUE_APP_V}"></script>`
     ].filter(Boolean).join("\n");
     let venueHtml = page(tpl, L, T, { rest, base: "../../", title, desc, ld: venueLd, og: ogIdx && { img: ogIdx, alt: title }, extra: venueHeadExtra });
-    // 場館頁改載獨立瘦身的 venue.css（不載整站 339 KB 的 style.css）
-    venueHtml = mustReplace(venueHtml, /style\.css\?v=[^"]*/, () => `venue.css?v=${VENUE_CSS_V}`, "venue venue.css");
+    // 場館頁改載獨立瘦身的 venue.css（不載整站 style.css）
+    venueHtml = setRouteCss(venueHtml, up, ["venue"], "venue venue.css");
     // 語言連結沿用模板頂欄算好的（每種語言的這一頁）
     const langs = [...venueHtml.matchAll(/data-lang-link="(\w+)"[^>]*? lang="([^"]+)" href="([^"]*)" aria-checked="(true|false)"><span>([^<]*)<\/span>/g)]
       .map(m => `<a href="${m[3]}" lang="${m[2]}" hreflang="${m[2]}"${m[4] === "true" ? ' aria-current="true"' : ""}>${m[5]}</a>`).join("");
@@ -2340,14 +2460,15 @@ ${fullMain.replace("<!-- vf:langs -->", langs)}
       const listLd = {
         "@context": "https://schema.org",
         "@graph": [
-          { "@type": "CollectionPage", "@id": `${url}#webpage`, "url": url, "name": VC.listTitle, "description": VC.listDesc, "inLanguage": L.html, "isPartOf": { "@type": "WebSite", "@id": `${home}#website` }, "dateModified": UPDATED,
+          { "@type": "CollectionPage", "@id": `${url}#webpage`, "url": url, "name": VC.listTitle, "description": VC.listDesc, "inLanguage": L.html, "isPartOf": { "@type": "WebSite", "@id": `${home}#website` }, "dateModified": VENUE_LIST_UPDATED,
             "mainEntity": { "@type": "ItemList", "itemListElement": listed.map(({ v }, i) => ({ "@type": "ListItem", "position": i + 1, "name": v.name[L.code], "url": `${home}venue/${v.id}/` })) } },
           { "@type": "BreadcrumbList", "itemListElement": [{ "@type": "ListItem", "position": 1, "name": L.name, "item": home }, { "@type": "ListItem", "position": 2, "name": VC.listH1, "item": url }] }
         ]
       };
       let listHtml = page(tpl, L, T, { rest, base: "../", title: VC.listTitle, desc: VC.listDesc, ld: listLd });
+      listHtml = setRouteCss(listHtml, up, ["core", "venue-list"], "venue list route css");
       listHtml = mustReplace(listHtml, "<body>", '<body class="on-tour on-venue">', "venue list <body>");
-      listHtml = mustReplace(listHtml, /<canvas id="fx"[\s\S]*?<div class="shell">/, '<div class="shell">', "venue list strip canvases");
+      listHtml = mustReplace(listHtml, /(?:<canvas id="fx"|<div class="cueframe")[\s\S]*?<div class="shell">/, '<div class="shell">', "venue list strip canvases");
       listHtml = mustReplace(listHtml, /<main class="col" id="main">[\s\S]*?<\/main>/, () => listMain, "venue list <main>");
       listHtml = listHtml.replace(/<button type="button" id="(?:logBtn|feedbackBtn|pwaInstallBtn)"[^>]*>[^<]*<\/button>\s*/g, "");
       listHtml = mustReplace(listHtml, /<div class="toast" id="toast"[\s\S]*?<\/body>/, () => `${tourInlineScript}\n</body>`, "venue list strip dialogs & app scripts");
@@ -2592,8 +2713,9 @@ ${fullMain.replace("<!-- vf:langs -->", langs)}
     };
 
     let guideHtml = page(tpl, L, T, { rest, base: "../", title: GC.title, desc: GC.desc, ld: guideLd });
+    guideHtml = setRouteCss(guideHtml, up, ["core", "guide"], "guide route css");
     guideHtml = mustReplace(guideHtml, '<body>', '<body class="on-guide">', "guide <body>");
-    guideHtml = mustReplace(guideHtml, /<canvas id="fx"[\s\S]*?<div class="shell">/, '<div class="shell">', "guide strip canvases");
+    guideHtml = mustReplace(guideHtml, /(?:<canvas id="fx"|<div class="cueframe")[\s\S]*?<div class="shell">/, '<div class="shell">', "guide strip canvases");
     guideHtml = mustReplace(guideHtml, /<main class="col" id="main">[\s\S]*?<\/main>/, () => guideMainHtml, "guide <main>");
     guideHtml = guideHtml.replace('<a href="guide/">', '<a href="guide/" aria-current="page">');
     guideHtml = guideHtml.replace(/<button type="button" id="(?:logBtn|feedbackBtn|pwaInstallBtn)"[^>]*>[^<]*<\/button>\s*/g, "");
@@ -2630,6 +2752,9 @@ const lastmodOf = (rest, lang = "zh") => {
   if (m) return songUpdated(m[1]);
   const tm = /^tour\/([^/]+)\/$/.exec(rest);
   if (tm) return TOUR_BY_ID.get(tm[1])?.updated || UPDATED;
+  const vm = /^venue\/([^/]+)\/$/.exec(rest);
+  if (vm) return VENUE_BY_ID.get(vm[1])?.updated || UPDATED;
+  if (rest === "venue/") return VENUE_LIST_UPDATED;
   if (rest === "guide/") return guideUpdatedOf(lang);
   return UPDATED;
 };
@@ -2717,7 +2842,7 @@ function generateLlmsFullTxt() {
 
   for (const s of SONGS) {
     const pen = penOf(s);
-    const b = LYRICS.find(x => x.id === s.id);
+    const b = LYRICS_BY_ID.get(s.id);
     const songLines = (b && b.lyrics) || [];
     const tips = s.tips.length ? s.tips.join("；") : (s.free ? "沒有固定應援，自由跟隨現場節奏。" : "應援資料整理中，先熟悉旋律。");
 
@@ -2761,14 +2886,8 @@ write("llms-full.txt", generateLlmsFullTxt());
 for (const [f, text] of Object.entries(lyFiles)) write(f, text);
 for (const [f, text] of Object.entries(karaokeFiles)) write(f, text);
 // 影片離線色彩時間軸（video-colors/*.json）：若存在則原封不動複製到 dist/video-colors/
-const vcDir = path.join(root, "video-colors");
-if (fs.existsSync(vcDir)) {
-  for (const name of fs.readdirSync(vcDir)) {
-    if (name.endsWith(".json")) write(`video-colors/${name}`, fs.readFileSync(path.join(vcDir, name), "utf8"));
-  }
-}
-write("style.css", cssOut);
-write("venue.css", venueCssOut);
+for (const [name, text] of Object.entries(vcFiles)) write(`video-colors/${name}`, text);
+for (const [name, text] of Object.entries(CSS_OUT)) write(`${name}.css`, text);
 write("venue-app.js", venueAppOut);
 write("share-card.js", shareCardOut);
 for (const [k, o] of Object.entries(venueSongsFiles)) write(`venue/songs/${k}.json`, o.text);
@@ -2790,23 +2909,22 @@ for (const f of [
 if (fs.existsSync(path.join(root, "assets/favicon.ico"))) {
   fs.copyFileSync(path.join(root, "assets/favicon.ico"), path.join(out, "favicon.ico"));
 }
-// 離線用的 Service Worker：先存核心外殼與 lyrics/index.json／hashes.json（__PRECACHE__），再依每首雜湊分批存歌詞（__LYRICS_PRECACHE__）；VERSION 跟著內容走
-const corePrecache = [
-  ...LANGS.map(L => L.dir || "./"),
-  ...LANGS.map(L => `${L.dir}songs/`),
-  ...LANGS.map(L => `${L.dir}guide/`),
-  ...TOURS.flatMap(t => LANGS.filter(L => t.copy && t.copy[L.code]).map(L => `${L.dir}tour/${t.id}/`)),
-  `style.css?v=${hash(cssOut)}`,
+// 離線用的 Service Worker：
+// - 共用帶雜湊靜態檔放 ado-immutable（換版保留未變動檔案）
+// - HTML 外殼依目前語系預抓（其他語系僅保留首頁＋字典，讓跨語系離線歌曲重導仍可運作）
+// - 全部歌詞打包為單一 lyrics/offline-bundle.json?v=LYV（1 次請求取代 192 次）
+const sharedImmutable = [
+  ...ROUTE_CSS_NAMES.map(r => `${r}.css?v=${CSS_V[r]}`),
+  `core.css?v=${CSS_V.core}`,
   `songs.js?v=${hash(songsOut)}`,
   `karaoke-sources.js?v=${KARAOKE_V}`,
   `app.js?v=${hash(appOut)}`,
   `page-ui.js?v=${PAGE_UI_V}`,
-  ...Object.entries(i18nFiles).map(([code, text]) => `i18n/${code}.js?v=${hash(text)}`),
+  `share-card.js?v=${SHARE_CARD_V}`,
   `lyrics/index.json?v=${LYV}`,
-  `lyrics/hashes.json?v=${LYV}`,
-  "manifest.webmanifest",
-  "en/manifest.webmanifest",
-  "jp/manifest.webmanifest",
+  `lyrics/hashes.json?v=${LYV}`
+];
+const sharedStatic = [
   "favicon.ico",
   "assets/favicon.svg",
   "assets/icon-192.png",
@@ -2814,17 +2932,27 @@ const corePrecache = [
   ...(fs.existsSync(path.join(root, "assets/icon-maskable-512.png")) ? ["assets/icon-maskable-512.png"] : []),
   ...(fs.existsSync(path.join(root, "assets/icon-maskable.svg")) ? ["assets/icon-maskable.svg"] : [])
 ];
-const lyricsPrecache = [
-  ...Object.entries(mvHashes).map(([id, h]) => `lyrics/${id}.json?v=${h}`),
-  ...Object.entries(liveHashes).map(([id, h]) => `lyrics-live/${id}.json?v=${h}`)
-];
+const localePrecache = Object.fromEntries(LANGS.map(L => [L.code, [
+  L.dir || "./",
+  `${L.dir}songs/`,
+  `${L.dir}guide/`,
+  ...TOURS.filter(t => t.copy && t.copy[L.code]).map(t => `${L.dir}tour/${t.id}/`),
+  ...(L.code !== "zh" ? [`i18n/${L.code}.js?v=${hash(i18nFiles[L.code])}`] : []),
+  `${L.dir}manifest.webmanifest`
+]]));
+const fallbackPrecache = Object.fromEntries(LANGS.map(L => [L.code, [
+  L.dir || "./",
+  ...(L.code !== "zh" ? [`i18n/${L.code}.js?v=${hash(i18nFiles[L.code])}`] : [])
+]]));
+const lyricsBundleUrl = `lyrics/offline-bundle.json?v=${LYV}`;
 const swSrc = read("sw.js");
-const hasSplitPrecache = swSrc.includes("__LYRICS_PRECACHE__");
-const swPre = hasSplitPrecache ? corePrecache : [...corePrecache, ...lyricsPrecache];
-const swVer = hash([...corePrecache, ...lyricsPrecache].join("\n") + swSrc);
+const swVer = hash(JSON.stringify({ sharedImmutable, sharedStatic, localePrecache, fallbackPrecache, lyricsBundleUrl }) + swSrc);
 let swOut = mustReplace(swSrc, "__VERSION__", swVer, "sw.js __VERSION__");
-swOut = mustReplace(swOut, "__PRECACHE__", JSON.stringify(swPre), "sw.js __PRECACHE__");
-if (hasSplitPrecache) swOut = mustReplace(swOut, "__LYRICS_PRECACHE__", JSON.stringify(lyricsPrecache), "sw.js __LYRICS_PRECACHE__");
+swOut = mustReplace(swOut, "__SHARED_IMMUTABLE__", JSON.stringify(sharedImmutable), "sw.js __SHARED_IMMUTABLE__");
+swOut = mustReplace(swOut, "__SHARED_STATIC__", JSON.stringify(sharedStatic), "sw.js __SHARED_STATIC__");
+swOut = mustReplace(swOut, "__LOCALE_PRECACHE__", JSON.stringify(localePrecache), "sw.js __LOCALE_PRECACHE__");
+swOut = mustReplace(swOut, "__FALLBACK_PRECACHE__", JSON.stringify(fallbackPrecache), "sw.js __FALLBACK_PRECACHE__");
+swOut = mustReplace(swOut, "__LYRICS_BUNDLE__", lyricsBundleUrl, "sw.js __LYRICS_BUNDLE__");
 write("sw.js", swOut);
 write("CNAME", "ado.kuti.cc\n");
 fs.cpSync(path.join(root, "assets"), path.join(out, "assets"), { recursive: true });

@@ -9,12 +9,14 @@
 //   node scripts/extract-video-colors.mjs --skip-existing              跳過已存在的檔案
 
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import vm from "node:vm";
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const __filename = fileURLToPath(import.meta.url);
+const ROOT = path.resolve(path.dirname(__filename), "..");
 const SONGS_PATH = path.join(ROOT, "songs.js");
 const OUT_DIR = path.join(ROOT, "video-colors");
 const INDEX_PATH = path.join(OUT_DIR, "index.json");
@@ -82,7 +84,30 @@ function loadSongs() {
   return list;
 }
 
-function resolveBin(candidates, fallbackName) {
+function findInPath(name, envPath = process.env.PATH || "") {
+  const dirs = envPath.split(path.delimiter).filter(Boolean);
+  const exts = process.platform === "win32"
+    ? (process.env.PATHEXT || ".EXE;.CMD;.BAT").split(";").filter(Boolean)
+    : [""];
+  for (const dir of dirs) {
+    for (const ext of exts) {
+      const candidate = path.join(dir, name + ext);
+      try {
+        fs.accessSync(candidate, fs.constants.X_OK);
+        if (fs.statSync(candidate).isFile()) return candidate;
+      } catch {
+        // try next
+      }
+    }
+  }
+  return null;
+}
+
+function resolveBin(candidates, fallbackName, { preferPath = false } = {}) {
+  if (preferPath) {
+    const inPath = findInPath(fallbackName);
+    if (inPath) return inPath;
+  }
   for (const p of candidates) {
     try {
       fs.accessSync(p, fs.constants.X_OK);
@@ -91,14 +116,18 @@ function resolveBin(candidates, fallbackName) {
       // try next
     }
   }
-  return fallbackName;
+  return (!preferPath && findInPath(fallbackName)) || fallbackName;
 }
 
 const YT_DLP_BIN = resolveBin(
   [path.join(ROOT, "tools/studio/py/.venv/bin/yt-dlp")],
   "yt-dlp"
 );
-const FFMPEG_BIN = resolveBin(["/opt/homebrew/bin/ffmpeg"], "ffmpeg");
+const FFMPEG_BIN = resolveBin(
+  ["/opt/homebrew/bin/ffmpeg", "/usr/local/bin/ffmpeg"],
+  "ffmpeg",
+  { preferPath: true }
+);
 
 function execBinary(bin, args, { timeoutMs = 120_000, collectBinary = false } = {}) {
   return new Promise((resolve, reject) => {
@@ -318,9 +347,10 @@ function createTmpCache(tasks) {
   }
   const downloads = new Map();
   const prefixes = new Set();
+  const tmpDir = os.tmpdir();
 
   function tmpPrefixFor(yt) {
-    return `/tmp/ado-color-yt-${yt}`;
+    return path.join(tmpDir, `ado-color-yt-${yt}`);
   }
 
   async function acquire(yt, watchUrl, formatSel, streamErr) {
@@ -336,11 +366,11 @@ function createTmpCache(tasks) {
           { timeoutMs: 300_000 }
         );
         const base = path.basename(prefix) + ".";
-        const match = fs.readdirSync("/tmp").find(n => n.startsWith(base) && !n.endsWith(".part"));
+        const match = fs.readdirSync(tmpDir).find(n => n.startsWith(base) && !n.endsWith(".part"));
         if (!match) {
           throw new Error(`找不到下載暫存檔（原串流錯誤：${streamErr.message}）`);
         }
-        return path.join("/tmp", match);
+        return path.join(tmpDir, match);
       })();
       downloads.set(yt, downloadPromise);
     }
@@ -409,6 +439,12 @@ async function extractRawFrames(task, tmpCache) {
   }
 }
 
+function writeJsonAtomic(filePath, data) {
+  const tmp = `${filePath}.${process.pid}.${Date.now()}.tmp`;
+  fs.writeFileSync(tmp, JSON.stringify(data));
+  fs.renameSync(tmp, filePath);
+}
+
 async function processSong(task, tmpCache) {
   const { raw, mode } = await extractRawFrames(task, tmpCache);
   const frameCount = Math.floor(raw.length / FRAME_BYTES);
@@ -426,7 +462,7 @@ async function processSong(task, tmpCache) {
   payload.dur = dur;
   payload.f = f;
   const outPath = path.join(OUT_DIR, `${task.id}.json`);
-  fs.writeFileSync(outPath, JSON.stringify(payload));
+  writeJsonAtomic(outPath, payload);
   return { frameCount, dur, mode, bytes: fs.statSync(outPath).size };
 }
 
@@ -435,7 +471,7 @@ function writeIndex() {
     .filter(name => name.endsWith(".json") && name !== "index.json")
     .map(name => name.slice(0, -5))
     .sort((a, b) => a.localeCompare(b));
-  fs.writeFileSync(INDEX_PATH, JSON.stringify({ songs }));
+  writeJsonAtomic(INDEX_PATH, { songs });
   return songs;
 }
 
@@ -586,7 +622,25 @@ async function main() {
   }
 }
 
-main().catch(err => {
-  console.error(err);
-  process.exit(1);
-});
+export {
+  WIDTH,
+  HEIGHT,
+  FRAME_BYTES,
+  CUT_LUMA_DELTA,
+  clamp01,
+  rgbToHex,
+  analyzeFrame,
+  smoothFrames,
+  parseArgs,
+  buildFfmpegArgs,
+  writeJsonAtomic,
+  findInPath,
+  resolveBin
+};
+
+if (process.argv[1] && path.resolve(process.argv[1]) === __filename) {
+  main().catch(err => {
+    console.error(err);
+    process.exit(1);
+  });
+}

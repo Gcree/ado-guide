@@ -231,29 +231,9 @@ input {
 }
 /* venue-css:end */
 
-#fx {
-  position: fixed;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  z-index: 0;
-  display: block;
-}
-
 .shell {
   position: relative;
   z-index: 1;
-}
-
-/* 彩帶砲：副歌高潮時從左右下角噴，蓋在內容上但點得到下面 */
-#confetti {
-  position: fixed;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  z-index: 18;
-  pointer-events: none;
-  display: block;
 }
 
 .a-sing {
@@ -357,6 +337,7 @@ main.col {
   fill: currentColor;
 }
 
+/* route-css:start song */
 /* 歌曲頁 */
 .grid {
   display: grid;
@@ -498,6 +479,7 @@ main.col {
   overflow: hidden;
 }
 
+/* route-css:end */
 /* 提示訊息：複製連結之類的結果，從下方浮出幾秒 */
 /* 提示：寬度跟著文字、最寬到螢幕留邊；長句子換行，圓角不會切到字 */
 .toast {
@@ -544,6 +526,7 @@ main.col {
   height: 40px;
 }
 
+/* route-css:start song */
 /* 播完自動下一首：3.5 秒視覺倒數條（像素 Ado 揮手燈待機） */
 .next-up {
   position: fixed;
@@ -710,6 +693,7 @@ main.col {
   transform: translateX(-50%) scale(.97);
 }
 
+/* route-css:end */
 /* 加入主畫面提示 Toast（PWA Toast） */
 .pwa-toast {
   display: flex;
@@ -855,6 +839,7 @@ main.col {
   gap: 8px;
 }
 
+/* route-css:start song */
 /* 合輯片段單曲控制列（只在具 start/end 區間的現場片段顯示） */
 .clipbar {
   display: flex;
@@ -1516,12 +1501,6 @@ main.col {
     opacity: 1;
     transform: translateY(0);
   }
-}
-
-.immersive-mode .fly-in .ln.now .ja .k {
-  animation-duration: .55s;
-  animation-timing-function: cubic-bezier(.15, 1.15, .32, 1.18);
-  animation-delay: min(calc(var(--i, 0) * 26ms), 340ms);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -2416,6 +2395,8 @@ main.col {
   box-shadow: 0 0 18px var(--act);
 }
 
+/* route-css:end */
+/* route-css:start song,guide */
 /* ── 字卡動畫（shared/render.js 的 alertArt；練習應援頁的大字提醒和新手須知的「應援動作試看」.try-al 共用）──
    16-bit 像素風 Ado 布偶骨架 SVG：所有動作皆由 app.js / build.mjs 寫入的 --ph（單拍，0＝拍點）與 --ph2（兩拍一輪）驅動，
    動畫一律停住、用負 animation-delay 對齊相位，所以暫停、拖時間軸、調倍速都精準踩拍。 */
@@ -3648,650 +3629,7 @@ body.seek-snap :is(.alert, .alert .card, .gap-node, .gap-track i, .ln) {
   }
 }
 
-/* ── 沉浸模式：從你的座位看出去（設計見 docs/immersive-mode.md） ──
-   MV 是舞台大螢幕、歌詞是螢幕下的字幕、最下面是手燈海（#fx 畫布）。
-   --mesh-c1 / --mesh-c2：這首的手燈色（設在 body）；--beat-hit：拍點亮度 0–1（設在 #song 和 #ambientMesh） */
-
-/* 1. 場館：四周壓暗、舞台後方的光暈慢慢呼吸、台下地板光跟著拍點 */
-.ambient-mesh {
-  position: fixed;
-  inset: 0;
-  z-index: 1;
-  pointer-events: none;
-  overflow: hidden;
-  opacity: 0;
-  transition: opacity 1.2s var(--ease-sine);
-  box-shadow: inset 0 0 22vmax 4vmax #000;
-}
-
-.immersive-mode .ambient-mesh {
-  opacity: 1;
-}
-
-.ambient-mesh::before,
-.ambient-mesh::after {
-  content: "";
-  position: absolute;
-  left: 50%;
-  border-radius: 50%;
-  pointer-events: none;
-  will-change: transform, opacity;
-}
-
-/* 舞台後方的光：螢幕背後透出來的手燈色 */
-.ambient-mesh::before {
-  top: 2vh;
-  width: 110vw;
-  height: 70vh;
-  margin-left: -55vw;
-  background: radial-gradient(closest-side, color-mix(in srgb, var(--mesh-c1, #02b4f5) 24%, transparent), transparent);
-  opacity: calc(.5 + var(--beat-hit, 0) * .3);
-  animation: imm-breathe 14s var(--ease-sine) infinite alternate;
-}
-
-/* 台下的光：手燈海映上來的顏色，大合唱時整片升起 */
-.ambient-mesh::after {
-  bottom: -38vh;
-  width: 140vw;
-  height: 70vh;
-  margin-left: -70vw;
-  background: radial-gradient(closest-side, color-mix(in srgb, var(--mesh-c2, #ff4a5a) 24%, transparent), transparent);
-  opacity: calc(.4 + var(--beat-hit, 0) * .25);
-  transform-origin: 50% 100%;
-  transition: transform 1.4s var(--ease-out), opacity .4s var(--ease);
-}
-
-.imm-crowd .ambient-mesh::after {
-  opacity: .8;
-  transform: scale(1.15, 1.3);
-  transition: transform 1.1s var(--ease-out), opacity 1.1s var(--ease-out);
-}
-
-/* 重拍：從台下往上亮一下 */
-.ambient-beat-flash {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: radial-gradient(90% 50% at 50% 108%, color-mix(in srgb, var(--mesh-c1, #02b4f5) 22%, transparent), transparent 70%);
-  mix-blend-mode: screen;
-  opacity: 0;
-}
-
-.immersive-mode .ambient-beat-flash {
-  opacity: calc(var(--beat-hit, 0) * .8);
-}
-
-@keyframes imm-breathe {
-  from {
-    transform: scale(1);
-  }
-
-  to {
-    transform: scale(1.08, 1.12);
-  }
-}
-
-/* 開關時的熄燈／亮燈黑幕（JS 建、淡入淡出後拿掉） */
-.imm-veil {
-  position: fixed;
-  inset: 0;
-  z-index: 300;
-  background: #000;
-  pointer-events: none;
-}
-
-/* 2. 整個畫面：場館黑，頁面其他東西都收起來 */
-body.immersive-mode {
-  background: #05060a;
-  overflow: hidden !important;
-}
-
-/* 舞台（#song）是 position: fixed，其他內容都收起來後 body、.shell 會只剩 0 高度。
-   html 有 overflow-x: clip，body 的 overflow 不會轉給視窗、會裁自己的框；.shell 也有 overflow-x: clip 和 z-index。
-   iPhone Safari 會把 fixed 的舞台一起裁進這兩個 0 高度的框，影片、提示、字幕全部看不到，只剩背後的 3D 場館。
-   沉浸模式時讓兩層都撐滿畫面，.shell 也不裁切。 */
-body.immersive-mode,
-body.immersive-mode .shell {
-  height: 100vh;
-  height: 100dvh;
-}
-
-body.immersive-mode .shell {
-  overflow: visible;
-}
-
-body.immersive-mode .bar,
-body.immersive-mode footer,
-body.immersive-mode #home {
-  display: none !important;
-}
-
-body.immersive-mode #fx {
-  z-index: 2;
-  opacity: .8;
-  pointer-events: none;
-}
-
-/* 舞台內容要在燈光畫布上面：.shell 本來是 z-index 1，比 #fx 低，燈光會打在影片和字幕上 */
-body.immersive-mode .shell {
-  z-index: 3;
-}
-
-body.immersive-mode #confetti {
-  z-index: 130;
-  pointer-events: none;
-}
-
-body.immersive-mode #song {
-  position: fixed;
-  inset: 0;
-  z-index: 10;
-  width: 100vw;
-  height: 100vh;
-  height: 100dvh;
-  background: transparent;
-  padding: 0;
-  margin: 0;
-  max-width: none;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-
-/* 頂欄：淡淡的膠囊，閒置 3.5 秒淡出 */
-body.immersive-mode .songbar {
-  position: absolute;
-  top: max(14px, env(safe-area-inset-top, 0px));
-  left: max(24px, env(safe-area-inset-left, 0px));
-  right: max(24px, env(safe-area-inset-right, 0px));
-  z-index: 120;
-  background: rgba(8, 10, 16, .62);
-  -webkit-backdrop-filter: blur(18px);
-  backdrop-filter: blur(18px);
-  border: 1px solid rgba(255, 255, 255, .07);
-  border-radius: 999px;
-  padding: 6px 16px;
-  box-shadow: 0 16px 40px rgba(0, 0, 0, .5);
-  transition: opacity var(--dur-base) var(--ease-out), transform var(--dur-slow) var(--ease-out);
-}
-
-body.immersive-mode .songbar.autohide {
-  opacity: 0;
-  transform: translateY(-14px);
-  pointer-events: none;
-  transition: opacity var(--dur-quick) var(--ease-in), transform var(--dur-base) var(--ease-in);
-}
-
-/* 3. 舞台：螢幕在上、提示膠囊、字幕在下，全部置中 */
-body.immersive-mode .grid {
-  width: 100%;
-  height: 100%;
-  box-sizing: border-box;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: clamp(8px, 1.4vh, 16px);
-  padding: calc(max(14px, env(safe-area-inset-top, 0px)) + 60px) max(24px, env(safe-area-inset-right, 0px)) max(84px, calc(env(safe-area-inset-bottom, 0px) + 5vh)) max(24px, env(safe-area-inset-left, 0px));
-}
-
-body.immersive-mode .left {
-  position: static;
-  flex: none;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: clamp(10px, 1.6vh, 18px);
-  /* 螢幕高度＝畫面高度扣掉頂欄、提示、工具列（約 230px），再留至少 3 句字幕的空間；矮的筆電螢幕也不會把字幕擠掉 */
-  width: min(100%, 1500px, calc((100vh - 230px - max(180px, 26vh)) * 16 / 9));
-  width: min(100%, 1500px, calc((100dvh - 230px - max(180px, 26dvh)) * 16 / 9));
-  max-width: none;
-}
-
-/* 舞台螢幕：沒有卡片框，只有螢幕本身和背後透出的光，拍點時光暈脹一下 */
-body.immersive-mode .mv {
-  width: 100%;
-  background: #000;
-  border: 0;
-  border-radius: 6px;
-  overflow: hidden;
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-  transform-origin: 50% 0;
-  box-shadow:
-    0 0 0 1px rgba(255, 255, 255, .06),
-    0 40px 90px -30px #000,
-    0 0 calc(70px + var(--beat-hit, 0) * 50px) calc(-8px + var(--beat-hit, 0) * 8px) color-mix(in srgb, var(--mesh-c1, #02b4f5) calc(26% + var(--beat-hit, 0) * 34%), transparent);
-  transition: transform 1.4s var(--ease-out);
-}
-
-body.immersive-mode .mv .screen {
-  border-radius: 6px;
-}
-
-body.immersive-mode .mvbar,
-body.immersive-mode .clipbar {
-  display: none;
-}
-
-/* 「交給觀眾」：大合唱的句子，螢幕退暗，把舞台讓給台下
-   用一層黑幕調暗，不在影片框上套 filter：iPhone 上 YouTube 影片的父層有 filter 可能整個畫不出來 */
-body.immersive-mode .mv::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  background: #000;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 1.4s var(--ease-out);
-}
-
-body.immersive-mode.imm-crowd .mv::after {
-  opacity: .58;
-  transition: opacity 1.1s var(--ease-out);
-}
-
-/* 提示膠囊：現在做什麼｜下一個是什麼 */
-body.immersive-mode .cue {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  max-width: 100%;
-  min-height: 40px;
-  box-sizing: border-box;
-  padding: 6px 16px;
-  background: rgba(255, 255, 255, .045);
-  border: 1px solid rgba(255, 255, 255, .08);
-  border-radius: 999px;
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-  box-shadow: none;
-  transition: border-color 1.1s var(--ease-out), box-shadow 1.1s var(--ease-out), background-color 1.1s var(--ease-out);
-}
-
-body.immersive-mode .cue .top,
-body.immersive-mode .cue .how,
-body.immersive-mode .cue .summary {
-  display: none;
-}
-
-body.immersive-mode .cue .now {
-  gap: 8px;
-}
-
-body.immersive-mode .cue .now svg {
-  width: 20px;
-  height: 20px;
-}
-
-body.immersive-mode .cue .now strong {
-  font-size: 16px;
-  font-weight: 700;
-  line-height: 1.2;
-  white-space: nowrap;
-}
-
-body.immersive-mode .cue .next {
-  display: flex;
-  align-items: baseline;
-  gap: 6px;
-  font-size: 12px;
-  text-align: left;
-  white-space: nowrap;
-  padding-left: 12px;
-  border-left: 1px solid rgba(255, 255, 255, .12);
-  color: rgba(244, 246, 251, .5);
-}
-
-body.immersive-mode .cue .next:empty {
-  display: none;
-}
-
-.cue-beats {
-  display: none;
-}
-
-body.immersive-mode .cue.is-charge .cue-beats {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  margin-left: 2px;
-}
-
-body.immersive-mode .cue-beats i {
-  width: 6px;
-  height: 10px;
-  border-radius: 2px;
-  background: rgba(255, 255, 255, .2);
-}
-
-body.immersive-mode .cue-beats i.on {
-  background: var(--cb-col, var(--mesh-c1, #02b4f5));
-  box-shadow: 0 0 8px var(--cb-col, var(--mesh-c1, #02b4f5));
-}
-
-body.immersive-mode .cue .next b {
-  display: inline;
-  font-size: 13px;
-  font-weight: 600;
-}
-
-body.immersive-mode .cue.idle .next {
-  padding-left: 0;
-  border-left: 0;
-}
-
-body.immersive-mode .cue:has(.now strong:empty):has(.next:empty) {
-  visibility: hidden;
-}
-
-body.immersive-mode.imm-crowd .cue {
-  background: color-mix(in srgb, var(--mesh-c1, #02b4f5) 14%, transparent);
-  border-color: color-mix(in srgb, var(--mesh-c1, #02b4f5) 55%, transparent);
-  box-shadow: 0 0 28px color-mix(in srgb, var(--mesh-c1, #02b4f5) 30%, transparent);
-}
-
-/* 4. 字幕：置中、現在這句最大，前後句淡淡的 */
-body.immersive-mode .lyrics {
-  flex: 1 1 0;
-  min-height: 0;
-  width: min(1100px, 100%);
-  max-width: 100%;
-  max-height: none;
-  height: auto;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  box-sizing: border-box;
-  overflow: hidden;
-  background: transparent !important;
-  border: none !important;
-  box-shadow: none !important;
-}
-
-body.immersive-mode .lyrics-top,
-body.immersive-mode .legend,
-body.immersive-mode #songGuideCard {
-  display: none;
-}
-
-body.immersive-mode .lyrics-scroll {
-  flex: 1;
-  min-height: 0;
-  width: 100%;
-  max-width: 100%;
-  box-sizing: border-box;
-  overflow-x: hidden;
-  overflow-y: auto;
-  scrollbar-width: none;
-  mask-image: linear-gradient(to bottom, transparent 0%, #000 28%, #000 72%, transparent 100%);
-  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 28%, #000 72%, transparent 100%);
-}
-
-body.immersive-mode .lyrics-scroll::-webkit-scrollbar {
-  display: none;
-}
-
-body.immersive-mode .ln {
-  grid-template-columns: minmax(0, 1fr);
-  justify-items: center;
-  text-align: center;
-  width: 100%;
-  max-width: 100%;
-  min-width: 0;
-  box-sizing: border-box;
-  padding: 8px 24px;
-  border-radius: 0;
-  background: transparent !important;
-  box-shadow: none !important;
-  transform-origin: 50% 50%;
-}
-
-body.immersive-mode .ln .acts {
-  display: none;
-}
-
-body.immersive-mode .ln .call {
-  justify-self: center;
-}
-
-body.immersive-mode .ln .ja {
-  font-size: clamp(17px, 1.6vw, 23px);
-  line-height: 1.5;
-  letter-spacing: 0;
-  color: rgba(244, 246, 251, .5);
-  text-shadow: 0 1px 14px rgba(0, 0, 0, .85);
-  min-width: 0;
-  width: 100%;
-  overflow-wrap: anywhere;
-  word-break: normal;
-  white-space: normal;
-  filter: none !important;
-}
-
-body.immersive-mode .ln .zh {
-  font-size: clamp(12px, 1vw, 14px);
-  margin-top: 2px;
-  color: rgba(244, 246, 251, .32);
-  min-width: 0;
-  width: 100%;
-  overflow-wrap: anywhere;
-}
-
-body.immersive-mode .ln:hover .ja {
-  color: rgba(244, 246, 251, .78);
-}
-
-body.immersive-mode .ln:focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--mesh-c1, #02b4f5) 80%, #fff);
-  outline-offset: -2px;
-  border-radius: 12px;
-}
-
-body.immersive-mode .ln.now .ja {
-  font-size: clamp(26px, 2.8vw, 44px);
-  line-height: 1.32;
-  font-weight: 700;
-  letter-spacing: -.015em;
-  color: #fff;
-}
-
-body.immersive-mode .ln.now:not(.a-listen):not(.a-sing) .ja {
-  color: color-mix(in srgb, var(--act, #fff) 70%, #fff);
-}
-
-body.immersive-mode .ln.now .zh {
-  font-size: clamp(14px, 1.25vw, 18px);
-  margin-top: 6px;
-  color: rgba(244, 246, 251, .74);
-  text-shadow: 0 1px 10px rgba(0, 0, 0, .9);
-}
-
-/* 大字提醒在沉浸模式改由提示膠囊負責，不蓋住字幕 */
-body.immersive-mode .alert {
-  display: none !important;
-}
-
-body.immersive-mode .cue.playing.alerting .now,
-body.immersive-mode .cue.playing.alerting .next {
-  opacity: 1;
-  visibility: visible;
-}
-
-/* 觀眾要唱的字：發出這首的手燈色 */
-body.immersive-mode .ln.now .sung {
-  color: #fff;
-  text-shadow:
-    0 0 10px color-mix(in srgb, var(--mesh-c1, #02b4f5) 90%, transparent),
-    0 0 26px color-mix(in srgb, var(--mesh-c1, #02b4f5) 60%, transparent),
-    0 0 48px color-mix(in srgb, var(--mesh-c2, var(--mesh-c1, #02b4f5)) 40%, transparent);
-}
-
-body.immersive-mode .depth-focus .ln {
-  transition: transform 1.1s var(--ease-out), opacity var(--dur-slow) var(--ease), filter var(--dur-slow) var(--ease);
-}
-
-body.immersive-mode .depth-focus.has-now .ln:not(.now) {
-  transform: none;
-  opacity: .6;
-}
-
-body.immersive-mode .depth-focus.has-now .ln.now {
-  transform: none;
-}
-
-/* 3D 場館（#venue，app.js 第一次開沉浸模式時才建立）：取代 2D 燈光畫布和光暈 */
-#venue {
-  position: fixed;
-  inset: 0;
-  width: 100vw;
-  height: 100vh;
-  height: 100dvh;
-  z-index: 1;
-  display: none;
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity .9s var(--ease-out);
-}
-
-body.immersive-mode #venue {
-  display: block;
-}
-
-body.immersive-mode.has-venue #venue {
-  opacity: 1;
-}
-
-body.immersive-mode.has-venue #fx,
-body.immersive-mode.has-venue .ambient-mesh::before,
-body.immersive-mode.has-venue .ambient-mesh::after,
-body.immersive-mode.has-venue .ambient-beat-flash {
-  display: none;
-}
-
-/* 影片要剛好蓋在 3D 螢幕的框裡：直角、不要自己的光暈 */
-body.immersive-mode.has-venue .mv,
-body.immersive-mode.has-venue .mv .screen {
-  border-radius: 0;
-  box-shadow: none;
-}
-
-/* 字幕蓋在觀眾席上：後面墊一層暗的，手燈再亮也讀得到 */
-body.immersive-mode.has-venue .lyrics {
-  background: radial-gradient(56% 50% at 50% 50%, rgba(5, 6, 10, .78), rgba(5, 6, 10, .5) 55%, transparent 80%) !important;
-}
-
-body.immersive-mode.has-venue .cue {
-  background: rgba(5, 6, 10, .66);
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
-}
-
-/* 5. 手機直拿：螢幕滿版貼在頂欄下，字幕佔下半 */
-@media (max-width: 900px) {
-  body.immersive-mode .songbar {
-    left: max(10px, env(safe-area-inset-left, 0px));
-    right: max(10px, env(safe-area-inset-right, 0px));
-    padding: 4px 10px;
-  }
-
-  body.immersive-mode .grid {
-    padding: calc(max(10px, env(safe-area-inset-top, 0px)) + 54px) 0 calc(max(12px, env(safe-area-inset-bottom, 0px)) + 8vh);
-    gap: 12px;
-  }
-
-  body.immersive-mode .left {
-    width: 100%;
-    gap: 12px;
-  }
-
-  body.immersive-mode .mv,
-  body.immersive-mode .mv .screen {
-    border-radius: 0;
-  }
-
-  body.immersive-mode .cue {
-    max-width: calc(100% - 24px);
-    padding: 5px 12px;
-    min-height: 36px;
-  }
-
-  body.immersive-mode .cue .now {
-    min-width: 0;
-  }
-
-  body.immersive-mode .cue .now strong {
-    font-size: 15px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  /* 手機寬度不夠：有動作時只講現在，下一個留給前奏和安靜聽的段落 */
-  body.immersive-mode .cue:not(.idle) .next {
-    display: none;
-  }
-
-  body.immersive-mode .lyrics {
-    width: 100%;
-  }
-
-  body.immersive-mode .ln {
-    padding: 6px 18px;
-  }
-
-  body.immersive-mode .ln .ja {
-    font-size: clamp(15px, 4.2vw, 18px);
-  }
-
-  body.immersive-mode .ln.now .ja {
-    font-size: clamp(22px, 6.4vw, 30px);
-  }
-
-  body.immersive-mode .ln.now .zh {
-    font-size: clamp(13px, 3.8vw, 16px);
-  }
-}
-
-/* 手機橫拿：高度很矮，螢幕縮小、字幕放旁邊 */
-@media (max-height: 500px) and (orientation: landscape) {
-  body.immersive-mode .grid {
-    flex-direction: row;
-    align-items: center;
-    padding: calc(max(10px, env(safe-area-inset-top, 0px)) + 52px) max(16px, env(safe-area-inset-right, 0px)) max(10px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
-  }
-
-  body.immersive-mode .left {
-    width: min(48vw, calc((100vh - 120px) * 16 / 9));
-    width: min(48vw, calc((100dvh - 120px) * 16 / 9));
-  }
-
-  body.immersive-mode .mv,
-  body.immersive-mode .mv .screen {
-    border-radius: 6px;
-  }
-
-  body.immersive-mode .lyrics {
-    height: 100%;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .ambient-mesh::before {
-    animation: none;
-  }
-
-  body.immersive-mode .mv,
-  body.immersive-mode .mv::after,
-  body.immersive-mode.imm-crowd .mv::after,
-  body.immersive-mode .depth-focus .ln {
-    transition: none;
-  }
-
-  body.immersive-mode.imm-crowd .mv,
-  .imm-crowd .ambient-mesh::after {
-    transform: none;
-  }
-}
+/* route-css:end */
 
 /* ── 應援說明卡（巡演頁）& 歌曲頁內文應援詳情 ── */
 .guide-pill {
@@ -4376,6 +3714,7 @@ html[data-page="home"] .home {
   text-wrap: balance;
 }
 
+/* route-css:start home */
 .home-links {
   display: flex;
   flex-direction: column;
@@ -4836,6 +4175,8 @@ a.home-link:focus-visible {
   letter-spacing: -.02em;
 }
 
+/* route-css:end */
+/* route-css:start home,guide */
 /* 手燈連動：一支手燈輪流換成九種顏色；底下一顆下載鈕（只顯示這台電腦能用的那顆） */
 .hl-lamp-stick {
   position: relative;
@@ -5528,6 +4869,8 @@ a.home-link:focus-visible {
   outline-offset: 2px;
 }
 
+/* route-css:end */
+/* route-css:start home */
 /* ── 首頁新手須知 3D 輪播（切角演唱會通行證卡＋6 種像素 Ado 裝扮）──
    只套用在首頁的 .home-notes.is-carousel；新手須知頁（/guide/）沿用原本的 .home-notes-list／.home-note／.is-prep 樣式 */
 .home-notes.is-carousel {
@@ -6272,6 +5615,8 @@ a.home-link:focus-visible {
   }
 }
 
+/* route-css:end */
+/* route-css:start home,guide,tour */
 /* 常見問題：排成對話。問題是右邊的藍色泡泡（像自己傳的訊息），回答是左邊站長（網站圖示）的泡泡；捲到時從兩邊滑進來。
    新手須知頁（.on-guide）、巡演頁（.on-tour）的常見問題也用這一套 */
 html[data-page="home"] .faq,
@@ -6717,6 +6062,8 @@ html[data-page="home"] .faq-a p,
   }
 }
 
+/* route-css:end */
+/* route-css:start songs */
 /* ── 歌曲練習頁主視覺：推薦練習的紙張輪播 ──
    滿版的一個畫面，頂欄蓋在上面（跟首頁主視覺一樣往上拉 --hero-pull）。由上往下：標題 → 舞台（WebGL 畫布）→ 正中間那首的說明 → 控制列。
    舞台後面有一團光暈，顏色跟著正中間那首的手燈色（--glow，app.js 換） */
@@ -7530,6 +6877,8 @@ html[data-page="songs"] .list-bar .chips.is-stuck {
   content: none;
 }
 
+/* route-css:end */
+/* route-css:start songs,tour */
 /* ── 全部歌曲：音樂牆 ──
    封面一格一首、間距很窄，排起來像一整面唱片牆。YouTube 的 hqdefault 是 4:3 上下有黑邊，放大 1.34 倍剛好切掉。
    歌名疊在封面下緣（底下一層漸層墊字）；封面底邊一條光是這首的手燈色。
@@ -8199,6 +7548,8 @@ html[data-page="songs"] .list-bar .chips.is-stuck {
   }
 }
 
+/* route-css:end */
+/* route-css:start song */
 .song-guide-inline {
   margin: 8px 0 16px;
   padding: 20px 22px;
@@ -8370,11 +7721,6 @@ html[data-page="songs"] .list-bar .chips.is-stuck {
   content: "−";
 }
 
-body.immersive-mode .song-guide-inline,
-body.immersive-mode footer {
-  display: none;
-}
-
 @media (max-width: 900px) {
   .song-guide-inline {
     padding: 18px 16px;
@@ -8474,10 +7820,6 @@ body.immersive-mode footer {
 }
 
 /* ── 舞台燈光效果開關 (Light Effects Toggle) ── */
-body.no-lights #fx,
-body.no-lights #confetti,
-body.no-lights .ambient-mesh,
-body.no-lights .ambient-beat-flash,
 body.no-lights .cueframe {
   display: none !important;
   opacity: 0 !important;
@@ -8567,6 +7909,7 @@ body.no-lights .climax-surge {
 
 
 
+/* route-css:end */
 /* ══ 首頁改版：Apple Music 風的曲目表。顏色全走 token，淺色／深色共用同一套規則 ══
    狀態約定：hover 只在有滑鼠的裝置（避免手機點完一直亮著）；:active 是按下；
    aria-pressed／aria-checked／aria-expanded 是選中或開啟；:disabled 半透明且不能點；
@@ -8678,12 +8021,6 @@ body.no-lights .climax-surge {
 body,
 .shell {
   overflow-x: clip;
-}
-
-/* 首頁與一般練習頁不放舞台燈光，底色乾淨；僅沉浸模式使用 */
-body:not(.immersive-mode) #fx,
-body:not(.immersive-mode) #confetti {
-  display: none;
 }
 
 /* ── 頂欄 ── */
@@ -9456,6 +8793,7 @@ body:not(.immersive-mode) #confetti {
   line-height: 1.5;
 }
 
+/* route-css:start home */
 /* 主視覺 */
 /* 一條滿版的帶狀舞台，撐滿頂欄以下的一個畫面（--hero-top 由 app.js 量）：MV 縮圖沿斜線排開，左下是標題，正中間下方是搜尋欄＋「練這首」。
    電腦（≥1000px）標題、搜尋欄浮在舞台上；窄螢幕改成 標題 → 舞台 → 搜尋欄 由上往下，舞台吃掉剩下的高度 */
@@ -9786,6 +9124,7 @@ html[lang="ja"] .hero #heroH {
   text-align: center;
 }
 
+/* route-css:end */
 .tint-link {
   display: inline-flex;
   align-items: center;
@@ -9920,6 +9259,7 @@ html[lang="ja"] .hero #heroH {
   stroke-width: .35px;
 }
 
+/* route-css:start home */
 /* ── 主視覺的斜線輪播：位置、大小、旋轉、透視由 app.js 每格寫進 transform（不用 transition）；
    --card 是正中間那張的邊長，--sheen 是外側卡片蓋上的玻璃反光，越外面的越模糊、帶紫青色偏（filter 也由 app.js 寫） ── */
 /* isolation：縮圖的 z-index（100 起跳）只在舞台裡比，舞台整層在標題、倒數膠囊、搜尋欄、膠帶下面，縮圖甩過去也不會蓋住搜尋欄 */
@@ -10140,6 +9480,7 @@ html[lang="ja"] .hero #heroH {
   min-width: 0;
 }
 
+/* route-css:end */
 #songs,
 #faq {
   scroll-margin-top: 64px;
@@ -10185,6 +9526,7 @@ html[lang="ja"] .hero #heroH {
   font-size: 15px;
 }
 
+/* route-css:start songs */
 /* 書架：橫向滑動，留 4px 讓放大和聚焦外框不被裁掉 */
 .shelf {
   list-style: none;
@@ -10621,6 +9963,7 @@ html[lang="ja"] .hero #heroH {
   display: flex;
 }
 
+/* route-css:end */
 .round-btn {
   width: 44px;
   height: 44px;
@@ -11712,6 +11055,7 @@ html[lang="ja"] .hero #heroH {
   }
 }
 
+/* route-css:start song */
 /* ══ 歌曲頁改版：和首頁同一套配色與元件狀態，跟著淺色／深色切換 ══
    動作色（大合唱、拍手…）沿用原本的，只換介面：實心卡片、填色按鈕、選單、開關。 */
 .mv,
@@ -12030,18 +11374,6 @@ html[lang="ja"] .hero #heroH {
   color: var(--ph) !important;
 }
 
-:root[data-theme="light"] body:not(.immersive-mode) .j-perfect {
-  color: var(--color-bahama-blue-800);
-}
-
-:root[data-theme="light"] body:not(.immersive-mode) .j-good {
-  color: #137333;
-}
-
-:root[data-theme="light"] body:not(.immersive-mode) .j-miss {
-  color: #c92a2a;
-}
-
 :root[data-theme="light"] body:not(.immersive-mode) .lamp-btn.lamp-linked,
 :root[data-theme="light"] body:not(.immersive-mode) .songbar .lamp-btn.lamp-linked {
   background: rgba(4, 120, 87, 0.12) !important;
@@ -12098,53 +11430,7 @@ html[lang="ja"] .hero #heroH {
   }
 }
 
-/* 沉浸模式：全螢幕的熄燈舞台，淺色模式下也維持深色 */
-html:has(body.immersive-mode) {
-  background: #070a12;
-}
-
-body.immersive-mode {
-  color-scheme: dark;
-  --primary: var(--color-bahama-blue-500);
-  --ground: #070a12;
-  --surface: rgba(14, 19, 34, .9);
-  --raised: #1c2439;
-  --hover: #121a2c;
-  --line: var(--color-slate-700);
-  --text: var(--color-slate-50);
-  --muted: var(--color-slate-300);
-  --faint: var(--color-slate-400);
-  --ph: var(--color-slate-500);
-  --paper: var(--color-slate-100);
-  --on-paper: var(--color-slate-950);
-  --accent: var(--color-bahama-blue-500);
-  --card: #111827;
-  --menu: #1c2439;
-  --fill: rgba(148, 163, 184, .16);
-  --fill-hover: rgba(148, 163, 184, .24);
-  --fill-press: rgba(148, 163, 184, .32);
-  --row-hover: rgba(148, 163, 184, .08);
-  --row-press: rgba(148, 163, 184, .15);
-  --tint: var(--color-bahama-blue-500);
-  --bar-bg: rgba(7, 10, 18, .72);
-  --menu-shadow: 0 12px 32px rgba(0, 0, 0, .55);
-  --dot-ring: none;
-  --chip-on-bg: var(--color-slate-100);
-  --chip-on-fg: var(--color-slate-950);
-  --chip-on-hover: #ffffff;
-  --foot-bg: #05060a;
-  --card-hover: color-mix(in srgb, #111827, #f8fafc 7%);
-  --card-press: color-mix(in srgb, #111827, #f8fafc 13%);
-  --sing: var(--color-bahama-blue-500);
-  --clap: var(--color-bahama-blue-500);
-  --wave: #ffd84a;
-  --jump: #5fd68a;
-  --call: #ff7aa8;
-  --gesture: #bc9cff;
-  --listen: #9aa1b4;
-  background: #070a12;
-}
-
+/* route-css:end */
 /* ══ 動效：真實彈簧（支援 linear() 的瀏覽器）══
    放開按鈕、勾選、開關原本用單次回彈的 cubic-bezier；支援 linear() 時換成多段過衝的彈簧，時長拉到 420ms 讓它晃完
    按下仍是 110ms 直接縮（各元件的 :active 規則），只有放開時用彈簧回來；js/micro.js 的 SPRING 是同一條曲線 */
@@ -12730,9 +12016,7 @@ html.vt-theme::view-transition-new(root) {
     animation-delay: 0ms !important;
   }
 
-  .alert *,
-  .ambient-mesh::before,
-  .ambient-mesh::after {
+  .alert * {
     animation: none !important;
   }
 
@@ -12759,11 +12043,13 @@ html[lang="ja"] body {
   word-break: auto-phrase;
 }
 
+/* route-css:start song */
 /* 提示框：開著大字提醒時，沒有字卡的段落（前奏、安靜聽）照樣顯示下一個動作，不要整塊空著 */
 .cue.playing.alerting.idle .next {
   opacity: 1;
   visibility: visible;
 }
+/* route-css:end */
 
 @media (max-width: 600px) {
 
@@ -12778,6 +12064,7 @@ html[lang="ja"] body {
   }
 }
 
+/* route-css:start home */
 /* 手機橫拿：畫面很矮，舞台壓低，標題和搜尋框不用捲很久才看得到 */
 @media (orientation: landscape) and (max-height: 500px) {
   .hero-band {
@@ -12788,7 +12075,9 @@ html[lang="ja"] body {
     min-height: 260px;
   }
 }
+/* route-css:end */
 
+/* route-css:start song */
 /* ── 練習工具列（dock）與兩個選單（sheet）：按鈕沿用首頁篩選鈕（選中是 chip-on 的實心膠囊），選單沿用頂欄選單的底色、陰影和項目 ──
    電腦：影片下方的浮動膠囊；選單貼著按鈕浮出
    手機直拿、平板直放：固定在畫面底部，大拇指按得到；選單從下面拉出
@@ -13506,29 +12795,6 @@ html[lang="ja"] body {
   }
 }
 
-/* 沉浸模式：整個畫面固定，工具列固定在畫面下方正中間；跟頂欄一起，閒置 3.5 秒淡出，碰一下畫面又出來 */
-@media (min-width: 901px) {
-  body.immersive-mode .dock {
-    position: fixed;
-    left: 0;
-    right: 0;
-    bottom: max(24px, env(safe-area-inset-bottom, 0px));
-    width: max-content;
-    margin: 0 auto;
-  }
-}
-
-body.immersive-mode .dock {
-  transition: opacity var(--dur-base) var(--ease-out), transform var(--dur-slow) var(--ease-out);
-}
-
-body.immersive-mode .dock.autohide {
-  opacity: 0;
-  transform: translateY(14px);
-  pointer-events: none;
-  transition: opacity var(--dur-quick) var(--ease-in), transform var(--dur-base) var(--ease-in);
-}
-
 /* 速度下拉：數字＋小箭頭，打開時箭頭朝上 */
 #rateBtn {
   gap: 4px;
@@ -14102,6 +13368,7 @@ body.immersive-mode .dock.autohide {
   display: none;
 }
 
+/* route-css:end */
 /* 無 MV／預留曲目縮圖佔位框：維持與 .thumb 相同的 16:9 尺寸、圓角與深淺主題 WCAG AA 對比 */
 .thumb.thumb-ph,
 #songList .thumb-ph,
@@ -14231,6 +13498,7 @@ body.immersive-mode .dock.autohide {
   }
 }
 
+/* route-css:start home */
 /* ── 首頁巡演倒數：主視覺右上角的浮空膠囊（跟搜尋欄同一種毛玻璃）。
    天／時／分（主色數字）｜下一場的日期、場館、開場開演｜「看預習歌單」小膠囊。
    數字換的那一下從上面滑進來（.tick，app.js 加）；正在開演時數字換成「正在開演」。
@@ -14462,6 +13730,7 @@ body.immersive-mode .dock.autohide {
   }
 }
 
+/* route-css:end */
 /* ── 巡演獨立專頁（tour/<id>/） ──
    巡演頁是固定模板（資料在 tours.js），整頁用首頁那一套：英文小標＋粗標題（.home-head）、--band 大圓角卡、音樂牆封面、斜貼膠帶、對話式常見問題。
    主題色兩個（--ta、--tb，tours.js 的 theme）只用在聚光燈、光暈、進度條這些「光」上，字和按鈕還是走全站的 token */
@@ -14488,29 +13757,6 @@ main.col.tour-main {
   line-height: 1.5;
 }
 
-.tour-crumb {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: calc(-1 * clamp(28px, 4vw, 40px));
-  color: var(--faint);
-  font-size: 14px;
-}
-
-.tour-crumb a {
-  color: var(--faint);
-  text-decoration: none;
-  text-underline-offset: 4px;
-}
-
-@media (hover: hover) {
-  .tour-crumb a:hover {
-    color: var(--text);
-    text-decoration: underline;
-  }
-}
-
 /* 首頁那幾個顏色變數，這頁也要一份 */
 .on-tour {
   --band: color-mix(in srgb, var(--text) 5%, var(--ground));
@@ -14520,13 +13766,10 @@ main.col.tour-main {
   --tour-nav: 60px;
 }
 
+/* route-css:start tour */
 main.col.tour-main.tour-page {
   --tour-gap: var(--sec-gap);
   gap: var(--tour-gap);
-}
-
-.tour-page > .tour-crumb {
-  margin-bottom: calc(14px - var(--tour-gap));
 }
 
 .tour-sec {
@@ -18005,6 +17248,8 @@ details[open] > summary .tour-day-reveal svg {
   }
 }
 
+/* route-css:end */
+/* route-css:start guide,tour */
 /* ── 演唱會新手須知＆手燈顏色（guide/） ──
    整頁用首頁那一套：英文小標＋粗標題（.home-head）、--band 大圓角卡片加細內框、禁令卡（警示膠帶＋禁止標誌）、門票、對話式常見問題，
    卡片、門票、常見問題的樣式直接沿用首頁的 class（.home-note／.hn-*／.home-check／.faq-q／.faq-a），這裡只放這一頁自己的：
@@ -18013,7 +17258,9 @@ details[open] > summary .tour-day-reveal svg {
   align-self: flex-start;
   margin-top: 4px;
 }
+/* route-css:end */
 
+/* route-css:start guide */
 /* 首頁那幾個顏色變數（首頁掛在 html[data-page="home"] .home 底下），這頁也要一份 */
 .on-guide {
   --band: color-mix(in srgb, var(--text) 5%, var(--ground));
@@ -18064,6 +17311,8 @@ main.col.tour-main.guide-main {
   font-weight: 800;
 }
 
+/* route-css:end */
+/* route-css:start guide,venue-list */
 /* ── 共用的暗舞台主視覺（新手須知、3D 場館列表；巡演頁是同一套做法的 .tour-hero）──
    滿版、往上拉到頁面最頂端讓頂欄蓋在上面（--hero-pull、--bar-h、--sbw 由頁面腳本量）；
    往下捲時內縮成內容欄寬的圓角卡（--hp 0→1 由頁面腳本給）。不分深淺色都是暗的，裡面的 token 換成深色那一套 */
@@ -18118,17 +17367,9 @@ main.col.tour-main.guide-main {
   background: radial-gradient(520px circle at var(--mx, 70%) var(--my, 60%), rgba(255, 255, 255, .07), transparent 65%);
   pointer-events: none;
 }
+/* route-css:end */
 
-.stage-band .tour-crumb {
-  position: relative;
-  margin: 0;
-}
-
-.stage-band .tour-crumb a,
-.stage-band .tour-crumb {
-  color: var(--faint);
-}
-
+/* route-css:start guide */
 /* ── 新手須知主視覺：左下是大標題、一句話、兩顆按鈕；右邊一把放大的九色手燈扇，跟著滑鼠傾斜、點一下一起揮 ── */
 .on-guide .guide-band {
   display: grid;
@@ -18141,10 +17382,6 @@ main.col.tour-main.guide-main {
     radial-gradient(42% 50% at 100% 0, rgba(255, 122, 168, .2), transparent 70%),
     radial-gradient(38% 40% at 0 100%, rgba(167, 139, 250, .16), transparent 70%),
     #05070d;
-}
-
-.on-guide .guide-band .tour-crumb {
-  grid-column: 1 / -1;
 }
 
 .on-guide .guide-hero-txt {
@@ -18203,13 +17440,6 @@ main.col.tour-main.guide-main {
   font-size: 18px;
   line-height: 1.7;
   text-wrap: pretty;
-}
-
-.on-guide .guide-cta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin-top: 8px;
 }
 
 /* 手燈扇：--r 是每支的基本角度、--y 外側往下沉；--lean 是滑鼠帶動的傾斜（慢慢跟過去） */
@@ -18703,10 +17933,6 @@ main.col.tour-main.guide-main {
   .gs-on .gs-stage .guide-lead {
     font-size: 15px;
     line-height: 1.55;
-  }
-
-  .gs-on .gs-stage .guide-cta {
-    margin-top: 2px;
   }
 
   .gs-on .gs-cue {
@@ -19365,11 +18591,6 @@ main.col.tour-main.guide-main {
     font-size: 16px;
   }
 
-  .on-guide .guide-cta .btn {
-    flex: 1 1 auto;
-    justify-content: center;
-  }
-
   .on-guide .guide-try-stage {
     min-height: 320px;
     border-radius: 24px;
@@ -19433,6 +18654,7 @@ main.col.tour-main.guide-main {
   }
 }
 
+/* route-css:end */
 /* venue-css:start */
 /* ── 3D 場館頁（venue/<id>/）的內容樣式：座位圖、資訊、側面視線、心得、比較表…（場館列表頁也用一部分）。
    版面（浮動卡片、按鈕、面板）在後面「3D 場館：全螢幕版面」那段；HTML 元件在 scripts/venue-ui.mjs ── */
@@ -19446,10 +18668,7 @@ main.col.venue-main {
   line-height: 1.5;
 }
 
-.venue-main .tour-crumb {
-  margin-bottom: -12px;
-}
-
+/* route-css:start venue */
 .venue-app {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(300px, 360px);
@@ -19839,6 +19058,7 @@ main.col.venue-main {
   height: auto;
 }
 
+/* route-css:end */
 .venue-map .vm-floor { fill: color-mix(in srgb, var(--fill) 70%, transparent); }
 .venue-map .vm-fixed,
 .venue-map .vm-retractable,
@@ -19865,6 +19085,7 @@ main.col.venue-main {
 .venue-map .vm-mark circle:last-child { fill: #f59e0b; }
 /* venue-css:end */
 
+/* route-css:start venue-list */
 main.col.venue-list-main {
   max-width: 1180px;
   gap: clamp(56px, 7vw, 96px);
@@ -20819,7 +20040,6 @@ main.col.venue-list-main {
   }
 
   .vh-plane,
-  .vh-chip,
   .vh-copy,
   .vh-cta,
   .vh-drag {
@@ -20978,6 +20198,8 @@ main.col.venue-list-main {
   }
 }
 
+/* route-css:end */
+/* route-css:start venue */
 @media (max-width: 900px) {
   .venue-app {
     grid-template-columns: minmax(0, 1fr);
@@ -20989,7 +20211,9 @@ main.col.venue-list-main {
     min-height: 300px;
   }
 }
+/* route-css:end */
 
+/* route-css:start guide */
 /* 出發檢查清單裡接到站內頁的連結（例如 3D 場館頁）：對齊項目文字，放在那一項下面 */
 .on-guide .guide-check-link {
   display: inline-flex;
@@ -21018,6 +20242,8 @@ main.col.venue-list-main {
   }
 }
 
+/* route-css:end */
+/* route-css:start venue */
 /* venue-css:start */
 /* 3D 場館頁：跟著一首歌看演出 */
 .venue-song-lead,
@@ -23497,7 +22723,9 @@ main.col.venue-list-main {
   }
 }
 /* venue-css:end */
+/* route-css:end */
 
+/* route-css:start songs,tour,guide */
 /* ── 底部試聽條（js/preview.js）：歌單上的試聽鍵一按，從副歌高潮播 15 秒 ──
    左邊是 YouTube 播放器（條款：看得到、至少 200×200），當成唱片封套；黑膠從封套後面滑出來、跟著轉；
    右邊是 PREVIEWING 小標、歌名、計時、練這首、停止。底部有浮動導覽時由腳本把 --pv-lift 墊高。 */
@@ -24120,10 +23348,12 @@ li:has(> .pv-btn-pill) {
   }
 }
 
+/* route-css:end */
 /* ── 手機主視覺的層級（首頁、歌曲練習、沉浸導覽）──
    一個畫面只講一件事：大標 → 一句說明 → 一個主要動作。其他資訊縮小或收起來（電腦版不變）：
    首頁的開演倒數縮成一條細的（天數＋日期場館＋箭頭），歌曲練習拿掉「看全部」連結、一句重點和動作圖示，
    沉浸導覽拿掉英文小標、平面圖小一點，讓場館清單早點出現 */
+/* route-css:start home */
 @media (max-width: 600px) {
   .home .hero-sub {
     font-size: 14px;
@@ -24167,7 +23397,11 @@ li:has(> .pv-btn-pill) {
     width: 32px;
     height: 32px;
   }
+}
+/* route-css:end */
 
+/* route-css:start songs */
+@media (max-width: 600px) {
   #songsHero .sh-all,
   #songsHero .sh-why,
   #songsHero .sh-tip,
@@ -24179,25 +23413,23 @@ li:has(> .pv-btn-pill) {
     font-size: 14px;
     color: var(--muted);
   }
+}
+/* route-css:end */
 
-  .venue-band .vh-txt .home-eyebrow {
-    display: none;
-  }
-
+/* route-css:start venue-list */
+@media (max-width: 600px) {
   .venue-band .vh-scene {
     height: 220px;
     margin: -16px 0 -28px;
-  }
-
-  .venue-band .vh-tilt {
-    width: min(270px, 72vw);
   }
 
   .venue-band .vh-lead {
     font-size: 15px;
   }
 }
+/* route-css:end */
 
+/* route-css:start venue */
 /* venue-css:start */
 /* 真實大小（調整面板）：信用卡直放的框（53.98 × 85.6mm），寬度跟著拉桿
    框放在畫面正中間、蓋在所有東西上面（手機上卡片約 330px，比彈出框寬），點得穿 */
@@ -24270,7 +23502,9 @@ li:has(> .pv-btn-pill) {
   color: var(--accent, #9cf);
 }
 /* venue-css:end */
+/* route-css:end */
 
+/* route-css:start song */
 /* ══ 歌曲頁視覺改版（2026-12）：跟歌曲練習、新手須知、沉浸導覽同一套暗舞台語彙 ══
    - 背景：這首的手燈色從畫面上緣暈開（--song-c1／--song-c2 由 app.js 換歌時寫在 #song）
    - 頂列（電腦）：歌名放大成這頁的大標，上一首、下一首、手燈連動排在右邊
@@ -24625,10 +23859,6 @@ body.on-song:not(.immersive-mode) .guide-cue-acts b {
   color: var(--accent);
   border-color: color-mix(in srgb, var(--accent) 38%, transparent);
   background: color-mix(in srgb, var(--accent) 12%, transparent);
-}
-
-body.immersive-mode .ln-loop {
-  display: none;
 }
 
 /* 回到目前這句：播放中手動滑離歌詞時浮出 */
@@ -25288,3 +24518,4 @@ body.immersive-mode .ln-loop {
     width: calc(100vw - 92px);
   }
 }
+/* route-css:end */

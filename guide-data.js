@@ -144,11 +144,11 @@
         llms: "演唱會新手須知與全曲手燈顏色"
       },
       en: {
-        title: "Ado Concert Beginner Guide & Lightstick Color Cheat Sheet",
+        title: "Ado Concert Beginner Guide & Penlight Color Cheat Sheet",
         desc: "First Ado concert? The rules that matter (no photos, no binoculars, penlight sync, blue-rose dress code) plus the penlight color for every song.",
         shortName: "Beginner Guide & Colors",
-        h1: "Ado Concert Beginner Guide & Lightstick Colors",
-        h1Lines: ["Ado Concert Beginner Guide", "& Lightstick Colors"],
+        h1: "Ado Concert Beginner Guide & Penlight Colors",
+        h1Lines: ["Ado Concert Beginner Guide", "& Penlight Colors"],
         lead: "Two things you must never do, how the penlight works, what to pack — a three-minute read before you go. No need to memorize every chant; just follow Ado.",
         rulesTitle: "Venue Rules",
         rulesNote: "Rules can vary by show. Double-check the official website and your ticket guidelines before you go.",

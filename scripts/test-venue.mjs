@@ -56,9 +56,11 @@ const HAS_GL = await (async () => {
   return ok;
 })();
 if (!HAS_GL) console.log("  ⚠ 這台機器開不了 WebGL，需要 3D 的項目會略過");
-async function test3d(name, fn, ctxOpts) {
-  if (!HAS_GL) { console.log(`  - ${name}（略過：沒有 WebGL）`); skipped++; return; }
-  return test(name, fn, ctxOpts);
+const queue = [];
+function test3d(name, fn, ctxOpts) {
+  if (process.env.VENUE_ONLY && !name.includes(process.env.VENUE_ONLY)) return;
+  if (!HAS_GL) { queue.push({ name, skip: true }); return; }
+  queue.push({ name, fn, ctxOpts });
 }
 // 全螢幕版面（有明）：要操作的東西收在彈出框、分頁、「詳細」或被隱藏時，先像使用者一樣把它打開（舊版面沒有這些容器，不做事）
 const reveal = (page, sel) => page.evaluate(sel => {
@@ -81,8 +83,15 @@ async function pickSong(page, q) {
   await page.fill("#venueSongQ", q);
   await page.press("#venueSongQ", "Enter");
 }
-async function test(name, fn, ctxOpts = {}) {
+function test(name, fn, ctxOpts = {}) {
   if (process.env.VENUE_ONLY && !name.includes(process.env.VENUE_ONLY)) return;   // 只跑名字有這段字的測試
+  queue.push({ name, fn, ctxOpts });
+}
+async function runOne({ name, fn, ctxOpts = {}, skip = false }) {
+  if (skip) {
+    skipped++;
+    return { log: `  - ${name}（略過：沒有 WebGL）` };
+  }
   const ctx = await browser.newContext({ serviceWorkers: "block", viewport: { width: 1280, height: 860 }, ...ctxOpts, deviceScaleFactor: (ctxOpts.deviceScaleFactor || 1) * DPR });
   ctx.setDefaultTimeout(30000 * SLOW);
   ctx.on("page", slowPage);
@@ -102,10 +111,12 @@ async function test(name, fn, ctxOpts = {}) {
     await fn(page, ctx);
     assert.deepEqual(errors, [], "頁面不應該有 JavaScript 錯誤");
     const fs1 = SLOW > 1 ? await frameStat() : "";
-    console.log(`  ✓ ${name}（${((Date.now() - t0) / 1000).toFixed(1)}s${fs1 ? "，" + fs1 : ""}）`); passed++;
+    passed++;
+    return { log: `  ✓ ${name}（${((Date.now() - t0) / 1000).toFixed(1)}s${fs1 ? "，" + fs1 : ""}）` };
   } catch (e) {
     e.message = `${e.message}\n（${await frameStat() || "沒有幀"}；網址 ${page.url()}）`;
-    console.log(`  ✗ ${name}（${((Date.now() - t0) / 1000).toFixed(1)}s）\n    ${String(e.message).split("\n").join("\n    ")}`); failed++;
+    failed++;
+    return { log: `  ✗ ${name}（${((Date.now() - t0) / 1000).toFixed(1)}s）\n    ${String(e.message).split("\n").join("\n    ")}` };
   } finally { await ctx.close(); }
 }
 
@@ -1194,6 +1205,97 @@ await test3d("截圖：桌機版俯瞰與座位視角", async page => {
   await page.waitForTimeout(300);
   await page.screenshot({ path: path.join(shots, "venue-desktop-seat.png") });
 });
+
+await test("英文／日文場館頁：video-colors/index.json 回 HTTP 200 且無 video-colors 404", async page => {
+  for (const pre of ["en/", "jp/"]) {
+    const vcResponses = [];
+    const onResp = resp => {
+      const u = resp.url();
+      if (u.includes("video-colors/")) vcResponses.push({ url: u, status: resp.status() });
+    };
+    page.on("response", onResp);
+    try {
+      const idxRespPromise = page.waitForResponse(
+        r => /\/video-colors\/index\.json(?:\?|$)/.test(r.url()),
+        { timeout: 10000 }
+      );
+      await page.goto(BASE + pre + "venue/taipei-dome/?seat=113-20-10&song=hibana&src=mv");
+      const idxResp = await idxRespPromise;
+      assert.equal(idxResp.status(), 200, `${pre}venue/taipei-dome/ video-colors/index.json 應回 200，實際 ${idxResp.status()}`);
+      // 等單曲色彩檔也抓完（若有）
+      await page.waitForResponse(
+        r => /\/video-colors\/hibana\.json(?:\?|$)/.test(r.url()),
+        { timeout: 10000 }
+      ).catch(() => null);
+      const bad = vcResponses.filter(r => r.status >= 400);
+      assert.deepEqual(bad, [], `${pre}venue/taipei-dome/ 不應有 video-colors 404/錯誤：${JSON.stringify(bad)}`);
+    } finally {
+      page.off("response", onResp);
+    }
+  }
+});
+
+await test("隨機初始座位：網址不帶 ?seat= 時按 #venueCopy 仍會複製含 seat= 的分享連結", async (page, ctx) => {
+  await ctx.grantPermissions(["clipboard-read", "clipboard-write"], { origin: BASE });
+  await page.goto(BASE + PAGE);
+  if (HAS_GL) await ready3d(page);
+  await page.waitForFunction(() => Boolean(document.getElementById("venueSeatName")?.textContent.trim()));
+  assert.equal(seatParam(page), null, "隨機初始座位不應寫進目前網址");
+  await page.click("#venueCopy");
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  const parsed = new URL(copied);
+  assert.ok(parsed.searchParams.get("seat"), `隨機座位複製的分享連結應含 seat= 參數，實際：${copied}`);
+});
+
+await test("鍵盤控制與並排 A↔B 對調：? 開啟快捷鍵說明、Esc 關閉、方向鍵不報錯、#venueSwapVs 對調座位", async page => {
+  await page.goto(BASE + PAGE + "?seat=D-20-70");
+  if (HAS_GL) { await ready3d(page); await settled(page); }
+  await page.evaluate(() => document.activeElement && document.activeElement.blur());
+  await page.keyboard.press("?");
+  await page.waitForFunction(() => document.getElementById("venueHelpDlg")?.open === true);
+  await page.keyboard.press("Escape");
+  await page.waitForFunction(() => !document.getElementById("venueHelpDlg")?.open);
+
+  for (const key of ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"]) {
+    await page.keyboard.press(key);
+  }
+
+  // 並排比較 A↔B 對調（#venueSwapVs）
+  await page.fill("#venueVs", "H 3 120");
+  await page.press("#venueVs", "Enter");
+  await page.waitForFunction(() => new URL(location.href).searchParams.get("vs") === "H-3-120");
+  if (await page.locator("#venueSwapVs").count() > 0) {
+    await page.click("#venueSwapVs");
+    await page.waitForFunction(() => {
+      const sp = new URL(location.href).searchParams;
+      return sp.get("seat") === "H-3-120" && sp.get("vs") === "D-20-70";
+    });
+    if (HAS_GL) {
+      const st = await state3d(page);
+      assert.equal(st.seat, "H-3-120");
+      assert.equal(st.compare, "D-20-70");
+    }
+  }
+});
+
+const DEFAULT_CONCURRENCY = HAS_GL ? 2 : 4;
+const CONCURRENCY = Math.max(1, Number(process.env.VENUE_TEST_CONCURRENCY) || DEFAULT_CONCURRENCY);
+const results = new Array(queue.length);
+let nextIdx = 0, printIdx = 0;
+const flushResults = () => {
+  while (printIdx < results.length && results[printIdx]) {
+    console.log(results[printIdx].log);
+    printIdx++;
+  }
+};
+await Promise.all(Array.from({ length: Math.min(CONCURRENCY, queue.length) }, async () => {
+  while (nextIdx < queue.length) {
+    const idx = nextIdx++;
+    results[idx] = await runOne(queue[idx]);
+    flushResults();
+  }
+}));
+flushResults();
 
 await browser.close();
 server.close();

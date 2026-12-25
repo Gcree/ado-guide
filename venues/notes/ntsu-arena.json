@@ -11,6 +11,28 @@
     }
   },
   {
+    "block": "O1B-2",
+    "rows": [1, 15],
+    "lang": "en",
+    "text": "2F Tier B counts rows in reverse (row 15 is the front row) and feels surprisingly close and compact. Side section Orange 1B-2 may have ~30% of the side screen blocked by trusses, and rear AC vents blow very cold—bring a jacket.",
+    "date": "2026-12",
+    "source": {
+      "name": "TWConcertView (NTSU Arena Linkou report)",
+      "url": "https://twconcertview.com/venue/ntsu-arena-linkou/"
+    }
+  },
+  {
+    "block": "O1B-2",
+    "rows": [1, 15],
+    "lang": "ja",
+    "text": "2F B層は列番号が逆順（15列が最前列）でコンパクトなため想像以上に近く感じます。ただステージ寄りの橙1B-2はトラスでサイド画面の約3割が隠れることがあり、背後の冷房直撃もかなり冷えるので上着推奨です。",
+    "date": "2026-12",
+    "source": {
+      "name": "TWConcertView（林口体育館レポ）",
+      "url": "https://twconcertview.com/venue/ntsu-arena-linkou/"
+    }
+  },
+  {
     "block": "Y2A-2",
     "rows": [0, 14],
     "lang": "zh",
@@ -18,6 +40,28 @@
     "date": "2026-12",
     "source": {
       "name": "TWConcertView（林口體育館實測）",
+      "url": "https://twconcertview.com/venue/ntsu-arena-linkou/"
+    }
+  },
+  {
+    "block": "Y2A-2",
+    "rows": [0, 14],
+    "lang": "en",
+    "text": "3F Tier A is steep enough that heads in front rarely block you and the distance stays fairly close, but side blocks like Yellow 2A-2 may not see the near-side screen at all—focus on the main stage and opposite screen.",
+    "date": "2026-12",
+    "source": {
+      "name": "TWConcertView (NTSU Arena Linkou report)",
+      "url": "https://twconcertview.com/venue/ntsu-arena-linkou/"
+    }
+  },
+  {
+    "block": "Y2A-2",
+    "rows": [0, 14],
+    "lang": "ja",
+    "text": "3F A層は傾斜が急で前の人の頭に遮られにくく距離も比較的近めですが、サイドブロック（黄2A-2など）は同じ側の大型スクリーンが見えない場合があり、メインステージと反対側の画面を見ることになります。",
+    "date": "2026-12",
+    "source": {
+      "name": "TWConcertView（林口体育館レポ）",
       "url": "https://twconcertview.com/venue/ntsu-arena-linkou/"
     }
   },
@@ -33,6 +77,28 @@
     }
   },
   {
+    "block": "O2A-1",
+    "rows": [0, 2],
+    "lang": "en",
+    "text": "Row 0 of 3F Tier A sits right at the front edge; some seats border stairways and aisles with frequent foot traffic before and after the show, and the glass barrier or railing can slightly cut across your sightline.",
+    "date": "2026-12",
+    "source": {
+      "name": "TWConcertView (NTSU Arena Linkou report)",
+      "url": "https://twconcertview.com/venue/ntsu-arena-linkou/"
+    }
+  },
+  {
+    "block": "O2A-1",
+    "rows": [0, 2],
+    "lang": "ja",
+    "text": "3F A層の0列は最前縁にあたり、一部座席は通路や階段の出入口すぐ横のため開演前後の人の往来が多めです。最前列はガラス柵や手すりが視界に少しかかることもあります。",
+    "date": "2026-12",
+    "source": {
+      "name": "TWConcertView（林口体育館レポ）",
+      "url": "https://twconcertview.com/venue/ntsu-arena-linkou/"
+    }
+  },
+  {
     "block": "O2A-2",
     "rows": [4, 14],
     "lang": "zh",
@@ -44,6 +110,28 @@
     }
   },
   {
+    "block": "O2A-2",
+    "rows": [4, 14],
+    "lang": "en",
+    "text": "Mid-tier 3F (e.g., Orange 2A-2 around row 7) sits at a comfortable height clear of the safety railing with an open view. NTSU Arena's bass tends to boom, though Ado's vocals cut through clearly at her 2025 Taipei show.",
+    "date": "2026-12",
+    "source": {
+      "name": "Bahamut (Ado 2025 Taipei show review)",
+      "url": "https://home.gamer.com.tw/artwork.php?sn=6143932"
+    }
+  },
+  {
+    "block": "O2A-2",
+    "rows": [4, 14],
+    "lang": "ja",
+    "text": "3F中段（橙2A-2の7列前後など）は安全柵がステージにかからないちょうど良い高さで圧迫感なく見渡せます。林口体育館は低音が響きやすいものの、2025年のAdo台北公演ではボーカルの抜けが明瞭でした。",
+    "date": "2026-12",
+    "source": {
+      "name": "バハムート（Ado 2025台北公演レポ）",
+      "url": "https://home.gamer.com.tw/artwork.php?sn=6143932"
+    }
+  },
+  {
     "block": "D",
     "rows": [1, 28],
     "lang": "zh",
@@ -51,6 +139,28 @@
     "date": "2026-12",
     "source": {
       "name": "TWConcertView（林口體育館實測）",
+      "url": "https://twconcertview.com/venue/ntsu-arena-linkou/"
+    }
+  },
+  {
+    "block": "D",
+    "rows": [1, 28],
+    "lang": "en",
+    "text": "The floor section is completely flat with no risers, so rear blocks (Special C/D) are easily blocked by people ahead and rely mostly on the big screens—though the floor atmosphere is usually livelier than the stands.",
+    "date": "2026-12",
+    "source": {
+      "name": "TWConcertView (NTSU Arena Linkou report)",
+      "url": "https://twconcertview.com/venue/ntsu-arena-linkou/"
+    }
+  },
+  {
+    "block": "D",
+    "rows": [1, 28],
+    "lang": "ja",
+    "text": "アリーナ特区は段差のない完全フラットのため、後方（特C・特D）は前の人の頭で視界が隠れやすく大型スクリーン中心になります。ただ現場の盛り上がりはスタンドより熱いことが多いです。",
+    "date": "2026-12",
+    "source": {
+      "name": "TWConcertView（林口体育館レポ）",
       "url": "https://twconcertview.com/venue/ntsu-arena-linkou/"
     }
   }

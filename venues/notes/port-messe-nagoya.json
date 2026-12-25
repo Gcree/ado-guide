@@ -11,6 +11,28 @@
     }
   },
   {
+    "block": "BW2",
+    "rows": [1, 17],
+    "lang": "en",
+    "text": "Row 1 of the retractable tiered seating starts ~30 cm off the floor with a gentle, comfortable slope and much clearer sightlines than the flat floor. The West (W) side borders the lobby and restrooms for easier exit flow.",
+    "date": "2026-12",
+    "source": {
+      "name": "note (Port Messe Nagoya report)",
+      "url": "https://note.com/foron1yang/n/na4f272a68a76"
+    }
+  },
+  {
+    "block": "BW2",
+    "rows": [1, 17],
+    "lang": "ja",
+    "text": "ブリージア可動階段席は1列目で床から約30cm、緩やかな傾斜で圧迫感がなく平土間アリーナより格段に見やすいです。西側（上手W側）はロビーとトイレに近く、休憩や退場時の動線も便利です。",
+    "date": "2026-12",
+    "source": {
+      "name": "note（ポートメッセなごや現地レポ）",
+      "url": "https://note.com/foron1yang/n/na4f272a68a76"
+    }
+  },
+  {
     "block": "BE2",
     "rows": [1, 17],
     "lang": "zh",
@@ -18,6 +40,28 @@
     "date": "2026-12",
     "source": {
       "name": "note（Port Messe 實測心得）",
+      "url": "https://note.com/foron1yang/n/na4f272a68a76"
+    }
+  },
+  {
+    "block": "BE2",
+    "rows": [1, 17],
+    "lang": "en",
+    "text": "East (E) side tiered seats mirror the West side with a clear angled view and elevated rows. However, the lobby and restrooms are only on the opposite West side, so leave extra walking time before showtime.",
+    "date": "2026-12",
+    "source": {
+      "name": "note (Port Messe Nagoya report)",
+      "url": "https://note.com/foron1yang/n/na4f272a68a76"
+    }
+  },
+  {
+    "block": "BE2",
+    "rows": [1, 17],
+    "lang": "ja",
+    "text": "東側（下手E側）の階段席は西側と対称で、斜めから段差付きで見やすく遮られにくいです。ただしロビーとトイレは反対の西側のみにあるため、開演前は移動時間に余裕を持つのがおすすめです。",
+    "date": "2026-12",
+    "source": {
+      "name": "note（ポートメッセなごや現地レポ）",
       "url": "https://note.com/foron1yang/n/na4f272a68a76"
     }
   },
@@ -33,6 +77,28 @@
     }
   },
   {
+    "block": "BN1",
+    "rows": [1, 17],
+    "lang": "en",
+    "text": "North N1 tiered seating faces the stage straight on with no awkward side angle, but because the exhibition hall is 210 m long, it sits quite far back—you will mainly watch the big screens and overall penlight sea.",
+    "date": "2026-12",
+    "source": {
+      "name": "dimp3152 (Port Messe seating analysis)",
+      "url": "https://dimp3152.com/%E3%83%9D%E3%83%BC%E3%83%88%E3%83%A1%E3%83%83%E3%82%BB%E3%81%AA%E3%81%94%E3%82%84%EF%BC%88%E5%90%8D%E5%8F%A4%E5%B1%8B%E3%83%BB%E9%87%91%E5%9F%8E%E3%81%B5%E9%A0%AD%EF%BC%89%E3%81%AE%E3%80%8C%E3%82%A2/"
+    }
+  },
+  {
+    "block": "BN1",
+    "rows": [1, 17],
+    "lang": "ja",
+    "text": "北側N1の階段席はステージ真正面で角度の無理がありません。ただし展示館は全長210mあるためステージまでの距離はかなり遠く、大型スクリーンと全体のペンライトの海中心になります。",
+    "date": "2026-12",
+    "source": {
+      "name": "dimp3152（ポートメッセなごや座席解説）",
+      "url": "https://dimp3152.com/%E3%83%9D%E3%83%BC%E3%83%88%E3%83%A1%E3%83%83%E3%82%BB%E3%81%AA%E3%81%94%E3%82%84%EF%BC%88%E5%90%8D%E5%8F%A4%E5%B1%8B%E3%83%BB%E9%87%91%E5%9F%8E%E3%81%B5%E9%A0%AD%EF%BC%89%E3%81%AE%E3%80%8C%E3%82%A2/"
+    }
+  },
+  {
     "block": "F5",
     "rows": [1, 11],
     "lang": "zh",
@@ -40,6 +106,28 @@
     "date": "2026-12",
     "source": {
       "name": "chipisblog（Port Messe 座席整理）",
+      "url": "https://chipisblog.com/portmesse-zaseki/"
+    }
+  },
+  {
+    "block": "F5",
+    "rows": [1, 11],
+    "lang": "en",
+    "text": "New Hall 1 has a column-free, completely flat floor, so the back half is easily blocked by heads in front and relies heavily on the large LED screens to follow the performance.",
+    "date": "2026-12",
+    "source": {
+      "name": "chipisblog (Port Messe seating guide)",
+      "url": "https://chipisblog.com/portmesse-zaseki/"
+    }
+  },
+  {
+    "block": "F5",
+    "rows": [1, 11],
+    "lang": "ja",
+    "text": "新第1展示館のアリーナは柱のない完全フラット構造で、後半ブロックは前の人の頭で視界が遮られやすく、大型LEDスクリーン頼みになりやすいです。",
+    "date": "2026-12",
+    "source": {
+      "name": "chipisblog（ポートメッセなごや座席まとめ）",
       "url": "https://chipisblog.com/portmesse-zaseki/"
     }
   }
