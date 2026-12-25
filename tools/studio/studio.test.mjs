@@ -7,7 +7,8 @@ import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 
 import * as core from "./core.mjs";
-import { isHiddenPath, trusted, createStudioServer } from "./server.mjs";
+import { isAllowedStaticPath, isHiddenPath, trusted, createStudioServer } from "./server.mjs";
+import { parse as parseCliArgs, BOOL_FLAGS } from "./cli.mjs";
 import { extractJson, which } from "./agent-cli.mjs";
 
 const require = createRequire(import.meta.url);
@@ -255,19 +256,31 @@ test("core.mjs: parseText 前後空白時間、saveLyrics duration 檢查、Obje
   assert.ok(Array.isArray(idx[0].alias));
 });
 
-test("server.mjs: isHiddenPath 與 trusted(req) 安全檢查", () => {
+test("server.mjs: 靜態白名單（isAllowedStaticPath / isHiddenPath）與 trusted(req) 安全檢查", () => {
   for (const hidden of [
-    ".git", ".git/config", ".GIT/HEAD",
+    ".git", ".git/config", ".GIT/HEAD", ".gitattributes", ".gitignore", ".github/workflows/pages.yml",
     ".claude", ".claude/settings.json", ".CLAUDE/x",
     "node_modules/pkg/index.js", "NODE_MODULES/x",
-    "tools/studio/work/odo/audio.webm",
+    "package.json", "package-lock.json",
+    "tools/visitor-worker/wrangler.toml", "tools/visitor-worker/wrangler.jsonc", "tools/visitor-worker/worker.js",
+    "research/odo.json", "scripts/build.mjs",
+    "tools/studio/work/odo/info.json", "tools/studio/work/odo/fetch.json", "tools/studio/work/bench.json",
+    "tools/studio/work/odo/translate/cli.log",
     "tools/studio/py/.venv/bin/python", "tools/studio/py/.VENV/pyvenv.cfg",
-    "tools/studio/config.json", "tools/studio/CONFIG.JSON",
-    ".env", ".ENV.local", "sub/.env"
+    "tools/studio/config.json", "tools/studio/CONFIG.JSON", "tools/studio/core.mjs",
+    "shared/modules.test.mjs",
+    ".env", ".ENV.local", "sub/.env", "assets/.env"
   ]) {
+    assert.equal(isAllowedStaticPath(hidden), false, `應封鎖 ${hidden}`);
     assert.equal(isHiddenPath(hidden), true, `應隱藏 ${hidden}`);
   }
-  for (const ok of ["index.html", "songs.js", "tools/studio/ui/app.js", "assets/stage3d.js"]) {
+  for (const ok of [
+    "index.html", "style.css", "app.js", "songs.js", "song-lyrics.js", "song-lyrics-live.js",
+    "tools/studio/ui/app.js", "tools/studio/ui/index.html",
+    "assets/stage3d.js", "js/nav.js", "shared/render.js", "venues/k-arena.js",
+    "tools/studio/work/odo/audio.mp3", "tools/studio/work/odo/audio.webm", "tools/studio/work/odo/vocals.wav"
+  ]) {
+    assert.equal(isAllowedStaticPath(ok), true, `應允許 ${ok}`);
     assert.equal(isHiddenPath(ok), false, `不應隱藏 ${ok}`);
   }
 
@@ -554,13 +567,19 @@ test("server.mjs: /api/lyrics-import (live + align 拒絕) 與 /api/fix-overlaps
     body: JSON.stringify(body)
   }).then(r => r.json());
 
-  // 1. live + align 應被拒絕
-  const rReject = await post("/api/lyrics-import", {
-    id: "beta",
-    text: "10.00\tテスト\t測試",
-    align: true,
-    live: { yt: "zzzzzzzzzzz", concert: "武道館 (2026)", duration: 150 }
+  // 1. live + align 應被拒絕並回傳 HTTP 400
+  const rRejectRes = await fetch(`${base}/api/lyrics-import`, {
+    method: "POST",
+    headers: { Origin: base, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      id: "beta",
+      text: "10.00\tテスト\t測試",
+      align: true,
+      live: { yt: "zzzzzzzzzzz", concert: "武道館 (2026)", duration: 150 }
+    })
   });
+  assert.equal(rRejectRes.status, 400);
+  const rReject = await rRejectRes.json();
   assert.equal(rReject.ok, false);
   assert.match(rReject.error, /現場版目前不支援自動對時/);
 
@@ -780,4 +799,441 @@ test("預留曲目（upcoming: true, yt: '', len: ''）：SongMetaStore、Lyrics
     "song-lyrics.js": mvRes.files["song-lyrics.js"],
     "song-lyrics-live.js": placeholderLyricsJs.replace(/SONGS/g, "LIVE_SONGS")
   })), /已經在歌單裡了/);
+});
+
+
+test("cli.mjs: parse 參數解析（BOOL_FLAGS、--key=val、負數參數、--dry-run、--json）", () => {
+  assert.ok(BOOL_FLAGS.has("dryRun"));
+  assert.ok(BOOL_FLAGS.has("json"));
+  assert.ok(BOOL_FLAGS.has("rebuildGaps"));
+
+  // BOOL_FLAGS 不會吃掉後面的位置參數
+  const r1 = parseCliArgs(["shift", "odo", "--dry-run", "--json", "--by", "-0.1", "--from", "3"]);
+  assert.deepEqual(r1.pos, ["shift", "odo"]);
+  assert.equal(r1.opt.dryRun, true);
+  assert.equal(r1.opt.json, true);
+  assert.equal(r1.opt.by, "-0.1");
+  assert.equal(r1.opt.from, "3");
+
+  // BOOL_FLAGS 在位置參數前面也不會誤吞歌曲 id
+  const r2 = parseCliArgs(["align", "--dry-run", "--apply", "--rebuild-gaps", "shinka", "--language=ja"]);
+  assert.deepEqual(r2.pos, ["align", "shinka"]);
+  assert.equal(r2.opt.dryRun, true);
+  assert.equal(r2.opt.apply, true);
+  assert.equal(r2.opt.rebuildGaps, true);
+  assert.equal(r2.opt.language, "ja");
+
+  // --key=val 內含等號、負數值、-m 與 -h
+  const r3 = parseCliArgs(["line", "odo", "12", "--time=-1.25", "--jp=A=B", "--keep-acts", "-m", "commit msg", "-h"]);
+  assert.deepEqual(r3.pos, ["line", "odo", "12"]);
+  assert.equal(r3.opt.time, "-1.25");
+  assert.equal(r3.opt.jp, "A=B");
+  assert.equal(r3.opt.keepActs, true);
+  assert.equal(r3.opt.m, "commit msg");
+  assert.equal(r3.opt.help, true);
+
+  // 選項後面緊接另一個 --選項 時不誤吞下一個選項
+  const r4 = parseCliArgs(["meta", "odo", "--status", "--dry-run"]);
+  assert.deepEqual(r4.pos, ["meta", "odo"]);
+  assert.equal(r4.opt.status, true);
+  assert.equal(r4.opt.dryRun, true);
+});
+
+test("server.mjs: 靜態白名單封鎖敏感檔、串流（GET/HEAD/Range）與路徑穿越防禦", async t => {
+  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "ado-studio-static-"));
+  const outsideFile = path.join(os.tmpdir(), `ado-static-out-${process.pid}-${Date.now()}.txt`);
+  fs.writeFileSync(outsideFile, "top-secret");
+  t.after(() => {
+    fs.rmSync(tmpRoot, { recursive: true, force: true });
+    fs.rmSync(outsideFile, { force: true });
+  });
+
+  // 建立允許的檔案
+  const htmlContent = "<!doctype html><title>preview</title>\n" + "a".repeat(2048);
+  fs.writeFileSync(path.join(tmpRoot, "index.html"), htmlContent);
+  fs.writeFileSync(path.join(tmpRoot, "songs.js"), "/* songs */");
+  fs.mkdirSync(path.join(tmpRoot, "assets"), { recursive: true });
+  fs.writeFileSync(path.join(tmpRoot, "assets", "stage3d.js"), "/* stage3d */");
+  fs.mkdirSync(path.join(tmpRoot, "venues"), { recursive: true });
+  fs.writeFileSync(path.join(tmpRoot, "venues", "k-arena.js"), "/* venue */");
+  fs.mkdirSync(path.join(tmpRoot, "tools", "studio", "work", "odo"), { recursive: true });
+  const fakeAudio = Buffer.from("ID3FAKEAUDIOBYTES0123456789");
+  fs.writeFileSync(path.join(tmpRoot, "tools", "studio", "work", "odo", "audio.mp3"), fakeAudio);
+  fs.writeFileSync(path.join(tmpRoot, "tools", "studio", "work", "odo", "info.json"), '{"secret":true}');
+
+  // 建立應被白名單封鎖的檔案
+  fs.writeFileSync(path.join(tmpRoot, ".gitattributes"), "* text=auto\n");
+  fs.writeFileSync(path.join(tmpRoot, "package-lock.json"), '{"lockfileVersion":3}');
+  fs.mkdirSync(path.join(tmpRoot, "tools", "visitor-worker"), { recursive: true });
+  fs.writeFileSync(path.join(tmpRoot, "tools", "visitor-worker", "wrangler.toml"), 'name = "ado-visits"');
+  fs.writeFileSync(path.join(tmpRoot, "tools", "visitor-worker", "wrangler.jsonc"), '{"name":"ado-visits"}');
+  fs.mkdirSync(path.join(tmpRoot, "research"), { recursive: true });
+  fs.writeFileSync(path.join(tmpRoot, "research", "odo.json"), '{"raw":true}');
+  fs.mkdirSync(path.join(tmpRoot, "shared"), { recursive: true });
+  fs.writeFileSync(path.join(tmpRoot, "shared", "render.js"), "/* render */");
+  fs.writeFileSync(path.join(tmpRoot, "shared", "modules.test.mjs"), "/* test */");
+  fs.symlinkSync(outsideFile, path.join(tmpRoot, "assets", "escape.js"));
+
+  const server = createStudioServer({ port: 0, rootDir: tmpRoot });
+  await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
+  t.after(() => server.close());
+  const base = `http://127.0.0.1:${server.address().port}`;
+
+  // 允許的檔案可正確串流，並帶 Content-Length
+  const rHtml = await fetch(`${base}/index.html`);
+  assert.equal(rHtml.status, 200);
+  assert.equal(rHtml.headers.get("content-length"), String(Buffer.byteLength(htmlContent)));
+  assert.equal(await rHtml.text(), htmlContent);
+
+  // HEAD 請求回傳 Content-Length 但無主體
+  const rHead = await fetch(`${base}/index.html`, { method: "HEAD" });
+  assert.equal(rHead.status, 200);
+  assert.equal(rHead.headers.get("content-length"), String(Buffer.byteLength(htmlContent)));
+  assert.equal(await rHead.text(), "");
+
+  // 允許 work/<id> 音訊播放（含 Range 206）與網站檔案
+  const rAudio = await fetch(`${base}/tools/studio/work/odo/audio.mp3`);
+  assert.equal(rAudio.status, 200);
+  assert.equal(rAudio.headers.get("content-type"), "audio/mpeg");
+  assert.equal(rAudio.headers.get("content-length"), String(fakeAudio.length));
+  assert.deepEqual(Buffer.from(await rAudio.arrayBuffer()), fakeAudio);
+
+  const rRange = await fetch(`${base}/tools/studio/work/odo/audio.mp3`, { headers: { Range: "bytes=0-2" } });
+  assert.equal(rRange.status, 206);
+  assert.equal(rRange.headers.get("content-range"), `bytes 0-2/${fakeAudio.length}`);
+  assert.equal(await rRange.text(), "ID3");
+
+  assert.equal((await fetch(`${base}/songs.js`)).status, 200);
+  assert.equal((await fetch(`${base}/assets/stage3d.js`)).status, 200);
+  assert.equal((await fetch(`${base}/venues/k-arena.js`)).status, 200);
+  assert.equal((await fetch(`${base}/shared/render.js`)).status, 200);
+
+  // 白名單封鎖敏感與非公開路徑
+  for (const blocked of [
+    "/.gitattributes",
+    "/package-lock.json",
+    "/tools/visitor-worker/wrangler.toml",
+    "/tools/visitor-worker/wrangler.jsonc",
+    "/research/odo.json",
+    "/tools/studio/work/odo/info.json",
+    "/shared/modules.test.mjs"
+  ]) {
+    const r = await fetch(`${base}${blocked}`);
+    assert.equal(r.status, 404, `應封鎖 ${blocked}`);
+  }
+
+  // 路徑穿越與符號連結逃逸阻擋
+  const rTrav = await fetch(`${base}/assets/%2e%2e/%2e%2e/outside.txt`);
+  assert.ok(rTrav.status === 403 || rTrav.status === 404);
+  const rSymlink = await fetch(`${base}/assets/escape.js`);
+  assert.equal(rSymlink.status, 403);
+});
+
+test("server.mjs: POST 嚴格邊界驗證（400）與語意錯誤狀態碼（400/404/409/500）", async t => {
+  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "ado-studio-val-"));
+  t.after(() => fs.rmSync(tmpRoot, { recursive: true, force: true }));
+  fs.writeFileSync(path.join(tmpRoot, "index.html"), "<!doctype html>");
+
+  const makeDb = () => core.loadFrom({
+    "songs.js": MOCK_SONGS_JS,
+    "i18n.js": MOCK_I18N_JS,
+    "song-lyrics.js": MOCK_LYRICS_JS,
+    "song-lyrics-live.js": MOCK_LYRICS_JS.replace(/SONGS/g, "LIVE_SONGS")
+  });
+
+  const mockOps = {
+    songDetail: id => core.songDetail(id, makeDb()),
+    saveLyrics: (id, lines, baseHash, _db, live) => core.saveLyrics(id, lines, baseHash, makeDb(), live),
+    importLyrics: (id, input, opts) => core.importLyrics(id, input, opts, makeDb()),
+    setMeta: (id, opts) => core.setMeta(id, opts, makeDb()),
+    audioFile: () => "/tmp/fake.webm",
+    analyze: async id => {
+      if (id === "boom") throw new Error("unexpected internal failure");
+      return { id, files: {}, changes: [], warnings: [], written: [] };
+    },
+    commit: r => ({ ...r, written: [] })
+  };
+
+  const server = createStudioServer({ port: 0, rootDir: tmpRoot, ops: mockOps });
+  await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
+  t.after(() => server.close());
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const postRaw = (p, body) => fetch(`${base}${p}`, {
+    method: "POST",
+    headers: { Origin: base, "Content-Type": "application/json" },
+    body: JSON.stringify(body)
+  });
+
+  // 1. /api/lyrics: 非陣列 lyrics、陣列 live 皆回 400 + { ok: false, error }
+  for (const badPayload of [
+    { id: "alpha", lyrics: "not-an-array" },
+    { id: "alpha", lyrics: { time: 1 } },
+    { id: "alpha", lyrics: null },
+    { id: "alpha", lyrics: [], live: ["bad"] }
+  ]) {
+    const r = await postRaw("/api/lyrics", badPayload);
+    assert.equal(r.status, 400);
+    const j = await r.json();
+    assert.equal(j.ok, false);
+    assert.ok(typeof j.error === "string" && j.error.length > 0);
+  }
+
+  // 2. /api/lyrics-import: 陣列 live、非陣列 lines 回 400
+  const rArrLive = await postRaw("/api/lyrics-import", { id: "alpha", text: "1\ta\tb", live: ["not-object"] });
+  assert.equal(rArrLive.status, 400);
+  const jArrLive = await rArrLive.json();
+  assert.equal(jArrLive.ok, false);
+  assert.match(jArrLive.error, /live/);
+
+  const rBadLines = await postRaw("/api/lyrics-import", { id: "alpha", lines: "not-array" });
+  assert.equal(rBadLines.status, 400);
+  assert.equal((await rBadLines.json()).ok, false);
+
+  // 3. /api/analyze: 型別驗證回 400
+  for (const badAnalyze of [
+    { id: "alpha", apply: "yes" },
+    { id: "alpha", only: "invalid" },
+    { id: "alpha", bpm: "120" },
+    { id: "alpha", climax: -5 }
+  ]) {
+    const r = await postRaw("/api/analyze", badAnalyze);
+    assert.equal(r.status, 400);
+    const j = await r.json();
+    assert.equal(j.ok, false);
+    assert.ok(j.error);
+  }
+
+  // 4. 語意狀態碼：404（找不到歌曲）、409（衝突）、500（內部錯誤）
+  const rNotFound = await fetch(`${base}/api/song?id=nosuchsong`);
+  assert.equal(rNotFound.status, 404);
+  assert.equal((await rNotFound.json()).ok, false);
+
+  const rMetaNotFound = await postRaw("/api/meta", { id: "nosuchsong", status: "sug" });
+  assert.equal(rMetaNotFound.status, 404);
+  assert.equal((await rMetaNotFound.json()).ok, false);
+
+  const rConflict = await postRaw("/api/lyrics", { id: "alpha", lyrics: [{ time: 10, jp: "歌おう", tr: "唱吧" }], base: "wronghash" });
+  assert.equal(rConflict.status, 409);
+  const jConflict = await rConflict.json();
+  assert.equal(jConflict.ok, false);
+  assert.equal(jConflict.conflict, true);
+
+  const rInternal = await postRaw("/api/analyze", { id: "boom" });
+  assert.equal(rInternal.status, 500);
+  const jInternal = await rInternal.json();
+  assert.equal(jInternal.ok, false);
+  assert.match(jInternal.error, /unexpected internal failure/);
+});
+
+test("server.mjs: 長作業取消（POST /api/jobs/:id/cancel、DELETE /api/jobs/:id 與連線中斷）", async t => {
+  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "ado-studio-jobs-"));
+  t.after(() => fs.rmSync(tmpRoot, { recursive: true, force: true }));
+  fs.writeFileSync(path.join(tmpRoot, "index.html"), "<!doctype html>");
+
+  let startedResolve;
+  let abortedObserved = false;
+  const resetGate = () => new Promise(resolve => { startedResolve = resolve; });
+
+  const mockOps = {
+    audioFile: () => "/tmp/fake.webm",
+    align: (_id, { signal }) => new Promise((_resolve, reject) => {
+      startedResolve?.();
+      const onAbort = () => {
+        abortedObserved = true;
+        reject(core.createAbortError());
+      };
+      if (signal.aborted) onAbort();
+      else signal.addEventListener("abort", onAbort, { once: true });
+    })
+  };
+
+  const server = createStudioServer({ port: 0, rootDir: tmpRoot, ops: mockOps });
+  await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
+  t.after(() => server.close());
+  const base = `http://127.0.0.1:${server.address().port}`;
+
+  // 1. POST /api/jobs/:id/cancel
+  let gate = resetGate();
+  const pJob1 = fetch(`${base}/api/align`, {
+    method: "POST",
+    headers: { Origin: base, "Content-Type": "application/json" },
+    body: JSON.stringify({ id: "alpha", jobId: "job-cancel-1" })
+  });
+  await gate;
+
+  const rCancel1 = await fetch(`${base}/api/jobs/job-cancel-1/cancel`, {
+    method: "POST",
+    headers: { Origin: base, "Content-Type": "application/json" },
+    body: "{}"
+  });
+  assert.equal(rCancel1.status, 200);
+  assert.equal((await rCancel1.json()).cancelled, true);
+
+  const rJob1 = await pJob1;
+  assert.equal(rJob1.status, 409);
+  const jJob1 = await rJob1.json();
+  assert.equal(jJob1.ok, false);
+  assert.equal(jJob1.aborted, true);
+  assert.equal(abortedObserved, true);
+
+  // 2. DELETE /api/jobs/:id 與找不到作業 404
+  abortedObserved = false;
+  gate = resetGate();
+  const pJob2 = fetch(`${base}/api/align`, {
+    method: "POST",
+    headers: { Origin: base, "Content-Type": "application/json" },
+    body: JSON.stringify({ id: "alpha", jobId: "job-cancel-2" })
+  });
+  await gate;
+
+  const rCancel2 = await fetch(`${base}/api/jobs/job-cancel-2`, {
+    method: "DELETE",
+    headers: { Origin: base, "Content-Type": "application/json" },
+    body: "{}"
+  });
+  assert.equal(rCancel2.status, 200);
+  assert.equal((await pJob2).status, 409);
+  assert.equal(abortedObserved, true);
+
+  const rMissing = await fetch(`${base}/api/jobs/nonexistent/cancel`, {
+    method: "POST",
+    headers: { Origin: base, "Content-Type": "application/json" },
+    body: "{}"
+  });
+  assert.equal(rMissing.status, 404);
+  assert.equal((await rMissing.json()).ok, false);
+
+  // 3. 客戶端直接中斷連線（分頁關閉）應觸發伺服器端 signal.abort()
+  abortedObserved = false;
+  gate = resetGate();
+  const clientAc = new AbortController();
+  const pJob3 = fetch(`${base}/api/align`, {
+    method: "POST",
+    headers: { Origin: base, "Content-Type": "application/json" },
+    body: JSON.stringify({ id: "alpha", jobId: "job-disconnect" }),
+    signal: clientAc.signal
+  }).catch(() => {});
+  await gate;
+  clientAc.abort();
+  await pJob3;
+  // 等伺服器收到 socket close 並觸發 abort
+  for (let i = 0; i < 30 && !abortedObserved; i++) await new Promise(r => setTimeout(r, 20));
+  assert.equal(abortedObserved, true);
+});
+
+test("core.mjs: aligning / translating 並發去重、fetchSong dryRun 不寫入與 AbortSignal 終止子行程", async t => {
+  const tmpWork = fs.mkdtempSync(path.join(os.tmpdir(), "ado-studio-core-"));
+  t.after(() => fs.rmSync(tmpWork, { recursive: true, force: true }));
+
+  const dbWithUntranslated = core.loadFrom({
+    "songs.js": MOCK_SONGS_JS,
+    "i18n.js": MOCK_I18N_JS,
+    "song-lyrics.js": MOCK_LYRICS_JS.replace('"tr": "唱吧"', '"tr": ""'),
+    "song-lyrics-live.js": MOCK_LYRICS_JS.replace(/SONGS/g, "LIVE_SONGS")
+  });
+
+  // 1. align() 並發去重（aligning Map）
+  let alignCalls = 0;
+  const fakeAlignRunner = async (_cmd, args) => {
+    alignCalls++;
+    const outIdx = args.indexOf("--out");
+    const outFile = args[outIdx + 1];
+    await new Promise(r => setTimeout(r, 40));
+    fs.writeFileSync(outFile, JSON.stringify({
+      model: "test-model", device: "cpu", seconds: 0.1,
+      lines: [{ n: 1, start: 10.2, end: 12.0, conf: 0.9 }]
+    }));
+    return { code: 0, out: "", err: "", aborted: false };
+  };
+  const alignOpts = {
+    _workDir: tmpWork,
+    _separateVocals: async () => path.join(tmpWork, "alpha", "vocals.wav"),
+    _runSplit: fakeAlignRunner
+  };
+  const [a1, a2] = await Promise.all([
+    core.align("alpha", alignOpts, dbWithUntranslated),
+    core.align("alpha", alignOpts, dbWithUntranslated)
+  ]);
+  assert.equal(alignCalls, 1, "同一首歌同時呼叫 align 應共用進行中的 Promise");
+  assert.strictEqual(a1, a2);
+  // 完成後再呼叫應重新執行
+  await core.align("alpha", alignOpts, dbWithUntranslated);
+  assert.equal(alignCalls, 2);
+
+  // 2. translate() 並發去重（translating Map）
+  let translateCalls = 0;
+  const fakeAgentJob = async () => {
+    translateCalls++;
+    await new Promise(r => setTimeout(r, 40));
+    return {
+      ok: true, aborted: false, via: "stdout", code: 0, secs: 0.1,
+      data: { lines: [{ n: 1, tr: "一起唱吧" }] },
+      log: path.join(tmpWork, "alpha", "translate", "cli.log")
+    };
+  };
+  const trOpts = {
+    _workDir: tmpWork,
+    _runAgentJob: fakeAgentJob,
+    _translateCommand: ["fake-ai", "-p", "{prompt}"]
+  };
+  const [t1, t2] = await Promise.all([
+    core.translate("alpha", trOpts, dbWithUntranslated),
+    core.translate("alpha", trOpts, dbWithUntranslated)
+  ]);
+  assert.equal(translateCalls, 1, "同一首歌同時呼叫 translate 應共用進行中的 Promise");
+  assert.strictEqual(t1, t2);
+  await core.translate("alpha", trOpts, dbWithUntranslated);
+  assert.equal(translateCalls, 2);
+
+  // 3. fetchSong() dryRun: true 不寫入 fetch.json 與 sources.json；dryRun: false 才寫入
+  const fakeInfo = {
+    id: "ccccccccccc",
+    title: "Ado - Gamma (Music Video)",
+    channel: "Ado",
+    duration: 185,
+    upload_date: "20260501",
+    subtitles: { ja: [{}], "zh-Hant": [{}] },
+    automatic_captions: {}
+  };
+  const fakeYtdlp = async args => {
+    if (args.includes("-J")) return { code: 0, out: JSON.stringify(fakeInfo), err: "" };
+    if (args.includes("--write-subs")) {
+      const outTpl = args[args.indexOf("-o") + 1];
+      const dir = path.dirname(outTpl);
+      fs.writeFileSync(path.join(dir, "sub.ja.vtt"), "WEBVTT\n\n00:00:01.000 --> 00:00:03.000\n歌おう\n");
+      fs.writeFileSync(path.join(dir, "sub.zh-Hant.vtt"), "WEBVTT\n\n00:00:01.000 --> 00:00:03.000\n唱吧\n");
+    }
+    return { code: 0, out: "", err: "" };
+  };
+  const baseDb = () => core.loadFrom({
+    "songs.js": MOCK_SONGS_JS,
+    "i18n.js": MOCK_I18N_JS,
+    "song-lyrics.js": MOCK_LYRICS_JS,
+    "song-lyrics-live.js": MOCK_LYRICS_JS.replace(/SONGS/g, "LIVE_SONGS")
+  });
+
+  await core.fetchSong("https://youtu.be/ccccccccccc", { id: "gamma", noAudio: true }, {
+    dryRun: true, _workDir: tmpWork, _ytdlp: fakeYtdlp, _load: baseDb
+  });
+  assert.equal(fs.existsSync(path.join(tmpWork, "gamma", "fetch.json")), false, "dryRun 時不應寫入 fetch.json");
+  assert.equal(fs.existsSync(path.join(tmpWork, "gamma", "sources.json")), false, "dryRun 時不應寫入 sources.json");
+
+  await core.fetchSong("https://youtu.be/ccccccccccc", { id: "gamma", noAudio: true }, {
+    dryRun: false, _workDir: tmpWork, _ytdlp: fakeYtdlp, _load: baseDb
+  });
+  assert.equal(fs.existsSync(path.join(tmpWork, "gamma", "fetch.json")), true, "非 dryRun 時應寫入 fetch.json");
+  assert.equal(fs.existsSync(path.join(tmpWork, "gamma", "sources.json")), true, "非 dryRun 且有字幕時應寫入 sources.json");
+
+  // 4. AbortSignal 終止長執行子行程
+  const ac = new AbortController();
+  const t0 = Date.now();
+  setTimeout(() => ac.abort(), 80);
+  const rAbort = await core.runSplit(process.execPath, ["-e", "setTimeout(() => {}, 30000)"], { signal: ac.signal });
+  assert.equal(rAbort.aborted, true);
+  assert.ok(Date.now() - t0 < 5000, "取消後子行程應迅速終止");
+
+  const alreadyAborted = new AbortController();
+  alreadyAborted.abort();
+  await assert.rejects(() => core.align("alpha", { signal: alreadyAborted.signal }, dbWithUntranslated), err => err.aborted === true);
+  await assert.rejects(() => core.translate("alpha", { signal: alreadyAborted.signal }, dbWithUntranslated), err => err.aborted === true);
 });

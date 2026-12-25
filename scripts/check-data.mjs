@@ -158,7 +158,7 @@ function validateLyricsBlock(b, dur, { label, song = null, isLive = false }) {
     error(`${prefix} duration 不是有效的正數 (${b.duration})`);
   }
   const lines = Array.isArray(b.lyrics) ? b.lyrics : [];
-  let prevTime = -1;
+  let prevTime = -Infinity;
   let missingTr = 0;
 
   lines.forEach((l, idx) => {
@@ -169,8 +169,8 @@ function validateLyricsBlock(b, dur, { label, song = null, isLive = false }) {
       if (l.time < 0 || (typeof dur === "number" && l.time > dur)) {
         error(`${prefix} 第 ${lineNum} 行: time (${l.time}s) 超出歌曲範圍 0~${dur}s`);
       }
-      if (l.time < prevTime) {
-        error(`${prefix} 第 ${lineNum} 行: time (${l.time}s) 小於前一行時間 (${prevTime}s)，未由小到大排序`);
+      if (l.time <= prevTime) {
+        error(`${prefix} 第 ${lineNum} 行: time (${l.time}s) 小於或等於前一行時間 (${prevTime}s)，未嚴格遞增`);
       }
       prevTime = l.time;
     }
@@ -244,13 +244,35 @@ for (const b of LYRICS) {
   validateLyricsBlock(b, dur, { label: "MV", song: s, isLive: false });
 }
 
-// 2.1 LIVE 歌詞完整檢查
+// 2.1 LIVE 歌詞完整檢查（含 LIVE_VIDEOS／metadata 一致性）
 for (const b of LYRICS_LIVE) {
   const baseId = b.baseId || String(b.id || "").replace(/-live$/, "");
-  if (!b.baseId || !songsMap.has(baseId)) {
+  const song = songsMap.get(baseId);
+  if (!b.baseId || !song) {
     error(`[${b.id}] song-lyrics-live.js 的 baseId "${b.baseId}" 不存在於 songs.js`);
   }
-  validateLyricsBlock(b, b.duration, { label: "LIVE", isLive: true });
+  if (b.type !== "live") error(`[${b.id}] song-lyrics-live.js 缺少或錯誤的 type（應為 "live"）: ${b.type}`);
+  if (typeof b.title !== "string" || !b.title.trim()) error(`[${b.id}] song-lyrics-live.js 缺少 title`);
+  if (typeof b.concert !== "string" || !b.concert.trim()) error(`[${b.id}] song-lyrics-live.js 缺少 concert`);
+  if (!YT_RE.test(b.youtubeId || "")) error(`[${b.id}] song-lyrics-live.js 的 youtubeId 格式不對: ${b.youtubeId}`);
+  const lv = LIVE_VIDEOS[baseId];
+  if (lv) {
+    if (b.youtubeId !== lv.yt) {
+      error(`[${b.id}] youtubeId (${b.youtubeId}) 與 songs.js LIVE_VIDEOS (${lv.yt}) 不一致`);
+    }
+    if (b.concert !== lv.concert) {
+      error(`[${b.id}] concert ("${b.concert}") 與 songs.js LIVE_VIDEOS ("${lv.concert}") 不一致`);
+    }
+    if (typeof lv.start === "number" && typeof lv.end === "number") {
+      const clipDur = lv.end - lv.start;
+      if (typeof b.duration === "number" && Math.abs(b.duration - clipDur) > 5) {
+        error(`[${b.id}] duration (${b.duration}s) 與 LIVE_VIDEOS 區間長度 (${clipDur}s) 差距超過 5 秒`);
+      }
+    }
+  } else if (song && !(song.live && b.youtubeId === song.yt)) {
+    error(`[${b.id}] 在 song-lyrics-live.js 存在，但在 songs.js LIVE_VIDEOS 找不到對應項目（且非 live: true 主影片）`);
+  }
+  validateLyricsBlock(b, b.duration, { label: "LIVE", song, isLive: true });
 }
 
 // 3. SONGS 中的 acts 與 free/tips 檢查
@@ -273,6 +295,12 @@ for (const s of SONGS) {
     const missing = [...lineActs].filter(a => !songActs.has(a));
     if (missing.length) {
       error(`[${s.id}] 逐句歌詞包含動作 [${missing.join(", ")}]，但 songs.js 的 acts 未同步收錄`);
+    }
+    if (!s.sug) {
+      const extra = [...songActs].filter(a => !lineActs.has(a));
+      if (extra.length) {
+        error(`[${s.id}] songs.js 的 acts 包含 [${extra.join(", ")}]，但 song-lyrics.js 沒有任何逐句標記該動作`);
+      }
     }
   }
 }
@@ -716,9 +744,242 @@ for (const t of (require(path.join(root, "tours.js")).TOURS || [])) {
 }
 
 // 8h. 3D 打包檔存在性檢查
-for (const asset of ["assets/stage3d.js", "assets/venue3d.js"]) {
+for (const asset of ["assets/venue3d.js"]) {
   const full = path.join(root, asset);
   if (!fs.existsSync(full) || fs.statSync(full).size === 0) error(`[stage3d] 缺少或空白的 3D 打包檔：${asset}（請跑 npm run stage3d:build）`);
+}
+
+// 8i. video-colors/ 與 LIVE_VIDEOS／song-lyrics-live.js 一致性檢查
+{
+  const vcDir = path.join(root, "video-colors");
+  if (fs.existsSync(vcDir)) {
+    const vcFiles = fs.readdirSync(vcDir).filter(f => f.endsWith(".json") && f !== "index.json").map(f => f.replace(/\.json$/, "")).sort();
+    const idxPath = path.join(vcDir, "index.json");
+    if (!fs.existsSync(idxPath)) {
+      error("[video-colors] 缺少 video-colors/index.json");
+    } else {
+      let idxSongs = [];
+      try {
+        const idxObj = JSON.parse(fs.readFileSync(idxPath, "utf8"));
+        idxSongs = Array.isArray(idxObj?.songs) ? idxObj.songs : [];
+      } catch (e) {
+        error(`[video-colors/index.json] JSON 解析失敗: ${e.message}`);
+      }
+      const idxSet = new Set(idxSongs);
+      const fileSet = new Set(vcFiles);
+      for (const id of vcFiles) if (!idxSet.has(id)) error(`[video-colors/index.json] 漏列既有檔案 "${id}.json"`);
+      for (const id of idxSongs) if (!fileSet.has(id)) error(`[video-colors/index.json] 列出不存在的檔案 "${id}.json"`);
+    }
+    for (const id of vcFiles) {
+      let vc;
+      try { vc = JSON.parse(fs.readFileSync(path.join(vcDir, `${id}.json`), "utf8")); } catch (e) { error(`[video-colors/${id}.json] JSON 解析失敗: ${e.message}`); continue; }
+      if (id.endsWith("-live")) {
+        const baseId = id.slice(0, -5);
+        if (!songsMap.has(baseId)) error(`[video-colors/${id}.json] baseId "${baseId}" 不存在於 songs.js`);
+        const lv = LIVE_VIDEOS[baseId];
+        if (lv && vc.yt !== lv.yt) error(`[video-colors/${id}.json] yt (${vc.yt}) 與 LIVE_VIDEOS (${lv.yt}) 不一致`);
+        const liveEntry = liveLyricsMap.get(id);
+        if (liveEntry) {
+          if (vc.yt !== liveEntry.youtubeId) error(`[video-colors/${id}.json] yt (${vc.yt}) 與 song-lyrics-live.js (${liveEntry.youtubeId}) 不一致`);
+          if (typeof vc.dur === "number" && typeof liveEntry.duration === "number" && Math.abs(liveEntry.duration - vc.dur) > 5) {
+            error(`[${id}] song-lyrics-live.js duration (${liveEntry.duration}s) 與 video-colors/${id}.json dur (${vc.dur}s) 差距超過 5 秒`);
+          }
+        }
+      } else {
+        const s = songsMap.get(id);
+        if (!s) error(`[video-colors/${id}.json] "${id}" 不存在於 songs.js`);
+        else {
+          const vid = s.yt || s.nico || "";
+          if (vid && vc.yt !== vid) error(`[video-colors/${id}.json] yt (${vc.yt}) 與 songs.js (${vid}) 不一致`);
+        }
+      }
+    }
+  }
+}
+
+// 8j. apple-previews.js 孤兒 ID 與格式檢查
+{
+  const applePath = path.join(root, "apple-previews.js");
+  if (fs.existsSync(applePath)) {
+    const APPLE = require(applePath);
+    if (typeof APPLE?.PREFIX !== "string" || !APPLE.PREFIX.startsWith("https://")) {
+      error(`[apple-previews.js] PREFIX 必須為 https:// 網址字串`);
+    }
+    if (!APPLE?.TRACKS || typeof APPLE.TRACKS !== "object" || Array.isArray(APPLE.TRACKS)) {
+      error(`[apple-previews.js] TRACKS 必須為物件`);
+    } else {
+      for (const [id, val] of Object.entries(APPLE.TRACKS)) {
+        if (!songsMap.has(id)) error(`[apple-previews.js] "${id}" 不存在於 songs.js 歌單中`);
+        if (!Array.isArray(val) || val.length !== 2 || !Number.isInteger(val[0]) || val[0] <= 0 || typeof val[1] !== "string" || !val[1].endsWith(".m4a")) {
+          error(`[apple-previews.js] "${id}" 格式錯誤，應為 [正整數 trackId, "*.m4a 路徑"]: ${JSON.stringify(val)}`);
+        }
+      }
+    }
+  }
+}
+
+// 8k. CREDIT.x 與既有 songs.js 歌名重複檢查
+{
+  const existingTitles = new Set(SONGS.flatMap(s => [s.ja, s.zh, s.en].filter(Boolean)));
+  for (const [id, c] of Object.entries(CREDIT || {})) {
+    for (const title of (c?.x || [])) {
+      if (existingTitles.has(title)) {
+        error(`[${id}] CREDIT.x 的「${title}」已收錄在 songs.js 中，應移除`);
+      }
+    }
+  }
+}
+
+// 8l. tours.js 預熱分組重複曲目檢查
+for (const tour of TOURS) {
+  const seenGroup = new Map();
+  for (const g of (tour.groups || [])) {
+    for (const sid of (g.songs || [])) {
+      if (seenGroup.has(sid)) {
+        error(`[tour:${tour.id}/${g.id}] 歌曲 ID "${sid}" 重複出現在預熱分組（前一次出現在 ${seenGroup.get(sid)}）`);
+      } else {
+        seenGroup.set(sid, g.id);
+      }
+    }
+  }
+}
+
+// 8m. tools/romaji/overrides.json 過時項目與格式檢查
+{
+  const overPath = path.join(root, "tools/romaji/overrides.json");
+  if (fs.existsSync(overPath)) {
+    let over = null;
+    try { over = JSON.parse(fs.readFileSync(overPath, "utf8")); } catch (e) { error(`[tools/romaji/overrides.json] JSON 解析失敗: ${e.message}`); }
+    if (over && typeof over === "object" && !Array.isArray(over)) {
+      const jpById = new Map();
+      const addJp = (k, jp) => {
+        if (!jpById.has(k)) jpById.set(k, new Set());
+        jpById.get(k).add(jp);
+      };
+      for (const b of [...LYRICS, ...LYRICS_LIVE]) {
+        const baseId = b.baseId || String(b.id || "").replace(/-live$/, "");
+        for (const l of (b.lyrics || [])) {
+          if (!l.jp) continue;
+          addJp(b.id, l.jp);
+          addJp(baseId, l.jp);
+        }
+      }
+      for (const [id, map] of Object.entries(over)) {
+        if (!songsMap.has(id) && !liveLyricsMap.has(id)) {
+          error(`[overrides.json] "${id}" 不存在於 songs.js 或 song-lyrics-live.js`);
+          continue;
+        }
+        if (!map || typeof map !== "object" || Array.isArray(map)) {
+          error(`[overrides.json] "${id}" 必須為物件`);
+          continue;
+        }
+        const jpSet = jpById.get(id);
+        for (const [jp, ro] of Object.entries(map)) {
+          if (!jpSet || !jpSet.has(jp)) error(`[overrides.json] [${id}] 過時項目：歌詞中找不到「${jp}」`);
+          if (typeof ro !== "string" || !ro.trim()) error(`[overrides.json] [${id}] 「${jp}」的羅馬拼音不能為空`);
+          else if (/[\u3040-\u30ff\u4e00-\u9fff]/.test(ro)) error(`[overrides.json] [${id}] 「${jp}」的羅馬拼音殘留日文字元: ${ro}`);
+        }
+      }
+    }
+  }
+}
+
+// 8n. i18n.js、guide-data.js、tours.js 三語對稱與佔位符一致性檢查
+{
+  const numPh = s => [...new Set(String(s).match(/\{\d+\}/g) || [])].sort().join(",");
+  const namedPh = s => [...new Set(String(s).match(/\{[\w]+\}/g) || [])].sort().join(",");
+  const walkObj = (obj, prefix = "") => {
+    const out = {};
+    for (const [k, v] of Object.entries(obj || {})) {
+      const p = prefix ? `${prefix}.${k}` : k;
+      if (Array.isArray(v)) {
+        out[`${p}.length`] = String(v.length);
+        v.forEach((item, i) => {
+          if (item && typeof item === "object") Object.assign(out, walkObj(item, `${p}[${i}]`));
+          else out[`${p}[${i}]`] = item;
+        });
+      } else if (v && typeof v === "object") {
+        Object.assign(out, walkObj(v, p));
+      } else {
+        out[p] = v;
+      }
+    }
+    return out;
+  };
+  const checkTriCopy = (label, copy, optionalKeys = new Set()) => {
+    if (!copy || !copy.zh || !copy.en || !copy.ja) {
+      error(`[${label}] copy 必須同時包含 zh、en、ja`);
+      return;
+    }
+    const zhMap = walkObj(copy.zh);
+    for (const lang of ["en", "ja"]) {
+      const langMap = walkObj(copy[lang]);
+      for (const k of Object.keys(zhMap)) {
+        if (optionalKeys.has(k)) continue;
+        if (!Object.hasOwn(langMap, k)) {
+          error(`[${label}] ${lang} 缺少 key「${k}」`);
+        } else if (typeof zhMap[k] === "string") {
+          if (typeof langMap[k] !== "string" || !langMap[k].trim()) error(`[${label}] ${lang}.${k} 不能為空`);
+          else if (namedPh(zhMap[k]) !== namedPh(langMap[k])) {
+            error(`[${label}] ${lang}.${k} 佔位符與 zh 不一致（zh: "${namedPh(zhMap[k])}", ${lang}: "${namedPh(langMap[k])}"）`);
+          }
+        }
+      }
+      for (const k of Object.keys(langMap)) {
+        if (optionalKeys.has(k)) continue;
+        if (!Object.hasOwn(zhMap, k)) error(`[${label}] ${lang} 多出 zh 沒有的 key「${k}」`);
+      }
+    }
+  };
+
+  // i18n.js en/ja key 對稱與 {0} 佔位符檢查（允許刻意留空的前後綴，如 en["開始練"] / ja["從"]）
+  const enObj = I18N.en || {}, jaObj = I18N.ja || {};
+  for (const k of Object.keys(enObj)) {
+    if (!Object.hasOwn(jaObj, k)) error(`[i18n.js] en 有 key「${k}」，但 ja 缺少`);
+    if (typeof enObj[k] !== "string") error(`[i18n.js] en["${k}"] 必須為字串`);
+    else if (numPh(k) !== numPh(enObj[k])) error(`[i18n.js] en["${k}"] 佔位符與中文 key 不一致（zh: "${numPh(k)}", en: "${numPh(enObj[k])}"）`);
+  }
+  for (const k of Object.keys(jaObj)) {
+    if (!Object.hasOwn(enObj, k)) error(`[i18n.js] ja 有 key「${k}」，但 en 缺少`);
+    if (typeof jaObj[k] !== "string") error(`[i18n.js] ja["${k}"] 必須為字串`);
+    else if (numPh(k) !== numPh(jaObj[k])) error(`[i18n.js] ja["${k}"] 佔位符與中文 key 不一致（zh: "${numPh(k)}", ja: "${numPh(jaObj[k])}"）`);
+  }
+
+  // guide-data.js 三語對稱與佔位符檢查
+  const guidePath = path.join(root, "guide-data.js");
+  if (fs.existsSync(guidePath)) {
+    const { GUIDE } = require(guidePath);
+    checkTriCopy("guide-data.js", GUIDE?.copy);
+  }
+
+  // tours.js 三語對稱與佔位符檢查（heroName 為可選的中日斷行提示）
+  const checkTriObj = (label, obj) => {
+    if (!obj || typeof obj !== "object") { error(`[${label}] 缺少三語物件`); return; }
+    for (const lang of ["zh", "en", "ja"]) {
+      if (typeof obj[lang] !== "string" || !obj[lang].trim()) error(`[${label}] 缺少 ${lang} 文案`);
+    }
+  };
+  for (const tour of TOURS) {
+    checkTriCopy(`tours.js:${tour.id}`, tour.copy, new Set(["heroName"]));
+    for (const sh of (tour.shows || [])) {
+      for (const f of ["city", "day", "venue"]) checkTriObj(`tours.js:${tour.id}/${sh.id}.${f}`, sh[f]);
+      if (sh.note) checkTriObj(`tours.js:${tour.id}/${sh.id}.note`, sh.note);
+    }
+    for (const g of (tour.groups || [])) {
+      for (const f of ["short", "sub"]) checkTriObj(`tours.js:${tour.id}/${g.id}.${f}`, g[f]);
+      for (const [bid, bval] of Object.entries(g.badges || {})) checkTriObj(`tours.js:${tour.id}/${g.id}.badges.${bid}`, bval);
+    }
+    if (tour.wishlist) {
+      checkTriObj(`tours.js:${tour.id}/wishlist.title`, tour.wishlist.title);
+      checkTriObj(`tours.js:${tour.id}/wishlist.sub`, tour.wishlist.sub);
+      (tour.wishlist.songs || []).forEach((x, idx) => {
+        if (x && typeof x === "object") {
+          if (x.note) checkTriObj(`tours.js:${tour.id}/wishlist.songs[${idx}].note`, x.note);
+          if (x.sub) checkTriObj(`tours.js:${tour.id}/wishlist.songs[${idx}].sub`, x.sub);
+        }
+      });
+    }
+  }
 }
 
 // 9. WARN 提醒（不使檢查失敗）

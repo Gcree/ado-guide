@@ -1,19 +1,29 @@
 // 大場館專屬演出特效（只在 productions/ 的場館配置有寫 fx 時啟用，不影響其他場館）：
 //   splitScreen：開場主螢幕前方兩片門扉從中間左右滑開（世運／日產 Ao）
-//   water：副歌高潮舞台前緣噴發光水柱（世運／日產 Ao，輕量 additive shader）
-//   lasers：高空交叉雷射扇掃過巨蛋天花板（大巨蛋／東京巨蛋 よだか）
-//   roam："balloon"（大巨蛋高空大氣球繞場）或 "cart"（世運跑道台車繞場）
+//   water：副歌高潮舞台前緣噴發光水柱（單一 InstancedMesh + Y 軸柱狀公告板，側面看台依然飽滿）
+//   lasers：高空交叉雷射扇掃過巨蛋天花板（單一 InstancedMesh，大巨蛋／東京巨蛋 よだか）
+//   roam："balloon"（大巨蛋高空大氣球繞場）或 "cart"（世運／日產外圈跑道台車繞場，完整避開所有地板席）
 import {
-  Group, Mesh, PlaneGeometry, BoxGeometry, CylinderGeometry, SphereGeometry, Sprite, SpriteMaterial,
-  MeshStandardMaterial, MeshBasicMaterial, ShaderMaterial, Color, AdditiveBlending, DoubleSide, MathUtils
+  Group, Mesh, InstancedMesh, InstancedBufferAttribute, Object3D,
+  PlaneGeometry, BoxGeometry, CylinderGeometry, SphereGeometry, Sprite, SpriteMaterial,
+  MeshStandardMaterial, MeshBasicMaterial, ShaderMaterial, AdditiveBlending, DoubleSide, MathUtils
 } from "three";
 import { FOG } from "./common.js";
+
+const noRay = () => {};
 
 const WATER_VERT = /* glsl */`
   varying vec2 vUv; varying float vD;
   void main() {
     vUv = uv;
-    vec4 mv = modelViewMatrix * vec4(position, 1.0);
+    vec3 base = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+    float sx = length(instanceMatrix[0].xyz);
+    float sy = length(instanceMatrix[1].xyz);
+    vec3 toCam = cameraPosition - base;
+    vec2 h = normalize(vec2(toCam.z, -toCam.x) + vec2(1e-5, 0.0));
+    vec3 right = vec3(h.x, 0.0, h.y);
+    vec3 worldPos = base + right * (position.x * sx) + vec3(0.0, position.y * sy, 0.0);
+    vec4 mv = viewMatrix * vec4(worldPos, 1.0);
     vD = -mv.z;
     gl_Position = projectionMatrix * mv;
   }`;
@@ -43,27 +53,103 @@ const WATER_FRAG = /* glsl */`
   }`;
 
 const LASER_VERT = /* glsl */`
-  varying float vT; varying float vD;
+  attribute float aAlt;
+  varying float vT; varying float vD; varying float vAlt;
   void main() {
     vT = clamp(-position.y / 140.0, 0.0, 1.0);
-    vec4 mv = modelViewMatrix * vec4(position, 1.0);
+    vAlt = aAlt;
+    vec4 mv = modelViewMatrix * instanceMatrix * vec4(position, 1.0);
     vD = -mv.z;
     gl_Position = projectionMatrix * mv;
   }`;
 
 const LASER_FRAG = /* glsl */`
-  varying float vT; varying float vD;
-  uniform vec3 uCol; uniform float uI;
+  varying float vT; varying float vD; varying float vAlt;
+  uniform vec3 uC1, uC2; uniform float uI;
   ${FOG}
   void main() {
+    vec3 col = mix(uC1, uC2, vAlt);
     float a = uI * pow(1.0 - vT, 1.15) * smoothstep(0.0, 0.02, vT) * mix(0.4, 1.0, fogK(vD));
-    gl_FragColor = vec4(uCol, a);
+    gl_FragColor = vec4(col, a);
   }`;
 
-export function createVenueFx({ scene, stage, U, st, mainScreen, cagePos, front, trussY, zBack, venue, fxCfg = {}, mobile = false, reduce = false, silhouetteTex, glowTex }) {
+// 體育場跑道台車（roam: "cart"）外圈軌道：依實際地板座位外包與田徑場半圓直道計算封閉跑道曲線，
+// 確保繞場全程位於地板席外側、看台護牆內側，且於舞台前方走道平順折返（供 arch.test.mjs 直接驗證）
+export function buildCartTrack({ venue, seats = [], front, zBack }) {
+  const halfW = (venue && venue.floor && venue.floor.w ? venue.floor.w / 2 : 48);
+  const halfD = (venue && venue.floor && venue.floor.d ? venue.floor.d / 2 : Math.abs(zBack || 90));
+  const st = Math.max(0, halfD - halfW);
+
+  let fzMin = Infinity, maxTrackR = 0, hasFloor = false;
+  for (let i = 0; i < seats.length; i++) {
+    const s = seats[i];
+    if (s.kind !== "floor") continue;
+    hasFloor = true;
+    if (s.z < fzMin) fzMin = s.z;
+    const zc = Math.max(-st, Math.min(st, s.z));
+    const r = Math.hypot(s.x, s.z - zc);
+    if (r > maxTrackR) maxTrackR = r;
+  }
+  if (!hasFloor) {
+    maxTrackR = halfW * 0.84;
+    fzMin = front + 5;
+  }
+
+  // 外圈半徑取在地板席最大跑道半徑與場地邊界之間，保留台車車身與看台護牆安全淨距
+  const rx = Math.min(halfW - 1.5, Math.max(maxTrackR + 1.5, (maxTrackR + halfW) / 2));
+  const zFront = Math.min(fzMin - 2.2, (front + fzMin) / 2);
+  const dzF = Math.max(0, -st - zFront);
+  const xFrontEnd = Math.sqrt(Math.max(1, rx * rx - dzF * dzF));
+  const aFront = Math.asin(Math.min(0.95, dzF / rx));
+
+  const pts = [];
+  const pushArc = (cx, cz, r, a0, a1, steps) => {
+    for (let i = 0; i < steps; i++) {
+      const a = a0 + (a1 - a0) * (i / steps);
+      pts.push([cx + Math.cos(a) * r, cz + Math.sin(a) * r]);
+    }
+  };
+
+  // 舞台前走道直線 → 右前圓弧 → 右直道 → 後方 180° 跑道彎道 → 左直道 → 左前圓弧
+  for (let i = 0; i < 24; i++) pts.push([-xFrontEnd + (2 * xFrontEnd * i) / 24, zFront]);
+  if (aFront > 0.01) pushArc(0, -st, rx, -aFront, 0, 10);
+  for (let i = 0; i < 24; i++) pts.push([rx, -st + (2 * st * i) / 24]);
+  pushArc(0, st, rx, 0, Math.PI, 48);
+  for (let i = 0; i < 24; i++) pts.push([-rx, st - (2 * st * i) / 24]);
+  if (aFront > 0.01) pushArc(0, -st, rx, Math.PI, Math.PI + aFront, 10);
+
+  const cum = [0];
+  for (let i = 0; i < pts.length; i++) {
+    const a = pts[i], b = pts[(i + 1) % pts.length];
+    cum.push(cum[i] + Math.hypot(b[0] - a[0], b[1] - a[1]));
+  }
+  const total = cum[pts.length] || 1;
+
+  function at(phase) {
+    const L = (((phase % 1) + 1) % 1) * total;
+    let lo = 0, hi = pts.length;
+    while (hi - lo > 1) {
+      const m = (lo + hi) >> 1;
+      if (cum[m] <= L) lo = m; else hi = m;
+    }
+    const a = pts[lo], b = pts[(lo + 1) % pts.length];
+    const seg = cum[lo + 1] - cum[lo] || 1;
+    const t = (L - cum[lo]) / seg;
+    return {
+      x: a[0] + (b[0] - a[0]) * t,
+      z: a[1] + (b[1] - a[1]) * t,
+      yaw: Math.atan2(b[0] - a[0], b[1] - a[1])
+    };
+  }
+
+  return { rx, zFront, total, at };
+}
+
+export function createVenueFx({ scene, stage, U, st, mainScreen, cagePos, front, trussY, zBack, venue, seats = [], fxCfg = {}, mobile = false, reduce = false, silhouetteTex, glowTex }) {
   const cfg = fxCfg || {};
   const root = new Group();
   scene.add(root);
+  const dummy = new Object3D();
 
   // ── 1. 開場主螢幕對開門（splitScreen：世運／日產 Ao）──
   let doors = null, doorOpen = 0;
@@ -86,9 +172,9 @@ export function createVenueFx({ scene, stage, U, st, mainScreen, cagePos, front,
     doors = { list: [makeDoor(-1), makeDoor(1)], seamMat, doorMat };
   }
 
-  // ── 2. 副歌前緣噴水柱（water：世運／日產 Ao，開演或觸發才建立）──
+  // ── 2. 副歌前緣噴水柱（water：單一 InstancedMesh + Y 軸柱狀公告板，開演或觸發才建立）──
   const waterU = { uWater: { value: 0 } };
-  let waterJets = [], waterBuilt = false, waterLevel = 0, waterHold = 0;
+  let waterMesh = null, waterBuilt = false, waterLevel = 0, waterHold = 0;
   function ensureWater() {
     if (waterBuilt || !cfg.water) return;
     waterBuilt = true;
@@ -100,43 +186,53 @@ export function createVenueFx({ scene, stage, U, st, mainScreen, cagePos, front,
     const wGeo = new PlaneGeometry(1, 1);
     wGeo.translate(0, 0.5, 0);
     const n = mobile ? 4 : 6;
+    waterMesh = new InstancedMesh(wGeo, wMat, n);
     for (let i = 0; i < n; i++) {
       const k = (i + 0.5) / n - 0.5;
-      const m = new Mesh(wGeo, wMat);
-      m.position.set(k * (st.w * 0.78), st.h, front - 0.45);
-      m.scale.set(2.8, 12.5, 1);
-      m.visible = false;
-      root.add(m);
-      waterJets.push(m);
+      dummy.position.set(k * (st.w * 0.78), st.h, front - 0.45);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(2.8, 12.5, 1);
+      dummy.updateMatrix();
+      waterMesh.setMatrixAt(i, dummy.matrix);
     }
+    waterMesh.instanceMatrix.needsUpdate = true;
+    waterMesh.visible = false;
+    waterMesh.frustumCulled = false;
+    waterMesh.raycast = noRay;
+    root.add(waterMesh);
   }
 
-  // ── 3. 高空交叉雷射扇（lasers：大巨蛋／東京巨蛋 よだか，開演才建立）──
-  let lasers = [], lasersBuilt = false;
+  // ── 3. 高空交叉雷射扇（lasers：單一 InstancedMesh，大巨蛋／東京巨蛋 よだか，開演才建立）──
+  const laserU = { uI: { value: 0 } };
+  let laserMesh = null, laserData = [], lasersBuilt = false;
   function ensureLasers() {
     if (lasersBuilt || !cfg.lasers) return;
     lasersBuilt = true;
     const n = mobile ? 12 : 20;
     const lGeo = new CylinderGeometry(0.035, 0.18, 140, 6, 1, true);
     lGeo.translate(0, -70, 0);
+    const altArr = new Float32Array(n);
     for (let i = 0; i < n; i++) {
-      const k = (i / (n - 1)) * 2 - 1; // -1..1
-      const mat = new ShaderMaterial({
-        uniforms: { ...U, uCol: { value: new Color("#38c6ff") }, uI: { value: 0 } },
-        transparent: true, depthWrite: false, blending: AdditiveBlending, side: DoubleSide,
-        vertexShader: LASER_VERT, fragmentShader: LASER_FRAG
-      });
-      const m = new Mesh(lGeo, mat);
-      m.position.set(k * (st.w * 0.44), trussY - 0.2, cagePos.z + 1.5);
-      m.userData = { k, i, mat };
-      m.visible = false;
-      root.add(m);
-      lasers.push(m);
+      const k = (i / (n - 1)) * 2 - 1;
+      altArr[i] = i % 2 ? 1 : 0;
+      laserData.push({ k, x: k * (st.w * 0.44), y: trussY - 0.2, z: cagePos.z + 1.5 });
     }
+    lGeo.setAttribute("aAlt", new InstancedBufferAttribute(altArr, 1));
+    const lMat = new ShaderMaterial({
+      uniforms: { ...U, ...laserU },
+      transparent: true, depthWrite: false, blending: AdditiveBlending, side: DoubleSide,
+      vertexShader: LASER_VERT, fragmentShader: LASER_FRAG
+    });
+    laserMesh = new InstancedMesh(lGeo, lMat, n);
+    laserMesh.visible = false;
+    laserMesh.frustumCulled = false;
+    laserMesh.raycast = noRay;
+    root.add(laserMesh);
   }
 
   // ── 4. 安可繞場（roam: "balloon" 大氣球 / "cart" 台車，啟動繞場才建立）──
   let roamGroup = null, roamBuilt = false, roamOn = false, roamPhase = 0, roamGlow = null, roamShellMat = null;
+  let cartTrack = null;
   const roamKind = cfg.roam || "";
   function ensureRoam() {
     if (roamBuilt || !roamKind) return;
@@ -168,13 +264,14 @@ export function createVenueFx({ scene, stage, U, st, mainScreen, cagePos, front,
       roamGroup.visible = false;
       scene.add(roamGroup);
     } else if (roamKind === "cart") {
+      cartTrack = buildCartTrack({ venue, seats, front, zBack });
       roamGroup = new Group();
-      // 跑道發光台車（トロッコ）＋圍欄＋Ado 剪影
+      // 跑道發光台車（トロッコ，車身順跑道切線朝向 +z）＋圍欄＋Ado 剪影
       roamShellMat = new MeshStandardMaterial({ color: "#172033", emissive: "#38c6ff", emissiveIntensity: 0.55, roughness: 0.4, metalness: 0.5 });
-      const base = new Mesh(new BoxGeometry(3.6, 1.4, 2.6), roamShellMat);
+      const base = new Mesh(new BoxGeometry(2.2, 1.4, 3.4), roamShellMat);
       base.position.y = 0.7;
       roamGroup.add(base);
-      const trim = new Mesh(new BoxGeometry(3.75, 0.16, 2.75), new MeshBasicMaterial({ color: "#7dd3fc" }));
+      const trim = new Mesh(new BoxGeometry(2.35, 0.16, 3.55), new MeshBasicMaterial({ color: "#7dd3fc" }));
       trim.position.y = 1.42;
       roamGroup.add(trim);
       roamGlow = new Sprite(new SpriteMaterial({ map: glowTex, color: "#5fd4ff", transparent: true, opacity: 0.45, blending: AdditiveBlending, depthWrite: false }));
@@ -199,13 +296,11 @@ export function createVenueFx({ scene, stage, U, st, mainScreen, cagePos, front,
       const rz = Math.min(54, (zBack - front) * 0.42);
       const cz = front + rz + 8;
       roamGroup.position.set(Math.sin(a) * rx, 22 + Math.sin(a * 2) * 1.8, cz - Math.cos(a) * rz);
-    } else if (roamKind === "cart") {
-      // 世運 400m 跑道外圈平穩繞場
-      const a = phase * Math.PI * 2;
-      const rx = 41, rz = Math.min(62, (zBack - front) * 0.44);
-      const cz = front + rz + 6;
-      roamGroup.position.set(Math.sin(a) * rx, 0.05, cz - Math.cos(a) * rz);
-      roamGroup.rotation.y = a + Math.PI / 2;
+    } else if (roamKind === "cart" && cartTrack) {
+      // 世運／日產 400m 跑道外圈平穩繞場（完整避開所有地板席）
+      const p = cartTrack.at(phase);
+      roamGroup.position.set(p.x, 0.05, p.z);
+      roamGroup.rotation.y = p.yaw;
     }
   }
 
@@ -216,7 +311,6 @@ export function createVenueFx({ scene, stage, U, st, mainScreen, cagePos, front,
     return roamOn;
   }
 
-  const tmpCol = new Color();
   function update(dt, showOn, s, house) {
     // 1. 對開門：開演打開、散場關回
     if (doors) {
@@ -240,27 +334,31 @@ export function createVenueFx({ scene, stage, U, st, mainScreen, cagePos, front,
       const want = active && s ? Math.max(U.uFireK.value, waterHold > 0 ? Math.min(1, waterHold * 0.8) : 0, s.raise > 0.65 ? (s.raise - 0.55) * 1.6 : 0) : 0;
       waterLevel += (want - waterLevel) * Math.min(1, dt * (want > waterLevel ? 7 : 2.6));
       waterU.uWater.value = waterLevel;
-      const vis = waterLevel > 0.02;
-      for (let i = 0; i < waterJets.length; i++) waterJets[i].visible = vis;
+      if (waterMesh) waterMesh.visible = waterLevel > 0.02;
     }
 
-    // 3. 高空交叉雷射扇
+    // 3. 高空交叉雷射扇（單一 InstancedMesh）
     if (cfg.lasers && (active || lasersBuilt)) {
       if (active) ensureLasers();
       const on = active && s;
       const t = (s && s.t) || 0, hit = (s && s.hit) || 0, raise = (s && s.raise) || 0, fk = U.uFireK.value;
       const intensity = on ? MathUtils.clamp(0.16 + hit * 0.34 + raise * 0.36 + fk * 0.45, 0, 0.95) : 0;
-      for (let i = 0; i < lasers.length; i++) {
-        const b = lasers[i], { k, mat } = b.userData;
-        b.visible = intensity > 0.04;
-        if (!b.visible) continue;
-        // 往巨蛋高空屋頂掃射的幾何扇面（正 z 往觀眾上方斜射）
-        const sweep = reduce ? 0 : Math.sin(t * 0.9 + k * 2.2) * 0.28;
-        const pitch = -Math.PI * 0.68 - Math.cos(t * 0.55 + Math.abs(k) * 1.6) * 0.16;
-        b.rotation.set(pitch, k * 0.55 + sweep, k * 0.38);
-        tmpCol.copy(i % 2 ? U.uC2.value : U.uC1.value);
-        mat.uniforms.uCol.value.copy(tmpCol);
-        mat.uniforms.uI.value = intensity;
+      if (laserMesh) {
+        laserMesh.visible = intensity > 0.04;
+        laserU.uI.value = intensity;
+        if (laserMesh.visible) {
+          dummy.scale.set(1, 1, 1);
+          for (let i = 0; i < laserData.length; i++) {
+            const ld = laserData[i];
+            const sweep = reduce ? 0 : Math.sin(t * 0.9 + ld.k * 2.2) * 0.28;
+            const pitch = -Math.PI * 0.68 - Math.cos(t * 0.55 + Math.abs(ld.k) * 1.6) * 0.16;
+            dummy.position.set(ld.x, ld.y, ld.z);
+            dummy.rotation.set(pitch, ld.k * 0.55 + sweep, ld.k * 0.38);
+            dummy.updateMatrix();
+            laserMesh.setMatrixAt(i, dummy.matrix);
+          }
+          laserMesh.instanceMatrix.needsUpdate = true;
+        }
       }
     }
 
@@ -290,7 +388,7 @@ export function createVenueFx({ scene, stage, U, st, mainScreen, cagePos, front,
     state: () => ({
       doors: doors ? +doorOpen.toFixed(2) : null,
       water: cfg.water ? +waterLevel.toFixed(2) : null,
-      lasers: lasers.length ? lasers.filter(b => b.visible).length : 0,
+      lasers: laserMesh && laserMesh.visible ? laserData.length : 0,
       roam: roamOn && !!roamKind ? roamKind : null
     })
   };

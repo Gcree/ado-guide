@@ -22,7 +22,7 @@
     "title": "アイ・アイ・ア (東京ドーム (2025))",
     "concert": "東京ドーム (2025)",
     "youtubeId": "K9xb-JrhG50",
-    "duration": 260,
+    "duration": 276,
     "lyrics": [
       {
         "time": 42.54,
@@ -409,7 +409,10 @@
   },
   {
     "id": "aishite-live",
-    "title": "愛して愛して愛して (Aishite Aishite Aishite)",
+    "baseId": "aishite",
+    "type": "live",
+    "title": "愛して愛して愛して (LIVE)",
+    "concert": "LIVE",
     "youtubeId": "HmkbBdD8044",
     "duration": 256,
     "lyrics": [
@@ -456,14 +459,18 @@
         "tr": "心愛著你　心愛著你　心愛著你　更深地愛著　心愛著你　心愛著你　愛得似要令人發狂",
         "duration": 12.65,
         "acts": [
-          "wave"
+          "wave",
+          "sing"
+        ],
+        "sing": [
+          "愛して　愛して　愛して　もっともっと"
         ]
       },
       {
         "time": 76.95,
         "jp": "苦しい　苦しい　呪縛を　解いて解いて　ねえ　止められない　嗚呼",
         "tr": "好痛苦　好痛苦　將咒語的束縛　解開吧　吶　停不下來了　啊啊",
-        "duration": 16.93,
+        "duration": 16.95,
         "acts": [
           "wave"
         ]
@@ -538,7 +545,11 @@
         "tr": "心愛著你　心愛著你　心愛著你　更深地愛著　心愛著你　心愛著你　愛得似要令人發狂",
         "duration": 12.45,
         "acts": [
-          "wave"
+          "wave",
+          "sing"
+        ],
+        "sing": [
+          "愛して　愛して　愛して　もっともっと"
         ]
       },
       {
@@ -569,13 +580,12 @@
         "time": 243.53,
         "jp": "（尾奏）",
         "tr": "",
-        "duration": 5.97,
+        "duration": 5.8,
         "acts": [
           "wave"
         ]
       }
-    ],
-    "baseId": "aishite"
+    ]
   },
   {
     "id": "anobando-live",
@@ -621,7 +631,10 @@
       {
         "time": 43.31,
         "jp": "目を閉じる 暗闇に差す後光",
-        "tr": "閉起雙眼 透進黑暗之中的背光"
+        "tr": "閉起雙眼 透進黑暗之中的背光",
+        "acts": [
+          "wave"
+        ]
       },
       {
         "time": 48.37,
@@ -668,12 +681,15 @@
         "time": 90.8,
         "jp": "わたし(だけが)間違いばかりみたい",
         "tr": "彷彿(就只有)我們是錯誤的一樣",
-        "duration": 3.36
+        "duration": 3.38
       },
       {
         "time": 94.18,
         "jp": "目を閉じる 暗闇に差す後光",
-        "tr": "閉起雙眼 透進黑暗之中的背光"
+        "tr": "閉起雙眼 透進黑暗之中的背光",
+        "acts": [
+          "wave"
+        ]
       },
       {
         "time": 98.95,
@@ -740,7 +756,10 @@
       {
         "time": 159.65,
         "jp": "足鳴らす 足跡残すまで",
-        "tr": "踏響腳步 直至留下自身的足跡"
+        "tr": "踏響腳步 直至留下自身的足跡",
+        "acts": [
+          "wave"
+        ]
       },
       {
         "time": 164.73,
@@ -779,6 +798,7 @@
     "id": "basketworm-live",
     "baseId": "basketworm",
     "type": "live",
+    "title": "バスケットワーム (喜劇 (2022))",
     "concert": "喜劇 (2022)",
     "youtubeId": "mYJshNOfv_w",
     "duration": 248,
@@ -988,6 +1008,7 @@
     "id": "burikino-live",
     "baseId": "burikino",
     "type": "live",
+    "title": "ブリキノダンス (マーズ (2023))",
     "concert": "マーズ (2023)",
     "youtubeId": "mYJshNOfv_w",
     "duration": 200,
@@ -1462,6 +1483,7 @@
     "id": "darlingdance-live",
     "baseId": "darlingdance",
     "type": "live",
+    "title": "ダーリンダンス (カムパネルラ (2022))",
     "concert": "カムパネルラ (2022)",
     "youtubeId": "mYJshNOfv_w",
     "duration": 205,
@@ -2620,6 +2642,7 @@
     "id": "jama-live",
     "baseId": "jama",
     "type": "live",
+    "title": "邪魔 (喜劇 (2022))",
     "concert": "喜劇 (2022)",
     "youtubeId": "mYJshNOfv_w",
     "duration": 211,
@@ -2903,6 +2926,7 @@
     "id": "kazarijanai-live",
     "baseId": "kazarijanai",
     "type": "live",
+    "title": "飾りじゃないのよ涙は (マーズ (2023))",
     "concert": "マーズ (2023)",
     "youtubeId": "mYJshNOfv_w",
     "duration": 252,
@@ -3171,7 +3195,7 @@
     "title": "風のゆくえ (大阪・関西万博 (2025))",
     "concert": "大阪・関西万博 (2025)",
     "youtubeId": "iDvuZ7mRiJ0",
-    "duration": 287,
+    "duration": 276,
     "lyrics": [
       {
         "time": 16.6,
@@ -3319,10 +3343,10 @@
     "id": "kira-live",
     "baseId": "kira",
     "type": "live",
-    "title": "綺羅 (Rose Bowl (2024))",
-    "concert": "Rose Bowl (2024)",
+    "title": "綺羅 (Rose Bowl (2026))",
+    "concert": "Rose Bowl (2026)",
     "youtubeId": "Cjtt_BlQ6Us",
-    "duration": 199,
+    "duration": 215,
     "lyrics": [
       {
         "time": 28.66,
@@ -4368,7 +4392,7 @@
     "title": "踊 (さいたま (2022))",
     "concert": "さいたま (2022)",
     "youtubeId": "YGx5fcgEuwA",
-    "duration": 209,
+    "duration": 204,
     "lyrics": [
       {
         "time": 0.68,
@@ -4659,6 +4683,7 @@
     "id": "rabuka-live",
     "baseId": "rabuka",
     "type": "live",
+    "title": "ラブカ？ (カムパネルラ (2022))",
     "concert": "カムパネルラ (2022)",
     "youtubeId": "mYJshNOfv_w",
     "duration": 185,
@@ -5117,7 +5142,7 @@
     "title": "ルル (K-Arena (2024))",
     "concert": "K-Arena (2024)",
     "youtubeId": "prIfzzEGEcw",
-    "duration": 199,
+    "duration": 203,
     "lyrics": [
       {
         "time": 9,
@@ -5540,7 +5565,7 @@
     "title": "桜日和とタイムマシン with 初音ミク (国立競技場 (2024))",
     "concert": "国立競技場 (2024)",
     "youtubeId": "Vrr2gFTYMGQ",
-    "duration": 330,
+    "duration": 371,
     "lyrics": [
       {
         "time": 7.42,
@@ -5764,6 +5789,7 @@
     "id": "senbonzakura-live",
     "baseId": "senbonzakura",
     "type": "live",
+    "title": "千本桜 (Wish (2024))",
     "concert": "Wish (2024)",
     "youtubeId": "mYJshNOfv_w",
     "duration": 242,
@@ -6690,6 +6716,7 @@
     "id": "staywithme-live",
     "baseId": "staywithme",
     "type": "live",
+    "title": "真夜中のドア〜stay with me (Wish (2024))",
     "concert": "Wish (2024)",
     "youtubeId": "mYJshNOfv_w",
     "duration": 325,
@@ -6975,6 +7002,7 @@
     "id": "tsumitobatsu-live",
     "baseId": "tsumitobatsu",
     "type": "live",
+    "title": "罪と罰 (カムパネルラ (2022))",
     "concert": "カムパネルラ (2022)",
     "youtubeId": "mYJshNOfv_w",
     "duration": 291,
@@ -7452,7 +7480,7 @@
     "title": "うっせぇわ (喜劇〜マーズ 巡演精華)",
     "concert": "喜劇〜マーズ 巡演精華",
     "youtubeId": "8dnjqzodjgo",
-    "duration": 203,
+    "duration": 215,
     "lyrics": [
       {
         "time": 1.4,
@@ -7790,6 +7818,7 @@
     "id": "villain-live",
     "baseId": "villain",
     "type": "live",
+    "title": "ヴィラン (マーズ (2023))",
     "concert": "マーズ (2023)",
     "youtubeId": "mYJshNOfv_w",
     "duration": 202,
@@ -8033,6 +8062,7 @@
     "id": "zaneri-live",
     "baseId": "zaneri",
     "type": "live",
+    "title": "ザネリ (Hibana (2025))",
     "concert": "Hibana (2025)",
     "youtubeId": "mYJshNOfv_w",
     "duration": 246,
@@ -8040,7 +8070,10 @@
       {
         "time": 1.02,
         "jp": "「古い満月をピカピカに磨いたのは君だろ？」",
-        "tr": "「把古老滿月擦得亮晶晶的人是你吧？」"
+        "tr": "「把古老滿月擦得亮晶晶的人是你吧？」",
+        "acts": [
+          "listen"
+        ]
       },
       {
         "time": 7,
@@ -8051,7 +8084,10 @@
       {
         "time": 28.38,
         "jp": "あんなに泣いたエピローグの後だっていうのに",
-        "tr": "明明就在那樣痛哭的終章之後"
+        "tr": "明明就在那樣痛哭的終章之後",
+        "acts": [
+          "listen"
+        ]
       },
       {
         "time": 31.86,

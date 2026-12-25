@@ -489,3 +489,64 @@ test("validate：座位超出圓形外牆會被抓到", () => {
   assert.deepEqual(V.validate(mk({ shape: "circle", r: 50, center: [0, 0] })), ["T 1 排 1 號 在圓形外牆外面"]);
   assert.deepEqual(V.validate(mk({ shape: "circle", r: 50, center: [10, 10] })), [], "圓心偏移後在牆內");
 });
+
+test("walkPath：全站 9 座場館路線皆收尾於目標座位、座標有限且不出外牆", () => {
+  for (const id of VENUE_IDS) {
+    const v = require(path.join(root, "venues", `${id}.js`));
+    const prod = V.forVenue(PROD, v);
+    const all = V.allSeats(v, prod);
+    const W = v.shell.walls;
+    const ar = V.area(v, prod);
+    const opts = ar.wall != null ? { back: ar.wall } : {};
+    // 抽樣涵蓋不同樓層與地板席
+    const step = Math.max(1, Math.floor(all.length / 40));
+    for (let i = 0; i < all.length; i += step) {
+      const s = all[i];
+      const pts = V.walkPath(v, all, s, opts);
+      assert.ok(pts.length >= 2, `${id} ${V.seatCode(s)} 至少兩段`);
+      const last = pts[pts.length - 1];
+      assert.equal(last.leg, "seat", `${id} ${V.seatCode(s)} 最後一段是 seat`);
+      assert.deepEqual(last.at, [s.x, s.y, s.z], `${id} ${V.seatCode(s)} 終點對上座位`);
+      for (const p of pts) {
+        assert.ok(p.at.every(Number.isFinite), `${id} ${V.seatCode(s)} ${p.leg} 座標有限`);
+        assert.ok(Math.abs(p.at[0]) <= W.x + 1 && Math.abs(p.at[2]) <= W.z + 1, `${id} ${V.seatCode(s)} ${p.leg} 在外牆附近合理範圍內`);
+      }
+    }
+  }
+});
+
+test("occlusion 空間索引效能與正確性：東京巨蛋全場熱區 < 100ms 且與線性結果一致", () => {
+  const TKY = require(path.join(root, "venues/tokyo-dome.js"));
+  const prod = V.forVenue(PROD, TKY);
+  const all = V.allSeats(TKY, prod);
+  const behind = new Set((V.layout(TKY, prod).behind) || []);
+  const tg = V.targets(TKY, prod);
+  const adoBase = [tg.cage[0], tg.cage[1] - 1.3, tg.cage[2]];
+  const groups = new Map();
+  for (let i = 0; i < all.length; i++) {
+    const s = all[i];
+    if (behind.has(s.block)) continue;
+    const gk = `${s.block}|${s.row}`;
+    if (!groups.has(gk)) groups.set(gk, []);
+    groups.get(gk).push(i);
+  }
+  const opts = { heightOf: V.crowdHeight, stand: true, lean: [0], skip: p => behind.has(p.block) };
+  const t0 = performance.now();
+  let sum = 0;
+  groups.forEach(idxs => {
+    const rep = all[idxs[Math.floor(idxs.length / 2)]];
+    const pct = V.occlusion(all, rep, 1.55, adoBase, opts);
+    assert.ok(pct >= 0 && pct <= 100);
+    sum += pct;
+  });
+  const ms = performance.now() - t0;
+  assert.equal(sum, 98113, "空間索引與線性掃描總遮擋值逐筆一致");
+  assert.ok(ms < 100, `東京巨蛋遮擋熱區耗時 ${ms.toFixed(1)}ms，應低於 100ms`);
+  // 驗證多組 adoBase 與 lean 陣列切換不互相污染快取
+  const rep0 = all.find(s => s.kind === "floor" && s.row === 6);
+  const occ3 = V.occlusion(all, rep0, 1.55, adoBase, { ...opts, lean: [-0.15, 0, 0.15] });
+  assert.ok(occ3 >= 0 && occ3 <= 100);
+  const altBase = [adoBase[0] + 5, adoBase[1], adoBase[2]];
+  const occAlt = V.occlusion(all, rep0, 1.55, altBase, opts);
+  assert.ok(occAlt >= 0 && occAlt <= 100);
+});

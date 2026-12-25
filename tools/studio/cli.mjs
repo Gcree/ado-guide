@@ -2,6 +2,8 @@
 // 工作站的命令列：介面上能做的事，這裡都能用一行指令做（給人用，也給 Claude 用）
 // 跟介面用同一套 core.mjs，所以檢查、寫入規則完全一樣。說明：node tools/studio/cli.mjs help
 import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import * as core from "./core.mjs";
 
 const HELP = `新歌工作站命令列：node tools/studio/cli.mjs <指令> [參數]
@@ -69,13 +71,13 @@ const HELP = `新歌工作站命令列：node tools/studio/cli.mjs <指令> [參
 `;
 
 // ── 參數 ──
-const BOOL_FLAGS = new Set([
+export const BOOL_FLAGS = new Set([
   "dryRun", "json", "help", "live", "cover", "noAudio", "apply",
   "overwrite", "fresh", "download", "rebuildGaps", "all", "keepActs",
   "align", "penGuess", "keepDate", "offbeat"
 ]);
 
-function parse(argv) {
+export function parse(argv) {
   const pos = [], opt = {};
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
@@ -377,9 +379,12 @@ async function main() {
   }
 }
 
-main().catch(e => {
-  const opt = parse(process.argv.slice(2)).opt;
-  if (opt.json) console.log(JSON.stringify({ ok: false, error: e.message }, null, 2));
-  else console.error(`✗ ${e.message}`);
-  process.exitCode = 1;
-});
+const isMain = Boolean(process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url));
+if (isMain) {
+  main().catch(e => {
+    const opt = parse(process.argv.slice(2)).opt;
+    if (opt.json) console.log(JSON.stringify({ ok: false, error: e.message }, null, 2));
+    else console.error(`✗ ${e.message}`);
+    process.exitCode = 1;
+  });
+}

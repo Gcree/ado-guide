@@ -537,10 +537,28 @@ const BRANCH = PUBLISH_BRANCH;
 export const PUBLISH_PATHS = ["songs.js", "i18n.js", "song-lyrics.js", "song-lyrics-live.js", "research", "CHANGELOG.md"];
 
 const activeChildren = new Set();
+export function createAbortError(message = "作業已取消") {
+  const err = new Error(message);
+  err.name = "AbortError";
+  err.code = "ABORT_ERR";
+  err.aborted = true;
+  return err;
+}
+
+function terminateChild(p, forceMs = 3000) {
+  if (!p || p.killed || p.exitCode !== null || p.signalCode !== null) return;
+  try { p.kill("SIGTERM"); } catch { try { p.kill(); } catch {} }
+  const killTimer = setTimeout(() => {
+    if (p.exitCode === null && p.signalCode === null) {
+      try { p.kill("SIGKILL"); } catch {}
+    }
+  }, forceMs);
+  killTimer.unref?.();
+  p.once("close", () => clearTimeout(killTimer));
+}
+
 export function cleanupChildren() {
-  for (const p of activeChildren) {
-    try { p.kill("SIGTERM"); } catch { try { p.kill(); } catch {} }
-  }
+  for (const p of activeChildren) terminateChild(p);
 }
 
 // 跑指令，回傳 { code, out }（stdout、stderr 合在一起，照順序）
@@ -558,11 +576,28 @@ function run(cmd, cmdArgs, opts = {}) {
 const git = (...a) => run("git", a);
 const node = (...a) => run(process.execPath, a);
 
+function unitTestNodeArgs() {
+  try {
+    const pkg = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
+    const cmd = String(pkg?.scripts?.["test:unit"] || "").trim();
+    if (cmd.startsWith("node ")) {
+      const parsed = cmd.slice(5).trim().split(/\s+/).filter(Boolean);
+      if (parsed.length) return parsed;
+    }
+  } catch {}
+  return ["--test", "tools/studio/studio.test.mjs"];
+}
+
 // ── 檢查：跟 GitHub Actions 發布前一樣 ──
 export async function runChecks() {
   const steps = [];
-  for (const [name, script] of [["資料檢查", "scripts/check-data.mjs"], ["卡拉OK測試", "scripts/test-karaoke.mjs"]]) {
-    const r = await node(script);
+  const plan = [
+    ["資料檢查", ["scripts/check-data.mjs"]],
+    ["卡拉OK測試", ["scripts/test-karaoke.mjs"]],
+    ["單元測試", unitTestNodeArgs()]
+  ];
+  for (const [name, scriptArgs] of plan) {
+    const r = await node(...scriptArgs);
     steps.push({ name, ok: r.code === 0, out: r.out.split("\n").slice(-40).join("\n") });
     if (r.code !== 0) break;
   }
@@ -668,22 +703,43 @@ export function ytdlpCommand() {
   return ["yt-dlp"];
 }
 
-function runSplit(cmd, args, { onLog } = {}) {
+export function runSplit(cmd, args, { onLog, signal } = {}) {
+  if (signal?.aborted) {
+    return Promise.resolve({ code: -1, out: "", err: "作業已取消", aborted: true });
+  }
   return new Promise(resolve => {
     const p = spawn(cmd, args, { cwd: root, env: { ...process.env, PYTHONIOENCODING: "utf-8", PYTORCH_ENABLE_MPS_FALLBACK: "1" }, windowsHide: true });
     activeChildren.add(p);
-    let out = "", err = "";
+    let out = "", err = "", done = false, aborted = false;
+    const onAbort = () => {
+      if (done) return;
+      aborted = true;
+      terminateChild(p);
+    };
+    if (signal) {
+      if (signal.aborted) onAbort();
+      else signal.addEventListener("abort", onAbort, { once: true });
+    }
+    const finish = code => {
+      if (done) return;
+      done = true;
+      activeChildren.delete(p);
+      if (signal) signal.removeEventListener("abort", onAbort);
+      resolve({ code, out, err, aborted });
+    };
     p.stdout.on("data", d => (out += d));
     p.stderr.on("data", d => { err += d; onLog?.(String(d)); });
-    p.on("error", e => { activeChildren.delete(p); resolve({ code: -1, out, err: err + e.message }); });
-    p.on("close", code => { activeChildren.delete(p); resolve({ code, out, err }); });
+    p.on("error", e => { err += e.message; finish(-1); });
+    p.on("close", code => finish(code));
   });
 }
 
-async function ytdlp(args, opts) {
+async function ytdlp(args, opts = {}) {
+  if (opts.signal?.aborted) throw createAbortError();
   const [cmd, ...pre] = ytdlpCommand();
   // YouTube 要跑 JS 驗證：用工作站自己的 Node，不用另外裝 deno
   const r = await runSplit(cmd, [...pre, "--js-runtimes", `node:${process.execPath}`, "--no-playlist", "--no-progress", ...args], opts);
+  if (r.aborted || opts.signal?.aborted) throw createAbortError();
   if (r.code !== 0) {
     const tail = r.err.trim().split("\n").slice(-6).join("\n");
     throw new Error(`yt-dlp 失敗（${r.code}）：\n${tail}\n\n常見原因：網路、影片不公開，或 yt-dlp 太舊（更新：uv lock --upgrade-package yt-dlp --project tools/studio/py && uv sync --project tools/studio/py）`);
@@ -771,18 +827,19 @@ export function lyricsFromSubs(ja, zh, duration) {
 }
 
 // 貼網址 → 新增一首「整理中」的歌：歌曲資料用影片資訊，歌詞用官方字幕（有的話），音訊存到 work/<id>/
-export async function fetchSong(url, o = {}, { dryRun = false, autoCommit = false, onLog = () => {} } = {}) {
+export async function fetchSong(url, o = {}, { dryRun = false, autoCommit = false, onLog = () => {}, signal, _workDir = WORK, _ytdlp = ytdlp, _load = load } = {}) {
+  if (signal?.aborted) throw createAbortError();
   const vid = youtubeId(url);
   if (!vid) throw new Error("不是 YouTube 網址");
   if (o.id != null && o.id !== "") assertSongId(o.id);
-  const initialDb = load();
+  const initialDb = _load();
   const dup = initialDb.songs.SONGS.find(s => s.yt && s.yt === vid);
   if (dup) throw new Error(`這支影片已經在歌單裡了：〈${dup.ja}〉（${dup.id}）`);
   if (o.id && initialDb.songs.SONGS.some(s => s.id === o.id)) throw new Error(`id「${o.id}」已經有人用了`);
   const link = `https://www.youtube.com/watch?v=${vid}`;
 
   onLog("讀取影片資訊…\n");
-  const info = JSON.parse((await ytdlp(["-J", "--skip-download", link])).out);
+  const info = JSON.parse((await _ytdlp(["-J", "--skip-download", link], { signal })).out);
   const t = cleanTitle(info.title);
   const ja = o.ja || t.ja;
   const id = o.id || (/^[\x20-\x7e]+$/.test(ja) ? ja.toLowerCase().replace(/[^a-z0-9]/g, "") : "");
@@ -795,7 +852,7 @@ export async function fetchSong(url, o = {}, { dryRun = false, autoCommit = fals
   const d = info.release_date || info.upload_date || "";
   const date = /^\d{8}$/.test(d) ? `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6)}` : undefined;
 
-  const dir = path.join(WORK, id);
+  const dir = path.join(_workDir, id);
   fs.mkdirSync(dir, { recursive: true });
   const keep = ["id", "title", "channel", "channel_id", "uploader", "duration", "upload_date", "release_date", "description", "webpage_url"];
   fs.writeFileSync(path.join(dir, "info.json"), JSON.stringify({ ...Object.fromEntries(keep.map(k => [k, info[k]])), subtitles: Object.keys(info.subtitles || {}), automatic_captions: Object.keys(info.automatic_captions || {}).length }, null, 2));
@@ -807,7 +864,7 @@ export async function fetchSong(url, o = {}, { dryRun = false, autoCommit = fals
   const cues = {};
   if (want.length) {
     onLog(`下載官方字幕：${want.join("、")}…\n`);
-    await ytdlp(["--skip-download", "--write-subs", "--sub-langs", want.join(","), "--sub-format", "vtt", "-o", path.join(dir, "sub.%(ext)s"), link]);
+    await _ytdlp(["--skip-download", "--write-subs", "--sub-langs", want.join(","), "--sub-format", "vtt", "-o", path.join(dir, "sub.%(ext)s"), link], { signal });
     for (const [k, lang] of Object.entries(pick)) {
       const f = path.join(dir, `sub.${lang}.vtt`);
       if (lang && fs.existsSync(f)) cues[k] = parseVtt(fs.readFileSync(f, "utf8"));
@@ -817,19 +874,22 @@ export async function fetchSong(url, o = {}, { dryRun = false, autoCommit = fals
   let audio = null;
   if (!dryRun && !o.noAudio) {
     onLog("下載音訊…\n");
-    await ytdlp(["-f", "bestaudio", "-o", path.join(dir, "audio.%(ext)s"), link], { onLog });
+    await _ytdlp(["-f", "bestaudio", "-o", path.join(dir, "audio.%(ext)s"), link], { onLog, signal });
     audio = fs.readdirSync(dir).find(f => f.startsWith("audio.")) || null;
   }
 
   // 有音訊就順便在鎖外先跑完慢速分析，再進 writeLock 合併最新歌單
   let audioAnalysis = null, audioAnalysisErr = null;
   if (audio) {
-    try { audioAnalysis = await runAnalysis(id, { onLog }); }
-    catch (e) { audioAnalysisErr = e; }
+    try { audioAnalysis = await runAnalysis(id, { onLog, signal }); }
+    catch (e) {
+      if (e?.aborted || signal?.aborted) throw e;
+      audioAnalysisErr = e;
+    }
   }
 
   return withWriteLock(async () => {
-    const db = load();
+    const db = _load();
     const freshDup = db.songs.SONGS.find(s => s.yt && s.yt === vid);
     if (freshDup) throw new Error(`這支影片已經在歌單裡了：〈${freshDup.ja}〉（${freshDup.id}）`);
     if (db.songs.SONGS.some(s => s.id === id)) throw new Error(`id「${id}」已經有人用了`);
@@ -870,9 +930,11 @@ export async function fetchSong(url, o = {}, { dryRun = false, autoCommit = fals
     }
 
     const summary = { url: link, id, ja, title: info.title, channel: info.channel, len, date, subs: pick, audio, at: new Date().toISOString() };
-    fs.writeFileSync(path.join(dir, "fetch.json"), JSON.stringify({ ...summary, trFrom }, null, 2));
-    // 每一句的來源（給介面標「官方字幕」）：用日文對回去，之後改了順序也對得上
-    if (builtLines.length) fs.writeFileSync(path.join(dir, "sources.json"), JSON.stringify({ timing: "official", lines: builtLines.map((l, i) => ({ jp: l.jp, tr: trFrom[i] || null })) }, null, 2));
+    if (!dryRun) {
+      fs.writeFileSync(path.join(dir, "fetch.json"), JSON.stringify({ ...summary, trFrom }, null, 2));
+      // 每一句的來源（給介面標「官方字幕」）：用日文對回去，之後改了順序也對得上
+      if (builtLines.length) fs.writeFileSync(path.join(dir, "sources.json"), JSON.stringify({ timing: "official", lines: builtLines.map((l, i) => ({ jp: l.jp, tr: trFrom[i] || null })) }, null, 2));
+    }
     const res = { files, changes, warnings, summary };
     if (autoCommit && !dryRun) {
       const w = commit(res);
@@ -900,7 +962,7 @@ export function audioFile(id) {
   return f ? path.join(dir, f) : null;
 }
 
-const fetching = new Map(), analyzing = new Map(), separating = new Map(), enveloping = new Map(); // 歌曲 id → 進行中的 Promise
+const fetching = new Map(), analyzing = new Map(), separating = new Map(), enveloping = new Map(), aligning = new Map(), translating = new Map(); // 歌曲 id → 進行中的 Promise
 function track(map, id, run) {
   const p = run().finally(() => { if (map.get(id) === p) map.delete(id); });
   map.set(id, p);
@@ -908,8 +970,9 @@ function track(map, id, run) {
 }
 
 // 已經在歌單裡的歌，補下載音訊（分析、bench 用）
-export async function fetchAudio(id, { onLog = () => {} } = {}) {
+export async function fetchAudio(id, { onLog = () => {}, signal } = {}) {
   assertSongId(id);
+  if (signal?.aborted) throw createAbortError();
   const s = songOrThrow(load(), id);
   if (!s.yt && !s.nico) throw new Error(`〈${s.ja}〉（${id}）還沒有官方影片`);
   const existing = audioFile(id);
@@ -922,14 +985,15 @@ export async function fetchAudio(id, { onLog = () => {} } = {}) {
     const dir = path.join(WORK, id);
     fs.mkdirSync(dir, { recursive: true });
     onLog(`下載〈${s.ja}〉的音訊…\n`);
-    await ytdlp(["-f", "bestaudio", "-o", path.join(dir, "audio.%(ext)s"), s.yt ? `https://www.youtube.com/watch?v=${s.yt}` : `https://www.nicovideo.jp/watch/${s.nico}`], { onLog });
+    await ytdlp(["-f", "bestaudio", "-o", path.join(dir, "audio.%(ext)s"), s.yt ? `https://www.youtube.com/watch?v=${s.yt}` : `https://www.nicovideo.jp/watch/${s.nico}`], { onLog, signal });
     return audioFile(id);
   });
 }
 
 // 跑音訊分析（有快取：音訊沒變、分析程式版本一樣就直接讀）
-export async function runAnalysis(id, { fresh = false, onLog = () => {} } = {}) {
+export async function runAnalysis(id, { fresh = false, onLog = () => {}, signal } = {}) {
   assertSongId(id);
+  if (signal?.aborted) throw createAbortError();
   const audio = audioFile(id);
   if (!audio) throw new Error(`還沒有 ${id} 的音訊：先跑 fetch-audio ${id}（要能連 YouTube／niconico）`);
   const running = analyzing.get(id);
@@ -941,7 +1005,8 @@ export async function runAnalysis(id, { fresh = false, onLog = () => {} } = {}) 
   return track(analyzing, id, async () => {
     onLog("分析音訊（拍點、段落）…\n");
     const [cmd, ...pre] = pythonCommand();
-    const r = await runSplit(cmd, [...pre, path.join(STUDIO_PY, "analyze.py"), audio, "--out", out], { onLog });
+    const r = await runSplit(cmd, [...pre, path.join(STUDIO_PY, "analyze.py"), audio, "--out", out], { onLog, signal });
+    if (r.aborted || signal?.aborted) throw createAbortError();
     if (r.code !== 0) throw new Error(`音訊分析失敗：\n${(r.err || r.out).trim().split("\n").slice(-8).join("\n")}`);
     return JSON.parse(fs.readFileSync(out, "utf8"));
   });
@@ -1020,12 +1085,13 @@ export function pickClimax(lyricC, audioC) {
 }
 
 // 分析一首歌：回傳建議的 BEAT、CLIMAX、和現有資料的比較；apply 時寫回（現有值要 overwrite 才蓋）
-export async function analyze(id, { apply = false, dryRun = false, overwrite = false, only, bpm: chooseBpm, climax: chooseClimax, fresh = false, autoCommit = false, onLog } = {}, db) {
+export async function analyze(id, { apply = false, dryRun = false, overwrite = false, only, bpm: chooseBpm, climax: chooseClimax, fresh = false, autoCommit = false, onLog, signal } = {}, db) {
   assertSongId(id);
+  if (signal?.aborted) throw createAbortError();
   const hasExplicitDb = db != null;
   const initialDb = db || load();
   const initialSong = songOrThrow(initialDb, id);
-  const a = await runAnalysis(id, { fresh, onLog });
+  const a = await runAnalysis(id, { fresh, onLog, signal });
 
   const buildResult = curDb => {
     const s = songOrThrow(curDb, id);
@@ -1140,8 +1206,9 @@ const GAP = /^[（(](間奏|尾奏|前奏)[^）)]*[）)]$/;
 const r2t = v => Math.round(v * 100) / 100;
 
 // 分離人聲（Demucs）：work/<id>/vocals.wav；有快取
-export async function separateVocals(id, { fresh = false, onLog = () => {} } = {}) {
+export async function separateVocals(id, { fresh = false, onLog = () => {}, signal } = {}) {
   assertSongId(id);
+  if (signal?.aborted) throw createAbortError();
   const audio = audioFile(id);
   if (!audio) throw new Error(`還沒有 ${id} 的音訊：先跑 fetch-audio ${id}（要能連 YouTube／niconico）`);
   const out = path.join(WORK, id, "vocals.wav");
@@ -1152,22 +1219,25 @@ export async function separateVocals(id, { fresh = false, onLog = () => {} } = {
   return track(separating, id, async () => {
     onLog("分離人聲（第一次會下載模型；沒有顯卡要幾分鐘）…\n");
     const [cmd, ...pre] = pythonCommand();
-    const r = await runSplit(cmd, [...pre, path.join(STUDIO_PY, "separate.py"), audio, "--out", out], { onLog });
+    const r = await runSplit(cmd, [...pre, path.join(STUDIO_PY, "separate.py"), audio, "--out", out], { onLog, signal });
+    if (r.aborted || signal?.aborted) throw createAbortError();
     if (r.code !== 0) throw new Error(`分離人聲失敗：\n${(r.err || r.out).trim().split("\n").slice(-8).join("\n")}`);
     return out;
   });
 }
 
 // 人聲音量曲線（給時間軸「貼齊聲音」用）：work/<id>/vocal-env.json；沒有人聲檔會先分離
-export async function vocalEnvelope(id, { onLog = () => {} } = {}) {
+export async function vocalEnvelope(id, { onLog = () => {}, signal } = {}) {
   assertSongId(id);
+  if (signal?.aborted) throw createAbortError();
   return enveloping.get(id) ?? track(enveloping, id, async () => {
-    const vocals = await separateVocals(id, { onLog });
+    const vocals = await separateVocals(id, { onLog, signal });
     const out = path.join(WORK, id, "vocal-env.json");
     const runEnv = async () => {
       onLog("算人聲音量曲線…\n");
       const [cmd, ...pre] = pythonCommand();
-      const r = await runSplit(cmd, [...pre, path.join(STUDIO_PY, "vocal_env.py"), vocals, "--out", out], { onLog });
+      const r = await runSplit(cmd, [...pre, path.join(STUDIO_PY, "vocal_env.py"), vocals, "--out", out], { onLog, signal });
+      if (r.aborted || signal?.aborted) throw createAbortError();
       if (r.code !== 0) throw new Error(`算人聲音量失敗：\n${(r.err || r.out).trim().split("\n").slice(-8).join("\n")}`);
     };
     if (!(fs.existsSync(out) && fs.statSync(out).mtimeMs > fs.statSync(vocals).mtimeMs)) {
@@ -1200,180 +1270,194 @@ function withGaps(lines, ends, duration) {
 
 // 自動對時：把目前的歌詞（日文）對到人聲上。apply 時寫回時間；沒對上的句子夾在前後之間平均排
 // rebuildGaps：拿掉舊的（間奏）（尾奏），依對齊結果重新補（給「沒有時間的歌詞」用）
-export async function align(id, { apply = false, dryRun = false, model, language, fresh = false, rebuildGaps = false, autoCommit = false, onLog = () => {} } = {}, db) {
+export async function align(id, { apply = false, dryRun = false, model, language, fresh = false, rebuildGaps = false, autoCommit = false, onLog = () => {}, signal, _workDir = WORK, _separateVocals = separateVocals, _runSplit = runSplit } = {}, db) {
   assertSongId(id);
+  if (signal?.aborted) throw createAbortError();
   if (language != null && (typeof language !== "string" || !/^[a-z]{2,3}$/.test(language))) {
     throw new Error(`--language 要是 2–3 碼語言代碼（例如 ja、es、en），收到 ${language}`);
   }
-  const hasExplicitDb = db != null;
-  const initialDb = db || load();
-  const initialSong = songOrThrow(initialDb, id);
-  const initialEntry = lyricsEntry(initialDb, id, false);
-  if (!initialEntry.lyrics.length) throw new Error(`${id} 還沒有歌詞：先用 lyrics-import 貼上（可以不寫時間）`);
-  const vocals = await separateVocals(id, { fresh, onLog });
-  const src = rebuildGaps ? initialEntry.lyrics.filter(l => !GAP.test(l.jp)) : initialEntry.lyrics;
-  const todo = src.map((l, i) => ({ n: i + 1, text: l.jp })).filter(x => !GAP.test(x.text));
-  const dir = path.join(WORK, id);
-  fs.writeFileSync(path.join(dir, "align-lines.json"), JSON.stringify(todo));
-  onLog(`對齊 ${todo.length} 句歌詞（Whisper）…\n`);
-  const out = path.join(dir, "align.json");
-  const [cmd, ...pre] = pythonCommand();
-  const m = model || studioConfig().whisperModel;
-  const r = await runSplit(cmd, [...pre, path.join(STUDIO_PY, "align.py"), vocals, "--lines", path.join(dir, "align-lines.json"), "--out", out, ...(m ? ["--model", m] : []), ...(language ? ["--language", language] : [])], { onLog });
-  if (r.code !== 0) throw new Error(`自動對時失敗：\n${(r.err || r.out).trim().split("\n").slice(-8).join("\n")}`);
-  const res = JSON.parse(fs.readFileSync(out, "utf8"));
-  const byN = new Map(res.lines.map(x => [x.n, x]));
-  const rows = todo.map(x => {
-    const a = byN.get(x.n) || {}, old = src[x.n - 1].time;
-    return { n: x.n, jp: x.text, old, start: a.start ?? null, end: a.end ?? null, conf: a.conf ?? null, level: a.start == null ? "none" : level(a.conf), delta: a.start == null ? null : r2t(a.start - old) };
-  });
-  const count = k => rows.filter(x => x.level === k).length;
-  const result = {
-    id, ja: initialSong.ja, model: res.model, device: res.device, seconds: res.seconds, rows,
-    summary: { high: count("high"), mid: count("mid"), low: count("low"), none: count("none"), of: rows.length },
-    files: {}, changes: [], warnings: []
-  };
-  if (result.summary.none) result.warnings.push(`${result.summary.none} 句沒對上：時間夾在前後句之間平均排，要人工打點`);
-  if (result.summary.low) result.warnings.push(`${result.summary.low} 句信心低：請試聽確認`);
-
-  if (!apply) return result;
-  return withWriteLock(() => {
-    const freshDb = hasExplicitDb ? db : load();
-    const song = songOrThrow(freshDb, id);
-    const e = lyricsEntry(freshDb, id, false);
-    const curSrc = rebuildGaps ? e.lyrics.filter(l => !GAP.test(l.jp)) : e.lyrics;
-    const sameLines = curSrc.length === src.length && curSrc.every((l, i) => l.jp === src[i].jp);
-    const lines = curSrc.map(l => ({ ...l }));
-    const rowByIdx = new Map();
-    if (sameLines) {
-      for (const row of rows) rowByIdx.set(row.n - 1, row);
-    } else {
-      let ri = 0;
-      for (let i = 0; i < lines.length; i++) {
-        if (GAP.test(lines[i].jp)) continue;
-        while (ri < rows.length && rows[ri].jp !== lines[i].jp) ri++;
-        if (ri < rows.length) { rowByIdx.set(i, rows[ri]); ri++; }
-      }
-    }
-    const clampTime = t => Math.max(0, Math.min(e.duration, r2t(t)));
-    const known = lines.map((_, i) => {
-      const row = rowByIdx.get(i);
-      return row && row.start != null ? clampTime(row.start) : null;
+  const running = aligning.get(id);
+  if (running) return running;
+  return track(aligning, id, async () => {
+    const hasExplicitDb = db != null;
+    const initialDb = db || load();
+    const initialSong = songOrThrow(initialDb, id);
+    const initialEntry = lyricsEntry(initialDb, id, false);
+    if (!initialEntry.lyrics.length) throw new Error(`${id} 還沒有歌詞：先用 lyrics-import 貼上（可以不寫時間）`);
+    const vocals = await _separateVocals(id, { fresh, onLog, signal });
+    const src = rebuildGaps ? initialEntry.lyrics.filter(l => !GAP.test(l.jp)) : initialEntry.lyrics;
+    const todo = src.map((l, i) => ({ n: i + 1, text: l.jp })).filter(x => !GAP.test(x.text));
+    const dir = path.join(_workDir, id);
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, "align-lines.json"), JSON.stringify(todo));
+    onLog(`對齊 ${todo.length} 句歌詞（Whisper）…\n`);
+    const out = path.join(dir, "align.json");
+    const [cmd, ...pre] = pythonCommand();
+    const m = model || studioConfig().whisperModel;
+    const r = await _runSplit(cmd, [...pre, path.join(STUDIO_PY, "align.py"), vocals, "--lines", path.join(dir, "align-lines.json"), "--out", out, ...(m ? ["--model", m] : []), ...(language ? ["--language", language] : [])], { onLog, signal });
+    if (r.aborted || signal?.aborted) throw createAbortError();
+    if (r.code !== 0) throw new Error(`自動對時失敗：\n${(r.err || r.out).trim().split("\n").slice(-8).join("\n")}`);
+    const res = JSON.parse(fs.readFileSync(out, "utf8"));
+    const byN = new Map(res.lines.map(x => [x.n, x]));
+    const rows = todo.map(x => {
+      const a = byN.get(x.n) || {}, old = src[x.n - 1].time;
+      return { n: x.n, jp: x.text, old, start: a.start ?? null, end: a.end ?? null, conf: a.conf ?? null, level: a.start == null ? "none" : level(a.conf), delta: a.start == null ? null : r2t(a.start - old) };
     });
-    const ends = lines.map((_, i) => rowByIdx.get(i)?.end ?? null);
-    for (let i = 0; i < lines.length; i++) {
-      if (GAP.test(lines[i].jp) && !rebuildGaps) { lines[i].time = clampTime(lines[i].time); continue; }
-      if (known[i] != null) { lines[i].time = known[i]; continue; }
-      let a = i - 1; while (a >= 0 && known[a] == null) a--;
-      let b = i + 1; while (b < lines.length && known[b] == null) b++;
-      const t0 = a >= 0 ? known[a] : 0, t1 = b < lines.length ? known[b] : e.duration;
-      lines[i].time = clampTime(t0 + ((i - a) * (t1 - t0)) / (b - a));
-    }
-    // 保持由小到大（萬一對齊結果交錯），同時不超過曲長
-    for (let i = 1; i < lines.length; i++) {
-      if (lines[i].time < lines[i - 1].time) lines[i].time = Math.min(e.duration, r2t(lines[i - 1].time + 0.05));
-    }
-    for (const l of lines) if (l.duration != null && GAP.test(l.jp)) delete l.duration;
-    const finalLines = rebuildGaps ? withGaps(lines, ends, e.duration) : lines;
-    // 原本的（間奏）長度依新時間重算
-    if (!rebuildGaps) {
-      finalLines.forEach((l, i) => {
-        if (GAP.test(l.jp)) {
-          const next = finalLines[i + 1];
-          const d = r2t((next ? next.time : e.duration) - l.time);
-          if (d > 0) l.duration = d; else delete l.duration;
+    const count = k => rows.filter(x => x.level === k).length;
+    const result = {
+      id, ja: initialSong.ja, model: res.model, device: res.device, seconds: res.seconds, rows,
+      summary: { high: count("high"), mid: count("mid"), low: count("low"), none: count("none"), of: rows.length },
+      files: {}, changes: [], warnings: []
+    };
+    if (result.summary.none) result.warnings.push(`${result.summary.none} 句沒對上：時間夾在前後句之間平均排，要人工打點`);
+    if (result.summary.low) result.warnings.push(`${result.summary.low} 句信心低：請試聽確認`);
+
+    if (!apply) return result;
+    return withWriteLock(() => {
+      const freshDb = hasExplicitDb ? db : load();
+      const song = songOrThrow(freshDb, id);
+      const e = lyricsEntry(freshDb, id, false);
+      const curSrc = rebuildGaps ? e.lyrics.filter(l => !GAP.test(l.jp)) : e.lyrics;
+      const sameLines = curSrc.length === src.length && curSrc.every((l, i) => l.jp === src[i].jp);
+      const lines = curSrc.map(l => ({ ...l }));
+      const rowByIdx = new Map();
+      if (sameLines) {
+        for (const row of rows) rowByIdx.set(row.n - 1, row);
+      } else {
+        let ri = 0;
+        for (let i = 0; i < lines.length; i++) {
+          if (GAP.test(lines[i].jp)) continue;
+          while (ri < rows.length && rows[ri].jp !== lines[i].jp) ri++;
+          if (ri < rows.length) { rowByIdx.set(i, rows[ri]); ri++; }
         }
-      });
-    }
-    const s = result.summary;
-    const w = writeLyrics({ ...e, lyrics: finalLines }, song, false, freshDb, [`自動對時 ${s.of - s.none} 句（信心高 ${s.high}、中 ${s.mid}、低 ${s.low}）${s.none ? `，沒對上 ${s.none} 句` : ""}${rebuildGaps ? "；重新補間奏" : ""}`]);
-    Object.assign(result.files, w.files); result.changes.push(...w.changes); result.warnings.push(...w.warnings);
-    if (!dryRun) {
-      // 給介面上色用：每一句的對時來源和信心
-      fs.writeFileSync(path.join(dir, "timing-source.json"), JSON.stringify({ at: new Date().toISOString(), model: res.model, lines: rows.map(x => ({ jp: x.jp, conf: x.conf, level: x.level })) }, null, 2));
-      if (autoCommit) {
-        const wc = commit({ files: result.files });
-        result.written = wc.written;
       }
-    }
-    return result;
+      const clampTime = t => Math.max(0, Math.min(e.duration, r2t(t)));
+      const known = lines.map((_, i) => {
+        const row = rowByIdx.get(i);
+        return row && row.start != null ? clampTime(row.start) : null;
+      });
+      const ends = lines.map((_, i) => rowByIdx.get(i)?.end ?? null);
+      for (let i = 0; i < lines.length; i++) {
+        if (GAP.test(lines[i].jp) && !rebuildGaps) { lines[i].time = clampTime(lines[i].time); continue; }
+        if (known[i] != null) { lines[i].time = known[i]; continue; }
+        let a = i - 1; while (a >= 0 && known[a] == null) a--;
+        let b = i + 1; while (b < lines.length && known[b] == null) b++;
+        const t0 = a >= 0 ? known[a] : 0, t1 = b < lines.length ? known[b] : e.duration;
+        lines[i].time = clampTime(t0 + ((i - a) * (t1 - t0)) / (b - a));
+      }
+      // 保持由小到大（萬一對齊結果交錯），同時不超過曲長
+      for (let i = 1; i < lines.length; i++) {
+        if (lines[i].time < lines[i - 1].time) lines[i].time = Math.min(e.duration, r2t(lines[i - 1].time + 0.05));
+      }
+      for (const l of lines) if (l.duration != null && GAP.test(l.jp)) delete l.duration;
+      const finalLines = rebuildGaps ? withGaps(lines, ends, e.duration) : lines;
+      // 原本的（間奏）長度依新時間重算
+      if (!rebuildGaps) {
+        finalLines.forEach((l, i) => {
+          if (GAP.test(l.jp)) {
+            const next = finalLines[i + 1];
+            const d = r2t((next ? next.time : e.duration) - l.time);
+            if (d > 0) l.duration = d; else delete l.duration;
+          }
+        });
+      }
+      const s = result.summary;
+      const w = writeLyrics({ ...e, lyrics: finalLines }, song, false, freshDb, [`自動對時 ${s.of - s.none} 句（信心高 ${s.high}、中 ${s.mid}、低 ${s.low}）${s.none ? `，沒對上 ${s.none} 句` : ""}${rebuildGaps ? "；重新補間奏" : ""}`]);
+      Object.assign(result.files, w.files); result.changes.push(...w.changes); result.warnings.push(...w.warnings);
+      if (!dryRun) {
+        // 給介面上色用：每一句的對時來源和信心
+        fs.writeFileSync(path.join(dir, "timing-source.json"), JSON.stringify({ at: new Date().toISOString(), model: res.model, lines: rows.map(x => ({ jp: x.jp, conf: x.conf, level: x.level })) }, null, 2));
+        if (autoCommit) {
+          const wc = commit({ files: result.files });
+          result.written = wc.written;
+        }
+      }
+      return result;
+    });
   });
 }
 
 // 翻譯：沒有中文的句子交給設定好的 AI 命令列（agy 等，見 agent-cli.mjs），apply 時寫進 tr
-export async function translate(id, { apply = false, dryRun = false, all = false, autoCommit = false, onLog = () => {} } = {}, db) {
+export async function translate(id, { apply = false, dryRun = false, all = false, autoCommit = false, onLog = () => {}, signal, _workDir = WORK, _runAgentJob, _translateCommand } = {}, db) {
   assertSongId(id);
-  const { runAgentJob } = await import("./agent-cli.mjs");
-  const hasExplicitDb = db != null;
-  const initialDb = db || load();
-  const song = songOrThrow(initialDb, id);
-  const e = lyricsEntry(initialDb, id, false);
-  const command = studioConfig().translate?.command;
-  if (!Array.isArray(command) || !command.length) throw new Error("還沒設定翻譯工具：先在這台電腦跑 node tools/studio/agent-cli.mjs --probe");
-  const todo = e.lyrics.map((l, i) => ({ n: i + 1, jp: l.jp, tr: l.tr, time: l.time })).filter(x => !GAP.test(x.jp) && x.jp.trim() && (all || !(x.tr || "").trim()));
-  if (!todo.length) return { id, rows: [], files: {}, changes: [], warnings: ["每一句都有中文了（要全部重翻加 --all）"] };
+  if (signal?.aborted) throw createAbortError();
+  const running = translating.get(id);
+  if (running) return running;
+  return track(translating, id, async () => {
+    const runAgentJob = _runAgentJob || (await import("./agent-cli.mjs")).runAgentJob;
+    const hasExplicitDb = db != null;
+    const initialDb = db || load();
+    const song = songOrThrow(initialDb, id);
+    const e = lyricsEntry(initialDb, id, false);
+    const command = _translateCommand || studioConfig().translate?.command;
+    if (!Array.isArray(command) || !command.length) throw new Error("還沒設定翻譯工具：先在這台電腦跑 node tools/studio/agent-cli.mjs --probe");
+    const todo = e.lyrics.map((l, i) => ({ n: i + 1, jp: l.jp, tr: l.tr, time: l.time })).filter(x => !GAP.test(x.jp) && x.jp.trim() && (all || !(x.tr || "").trim()));
+    if (!todo.length) return { id, rows: [], files: {}, changes: [], warnings: ["每一句都有中文了（要全部重翻加 --all）"] };
 
-  // 官方英文字幕當參考（有的話）
-  const enFile = path.join(WORK, id, "sub.en.vtt");
-  const en = fs.existsSync(enFile) ? parseVtt(fs.readFileSync(enFile, "utf8")) : [];
-  const enAt = t => en.find(c => t >= c.start - 0.3 && t < c.end)?.text || "";
-  // 網站現有翻譯的風格範例
-  const examples = ["usseewa", "odo", "shinjidai"].flatMap(sid => (initialDb.lyrics.find(x => x.id === sid)?.lyrics || []).filter(l => l.tr && !GAP.test(l.jp)).slice(2, 5).map(l => `${l.jp}　→　${l.tr}`));
-  const tpl = fs.readFileSync(path.join(here, "prompts", "translate.md"), "utf8");
-  const ctx = e.lyrics.filter(l => !GAP.test(l.jp)).map(l => l.jp).join("\n");
-  const vars = {
-    title: `${song.ja}${song.zh && song.zh !== song.ja ? `（${song.zh}）` : ""}`,
-    examples: examples.join("\n"),
-    context: ctx,
-    lines: todo.map(x => `${x.n}. ${x.jp}${enAt(x.time) ? `　［英文字幕：${enAt(x.time)}］` : ""}`).join("\n"),
-    count: String(todo.length)
-  };
-  const instructions = tpl.replace(/\{\{(title|examples|context|lines|count)\}\}/g, (_, k) => vars[k]);
-  const want = new Set(todo.map(x => x.n));
-  const isWanted = v => v && Array.isArray(v.lines) && v.lines.length >= todo.length && todo.every(x => v.lines.some(y => y.n === x.n && typeof y.tr === "string" && y.tr.trim()));
-  onLog(`翻譯 ${todo.length} 句（${command[0]}）…\n`);
-  const job = await runAgentJob({ command, jobDir: path.join(WORK, id, "translate"), instructions, isWanted, timeoutSec: studioConfig().translate?.timeoutSec || 300 });
-  if (!job.ok) throw new Error(`翻譯工具沒有回傳可用的結果（exit ${job.code}${job.stdoutEmpty ? "，輸出是空的" : ""}）。紀錄：${path.relative(root, job.log)}\n可以打開 ${path.relative(root, path.join(WORK, id, "translate", "request.md"))}，貼進 agy 手動翻，再用 lines 指令寫回。`);
-  const rows = job.data.lines.filter(y => want.has(y.n)).map(y => ({ n: y.n, jp: e.lyrics[y.n - 1].jp, old: e.lyrics[y.n - 1].tr || "", tr: y.tr.trim() }));
-  const result = { id, ja: song.ja, tool: command[0], via: job.via, seconds: job.secs, rows, files: {}, changes: [], warnings: ["機器翻譯：請看過再發布"] };
-  if (!apply) return result;
+    // 官方英文字幕當參考（有的話）
+    const enFile = path.join(_workDir, id, "sub.en.vtt");
+    const en = fs.existsSync(enFile) ? parseVtt(fs.readFileSync(enFile, "utf8")) : [];
+    const enAt = t => en.find(c => t >= c.start - 0.3 && t < c.end)?.text || "";
+    // 網站現有翻譯的風格範例
+    const examples = ["usseewa", "odo", "shinjidai"].flatMap(sid => (initialDb.lyrics.find(x => x.id === sid)?.lyrics || []).filter(l => l.tr && !GAP.test(l.jp)).slice(2, 5).map(l => `${l.jp}　→　${l.tr}`));
+    const tpl = fs.readFileSync(path.join(here, "prompts", "translate.md"), "utf8");
+    const ctx = e.lyrics.filter(l => !GAP.test(l.jp)).map(l => l.jp).join("\n");
+    const vars = {
+      title: `${song.ja}${song.zh && song.zh !== song.ja ? `（${song.zh}）` : ""}`,
+      examples: examples.join("\n"),
+      context: ctx,
+      lines: todo.map(x => `${x.n}. ${x.jp}${enAt(x.time) ? `　［英文字幕：${enAt(x.time)}］` : ""}`).join("\n"),
+      count: String(todo.length)
+    };
+    const instructions = tpl.replace(/\{\{(title|examples|context|lines|count)\}\}/g, (_, k) => vars[k]);
+    const want = new Set(todo.map(x => x.n));
+    const isWanted = v => v && Array.isArray(v.lines) && v.lines.length >= todo.length && todo.every(x => v.lines.some(y => y.n === x.n && typeof y.tr === "string" && y.tr.trim()));
+    onLog(`翻譯 ${todo.length} 句（${command[0]}）…\n`);
+    const job = await runAgentJob({ command, jobDir: path.join(_workDir, id, "translate"), instructions, isWanted, timeoutSec: studioConfig().translate?.timeoutSec || 300, signal });
+    if (job.aborted || signal?.aborted) throw createAbortError();
+    if (!job.ok) throw new Error(`翻譯工具沒有回傳可用的結果（exit ${job.code}${job.stdoutEmpty ? "，輸出是空的" : ""}）。紀錄：${path.relative(root, job.log)}\n可以打開 ${path.relative(root, path.join(_workDir, id, "translate", "request.md"))}，貼進 agy 手動翻，再用 lines 指令寫回。`);
+    const rows = job.data.lines.filter(y => want.has(y.n)).map(y => ({ n: y.n, jp: e.lyrics[y.n - 1].jp, old: e.lyrics[y.n - 1].tr || "", tr: y.tr.trim() }));
+    const result = { id, ja: song.ja, tool: command[0], via: job.via, seconds: job.secs, rows, files: {}, changes: [], warnings: ["機器翻譯：請看過再發布"] };
+    if (!apply) return result;
 
-  return withWriteLock(() => {
-    const freshDb = hasExplicitDb ? db : load();
-    const freshEntry = lyricsEntry(freshDb, id, false);
-    const used = new Set();
-    const edits = [];
-    for (const x of rows) {
-      if (freshEntry.lyrics[x.n - 1]?.jp === x.jp && !used.has(x.n)) {
-        used.add(x.n);
-        edits.push({ n: x.n, tr: x.tr });
-      } else {
-        const idx = freshEntry.lyrics.findIndex((l, i) => !used.has(i + 1) && l.jp === x.jp && (all || !(l.tr || "").trim()));
-        if (idx >= 0) {
-          used.add(idx + 1);
-          edits.push({ n: idx + 1, tr: x.tr });
+    return withWriteLock(() => {
+      const freshDb = hasExplicitDb ? db : load();
+      const freshEntry = lyricsEntry(freshDb, id, false);
+      const used = new Set();
+      const edits = [];
+      for (const x of rows) {
+        if (freshEntry.lyrics[x.n - 1]?.jp === x.jp && !used.has(x.n)) {
+          used.add(x.n);
+          edits.push({ n: x.n, tr: x.tr });
+        } else {
+          const idx = freshEntry.lyrics.findIndex((l, i) => !used.has(i + 1) && l.jp === x.jp && (all || !(l.tr || "").trim()));
+          if (idx >= 0) {
+            used.add(idx + 1);
+            edits.push({ n: idx + 1, tr: x.tr });
+          }
         }
       }
-    }
-    if (edits.length) {
-      const w = editLines(id, edits, {}, freshDb);
-      Object.assign(result.files, w.files);
-      result.changes.push(`翻譯 ${edits.length} 句（${command[0]}，待確認）`);
-    }
-    if (!dryRun) {
-      const rec = path.join(WORK, id, "translate.json");
-      let prev = {};
-      if (fs.existsSync(rec)) {
-        try { prev = JSON.parse(fs.readFileSync(rec, "utf8")) || {}; } catch { prev = {}; }
+      if (edits.length) {
+        const w = editLines(id, edits, {}, freshDb);
+        Object.assign(result.files, w.files);
+        result.changes.push(`翻譯 ${edits.length} 句（${command[0]}，待確認）`);
       }
-      for (const x of rows) prev[x.jp] = { tr: x.tr, by: command[0], at: new Date().toISOString() };
-      fs.writeFileSync(rec, JSON.stringify(prev, null, 2));
-      if (autoCommit) {
-        const wc = commit({ files: result.files });
-        result.written = wc.written;
+      if (!dryRun) {
+        const rec = path.join(_workDir, id, "translate.json");
+        fs.mkdirSync(path.dirname(rec), { recursive: true });
+        let prev = {};
+        if (fs.existsSync(rec)) {
+          try { prev = JSON.parse(fs.readFileSync(rec, "utf8")) || {}; } catch { prev = {}; }
+        }
+        for (const x of rows) prev[x.jp] = { tr: x.tr, by: command[0], at: new Date().toISOString() };
+        fs.writeFileSync(rec, JSON.stringify(prev, null, 2));
+        if (autoCommit) {
+          const wc = commit({ files: result.files });
+          result.written = wc.written;
+        }
       }
-    }
-    return result;
+      return result;
+    });
   });
 }
 

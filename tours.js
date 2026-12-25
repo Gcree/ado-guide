@@ -377,9 +377,7 @@
             "blackrockshooter",
             "renaesaiban",
             "precure5",
-            "kiminotaion",
-            "hibana",
-            "anobando"
+            "kiminotaion"
           ]
         }
       ],

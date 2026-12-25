@@ -5,11 +5,13 @@ const COUNT_KEY = "ado_visitors";
 const DEFAULT_FLUSH_COUNT = 25;
 const DEFAULT_FLUSH_INTERVAL_MS = 180_000; // 3 分鐘
 const DEFAULT_READ_TTL_MS = 60_000;        // 1 分鐘
+const DEFAULT_IP_COOLDOWN_SECONDS = 3600;  // 1 小時
 
-const BOT_UA_RE = /(?:meta-externalagent|facebookexternalhit|meta-webindexer|googlebot|bingbot|gptbot|oai-searchbot|chatgpt-user|claudebot|perplexitybot|applebot|duckassistbot|crawler|spider|headless|\bbot\b|[a-z0-9]bot(?:[^a-z]|$))/i;
+const BOT_UA_RE = /(?:meta-externalagent|facebookexternalhit|meta-webindexer|googlebot|bingbot|gptbot|oai-searchbot|chatgpt-user|claudebot|perplexitybot|applebot|duckassistbot|bytespider|amazonbot|yandexbot|ahrefsbot|semrushbot|curl\/|wget|python-requests|python-httpx|go-http-client|axios|node-fetch|undici|playwright|puppeteer|lighthouse|pagespeed|crawler|spider|headless|\bbot\b|[a-z0-9]bot(?:[^a-z]|$))/i;
 
 export function isBotRequest(request) {
-  const ua = request.headers.get("User-Agent") || "";
+  const ua = (request.headers.get("User-Agent") || "").trim();
+  if (!ua) return true;
   if (BOT_UA_RE.test(ua)) return true;
   if (request.cf?.botManagement?.verifiedBot === true) return true;
   return false;
@@ -42,8 +44,8 @@ function parsePositiveInt(val, fallback) {
 function getAllowedOrigin(req, env) {
   const origin = req.headers.get("Origin");
   if (!origin) return "";
-  if (env.ALLOWED_ORIGINS === "*") return "*";
-  const extras = (env.ALLOWED_ORIGINS || "")
+  if (env?.ALLOWED_ORIGINS === "*") return "*";
+  const extras = (env?.ALLOWED_ORIGINS || "")
     .split(",")
     .map(s => s.trim())
     .filter(Boolean);
@@ -56,9 +58,9 @@ function getAllowedOrigin(req, env) {
   return null;
 }
 
-function corsHeaders(allowOrigin) {
+function corsHeaders(allowOrigin, cacheControl = "no-store") {
   const h = {
-    "Cache-Control": "no-store",
+    "Cache-Control": cacheControl,
     "Content-Type": "application/json; charset=utf-8"
   };
   if (allowOrigin) {
@@ -67,15 +69,31 @@ function corsHeaders(allowOrigin) {
     h["Access-Control-Allow-Headers"] = "Content-Type";
     h["Access-Control-Max-Age"] = "86400";
     if (allowOrigin !== "*") h["Vary"] = "Origin";
+  } else if (cacheControl !== "no-store") {
+    h["Vary"] = "Origin";
   }
   return h;
 }
 
-function json(data, status, allowOrigin) {
+function json(data, status, allowOrigin, cacheControl = "no-store") {
   return new Response(JSON.stringify(data), {
     status,
-    headers: corsHeaders(allowOrigin)
+    headers: corsHeaders(allowOrigin, cacheControl)
   });
+}
+
+function getCooldownCache(env) {
+  if (env?.COOLDOWN_CACHE) return env.COOLDOWN_CACHE;
+  if (typeof globalThis.caches !== "undefined" && globalThis.caches?.default) {
+    return globalThis.caches.default;
+  }
+  return null;
+}
+
+async function hashIp(ip) {
+  const data = new TextEncoder().encode(ip);
+  const digest = await crypto.subtle.digest("SHA-256", data);
+  return Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, "0")).join("");
 }
 
 async function readKvCount(env) {
@@ -165,48 +183,111 @@ function scheduleFlush(env, ctx) {
 
 export default {
   async fetch(request, env, ctx) {
-    const allowOrigin = getAllowedOrigin(request, env);
-    if (allowOrigin === null) {
-      return json({ error: "forbidden origin" }, 403, "");
-    }
-    if (request.method === "OPTIONS") {
-      return new Response(null, { status: 204, headers: corsHeaders(allowOrigin) });
-    }
-    if (!env.VISITS) {
-      return json({ error: "missing VISITS KV binding" }, 503, allowOrigin);
-    }
-
-    const url = new URL(request.url);
-    if (url.pathname !== "/" && url.pathname !== "/visit" && url.pathname !== "/api/visit") {
-      return json({ error: "not found" }, 404, allowOrigin);
-    }
-
-    const now = Date.now();
-
-    if (request.method === "GET") {
-      await ensureBaseCount(env, now);
-      const count = currentCount();
-      if (shouldFlush(env, now)) {
-        const pending = scheduleFlush(env, ctx);
-        if (pending) await pending;
+    let allowOrigin = "";
+    try {
+      const resolvedOrigin = getAllowedOrigin(request, env);
+      if (resolvedOrigin === null) {
+        return json({ error: "forbidden" }, 403, "");
       }
-      return json({ count }, 200, allowOrigin);
-    }
+      allowOrigin = resolvedOrigin;
 
-    if (request.method === "POST") {
-      await ensureBaseCount(env, now);
-      if (isBotRequest(request)) {
-        return json({ count: currentCount(), counted: false }, 200, allowOrigin);
+      if (request.method === "OPTIONS") {
+        return new Response(null, { status: 204, headers: corsHeaders(allowOrigin) });
       }
-      pendingDelta += 1;
-      const count = currentCount();
-      if (shouldFlush(env, now)) {
-        const pending = scheduleFlush(env, ctx);
-        if (pending) await pending;
-      }
-      return json({ count }, 200, allowOrigin);
-    }
 
-    return json({ error: "method not allowed" }, 405, allowOrigin);
+      if (request.method === "POST") {
+        const secFetchSite = (request.headers.get("Sec-Fetch-Site") || "").trim().toLowerCase();
+        if (!allowOrigin && secFetchSite !== "same-origin") {
+          return json({ error: "forbidden" }, 403, "");
+        }
+      }
+
+      if (!env?.VISITS) {
+        return json({ error: "missing VISITS KV binding" }, 503, allowOrigin);
+      }
+
+      const url = new URL(request.url);
+      if (url.pathname !== "/" && url.pathname !== "/visit" && url.pathname !== "/api/visit") {
+        return json({ error: "not found" }, 404, allowOrigin);
+      }
+
+      const now = Date.now();
+
+      if (request.method === "GET") {
+        await ensureBaseCount(env, now);
+        const count = currentCount();
+        if (shouldFlush(env, now)) {
+          const pending = scheduleFlush(env, ctx);
+          if (pending) await pending;
+        }
+        return json({ count }, 200, allowOrigin, "public, max-age=30");
+      }
+
+      if (request.method === "POST") {
+        await ensureBaseCount(env, now);
+        if (isBotRequest(request)) {
+          return json({ count: currentCount(), counted: false }, 200, allowOrigin);
+        }
+
+        const cache = getCooldownCache(env);
+        const ip = (request.headers.get("CF-Connecting-IP") || "").trim();
+        let cooldownKey = null;
+        if (cache && ip) {
+          try {
+            const ipHash = await hashIp(ip);
+            cooldownKey = new Request(new URL(`/__visit_cooldown/${ipHash}`, url.origin), { method: "GET" });
+            const hit = await cache.match(cooldownKey);
+            if (hit) {
+              return json({ count: currentCount(), counted: false }, 200, allowOrigin);
+            }
+          } catch (err) {
+            cooldownKey = null;
+            console.warn(JSON.stringify({ event: "cooldown_check_failed", error: String(err) }));
+          }
+        }
+
+        pendingDelta += 1;
+        const count = currentCount();
+
+        if (cache && cooldownKey) {
+          const cooldownSec = parsePositiveInt(env?.IP_COOLDOWN_SECONDS, DEFAULT_IP_COOLDOWN_SECONDS);
+          const marker = new Response("1", {
+            status: 200,
+            headers: {
+              "Cache-Control": `public, max-age=${cooldownSec}`,
+              "Content-Type": "text/plain"
+            }
+          });
+          const putPromise = (async () => {
+            try {
+              await cache.put(cooldownKey, marker);
+            } catch (err) {
+              console.warn(JSON.stringify({ event: "cooldown_put_failed", error: String(err) }));
+            }
+          })();
+          if (ctx && typeof ctx.waitUntil === "function") {
+            ctx.waitUntil(putPromise);
+          } else {
+            await putPromise;
+          }
+        }
+
+        if (shouldFlush(env, now)) {
+          const pending = scheduleFlush(env, ctx);
+          if (pending) await pending;
+        }
+        return json({ count }, 200, allowOrigin);
+      }
+
+      return json({ error: "method not allowed" }, 405, allowOrigin);
+    } catch (err) {
+      console.error(JSON.stringify({
+        event: "worker_error",
+        method: request?.method || "",
+        url: request?.url || "",
+        error: err instanceof Error ? err.message : String(err)
+      }));
+      return json({ error: "service unavailable" }, 503, allowOrigin);
+    }
   }
 };

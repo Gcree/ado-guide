@@ -68,7 +68,7 @@ export function createLedWall({ renderer, scene, U, reduce = false, mobile = fal
     });
     mesh.material = mat;
     mesh.layers.set(2);                         // 觀眾鏡頭不拍 LED（不然自己拍自己）；圖層約定見下面的 ccam
-    const sf = { mesh, mat, role, side: o.side || (o.x > 0.5 ? "R" : "L"), w: o.w, h: o.h, x: o.x, y: o.y, group: o.group || null, cur: { m: "flow" }, from: { m: "flow" }, trAt: -1e9, trDur: 0, delay: 0 };
+    const sf = { mesh, mat, role, typo, side: o.side || (o.x > 0.5 ? "R" : "L"), w: o.w, h: o.h, x: o.x, y: o.y, group: o.group || null, cur: { m: "flow" }, from: { m: "flow" }, trAt: -1e9, trDur: 0, delay: 0 };
     surfaces.push(sf);
     return mat;
   }
@@ -113,8 +113,22 @@ export function createLedWall({ renderer, scene, U, reduce = false, mobile = fal
     popKey = "";
   }
 
-  // ── 這一句：歌詞（換句才重畫）、中間的大字提示 ──
-  let lyKey = "", lyT0 = 0, lyDur = 4, lyText = "", popKey = "", popOn = false, popNow = "", popAt = -1e9;
+  // ── 這一句：歌詞（只於該方向有螢幕處於 lyric 模式時才重畫上傳）、中間的大字提示 ──
+  let lyKey = "", lyT0 = 0, lyDur = 4, lyText = "", lyPayload = null, dirtyV = false, dirtyH = false;
+  let popKey = "", popOn = false, popNow = "", popAt = -1e9;
+  function syncLyricCanvases() {
+    if (!lyPayload || (!dirtyV && !dirtyH)) return;
+    let needV = false, needH = false;
+    for (let i = 0; i < surfaces.length; i++) {
+      const sf = surfaces[i];
+      if (sf.cur.m === "lyric" || (sf.trDur && sf.from.m === "lyric")) {
+        if (sf.typo === typoV) needV = true;
+        else needH = true;
+      }
+    }
+    if (dirtyV && needV) { typoV.draw(lyPayload.text, lyPayload.sub, lyPayload.style); dirtyV = false; }
+    if (dirtyH && needH) { typoH.draw(lyPayload.text, lyPayload.sub, lyPayload.style); dirtyH = false; }
+  }
   function setLine(o) {
     if (o && o.line) {
       const k = (o.idx != null ? o.idx : "") + "|" + o.line + "|" + (o.sub || "");
@@ -126,7 +140,9 @@ export function createLedWall({ renderer, scene, U, reduce = false, mobile = fal
         lyDur = l ? Math.max(0.8, DIR.lineEnd(sh, o.idx, board ? board.dur : 1e9) - l.t) : 4;
         const calm = sh && (sh.ballad || DIR.kindOf(l) === "listen");
         const style = reduce ? 3 : calm ? 3 : Math.floor(hash((o.idx || 0) * 13 + 5) * 3);
-        typoV.draw(lyText, o.sub || "", style); typoH.draw(lyText, o.sub || "", style);
+        lyPayload = { text: lyText, sub: o.sub || "", style };
+        dirtyV = true; dirtyH = true;
+        syncLyricCanvases();
       }
     }
     popOn = !!(o && o.pop);
@@ -340,7 +356,8 @@ export function createLedWall({ renderer, scene, U, reduce = false, mobile = fal
     const target = popOn ? 1 : next ? 0.85 : 0;
     S.uPop.value += (target - S.uPop.value) * Math.min(1, dt * (target > S.uPop.value ? 12 : 5));
     if (!reduce && popOn) S.uPop.value = Math.max(S.uPop.value, 1 + 0.25 * Math.max(0, 1 - (now - popAt) / 300));
-    // 歌詞：這句過了多久
+    // 歌詞：這句過了多久，並補畫剛切入 lyric 模式的方向
+    syncLyricCanvases();
     typoV.u.t.value.x = typoH.u.t.value.x = board && s ? t - lyT0 : 99;
     typoV.u.t.value.y = typoH.u.t.value.y = lyDur;
   }
@@ -401,7 +418,25 @@ export function createLedWall({ renderer, scene, U, reduce = false, mobile = fal
       board: board ? board.segs.map(x => [+x.t0.toFixed(2), x.type, x.cam]) : null
     };
   }
-  function dispose() { if (rt) rt.dispose(); }
+  function dispose() {
+    if (rt) { rt.dispose(); rt = null; }
+    typoV.dispose();
+    typoH.dispose();
+    popTex.dispose();
+    youTag.dispose();
+    if (iconsBuilt && S.uIcons.value && S.uIcons.value !== blankTex) {
+      S.uIcons.value.dispose();
+      S.uIcons.value = blankTex;
+    }
+    blankTex.dispose();
+    if (youMark) {
+      if (youMark.material.map) youMark.material.map.dispose();
+      youMark.material.dispose();
+      scene.remove(youMark);
+      youMark = null;
+    }
+    for (const sf of surfaces) sf.mat.dispose();
+  }
   return { add, finalize, setSong, setInfo, setLine, setSeat, setLevel, level, setChartMode, update, render, state, dispose, MODE_NAME };
 }
 
@@ -485,7 +520,8 @@ function lyricTypo(aspect, vertical, blankTex) {
     u.t.value.z = style; u.t.value.w = N;
     tex.needsUpdate = true;
   }
-  return { u, draw };
+  function dispose() { if (tex) { tex.dispose(); tex = null; } }
+  return { u, draw, dispose };
 }
 
 // 中間的大字（喊聲內容、「拍手」）：一張橫的貼圖，各塊 LED 照自己的比例縮放放進去（不變形）；首次呼叫 draw 才建畫布
@@ -507,7 +543,8 @@ function popTexture(onTex) {
     g.shadowBlur = 0;
     tex.needsUpdate = true;
   }
-  return { tex, draw };
+  function dispose() { if (tex) { tex.dispose(); tex = null; } }
+  return { tex, draw, dispose };
 }
 
 // 「你在這裡」的標籤：觀眾鏡頭找到你時框旁邊那塊（首次切到「找到你」鏡頭才建畫布）
@@ -525,7 +562,8 @@ function youTexture(onTex) {
     if (seat) { g.font = `700 44px ${FONT}`; g.fillText(seat, W / 2, H * 0.74, W * 0.9); }
     tex.needsUpdate = true;
   }
-  return { draw, ready: () => !!tex, asp: W / H };
+  function dispose() { if (tex) { tex.dispose(); tex = null; } }
+  return { draw, ready: () => !!tex, asp: W / H, dispose };
 }
 
 // 譜面音符的圖示：喊聲、拍手、反拍、跳、揮手燈、做動作（一排六格）

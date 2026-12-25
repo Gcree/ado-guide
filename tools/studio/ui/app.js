@@ -30,13 +30,27 @@
     get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } },
     set: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} }
   };
-  async function api(url, body) {
-    const opts = body === undefined ? { cache: "no-store" } : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
+  async function api(url, body, { signal } = {}) {
+    const opts = body === undefined
+      ? { cache: "no-store", signal }
+      : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal };
     const r = await fetch(url, opts);
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok && !j.error) j.error = `伺服器回應 ${r.status}`;
-    j.status = r.status;
-    return j;
+    const raw = await r.text();
+    let parsed = null;
+    if (raw) {
+      try { parsed = JSON.parse(raw); } catch {}
+    }
+    if (!r.ok) {
+      const errObj = parsed && typeof parsed === "object" && !Array.isArray(parsed) ? { ...parsed } : {};
+      errObj.ok = false;
+      errObj.status = r.status;
+      if (!errObj.error) errObj.error = raw ? raw.slice(0, 200) : `伺服器回應 ${r.status}`;
+      return errObj;
+    }
+    if (Array.isArray(parsed)) return parsed;
+    const out = parsed && typeof parsed === "object" ? { ...parsed } : {};
+    out.status = r.status;
+    return out;
   }
   let toastTimer = 0;
   function toast(msg, ms = 2600) {
@@ -47,6 +61,43 @@
     el.hidden = false;
     toastTimer = setTimeout(() => (el.hidden = true), ms);
   }
+  const activeJobs = new Map(); // jobId -> { id, kind, label, controller, cancelled }
+  function renderJobBar() {
+    const bar = $("jobBar");
+    if (!bar) return;
+    if (!activeJobs.size) { bar.hidden = true; return; }
+    const last = [...activeJobs.values()].pop();
+    $("jobMsg").textContent = last.cancelling ? `正在取消：${last.label}` : last.label;
+    $("btnCancelJob").disabled = !!last.cancelling;
+    bar.hidden = false;
+  }
+  function startJob(kind, label) {
+    const id = `${kind}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+    const job = { id, kind, label, controller: new AbortController(), cancelled: false, cancelling: false };
+    activeJobs.set(id, job);
+    renderJobBar();
+    return job;
+  }
+  function finishJob(job) {
+    if (!job) return;
+    activeJobs.delete(job.id);
+    renderJobBar();
+  }
+  function cancelActiveJob() {
+    if (!activeJobs.size) return;
+    const job = [...activeJobs.values()].pop();
+    if (!job || job.cancelling) return;
+    job.cancelled = true;
+    job.cancelling = true;
+    renderJobBar();
+    fetch(`/api/jobs/${encodeURIComponent(job.id)}/cancel`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: "{}"
+    }).catch(() => {});
+    job.controller.abort();
+  }
+  if ($("btnCancelJob")) $("btnCancelJob").onclick = cancelActiveJob;
 
   const GAP = /^[（(](間奏|尾奏|前奏)[^）)]*[）)]$/;
   const isGap = l => GAP.test(l.jp || "");
@@ -584,16 +635,20 @@
     const id = D.song.id, cur = vocEnvs.get(id);
     if (cur) return cur.p;
     for (const [k, v] of vocEnvs) if (v.env) vocEnvs.delete(k);
-    toast("分離人聲、算音量曲線中…（第一次要等一下）", 120000);
+    const job = startJob("vocal-env", "分離人聲、算音量曲線中…（第一次要等一下）");
     const ent = { p: null, env: null };
     // 連不上伺服器、伺服器回錯誤、資料壞掉都走這裡：清掉這筆，把「分離人聲…」的提示換成錯誤（不然會卡 2 分鐘）
     const fail = msg => { if (vocEnvs.get(id) === ent) vocEnvs.delete(id); toast(msg, 5000); return null; };
-    ent.p = api("/api/vocal-env", { id })
+    ent.p = api("/api/vocal-env", { id, jobId: job.id }, { signal: job.controller.signal })
       .then(
-        r => (r.ok ? (ent.env = { id, hop: r.hop, values: r.values.map(v => v / r.scale) }) : fail(r.error || "算不出人聲音量")),
-        err => fail(`連不上工作站，算不出人聲音量（${err.message}）`)
+        r => {
+          if (r.aborted || job.cancelled) return fail("已取消人聲音量計算");
+          return r.ok ? (ent.env = { id, hop: r.hop, values: r.values.map(v => v / r.scale) }) : fail(r.error || "算不出人聲音量");
+        },
+        err => fail(err?.name === "AbortError" || job.cancelled ? "已取消人聲音量計算" : `連不上工作站，算不出人聲音量（${err.message}）`)
       )
-      .catch(err => fail(`算不出人聲音量（${err.message}）`));
+      .catch(err => fail(`算不出人聲音量（${err.message}）`))
+      .finally(() => finishJob(job));
     vocEnvs.set(id, ent);
     return ent.p;
   }
@@ -1358,10 +1413,19 @@
   async function runAnalyze() {
     if (!D) return;
     const targetId = D.song.id, targetVer = ver?.yt || "", targetGen = sessionGen;
-    toast("分析中…（沒有音訊會先下載，第一次大約半分鐘）", 60000);
-    const r = await api("/api/analyze", { id: targetId });
+    const job = startJob("analyze", "分析音訊中…（沒有音訊會先下載）");
+    let r;
+    try {
+      r = await api("/api/analyze", { id: targetId, jobId: job.id }, { signal: job.controller.signal });
+    } catch (err) {
+      if (err?.name === "AbortError" || job.cancelled) { toast("已取消分析"); return; }
+      alert(`分析失敗：\n${err.message}`); return;
+    } finally {
+      finishJob(job);
+    }
     if (!isSameTarget(targetId, targetVer, targetGen)) return;
-    if (!r.ok) { toast(""); alert(`分析失敗：\n${r.error}`); return; }
+    if (r.aborted || job.cancelled) { toast("已取消分析"); return; }
+    if (!r.ok) { alert(`分析失敗：\n${r.error}`); return; }
     toast("分析完成");
     analysisView = { beat: r.beat, options: [{ bpm: r.beat.bpm, firstBar: r.beat.firstBar, barKnown: r.beat.barKnown }, ...r.beat.alternatives], pick: 0, climax: r.climaxCandidates, warnings: r.warnings };
     const d = await api(`/api/song?id=${encodeURIComponent(targetId)}`);
@@ -1399,11 +1463,20 @@
     if (kind === "translate" && !missing) { toast("每一句都有中文了"); return; }
     if (!confirm(kind === "align" ? `把〈${D.song.ja}〉的日文歌詞對到人聲上，寫回每句的時間？\n（沒有音訊會先下載；第一次會下載模型，沒有顯卡要幾分鐘）` : `把沒有中文的 ${missing} 句交給 agy 翻譯，寫進歌詞檔？（之後請看過再發布）`)) return;
     if (!isSameTarget(targetId, targetVer, targetGen)) return;
-    toast(kind === "align" ? "自動對時中…" : "翻譯中…", 600000);
-    const r = await api(kind === "align" ? "/api/align" : "/api/translate", { id: targetId, apply: true });
+    const name = kind === "align" ? "自動對時" : "翻譯";
+    const job = startJob(kind, `${name}中…`);
+    let r;
+    try {
+      r = await api(kind === "align" ? "/api/align" : "/api/translate", { id: targetId, apply: true, jobId: job.id }, { signal: job.controller.signal });
+    } catch (err) {
+      if (err?.name === "AbortError" || job.cancelled) { toast(`已取消${name}`); return; }
+      alert(`${name}失敗：\n${err.message}`); return;
+    } finally {
+      finishJob(job);
+    }
     if (!isSameTarget(targetId, targetVer, targetGen)) return;
-    toast("");
-    if (!r.ok) { alert(`${kind === "align" ? "自動對時" : "翻譯"}失敗：\n${r.error}`); return; }
+    if (r.aborted || job.cancelled) { toast(`已取消${name}`); return; }
+    if (!r.ok) { alert(`${name}失敗：\n${r.error}`); return; }
     await openSong(targetId, { keepView: true });
     if (!isSameTarget(targetId, targetVer, targetGen)) return;
     showBanner(`${r.changes.join("、") || "沒有變更"}${r.warnings?.length ? `。${r.warnings.join("；")}` : ""}`, [["知道了", hideBanner]]);
@@ -1516,13 +1589,23 @@
     if (JSON.stringify(clean(L)) !== savedJSON && !confirm("有還沒存的修改，貼上會取代整首（草稿會丟掉）。繼續？")) return;
     if (!isSameTarget(targetId, targetVer, targetGen)) return;
     const doAlign = !ver && $("pasteAlign").checked;
-    toast(doAlign ? "匯入並自動對時中…" : "匯入中…", 600000);
+    const job = doAlign ? startJob("lyrics-import", "匯入並自動對時中…") : null;
+    if (!doAlign) toast("匯入中…", 60000);
     const lines = pasteJson && text === pasteJson.shown ? pasteJson.lines : undefined;
     const targetLive = ver ? { yt: ver.yt, concert: ver.concert, duration: Math.round(liveDur) } : undefined;
     const targetDraftKey = draftKey();
-    const r = await api("/api/lyrics-import", { id: targetId, text, lines, align: doAlign, keepActs: $("pasteKeep").checked, live: targetLive });
+    let r;
+    try {
+      r = await api("/api/lyrics-import", { id: targetId, text, lines, align: doAlign, keepActs: $("pasteKeep").checked, live: targetLive, jobId: job?.id }, { signal: job?.controller.signal });
+    } catch (err) {
+      if (err?.name === "AbortError" || job?.cancelled) { toast("已取消匯入對時"); return; }
+      toast(""); alert(`匯入失敗：\n${err.message}`); return;
+    } finally {
+      finishJob(job);
+    }
     if (!isSameTarget(targetId, targetVer, targetGen)) return;
     toast("");
+    if (r.aborted || job?.cancelled) { toast("已取消匯入對時"); return; }
     if (!r.ok) { alert(`匯入失敗：\n${r.error}`); return; }
     store.set(targetDraftKey, null);
     await openSong(targetId, { keepView: true });
@@ -1637,6 +1720,42 @@
     }
     $("trLyr").setPointerCapture(e.pointerId); // 選取時時間軸會重畫，抓在外框上
   });
+  function initDragEls(d) {
+    d.els = new Map();
+    const watch = new Set();
+    if (d.mode === "move") {
+      for (const k of d.ids) {
+        watch.add(k);
+        if (k > 0 && !d.ids.has(k - 1)) watch.add(k - 1);
+      }
+    } else if (d.mode === "l") {
+      watch.add(d.i);
+      if (d.i > 0) watch.add(d.i - 1);
+    } else if (d.mode === "r") {
+      watch.add(d.i);
+    }
+    const tr = $("trLyr");
+    for (const k of watch) {
+      const node = tr.querySelector(`.ly[data-i="${k}"]`);
+      if (node) d.els.set(k, { node, timeEl: node.querySelector("small") });
+    }
+    const active = d.els.get(d.i)?.node;
+    if (active) active.classList.add(d.mode === "move" ? "dragging" : "trimming");
+  }
+  function updateDraggedEls(d) {
+    if (!d.els) initDragEls(d);
+    for (const [k, { node, timeEl }] of d.els) {
+      const l = L[k];
+      if (!l) continue;
+      const end = endOf(k);
+      const leftPct = x(l.time);
+      const widthPct = Math.max(0, x(end - 0.06) - leftPct);
+      node.style.left = `${leftPct}%`;
+      node.style.width = `${widthPct}%`;
+      node.classList.toggle("dur", l.duration != null);
+      if (timeEl) timeEl.textContent = fmt(l.time);
+    }
+  }
   $("trLyr").addEventListener("pointermove", e => {
     if (!drag) return;
     const dx = e.clientX - drag.x0;
@@ -1653,7 +1772,7 @@
       const m = $("marquee"), tr = $("trLyr");
       Object.assign(m.style, { left: `${tlX(Math.max(win[0], a))}px`, width: `${tlX(Math.min(win[1], b)) - tlX(Math.max(win[0], a))}px`, top: `${tr.offsetTop + 4}px`, height: `${tr.offsetHeight - 8}px` });
       m.hidden = false;
-      drawTimeline();
+      tr.querySelectorAll(".ly").forEach(node => node.classList.toggle("sel", sel.has(+node.dataset.i)));
       return;
     }
     if (drag.mode === "move") {
@@ -1692,8 +1811,7 @@
       if (hi - t < 0.03) delete L[k].duration; else L[k].duration = r3(t - L[k].time);
     }
     showLine("snapLine", snapAt);
-    drawTimeline();
-    $("trLyr").querySelector(`.ly[data-i="${drag.i}"]`)?.classList.add(drag.mode === "move" ? "dragging" : "trimming");
+    updateDraggedEls(drag);
   });
   function endDrag() {
     if (!drag) return;
@@ -1701,13 +1819,15 @@
     drag = null;
     document.body.classList.remove("trimming");
     $("snapLine").hidden = $("marquee").hidden = true;
+    d.els?.get(d.i)?.node.classList.remove("dragging", "trimming");
     if (d.mode === "box") {
       if (!d.moved) { player.jump(d.t0); drawTimeline(); return; }
-      drawTimeline(); drawInsp();
+      if (view === "tl") drawTimeline(); else drawTable();
+      drawInsp();
       return;
     }
     if (!d.moved) { if (d.mode === "move" && L[d.i]) { player.jump(L[d.i].time); drawTimeline(); } return; }
-    if (d.snap === JSON.stringify(L)) { drawTimeline(); return; }
+    if (d.snap === JSON.stringify(L)) { if (view === "tl") drawTimeline(); else drawTable(); return; }
     pushHistory(d.snap);
     for (const k of d.mode === "move" ? d.orig.keys() : [d.i]) if (L[k] && !isGap(L[k])) L[k]._lvl = "ok";
     changed();

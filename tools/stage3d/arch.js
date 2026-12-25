@@ -611,8 +611,14 @@ export function collectVenueArch({ venue, prod, seats, zStage, big }) {
 
     // 4. 露天體育場外圈結構柱與環形屋頂棚架（僅限露天場館；室內屋頂在 shell.js）
     //   從最後一排後面的結構柱往場內伸 canopy.depth，外緣 outerY 往下斜到內緣 innerY。
+    //   若有設定 canopy.openDeg（如世運主場館 C 字形棚頂開口），於 -z 開口 ±openDeg 內不產生棚頂與結構柱。
     //   方塊自己的 +z 朝場內，rx 為正時 +z 端往下（y' = -z·sin rx）
     if (openRoof && rb.y >= outerThresh && isOutermost(part)) {
+      const cMid = bayCenter(rb, partMid, partMid);
+      const [pcx, pcz] = (shell.plan && shell.plan.center) || [0, 0];
+      const openDeg = canopy.openDeg || 0;
+      const angFromNegZ = Math.abs(Math.atan2(cMid.x - pcx, -(cMid.z - pcz))) * 180 / Math.PI;
+      if (openDeg > 0 && angFromNegZ < openDeg) continue;
       const { depth: canopyD, outerY, innerY } = canopy;
       const slope = Math.atan2(outerY - innerY, canopyD);
       const slabLen = Math.hypot(canopyD, outerY - innerY);
@@ -626,7 +632,6 @@ export function collectVenueArch({ venue, prod, seats, zStage, big }) {
         }
       }
       const cw = fullW + 2.6;
-      const cMid = bayCenter(rb, partMid, partMid);
       pushM(canopies, cMid.x + rb.nx * midOff, midY, cMid.z + rb.nz * midOff, rb.yaw, cw, 1, slabLen, slope);
       pushM(canopyLips, cMid.x + rb.nx * lipOff, innerY - 0.35, cMid.z + rb.nz * lipOff, rb.yaw, cw, 0.9, 0.45);
       outerIdx++;
@@ -798,8 +803,20 @@ const LAYER_DETAIL = 4;
 export function buildVenueArch({ scene, venue, prod, seats, zStage, big, ceilingGroup = null }) {
   const g = collectVenueArch({ venue, prod, seats, zStage, big });
   const box = new BoxGeometry(1, 1, 1);
-  const canopyGeo = new PlaneGeometry(1, 1);
+  // 露天棚頂面：正面朝下（-Y）並帶細微結構頂點色（內緣略亮、外緣受陰影壓暗），改用受光 MeshLambertMaterial 反應場燈與舞台反光
+  const canopyGeo = new PlaneGeometry(1, 1, 2, 2);
   canopyGeo.rotateX(Math.PI / 2);
+  {
+    const cp = canopyGeo.attributes.position;
+    const cc = new Float32Array(cp.count * 3);
+    for (let i = 0; i < cp.count; i++) {
+      const zNorm = cp.getZ(i) + 0.5; // 0 外緣（靠結構柱）→ 1 內緣（朝場內）
+      const rib = Math.abs(cp.getX(i)) > 0.25 ? 0.9 : 1.0;
+      const k = (0.68 + 0.42 * zNorm) * rib;
+      cc[i * 3] = cc[i * 3 + 1] = cc[i * 3 + 2] = k;
+    }
+    canopyGeo.setAttribute("color", new BufferAttribute(cc, 3));
+  }
 
   // 假的環境遮蔽：方塊下緣暗、上緣亮，用頂點色乘上 instanceColor
   const aoBox = new BoxGeometry(1, 1, 1);
@@ -860,7 +877,7 @@ export function buildVenueArch({ scene, venue, prod, seats, zStage, big, ceiling
   }
   const cBatches = [
     [box, new MeshLambertMaterial({ color: "#5a606c" }), g.trusses],
-    [canopyGeo, new MeshBasicMaterial({ color: "#22252c", side: FrontSide }), g.canopies],
+    [canopyGeo, new MeshLambertMaterial({ color: "#505766", vertexColors: true, side: FrontSide }), g.canopies],
     [box, new MeshLambertMaterial({ color: "#3a3f4a" }), g.canopyLips]
   ];
   for (const [geo, mat, mats] of cBatches) {

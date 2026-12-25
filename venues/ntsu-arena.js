@@ -71,6 +71,13 @@
       estimated: ["roof.y0", "roof.edgeY", "structure.rings", "structure.segments", "finish.wall"]
     },
     levels: { "2F": { y: 2.6 }, "3F": { y: 11 } },
+    // 看台椅色（場內照片與分區色系）：黃區、橙區、藍區對應色系看台椅；坐進座位才用，俯瞰維持樓層色
+    seatColors: { rules: [
+      { prefix: "Y", colors: ["#c9a227"] },
+      { prefix: "O", colors: ["#c86a2b"] },
+      { prefix: "L", colors: ["#2f5f9e"] },
+      { colors: ["#2f5f9e"] }
+    ] },
     blocks,
     meta,
     // 畫面上的區名照票面（黃2B-1）；id 用英文字母（Y 黃、O 橙、L 藍），網址、預覽圖檔名才不會有中文

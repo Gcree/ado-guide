@@ -278,8 +278,7 @@
     villain: [{ concert: "マーズ (2023)", yt: "xxb6mZmJWCc" }],
     burikino: [{ concert: "マーズ (2023)", yt: "vmAd98XYzNI" }],
     sayonara: [{ concert: "TMG at Zepp Haneda (2026)", yt: "mcN0_IiaN8g" }],
-    senbonzakura: [{ concert: "Wish (2024)", yt: "JWa0ra4AeFA" }],
-    staywithme: [{ concert: "Wish (2024)", yt: "wQceSsMVlA4" }]
+    senbonzakura: [{ concert: "Wish (2024)", yt: "JWa0ra4AeFA" }]
   };
   // 搜尋別名：v1.17.0 歌名改成官方譯名或英文後，粉絲習慣的舊中文名稱留在這裡給搜尋用，畫面不顯示
   const ALIAS = {
@@ -350,7 +349,7 @@
     show: { w: ["TOPHAMHAT-KYO (FAKE TYPE.)"], c: ["Giga & TeddyLoid"] },
     usseewa: { w: ["syudou"], c: ["syudou"] },
     readymade: { w: ["すりぃ"], c: ["すりぃ"], x: ["テレキャスタービーボーイ"] },
-    freedom: { w: ["jon-YAKITORY"], c: ["jon-YAKITORY"], x: ["イート", "蝸旋", "フェイキング・オブ・コメディ"] },
+    freedom: { w: ["jon-YAKITORY"], c: ["jon-YAKITORY"], x: ["蝸旋"] },
     rule: { w: ["MARETU"], c: ["MARETU"], x: ["マインドブランド"] },
     ashura: { w: ["Neru"], c: ["Neru"], x: ["脱法ロック", "ロストワンの号哭", "東京テディベア"] },
     mondaisaku: { w: ["ピノキオピー"], c: ["ピノキオピー"], x: ["内臓ありますか"] },
@@ -361,7 +360,7 @@
     kurakura: { w: ["meiyo"], c: ["meiyo"], a: ["菅野よう子"] },
     saikyo: { w: ["大森元貴 (Mrs. GREEN APPLE)"], c: ["大森元貴 (Mrs. GREEN APPLE)"] },
     aiaia: { w: ["きくお"], c: ["きくお"] },
-    rockstar: { w: ["jon-YAKITORY"], c: ["jon-YAKITORY"], x: ["イート", "蝸旋", "フェイキング・オブ・コメディ"] },
+    rockstar: { w: ["jon-YAKITORY"], c: ["jon-YAKITORY"], x: ["蝸旋"] },
     staygold: { w: ["Timucin Lam", "Kanata Okajima", "Jamil Kazmi", "Kiddo", "Frank Nobel", "Hight"], c: ["Timucin Lam", "Kanata Okajima", "Jamil Kazmi", "Kiddo", "Frank Nobel", "Hight"] },
     episodex: { w: ["Ayase (YOASOBI)"], c: ["Ayase (YOASOBI)"], x: ["シニカルナイトプラン"] },
     totmusica: { w: ["cAnON."], c: ["澤野弘之"] },
@@ -463,7 +462,7 @@
     adamtoibu: { w: ["ねこまんま"], c: ["ねこまんま"] },
     yokubari: { w: ["Ayase (YOASOBI)"], c: ["Ayase (YOASOBI)"], x: ["シニカルナイトプラン"] },
     zaneri: { w: ["てにをは"], c: ["てにをは"] },
-    antisystems: { w: ["jon-YAKITORY"], c: ["jon-YAKITORY"], x: ["イート", "蝸旋", "フェイキング・オブ・コメディ"] },
+    antisystems: { w: ["jon-YAKITORY"], c: ["jon-YAKITORY"], x: ["蝸旋"] },
     bocca: { w: ["柊キライ"], c: ["柊キライ"] },
     jama: { w: ["syudou"], c: ["syudou"] },
     baka: { w: ["syudou"], c: ["syudou"] },
@@ -493,7 +492,7 @@
     sayonara: { w: ["松本孝弘 (B'z)", "Jack Blades"], c: ["松本孝弘 (B'z)"] },
     takemetothebeach: { w: ["Dan Reynolds", "Wayne Sermon", "Ben McKee", "Mattias Larsson", "Robin Fredriksson"], c: ["Dan Reynolds", "Wayne Sermon", "Ben McKee", "Mattias Larsson", "Robin Fredriksson"] },
     unforgiven: { w: ["Kanata Okajima", "SCORE (13)", "MEGATONE (13)", "Supreme Boi"], c: ["Ennio Morricone", "SCORE (13)", "MEGATONE (13)", "Supreme Boi"] },
-    shikabanese: { w: ["jon-YAKITORY"], c: ["jon-YAKITORY"], x: ["イート", "蝸旋", "フェイキング・オブ・コメディ"] },
+    shikabanese: { w: ["jon-YAKITORY"], c: ["jon-YAKITORY"], x: ["蝸旋"] },
     kinmokusei: { w: ["くじら"], c: ["くじら"] },
     taemanaku: { w: ["獅子志司"], c: ["獅子志司"] },
     unknownmothergoose: { w: ["wowaka"], c: ["wowaka"] },

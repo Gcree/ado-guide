@@ -27,12 +27,14 @@ const CROWD = /* glsl */`
   }
   float bounce(float ph) { return uJump * abs(sin((uSwing + ph * .12) * 3.14159265)); }
 `;
-// 場館頁：轉向鏡頭的水平方向（R）、這個人面向舞台的方向（F）、頭頂高度
+// 場館頁：轉向鏡頭的水平方向（R）、這個人面向舞台的方向（F）、頭頂高度；uSkipA/B 隱藏自己與並排比較座位
 const BILL = /* glsl */`
   attribute vec2 aMeta;
+  uniform vec3 uSkipA, uSkipB;
   vec3 billR(vec3 p) { vec3 to = cameraPosition - p; vec2 h = normalize(vec2(to.z, -to.x) + 1e-5); return vec3(h.x, 0.0, h.y); }
   vec3 faceF() { return vec3(sin(aMeta.x), 0.0, cos(aMeta.x)); }
   float headTop() { return aMeta.y * mix(.74, 1.0, uStand); }   // 坐著頭頂約是身高的 74%
+  bool isSkipped(vec3 p) { vec3 dA = p - uSkipA, dB = p - uSkipB; return dot(dA, dA) < 0.04 || dot(dB, dB) < 0.04; }
 `;
 
 // 剪影的形狀（從背後看）：頭髮＋耳朵＋脖子＋斜肩，每個人四種髮型之一（短髮、鮑伯、長直髮、馬尾）。單位是公尺（再乘身材 aSeed.w）
@@ -131,6 +133,7 @@ export function headMaterial(U, { billboard = false, base = [.012, .014, .022], 
       ${CROWD}
       ${billboard ? BILL : ""}
       void main() {
+        ${billboard ? "if (isSkipped(aBase)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }" : ""}
         ${place}
         w.y += bounce(aSeed.x);
         vP = vec2(position.x * .62, position.y * .78 + .39);
@@ -190,6 +193,7 @@ export function stickMaterial(U, { billboard = false, near = [9, 16] } = {}) {
       ${CROWD}
       ${billboard ? BILL : ""}
       void main() {
+        ${billboard ? "if (isSkipped(aBase)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }" : ""}
         vec2 m = vec2(position.x, position.y + .5) * SIZE;
         vM = m;
         float free = 1.0 - uClap;

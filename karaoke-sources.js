@@ -26,10 +26,29 @@
   const DEFAULT_WORKER = "https://lyrics.txw.qzz.io";
   const AMLL_API = "https://api.amll.dev";
   const LRCLIB_API = "https://lrclib.net/api";
+  const PROVIDER_KEY_MULTI = "開源多來源（QQ / 網易雲 / 酷狗 / Musixmatch）";
+  const PROVIDER_KEY_AMLL = "AMLL TTML DB";
+  const PROVIDER_KEY_LRCLIB = "LRCLIB（逐行時間）";
+
+  function tLabel(src, ...args) {
+    let val = src;
+    try {
+      const lang = (typeof document !== "undefined" && document.documentElement && document.documentElement.dataset && document.documentElement.dataset.lang) || "zh";
+      if (lang !== "zh") {
+        const i18n = (typeof globalThis !== "undefined" && globalThis.ADO_I18N) || (typeof window !== "undefined" && window.ADO_I18N);
+        const dict = i18n && i18n[lang];
+        if (dict && Object.prototype.hasOwnProperty.call(dict, src)) {
+          val = dict[src];
+        }
+      }
+    } catch (e) {}
+    return String(val).replace(/\{(\d+)\}/g, (_, i) => (args[i] !== undefined ? String(args[i]) : `{${i}}`));
+  }
+
   const PROVIDER_ORDER = Object.freeze([
-    "開源多來源（QQ / 網易雲 / 酷狗 / Musixmatch）",
-    "AMLL TTML DB",
-    "LRCLIB（逐行時間）"
+    tLabel(PROVIDER_KEY_MULTI),
+    PROVIDER_KEY_AMLL,
+    tLabel(PROVIDER_KEY_LRCLIB)
   ]);
 
   const pending = new Map();
@@ -149,7 +168,7 @@
     if (!result.length) return null;
     return {
       format: "timed-lyrics-v1",
-      source: sourceName || "開源來源",
+      source: sourceName || tLabel("開源來源"),
       granularity,
       lines: result
     };
@@ -179,46 +198,298 @@
     });
     const provider = payload.Source?.Provider || payload.Attribution?.provider || "open-provider-pool";
     const providerLabel = {
-      qqmusic: "QQ 音樂 QRC",
-      netease: "網易雲音樂 YRC",
-      kugou: "酷狗音樂 KRC",
+      qqmusic: tLabel("QQ 音樂 QRC"),
+      netease: tLabel("網易雲音樂 YRC"),
+      kugou: tLabel("酷狗音樂 KRC"),
       spicylyrics: "Apple Music",
       musixmatch: "Musixmatch RichSync"
-    }[provider] || `開源多來源（${provider}）`;
+    }[provider] || tLabel("開源多來源（{0}）", provider);
     return normaliseLines(lines, providerLabel, "word");
   }
 
-  function parseTtml(text) {
-    if (typeof DOMParser !== "function") return null;
-    let doc;
-    try {
-      doc = new DOMParser().parseFromString(String(text || ""), "application/xml");
-    } catch (e) {
-      return null;
+  function decodeXmlEntities(str) {
+    if (!str || str.indexOf("&") === -1) return str || "";
+    return str.replace(/&(?:#x([0-9a-fA-F]+)|#(\d+)|(amp|lt|gt|quot|apos));/g, (match, hex, dec, named) => {
+      if (named) {
+        if (named === "amp") return "&";
+        if (named === "lt") return "<";
+        if (named === "gt") return ">";
+        if (named === "quot") return '"';
+        if (named === "apos") return "'";
+      }
+      const code = hex ? parseInt(hex, 16) : parseInt(dec, 10);
+      if (Number.isFinite(code) && code >= 0 && code <= 0x10ffff) {
+        try {
+          return String.fromCodePoint(code);
+        } catch (e) {
+          return match;
+        }
+      }
+      return match;
+    });
+  }
+
+  function createXmlNode(tagName, attrs) {
+    return {
+      tagName,
+      attrs,
+      children: [],
+      childNodes: [],
+      hasAttribute(k) {
+        return Object.prototype.hasOwnProperty.call(attrs, k);
+      },
+      getAttribute(k) {
+        return Object.prototype.hasOwnProperty.call(attrs, k) ? attrs[k] : null;
+      }
+    };
+  }
+
+  function parseXmlFallback(source) {
+    let str = String(source || "");
+    if (str.charCodeAt(0) === 0xfeff) str = str.slice(1);
+    const len = str.length;
+    let pos = 0;
+    const root = createXmlNode("#document", {});
+    const stack = [root];
+
+    while (pos < len) {
+      const lt = str.indexOf("<", pos);
+      if (lt === -1) {
+        const tail = str.slice(pos);
+        if (tail) stack[stack.length - 1].childNodes.push(decodeXmlEntities(tail));
+        break;
+      }
+      if (lt > pos) {
+        stack[stack.length - 1].childNodes.push(decodeXmlEntities(str.slice(pos, lt)));
+      }
+      pos = lt;
+
+      if (str.startsWith("<!--", pos)) {
+        const end = str.indexOf("-->", pos + 4);
+        if (end === -1) return null;
+        pos = end + 3;
+        continue;
+      }
+      if (str.startsWith("<![CDATA[", pos)) {
+        const end = str.indexOf("]]>", pos + 9);
+        if (end === -1) return null;
+        stack[stack.length - 1].childNodes.push(str.slice(pos + 9, end));
+        pos = end + 3;
+        continue;
+      }
+      if (str.startsWith("<?", pos)) {
+        const end = str.indexOf("?>", pos + 2);
+        if (end === -1) return null;
+        pos = end + 2;
+        continue;
+      }
+      if (str.startsWith("<!", pos)) {
+        const end = str.indexOf(">", pos + 2);
+        if (end === -1) return null;
+        pos = end + 1;
+        continue;
+      }
+      if (str.startsWith("</", pos)) {
+        pos += 2;
+        const closeEnd = str.indexOf(">", pos);
+        if (closeEnd === -1) return null;
+        const closeName = str.slice(pos, closeEnd).trim();
+        if (!closeName || stack.length <= 1) return null;
+        const top = stack.pop();
+        if (top.tagName !== closeName) return null;
+        pos = closeEnd + 1;
+        continue;
+      }
+
+      pos += 1;
+      const nameStart = pos;
+      while (pos < len && !/[\s/>]/.test(str[pos])) pos++;
+      const tagName = str.slice(nameStart, pos);
+      if (!tagName || !/^[A-Za-z_][\w:.-]*$/.test(tagName)) return null;
+
+      const attrs = {};
+      let selfClosing = false;
+      while (pos < len) {
+        while (pos < len && /\s/.test(str[pos])) pos++;
+        if (pos >= len) return null;
+        if (str[pos] === ">") {
+          pos += 1;
+          break;
+        }
+        if (str[pos] === "/" && str[pos + 1] === ">") {
+          selfClosing = true;
+          pos += 2;
+          break;
+        }
+        const attrStart = pos;
+        while (pos < len && !/[\s=/>]/.test(str[pos])) pos++;
+        const attrName = str.slice(attrStart, pos);
+        if (!attrName) return null;
+        while (pos < len && /\s/.test(str[pos])) pos++;
+        let attrVal = "";
+        if (str[pos] === "=") {
+          pos += 1;
+          while (pos < len && /\s/.test(str[pos])) pos++;
+          const quote = str[pos];
+          if (quote !== '"' && quote !== "'") return null;
+          pos += 1;
+          const valStart = pos;
+          const valEnd = str.indexOf(quote, pos);
+          if (valEnd === -1) return null;
+          attrVal = decodeXmlEntities(str.slice(valStart, valEnd));
+          pos = valEnd + 1;
+        }
+        attrs[attrName] = attrVal;
+      }
+
+      const node = createXmlNode(tagName, attrs);
+      const parent = stack[stack.length - 1];
+      parent.children.push(node);
+      parent.childNodes.push(node);
+      if (!selfClosing) stack.push(node);
     }
-    if (!doc || (typeof doc.getElementsByTagName === "function" && doc.getElementsByTagName("parsererror").length > 0)) return null;
-    const paragraphs = Array.from(doc.getElementsByTagName("p"));
+
+    if (stack.length !== 1 || root.children.length === 0) return null;
+    return root;
+  }
+
+  function localTagName(node) {
+    const raw = String((node && (node.localName || node.tagName || node.nodeName)) || "");
+    const idx = raw.indexOf(":");
+    return (idx >= 0 ? raw.slice(idx + 1) : raw).toLowerCase();
+  }
+
+  function isIgnoredTtmlRole(node) {
+    if (!node || typeof node.getAttribute !== "function") return false;
+    const role = node.getAttribute("ttm:role") || node.getAttribute("role") || "";
+    return role === "x-bg" || role === "x-translation" || role === "x-roman";
+  }
+
+  function getElementChildren(node) {
+    if (!node) return [];
+    if (Array.isArray(node.children)) return node.children;
+    if (node.children && typeof node.children.length === "number") return Array.from(node.children);
+    if (node.childNodes && typeof node.childNodes.length === "number") {
+      return Array.from(node.childNodes).filter((n) => n && n.nodeType === 1);
+    }
+    return [];
+  }
+
+  function hasTimedDescendant(node) {
+    const kids = getElementChildren(node);
+    for (let i = 0; i < kids.length; i++) {
+      const child = kids[i];
+      if (isIgnoredTtmlRole(child)) continue;
+      if (localTagName(child) === "span" && typeof child.hasAttribute === "function" && child.hasAttribute("begin")) {
+        return true;
+      }
+      if (hasTimedDescendant(child)) return true;
+    }
+    return false;
+  }
+
+  function collectTimedSpans(node, out) {
+    const kids = getElementChildren(node);
+    for (let i = 0; i < kids.length; i++) {
+      const child = kids[i];
+      if (isIgnoredTtmlRole(child)) continue;
+      const isSpan = localTagName(child) === "span";
+      const hasBegin = isSpan && typeof child.hasAttribute === "function" && child.hasAttribute("begin");
+      if (hasBegin && !hasTimedDescendant(child)) {
+        out.push(child);
+      } else {
+        collectTimedSpans(child, out);
+      }
+    }
+  }
+
+  function getCleanTtmlText(node) {
+    if (!node) return "";
+    if (Array.isArray(node.childNodes)) {
+      let out = "";
+      for (let i = 0; i < node.childNodes.length; i++) {
+        const child = node.childNodes[i];
+        if (typeof child === "string") out += child;
+        else if (child && typeof child === "object") {
+          if (child.nodeType === 3 || child.nodeType === 4) out += child.nodeValue || "";
+          else if (!isIgnoredTtmlRole(child)) out += getCleanTtmlText(child);
+        }
+      }
+      return out;
+    }
+    if (node.childNodes && typeof node.childNodes.length === "number") {
+      let out = "";
+      for (let i = 0; i < node.childNodes.length; i++) {
+        const child = node.childNodes[i];
+        if (!child) continue;
+        if (child.nodeType === 3 || child.nodeType === 4) out += child.nodeValue || "";
+        else if (child.nodeType === 1 && !isIgnoredTtmlRole(child)) out += getCleanTtmlText(child);
+      }
+      return out;
+    }
+    const kids = getElementChildren(node);
+    if (kids.length && kids.some(isIgnoredTtmlRole)) {
+      return kids.filter((c) => !isIgnoredTtmlRole(c)).map(getCleanTtmlText).join("");
+    }
+    return node.textContent || "";
+  }
+
+  function parseTtml(text) {
+    let paragraphs = [];
+    if (typeof DOMParser === "function") {
+      let doc;
+      try {
+        doc = new DOMParser().parseFromString(String(text || ""), "application/xml");
+      } catch (e) {
+        return null;
+      }
+      if (!doc || (typeof doc.getElementsByTagName === "function" && doc.getElementsByTagName("parsererror").length > 0)) return null;
+      paragraphs = Array.from(doc.getElementsByTagName("p"));
+    } else {
+      const tree = parseXmlFallback(text);
+      if (!tree) return null;
+      let hasParserError = false;
+      const walk = (node) => {
+        const kids = getElementChildren(node);
+        for (let i = 0; i < kids.length; i++) {
+          const child = kids[i];
+          const tag = localTagName(child);
+          if (tag === "parsererror") {
+            hasParserError = true;
+            return;
+          }
+          if (tag === "p") paragraphs.push(child);
+          else walk(child);
+          if (hasParserError) return;
+        }
+      };
+      walk(tree);
+      if (hasParserError) return null;
+    }
+
     const lines = [];
+    let hasWordSpans = false;
     paragraphs.forEach((paragraph) => {
-      const timedNodes = Array.from(paragraph.getElementsByTagName("span"))
-        .filter((node) => node.hasAttribute("begin"))
-        .filter((node) => !Array.from(node.children || []).some((child) => child.hasAttribute("begin")));
-      const words = timedNodes.map((node, index) => ({
-        text: node.textContent || "",
-        start: parseTime(node.getAttribute("begin")),
-        end: parseTime(node.getAttribute("end"))
-          ?? (timedNodes[index + 1] ? parseTime(timedNodes[index + 1].getAttribute("begin")) : null)
-      }));
-      const fallbackText = paragraph.textContent || "";
+      if (isIgnoredTtmlRole(paragraph)) return;
+      const timedNodes = [];
+      collectTimedSpans(paragraph, timedNodes);
       const start = parseTime(paragraph.getAttribute("begin"));
       const end = parseTime(paragraph.getAttribute("end"));
+      const words = timedNodes.map((node, index) => ({
+        text: getCleanTtmlText(node),
+        start: parseTime(node.getAttribute("begin")),
+        end: parseTime(node.getAttribute("end"))
+          ?? (timedNodes[index + 1] ? parseTime(timedNodes[index + 1].getAttribute("begin")) : end)
+      }));
+      const fallbackText = getCleanTtmlText(paragraph);
       if (words.some((word) => word.text.trim())) {
+        hasWordSpans = true;
         lines.push({ start, end, words });
       } else if (fallbackText.trim() && start != null) {
         lines.push({ start, end: end ?? start + 2, words: [{ text: fallbackText, start, end: end ?? start + 2 }] });
       }
     });
-    return normaliseLines(lines, "AMLL TTML DB", "word");
+    return normaliseLines(lines, PROVIDER_KEY_AMLL, hasWordSpans ? "word" : "line");
   }
 
   function parseEnhancedLrc(text) {
@@ -269,7 +540,7 @@
       const end = next ? Math.max(line.start + 0.04, next.start) : line.start + 4;
       return { start: line.start, end, words: [{ text: line.text, start: line.start, end }] };
     });
-    return normaliseLines(timed, "LRCLIB syncedLyrics（逐行時間）", "line");
+    return normaliseLines(timed, tLabel("LRCLIB syncedLyrics（逐行時間）"), "line");
   }
 
   function parseLrclib(payload) {
@@ -332,7 +603,7 @@
       }
       return {
         format: val.format,
-        source: val.source,
+        source: typeof val.source === "string" ? tLabel(val.source) : val.source,
         granularity: val.granularity,
         lines
       };
@@ -536,13 +807,12 @@
       }
       return line;
     });
-    const fallbackLabel = typeof opts.localLabel === "string" && opts.localLabel ? opts.localLabel : "靜態快取";
-    const sourceName = (typeof payload.source === "string" && payload.source) ? payload.source : fallbackLabel;
+    const fallbackLabel = typeof opts.localLabel === "string" && opts.localLabel ? opts.localLabel : tLabel("靜態快取");
+    const sourceName = (typeof payload.source === "string" && payload.source) ? tLabel(payload.source) : fallbackLabel;
     const granularity = payload.granularity === "line" ? "line" : "word";
     const timed = normaliseLines(cleanLines, sourceName, granularity);
     if (!timed) return null;
-    if (typeof payload.source === "string" && payload.source) timed.source = payload.source;
-    else if (typeof opts.localLabel === "string") timed.source = opts.localLabel;
+    timed.source = sourceName;
     return timed;
   }
 
@@ -553,7 +823,7 @@
     if (pending.has(key)) return pending.get(key);
 
     const cached = readCache(song);
-    if (cached) {
+    if (cached && (!opts.wordOnly || cached.granularity === "word")) {
       notify(opts, { state: "cache", source: cached.source, granularity: cached.granularity });
       return cached;
     }
@@ -566,37 +836,65 @@
 
     const request = (async () => {
       let timed = null;
+      let localFallback = null;
+      const defaultLocalSource = typeof opts.localLabel === "string" && opts.localLabel
+        ? opts.localLabel
+        : tLabel("靜態快取");
+
       if (localUrl) {
-        const localSource = typeof opts.localLabel === "string" ? opts.localLabel : "靜態快取";
-        notify(opts, { state: "loading", source: localSource });
+        notify(opts, { state: "loading", source: defaultLocalSource });
         const payload = await fetchJson(localUrl, { timeoutMs: (opts && opts.timeoutMs) || 7000 });
-        timed = normaliseLocalPayload(payload, opts);
-        if (timed) {
-          writeCache(song, timed);
-          notify(opts, {
-            state: "ready",
-            source: timed.source || (typeof opts.localLabel === "string" ? opts.localLabel : "靜態快取"),
-            granularity: timed.granularity
-          });
-          return timed;
-        }
-        if (typeof navigator !== "undefined" && navigator.onLine === false) {
+        const localTimed = normaliseLocalPayload(payload, opts);
+        if (localTimed) {
+          if (localTimed.granularity === "word") {
+            writeCache(song, localTimed);
+            notify(opts, {
+              state: "ready",
+              source: localTimed.source || defaultLocalSource,
+              granularity: localTimed.granularity
+            });
+            return localTimed;
+          }
+          localFallback = localTimed;
+          if (typeof navigator !== "undefined" && navigator.onLine === false) {
+            if (opts.wordOnly) {
+              notify(opts, { state: "offline" });
+              return null;
+            }
+            writeCache(song, localFallback);
+            notify(opts, {
+              state: "ready",
+              source: localFallback.source || defaultLocalSource,
+              granularity: localFallback.granularity
+            });
+            return localFallback;
+          }
+        } else if (typeof navigator !== "undefined" && navigator.onLine === false) {
           notify(opts, { state: "offline" });
           return null;
         }
       }
 
       if (opts.workerUrl) {
-        notify(opts, { state: "loading", source: PROVIDER_ORDER[0] });
+        notify(opts, { state: "loading", source: tLabel(PROVIDER_KEY_MULTI) });
         timed = await fetchWorker(song, opts);
       }
       if (!timed) {
-        notify(opts, { state: opts.workerUrl ? "fallback" : "loading", source: PROVIDER_ORDER[1] });
-        timed = await fetchAmll(song, opts);
+        notify(opts, { state: opts.workerUrl ? "fallback" : "loading", source: PROVIDER_KEY_AMLL });
+        const amllTimed = await fetchAmll(song, opts);
+        if (amllTimed && (amllTimed.granularity === "word" || !localFallback)) {
+          timed = amllTimed;
+        }
       }
-      if (!timed) {
-        notify(opts, { state: "fallback", source: PROVIDER_ORDER[2] });
+      if (!timed && localFallback && !opts.wordOnly) {
+        timed = localFallback;
+      }
+      if (!timed && !opts.wordOnly) {
+        notify(opts, { state: "fallback", source: tLabel(PROVIDER_KEY_LRCLIB) });
         timed = await fetchLrclib(song, opts);
+      }
+      if (opts.wordOnly && timed && timed.granularity !== "word") {
+        timed = null;
       }
       if (timed) {
         writeCache(song, timed);

@@ -223,6 +223,7 @@ export function createImmersion({ scene, camera, U, st, front, trussY, zBack, ve
     });
     dust = new Points(dustGeo, dustMat);
     dust.frustumCulled = false;
+    dust.layers.set(2);
     root.add(dust);
 
     // ── 2. 舞台低空乾冰／冷藍薄霧（2 層，Balanced 降為 1 層，Performance 關閉）──
@@ -306,6 +307,7 @@ export function createImmersion({ scene, camera, U, st, front, trussY, zBack, ve
     blinders = new Mesh(blindGeo, blindMat);
     blinders.frustumCulled = false;
     blinders.renderOrder = 4;
+    blinders.layers.set(2);
     root.add(blinders);
 
     // ── 5. 第一人稱手中手燈（My Penlight，掛在鏡頭右下角，只於座位開演時顯示）──

@@ -7,7 +7,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
-import { tokensToRomaji, applyRuby } from "./kana.mjs";
+import { tokensToRomaji, tokenizeWithRuby } from "./kana.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const require = createRequire(import.meta.url);
@@ -35,7 +35,7 @@ for (const b of [...LYRICS, ...LIVE_LYRICS]) {
   const m = out[key] || {};
   for (const l of b.lyrics || []) {
     if (!l.jp || !isJa(l.jp) || m[l.jp] !== undefined) continue;
-    m[l.jp] = over[b.id]?.[l.jp] ?? over[key]?.[l.jp] ?? tokensToRomaji(tk.tokenize(applyRuby(l.jp)));
+    m[l.jp] = over[b.id]?.[l.jp] ?? over[key]?.[l.jp] ?? tokensToRomaji(tokenizeWithRuby(tk, l.jp));
     n++;
   }
   if (Object.keys(m).length) out[key] = m;

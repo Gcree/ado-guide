@@ -89,6 +89,8 @@
       estimated: ["structure.count", "structure.depth", "structure.axis", "finish.roof"]
     },
     levels: { "1F": { y: 0 } },
+    // 可動階段席椅色（Kotobuki Seating LIMS 納入事例）：黑色椅身搭配銀色座號牌；坐進座位才用，俯瞰維持樓層色
+    seatColors: { rules: [{ colors: ["#242830"] }] },
     blocks: [
       side(1, "E", "C", -12.5), side(2, "E", "B", 22.8), side(3, "E", "A", 61.8),
       side(1, "W", "C", -12.5), side(2, "W", "B", 22.8), side(3, "W", "A", 61.8),

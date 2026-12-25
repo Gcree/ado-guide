@@ -1,6 +1,7 @@
 // 看台椅子的實際顏色：讀 venue.seatColors，只有查得到照片或文字來源的館才有（出處在 research/venue/<id>.json）。
 // 俯瞰看的是樓層色塊，坐進座位、從入口走過去、Ado 視角才換成這份；沒有資料的館兩邊都用樓層色。
 //   rules 由上往下第一條符合的算數：
+//     prefix       區名開頭符合（例：林口 "Y" 黃、"O" 橙、"L" 藍）
 //     a: [小, 大]  這一區的中心離本壘（+z）方位幾度，左右對稱取絕對值（0 正後方、180 舞台那端）；整區用同一條
 //     colors       一個顏色，或好幾個不規則混在一起
 //     patch: [排, 號]  混色時幾排 × 幾號算同一塊（不寫就是一張椅子一個顏色）
@@ -24,7 +25,7 @@ export function seatColorOf(venue, seats) {
   }
   for (const [block, [x, z, n]] of sum) {
     const a = Math.abs(Math.atan2(x / n - cx, z / n - cz)) * 180 / Math.PI;
-    ruleOf.set(block, spec.rules.find(r => !r.a || (a >= r.a[0] && a <= r.a[1])));
+    ruleOf.set(block, spec.rules.find(r => (!r.prefix || block.startsWith(r.prefix)) && (!r.a || (a >= r.a[0] && a <= r.a[1]))));
   }
   return s => {
     if (s.kind === "floor") return null;

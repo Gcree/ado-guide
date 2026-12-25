@@ -51,26 +51,59 @@ export function which(cmd) {
 // 命令列只會放我們自己寫的那一句話；確認裡面沒有殼層特殊字元，才能安全地交給 cmd.exe
 const SAFE_ARG = /^[\w .,:/\\=+-]*$/;
 
-function spawnCli(argv, { cwd, timeoutSec }) {
+function terminateChild(p, forceMs = 3000) {
+  if (!p || p.killed || p.exitCode !== null || p.signalCode !== null) return;
+  try { p.kill("SIGTERM"); } catch { try { p.kill(); } catch {} }
+  const killTimer = setTimeout(() => {
+    if (p.exitCode === null && p.signalCode === null) {
+      try { p.kill("SIGKILL"); } catch {}
+    }
+  }, forceMs);
+  killTimer.unref?.();
+  p.once("close", () => clearTimeout(killTimer));
+}
+
+function spawnCli(argv, { cwd, timeoutSec, signal }) {
+  if (signal?.aborted) return Promise.resolve({ code: -1, out: "", err: "作業已取消", aborted: true });
   const exe = which(argv[0]);
-  if (!exe) return Promise.resolve({ code: -1, out: "", err: `找不到指令 ${argv[0]}` });
+  if (!exe) return Promise.resolve({ code: -1, out: "", err: `找不到指令 ${argv[0]}`, aborted: false });
   let cmd = exe, args = argv.slice(1), opts = { cwd, windowsHide: true };
   if (process.platform === "win32" && /\.(cmd|bat)$/i.test(exe)) {
-    if (!SAFE_ARG.test(exe)) return Promise.resolve({ code: -1, out: "", err: `執行檔路徑含有 cmd.exe 會誤解的字元：${exe}` });
+    if (!SAFE_ARG.test(exe)) return Promise.resolve({ code: -1, out: "", err: `執行檔路徑含有 cmd.exe 會誤解的字元：${exe}`, aborted: false });
     const bad = args.find(a => !SAFE_ARG.test(a));
-    if (bad) return Promise.resolve({ code: -1, out: "", err: `參數含有 cmd.exe 會誤解的字元：${bad}` });
+    if (bad) return Promise.resolve({ code: -1, out: "", err: `參數含有 cmd.exe 會誤解的字元：${bad}`, aborted: false });
     cmd = process.env.ComSpec || "cmd.exe";
     args = ["/d", "/s", "/c", `"${[`"${exe}"`, ...args.map(a => (/\s/.test(a) ? `"${a}"` : a))].join(" ")}"`];
     opts.windowsVerbatimArguments = true;
   }
   return new Promise(resolve => {
     const p = spawn(cmd, args, { ...opts, env: { ...process.env, NO_COLOR: "1" }, stdio: ["ignore", "pipe", "pipe"] });
-    let out = "", err = "", done = false;
-    const timer = setTimeout(() => { if (!done) { err += `\n超過 ${timeoutSec} 秒，已停止`; p.kill(); } }, timeoutSec * 1000);
+    let out = "", err = "", done = false, aborted = false;
+    const onAbort = () => {
+      if (done) return;
+      aborted = true;
+      err += "\n作業已取消";
+      terminateChild(p);
+    };
+    if (signal) {
+      if (signal.aborted) {
+        onAbort();
+      } else {
+        signal.addEventListener("abort", onAbort, { once: true });
+      }
+    }
+    const timer = setTimeout(() => { if (!done) { err += `\n超過 ${timeoutSec} 秒，已停止`; terminateChild(p); } }, timeoutSec * 1000);
+    const finish = code => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      if (signal) signal.removeEventListener("abort", onAbort);
+      resolve({ code, out, err, aborted });
+    };
     p.stdout.on("data", d => (out += d));
     p.stderr.on("data", d => (err += d));
-    p.on("error", e => { done = true; clearTimeout(timer); resolve({ code: -1, out, err: err + e.message }); });
-    p.on("close", code => { done = true; clearTimeout(timer); resolve({ code, out, err }); });
+    p.on("error", e => { err += e.message; finish(-1); });
+    p.on("close", code => finish(code));
   });
 }
 
@@ -103,7 +136,11 @@ export function extractJson(text, isWanted) {
 }
 
 // 跑一次：說明寫進 jobDir/request.md，要求結果寫到 jobDir/result.json，也印在標準輸出
-export async function runAgentJob({ command, jobDir, instructions, isWanted, timeoutSec = 180 }) {
+export async function runAgentJob({ command, jobDir, instructions, isWanted, timeoutSec = 180, signal }) {
+  const log = path.join(jobDir, "cli.log");
+  if (signal?.aborted) {
+    return { ok: false, aborted: true, data: null, via: null, code: -1, secs: 0, stdoutEmpty: true, err: "作業已取消", log };
+  }
   fs.mkdirSync(jobDir, { recursive: true });
   const resultFile = path.join(jobDir, "result.json");
   fs.rmSync(resultFile, { force: true });
@@ -112,12 +149,15 @@ export async function runAgentJob({ command, jobDir, instructions, isWanted, tim
   const prompt = "Read the file request.md and do exactly what it says. Reply with the JSON only.";
   const argv = command.map(a => a.replace("{prompt}", prompt));
   const t0 = Date.now();
-  const r = await spawnCli(argv, { cwd: jobDir, timeoutSec });
+  const r = await spawnCli(argv, { cwd: jobDir, timeoutSec, signal });
   const secs = Math.round((Date.now() - t0) / 100) / 10;
-  fs.writeFileSync(path.join(jobDir, "cli.log"), `$ ${argv.join(" ")}\nexit ${r.code}，${secs} 秒\n\n--- stdout ---\n${r.out}\n\n--- stderr ---\n${r.err}\n`);
+  fs.writeFileSync(log, `$ ${argv.join(" ")}\nexit ${r.code}，${secs} 秒${r.aborted ? "（已取消）" : ""}\n\n--- stdout ---\n${r.out}\n\n--- stderr ---\n${r.err}\n`);
+  if (r.aborted || signal?.aborted) {
+    return { ok: false, aborted: true, data: null, via: null, code: r.code, secs, stdoutEmpty: !r.out.trim(), err: "作業已取消", log };
+  }
   let data = extractJson(r.out, isWanted), via = "stdout";
   if (!data && fs.existsSync(resultFile)) { data = extractJson(fs.readFileSync(resultFile, "utf8"), isWanted); via = "result.json"; }
-  return { ok: !!data, data, via: data ? via : null, code: r.code, secs, stdoutEmpty: !r.out.trim(), err: r.err.trim().split("\n").slice(-5).join("\n"), log: path.join(jobDir, "cli.log") };
+  return { ok: !!data, aborted: false, data, via: data ? via : null, code: r.code, secs, stdoutEmpty: !r.out.trim(), err: r.err.trim().split("\n").slice(-5).join("\n"), log };
 }
 
 // ── 試用：拿一首已經有翻譯的歌的前幾句，請每個工具翻一次，對照現有的中文 ──

@@ -627,7 +627,10 @@ test("tools/visitor-worker: GET/POST counting, INITIAL_COUNT, CORS allowlist, an
   const req = (method, origin = "https://ado.kuti.cc", path = "/") =>
     new Request("https://ado-visits.example.workers.dev" + path, {
       method,
-      headers: origin ? { Origin: origin } : {}
+      headers: {
+        "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+        ...(origin ? { Origin: origin } : {})
+      }
     });
 
   const g0 = await worker.fetch(req("GET"), env);
@@ -675,7 +678,10 @@ test("tools/visitor-worker: batches KV writes, never rolls back, and survives KV
   const req = method =>
     new Request("https://ado-visits.example.workers.dev/api/visit", {
       method,
-      headers: { Origin: "https://ado.kuti.cc" }
+      headers: {
+        Origin: "https://ado.kuti.cc",
+        "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+      }
     });
 
   // Cold start: first POST flushes immediately so single low-traffic visits aren't lost

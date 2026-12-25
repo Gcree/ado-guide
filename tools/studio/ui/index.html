@@ -238,6 +238,11 @@
   </dialog>
 
   <div class="ctx" id="ctx" hidden></div>
+  <div class="job-bar" id="jobBar" hidden role="status" aria-live="polite">
+    <svg class="ic spin"><use href="#i-loader"/></svg>
+    <span id="jobMsg">處理中…</span>
+    <button class="btn outline" id="btnCancelJob" type="button">取消</button>
+  </div>
   <div class="toast" id="toast" hidden></div>
   <script src="app.js"></script>
 </body>

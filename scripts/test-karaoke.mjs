@@ -614,4 +614,311 @@ console.log("Test 19: load(song, { localUrl }) fetches localUrl first even offli
   }
 }
 
+// 20. Node-side parseTtml() pure-JS XML parser fallback (no DOMParser)
+console.log("Test 20: Node-side parseTtml() word spans, nested spans, x-bg filtering, entities, timestamps, malformed XML");
+{
+  const prevDOMParser = globalThis.DOMParser;
+  try {
+    delete globalThis.DOMParser;
+    assert.equal(typeof globalThis.DOMParser, "undefined", "DOMParser must be absent for Node fallback test");
+
+    const ttml = `<?xml version="1.0" encoding="UTF-8"?>
+<!-- sample AMLL TTML -->
+<tt xmlns="http://www.w3.org/ns/ttml" xmlns:ttm="http://www.w3.org/ns/ttml#metadata">
+  <body>
+    <div>
+      <p begin="00:01.000" end="00:04.500">
+        <span begin="00:01.000" end="00:02.000"><span begin="00:01.000" end="00:01.500">た</span><span begin="00:01.500" end="00:02.000">ち</span></span>
+        <span begin="2s" end="3500ms">まち</span>
+        <span ttm:role="x-bg" begin="00:03.500" end="00:04.500"><span begin="00:03.500" end="00:04.000">(Hey!)</span></span>
+        <span ttm:role="x-translation" xml:lang="zh-Hant">轉眼之間</span>
+        <span ttm:role="x-roman">tachimachi</span>
+      </p>
+      <p begin='00:01:02.500' end='00:01:05.000'>
+        <span begin='00:01:02.500'>Rock &amp; Roll &lt;3&gt; &quot;A&apos;s&quot; &#12354;&#x3044; &amp;lt;</span>
+        <span begin='00:01:04.000'>go</span>
+      </p>
+      <p ttm:role="x-bg" begin="00:01:06.000" end="00:01:07.000">
+        <span begin="00:01:06.000" end="00:01:07.000">(skipped bg paragraph)</span>
+      </p>
+    </div>
+  </body>
+</tt>`;
+    const parsed = karaoke.parseTtml(ttml);
+    assert.ok(parsed, "Node-side parseTtml must parse valid TTML");
+    assert.equal(parsed.format, "timed-lyrics-v1");
+    assert.equal(parsed.source, "AMLL TTML DB");
+    assert.equal(parsed.granularity, "word");
+    assert.equal(parsed.lines.length, 2, "x-bg paragraph must be skipped");
+
+    // Line 0: nested spans flattened to leaves, x-bg/x-translation/x-roman excluded
+    const l0 = parsed.lines[0];
+    assert.equal(l0.words.length, 3, "Must extract only 3 main leaf timed spans");
+    assert.deepEqual(l0.words.map(w => w.text), ["た", "ち", "まち"]);
+    assert.equal(l0.words[0].start, 1.0);
+    assert.equal(l0.words[0].end, 1.5);
+    assert.equal(l0.words[1].start, 1.5);
+    assert.equal(l0.words[1].end, 2.0);
+    assert.equal(l0.words[2].start, 2.0);
+    assert.equal(l0.words[2].end, 3.5);
+    assert.ok(!l0.text.includes("Hey") && !l0.text.includes("轉眼") && !l0.text.includes("tachimachi"));
+
+    // Line 1: XML entities (named + decimal + hex + single-pass), hh:mm:ss.mmm, implicit end times
+    const l1 = parsed.lines[1];
+    assert.equal(l1.words.length, 2);
+    assert.equal(l1.words[0].text, `Rock & Roll <3> "A's" あい &lt;`);
+    assert.equal(l1.words[0].start, 62.5);
+    assert.equal(l1.words[0].end, 64.0, "Implicit end should infer from next span begin");
+    assert.equal(l1.words[1].text, "go");
+    assert.equal(l1.words[1].start, 64.0);
+    assert.equal(l1.words[1].end, 65.0, "Last span without end should infer from paragraph end");
+
+    // Line-only TTML (no timed spans) -> granularity: "line"
+    const lineOnlyTtml = `<tt><body><div><p begin="00:05.00" end="00:08.00">Line &amp; Only<span ttm:role="x-bg">(bg)</span></p></div></body></tt>`;
+    const parsedLineOnly = karaoke.parseTtml(lineOnlyTtml);
+    assert.ok(parsedLineOnly);
+    assert.equal(parsedLineOnly.granularity, "line");
+    assert.equal(parsedLineOnly.lines.length, 1);
+    assert.equal(parsedLineOnly.lines[0].text, "Line & Only");
+
+    // Malformed XML / parsererror -> null
+    assert.equal(karaoke.parseTtml("<tt><p>unclosed</tt>"), null, "Mismatched closing tag must return null");
+    assert.equal(karaoke.parseTtml("<parsererror>bad</parsererror>"), null, "parsererror must return null");
+    assert.equal(karaoke.parseTtml("plain text without xml"), null, "Non-XML must return null");
+    assert.equal(karaoke.parseTtml(""), null, "Empty input must return null");
+  } finally {
+    if (prevDOMParser !== undefined) globalThis.DOMParser = prevDOMParser;
+  }
+}
+
+// 21. DOMParser path parity: x-bg filtering matches Node fallback
+console.log("Test 21: DOMParser path skips ttm:role=\"x-bg\" spans");
+{
+  const prevDOMParser = globalThis.DOMParser;
+  const makeNode = (tag, attrs = {}, text = "", children = []) => ({
+    tagName: tag,
+    attributes: attrs,
+    children,
+    textContent: text || children.map(c => c.textContent).join(""),
+    hasAttribute: k => Object.hasOwn(attrs, k),
+    getAttribute: k => (Object.hasOwn(attrs, k) ? attrs[k] : null),
+    getElementsByTagName: t => {
+      const out = [];
+      const walk = list => list.forEach(c => {
+        if (c.tagName === t) out.push(c);
+        if (c.children) walk(c.children);
+      });
+      walk(children);
+      return out;
+    }
+  });
+  try {
+    globalThis.DOMParser = class MockBgDOMParser {
+      parseFromString() {
+        const bgInner = makeNode("span", { begin: "00:02.00", end: "00:02.80" }, "(bg)");
+        const bgOuter = makeNode("span", { "ttm:role": "x-bg", begin: "00:02.00", end: "00:02.80" }, "", [bgInner]);
+        const p = makeNode("p", { begin: "00:01.00", end: "00:03.00" }, "", [
+          makeNode("span", { begin: "00:01.00", end: "00:02.00" }, "メイン"),
+          bgOuter
+        ]);
+        const root = makeNode("tt", {}, "", [p]);
+        return { getElementsByTagName: tag => root.getElementsByTagName(tag) };
+      }
+    };
+    const res = karaoke.parseTtml("<tt/>");
+    assert.ok(res);
+    assert.equal(res.lines.length, 1);
+    assert.equal(res.lines[0].words.length, 1);
+    assert.equal(res.lines[0].words[0].text, "メイン");
+  } finally {
+    if (prevDOMParser === undefined) delete globalThis.DOMParser;
+    else globalThis.DOMParser = prevDOMParser;
+  }
+}
+
+// 22. Line-only static cache upgrade to word-level AMLL + clean fallback
+console.log("Test 22: Line-only static cache does NOT block word-level AMLL, falls back cleanly on miss/offline");
+{
+  const prevLSDesc = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  const prevNavDesc = Object.getOwnPropertyDescriptor(globalThis, "navigator");
+  const prevFetch = globalThis.fetch;
+  const prevDOMParser = globalThis.DOMParser;
+  const store = new Map();
+  const mockStorage = {
+    get length() { return store.size; },
+    key: i => Array.from(store.keys())[i] ?? null,
+    getItem: k => (store.has(k) ? store.get(k) : null),
+    setItem: (k, v) => { store.set(String(k), String(v)); },
+    removeItem: k => { store.delete(String(k)); },
+    clear: () => { store.clear(); }
+  };
+  const lineStaticPayload = {
+    format: "timed-lyrics-v1",
+    source: "LRCLIB syncedLyrics（逐行時間）",
+    granularity: "line",
+    lines: [
+      { start: 1.0, end: 3.0, text: "たちまち", words: [{ text: "たちまち", start: 1.0, end: 3.0 }] }
+    ]
+  };
+  const amllWordTtml = `<tt><body><div><p begin="00:01.00" end="00:03.00"><span begin="00:01.00" end="00:02.00">たち</span><span begin="00:02.00" end="00:03.00">まち</span></p></div></body></tt>`;
+
+  try {
+    delete globalThis.DOMParser;
+    Object.defineProperty(globalThis, "localStorage", { value: mockStorage, configurable: true, writable: true });
+    Object.defineProperty(globalThis, "navigator", { value: { onLine: true }, configurable: true, writable: true });
+
+    // 22a. Line-only static cache + AMLL word-level hit -> upgrades to word-level AMLL without hitting LRCLIB
+    const callsA = [];
+    globalThis.fetch = async (url) => {
+      const u = String(url);
+      callsA.push(u);
+      if (u.includes("/karaoke/upgrade-hit.json")) {
+        return { ok: true, status: 200, json: async () => lineStaticPayload };
+      }
+      if (u.includes("api.amll.dev/v1/lyrics/search")) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ status: 200, data: { items: [{ id: "amll-42", musicName: "UpgradeHit", artists: ["Ado"] }] } })
+        };
+      }
+      if (u.includes("api.amll.dev/v1/lyrics/get")) {
+        return { ok: true, status: 200, json: async () => ({ status: 200, data: { lyrics: amllWordTtml } }) };
+      }
+      throw new Error(`Unexpected fetch URL in 22a: ${u}`);
+    };
+    const upgraded = await karaoke.load(
+      { id: "upgrade-hit", ja: "UpgradeHit", dur: 180 },
+      { localUrl: "https://local.test/karaoke/upgrade-hit.json" }
+    );
+    assert.ok(upgraded, "Must return upgraded word-level lyrics");
+    assert.equal(upgraded.granularity, "word", "Line-only static cache must upgrade to AMLL word-level");
+    assert.equal(upgraded.source, "AMLL TTML DB");
+    assert.equal(upgraded.lines[0].words.length, 2);
+    assert.ok(!callsA.some(u => u.includes("lrclib.net")), "Must not hit LRCLIB after AMLL hit");
+
+    // 22b. Line-only static cache + AMLL miss -> falls back cleanly to static line cache (without hitting LRCLIB)
+    const callsB = [];
+    const statusesB = [];
+    globalThis.fetch = async (url) => {
+      const u = String(url);
+      callsB.push(u);
+      if (u.includes("/karaoke/upgrade-miss.json")) {
+        return { ok: true, status: 200, json: async () => lineStaticPayload };
+      }
+      if (u.includes("api.amll.dev/v1/lyrics/search")) {
+        return { ok: true, status: 200, json: async () => ({ status: 200, data: { items: [] } }) };
+      }
+      throw new Error(`Unexpected fetch URL in 22b (should use static line fallback instead of LRCLIB): ${u}`);
+    };
+    const fallback = await karaoke.load(
+      { id: "upgrade-miss", ja: "UpgradeMiss", dur: 180 },
+      { localUrl: "https://local.test/karaoke/upgrade-miss.json", onStatus: ev => statusesB.push(ev) }
+    );
+    assert.ok(fallback, "Must fall back to line-only static cache when AMLL misses");
+    assert.equal(fallback.granularity, "line");
+    assert.equal(fallback.lines[0].text, "たちまち");
+    assert.ok(callsB.some(u => u.includes("api.amll.dev")), "Must attempt AMLL before falling back to line cache");
+    assert.ok(!callsB.some(u => u.includes("lrclib.net")), "Must not waste a call to LRCLIB when static line cache exists");
+    assert.ok(statusesB.some(s => s.state === "ready" && s.granularity === "line"));
+
+    // 22c. Offline + line-only static cache -> returns static cache immediately without calling AMLL
+    Object.defineProperty(globalThis, "navigator", { value: { onLine: false }, configurable: true, writable: true });
+    const callsC = [];
+    globalThis.fetch = async (url) => {
+      const u = String(url);
+      callsC.push(u);
+      if (u.includes("/karaoke/upgrade-offline.json")) {
+        return { ok: true, status: 200, json: async () => lineStaticPayload };
+      }
+      throw new Error(`Must not call external API offline: ${u}`);
+    };
+    const offlineLine = await karaoke.load(
+      { id: "upgrade-offline", ja: "UpgradeOffline", dur: 180 },
+      { localUrl: "https://local.test/karaoke/upgrade-offline.json" }
+    );
+    assert.ok(offlineLine, "Offline line-only static cache must still be returned");
+    assert.equal(offlineLine.granularity, "line");
+    assert.equal(callsC.length, 1);
+
+    // 22d. wordOnly: true skips LRCLIB and returns null when AMLL misses
+    Object.defineProperty(globalThis, "navigator", { value: { onLine: true }, configurable: true, writable: true });
+    const callsD = [];
+    globalThis.fetch = async (url) => {
+      const u = String(url);
+      callsD.push(u);
+      if (u.includes("api.amll.dev/v1/lyrics/search")) {
+        return { ok: true, status: 200, json: async () => ({ status: 200, data: { items: [] } }) };
+      }
+      throw new Error(`wordOnly must not hit LRCLIB: ${u}`);
+    };
+    const wordOnlyMiss = await karaoke.load({ id: "word-only-miss", ja: "WordOnlyMiss", dur: 180 }, { wordOnly: true });
+    assert.equal(wordOnlyMiss, null, "wordOnly must return null when no word-level source matches");
+    assert.ok(!callsD.some(u => u.includes("lrclib.net")));
+  } finally {
+    if (prevDOMParser !== undefined) globalThis.DOMParser = prevDOMParser;
+    if (prevLSDesc) Object.defineProperty(globalThis, "localStorage", prevLSDesc);
+    else delete globalThis.localStorage;
+    if (prevNavDesc) Object.defineProperty(globalThis, "navigator", prevNavDesc);
+    else delete globalThis.navigator;
+    if (prevFetch === undefined) delete globalThis.fetch;
+    else globalThis.fetch = prevFetch;
+  }
+}
+
+// 23. Provider label localization with ADO_I18N + safe Node fallback
+console.log("Test 23: Provider label localization uses ADO_I18N in browser and falls back cleanly in Node");
+{
+  const prevDocDesc = Object.getOwnPropertyDescriptor(globalThis, "document");
+  const prevI18nDesc = Object.getOwnPropertyDescriptor(globalThis, "ADO_I18N");
+  try {
+    // Node default (no document / ADO_I18N) -> Chinese fallback
+    const nodeLrc = karaoke.parseLrclib({ syncedLyrics: "[00:01.00] テスト" });
+    assert.equal(nodeLrc.source, "LRCLIB syncedLyrics（逐行時間）");
+
+    // Browser EN mode with ADO_I18N
+    Object.defineProperty(globalThis, "document", {
+      value: { documentElement: { dataset: { lang: "en" } } },
+      configurable: true,
+      writable: true
+    });
+    Object.defineProperty(globalThis, "ADO_I18N", {
+      value: {
+        en: {
+          "QQ 音樂 QRC": "QQ Music QRC",
+          "開源多來源（{0}）": "Open sources ({0})",
+          "LRCLIB syncedLyrics（逐行時間）": "LRCLIB syncedLyrics (line-timed)",
+          "開源來源": "Open source"
+        }
+      },
+      configurable: true,
+      writable: true
+    });
+    const enLrc = karaoke.parseLrclib({ syncedLyrics: "[00:01.00] テスト" });
+    assert.equal(enLrc.source, "LRCLIB syncedLyrics (line-timed)");
+
+    const enQq = karaoke.normaliseBeautifulLyrics({
+      Type: "Syllable",
+      Source: { Provider: "qqmusic" },
+      Content: [{ Type: "Vocal", Lead: { StartTime: 1, EndTime: 2, Syllables: [{ Text: "a", StartTime: 1, EndTime: 2 }] } }]
+    });
+    assert.equal(enQq.source, "QQ Music QRC");
+
+    const enCustom = karaoke.normaliseBeautifulLyrics({
+      Type: "Syllable",
+      Source: { Provider: "custom-src" },
+      Content: [{ Type: "Vocal", Lead: { StartTime: 1, EndTime: 2, Syllables: [{ Text: "a", StartTime: 1, EndTime: 2 }] } }]
+    });
+    assert.equal(enCustom.source, "Open sources (custom-src)");
+
+    const enDefaultSrc = karaoke.normaliseLines([{ start: 1, end: 2, words: [{ text: "a", start: 1, end: 2 }] }], "", "word");
+    assert.equal(enDefaultSrc.source, "Open source");
+  } finally {
+    if (prevDocDesc) Object.defineProperty(globalThis, "document", prevDocDesc);
+    else delete globalThis.document;
+    if (prevI18nDesc) Object.defineProperty(globalThis, "ADO_I18N", prevI18nDesc);
+    else delete globalThis.ADO_I18N;
+  }
+}
+
 console.log("All unit and integration test suites passed successfully!");

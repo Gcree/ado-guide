@@ -914,51 +914,223 @@
   // 這個人（站或坐）頭頂、肩膀離座位地板多高：坐著頭頂約是身高的 74%（跟 3D 人偶一樣），頭＋脖子約 27cm
   const bodyOf = (h, stand) => { const top = stand ? h : h * 0.74; return { top, shoulder: top - 0.27 }; };
 
+  // 遮擋空間索引（WeakMap 快取於 seats 陣列）：
+  //   1. crowdHeights：按需計算並快取每個座位的 crowdHeight，避免熱區圖或連續查詢重複跑雜湊與對數
+  //   2. byBase：以 adoBase (x, z) 為原點做 1440 格極角分桶，且每桶依離 adoBase 距離 r 遞增排序；
+  //      剪影半寬 0.22m＋人肩半寬 0.22m = 0.44m，故只掃射線 ±0.45m 張開的桶，並在 r 超出時提早跳出
+  const OCC_BINS = 1440;
+  const OCC_TAU = Math.PI * 2;
+  const OCC_BIN_W = OCC_TAU / OCC_BINS;
+  const OCC_CORRIDOR = 0.45;
+  const occCache = new WeakMap();
+  // 共用暫存緩衝（避免每次查詢配置陣列）
+  let occCap = 256;
+  let occNX = new Float64Array(occCap), occNY = new Float64Array(occCap), occNZ = new Float64Array(occCap);
+  let occNTop = new Float64Array(occCap), occNSh = new Float64Array(occCap);
+  function growOccBuf() {
+    occCap *= 2;
+    const grow = a => { const b = new Float64Array(occCap); b.set(a); return b; };
+    occNX = grow(occNX); occNY = grow(occNY); occNZ = grow(occNZ);
+    occNTop = grow(occNTop); occNSh = grow(occNSh);
+  }
+  function occEntry(seats) {
+    let e = occCache.get(seats);
+    if (!e || e.len !== seats.length) {
+      e = { len: seats.length, crowdH: null, byBase: new Map() };
+      occCache.set(seats, e);
+    }
+    return e;
+  }
+  function occIndex(seats, ax, az) {
+    const entry = occEntry(seats);
+    const key = `${ax},${az}`;
+    let idx = entry.byBase.get(key);
+    if (idx) return { entry, idx };
+
+    const n = seats.length;
+    const inner = [];
+    const outerIdx = new Uint32Array(n);
+    const outerR = new Float32Array(n);
+    const outerBin = new Uint16Array(n);
+    const counts = new Uint32Array(OCC_BINS);
+    let nOut = 0, minR = Infinity;
+    for (let i = 0; i < n; i++) {
+      const p = seats[i];
+      const rx = p.x - ax, rz = p.z - az;
+      const r = Math.hypot(rx, rz);
+      if (r <= 0.5) {
+        inner.push(i);
+        continue;
+      }
+      if (r < minR) minR = r;
+      let b = Math.floor(((Math.atan2(rx, rz) + Math.PI) / OCC_TAU) * OCC_BINS);
+      if (b >= OCC_BINS) b = OCC_BINS - 1;
+      else if (b < 0) b = 0;
+      outerIdx[nOut] = i;
+      outerR[nOut] = r;
+      outerBin[nOut] = b;
+      counts[b]++;
+      nOut++;
+    }
+    const start = new Uint32Array(OCC_BINS + 1);
+    for (let b = 0; b < OCC_BINS; b++) start[b + 1] = start[b] + counts[b];
+    const fill = start.slice();
+    const order = new Uint32Array(nOut);
+    const rs = new Float32Array(nOut);
+    for (let k = 0; k < nOut; k++) {
+      const pos = fill[outerBin[k]]++;
+      order[pos] = outerIdx[k];
+      rs[pos] = outerR[k];
+    }
+    // 每桶座位數極少，插入排序依 r 遞增排列，查詢即可在超出距離時直接 break
+    for (let b = 0; b < OCC_BINS; b++) {
+      const lo = start[b], hi = start[b + 1];
+      for (let i = lo + 1; i < hi; i++) {
+        const rv = rs[i], iv = order[i];
+        let j = i - 1;
+        while (j >= lo && rs[j] > rv) {
+          rs[j + 1] = rs[j];
+          order[j + 1] = order[j];
+          j--;
+        }
+        rs[j + 1] = rv;
+        order[j + 1] = iv;
+      }
+    }
+    const xs = new Float32Array(nOut);
+    const ys = new Float32Array(nOut);
+    const zs = new Float32Array(nOut);
+    for (let k = 0; k < nOut; k++) {
+      const p = seats[order[k]];
+      xs[k] = p.x; ys[k] = p.y; zs[k] = p.z;
+    }
+    idx = { inner, start, order, rs, xs, ys, zs, minR };
+    if (entry.byBase.size >= 8) entry.byBase.clear();
+    entry.byBase.set(key, idx);
+    return { entry, idx };
+  }
+
   // 遮擋：籠子裡的 Ado（腳在 adoBase、寬 0.44m、高 1.6m）被前面觀眾擋住幾 %
   //   從眼睛往剪影打 5 × 12 條視線，算有幾條碰到人：人是直立的柱子，頭（半徑 10cm）＋肩膀以下（半寬 22cm）
   //   前面的人會晃、你的頭也會偏：眼睛在正中、往左、往右 15cm（opts.lean）各算一次取平均
   //   opts：heightOf(seat) 那個人的身高、stand 大家站著還是坐著、skip(seat) 沒有人的座位（舞台後方不賣的區）
   function occlusion(seats, me, eye, adoBase, opts = {}) {
     const lean = opts.lean || [-0.15, 0, 0.15];
-    const hx = adoBase[0] - me.x, hz = adoBase[2] - me.z, hl = Math.hypot(hx, hz) || 1;
+    const ax = adoBase[0], ay = adoBase[1], az = adoBase[2];
+    const hx = ax - me.x, hz = az - me.z, hl = Math.hypot(hx, hz) || 1;
+    const { entry, idx } = occIndex(seats, ax, az);
+    const heightOf = opts.heightOf || null;
+    const useCrowdCache = heightOf === crowdHeight;
+    let crowdH = null;
+    if (useCrowdCache) {
+      crowdH = entry.crowdH || (entry.crowdH = new Float32Array(seats.length));
+    }
+    const stand = opts.stand !== false;
+    const skip = opts.skip || null;
     let blocked = 0, n = 0;
-    for (const d of lean) {
-      const m = occludedFrom(seats, me, [me.x + (hz / hl) * d, me.y + eye, me.z - (hx / hl) * d], adoBase, opts);
-      m.forEach(b => { n++; if (b) blocked++; });
+    for (let li = 0; li < lean.length; li++) {
+      const d = lean[li];
+      blocked += occludedCount(seats, me, me.x + (hz / hl) * d, me.y + eye, me.z - (hx / hl) * d, ax, ay, az, idx, heightOf, useCrowdCache, crowdH, stand, skip);
+      n += 60;
     }
     return Math.round((blocked / n) * 100);
   }
-  function occludedFrom(seats, me, E, adoBase, opts) {
-    const heightOf = opts.heightOf || (() => 1.65), stand = opts.stand !== false, skip = opts.skip || (() => false);
-    const hx = adoBase[0] - E[0], hz = adoBase[2] - E[2], hl = Math.hypot(hx, hz) || 1;
+  function occludedCount(seats, me, ex, ey, ez, ax, ay, az, idx, heightOf, useCrowdCache, crowdH, stand, skip) {
+    const hx = ax - ex, hz = az - ez, hl = Math.hypot(hx, hz) || 1;
     const ux = hx / hl, uz = hz / hl;                     // 水平視線方向
-    // 擋得到的人：在你和 Ado 之間、離水平視線 1m 以內
-    const near = [];
-    for (const p of seats) {
-      if (p === me || skip(p)) continue;
-      const dx = p.x - E[0], dz = p.z - E[2], along = dx * ux + dz * uz;
+    let nNear = 0;
+
+    const { inner, start, order, rs, xs, ys, zs, minR } = idx;
+    for (let i = 0; i < inner.length; i++) {
+      const si = inner[i], p = seats[si];
+      const dx = p.x - ex, dz = p.z - ez;
+      const along = dx * ux + dz * uz;
       if (along <= 0.05 || along >= hl) continue;
-      if (Math.abs(dx * uz - dz * ux) > 1) continue;
-      near.push({ x: p.x, y: p.y, z: p.z, ...bodyOf(heightOf(p), stand) });
+      if (Math.abs(dx * uz - dz * ux) > OCC_CORRIDOR) continue;
+      if (p === me || (skip && skip(p))) continue;
+      let h;
+      if (!heightOf) h = 1.65;
+      else if (useCrowdCache) {
+        h = crowdH[si];
+        if (!h) { h = crowdHeight(p); crowdH[si] = h; }
+      } else h = heightOf(p);
+      const top = stand ? h : h * 0.74;
+      if (nNear >= occCap) growOccBuf();
+      occNX[nNear] = p.x; occNY[nNear] = p.y; occNZ[nNear] = p.z;
+      occNTop[nNear] = top; occNSh[nNear] = top - 0.27;
+      nNear++;
     }
-    const mask = [];
-    for (let c = 0; c < 5; c++) {
-      const off = (c / 4 - 0.5) * 0.44;
-      const tx = adoBase[0] + uz * off, tz = adoBase[2] - ux * off;  // 剪影的寬度方向跟視線垂直
-      for (let r = 0; r < 12; r++) {
-        const ty = adoBase[1] + 0.05 + (r / 11) * 1.5;
-        const Dx = tx - E[0], Dy = ty - E[1], Dz = tz - E[2], dd = Dx * Dx + Dz * Dz;
-        let hit = false;
-        for (const q of near) {
-          const t = ((q.x - E[0]) * Dx + (q.z - E[2]) * Dz) / dd;
-          if (t <= 0 || t >= 1) continue;
-          const perp = Math.hypot(E[0] + t * Dx - q.x, E[2] + t * Dz - q.z), y = E[1] + t * Dy - q.y;
-          if ((y <= q.top && y >= q.shoulder && perp < 0.1) || (y < q.shoulder && perp < 0.22)) { hit = true; break; }
+
+    if (minR < Infinity) {
+      const eAng = Math.atan2(ex - ax, ez - az);
+      const maxDelta = Math.asin(Math.min(1, OCC_CORRIDOR / minR));
+      const halfSpan = Math.min(Math.floor(OCC_BINS / 4), Math.ceil(maxDelta / OCC_BIN_W) + 1);
+      const centerBin = Math.floor(((eAng + Math.PI) / OCC_TAU) * OCC_BINS);
+      const rCapBase = hl + OCC_CORRIDOR;
+      for (let db = -halfSpan; db <= halfSpan; db++) {
+        let bin = (centerBin + db) % OCC_BINS;
+        if (bin < 0) bin += OCC_BINS;
+        const lo = start[bin], hi = start[bin + 1];
+        if (lo === hi) continue;
+        const absDb = db < 0 ? -db : db;
+        const delta = absDb > 1 ? (absDb - 1) * OCC_BIN_W : 0;
+        const rLim = delta > 0 ? Math.min(rCapBase, OCC_CORRIDOR / Math.sin(delta)) : rCapBase;
+        for (let k = lo; k < hi; k++) {
+          if (rs[k] > rLim) break;
+          const px = xs[k], pz = zs[k];
+          const dx = px - ex, dz = pz - ez;
+          const along = dx * ux + dz * uz;
+          if (along <= 0.05 || along >= hl) continue;
+          const perp = dx * uz - dz * ux;
+          if (perp > OCC_CORRIDOR || perp < -OCC_CORRIDOR) continue;
+          const si = order[k], p = seats[si];
+          if (p === me || (skip && skip(p))) continue;
+          let h;
+          if (!heightOf) h = 1.65;
+          else if (useCrowdCache) {
+            h = crowdH[si];
+            if (!h) { h = crowdHeight(p); crowdH[si] = h; }
+          } else h = heightOf(p);
+          const top = stand ? h : h * 0.74;
+          if (nNear >= occCap) growOccBuf();
+          occNX[nNear] = px; occNY[nNear] = ys[k]; occNZ[nNear] = pz;
+          occNTop[nNear] = top; occNSh[nNear] = top - 0.27;
+          nNear++;
         }
-        mask.push(hit);
       }
     }
-    return mask;
+
+    if (!nNear) return 0;
+
+    // 每一欄（c = 0..4）水平視線固定，t 與水平偏移 p2 與 12 個高度點無關：對每位擋線人只算一次，
+    // 求出該欄最高被擋到的剪影高度後直接計算 12 個高度點中有幾點落於下方
+    let blocked = 0;
+    const tyBase = ay + 0.05, tyStep = 1.5 / 11;
+    for (let c = 0; c < 5; c++) {
+      const off = (c / 4 - 0.5) * 0.44;
+      const Dx = ax + uz * off - ex, Dz = az - ux * off - ez;
+      const invDD = 1 / (Dx * Dx + Dz * Dz);
+      let maxH = -Infinity, inclusive = false;
+      for (let q = 0; q < nNear; q++) {
+        const t = ((occNX[q] - ex) * Dx + (occNZ[q] - ez) * Dz) * invDD;
+        if (t <= 0 || t >= 1) continue;
+        const rx = ex + t * Dx - occNX[q], rz = ez + t * Dz - occNZ[q];
+        const p2 = rx * rx + rz * rz;
+        if (p2 >= 0.0484) continue;
+        const headHit = p2 < 0.01;
+        const tyLim = ey + (occNY[q] + (headHit ? occNTop[q] : occNSh[q]) - ey) / t;
+        if (tyLim > maxH || (tyLim === maxH && headHit)) {
+          maxH = tyLim;
+          inclusive = headHit;
+        }
+      }
+      if (maxH === -Infinity) continue;
+      for (let r = 0; r < 12; r++) {
+        const ty = tyBase + r * tyStep;
+        if (inclusive ? ty <= maxH : ty < maxH) blocked++;
+      }
+    }
+    return blocked;
   }
 
   // 一區的代表座位：離這區所有座位重心最近的那一席（分享預覽圖、每區分享頁用）

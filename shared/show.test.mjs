@@ -92,3 +92,44 @@ test("整首沒逐句標記：自由跟節奏；應援還在整理：不做動�
   assert.equal(hold.tagged, false);
   assert.equal(SHOW.prepare({}).pen.length, 1, "沒有手燈色時用藍色");
 });
+
+test("邊界條件：空歌詞、重疊應援句、無拍點／即時模式、高潮於 t=0", () => {
+  // 空 lines
+  const empty = SHOW.prepare({ pen: ["#02b4f5"], beat: [120, 0, 1], lines: [] });
+  assert.equal(SHOW.lineAt(empty, 5), -1);
+  assert.equal(SHOW.cueAt(empty, 5, -1), "free");
+  const sEmpty = SHOW.createShow({ lines: [] }).step(10, true, 0.016);
+  assert.equal(sEmpty.line, -1);
+  assert.equal(sEmpty.fire, false);
+
+  // 重疊句子：後一句開始時切換到後一句；acts 同時有 listen 與其他動作時 listen 優先
+  const overlap = SHOW.prepare({
+    pen: ["#5d9dfe", "#ff4a5a"],
+    beat: [128, 0, 1],
+    lines: [
+      { time: 10, duration: 8, jp: "第一句", acts: ["clap"] },
+      { time: 12, duration: 4, jp: "第二句重疊", acts: ["jump"] },
+      { time: 20, duration: 5, jp: "安靜聽優先", acts: ["listen", "sing"] }
+    ]
+  });
+  assert.equal(SHOW.lineAt(overlap, 11), 0);
+  assert.equal(SHOW.lineAt(overlap, 13), 1);
+  assert.equal(SHOW.cueAt(overlap, 13, 1), "jump");
+  assert.equal(SHOW.lineAt(overlap, 17), -1, "第二句結束後不回退到已過的前一句");
+  assert.equal(SHOW.cueAt(overlap, 22, 2), "listen");
+
+  // 無拍點（beat: null 或 bpm=0）的即時模式運作正常、不產生 NaN
+  const noBeat = SHOW.createShow({
+    pen: ["#5d9dfe", "#f2efe8", "#ff4a5a"],
+    beat: [0, 0, 0],
+    climax: 0,
+    lines: [{ time: 0, jp: "Live!", acts: ["clap"] }]
+  });
+  const st0 = noBeat.step(0, true, 0.016);
+  assert.equal(st0.fire, true, "climax = 0 開播立刻噴火");
+  assert.equal(st0.climax, true);
+  assert.ok(Number.isFinite(st0.hit) && Number.isFinite(st0.clapPulse) && Number.isFinite(st0.swing));
+  const stLive = noBeat.step(4.5, true, 0.05);
+  assert.equal(stLive.fire, false);
+  assert.equal(stLive.colIdx, 1, "沒拍點時每 4 秒換色");
+});

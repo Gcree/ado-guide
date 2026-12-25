@@ -12,6 +12,10 @@ import { collectVenueArch } from "./arch.js";
 import { roofY as calcRoofY } from "./roof.js";
 import { boardMatrix, collectBoards } from "./boards.js";
 import { seatColorOf } from "./seatcolor.js";
+import { buildCartTrack } from "./fx/venue-fx.js";
+import { placeSigns } from "./signs.js";
+import { buildVenueShell } from "./shell.js";
+import { Group, Scene, Texture } from "three";
 
 const require = createRequire(import.meta.url);
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -186,14 +190,115 @@ for (const id of ["ariake-arena", "asue-arena-osaka", "port-messe-nagoya", "ntsu
   });
 }
 
-test("實際椅色：有資料的館每張看台椅都對得到顏色，沒資料的館不套", () => {
+test("實際椅色：全站 9 座場館都有參考椅色，每張看台椅都對得到有效色碼", () => {
   for (const id of VENUES) {
     const { venue, seats } = setup(id), of = seatColorOf(venue, seats);
-    if (!venue.seatColors) { assert.equal(of, null, id); continue; }
+    assert.ok(venue.seatColors && of, `${id} 應設定 seatColors`);
     for (const s of seats) {
       const hex = of(s);
       if (s.kind === "floor") assert.equal(hex, null);
       else assert.match(hex || "", /^#[0-9a-f]{6}$/, `${id} ${s.block}-${s.row}-${s.num}`);
     }
+  }
+});
+
+test("安可跑道台車（venue-fx buildCartTrack）：日產與世運全程避開所有地板席並維持在場地內", () => {
+  for (const id of ["kaohsiung-national-stadium", "nissan-stadium"]) {
+    const { venue, prod, seats, zStage } = setup(id);
+    const floor = seats.filter(s => s.kind === "floor");
+    const area = V.area(venue, prod);
+    const front = zStage(prod.stage.setback + prod.stage.d);
+    const track = buildCartTrack({ venue, seats, front, zBack: area.z1 });
+    assert.ok(Number.isFinite(track.total) && track.total > 200, `${id} 跑道長度合理`);
+    let minFloorDist = Infinity;
+    for (let i = 0; i < 200; i++) {
+      const p = track.at(i / 200);
+      assert.ok(Number.isFinite(p.x) && Number.isFinite(p.z) && Number.isFinite(p.yaw), `${id} 第 ${i} 點座標有效`);
+      assert.ok(V.onFloor(venue, p.x, p.z, 0.5), `${id} 第 ${i} 點 (${p.x.toFixed(1)}, ${p.z.toFixed(1)}) 超出場地邊界`);
+      for (const s of floor) {
+        const d = Math.hypot(s.x - p.x, s.z - p.z);
+        if (d < minFloorDist) minFloorDist = d;
+      }
+    }
+    assert.ok(minFloorDist >= 1.2, `${id} 台車離地板席最近只有 ${minFloorDist.toFixed(2)}m，可能撞入地板席`);
+  }
+});
+
+test("露天棚頂 openDeg：世運開口內無棚頂、日產全圈封閉", () => {
+  for (const id of ["kaohsiung-national-stadium", "nissan-stadium"]) {
+    const { venue, prod, seats, zStage, big } = setup(id);
+    const arch = collectVenueArch({ venue, prod, seats, zStage, big });
+    assert.ok(arch.canopies.length > 0, `${id} 有產生棚頂`);
+    const openDeg = venue.shell.canopy.openDeg || 0;
+    if (openDeg > 0) {
+      for (const m of arch.canopies) {
+        const x = m.elements[12], z = m.elements[14];
+        const ang = Math.abs(Math.atan2(x, -z)) * 180 / Math.PI;
+        assert.ok(ang >= openDeg - 5, `${id} 棚頂 (${x.toFixed(1)}, ${z.toFixed(1)}) 落在開口 ±${openDeg}° 內 (${ang.toFixed(1)}°)`);
+      }
+    }
+  }
+});
+
+test("區號牌（signs.js）與場館外殼（shell.js）：9 館皆無 NaN 頂點或無效矩陣", () => {
+  const prevDoc = globalThis.document;
+  globalThis.document = {
+    createElement() {
+      return {
+        width: 0, height: 0,
+        getContext() {
+          return {
+            fillStyle: "", globalAlpha: 1,
+            fillRect() {},
+            createImageData(w, h) { return { data: new Uint8ClampedArray(w * h * 4) }; },
+            putImageData() {}
+          };
+        }
+      };
+    }
+  };
+  try {
+    for (const id of VENUES) {
+      const { venue, prod, seats, big } = setup(id);
+      const behind = new Set(V.layout(venue, prod).behind || []);
+      const signs = placeSigns({ seats, behind, big, openRoof: !!venue.shell.roof.open });
+      assert.ok(signs.length > 0, `${id} 應產生區號牌`);
+      for (const sg of signs) {
+        for (const k of ["x", "y", "z", "w", "h", "yaw"]) {
+          assert.ok(Number.isFinite(sg[k]), `${id} sign ${sg.block}.${k} 不是有限數值`);
+        }
+        assert.ok(sg.w > 0 && sg.h > 0, `${id} sign ${sg.block} 尺寸應為正`);
+      }
+
+      const scene = new Scene();
+      const ceilingGroup = new Group();
+      scene.add(ceilingGroup);
+      buildVenueShell({
+        scene, venue, big, mobile: false, ceilingGroup,
+        roofY: (x, z) => calcRoofY(venue, x, z),
+        wallPanelTexture: () => new Texture()
+      });
+      let meshCount = 0;
+      scene.traverse(obj => {
+        if (!obj.geometry) return;
+        meshCount++;
+        const pos = obj.geometry.attributes && obj.geometry.attributes.position;
+        if (pos) {
+          for (let i = 0; i < pos.array.length; i++) {
+            assert.ok(Number.isFinite(pos.array[i]), `${id} shell 頂點 ${i} 為 NaN/Infinity`);
+          }
+        }
+        if (obj.isInstancedMesh && obj.instanceMatrix) {
+          const arr = obj.instanceMatrix.array;
+          for (let i = 0; i < obj.count * 16; i++) {
+            assert.ok(Number.isFinite(arr[i]), `${id} shell instanceMatrix[${i}] 為 NaN/Infinity`);
+          }
+        }
+      });
+      assert.ok(meshCount > 0, `${id} shell 應建立幾何物件`);
+    }
+  } finally {
+    if (prevDoc === undefined) delete globalThis.document;
+    else globalThis.document = prevDoc;
   }
 });

@@ -79,7 +79,7 @@ function hasFascia({ r0, t0, t1 }, w, clear) {
 }
 
 // 每區（同區同樓層）挑前排最寬、前面放得下的那一段放一塊
-function placeSigns({ seats, behind, big, openRoof }) {
+export function placeSigns({ seats, behind, big, openRoof }) {
   const parts = standParts(seats), clear = seatGrid(seats), sc = Math.sqrt(big);
   const best = new Map();
   for (const part of parts) {
