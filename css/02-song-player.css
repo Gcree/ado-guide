@@ -1803,6 +1803,7 @@
   color: var(--text);
 }
 
+/* route-css:end */
 
 .log {
   border: 0;
@@ -1902,6 +1903,7 @@
   stroke-linejoin: round;
 }
 
+/* route-css:start song */
 /* 動作字卡：不蓋住 MV 和歌詞。畫面四周亮起這首的螢光棒顏色，中下方一張字卡寫出要做的事（手機貼在影片下方） */
 .cueframe {
   position: fixed;

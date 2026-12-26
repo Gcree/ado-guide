@@ -697,12 +697,16 @@
   opacity: 1;
 }
 
+/* route-css:end */
+/* route-css:start venue,venue-list */
 /* 示意場館（Ado 沒有在這裡的場次）：座位卡場館名下面一行小字說明；標籤換成粉紅，跟「預測」分開 */
 .venue-tag.is-demo,
 .venue-disclaimer.is-demo strong {
   background: color-mix(in srgb, #f472b6 22%, transparent);
   color: #f9a8d4;
 }
+/* route-css:end */
+/* route-css:start venue */
 
 .vf-demo-note {
   margin: 2px 8px 4px;
