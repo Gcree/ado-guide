@@ -1922,12 +1922,18 @@ await test("像素 Ado 與倒數強化：多色跟拍變色、高潮閃星、主
     document.getElementById("tool-cue-sound").click();
   });
   await page.waitForFunction(() => window.__cueN === 1);   // 打開時試響一聲
-  // CI 雙核 4 併發下 132 BPM 的 0.3 拍窗僅 136ms，改以 0.5× 速播放加倍幀容忍度（273ms）避免共享 VM 偶發掉幀漏拍
-  const cueBeats = await page.evaluate(() => { window.__yt.setPlaybackRate(0.5); window.__yt.seekTo(114.6); window.__yt.playVideo(); return document.getElementById("tool-cue-sound").getAttribute("aria-pressed"); });
-  assert.equal(cueBeats, "true");
-  await page.waitForFunction(() => window.__yt.getCurrentTime() > 117);
+  // 逐拍驗證倒數第 4、3、2、1 拍（show idx=33 起點 116.8s、132 BPM -> 每拍 60/132s）：避免共享 CI VM 單幀卡頓跳過整段 1.8s 區間
+  assert.equal(await page.getAttribute("#tool-cue-sound", "aria-pressed"), "true");
+  const P = 60 / 132;
+  for (const beatLeft of [4, 3, 2, 1]) {
+    const before = await page.evaluate(() => window.__cueN);
+    const tBeat = 116.8 - beatLeft * P + 0.03;
+    await page.evaluate(t => { window.__yt.seekTo(t); window.__yt.playVideo(); }, tBeat);
+    await page.waitForFunction(n => window.__cueN === n, before + 1);
+    await page.evaluate(() => window.__yt.pauseVideo());
+  }
   assert.equal(await page.evaluate(() => window.__cueN) - 1, 4, "倒數 4 拍應各響一聲");
-  await page.evaluate(() => { window.__yt.setPlaybackRate(1); document.getElementById("tool-cue-sound").click(); });
+  await page.evaluate(() => document.getElementById("tool-cue-sound").click());
 
   // 3. 副歌高潮（show CLIMAX = 154.95s, 雙色橙黄）：出現 .is-climax 且 --pen 跟拍變色
   const pens = new Set();
