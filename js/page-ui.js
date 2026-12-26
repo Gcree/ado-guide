@@ -842,5 +842,90 @@
     }
     document.addEventListener("visibilitychange",function(){if(!document.hidden&&!reduce&&!interacted)kickCam();});
   }
+  // 官方公演與入場須知 Carousel：支援按鈕、分頁點、滑鼠拖曳、鍵盤左右鍵與原生橫向滑動同步
+  var tnCar=document.getElementById("tourNoticeCar");
+  if(tnCar){
+    var tnTrack=tnCar.querySelector(".tn-track");
+    var tnCards=[].slice.call(tnCar.querySelectorAll(".tour-notice-card"));
+    var tnDots=[].slice.call(tnCar.querySelectorAll(".tn-dot"));
+    var tnPrev=tnCar.querySelector(".tn-prev");
+    var tnNext=tnCar.querySelector(".tn-next");
+    if(tnTrack&&tnCards.length){
+      tnCar.classList.add("is-live");
+      var tnIdx=0,tnTick=0,tnLock=0;
+      var tnSyncUi=function(idx){
+        tnIdx=idx;
+        tnCards.forEach(function(c,i){c.classList.toggle("is-on",i===idx);});
+        tnDots.forEach(function(d,i){
+          var on=i===idx;
+          d.classList.toggle("is-on",on);
+          if(on)d.setAttribute("aria-current","true");
+          else d.removeAttribute("aria-current");
+        });
+      };
+      var tnGo=function(idx){
+        var n=tnCards.length;
+        idx=((idx%n)+n)%n;
+        tnLock=reduce?0:performance.now()+520;
+        tnSyncUi(idx);
+        var target=tnCards[idx];
+        var left=Math.max(0,target.offsetLeft-tnTrack.offsetLeft);
+        tnTrack.scrollTo({left:left,behavior:reduce?"auto":"smooth"});
+      };
+      var tnMeasure=function(){
+        tnTick=0;
+        if(performance.now()<tnLock)return;
+        var sl=tnTrack.scrollLeft,best=0,bestD=1e9,base=tnTrack.offsetLeft;
+        var maxScroll=tnTrack.scrollWidth-tnTrack.clientWidth;
+        if(maxScroll>0&&sl>=maxScroll-4){tnSyncUi(tnCards.length-1);return;}
+        for(var i=0;i<tnCards.length;i++){
+          var d=Math.abs((tnCards[i].offsetLeft-base)-sl);
+          if(d<bestD){bestD=d;best=i;}
+        }
+        if(best!==tnIdx)tnSyncUi(best);
+      };
+      tnTrack.addEventListener("scroll",function(){if(!tnTick)tnTick=requestAnimationFrame(tnMeasure);},{passive:true});
+      tnTrack.addEventListener("wheel",function(){tnLock=0;},{passive:true});
+      tnTrack.addEventListener("touchstart",function(){tnLock=0;},{passive:true});
+      if(tnPrev)tnPrev.addEventListener("click",function(){tnGo(tnIdx-1);});
+      if(tnNext)tnNext.addEventListener("click",function(){tnGo(tnIdx+1);});
+      tnDots.forEach(function(d){d.addEventListener("click",function(){tnGo(+d.getAttribute("data-go")||0);});});
+      tnCar.addEventListener("keydown",function(e){
+        if(e.key==="ArrowLeft"){e.preventDefault();tnGo(tnIdx-1);}
+        else if(e.key==="ArrowRight"){e.preventDefault();tnGo(tnIdx+1);}
+      });
+      // 電腦滑鼠拖曳滑動（不干擾卡片內連結點擊）
+      var tnDrag=null;
+      tnTrack.addEventListener("pointerdown",function(e){
+        if(e.pointerType!=="mouse"||e.button!==0||e.target.closest("a,button"))return;
+        tnDrag={x:e.clientX,sl:tnTrack.scrollLeft,id:e.pointerId,moved:0};
+        tnTrack.classList.add("is-drag");
+        try{tnTrack.setPointerCapture(e.pointerId);}catch(err){}
+      });
+      tnTrack.addEventListener("pointermove",function(e){
+        if(!tnDrag||e.pointerId!==tnDrag.id)return;
+        var dx=e.clientX-tnDrag.x;
+        tnDrag.moved=Math.max(tnDrag.moved,Math.abs(dx));
+        tnTrack.scrollLeft=tnDrag.sl-dx;
+      });
+      var tnEndDrag=function(e){
+        if(!tnDrag||(e&&e.pointerId!==undefined&&e.pointerId!==tnDrag.id))return;
+        var moved=tnDrag.moved;
+        tnDrag=null;
+        tnTrack.classList.remove("is-drag");
+        if(moved>6)tnMeasure();
+      };
+      tnTrack.addEventListener("pointerup",tnEndDrag);
+      tnTrack.addEventListener("pointercancel",tnEndDrag);
+      // 點擊旁邊半透明的下一張／上一張卡片直接切過去
+      tnCards.forEach(function(c,i){
+        c.addEventListener("click",function(e){
+          if(i===tnIdx||e.target.closest("a,button"))return;
+          tnGo(i);
+        });
+      });
+      tnSyncUi(0);
+    }
+  }
   SH.registerSw();
 })();
