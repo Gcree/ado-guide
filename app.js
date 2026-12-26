@@ -2,11 +2,8 @@
   "use strict";
   const SHARED = window.ADO_SHARED || {};
   const SETLIST = window.ADO_SETLIST || {};
-  const PENLIGHT = window.ADO_PENLIGHT || {};
   const SHELL = window.ADO_SHELL || {};
   const PLAYER = window.ADO_PLAYER || {};
-  const PIP_MOD = window.ADO_PIP || {};
-  const HOME_HERO = window.ADO_HOME_HERO || {};
 
   // ── 語言：<html data-lang> 由建置寫入（zh／en／ja）；文字以中文原文當 key 查 i18n.js 的字典，查不到就顯示中文
   // ROOT：英文、日文版在 /en/、/jp/ 底下，歌詞檔、更新日誌這些共用檔案要往上一層找
@@ -4394,8 +4391,8 @@
 
   if (toolImmersive) toolImmersive.addEventListener("click", toggleImmersive);
 
-  // ── 歌詞子母畫面小窗（js/pip.js：Document PiP ＋ Canvas PiP 備援） ──
-  pip = PIP_MOD.createPipController({
+  // ── 歌詞子母畫面小窗（js/pip.js 按需動態載入：Document PiP ＋ Canvas PiP 備援） ──
+  const pipDeps = {
     T, esc, ACT, mainAct, gapActOf,
     getSong: () => S,
     isSongVisible: () => !songV.hidden,
@@ -4413,7 +4410,39 @@
     play,
     pause,
     toast
-  });
+  };
+  let pipPromise = null;
+  function initPip(mod) {
+    if (pip) return pip;
+    if (!mod || !mod.createPipController) return null;
+    pip = mod.createPipController(pipDeps);
+    if (S && !songV.hidden) pip.prepare();
+    return pip;
+  }
+  function ensurePip() {
+    if (pip) return Promise.resolve(pip);
+    if (window.ADO_PIP && window.ADO_PIP.createPipController) return Promise.resolve(initPip(window.ADO_PIP));
+    if (pipPromise) return pipPromise;
+    const src = document.documentElement.dataset.pipJs || `${ROOT}js/pip.js`;
+    pipPromise = loadScript(src).then(() => {
+      if (!window.ADO_PIP || !window.ADO_PIP.createPipController) { pipPromise = null; return null; }
+      return initPip(window.ADO_PIP);
+    });
+    return pipPromise;
+  }
+  function togglePip() {
+    if (pip) { pip.toggle(); return; }
+    ensurePip().then(ctrl => { if (ctrl) ctrl.toggle(); });
+  }
+  if (window.ADO_PIP && window.ADO_PIP.createPipController) {
+    initPip(window.ADO_PIP);
+  } else {
+    const onLazyPipClick = () => { if (!pip) togglePip(); };
+    const toolPipBtnEl = document.getElementById("toolPipBtn");
+    const toolPipMenuBtnEl = document.getElementById("toolPipMenuBtn");
+    if (toolPipBtnEl) toolPipBtnEl.addEventListener("click", onLazyPipClick);
+    if (toolPipMenuBtnEl) toolPipMenuBtnEl.addEventListener("click", onLazyPipClick);
+  }
 
   document.querySelectorAll("[data-tool]").forEach(b => b.addEventListener("click", () => {
     const k = b.dataset.tool;
@@ -4640,19 +4669,37 @@
     };
   }
 
-  const lampClient = PENLIGHT.createPenlightClient
-    ? PENLIGHT.createPenlightClient({ url: "ws://127.0.0.1:51730/ado", throttleMs: 200, onState: handleLampState })
-    : createFallbackLampClient(handleLampState);
+  let lampClient = null;
+  let penlightPromise = null;
+  function ensurePenlight() {
+    if (window.ADO_PENLIGHT && window.ADO_PENLIGHT.createPenlightClient) return Promise.resolve(window.ADO_PENLIGHT);
+    if (penlightPromise) return penlightPromise;
+    const src = document.documentElement.dataset.penlightJs || `${ROOT}js/penlight.js`;
+    penlightPromise = loadScript(src).then(() => {
+      if (!window.ADO_PENLIGHT) penlightPromise = null;
+      return window.ADO_PENLIGHT || null;
+    });
+    return penlightPromise;
+  }
+  function getOrCreateLampClient(mod) {
+    if (lampClient) return lampClient;
+    lampClient = mod && mod.createPenlightClient
+      ? mod.createPenlightClient({ url: "ws://127.0.0.1:51730/ado", throttleMs: 200, onState: handleLampState })
+      : createFallbackLampClient(handleLampState);
+    return lampClient;
+  }
 
   function lampDisconnect(sendStop) {
-    lampClient.setEnabled(false);
-    lampClient.disconnect(sendStop ? { v: 1, type: "stop" } : undefined);
+    if (lampClient) {
+      lampClient.setEnabled(false);
+      lampClient.disconnect(sendStop ? { v: 1, type: "stop" } : undefined);
+    }
     setLampStatus("", false);
     lampLastSent = null;
   }
 
   function lampStop() {
-    if (lampClient.isConnected()) {
+    if (lampClient && lampClient.isConnected()) {
       lampClient.sendImmediate({ v: 1, type: "stop" });
     }
     lampLastSent = null;
@@ -4660,8 +4707,17 @@
 
   function lampConnect() {
     if (!TOOL.lamp || matchMedia("(pointer: coarse)").matches) return;
-    lampClient.setEnabled(true);
-    lampClient.connect();
+    if (lampClient) {
+      lampClient.setEnabled(true);
+      lampClient.connect();
+      return;
+    }
+    ensurePenlight().then(mod => {
+      if (!TOOL.lamp || matchMedia("(pointer: coarse)").matches) return;
+      const client = getOrCreateLampClient(mod);
+      client.setEnabled(true);
+      client.connect();
+    });
   }
 
   function currentCue(t) {
@@ -4703,7 +4759,7 @@
   const mod4 = k => ((k % 4) + 4) % 4;
 
   function lampFrame(t, playing) {
-    if (!TOOL.lamp || !lampClient.isConnected()) return;
+    if (!TOOL.lamp || !lampClient || !lampClient.isConnected()) return;
     if (!S || songV.hidden) return;
 
     const nowWall = performance.now();
@@ -4886,7 +4942,7 @@
       toggleLoop();
     } else if (e.key === "p" || e.key === "P") {
       e.preventDefault();
-      if (pip) pip.toggle();
+      togglePip();
     } else if (e.key === " " || e.key === "k" || e.key === "K") {
       if (e.target.closest("button, summary, a") && e.key === " ") return;
       e.preventDefault(); isPlaying() ? pause() : play();
@@ -5059,13 +5115,15 @@
     if (quietNav) { quietNav = false; pendingMorphEl = null; route(); } else transition(route, cls);
   });
 
-  // ── 首頁主視覺（js/home-hero.js）：CD 圖示、斜線輪播、新手須知 3D 輪播、巡演倒數 ──
-  const homeHero = HOME_HERO.createHomeHero({
-    SONGS, homeV, songV, reduce, T, esc, penOf, PENC,
-    tapPlay, route,
-    setQuietNav: v => { quietNav = v; }
-  });
-  heroShow = () => homeHero.show();
+  // ── 首頁主視覺（js/home-hero.js，僅首頁載入）：CD 圖示、斜線輪播、新手須知 3D 輪播、巡演倒數 ──
+  const homeHero = window.ADO_HOME_HERO && window.ADO_HOME_HERO.createHomeHero
+    ? window.ADO_HOME_HERO.createHomeHero({
+      SONGS, homeV, songV, reduce, T, esc, penOf, PENC,
+      tapPlay, route,
+      setQuietNav: v => { quietNav = v; }
+    })
+    : null;
+  heroShow = () => { if (homeHero) homeHero.show(); };
 
   // ── 首頁新手須知：行前注意事項的勾選框（委派給 ADO_SHELL.initGuideCheck，與新手須知頁共用「guide-check」） ──
   {

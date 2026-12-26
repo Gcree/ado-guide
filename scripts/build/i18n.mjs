@@ -1,5 +1,5 @@
 // 多語系建置：執行期字典精簡、HTML 模板翻譯、導覽列、hreflang、頁面包裝與多語 manifest
-import { FRONTEND_SCRIPTS, PAGE_UI_SCRIPTS, hash, mustReplace } from "./assets.mjs";
+import { FRONTEND_SCRIPTS, HOME_EXTRA_SCRIPTS, PAGE_UI_SCRIPTS, SONGS_EXTRA_SCRIPTS, hash, mustReplace } from "./assets.mjs";
 
 // 語言：dir 是網址前綴；hreflang 給搜尋引擎分辨語言；網址用 jp/，語言代碼照標準寫 ja
 export const LANGS = [
@@ -100,7 +100,16 @@ export function buildRuntimeKeySet({ read, SONGS, SERIES, LYRICS, LYRICS_LIVE, T
     }
   }
 
-  const allScriptPaths = [...new Set([...FRONTEND_SCRIPTS, ...PAGE_UI_SCRIPTS, "js/share-card.js", "karaoke-sources.js"])];
+  const allScriptPaths = [...new Set([
+    ...FRONTEND_SCRIPTS,
+    ...SONGS_EXTRA_SCRIPTS,
+    ...HOME_EXTRA_SCRIPTS,
+    ...PAGE_UI_SCRIPTS,
+    "js/pip.js",
+    "js/penlight.js",
+    "js/share-card.js",
+    "karaoke-sources.js"
+  ])];
   const fileContents = new Map(allScriptPaths.map(f => [f, read(f)]));
   const scanCode = [...fileContents.values()].join("\n;\n");
   const karaokeSrc = fileContents.get("karaoke-sources.js") || "";
@@ -198,7 +207,7 @@ export function langTemplate(src, L, T, { I18N, SHARE_CARD_V, i18nFiles, esc }) 
     html = mustReplace(html, /(<span class="mark-name">)[^<]*(<\/span>)/, (m, a, b) => `${a}${SHORT[L.code]}${b}`, "langTemplate mark-name");
     html = mustReplace(html, /(<a class="mark" href="\.\/" aria-label=")[^"]*(")/, (m, a, b) => `${a}${esc(`${SHORT[L.code]} ${(NAV_COPY[L.code] || NAV_COPY.zh).home}`)}${b}`, "langTemplate mark aria-label");
   }
-  if (up) html = html.replace(/(\s(?:href|src)=")((?:favicon\.ico|assets\/|style\.css|songs\.js|karaoke-sources\.js|app\.js|page-ui\.js)[^"]*")/g, `$1${up}$2`);
+  if (up) html = html.replace(/(\s(?:href|src)=")((?:favicon\.ico|assets\/|style\.css|songs\.js|karaoke-sources\.js|app\.js|songs-extra\.js|home-extra\.js|page-ui\.js)[^"]*")/g, `$1${up}$2`);
   return html;
 }
 

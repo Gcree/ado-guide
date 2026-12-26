@@ -1,0 +1,1015 @@
+/* route-css:start song */
+/* ══ 歌曲頁視覺改版（2026-12）：跟歌曲練習、新手須知、沉浸導覽同一套暗舞台語彙 ══
+   - 背景：這首的手燈色從畫面上緣暈開（--song-c1／--song-c2 由 app.js 換歌時寫在 #song）
+   - 頂列（電腦）：歌名放大成這頁的大標，上一首、下一首、手燈連動排在右邊
+   - 影片、提示框、歌詞：半透明面板＋一圈細光邊，取代實心灰卡；圓角加大
+   - 提示框、歌詞的小標改成其他頁的眉標；「現在要做的事」的動作字放大
+   - 下面的應援詳情：拿掉外框，改成大標＋兩欄面板（時間點一欄、歌曲資料一欄）
+   沉浸模式是另一套版面，這裡全部限定 body:not(.immersive-mode)；只換外觀，不動元素、id 和版面行為 */
+body.on-song:not(.immersive-mode) {
+  --sp-panel: color-mix(in srgb, var(--card) 70%, transparent);
+  --sp-edge: rgba(255, 255, 255, .07);
+  --sp-radius: 22px;
+}
+
+:root[data-theme="light"] body.on-song:not(.immersive-mode) {
+  --sp-panel: color-mix(in srgb, var(--card) 88%, transparent);
+  --sp-edge: rgba(2, 6, 23, .06);
+}
+
+/* 背景光暈：掛在 #song 後面、鋪滿畫面寬，跟著頁面捲走 */
+body.on-song:not(.immersive-mode) #song {
+  position: relative;
+  isolation: isolate;
+}
+
+body.on-song:not(.immersive-mode) #song::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: calc(-1 * env(safe-area-inset-top, 0px) - 40px);
+  left: 50%;
+  width: calc(100vw - var(--sbw, 0px));
+  height: min(820px, 115vh);
+  transform: translateX(-50%);
+  background:
+    radial-gradient(55% 60% at 14% 0%, color-mix(in srgb, var(--song-c1, #2dc7ff) 24%, transparent), transparent 72%),
+    radial-gradient(45% 55% at 88% 4%, color-mix(in srgb, var(--song-c2, var(--song-c1, #2dc7ff)) 17%, transparent), transparent 72%);
+  pointer-events: none;
+}
+
+:root[data-theme="light"] body.on-song:not(.immersive-mode) #song::before {
+  background:
+    radial-gradient(55% 60% at 14% 0%, color-mix(in srgb, var(--song-c1, #2dc7ff) 13%, transparent), transparent 72%),
+    radial-gradient(45% 55% at 88% 4%, color-mix(in srgb, var(--song-c2, var(--song-c1, #2dc7ff)) 9%, transparent), transparent 72%);
+}
+
+/* 三塊面板 */
+body.on-song:not(.immersive-mode) :is(.mv, .cue, .lyrics) {
+  background: var(--sp-panel);
+  border-radius: var(--sp-radius);
+  box-shadow: inset 0 0 0 1px var(--sp-edge);
+}
+
+body.on-song:not(.immersive-mode) .mv .screen {
+  border-radius: var(--sp-radius) var(--sp-radius) 0 0;
+}
+
+body.on-song:not(.immersive-mode) .mvbar {
+  border-radius: 0 0 var(--sp-radius) var(--sp-radius);
+}
+
+/* Phase 1 去卡化：手機直拿取消獨立卡片框線與圓角，成為一體化無框純淨練習舞台 */
+@media (max-width: 900px) and (min-height: 501px) {
+  body.on-song:not(.immersive-mode) :is(.mv, .lyrics) {
+    background: transparent;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  body.on-song:not(.immersive-mode) .mv {
+    border-bottom: 1px solid color-mix(in srgb, var(--line) 60%, transparent);
+  }
+
+  body.on-song:not(.immersive-mode) :is(.mv .screen, .mvbar) {
+    border-radius: 0;
+  }
+}
+
+/* 眉標：跟首頁、巡演頁的 .home-eyebrow 同一種（品牌藍、粗、字距開、前面一條短線） */
+body.on-song:not(.immersive-mode) .cue h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--tint);
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: .2em;
+}
+
+body.on-song:not(.immersive-mode) .cue h2::before {
+  content: "";
+  width: 22px;
+  height: 2px;
+  border-radius: 2px;
+  background: currentColor;
+}
+
+body.on-song:not(.immersive-mode) .cue .now svg {
+  width: 40px;
+  height: 40px;
+}
+
+body.on-song:not(.immersive-mode) .cue .now strong {
+  font-size: clamp(30px, 2.9vw, 44px);
+  font-weight: 800;
+  letter-spacing: -.02em;
+  line-height: 1.08;
+}
+
+/* 這句沒有動作時只剩「下一個」：放大成第二大的字，框裡不會只剩一行小字 */
+body.on-song:not(.immersive-mode) .cue.idle .next b {
+  margin-top: 6px;
+  font-size: clamp(24px, 2.3vw, 34px);
+  font-weight: 800;
+  letter-spacing: -.02em;
+  line-height: 1.15;
+}
+
+body.on-song:not(.immersive-mode) .lyrics-top h2 {
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: -.01em;
+}
+
+/* 現在這句：底下透一點這句動作的顏色 */
+body.on-song:not(.immersive-mode) .ln.now {
+  background: transparent;
+  box-shadow: none;
+}
+
+/* 練習工具列：跟面板一樣的細光邊 */
+body.on-song:not(.immersive-mode) .dock {
+  box-shadow: inset 0 0 0 1px var(--sp-edge), var(--menu-shadow);
+}
+
+/* ── 頂列（電腦）：歌名是這頁的大標 ── */
+@media (min-width: 901px) {
+  body.on-song:not(.immersive-mode) .songbar {
+    gap: 10px;
+    padding: 20px 0 18px;
+  }
+
+  body.on-song:not(.immersive-mode) .pick {
+    gap: 6px;
+    padding: 0 0 0 6px;
+    background: transparent;
+  }
+
+  body.on-song:not(.immersive-mode) .pick #sTitle {
+    order: -1;
+    margin-right: 10px;
+    text-align: left;
+    font-size: clamp(26px, 2.5vw, 38px);
+    font-weight: 800;
+    letter-spacing: -.035em;
+    line-height: 1.15;
+  }
+
+  body.on-song:not(.immersive-mode) .pick #sTitle > span[lang] {
+    margin-left: 14px;
+    font-size: 16px;
+    font-weight: 500;
+    letter-spacing: 0;
+  }
+
+  body.on-song:not(.immersive-mode) .pick .ib {
+    background: var(--fill);
+  }
+
+  @media (hover: hover) {
+    body.on-song:not(.immersive-mode) .pick .ib:hover {
+      background: var(--fill-hover);
+    }
+  }
+
+  body.on-song:not(.immersive-mode) .songbar > .ib,
+  body.on-song:not(.immersive-mode) .songbar .lamp-btn {
+    background: var(--fill);
+  }
+}
+
+/* ── 手機：頂列的歌名加粗、靠左 ── */
+@media (max-width: 900px) {
+  body.on-song:not(.immersive-mode) .pick #sTitle {
+    font-size: 17px;
+    font-weight: 800;
+    letter-spacing: -.01em;
+  }
+
+  body.on-song:not(.immersive-mode) {
+    --sp-radius: 18px;
+  }
+}
+
+/* ── 應援詳情：大標＋兩欄面板 ── */
+body.on-song:not(.immersive-mode) .song-guide-inline {
+  display: grid;
+  /* 電腦固定兩欄、各一半，跟上面的影片＋歌詞同寬；手機一欄（見下面的 900px） */
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--gap);
+  align-items: start;
+  margin: 0;
+  padding: clamp(56px, 7vw, 104px) 0 calc(96px + env(safe-area-inset-bottom, 0px));
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+body.on-song:not(.immersive-mode) .song-guide-inline > :not(.guide-cues):not(.song-guide-card),
+body.on-song:not(.immersive-mode) .song-guide-inline:not(:has(> .guide-cues)) > .song-guide-card {
+  grid-column: 1 / -1;
+}
+
+body.on-song:not(.immersive-mode) .song-guide-inline .guide-inline-h {
+  margin: 0;
+  font-size: clamp(28px, 3.4vw, 46px);
+  font-weight: 800;
+  line-height: 1.12;
+  letter-spacing: -.04em;
+  text-wrap: balance;
+}
+
+body.on-song:not(.immersive-mode) .song-guide-inline .guide-inline-h::before {
+  content: "";
+  display: block;
+  width: 28px;
+  height: 3px;
+  margin-bottom: 20px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--song-c1, var(--tint)), var(--song-c2, var(--tint)));
+}
+
+body.on-song:not(.immersive-mode) .song-guide-inline .guide-inline-lead,
+body.on-song:not(.immersive-mode) .song-guide-inline .guide-inline-note {
+  max-width: 64ch;
+  margin: 0 0 clamp(10px, 1.5vw, 16px);
+  font-size: 16px;
+  line-height: 1.75;
+}
+
+body.on-song:not(.immersive-mode) .song-guide-inline .guide-inline-note {
+  margin-bottom: clamp(12px, 2vw, 24px);
+}
+
+body.on-song:not(.immersive-mode) .song-guide-inline :is(.guide-cues, .song-guide-card) {
+  margin: 0;
+  padding: 22px 24px;
+  border: 0;
+  border-radius: var(--sp-radius);
+  background: var(--sp-panel);
+  box-shadow: inset 0 0 0 1px var(--sp-edge);
+}
+
+body.on-song:not(.immersive-mode) .guide-cues-h {
+  font-size: 17px;
+  font-weight: 800;
+}
+
+body.on-song:not(.immersive-mode) .guide-cues-list li {
+  font-size: 14px;
+  padding: 9px 0;
+}
+
+body.on-song:not(.immersive-mode) .guide-cue-acts b {
+  border: 0;
+}
+
+@media (max-width: 900px) {
+  body.on-song:not(.immersive-mode) .song-guide-inline {
+    grid-template-columns: minmax(0, 1fr);
+    padding-top: 48px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+
+  body.on-song:not(.immersive-mode) .song-guide-inline :is(.guide-cues, .song-guide-card) {
+    padding: 18px;
+  }
+}
+
+/* ── 練唱體驗強化：A-B 進度條高亮帶、行內循環鈕、回到目前這句、逐詞羅馬拼音、顯性間奏行 ── */
+.cue-track .loop-band,
+.mini-cue-track .loop-band {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: color-mix(in srgb, var(--accent) 36%, transparent);
+  border-inline: 2px solid var(--accent);
+  border-radius: 3px;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.cue-track .loop-band[hidden],
+.mini-cue-track .loop-band[hidden] {
+  display: none;
+}
+
+.ln {
+  position: relative;
+}
+
+.ln-loop {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity .16s ease, color .16s ease, background-color .16s ease, border-color .16s ease;
+}
+
+.ln-loop svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+@media (hover: hover) {
+  .ln:hover .ln-loop,
+  .ln:focus-within .ln-loop {
+    opacity: .75;
+  }
+  .ln-loop:hover {
+    opacity: 1 !important;
+    color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 12%, transparent);
+  }
+}
+
+.ln.now .ln-loop,
+.ln.in-loop .ln-loop {
+  opacity: .72;
+}
+
+.ln.in-loop .ln-loop[aria-pressed="true"] {
+  opacity: 1;
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 38%, transparent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+/* 回到目前這句：播放中手動滑離歌詞時浮出 */
+.lyrics {
+  position: relative;
+}
+
+.follow-pill {
+  position: absolute;
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100% - 24px);
+  z-index: 12;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 9px 18px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--line));
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  color: var(--text);
+  font: 600 13px/1 var(--font-sans);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .2);
+  cursor: pointer;
+  margin: 0;
+  white-space: nowrap;
+}
+
+.follow-pill[hidden] {
+  display: none;
+}
+
+@media (max-width: 900px) {
+  .follow-pill {
+    position: fixed;
+    bottom: calc(68px + env(safe-area-inset-bottom, 0px));
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 25;
+  }
+}
+
+/* ── 歌曲頁左上角歌名下拉選單（全圓膠囊 badge） ── */
+.title-pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 40px;
+  padding: 6px 12px 6px 16px;
+  margin: 0;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--fill);
+  cursor: pointer;
+  transition: background-color .16s ease, border-color .16s ease, box-shadow .16s ease;
+}
+
+.title-pick:hover {
+  background: var(--fill-hover, color-mix(in srgb, var(--text) 10%, transparent));
+  border-color: color-mix(in srgb, var(--text) 26%, transparent);
+}
+
+.title-pick[aria-expanded="true"] {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+}
+
+.title-pick:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.title-pick #sTitle {
+  margin: 0;
+  min-width: 0;
+  font-size: 15.5px;
+  font-weight: 750;
+  line-height: 1.25;
+  letter-spacing: -.015em;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.title-pick #sTitle > span[lang] {
+  margin-left: 0;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.title-chev {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  fill: none;
+  stroke: var(--text);
+  opacity: .68;
+  stroke-width: 2.1;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: opacity .16s ease, stroke .16s ease;
+}
+
+.title-pick:hover .title-chev,
+.title-pick[aria-expanded="true"] .title-chev {
+  opacity: 1;
+}
+
+.title-pick[aria-expanded="true"] .title-chev {
+  stroke: var(--accent);
+}
+
+@media (max-width: 900px) {
+  .title-pick {
+    margin-inline: auto;
+    min-height: 34px;
+    padding: 4px 12px 4px 14px;
+  }
+}
+
+@media (min-width: 901px) {
+  body.on-song:not(.immersive-mode) .pick .title-pick {
+    order: -1;
+    min-height: 44px;
+    padding: 8px 14px 8px 20px;
+    gap: 10px;
+    margin-right: 8px;
+  }
+  body.on-song:not(.immersive-mode) .pick .title-pick #sTitle {
+    margin-right: 0;
+    font-size: clamp(18px, 1.7vw, 21px);
+    font-weight: 800;
+    letter-spacing: -.025em;
+  }
+  body.on-song:not(.immersive-mode) .pick .title-pick #sTitle > span[lang] {
+    margin-left: 0;
+    font-size: 13.5px;
+  }
+  .title-chev {
+    width: 17px;
+    height: 17px;
+  }
+}
+
+.song-pick-dlg:not(.as-sheet) .sheet-panel {
+  width: min(400px, calc(100vw - 24px));
+  max-height: min(520px, calc(100vh - 96px));
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.song-pick-dlg:not(.as-sheet) .sheet-close {
+  display: none;
+}
+
+.song-pick-dlg.as-sheet .sheet-panel {
+  max-height: 78dvh;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sp-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  height: 40px;
+  border-radius: 10px;
+  background: var(--fill);
+  border: 1px solid var(--line);
+  flex: none;
+}
+
+.sp-search:focus-within {
+  border-color: var(--accent);
+}
+
+.sp-search svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.sp-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: 500 14px/1.2 var(--font-sans);
+  outline: none;
+}
+
+.sp-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  flex: none;
+}
+
+.song-pick-dlg .sp-chip {
+  flex: none;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--fill);
+  color: var(--text);
+  font: 600 12px/1.2 var(--font-sans);
+  cursor: pointer;
+  transition: background-color .14s ease, color .14s ease, border-color .14s ease;
+}
+
+.song-pick-dlg .sp-chip:hover:not([aria-selected="true"]) {
+  background: var(--fill-hover, color-mix(in srgb, var(--text) 12%, transparent));
+  border-color: color-mix(in srgb, var(--text) 28%, transparent);
+}
+
+.song-pick-dlg .sp-chip[aria-selected="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+.sp-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sp-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 8px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color .12s ease;
+}
+
+.sp-item:hover,
+.sp-item.is-hi {
+  background: var(--fill);
+}
+
+.sp-item.is-cur {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+.sp-item img {
+  width: 38px;
+  height: 38px;
+  border-radius: 8px;
+  object-fit: cover;
+  flex: none;
+  background: var(--bg2);
+}
+
+.sp-t {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sp-t b {
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sp-t small {
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sp-cur-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  flex: none;
+  margin-right: 4px;
+}
+
+.sp-empty {
+  padding: 24px 12px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+/* 逐詞羅馬拼音 */
+#lines:not(.show-ro) .ro {
+  display: none;
+}
+
+.ln .ro {
+  grid-column: 1;
+  margin-top: 4px;
+  font-size: 13px;
+  line-height: 1.5;
+  letter-spacing: .01em;
+  color: var(--muted);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 5px;
+}
+
+.ln .rw {
+  transition: color .14s ease;
+}
+
+.ln.now .rw.lit {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+/* 顯性（間奏）／（尾奏）行直接套用 .gap-node 倒數條樣式 */
+.ln.is-gap-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 4px;
+  min-height: 36px;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+.ln.is-gap-line::before {
+  display: none !important;
+}
+
+/* 連續應援分組：非首句維持乾淨無多餘動作圖示 */
+.ln.cue-cont .acts {
+  display: none;
+}
+
+/* ══ 手機直拿練習頁「造型式」版面：MV 下緣蓋一片弧形、應援時間軸沿弧線走、歌詞放大置中、工具列改成右側圓鈕直排 ══
+   只改樣式：按鈕、時間軸、歌詞的 DOM 與行為都沒變（時間軸點擊仍以左右位置換算時間，弧線是 y = 底 − k·x² 的拋物線，左右位置一一對應）
+   影片本身不裁切、不改排版（iOS Safari 上把 .mv 改 flex＋遮罩 iframe 會讓影片一直被撐大），弧形與時間軸都是疊上去的絕對定位
+   幾何：弧形 viewBox 160×90，左端離底 4.5% 寬、右端再往上 11% 寬；時間軸盒子 7:1，弧線從 (0.7%, 94%) 拉到 (99.3%, 10%) */
+.mct-time {
+  display: none;
+}
+
+@media (max-width: 900px) and (min-height: 501px) {
+  body.on-song:not(.immersive-mode) .mv {
+    border-bottom: 0;
+  }
+
+  /* 影片本身維持原本 16:9 大小、不裁切；弧形是一片底色蓋在影片下緣（不擋點擊） */
+  body.on-song:not(.immersive-mode) .mv .screen::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    pointer-events: none;
+    background: var(--ground);
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 90' preserveAspectRatio='none'%3E%3Cpath d='M0 82.8Q80 82.8 160 65.2V90H0Z'/%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 90' preserveAspectRatio='none'%3E%3Cpath d='M0 82.8Q80 82.8 160 65.2V90H0Z'/%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat;
+  }
+
+  /* 弧形時間軸：絕對定位疊在影片下緣那片弧形上（margin 百分比以 .mv 寬度計：56.25% 是影片高、4.5% 是弧形左端高），左端留位置給已播時間 */
+  body.on-song:not(.immersive-mode) .mv .mini-cue-track:not([hidden]) {
+    position: absolute;
+    z-index: 3;
+    top: 0;
+    left: 50px;
+    right: 12px;
+    height: auto;
+    aspect-ratio: 7 / 1;
+    margin: calc(51.75% + 9px - .94 * (100% - 62px) / 7) 0 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    pointer-events: none;
+  }
+
+  /* 點擊區只有弧線上下一條帶子，不會吃掉 MV 下緣的點擊 */
+  body.on-song:not(.immersive-mode) .mv .mini-cue-track::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: auto;
+    touch-action: none;
+    clip-path: polygon(0 62%, 25% 57%, 50% 41%, 75% 15%, 100% 0, 100% 40%, 75% 77%, 50% 100%, 0 100%);
+  }
+
+  body.on-song:not(.immersive-mode) .mini-cue-track .segs {
+    inset: 0;
+    border-radius: 0;
+    background:
+      linear-gradient(90deg, color-mix(in srgb, var(--text) 82%, transparent) 0 calc(var(--p, 0) * 100%), transparent 0),
+      color-mix(in srgb, var(--text) 16%, transparent);
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 700 100'%3E%3Cpath d='M5 94Q350 94 695 10' fill='none' stroke='%23000' stroke-width='9' stroke-linecap='round'/%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 700 100'%3E%3Cpath d='M5 94Q350 94 695 10' fill='none' stroke='%23000' stroke-width='9' stroke-linecap='round'/%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat;
+  }
+
+  body.on-song:not(.immersive-mode) .mini-cue-track .segs i {
+    opacity: .95;
+  }
+
+  /* 播放頭：沿弧線走的小圓點（y 用同一條拋物線算） */
+  body.on-song:not(.immersive-mode) .mini-cue-track .head {
+    top: calc((.94 - .84 * var(--p, 0) * var(--p, 0)) * 100%);
+    bottom: auto;
+    width: 11px;
+    height: 11px;
+    margin: -5.5px 0 0 -5.5px;
+    border-radius: 50%;
+    background: var(--text);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--ground) 55%, transparent), 0 0 10px rgba(2, 180, 245, .7);
+  }
+
+  body.on-song:not(.immersive-mode) .mini-cue-track.is-scrubbing .head {
+    transform: scale(1.4);
+    background: var(--primary, #02b4f5);
+  }
+
+  body.on-song:not(.immersive-mode) .mini-cue-track .track-tip {
+    bottom: auto;
+    top: calc((.94 - .84 * var(--p, 0) * var(--p, 0)) * 100% - 34px);
+  }
+
+  /* 重複這句的範圍：弧線上不好畫一段，改成一道直的柔光柱 */
+  body.on-song:not(.immersive-mode) .mini-cue-track .loop-band {
+    border: 0;
+    border-radius: 8px;
+    background: linear-gradient(180deg, transparent, color-mix(in srgb, var(--accent) 34%, transparent) 50%, transparent);
+  }
+
+  /* 弧線兩端的時間：左邊已播、右邊剩餘（放在弧線右端下方的空角） */
+  body.on-song:not(.immersive-mode) .mini-cue-track:not([hidden]) + .mct-time {
+    display: block;
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 0;
+    z-index: 3;
+    pointer-events: none;
+    color: var(--muted);
+    font-size: 11.5px;
+    font-weight: 600;
+    line-height: 14px;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: .01em;
+  }
+
+  body.on-song:not(.immersive-mode) .mct-time span {
+    position: absolute;
+    top: 0;
+  }
+
+  body.on-song:not(.immersive-mode) .mct-time #mctNow {
+    left: 12px;
+    margin-top: calc(51.75% + 2px);
+  }
+
+  body.on-song:not(.immersive-mode) .mct-time #mctLeft {
+    right: 12px;
+    margin-top: calc(51.75% + 24px - .84 * (100% - 62px) / 7);
+  }
+
+  body.on-song:not(.immersive-mode) .mvbar {
+    padding-top: 4px;
+  }
+
+  /* 歌詞：放大、置中；右邊讓出圓鈕直排的位置 */
+  body.on-song:not(.immersive-mode) .lyrics {
+    --ly-ja: 18px;
+    --ly-zh: 13.5px;
+  }
+
+  body.on-song:not(.immersive-mode) .lyrics-scroll {
+    padding: 0 60px 0 4px;
+  }
+
+  body.on-song:not(.immersive-mode) .ln {
+    padding: 12px 14px;
+    text-align: center;
+  }
+
+  body.on-song:not(.immersive-mode) .ln .call {
+    justify-self: center;
+  }
+
+  body.on-song:not(.immersive-mode) .depth-focus .ln {
+    transform-origin: center center;
+  }
+
+  body.on-song:not(.immersive-mode) .depth-focus.has-now .ln:not(.now) {
+    filter: blur(2.4px);
+    opacity: .34;
+    transform: scale(.96);
+  }
+
+  body.on-song:not(.immersive-mode) .depth-focus.has-now .ln.now {
+    transform: scale(1.14);
+  }
+
+  /* 這句的重複鈕放在歌詞右側空白（現在這句放大 1.14 倍，-16px 剛好停在圓鈕直排左邊） */
+  body.on-song:not(.immersive-mode) .ln-loop {
+    right: -16px;
+  }
+
+  body.on-song:not(.immersive-mode) .gap-node {
+    justify-content: center;
+  }
+
+  /* 工具列：右側圓鈕直排（播放在最下面，大拇指最好按），名稱只留給螢幕閱讀器 */
+  body.on-song:not(.immersive-mode) .dock {
+    left: auto;
+    right: max(10px, env(safe-area-inset-right, 0px));
+    bottom: max(16px, calc(env(safe-area-inset-bottom, 0px) + 8px));
+    display: flex;
+    flex-direction: column-reverse;
+    align-items: center;
+    gap: 10px;
+    padding: 0;
+    background: transparent;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow: none;
+  }
+
+  body.on-song:not(.immersive-mode) .dock-btn {
+    position: relative;
+    width: 46px;
+    min-height: 0;
+    height: 46px;
+    padding: 0;
+    border-radius: 50%;
+    color: var(--text);
+    background: color-mix(in srgb, var(--text) 13%, transparent);
+    -webkit-backdrop-filter: saturate(180%) blur(18px);
+    backdrop-filter: saturate(180%) blur(18px);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 12%, transparent), 0 6px 18px rgba(0, 0, 0, .22);
+  }
+
+  body.on-song:not(.immersive-mode) .dock-btn > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  body.on-song:not(.immersive-mode) .dock-btn svg {
+    padding: 0;
+    background: transparent;
+    width: 20px;
+    height: 20px;
+  }
+
+  body.on-song:not(.immersive-mode) #mobPlayBtn {
+    width: 58px;
+    height: 58px;
+    background: var(--text);
+    color: var(--ground);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, .3);
+  }
+
+  body.on-song:not(.immersive-mode) #mobPlayBtn svg {
+    width: 24px;
+    height: 24px;
+    background: transparent;
+    color: inherit;
+  }
+
+  body.on-song:not(.immersive-mode) .dock-btn[aria-pressed="true"]:not(#mobPlayBtn) {
+    background: var(--chip-on-bg);
+    color: var(--chip-on-fg);
+  }
+
+  body.on-song:not(.immersive-mode) .dock-btn[aria-pressed="true"] svg,
+  body.on-song:not(.immersive-mode) .dock-btn[aria-expanded="true"] svg {
+    background: transparent;
+    color: inherit;
+  }
+
+  body.on-song:not(.immersive-mode) .dock-btn:active:not(:disabled) svg {
+    background: transparent;
+  }
+
+  body.on-song:not(.immersive-mode) .dock-btn:active:not(:disabled) {
+    transform: scale(.92);
+  }
+
+  /* 底部不再有整條工具列：往下的留白、提示膠囊都收回來，並避開右側圓鈕 */
+  body.on-song:not(.immersive-mode) #song {
+    padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+  }
+
+  body.on-song:not(.immersive-mode) footer {
+    padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+  }
+
+  body.on-song:not(.immersive-mode) .follow-pill {
+    bottom: max(20px, calc(env(safe-area-inset-bottom, 0px) + 12px));
+    left: calc(50% - 30px);
+  }
+
+  body.on-song:not(.immersive-mode) .toast {
+    bottom: max(20px, calc(env(safe-area-inset-bottom, 0px) + 12px));
+    max-width: calc(100vw - 140px);
+  }
+
+  body.on-song:not(.immersive-mode) .unmute-pill {
+    bottom: max(20px, calc(env(safe-area-inset-bottom, 0px) + 12px));
+    left: calc(50% - 30px);
+    max-width: calc(100vw - 92px);
+  }
+
+  body.on-song:not(.immersive-mode) .next-up {
+    left: calc(50% - 34px);
+    width: calc(100vw - 92px);
+  }
+}
+/* route-css:end */

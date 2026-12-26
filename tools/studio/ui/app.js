@@ -61,6 +61,88 @@
     el.hidden = false;
     toastTimer = setTimeout(() => (el.hidden = true), ms);
   }
+  let modalQueue = Promise.resolve();
+  function openStudioModal(msg, { mode = "alert", title, okText, cancelText, danger = false } = {}) {
+    const run = () => new Promise(resolve => {
+      const dlg = $("studioModal");
+      const form = $("studioModalForm");
+      const titleEl = $("studioModalTitle");
+      const msgEl = $("studioModalMsg");
+      const okBtn = $("studioModalOk");
+      const cancelBtn = $("studioModalCancel");
+      if (!dlg || !form || !titleEl || !msgEl || !okBtn || !cancelBtn) {
+        resolve(mode === "confirm" ? false : undefined);
+        return;
+      }
+      const prevFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      const isConfirm = mode === "confirm";
+      titleEl.textContent = title || (isConfirm ? "請確認" : "提示");
+      msgEl.textContent = String(msg ?? "");
+      okBtn.textContent = okText || (isConfirm ? "確定" : "知道了");
+      okBtn.className = danger ? "btn danger-primary" : "btn primary";
+      cancelBtn.textContent = cancelText || "取消";
+      cancelBtn.hidden = !isConfirm;
+
+      let settled = false;
+      let startedInside = false;
+      const finish = confirmed => {
+        if (settled) return;
+        settled = true;
+        dlg.removeEventListener("close", onClose);
+        dlg.removeEventListener("cancel", onCancel);
+        dlg.removeEventListener("pointerdown", onPointerDown);
+        dlg.removeEventListener("click", onBackdropClick);
+        dlg.removeEventListener("keydown", onKeyDown);
+        form.removeEventListener("submit", onSubmit);
+        cancelBtn.removeEventListener("click", onCancelClick);
+        if (prevFocus && prevFocus.isConnected && !dlg.contains(prevFocus)) {
+          try { prevFocus.focus(); } catch {}
+        }
+        resolve(isConfirm ? confirmed : undefined);
+      };
+      const closeAndFinish = confirmed => {
+        const val = confirmed ? "ok" : "cancel";
+        if (dlg.open) dlg.close(val);
+        finish(confirmed);
+      };
+      const onClose = () => finish(dlg.returnValue === "ok");
+      const onSubmit = e => { e.preventDefault(); closeAndFinish(true); };
+      const onCancel = e => { e.preventDefault(); closeAndFinish(false); };
+      const onCancelClick = () => closeAndFinish(false);
+      const onPointerDown = e => { startedInside = e.target !== dlg; };
+      const onBackdropClick = e => {
+        const wasInside = startedInside;
+        startedInside = false;
+        if (wasInside || e.target !== dlg) return;
+        const r = dlg.getBoundingClientRect();
+        if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) {
+          closeAndFinish(false);
+        }
+      };
+      const onKeyDown = e => {
+        if (e.key === "Enter" && !e.isComposing && e.target !== cancelBtn && e.target !== okBtn) {
+          e.preventDefault();
+          closeAndFinish(true);
+        }
+      };
+
+      dlg.addEventListener("close", onClose);
+      dlg.addEventListener("cancel", onCancel);
+      dlg.addEventListener("pointerdown", onPointerDown);
+      dlg.addEventListener("click", onBackdropClick);
+      dlg.addEventListener("keydown", onKeyDown);
+      form.addEventListener("submit", onSubmit);
+      cancelBtn.addEventListener("click", onCancelClick);
+      dlg.returnValue = "";
+      dlg.showModal();
+      okBtn.focus();
+    });
+    const next = modalQueue.then(run, run);
+    modalQueue = next.then(() => undefined, () => undefined);
+    return next;
+  }
+  const uiAlert = (msg, opts = {}) => openStudioModal(msg, { ...opts, mode: "alert" });
+  const uiConfirm = (msg, opts = {}) => openStudioModal(msg, { ...opts, mode: "confirm" });
   const activeJobs = new Map(); // jobId -> { id, kind, label, controller, cancelled }
   function renderJobBar() {
     const bar = $("jobBar");
@@ -311,8 +393,8 @@
   async function openSong(id, { keepView = false } = {}) {
     const confirmedMetaDiscard = !!(D && D.song.id !== id && isMetaDirty());
     if (confirmedMetaDiscard) {
-      if (!confirm(`〈${D.song.ja}〉的歌曲資料還沒存（點「存歌曲資料」才會寫入），切換歌曲會丟掉這些修改。確定要離開嗎？`)) {
-        if (location.hash.slice(1) !== D.song.id) history_replace(D.song.id);
+      if (!(await uiConfirm(`〈${D.song.ja}〉的歌曲資料還沒存（點「存歌曲資料」才會寫入），切換歌曲會丟掉這些修改。確定要離開嗎？`, { title: "未存的歌曲資料", okText: "離開並放棄修改", cancelText: "留下", danger: true }))) {
+        if (D && location.hash.slice(1) !== D.song.id) history_replace(D.song.id);
         return false;
       }
     }
@@ -324,10 +406,11 @@
     if (d.error) { toast(d.error); return false; }
     const prevId = D?.song?.id;
     if (!confirmedMetaDiscard && prevId && prevId !== d.song.id && isMetaDirty()) {
-      if (!confirm(`〈${D.song.ja}〉的歌曲資料還沒存（點「存歌曲資料」才會寫入），切換歌曲會丟掉這些修改。確定要離開嗎？`)) {
-        if (location.hash.slice(1) !== D.song.id) history_replace(D.song.id);
+      if (!(await uiConfirm(`〈${D.song.ja}〉的歌曲資料還沒存（點「存歌曲資料」才會寫入），切換歌曲會丟掉這些修改。確定要離開嗎？`, { title: "未存的歌曲資料", okText: "離開並放棄修改", cancelText: "留下", danger: true }))) {
+        if (D && location.hash.slice(1) !== D.song.id) history_replace(D.song.id);
         return false;
       }
+      if (seq !== openSeq) return false;
     }
     commitInline(false);
     cellEdit = null;
@@ -517,7 +600,9 @@
     saveDraft();
     renderHeader();
     if (view === "tl") drawTimeline(); else drawTable();
-    if (insp && !$("insp").contains(document.activeElement)) drawInsp();
+    const ae = document.activeElement;
+    const editingInsp = ae && $("insp").contains(ae) && (ae.tagName === "TEXTAREA" || (ae.tagName === "INPUT" && !/^(checkbox|radio|button)$/.test(ae.type)));
+    if (insp && !editingInsp) drawInsp();
     checkOrder();
     renderCounts();
   }
@@ -801,9 +886,16 @@
     changed();
     setTimeout(() => document.querySelector("#insp textarea.jp")?.focus(), 0);
   }
-  function deleteSelected(ask = true) {
-    const ids = selected();
-    if (!ids.length || (ask && !confirm(`刪除 ${ids.length} 句？（可以按復原救回來）`))) return;
+  async function deleteSelected(ask = true) {
+    let ids = selected();
+    if (!ids.length) return;
+    if (ask) {
+      const targetId = D?.song?.id, targetVer = ver?.yt || "", targetGen = sessionGen;
+      if (!(await uiConfirm(`刪除 ${ids.length} 句？（可以按復原救回來）`, { title: "刪除歌詞", okText: "刪除", cancelText: "取消", danger: true }))) return;
+      if (!isSameTarget(targetId, targetVer, targetGen)) return;
+      ids = selected();
+      if (!ids.length) return;
+    }
     pushHistory();
     for (const i of ids.reverse()) L.splice(i, 1);
     if (!L.length) {
@@ -846,7 +938,7 @@
     if (savingJSON === savedJSON) { toast("沒有要存的修改"); return true; }
     const bad = savingLines.findIndex((l, i) => i > 0 && l.time < savingLines[i - 1].time);
     if (bad > 0) { toast(`第 ${bad + 1} 句比上一句早，先排好再存`); return false; }
-    if (ver && D.live.youtubeId && D.live.youtubeId !== ver.yt && !confirm(`這首的現場版目前是「${D.live.concert || D.live.youtubeId}」。一首歌只存一場現場版，存檔會換成「${ver.concert}」。繼續？`)) return false;
+    if (ver && D.live.youtubeId && D.live.youtubeId !== ver.yt && !(await uiConfirm(`這首的現場版目前是「${D.live.concert || D.live.youtubeId}」。一首歌只存一場現場版，存檔會換成「${ver.concert}」。繼續？`, { title: "取代現場版", okText: "繼續存檔", cancelText: "取消" }))) return false;
     if (!isSameTarget(targetId, targetVer, targetGen)) return false;
     const targetLive = ver ? { yt: ver.yt, concert: ver.concert, duration: Math.round(liveDur) } : undefined;
     const targetDraftKey = draftKey();
@@ -857,7 +949,7 @@
       renderHeader();
       if (r.conflict) {
         showBanner(r.error, [["重新載入（草稿保留在這台電腦）", () => openSong(targetId)]], "red");
-      } else alert(`存檔失敗：\n${r.error}`);
+      } else await uiAlert(`存檔失敗：\n${r.error}`, { title: "存檔失敗" });
       return false;
     }
     base = r.base;
@@ -1289,7 +1381,7 @@
     const body = key === "pen" ? { id: targetId, pen: R.pen.colors.join("") } : key === "status" ? { id: targetId, status: R.status === "" ? "ok" : R.status } : { id: targetId, tips: R.tips };
     const r = await api("/api/meta", body);
     if (!isSameTarget(targetId, targetVer, targetGen)) return false;
-    if (!r.ok) { alert(r.error); return false; }
+    if (!r.ok) { await uiAlert(r.error, { title: "採用失敗" }); return false; }
     if (!quiet) toast(r.changes.join("、") || "沒有變更");
     await refreshMeta();
     return isSameTarget(targetId, targetVer, targetGen);
@@ -1348,7 +1440,12 @@
       case "align": return runJob("align");
       case "translate": return runJob("translate");
       case "paste": return openPaste();
-      case "copyMv": return L.length && !confirm("用 MV 的歌詞取代現場版目前的內容？（可以復原）") ? undefined : copyFromMv();
+      case "copyMv": {
+        const targetId = D.song.id, targetVer = ver?.yt || "", targetGen = sessionGen;
+        if (L.length && !(await uiConfirm("用 MV 的歌詞取代現場版目前的內容？（可以復原）", { title: "從 MV 複製歌詞", okText: "取代", cancelText: "取消" }))) return;
+        if (!isSameTarget(targetId, targetVer, targetGen)) return;
+        return copyFromMv();
+      }
       case "split": return splitLine(i);
       case "adoptSug": return adoptSuggestions([i]);
       case "adoptAllSug": return adoptSuggestions(L.map((l, k) => k).filter(k => sugFor(L[k])));
@@ -1405,7 +1502,7 @@
     if (m.liveYt || m.liveConcert) { body.liveYt = m.liveYt || "none"; body.liveConcert = m.liveConcert; } else if (D.song.liveVideo) body.liveYt = "none";
     const r = await api("/api/meta", body);
     if (!isSameTarget(targetId, targetVer, targetGen)) return;
-    if (!r.ok) { alert(`還不能存：\n${r.error}`); return; }
+    if (!r.ok) { await uiAlert(`還不能存：\n${r.error}`, { title: "還不能存" }); return; }
     toast(r.changes.length ? `已存：${r.changes.join("、")}` : "跟檔案裡一樣，沒有變更");
     await refreshMeta();
   }
@@ -1419,13 +1516,13 @@
       r = await api("/api/analyze", { id: targetId, jobId: job.id }, { signal: job.controller.signal });
     } catch (err) {
       if (err?.name === "AbortError" || job.cancelled) { toast("已取消分析"); return; }
-      alert(`分析失敗：\n${err.message}`); return;
+      await uiAlert(`分析失敗：\n${err.message}`, { title: "分析失敗" }); return;
     } finally {
       finishJob(job);
     }
     if (!isSameTarget(targetId, targetVer, targetGen)) return;
     if (r.aborted || job.cancelled) { toast("已取消分析"); return; }
-    if (!r.ok) { alert(`分析失敗：\n${r.error}`); return; }
+    if (!r.ok) { await uiAlert(`分析失敗：\n${r.error}`, { title: "分析失敗" }); return; }
     toast("分析完成");
     analysisView = { beat: r.beat, options: [{ bpm: r.beat.bpm, firstBar: r.beat.firstBar, barKnown: r.beat.barKnown }, ...r.beat.alternatives], pick: 0, climax: r.climaxCandidates, warnings: r.warnings };
     const d = await api(`/api/song?id=${encodeURIComponent(targetId)}`);
@@ -1438,11 +1535,11 @@
     const targetId = D.song.id, targetVer = ver?.yt || "", targetGen = sessionGen;
     const o = analysisView.options[analysisView.pick];
     const next = `[${o.bpm}, ${o.firstBar}, ${o.barKnown ? 1 : 0}]`;
-    if (!confirm(`〈${D.song.ja}〉的 BEAT\n${D.song.beat ? `[${D.song.beat.join(", ")}]` : "（沒有）"} → ${next}\n\n寫入 songs.js？`)) return;
+    if (!(await uiConfirm(`〈${D.song.ja}〉的 BEAT\n${D.song.beat ? `[${D.song.beat.join(", ")}]` : "（沒有）"} → ${next}\n\n寫入 songs.js？`, { title: "寫入 BEAT", okText: "寫入", cancelText: "取消" }))) return;
     if (!isSameTarget(targetId, targetVer, targetGen)) return;
     const r = await api("/api/analyze", { id: targetId, apply: true, overwrite: true, only: "beat", bpm: o.bpm });
     if (!isSameTarget(targetId, targetVer, targetGen)) return;
-    if (!r.ok) { alert(r.error); return; }
+    if (!r.ok) { await uiAlert(r.error, { title: "寫入失敗" }); return; }
     toast(r.changes.join("、") || "沒有變更");
     const keep = analysisView;
     await refreshMeta();
@@ -1455,13 +1552,14 @@
     if (ver) { toast("這個功能只適用於 MV 版，請先切回 MV 版"); return; }
     const targetId = D.song.id, targetVer = ver?.yt || "", targetGen = sessionGen;
     if (JSON.stringify(clean(L)) !== savedJSON) {
-      if (!confirm("有還沒存的修改。要先存檔再繼續嗎？")) return;
+      if (!(await uiConfirm("有還沒存的修改。要先存檔再繼續嗎？", { title: "未存的修改", okText: "存檔並繼續", cancelText: "取消" }))) return;
+      if (!isSameTarget(targetId, targetVer, targetGen)) return;
       if (!(await save())) return;
       if (!isSameTarget(targetId, targetVer, targetGen)) return;
     }
     const missing = L.filter(l => !isGap(l) && l.jp && !(l.tr || "").trim()).length;
     if (kind === "translate" && !missing) { toast("每一句都有中文了"); return; }
-    if (!confirm(kind === "align" ? `把〈${D.song.ja}〉的日文歌詞對到人聲上，寫回每句的時間？\n（沒有音訊會先下載；第一次會下載模型，沒有顯卡要幾分鐘）` : `把沒有中文的 ${missing} 句交給 agy 翻譯，寫進歌詞檔？（之後請看過再發布）`)) return;
+    if (!(await uiConfirm(kind === "align" ? `把〈${D.song.ja}〉的日文歌詞對到人聲上，寫回每句的時間？\n（沒有音訊會先下載；第一次會下載模型，沒有顯卡要幾分鐘）` : `把沒有中文的 ${missing} 句交給 agy 翻譯，寫進歌詞檔？（之後請看過再發布）`, { title: kind === "align" ? "自動對時" : "翻譯缺的中文", okText: "開始", cancelText: "取消" }))) return;
     if (!isSameTarget(targetId, targetVer, targetGen)) return;
     const name = kind === "align" ? "自動對時" : "翻譯";
     const job = startJob(kind, `${name}中…`);
@@ -1470,13 +1568,13 @@
       r = await api(kind === "align" ? "/api/align" : "/api/translate", { id: targetId, apply: true, jobId: job.id }, { signal: job.controller.signal });
     } catch (err) {
       if (err?.name === "AbortError" || job.cancelled) { toast(`已取消${name}`); return; }
-      alert(`${name}失敗：\n${err.message}`); return;
+      await uiAlert(`${name}失敗：\n${err.message}`, { title: `${name}失敗` }); return;
     } finally {
       finishJob(job);
     }
     if (!isSameTarget(targetId, targetVer, targetGen)) return;
     if (r.aborted || job.cancelled) { toast(`已取消${name}`); return; }
-    if (!r.ok) { alert(`${name}失敗：\n${r.error}`); return; }
+    if (!r.ok) { await uiAlert(`${name}失敗：\n${r.error}`, { title: `${name}失敗` }); return; }
     await openSong(targetId, { keepView: true });
     if (!isSameTarget(targetId, targetVer, targetGen)) return;
     showBanner(`${r.changes.join("、") || "沒有變更"}${r.warnings?.length ? `。${r.warnings.join("；")}` : ""}`, [["知道了", hideBanner]]);
@@ -1495,10 +1593,14 @@
       ${n ? `<div class="suggest">${n} 句可能有應援（時間軸上的斜線）<button class="btn outline" data-op="adoptAllSug">全部採用到草稿</button><span class="why">依歌詞特徵：括號裡的和聲 71%、英文重複句 32%、出現 3 次以上 23% 在現有歌曲裡有應援</span></div>` : ""}
       ${ss && !meta.tips.length ? `<div class="suggest">應援重點：「${esc(ss.tips[0])}」<button class="btn outline" data-op="songSug">用這個寫法</button><span class="why">${esc(ss.why)}</span></div>` : ""}`;
   }
-  function adoptSuggestions(ids) {
-    ids = ids.filter(k => sugFor(L[k]));
+  async function adoptSuggestions(ids) {
+    ids = ids.filter(k => L[k] && sugFor(L[k]));
     if (!ids.length) return;
-    if (D.song.status === "" && !confirm(`〈${D.song.ja}〉是「正式」狀態，採用的應援存檔後會直接顯示在網站上。確定要採用 ${ids.length} 句建議？`)) return;
+    const targetId = D.song.id, targetVer = ver?.yt || "", targetGen = sessionGen;
+    if (D.song.status === "" && !(await uiConfirm(`〈${D.song.ja}〉是「正式」狀態，採用的應援存檔後會直接顯示在網站上。確定要採用 ${ids.length} 句建議？`, { title: "採用應援建議", okText: "採用", cancelText: "取消" }))) return;
+    if (!isSameTarget(targetId, targetVer, targetGen)) return;
+    ids = ids.filter(k => L[k] && sugFor(L[k]));
+    if (!ids.length) return;
     pushHistory();
     for (const k of ids) L[k].acts = sugFor(L[k]).acts.slice();
     changed();
@@ -1561,8 +1663,8 @@
     pasteJson = null;
     if (/\.json$/i.test(f.name) || /^\s*(\{|\[\s*[{\]])/.test(text)) {   // LRC 也是 [ 開頭，看 [ 後面是不是 {
       let lines;
-      try { const j = JSON.parse(text); lines = Array.isArray(j) ? j : j.lyrics; } catch (err) { return alert(`JSON 讀不懂：${err.message}`); }
-      if (!Array.isArray(lines) || !lines.every(l => l && Number.isFinite(+l.time) && typeof l.jp === "string")) return alert("JSON 要是時間軸格式：{ lyrics: [{ time, jp, tr, … }] }");
+      try { const j = JSON.parse(text); lines = Array.isArray(j) ? j : j.lyrics; } catch (err) { await uiAlert(`JSON 讀不懂：${err.message}`, { title: "檔案格式錯誤" }); return; }
+      if (!Array.isArray(lines) || !lines.every(l => l && Number.isFinite(+l.time) && typeof l.jp === "string")) { await uiAlert("JSON 要是時間軸格式：{ lyrics: [{ time, jp, tr, … }] }", { title: "檔案格式錯誤" }); return; }
       const shown = lines.map(l => `${(+l.time).toFixed(2)}\t${l.jp}\t${l.tr || ""}`).join("\n");
       pasteJson = { shown, lines };
       $("pasteText").value = shown;
@@ -1585,8 +1687,9 @@
     const text = $("pasteText").value;
     if (!text.trim()) return;
     const targetId = D.song.id, targetVer = ver?.yt || "", targetGen = sessionGen;
-    if (ver && D.live?.youtubeId && D.live.youtubeId !== ver.yt && !confirm(`這首的現場版目前是「${D.live.concert || D.live.youtubeId}」。一首歌只存一場現場版，貼上匯入會換成「${ver.concert}」。繼續？`)) return;
-    if (JSON.stringify(clean(L)) !== savedJSON && !confirm("有還沒存的修改，貼上會取代整首（草稿會丟掉）。繼續？")) return;
+    if (ver && D.live?.youtubeId && D.live.youtubeId !== ver.yt && !(await uiConfirm(`這首的現場版目前是「${D.live.concert || D.live.youtubeId}」。一首歌只存一場現場版，貼上匯入會換成「${ver.concert}」。繼續？`, { title: "取代現場版", okText: "繼續匯入", cancelText: "取消" }))) return;
+    if (!isSameTarget(targetId, targetVer, targetGen)) return;
+    if (JSON.stringify(clean(L)) !== savedJSON && !(await uiConfirm("有還沒存的修改，貼上會取代整首（草稿會丟掉）。繼續？", { title: "取代整首歌詞", okText: "繼續匯入", cancelText: "取消", danger: true }))) return;
     if (!isSameTarget(targetId, targetVer, targetGen)) return;
     const doAlign = !ver && $("pasteAlign").checked;
     const job = doAlign ? startJob("lyrics-import", "匯入並自動對時中…") : null;
@@ -1599,14 +1702,14 @@
       r = await api("/api/lyrics-import", { id: targetId, text, lines, align: doAlign, keepActs: $("pasteKeep").checked, live: targetLive, jobId: job?.id }, { signal: job?.controller.signal });
     } catch (err) {
       if (err?.name === "AbortError" || job?.cancelled) { toast("已取消匯入對時"); return; }
-      toast(""); alert(`匯入失敗：\n${err.message}`); return;
+      toast(""); await uiAlert(`匯入失敗：\n${err.message}`, { title: "匯入失敗" }); return;
     } finally {
       finishJob(job);
     }
     if (!isSameTarget(targetId, targetVer, targetGen)) return;
     toast("");
     if (r.aborted || job?.cancelled) { toast("已取消匯入對時"); return; }
-    if (!r.ok) { alert(`匯入失敗：\n${r.error}`); return; }
+    if (!r.ok) { await uiAlert(`匯入失敗：\n${r.error}`, { title: "匯入失敗" }); return; }
     store.set(targetDraftKey, null);
     await openSong(targetId, { keepView: true });
     if (!isSameTarget(targetId, targetVer, targetGen)) return;
@@ -2226,7 +2329,8 @@
     if (!D) return;
     const targetId = D.song.id, targetVer = ver?.yt || "", targetGen = sessionGen;
     if (JSON.stringify(clean(L)) !== savedJSON) {
-      if (!confirm("有還沒存的修改，要先存檔再修正重疊嗎？")) return;
+      if (!(await uiConfirm("有還沒存的修改，要先存檔再修正重疊嗎？", { title: "未存的修改", okText: "存檔並繼續", cancelText: "取消" }))) return;
+      if (!isSameTarget(targetId, targetVer, targetGen)) return;
       if (!(await save())) return;
       if (!isSameTarget(targetId, targetVer, targetGen)) return;
     }
@@ -2240,7 +2344,7 @@
     if (!isSameTarget(targetId, targetVer, targetGen)) return;
     renderHeader();
     toast("");
-    if (!r.ok) { alert(`修正重疊失敗：\n${r.error}`); return; }
+    if (!r.ok) { await uiAlert(`修正重疊失敗：\n${r.error}`, { title: "修正重疊失敗" }); return; }
     if (!r.fixedCount) { toast("沒有發現重疊的 duration"); return; }
     const targetDraftKey = draftKey();
     store.set(targetDraftKey, null);
@@ -2287,26 +2391,26 @@
     $("checkDot").style.background = r.ok ? "var(--green)" : "var(--red)";
     $("checkText").textContent = r.ok ? "檢查通過" : "檢查沒過";
     $("btnCheck").title = (r.steps || []).map(s => `${s.ok ? "✓" : "✗"} ${s.name}`).join("\n") + (r.notes?.length ? `\n${r.notes.join("\n")}` : "");
-    if (!r.ok) alert((r.steps || []).filter(s => !s.ok).map(s => `✗ ${s.name}\n${s.out}`).join("\n\n"));
+    if (!r.ok) await uiAlert((r.steps || []).filter(s => !s.ok).map(s => `✗ ${s.name}\n${s.out}`).join("\n\n"), { title: "資料檢查未通過" });
     else if (r.notes?.length) toast(r.notes[0], 5000);
   };
   $("btnSync").onclick = async () => {
-    if (D && JSON.stringify(clean(L)) !== savedJSON && !confirm("有還沒存的修改（草稿會留在這台電腦）。繼續同步？")) return;
+    if (D && JSON.stringify(clean(L)) !== savedJSON && !(await uiConfirm("有還沒存的修改（草稿會留在這台電腦）。繼續同步？", { title: "同步確認", okText: "繼續同步", cancelText: "取消" }))) return;
     toast("同步中…", 30000);
     const r = await api("/api/sync", {});
-    if (!r.ok) { toast(""); alert(`同步失敗：\n${r.error}${r.out ? `\n\n${r.out}` : ""}`); return; }
+    if (!r.ok) { toast(""); await uiAlert(`同步失敗：\n${r.error}${r.out ? `\n\n${r.out}` : ""}`, { title: "同步失敗" }); return; }
     toast("已同步");
     await loadSongs();
     if (D) await openSong(D.song.id, { keepView: true });
   };
   $("btnPublish").onclick = async () => {
     if (D && JSON.stringify(clean(L)) !== savedJSON) {
-      if (!confirm("有還沒存的修改，要先存檔再發布嗎？")) return;
+      if (!(await uiConfirm("有還沒存的修改，要先存檔再發布嗎？", { title: "未存的修改", okText: "存檔並繼續", cancelText: "取消" }))) return;
       if (!(await save())) return;
     }
-    if (isMetaDirty() && !confirm("歌曲資料有還沒存的修改（要按「存歌曲資料」才會發布上去）。仍要繼續發布嗎？")) return;
+    if (isMetaDirty() && !(await uiConfirm("歌曲資料有還沒存的修改（要按「存歌曲資料」才會發布上去）。仍要繼續發布嗎？", { title: "未存的歌曲資料", okText: "仍要發布", cancelText: "取消" }))) return;
     const st = await api("/api/status");
-    if (st.branch !== st.publishBranch) { alert(`目前在「${st.branch}」分支，工作站只從 ${st.publishBranch} 發布。`); return; }
+    if (st.branch !== st.publishBranch) { await uiAlert(`目前在「${st.branch}」分支，工作站只從 ${st.publishBranch} 發布。`, { title: "無法發布" }); return; }
     if (!st.changed.length && !st.ahead) { toast("歌曲資料沒有變更，不用發布"); return; }
     $("pubBranch").textContent = st.publishBranch;
     $("pubFiles").textContent = st.changed.map(c => `${c.status.padEnd(2)} ${c.file}`).join("\n") + (st.ahead ? `${st.changed.length ? "\n" : ""}（還有 ${st.ahead} 個上次沒推上去的 commit）` : "");
@@ -2328,7 +2432,7 @@
     $("btnPublish").disabled = false;
     toast("");
     if (r.ok) toast(`已發布：${r.head}，約 2 分鐘後網站更新`, 6000);
-    else alert(`${r.error}\n\n${(r.log || []).map(s => `${s.ok ? "✓" : "✗"} ${s.name}${s.ok ? "" : `\n${(s.out || "").split("\n").slice(-10).join("\n")}`}`).join("\n")}`);
+    else await uiAlert(`${r.error}\n\n${(r.log || []).map(s => `${s.ok ? "✓" : "✗"} ${s.name}${s.ok ? "" : `\n${(s.out || "").split("\n").slice(-10).join("\n")}`}`).join("\n")}`, { title: "發布失敗" });
   });
 
   // 匯入新歌：網址 → id → 匯入
@@ -2347,7 +2451,7 @@
     renderSongList();
     const r = await api("/api/fetch", { url, id });
     importing = null;
-    if (!r.ok) { renderSongList(); alert(`匯入失敗：\n${r.error}`); $("importMore").hidden = false; return; }
+    if (!r.ok) { renderSongList(); await uiAlert(`匯入失敗：\n${r.error}`, { title: "匯入失敗" }); $("importMore").hidden = false; return; }
     $("importUrl").value = ""; $("importId").value = "";
     await loadSongs();
     if (await openSong(r.id)) showBanner(`已匯入〈${r.ja}〉：${r.changes.join("；")}${r.warnings.length ? `。提醒：${r.warnings.join("；")}` : ""}`, [["知道了", hideBanner]]);

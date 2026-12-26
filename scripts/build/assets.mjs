@@ -7,17 +7,21 @@ import { createHash } from "node:crypto";
 export const FRONTEND_SCRIPTS = [
   "shared/render.js",
   "js/setlist.js",
-  "js/penlight.js",
   "js/micro.js",
-  "js/paper.js",
-  "apple-previews.js",
-  "js/preview.js",
   "js/nav.js",
   "js/shell.js",
   "js/player.js",
-  "js/pip.js",
-  "js/home-hero.js",
   "app.js"
+];
+
+export const SONGS_EXTRA_SCRIPTS = [
+  "js/paper.js",
+  "apple-previews.js",
+  "js/preview.js"
+];
+
+export const HOME_EXTRA_SCRIPTS = [
+  "js/home-hero.js"
 ];
 
 export const PAGE_UI_SCRIPTS = [
@@ -56,6 +60,21 @@ export async function createEsbuild(root) {
   const minifyJs = async code => (esbuild ? (await esbuild.transform(code, { loader: "js", minify: true, charset: "utf8", target: "es2020", legalComments: "none" })).code : code);
   const minifyCss = async code => (esbuild ? (await esbuild.transform(code, { loader: "css", minify: true })).code : code);
   return { esbuild, minifyJs, minifyCss };
+}
+
+// 遞迴展開 style.css 頂層的本機 @import url("..."); / @import "...";（供 splitCss() 拆分路由樣式前合併）
+export function expandCssImports(cssText, baseDir, seen = new Set()) {
+  const importRe = /^[ \t]*@import\s+(?:url\(\s*(['"]?)([^'")]+)\1\s*\)|(['"])([^'"]+)\3)\s*;[ \t]*$/gm;
+  return cssText.replace(importRe, (match, _q1, urlHref, _q2, strHref) => {
+    const href = (urlHref || strHref || "").trim();
+    if (!href || /^(?:https?:|\/\/|data:)/i.test(href)) return match;
+    const fullPath = path.resolve(baseDir, href);
+    if (seen.has(fullPath)) throw new Error(`build.mjs：CSS 出現循環 @import：${fullPath}`);
+    if (!fs.existsSync(fullPath)) throw new Error(`build.mjs：找不到 @import 樣式表：${href}（位於 ${baseDir}）`);
+    const nextSeen = new Set(seen);
+    nextSeen.add(fullPath);
+    return expandCssImports(fs.readFileSync(fullPath, "utf8"), path.dirname(fullPath), nextSeen).replace(/\r?\n$/, "");
+  });
 }
 
 // 依 style.css 的 /* route-css:start <routes> */ 與 /* venue-css:start */ 標記拆成各路由精簡樣式表
@@ -121,18 +140,35 @@ export function createVenueOg(root, SITE) {
 }
 
 // 每首一個歌詞檔（沒有歌詞的歌也放一個空的，網頁就不會讀到 404）；index.json 記每首的應援數量（有動作、不是「安靜聽」的行數）
-// 同時打包一份 lyrics/offline-bundle.json 供 Service Worker 單次請求離線快取全部歌詞
+// 同時依語系打包 3 份精簡離線包（lyrics/offline-bundle-{zh,en,ja}.json），各語系只下載自己需要的欄位
 // 靜態卡拉OK快取拆成每首一個小檔（karaoke/<id>.json）並與歌詞雜湊一併寫入 lyrics/hashes.json
+function stripLineFields(lines, dropKeys) {
+  return lines.map(l => {
+    const out = {};
+    for (const [k, v] of Object.entries(l)) {
+      if (!dropKeys.includes(k)) out[k] = v;
+    }
+    return out;
+  });
+}
+
 export function buildLyricsAndKaraokeAssets({ root, SONGS, LYRICS_LIVE, LYRICS_BY_ID, withRo }) {
   const LYRICS_WITH_RO = new Map();
-  const lyFiles = {}, lyIndex = {}, mvHashes = {}, liveHashes = {}, offlineLyricsBundle = {};
+  const lyFiles = {}, lyIndex = {}, mvHashes = {}, liveHashes = {};
+  const bundleZh = {}, bundleEn = {}, bundleJa = {};
+  const addBundleEntry = (key, baseObj, lines) => {
+    bundleZh[key] = { ...baseObj, lyrics: stripLineFields(lines, ["ro"]) };
+    bundleEn[key] = { ...baseObj, lyrics: stripLineFields(lines, ["tr"]) };
+    bundleJa[key] = { ...baseObj, lyrics: stripLineFields(lines, ["tr", "ro"]) };
+  };
   for (const s of SONGS) {
     const b = LYRICS_BY_ID.get(s.id), lines = withRo(s.id, (b && b.lyrics) || []);
     LYRICS_WITH_RO.set(s.id, lines);
-    const obj = { ...(b || { id: s.id }), lyrics: lines };
+    const baseObj = b || { id: s.id };
+    const obj = { ...baseObj, lyrics: lines };
     const text = JSON.stringify(obj);
     lyFiles[`lyrics/${s.id}.json`] = text;
-    offlineLyricsBundle[`${s.id}.json`] = obj;
+    addBundleEntry(`${s.id}.json`, baseObj, lines);
     mvHashes[s.id] = hash(text);
     if (lines.length) lyIndex[s.id] = lines.filter(l => (l.acts || []).some(a => a !== "listen")).length;
   }
@@ -142,11 +178,18 @@ export function buildLyricsAndKaraokeAssets({ root, SONGS, LYRICS_LIVE, LYRICS_B
     const obj = { ...b, lyrics: lines };
     const text = JSON.stringify(obj);
     lyFiles[`lyrics-live/${baseId}.json`] = text;
-    offlineLyricsBundle[`${baseId}-live.json`] = obj;
+    addBundleEntry(`${baseId}-live.json`, b, lines);
     liveHashes[baseId] = hash(text);
   }
   lyFiles["lyrics/index.json"] = JSON.stringify(lyIndex);
-  lyFiles["lyrics/offline-bundle.json"] = JSON.stringify(offlineLyricsBundle);
+  lyFiles["lyrics/offline-bundle-zh.json"] = JSON.stringify(bundleZh);
+  lyFiles["lyrics/offline-bundle-en.json"] = JSON.stringify(bundleEn);
+  lyFiles["lyrics/offline-bundle-ja.json"] = JSON.stringify(bundleJa);
+  const lyricsBundles = {
+    zh: `lyrics/offline-bundle-zh.json?v=${hash(lyFiles["lyrics/offline-bundle-zh.json"])}`,
+    en: `lyrics/offline-bundle-en.json?v=${hash(lyFiles["lyrics/offline-bundle-en.json"])}`,
+    ja: `lyrics/offline-bundle-ja.json?v=${hash(lyFiles["lyrics/offline-bundle-ja.json"])}`
+  };
 
   const karaokeHashes = {}, karaokeFiles = {};
   const karaokeCachePath = path.join(root, "karaoke-cache.json");
@@ -164,7 +207,7 @@ export function buildLyricsAndKaraokeAssets({ root, SONGS, LYRICS_LIVE, LYRICS_B
   lyFiles["lyrics/hashes.json"] = JSON.stringify({ mv: mvHashes, live: liveHashes, karaoke: karaokeHashes });
   const LYV = hash(Object.values(lyFiles).join("\n") + "\n" + Object.values(karaokeFiles).join("\n"));
 
-  return { LYRICS_WITH_RO, lyFiles, lyIndex, mvHashes, liveHashes, karaokeHashes, karaokeFiles, LYV };
+  return { LYRICS_WITH_RO, lyFiles, lyIndex, mvHashes, liveHashes, karaokeHashes, karaokeFiles, lyricsBundles, LYV };
 }
 
 // 影片離線色彩時間軸（video-colors/*.json）：預先讀取並計算雜湊 VCV 供場館頁與 Service Worker 快取
@@ -190,27 +233,44 @@ export async function bundleAssets({ root, SITE, read, minifyJs, minifyCss, VENU
     return fs.readFileSync(p, "utf8");
   };
   const rawAppBundle = FRONTEND_SCRIPTS.map(readScript).join("\n;\n");
+  const rawSongsExtraBundle = SONGS_EXTRA_SCRIPTS.map(readScript).join("\n;\n");
+  const rawHomeExtraBundle = HOME_EXTRA_SCRIPTS.map(readScript).join("\n;\n");
   const rawPageUiBundle = PAGE_UI_SCRIPTS.map(readScript).join("\n;\n");
   const rawVenueAppBundle = VENUE_APP_SCRIPTS.map(readScript).join("\n;\n");
 
-  const css = read("style.css");
+  const css = expandCssImports(read("style.css"), root);
   const songsText = read("songs.js");
   const karaokeSrc = read("karaoke-sources.js");
   const cssParts = splitCss(css);
   const CSS_KEYS = Object.keys(cssParts);
 
-  const [cssMinEntries, songsOut, appOut, karaokeSrcOut, pageUiOut, venueAppOut, shareCardOut, venueMinEntries, prodMinEntries] = await Promise.all([
+  const [
+    cssMinEntries, songsOut, appOut, songsExtraOut, homeExtraOut, pipOut, penlightOut,
+    karaokeSrcOut, pageUiOut, venueAppOut, shareCardOut, venueMinEntries, prodMinEntries
+  ] = await Promise.all([
     Promise.all(CSS_KEYS.map(async k => [k, await minifyCss(cssParts[k])])),
     minifyJs(songsText),
     minifyJs(rawAppBundle),
+    minifyJs(rawSongsExtraBundle),
+    minifyJs(rawHomeExtraBundle),
+    minifyJs(readScript("js/pip.js")),
+    minifyJs(readScript("js/penlight.js")),
     minifyJs(karaokeSrc),
     // 巡演／新手須知／場館列表共用互動腳本（不載主站 app.js／songs.js），合併壓縮為單一可跨頁快取檔 page-ui.js
     minifyJs(rawPageUiBundle),
     // 場館頁共用邏輯抽成獨立快取檔（venue-app.js），跨場館切換直接命中快取；座位卡（share-card.js）按下才動態載入
     minifyJs(rawVenueAppBundle),
     minifyJs(read("js/share-card.js")),
-    Promise.all(VENUE_SRC.map(async f => [path.basename(f, ".js"), (await minifyJs(read(f))).replace(/<\/script/gi, "<\\/script")])),
-    Promise.all(PROD_SRC.map(async f => [require(path.join(root, f)).id, (await minifyJs(read(f))).replace(/<\/script/gi, "<\\/script")]))
+    Promise.all(VENUE_SRC.map(async f => {
+      const id = path.basename(f, ".js");
+      const code = await minifyJs(`(window.__VENUE_INITS=window.__VENUE_INITS||[]).push(function(){${read(f)};window.__ADO_VENUE_DATA=window.ADO_VENUES&&window.ADO_VENUES[${JSON.stringify(id)}];});`);
+      return [id, { code, v: hash(code) }];
+    })),
+    Promise.all(PROD_SRC.map(async f => {
+      const id = require(path.join(root, f)).id;
+      const code = await minifyJs(`(window.__VENUE_INITS=window.__VENUE_INITS||[]).push(function(){${read(f)};window.__ADO_PROD_DATA=window.ADO_PRODUCTIONS&&window.ADO_PRODUCTIONS[${JSON.stringify(id)}];});`);
+      return [id, { code, v: hash(code) }];
+    }))
   ]);
 
   const CSS_OUT = Object.fromEntries(cssMinEntries);
@@ -219,6 +279,10 @@ export async function bundleAssets({ root, SITE, read, minifyJs, minifyCss, VENU
     return [k, hash(v)];
   }));
   const VENUE_CSS_V = CSS_V.venue;
+  const SONGS_EXTRA_V = hash(songsExtraOut);
+  const HOME_EXTRA_V = hash(homeExtraOut);
+  const PIP_V = hash(pipOut);
+  const PENLIGHT_V = hash(penlightOut);
   const PAGE_UI_V = hash(pageUiOut);
   const KARAOKE_V = hash(karaokeSrcOut);
   const VENUE_APP_V = hash(venueAppOut);
@@ -226,8 +290,8 @@ export async function bundleAssets({ root, SITE, read, minifyJs, minifyCss, VENU
   const venue3dPath = path.join(root, "assets/venue3d.js");
   const VENUE3DV = fs.existsSync(venue3dPath) ? hash(fs.readFileSync(venue3dPath)) : "";
   const VENUE_PRE = [`venue.css?v=${VENUE_CSS_V}`, `venue-app.js?v=${VENUE_APP_V}`, VENUE3DV ? `assets/venue3d.js?v=${VENUE3DV}` : ""].filter(Boolean).join(",");
-  const venueDataMin = Object.fromEntries(venueMinEntries);
-  const prodDataMin = Object.fromEntries(prodMinEntries);
+  const venueDataFiles = Object.fromEntries(venueMinEntries);
+  const prodDataFiles = Object.fromEntries(prodMinEntries);
 
   const setRouteCss = (html, up, routes, label) => mustReplace(
     html,
@@ -243,6 +307,10 @@ export async function bundleAssets({ root, SITE, read, minifyJs, minifyCss, VENU
     CSS_OUT,
     CSS_V,
     VENUE_CSS_V,
+    SONGS_EXTRA_V,
+    HOME_EXTRA_V,
+    PIP_V,
+    PENLIGHT_V,
     PAGE_UI_V,
     KARAOKE_V,
     VENUE_APP_V,
@@ -251,21 +319,26 @@ export async function bundleAssets({ root, SITE, read, minifyJs, minifyCss, VENU
     VENUE_PRE,
     songsOut,
     appOut,
+    songsExtraOut,
+    homeExtraOut,
+    pipOut,
+    penlightOut,
     karaokeSrcOut,
     pageUiOut,
     venueAppOut,
     shareCardOut,
-    venueDataMin,
-    prodDataMin,
+    venueDataFiles,
+    prodDataFiles,
     setRouteCss
   };
 }
 
 export function emitStaticAndSw({
   root, out, write, read, LANGS, TOURS,
-  CSS_OUT, CSS_V, songsOut, appOut, karaokeSrcOut, pageUiOut, venueAppOut, shareCardOut,
-  venueSongsFiles, lyFiles, karaokeFiles, vcFiles, i18nFiles,
-  KARAOKE_V, PAGE_UI_V, SHARE_CARD_V, LYV
+  CSS_OUT, CSS_V, songsOut, appOut, songsExtraOut, homeExtraOut, pipOut, penlightOut,
+  karaokeSrcOut, pageUiOut, venueAppOut, shareCardOut,
+  venueDataFiles, prodDataFiles, venueSongsFiles, lyFiles, karaokeFiles, vcFiles, i18nFiles,
+  SONGS_EXTRA_V, HOME_EXTRA_V, PIP_V, PENLIGHT_V, KARAOKE_V, PAGE_UI_V, SHARE_CARD_V, lyricsBundles, LYV
 }) {
   for (const [f, text] of Object.entries(lyFiles)) write(f, text);
   for (const [f, text] of Object.entries(karaokeFiles)) write(f, text);
@@ -274,9 +347,15 @@ export function emitStaticAndSw({
   for (const [name, text] of Object.entries(CSS_OUT)) write(`${name}.css`, text);
   write("venue-app.js", venueAppOut);
   write("share-card.js", shareCardOut);
+  for (const [id, o] of Object.entries(venueDataFiles)) write(`venue-data/${id}.js`, o.code);
+  for (const [id, o] of Object.entries(prodDataFiles)) write(`venue-data/prod-${id}.js`, o.code);
   for (const [k, o] of Object.entries(venueSongsFiles)) write(`venue/songs/${k}.json`, o.text);
   write("songs.js", songsOut);
   write("app.js", appOut);
+  write("songs-extra.js", songsExtraOut);
+  write("home-extra.js", homeExtraOut);
+  write("pip.js", pipOut);
+  write("penlight.js", penlightOut);
   write("karaoke-sources.js", karaokeSrcOut);
   write("page-ui.js", pageUiOut);
 
@@ -297,13 +376,17 @@ export function emitStaticAndSw({
   // 離線用的 Service Worker：
   // - 共用帶雜湊靜態檔放 ado-immutable（換版保留未變動檔案）
   // - HTML 外殼依目前語系預抓（其他語系僅保留首頁＋字典，讓跨語系離線歌曲重導仍可運作）
-  // - 全部歌詞打包為單一 lyrics/offline-bundle.json?v=LYV（1 次請求取代 192 次）
+  // - 全部歌詞依語系打包為 lyrics/offline-bundle-{zh,en,ja}.json?v=…（安裝時僅抓目前語系）
   const sharedImmutable = [
     ...ROUTE_CSS_NAMES.map(r => `${r}.css?v=${CSS_V[r]}`),
     `core.css?v=${CSS_V.core}`,
     `songs.js?v=${hash(songsOut)}`,
     `karaoke-sources.js?v=${KARAOKE_V}`,
     `app.js?v=${hash(appOut)}`,
+    `songs-extra.js?v=${SONGS_EXTRA_V}`,
+    `home-extra.js?v=${HOME_EXTRA_V}`,
+    `pip.js?v=${PIP_V}`,
+    `penlight.js?v=${PENLIGHT_V}`,
     `page-ui.js?v=${PAGE_UI_V}`,
     `share-card.js?v=${SHARE_CARD_V}`,
     `lyrics/index.json?v=${LYV}`,
@@ -329,15 +412,14 @@ export function emitStaticAndSw({
     L.dir || "./",
     ...(L.code !== "zh" ? [`i18n/${L.code}.js?v=${hash(i18nFiles[L.code])}`] : [])
   ]]));
-  const lyricsBundleUrl = `lyrics/offline-bundle.json?v=${LYV}`;
   const swSrc = read("sw.js");
-  const swVer = hash(JSON.stringify({ sharedImmutable, sharedStatic, localePrecache, fallbackPrecache, lyricsBundleUrl }) + swSrc);
+  const swVer = hash(JSON.stringify({ sharedImmutable, sharedStatic, localePrecache, fallbackPrecache, lyricsBundles }) + swSrc);
   let swOut = mustReplace(swSrc, "__VERSION__", swVer, "sw.js __VERSION__");
   swOut = mustReplace(swOut, "__SHARED_IMMUTABLE__", JSON.stringify(sharedImmutable), "sw.js __SHARED_IMMUTABLE__");
   swOut = mustReplace(swOut, "__SHARED_STATIC__", JSON.stringify(sharedStatic), "sw.js __SHARED_STATIC__");
   swOut = mustReplace(swOut, "__LOCALE_PRECACHE__", JSON.stringify(localePrecache), "sw.js __LOCALE_PRECACHE__");
   swOut = mustReplace(swOut, "__FALLBACK_PRECACHE__", JSON.stringify(fallbackPrecache), "sw.js __FALLBACK_PRECACHE__");
-  swOut = mustReplace(swOut, "__LYRICS_BUNDLE__", lyricsBundleUrl, "sw.js __LYRICS_BUNDLE__");
+  swOut = mustReplace(swOut, "__LYRICS_BUNDLES__", JSON.stringify(lyricsBundles), "sw.js __LYRICS_BUNDLES__");
   write("sw.js", swOut);
   write("CNAME", "ado.kuti.cc\n");
   fs.cpSync(path.join(root, "assets"), path.join(out, "assets"), { recursive: true });

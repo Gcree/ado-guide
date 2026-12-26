@@ -1,36 +1,52 @@
-// 離線用的 Service Worker：建置時 scripts/build.mjs 填入 VERSION、SHARED_IMMUTABLE、LOCALE_PRECACHE、FALLBACK_PRECACHE、LYRICS_BUNDLE
+// 離線用的 Service Worker：建置時 scripts/build.mjs 填入 VERSION、SHARED_IMMUTABLE、LOCALE_PRECACHE、FALLBACK_PRECACHE、LYRICS_BUNDLES
 // - 網頁（HTML）先問網路，沒網路才用存起來的
 // - 帶 ?v= 雜湊的同站資源存進永久快取 ado-immutable（換版不洗掉未變動的 venue3d.js / karaoke / video-colors / CSS / JS），只清同路徑的舊版 ?v=
-// - 全部歌詞打包成單一 lyrics/offline-bundle.json?v=…（1 次請求取代 192 次），離線或命中快取時直接回覆個別 lyrics/<id>.json / lyrics-live/<id>.json
+// - 全部歌詞依語系打包成 lyrics/offline-bundle-{zh,en,ja}.json?v=…（安裝時僅預抓目前語系；線上切換語系時按需快取），離線或命中快取時透明回覆個別 lyrics/<id>.json / lyrics-live/<id>.json
 // - 字型存獨立快取 ado-fonts，stale-while-revalidate 背景更新
 const VERSION = "__VERSION__";
 const SHARED_IMMUTABLE = __SHARED_IMMUTABLE__;
 const SHARED_STATIC = __SHARED_STATIC__;
 const LOCALE_PRECACHE = __LOCALE_PRECACHE__;
 const FALLBACK_PRECACHE = __FALLBACK_PRECACHE__;
-const LYRICS_BUNDLE = "__LYRICS_BUNDLE__";
+const LYRICS_BUNDLES = __LYRICS_BUNDLES__;
 const CACHE = `ado-${VERSION}`, IMMUTABLE = "ado-immutable", FONTS = "ado-fonts";
 const FONT_HOSTS = ["fonts.googleapis.com", "fonts.gstatic.com", "font.emtech.cc"];
 const SCOPE = self.registration.scope;
 
-let lyricsBundlePromise = null;
+const lyricsBundlePromises = {};
 
 function absUrl(rel) {
   return new URL(rel, SCOPE).href;
+}
+
+function localeFromUrl(u) {
+  if (!u || !u.startsWith(SCOPE)) return null;
+  const rel = u.slice(SCOPE.length);
+  if (rel.startsWith("en/") || rel === "en") return "en";
+  if (rel.startsWith("jp/") || rel === "jp") return "ja";
+  return "zh";
 }
 
 async function detectActiveLocale() {
   try {
     const clients = await self.clients.matchAll({ includeUncontrolled: true, type: "window" });
     for (const cl of clients) {
-      if (!cl.url || !cl.url.startsWith(SCOPE)) continue;
-      const rel = cl.url.slice(SCOPE.length);
-      if (rel.startsWith("en/")) return "en";
-      if (rel.startsWith("jp/")) return "ja";
-      return "zh";
+      const loc = localeFromUrl(cl.url);
+      if (loc) return loc;
     }
   } catch {}
   return "zh";
+}
+
+async function detectRequestLocale(clientId, referrer) {
+  if (clientId) {
+    try {
+      const cl = await self.clients.get(clientId);
+      const loc = cl && localeFromUrl(cl.url);
+      if (loc) return loc;
+    } catch {}
+  }
+  return localeFromUrl(referrer) || "zh";
 }
 
 async function cacheUrls(cache, urls, reuseOnly) {
@@ -70,7 +86,8 @@ async function putImmutable(cache, req, res) {
 async function pruneSupersededImmutable(imm) {
   try {
     const keepByPath = new Map();
-    for (const rel of [...SHARED_IMMUTABLE, LYRICS_BUNDLE, ...Object.values(LOCALE_PRECACHE).flat(), ...Object.values(FALLBACK_PRECACHE).flat()]) {
+    const bundleUrls = Object.values(LYRICS_BUNDLES || {});
+    for (const rel of [...SHARED_IMMUTABLE, ...bundleUrls, ...Object.values(LOCALE_PRECACHE).flat(), ...Object.values(FALLBACK_PRECACHE).flat()]) {
       if (!rel) continue;
       const u = new URL(rel, SCOPE);
       if (u.searchParams.has("v")) keepByPath.set(u.pathname, u.search);
@@ -78,31 +95,66 @@ async function pruneSupersededImmutable(imm) {
     const keys = await imm.keys();
     await Promise.all(keys.map(k => {
       const ku = new URL(k.url);
+      if (ku.pathname.endsWith("/lyrics/offline-bundle.json")) return imm.delete(k);
       const want = keepByPath.get(ku.pathname);
       if (want && ku.search !== want) return imm.delete(k);
     }));
   } catch {}
 }
 
-function loadLyricsBundle() {
-  if (!LYRICS_BUNDLE) return Promise.resolve(null);
-  if (!lyricsBundlePromise) {
-    lyricsBundlePromise = (async () => {
-      const full = absUrl(LYRICS_BUNDLE);
-      const imm = await caches.open(IMMUTABLE);
-      let res = await imm.match(full);
-      if (!res) {
-        try {
-          res = await fetch(full);
-          if (res.ok) await putImmutable(imm, full, res.clone());
-          else res = null;
-        } catch { res = null; }
-      }
-      if (!res) { lyricsBundlePromise = null; return null; }
-      try { return await res.json(); } catch { lyricsBundlePromise = null; return null; }
-    })();
+function loadLocaleBundle(loc, { cacheOnly = false } = {}) {
+  const rel = LYRICS_BUNDLES && LYRICS_BUNDLES[loc];
+  if (!rel) return Promise.resolve(null);
+  if (lyricsBundlePromises[loc]) return lyricsBundlePromises[loc];
+  const task = (async () => {
+    const full = absUrl(rel);
+    const imm = await caches.open(IMMUTABLE);
+    let res = await imm.match(full);
+    if (!res && !cacheOnly) {
+      try {
+        res = await fetch(full);
+        if (res.ok) await putImmutable(imm, full, res.clone());
+        else res = null;
+      } catch { res = null; }
+    }
+    if (!res) {
+      if (lyricsBundlePromises[loc] === task) delete lyricsBundlePromises[loc];
+      return null;
+    }
+    try {
+      return await res.json();
+    } catch {
+      if (lyricsBundlePromises[loc] === task) delete lyricsBundlePromises[loc];
+      return null;
+    }
+  })();
+  if (!cacheOnly) lyricsBundlePromises[loc] = task;
+  else task.then(val => { if (val) lyricsBundlePromises[loc] = Promise.resolve(val); });
+  return task;
+}
+
+async function warmLocaleBundle(loc) {
+  const rel = LYRICS_BUNDLES && LYRICS_BUNDLES[loc];
+  if (!rel) return;
+  try {
+    const full = absUrl(rel);
+    const imm = await caches.open(IMMUTABLE);
+    if (await imm.match(full)) return;
+    const res = await fetch(full);
+    if (res.ok) await putImmutable(imm, full, res.clone());
+  } catch {}
+}
+
+async function loadBestLyricsBundle(preferredLocale) {
+  const pref = LYRICS_BUNDLES && LYRICS_BUNDLES[preferredLocale] ? preferredLocale : "zh";
+  const primary = await loadLocaleBundle(pref);
+  if (primary) return primary;
+  for (const loc of Object.keys(LYRICS_BUNDLES || {})) {
+    if (loc === pref) continue;
+    const cached = await loadLocaleBundle(loc, { cacheOnly: true });
+    if (cached) return cached;
   }
-  return lyricsBundlePromise;
+  return null;
 }
 
 self.addEventListener("install", e => {
@@ -117,9 +169,10 @@ self.addEventListener("install", e => {
       .filter(([code]) => code !== locale)
       .flatMap(([, list]) => list);
     const allLocaleUrls = [...activeLocaleUrls, ...fallbackUrls];
+    const activeBundle = (LYRICS_BUNDLES && (LYRICS_BUNDLES[locale] || LYRICS_BUNDLES.zh)) || "";
     const immUrls = [
       ...SHARED_IMMUTABLE,
-      ...(LYRICS_BUNDLE ? [LYRICS_BUNDLE] : []),
+      ...(activeBundle ? [activeBundle] : []),
       ...allLocaleUrls.filter(u => u.includes("?v="))
     ];
     const shellUrls = [
@@ -152,23 +205,24 @@ self.addEventListener("activate", e => {
 self.addEventListener("fetch", e => {
   const req = e.request, url = new URL(req.url);
   if (req.method !== "GET") return;
-  if (req.mode === "navigate") return e.respondWith(page(req, url));
+  if (req.mode === "navigate") return e.respondWith(page(req, url, e));
   if (url.origin === location.origin) {
     const rel = url.href.startsWith(SCOPE) ? url.href.slice(SCOPE.length) : "";
     const lyMatch = rel.match(/^(lyrics|lyrics-live)\/([^/?#]+)\.json(?:\?|$)/);
-    if (lyMatch && lyMatch[2] !== "index" && lyMatch[2] !== "hashes" && lyMatch[2] !== "offline-bundle") {
+    if (lyMatch && !/^(?:index|hashes|offline-bundle(?:-[a-z]+)?)$/.test(lyMatch[2])) {
       const key = lyMatch[1] === "lyrics-live" ? `${lyMatch[2]}-live.json` : `${lyMatch[2]}.json`;
-      return e.respondWith(lyricFetch(req, key));
+      return e.respondWith(lyricFetch(req, key, e.clientId));
     }
     return e.respondWith(url.searchParams.has("v") ? cacheFirst(req, IMMUTABLE) : networkFirst(req));
   }
   if (FONT_HOSTS.includes(url.hostname)) return e.respondWith(fontCache(req, e));
 });
 
-async function lyricFetch(req, key) {
+async function lyricFetch(req, key, clientId) {
   const hit = await caches.match(req);
   if (hit) return hit;
-  const bundle = await loadLyricsBundle();
+  const loc = await detectRequestLocale(clientId, req.referrer);
+  const bundle = await loadBestLyricsBundle(loc);
   if (bundle && Object.prototype.hasOwnProperty.call(bundle, key)) {
     return new Response(JSON.stringify(bundle[key]), {
       status: 200,
@@ -215,10 +269,14 @@ async function networkFirst(req) {
   }
 }
 
-async function page(req, url) {
+async function page(req, url, e) {
   try {
     const res = await fetch(req);
-    if (res.ok) (await caches.open(CACHE)).put(req, res.clone());
+    if (res.ok) {
+      (await caches.open(CACHE)).put(req, res.clone());
+      const loc = localeFromUrl(url.href);
+      if (loc && e && e.waitUntil) e.waitUntil(warmLocaleBundle(loc));
+    }
     return res;
   } catch (err) {
     const hit = await caches.match(req, { ignoreSearch: true });

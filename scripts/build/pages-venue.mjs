@@ -6,6 +6,73 @@ import { hash, mustReplace } from "./assets.mjs";
 import { htmlLang } from "./i18n.mjs";
 import { json, namePart } from "./pages-song.mjs";
 
+// 簡化高密度多邊形頂點（如 720 點的橢圓地板），並統一精簡座標小數以大幅縮小內嵌 SVG 體積
+function rdpSimplify(pts, eps) {
+  if (pts.length <= 4) return pts;
+  const epsSq = eps * eps;
+  const keep = new Uint8Array(pts.length);
+  keep[0] = 1;
+  keep[pts.length - 1] = 1;
+  const stack = [[0, pts.length - 1]];
+  while (stack.length) {
+    const [a, b] = stack.pop();
+    const [ax, ay] = pts[a], [bx, by] = pts[b];
+    const dx = bx - ax, dy = by - ay, lenSq = dx * dx + dy * dy;
+    let maxD = -1, idx = -1;
+    for (let i = a + 1; i < b; i++) {
+      const [px, py] = pts[i];
+      let dSq;
+      if (lenSq === 0) {
+        const ex = px - ax, ey = py - ay;
+        dSq = ex * ex + ey * ey;
+      } else {
+        const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / lenSq));
+        const ex = px - (ax + t * dx), ey = py - (ay + t * dy);
+        dSq = ex * ex + ey * ey;
+      }
+      if (dSq > maxD) { maxD = dSq; idx = i; }
+    }
+    if (maxD > epsSq && idx >= 0) {
+      keep[idx] = 1;
+      stack.push([a, idx], [idx, b]);
+    }
+  }
+  const out = [];
+  for (let i = 0; i < pts.length; i++) if (keep[i]) out.push(pts[i]);
+  return out;
+}
+
+function optimizeVenueSvg(svg, { thumb = false } = {}) {
+  const fmtNum = thumb
+    ? n => String(Math.round(n))
+    : n => String(+n.toFixed(1));
+  const eps = thumb ? 0.65 : 0.35;
+  let out = svg.replace(/points="([^"]+)"/g, (_m, raw) => {
+    const pts = raw.trim().split(/\s+/).map(p => {
+      const [x, y] = p.split(",");
+      return [Number(x), Number(y)];
+    }).filter(p => Number.isFinite(p[0]) && Number.isFinite(p[1]));
+    const sim = pts.length > 16 ? rdpSimplify(pts, eps) : pts;
+    return `points="${sim.map(([x, y]) => `${fmtNum(x)},${fmtNum(y)}`).join(" ")}"`;
+  });
+  if (thumb) {
+    out = out
+      .replace(/ data-block="[^"]*"/g, "")
+      .replace(/ data-shift="[^"]*"/g, "")
+      .replace(/ data-level="(?!(?:3F|4F|L3|L4|L5)")[^"]*"/g, "")
+      .replace(/<g class="vm-block(?: vm-floorblock)?">([\s\S]*?)<\/g>/g, "$1")
+      .replace(/\b(x|y|width|height|x1|y1|x2|y2)="(-?\d+\.\d+)"/g, (_m, k, v) => `${k}="${Math.round(Number(v))}"`);
+  } else {
+    // 所有 <text> 皆為置中標籤，將可繼承的 text-anchor 與 dominant-baseline 提升到 <svg> 根元素以消除數百次重複屬性
+    if (out.includes(' text-anchor="middle" dominant-baseline="central"')) {
+      out = out
+        .replace(/ text-anchor="middle" dominant-baseline="central"/g, "")
+        .replace("<svg ", '<svg text-anchor="middle" dominant-baseline="central" ');
+    }
+  }
+  return out;
+}
+
 export function createVenueContext({ VENUE, VENUES, PRODUCTIONS, TOURS, UPDATED, esc }) {
   const VENUE_BY_ID = new Map(VENUES.map(v => [v.id, v]));
   // 場館用哪一個舞台製作：場次有 venue3d 指到這個場館的巡演（主打巡演優先）
@@ -77,12 +144,12 @@ export function createVenueContext({ VENUE, VENUES, PRODUCTIONS, TOURS, UPDATED,
     });
     // 舞台後方的區（可能不賣）在圖上淡一點
     for (const b of (VENUE.layout(venue, prod).behind || [])) svg = svg.replace(`class="vm-block" data-block="${b}"`, `class="vm-block is-behind" data-block="${b}"`);
-    if (!thumb) return svg.replace('role="img"', `role="group" data-scale="${S}"`);
-    const outSvg = svg
+    if (!thumb) return optimizeVenueSvg(svg.replace('role="img"', `role="group" data-scale="${S}"`), { thumb: false });
+    const outSvg = optimizeVenueSvg(svg
       .replace(/ role="img" aria-label="[^"]*"/, ' aria-hidden="true" focusable="false"')
       .replace(/<text class="vm-(?:label|stage-label)"[^>]*>[^<]*<\/text>/g, "")
       .replace(/ tabindex="0" role="button" aria-label="[^"]*"/g, "")
-      .replace('class="venue-map"', 'class="venue-map venue-map-thumb" preserveAspectRatio="xMidYMid meet"');
+      .replace('class="venue-map"', 'class="venue-map venue-map-thumb" preserveAspectRatio="xMidYMid meet"'), { thumb: true });
     THUMB_SVG_CACHE.set(thumbKey, outSvg);
     return outSvg;
   }
@@ -98,7 +165,7 @@ export function renderVenuePages({
   SONGS, SONG_BY_ID, LYRICS_BY_ID, lyIndex, mvHashes, liveHashes, BEAT, CLIMAX,
   VENUE, VENUE_COPY, VENUE_PAGES, cachedSeats, venueMapSvg, venueOg,
   VENUE3DV, VENUE_APP_V, SHARE_CARD_V, VCV,
-  venueDataMin, prodDataMin, venueSongsFiles,
+  venueDataFiles, prodDataFiles, venueSongsFiles,
   esc, penOf, page, setRouteCss, write
 }) {
   for (const { v: venue, tour, prod, demo } of VENUE_PAGES) {
@@ -283,8 +350,16 @@ export function renderVenuePages({
       ]
     };
     const ogIdx = venueOg(venue.id, "index");
+    // 僅在非減少動態效果且裝置支援 WebGL 時才預載 venue3d.js（~764 KB），並暫存 context 供 venue-page.js 直接沿用
+    const conditionalVenue3dPreload = VENUE3DV
+      ? `<script>!matchMedia("(prefers-reduced-motion:reduce)").matches&&typeof WebGLRenderingContext!="undefined"&&function(){try{var c=document.createElement("canvas"),a={antialias:!matchMedia("(pointer:coarse)").matches,alpha:!0,powerPreference:"high-performance"},x=c.getContext("webgl2",a)||c.getContext("webgl",a);if(x){window.__ADO_GL_PROBE={canvas:c,context:x};var l=document.createElement("link");l.rel="modulepreload";l.href=${JSON.stringify(cfg.asset)};document.head.appendChild(l)}}catch(e){}}()</script>`
+      : "";
+    const venueDataFile = venueDataFiles[venue.id];
+    const prodDataFile = prodDataFiles[prod.id];
     const venueHeadExtra = [
-      VENUE3DV ? `<link rel="modulepreload" href="${cfg.asset}">` : "",
+      conditionalVenue3dPreload,
+      venueDataFile ? `<script defer src="${up}venue-data/${venue.id}.js?v=${venueDataFile.v}"></script>` : "",
+      prodDataFile ? `<script defer src="${up}venue-data/prod-${prod.id}.js?v=${prodDataFile.v}"></script>` : "",
       `<script defer src="${up}venue-app.js?v=${VENUE_APP_V}"></script>`
     ].filter(Boolean).join("\n");
     let venueHtml = page(tpl, L, T, { rest, base: "../../", title, desc, ld: venueLd, og: ogIdx && { img: ogIdx, alt: title }, extra: venueHeadExtra });
@@ -294,11 +369,9 @@ export function renderVenuePages({
     const langs = [...venueHtml.matchAll(/data-lang-link="(\w+)"[^>]*? lang="([^"]+)" href="([^"]*)" aria-checked="(true|false)"><span>([^<]*)<\/span>/g)]
       .map(m => `<a href="${m[3]}" lang="${m[2]}" hreflang="${m[2]}"${m[4] === "true" ? ' aria-current="true"' : ""}>${m[5]}</a>`).join("");
     if (!langs) throw new Error("venue: 找不到語言連結");
-    const venueOnlyInline = `${venueDataMin[venue.id]};\n${prodDataMin[prod.id]}`;
     venueHtml = mustReplace(venueHtml, /<body>[\s\S]*<\/body>/, () => `<body class="on-venue venue-full">
 ${fullMain.replace("<!-- vf:langs -->", langs)}
 <script>document.documentElement.dataset.theme="dark";var tc=document.querySelector('meta[name="theme-color"]');if(tc)tc.content="#05070d";</script>
-<script>window.__VENUE_INIT=function(){${venueOnlyInline}};</script>
 </body>`, "venue <body>");
     write(`${L.dir}${rest}index.html`, venueHtml);
 
@@ -435,8 +508,11 @@ export function renderVenueListPage({
   const buildHeroPlane = (x, i) => {
     const svg = cachedMapSvg(x);
     const [sx, sy] = stageCenterPct(svg);
-    // 主層保留 .venue-map 供跨頁 view-transition 變形；陰影層抽掉 class 避免選取衝突與重複動畫
-    const shadowSvg = svg.replace('class="venue-map venue-map-thumb"', 'class="vh-shadow-svg"');
+    // 主層保留 .venue-map 供跨頁 view-transition 變形；陰影層抽掉 class 與不需要的 <g> 包裝避免選取衝突並減少重複標籤
+    const shadowSvg = svg
+      .replace('class="venue-map venue-map-thumb"', 'class="vh-shadow-svg"')
+      .replace(/<g[^>]*>/g, "")
+      .replace(/<\/g>/g, "");
     const lamps = [0, 1, 2, 3, 4, 5, 6, 7].map(k => `<i style="--li:${k}"></i>`).join("");
     return `<div class="vh-plane${i ? "" : " is-on"}" data-vh="${i}" data-vid="${esc(x.v.id)}">
           <div class="vh-model vh-model-${esc(x.v.id)}">

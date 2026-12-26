@@ -237,6 +237,18 @@
     </form>
   </dialog>
 
+  <!-- 通用提示／確認對話框 -->
+  <dialog class="dlg studio-modal" id="studioModal" role="alertdialog" aria-labelledby="studioModalTitle" aria-describedby="studioModalMsg">
+    <form method="dialog" id="studioModalForm">
+      <h2 id="studioModalTitle">提示</h2>
+      <div class="studio-modal-msg" id="studioModalMsg"></div>
+      <div class="dlg-row end">
+        <button class="btn" id="studioModalCancel" type="button" value="cancel" hidden>取消</button>
+        <button class="btn primary" id="studioModalOk" type="submit" value="ok">確定</button>
+      </div>
+    </form>
+  </dialog>
+
   <div class="ctx" id="ctx" hidden></div>
   <div class="job-bar" id="jobBar" hidden role="status" aria-live="polite">
     <svg class="ic spin"><use href="#i-loader"/></svg>

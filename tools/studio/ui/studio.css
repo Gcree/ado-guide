@@ -390,6 +390,16 @@ body.reordering, body.reordering * { cursor: grabbing !important; user-select: n
 .dlg-row { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; margin-top: 6px; }
 .dlg-row.end { justify-content: flex-end; margin-top: 14px; }
 
+/* 通用提示／確認對話框（非阻塞 <dialog>） */
+.studio-modal { width: min(460px, 92vw); padding: 0; box-shadow: 0 0 0 1px var(--line-2), 0 20px 60px rgba(0, 0, 0, .32); }
+.studio-modal > form { padding: 20px 22px; }
+:root[data-theme="dark"] .studio-modal { box-shadow: 0 0 0 1px var(--line-2), 0 24px 64px rgba(0, 0, 0, .6); }
+:root[data-theme="dark"] .studio-modal::backdrop { background: rgba(0, 0, 0, .62); backdrop-filter: blur(2px); }
+.studio-modal h2 { margin: 0 0 8px; font-size: 17px; font-weight: 600; line-height: 1.4; }
+.studio-modal-msg { margin: 0; font-size: 13.5px; line-height: 1.65; color: var(--ink-2); white-space: pre-wrap; word-break: break-word; max-height: 54vh; overflow: auto; }
+.studio-modal .btn.danger-primary { background: var(--red); color: #fff; padding: 0 12px; font-weight: 500; }
+.studio-modal .btn.danger-primary:hover { filter: brightness(1.08); }
+
 /* 版本切換、發布對話框 */
 .ver-sel { height: 26px; margin-left: 6px; padding: 0 6px; border: 0; border-radius: 4px; background: var(--hover); color: var(--ink); font-size: 13px; max-width: 220px; }
 .pub-files { margin: 0; padding: 8px 10px; border-radius: 6px; background: var(--hover); font: 12.5px/1.6 var(--mono); max-height: 120px; overflow: auto; white-space: pre-wrap; }

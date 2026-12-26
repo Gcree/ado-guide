@@ -1,0 +1,1574 @@
+/* venue-css:start */
+/* ── 3D 場館頁（venue/<id>/）的內容樣式：座位圖、資訊、側面視線、心得、比較表…（場館列表頁也用一部分）。
+   版面（浮動卡片、按鈕、面板）在後面「3D 場館：全螢幕版面」那段；HTML 元件在 scripts/venue-ui.mjs ── */
+main.col.venue-main {
+  grid-template-columns: minmax(0, 1fr);
+  max-width: 1320px;
+  padding-left: max(var(--home-pad), env(safe-area-inset-left, 0px));
+  padding-right: max(var(--home-pad), env(safe-area-inset-right, 0px));
+  gap: clamp(28px, 4vw, 44px);
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+/* route-css:start venue */
+.venue-app {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 360px);
+  gap: 20px;
+  align-items: start;
+}
+
+
+.venue-stage {
+  position: relative;
+  height: min(72vh, 720px);
+  min-height: 360px;
+  border-radius: var(--radius-card);
+  overflow: hidden;
+  background: radial-gradient(120% 90% at 50% 0%, #142038 0%, #05070d 70%);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* 3D 場館進場聚光燈帷幕：中心透明（不擋舞台畫面與亮度），載好時向外散開淡出，吃掉首幀初始化突兀感 */
+.venue-stage::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background: radial-gradient(circle at 50% 44%, rgba(2, 180, 245, 0) 24%, rgba(5, 8, 16, .62) 66%, rgba(4, 6, 12, .92) 100%);
+  opacity: .9;
+  transform: scale(.92);
+  transition: opacity 420ms var(--ease-out), transform 520ms var(--ease-out);
+}
+
+.venue-app.is-3d .venue-stage::after,
+.venue-app.is-2d .venue-stage::after {
+  opacity: 0;
+  transform: scale(1.6);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .venue-stage::after {
+    display: none;
+  }
+}
+
+.venue-stage canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  outline: none;
+}
+
+
+.venue-modes {
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+  background: rgba(5, 7, 13, .6);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  pointer-events: auto;
+}
+
+.venue-modes .chip.sm {
+  min-height: 32px;
+  background: transparent;
+  color: #cbd5e1;
+}
+
+.venue-modes .chip.sm[aria-pressed="true"] {
+  background: #f8fafc;
+  color: #020617;
+}
+
+.venue-show-btn.chip.sm {
+  min-height: 40px;
+  margin-right: auto;
+  border-color: rgba(248, 250, 252, .22);
+  background: rgba(5, 7, 13, .6);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  color: #e2e8f0;
+  pointer-events: auto;
+}
+
+.venue-show-btn.chip.sm[aria-pressed="true"] {
+  border-color: transparent;
+  background: linear-gradient(120deg, #02b4f5, #a374ff);
+  color: #fff;
+}
+
+.venue-hint {
+  margin: 0;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: rgba(5, 7, 13, .55);
+  color: #cbd5e1;
+  font-size: 12.5px;
+}
+
+.venue-loading,
+.venue-fallback {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 12px;
+  margin: 0;
+  padding: 24px;
+  color: #cbd5e1;
+  text-align: center;
+  font-size: 15px;
+}
+
+.venue-loading {
+  animation: venue-load-in 240ms ease 140ms both;
+}
+
+@keyframes venue-load-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.venue-loading[hidden],
+.venue-fallback[hidden] {
+  display: none;
+}
+
+.venue-fallback p {
+  margin: 0;
+  max-width: 30em;
+}
+
+.venue-app.is-2d .venue-stage {
+  height: auto;
+  min-height: 0;
+}
+
+
+.venue-app.is-2d .venue-fallback {
+  position: static;
+}
+
+.venue-disclaimer {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--fill);
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.venue-disclaimer strong,
+.venue-tag {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: color-mix(in srgb, #f59e0b 20%, transparent);
+  color: #f59e0b;
+  font-size: 11px;
+  font-weight: 700;
+  vertical-align: 1px;
+}
+
+.venue-tag {
+  margin: 0 0 0 6px;
+}
+
+.venue-code {
+  display: flex;
+  gap: 8px;
+}
+
+.venue-code input,
+.venue-field select {
+  min-width: 0;
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--ground);
+  color: var(--text);
+  font: inherit;
+  font-size: 16px;
+}
+
+.venue-code input {
+  flex: 1;
+}
+
+.venue-code .btn {
+  flex: none;
+  height: 40px;
+}
+
+
+.venue-field {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  color: var(--faint);
+  font-size: 12.5px;
+}
+
+.venue-field select {
+  width: 100%;
+  padding: 0 6px;
+}
+
+.venue-msg {
+  margin: 10px 0 0;
+  color: #f87171;
+  font-size: 13.5px;
+}
+
+.venue-msg[hidden],
+.venue-notes[hidden] {
+  display: none;
+}
+
+.venue-info.is-empty .venue-stats,
+.venue-info.is-empty .venue-side-fig,
+.venue-info.is-empty .venue-copy {
+  display: none;
+}
+
+.venue-stats {
+  display: grid;
+  gap: 0;
+  margin: 0;
+}
+
+.venue-stats > div {
+  display: grid;
+  grid-template-columns: 7.5em minmax(0, 1fr);
+  gap: 10px;
+  padding: 7px 0;
+  border-top: 1px solid color-mix(in srgb, var(--line) 55%, transparent);
+}
+
+.venue-stats > div:first-child {
+  border-top: 0;
+}
+
+.venue-stats dt {
+  color: var(--faint);
+  font-size: 13.5px;
+}
+
+.venue-stats dd {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.venue-notes {
+  margin: 10px 0 0;
+  padding: 10px 12px 10px 28px;
+  border-radius: 10px;
+  background: color-mix(in srgb, #f59e0b 12%, transparent);
+  color: var(--muted);
+  font-size: 13.5px;
+}
+
+.venue-eye {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 12px 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.venue-eye legend {
+  float: left;
+  margin-right: 6px;
+  padding: 7px 0;
+  color: var(--faint);
+  font-size: 13.5px;
+}
+
+.venue-eye label {
+  position: relative;
+  cursor: pointer;
+}
+
+.venue-eye input {
+  position: absolute;
+  opacity: 0;
+}
+
+.venue-eye label span {
+  display: inline-block;
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: var(--fill);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.venue-eye input:checked + span {
+  background: var(--chip-on-bg);
+  color: var(--chip-on-fg);
+}
+
+.venue-eye input:focus-visible + span {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.venue-eye p {
+  flex-basis: 100%;
+  margin: 2px 0 0;
+  color: var(--faint);
+  font-size: 12.5px;
+}
+
+.venue-side-fig {
+  margin: 14px 0 0;
+}
+
+.venue-side-fig figcaption,
+.venue-map-wrap figcaption {
+  margin-top: 4px;
+  color: var(--faint);
+  font-size: 12px;
+  text-align: center;
+}
+
+.venue-side {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--ground) 70%, transparent);
+}
+
+.venue-side .vs-ground { stroke: var(--line); stroke-width: 1; }
+.venue-side .vs-stage { fill: color-mix(in srgb, var(--faint) 35%, transparent); }
+.venue-side .vs-cage { fill: none; stroke: var(--primary); stroke-width: 1.5; stroke-dasharray: 2 2; }
+.venue-side .vs-stand { fill: color-mix(in srgb, var(--faint) 22%, transparent); }
+.venue-side .vs-sight { stroke: var(--primary); stroke-width: 1.5; stroke-dasharray: 5 4; }
+.venue-side .vs-eye { fill: #f59e0b; }
+.venue-side .vs-ado { fill: var(--primary); }
+.venue-side .vs-txt { fill: var(--text); font-size: 12px; font-weight: 700; }
+
+.venue-copy {
+  margin-top: 12px;
+}
+
+.venue-copy svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.venue-copy.is-done {
+  background: var(--chip-on-bg);
+  color: var(--chip-on-fg);
+}
+
+.venue-map-wrap {
+  padding: 10px;
+}
+
+.venue-map-wrap svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+/* route-css:end */
+.venue-map .vm-floor { fill: color-mix(in srgb, var(--fill) 70%, transparent); }
+.venue-map .vm-fixed,
+.venue-map .vm-retractable,
+.venue-map .vm-floor-seats { fill: color-mix(in srgb, var(--faint) 40%, transparent); stroke: var(--ground); stroke-width: 1; transition: fill .15s; }
+.venue-map .vm-block { cursor: pointer; outline: none; }
+.venue-map .vm-block:is([data-level="3F"], [data-level="L3"], [data-level="L4"]) .vm-fixed { fill: color-mix(in srgb, var(--faint) 28%, transparent); }
+.venue-map .vm-block:is([data-level="4F"], [data-level="L5"]) .vm-fixed { fill: color-mix(in srgb, var(--faint) 18%, transparent); }
+.venue-map .vm-block.is-behind { opacity: .45; }
+.venue-map .vm-block:hover .vm-fixed,
+.venue-map .vm-block:hover .vm-retractable,
+.venue-map .vm-block:hover .vm-floor-seats,
+.venue-map .vm-block:focus-visible .vm-fixed,
+.venue-map .vm-block:focus-visible .vm-retractable,
+.venue-map .vm-block:focus-visible .vm-floor-seats { fill: color-mix(in srgb, var(--primary) 45%, transparent); }
+.venue-map .vm-block.is-on .vm-fixed,
+.venue-map .vm-block.is-on .vm-retractable,
+.venue-map .vm-block.is-on .vm-floor-seats { fill: var(--primary); }
+.venue-map .vm-label { fill: var(--text); font-size: 15px; font-weight: 700; pointer-events: none; }
+.venue-map .vm-floorblock .vm-label { font-size: 12px; }
+.venue-map .vm-stage { fill: color-mix(in srgb, var(--primary) 22%, transparent); stroke: var(--primary); stroke-width: 1.5; }
+.venue-map .vm-partition { stroke: var(--muted); stroke-width: 3; stroke-dasharray: 8 6; }
+.venue-map .vm-stage-label { fill: var(--primary); font-size: 14px; font-weight: 700; }
+.venue-map .vm-mark circle:first-child { fill: none; stroke: #f59e0b; stroke-width: 3; }
+.venue-map .vm-mark circle:last-child { fill: #f59e0b; }
+/* venue-css:end */
+
+/* route-css:start venue-list */
+main.col.venue-list-main {
+  max-width: 1180px;
+  gap: clamp(56px, 7vw, 96px);
+}
+
+/* ── 全幅 3D 場館主視覺（venue/）：取消獨立標題欄，3D 場館佔滿整個視窗，只留四角極簡疊層與底部 4 格數據條 ──
+   視覺對齊全站深藍底（--ground / --color-bahama-blue-950）＋藍色重點（--primary / --color-bahama-blue-300/400） */
+.venue-hero {
+  z-index: 2;
+}
+
+.venue-band {
+  --col: 1180px;
+  --vh-gutter: clamp(20px, 3.2vw, 48px);
+  --vh-accent: var(--color-bahama-blue-300);
+  --vh-accent-strong: var(--color-bahama-blue-400);
+  --vh-stats-h: 74px;
+  position: relative;
+  display: block;
+  min-height: max(640px, 100svh);
+  height: max(640px, 100svh);
+  padding: 0;
+  border-radius: 0;
+  clip-path: none;
+  background:
+    radial-gradient(62% 50% at 50% 48%, color-mix(in srgb, var(--color-bahama-blue-950) 78%, transparent), transparent 72%),
+    radial-gradient(90% 42% at 50% 0%, color-mix(in srgb, var(--color-bahama-blue-900) 42%, transparent), transparent 70%),
+    linear-gradient(180deg, #060913 0%, #070b18 52%, #05070e 100%);
+  border-bottom: 1px solid rgba(148, 163, 184, .14);
+}
+
+/* 拿掉舊 .stage-band::before 柔光的位置衝突，改成主視覺專屬大氣層 */
+.venue-band::before {
+  background: radial-gradient(540px circle at var(--mx, 50%) var(--my, 46%), color-mix(in srgb, var(--color-bahama-blue-400) 10%, transparent), transparent 68%);
+  z-index: 1;
+}
+
+/* 頂部低調暗角讓全站導覽列與左上/右上疊層清晰可讀 */
+.venue-band::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  background:
+    linear-gradient(180deg, rgba(5, 7, 13, .62) 0%, transparent 18%, transparent 72%, rgba(5, 7, 13, .78) 100%),
+    radial-gradient(110% 90% at 50% 50%, transparent 56%, rgba(3, 5, 10, .62) 100%);
+  pointer-events: none;
+}
+
+/* ── 大氣層：細微藍圖格線＋5 道逐盞亮起的體積光束＋舞台地面光池＋漂浮微塵 ── */
+.vh-atmos {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.vh-grid {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(118, 217, 255, .045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(118, 217, 255, .045) 1px, transparent 1px);
+  background-size: 64px 64px;
+  -webkit-mask-image: radial-gradient(68% 60% at 50% 56%, #000 0%, transparent 76%);
+  mask-image: radial-gradient(68% 60% at 50% 56%, #000 0%, transparent 76%);
+}
+
+.vh-beams {
+  position: absolute;
+  inset: -4% 0 6%;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 58%, transparent 98%);
+  mask-image: linear-gradient(180deg, #000 0%, #000 58%, transparent 98%);
+}
+
+/* 真實演唱會體積光束：柔和羽化邊緣＋亮白核心，從頂部桁架斜射向中央舞台 */
+.vh-beam {
+  position: absolute;
+  top: -14%;
+  left: var(--bx, 50%);
+  width: var(--bw, 260px);
+  height: 108%;
+  translate: -50% 0;
+  transform-origin: 50% 0%;
+  rotate: var(--ba, 0deg);
+  background:
+    radial-gradient(50% 82% at 50% 0%, rgba(222, 243, 255, .44) 0%, rgba(118, 217, 255, .18) 32%, rgba(2, 180, 245, .06) 62%, transparent 92%),
+    linear-gradient(90deg, transparent 0%, rgba(118, 217, 255, .14) 38%, rgba(222, 243, 255, .28) 50%, rgba(118, 217, 255, .14) 62%, transparent 100%);
+  clip-path: polygon(45% 0%, 55% 0%, 100% 100%, 0% 100%);
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, .65) 28%, #000 50%, rgba(0, 0, 0, .65) 72%, transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, .65) 28%, #000 50%, rgba(0, 0, 0, .65) 72%, transparent 100%);
+  filter: blur(12px);
+  mix-blend-mode: screen;
+  opacity: .78;
+}
+
+.vh-pool {
+  position: absolute;
+  left: 50%;
+  top: 52%;
+  width: min(760px, 78vw);
+  height: min(380px, 44vh);
+  translate: -50% -50%;
+  background: radial-gradient(ellipse at center, rgba(14, 34, 62, .48) 0%, rgba(10, 22, 42, .22) 44%, transparent 74%);
+  filter: blur(22px);
+  opacity: .75;
+}
+
+.vh-motes i {
+  position: absolute;
+  width: 2px;
+  height: 2px;
+  border-radius: 50%;
+  background: var(--color-bahama-blue-200);
+  opacity: .35;
+  animation: vh-mote 9s ease-in-out infinite;
+}
+.vh-motes i:nth-child(1) { left: 22%; top: 28%; animation-delay: 0s; animation-duration: 10s; }
+.vh-motes i:nth-child(2) { left: 36%; top: 42%; animation-delay: -2s; animation-duration: 8s; }
+.vh-motes i:nth-child(3) { left: 48%; top: 22%; animation-delay: -4s; animation-duration: 11s; }
+.vh-motes i:nth-child(4) { left: 56%; top: 38%; animation-delay: -1s; animation-duration: 9.5s; }
+.vh-motes i:nth-child(5) { left: 68%; top: 30%; animation-delay: -3.5s; animation-duration: 12s; }
+.vh-motes i:nth-child(6) { left: 77%; top: 46%; animation-delay: -5s; animation-duration: 8.5s; }
+.vh-motes i:nth-child(7) { left: 28%; top: 58%; animation-delay: -6s; animation-duration: 10.5s; }
+.vh-motes i:nth-child(8) { left: 62%; top: 62%; animation-delay: -2.8s; animation-duration: 9s; }
+
+@keyframes vh-mote {
+  0%, 100% { transform: translateY(0) translateX(0); opacity: .15; }
+  50% { transform: translateY(-28px) translateX(8px); opacity: .55; }
+}
+
+/* ── 全幅 3D 互動 Viewport（滑鼠拖曳／觸控水平拖曳／方向鍵旋轉） ── */
+.vh-viewport {
+  position: absolute;
+  inset: 0 0 var(--vh-stats-h) 0;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  cursor: grab;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+  outline: none;
+}
+
+.venue-band.is-dragging .vh-viewport {
+  cursor: grabbing;
+}
+
+.vh-viewport:focus-visible {
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--primary) 65%, transparent);
+}
+
+.vh-scene {
+  position: relative;
+  width: min(620px, 48vw, 70vh);
+  aspect-ratio: 1;
+  perspective: 1450px;
+  perspective-origin: 50% 42%;
+  pointer-events: none;
+  translate: 4% -5%;
+}
+
+/* 防止鏡頭每幀更新 --yaw / --pitch 時沿 DOM 樹向下繼承到場館 SVG 內數千個子節點，避免待機全樹樣式重算 */
+@property --yaw {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: -22deg;
+}
+
+@property --pitch {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 56deg;
+}
+
+.vh-camera {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  transform: rotateX(var(--pitch, 56deg)) rotateZ(var(--yaw, -22deg));
+  will-change: transform;
+}
+
+.vh-models {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+}
+
+.vh-plane {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  opacity: 0;
+  transform: scale(.92) translateZ(-48px);
+  transition: opacity .65s var(--ease), transform .85s cubic-bezier(.16, 1, .3, 1);
+  pointer-events: none;
+}
+
+.vh-plane.is-on {
+  opacity: 1;
+  transform: scale(1) translateZ(0);
+}
+
+.vh-model {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+}
+
+.vh-layer {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  transform: translateZ(var(--lz, 0px));
+  pointer-events: none;
+}
+
+/* 底座同心聲場環（純 CSS 圓環，不另畫 SVG） */
+.vh-rings span {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  border-radius: 50%;
+  translate: -50% -50%;
+  border: 1px solid rgba(118, 217, 255, .16);
+}
+
+.vh-rings span:nth-child(1) {
+  width: 66%;
+  height: 66%;
+  border-color: rgba(45, 199, 255, .24);
+  border-style: dashed;
+}
+
+.vh-rings span:nth-child(2) {
+  width: 86%;
+  height: 86%;
+  border-color: rgba(118, 217, 255, .2);
+}
+
+.vh-rings span:nth-child(3) {
+  width: 106%;
+  height: 106%;
+  border-color: rgba(148, 163, 184, .14);
+}
+
+/* 複用現有 3D 場館平面圖 SVG：主層藍光線稿＋下層陰影做出立體厚度 */
+.vh-map-layer svg,
+.vh-extrude svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.vh-extrude svg {
+  opacity: .72;
+}
+
+.vh-extrude .vm-floor {
+  fill: rgba(4, 24, 44, .7);
+  stroke: rgba(45, 199, 255, .22);
+  stroke-width: 1;
+}
+
+.vh-extrude :is(.vm-fixed, .vm-retractable, .vm-floor-seats) {
+  fill: rgba(4, 30, 52, .76);
+  stroke: rgba(45, 199, 255, .2);
+  stroke-width: 1;
+}
+
+.vh-extrude .vm-stage,
+.vh-extrude .vm-stage-label {
+  fill: rgba(2, 180, 245, .18);
+  stroke: none;
+}
+
+.vh-extrude .vm-partition {
+  stroke: rgba(45, 199, 255, .2);
+}
+
+.vh-map-layer .venue-map {
+  filter: none;
+}
+
+.venue-band .venue-map .vm-floor {
+  fill: rgba(12, 24, 44, .58);
+  stroke: rgba(148, 163, 184, .34);
+  stroke-width: 1.3;
+}
+
+.venue-band .venue-map :is(.vm-fixed, .vm-retractable, .vm-floor-seats) {
+  fill: rgba(2, 180, 245, .1);
+  stroke: rgba(118, 217, 255, .48);
+  stroke-width: 1;
+}
+
+.venue-band .venue-map .vm-block[data-level="3F"] .vm-fixed,
+.venue-band .venue-map .vm-block[data-level="4F"] .vm-fixed {
+  fill: rgba(118, 217, 255, .07);
+  stroke: rgba(148, 163, 184, .46);
+}
+
+.venue-band .venue-map .vm-stage {
+  fill: rgba(2, 180, 245, .28);
+  stroke: var(--color-bahama-blue-300);
+  stroke-width: 2;
+}
+
+.venue-band .venue-map .vm-stage-label {
+  fill: #f8fafc;
+  font-weight: 800;
+}
+
+.venue-band .venue-map .vm-partition {
+  stroke: rgba(118, 217, 255, .58);
+  stroke-width: 1.6;
+}
+
+.vh-cage-beam {
+  position: absolute;
+  left: var(--cx, 50%);
+  top: var(--cy, 26%);
+  width: 92px;
+  height: 210px;
+  transform-origin: 50% 100%;
+  transform: translate(-50%, -100%) rotateX(-90deg) translateZ(14px);
+  background:
+    radial-gradient(50% 18% at 50% 100%, rgba(222, 243, 255, .8) 0%, rgba(45, 199, 255, .28) 55%, transparent 100%),
+    linear-gradient(0deg, rgba(182, 233, 255, .58) 0%, rgba(45, 199, 255, .22) 48%, transparent 100%);
+  clip-path: polygon(28% 100%, 72% 100%, 100% 0%, 0% 0%);
+  filter: blur(4px);
+  mix-blend-mode: screen;
+  pointer-events: none;
+}
+
+/* 屋頂桁架環（純 CSS 幾何＋8 盞燈具，去除螢光外暈） */
+.vh-truss {
+  border: 1px solid rgba(148, 163, 184, .2);
+  inset: 2%;
+  border-radius: 26%;
+}
+
+.vh-model-asue-arena-osaka .vh-truss {
+  inset: 2%;
+  border-radius: 50%;
+}
+
+.vh-model-port-messe-nagoya .vh-truss {
+  inset: 1% 11%;
+  border-radius: 12px;
+}
+
+.vh-truss i {
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: rgba(182, 233, 255, .78);
+  translate: -50% -50%;
+}
+
+.vh-truss i:nth-child(1) { left: 15%; top: 0%; }
+.vh-truss i:nth-child(2) { left: 85%; top: 0%; }
+.vh-truss i:nth-child(3) { left: 100%; top: 28%; }
+.vh-truss i:nth-child(4) { left: 100%; top: 72%; }
+.vh-truss i:nth-child(5) { left: 85%; top: 100%; }
+.vh-truss i:nth-child(6) { left: 15%; top: 100%; }
+.vh-truss i:nth-child(7) { left: 0%; top: 72%; }
+.vh-truss i:nth-child(8) { left: 0%; top: 28%; }
+
+.vh-model-asue-arena-osaka .vh-truss i:nth-child(1) { left: 50%; top: 0%; }
+.vh-model-asue-arena-osaka .vh-truss i:nth-child(2) { left: 85.4%; top: 14.6%; }
+.vh-model-asue-arena-osaka .vh-truss i:nth-child(3) { left: 100%; top: 50%; }
+.vh-model-asue-arena-osaka .vh-truss i:nth-child(4) { left: 85.4%; top: 85.4%; }
+.vh-model-asue-arena-osaka .vh-truss i:nth-child(5) { left: 50%; top: 100%; }
+.vh-model-asue-arena-osaka .vh-truss i:nth-child(6) { left: 14.6%; top: 85.4%; }
+.vh-model-asue-arena-osaka .vh-truss i:nth-child(7) { left: 0%; top: 50%; }
+.vh-model-asue-arena-osaka .vh-truss i:nth-child(8) { left: 14.6%; top: 14.6%; }
+
+/* ── 四角極簡疊層（位於全站導覽列下方，互不干擾） ── */
+.vh-tag {
+  position: absolute;
+  top: calc(var(--bar-h, 58px) + clamp(16px, 2.8vh, 28px));
+  left: var(--vh-gutter);
+  z-index: 4;
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--muted);
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, monospace);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: .22em;
+  pointer-events: none;
+}
+
+.vh-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--vh-accent-strong);
+}
+
+/* 右下：拖曳提示＋切換場館左右按鈕（取代原本右上 3 顆 chips，上方留給光束與呼吸空間） */
+.vh-br {
+  position: absolute;
+  right: var(--vh-gutter);
+  bottom: calc(var(--vh-stats-h) + clamp(24px, 4.6vh, 46px));
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 14px;
+}
+
+.vh-pager {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px;
+  border-radius: 999px;
+  background: rgba(7, 10, 18, .66);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(148, 163, 184, .26);
+}
+
+.vh-arrow {
+  appearance: none;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 1px solid rgba(148, 163, 184, .24);
+  background: rgba(14, 24, 42, .62);
+  color: var(--text);
+  cursor: pointer;
+  transition: background .18s var(--ease), border-color .18s var(--ease), color .18s var(--ease), transform .16s var(--ease);
+}
+
+.vh-arrow svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.vh-arrow:hover {
+  background: var(--vh-accent);
+  border-color: var(--vh-accent);
+  color: var(--color-slate-950);
+}
+
+.vh-arrow:active {
+  transform: scale(.92);
+}
+
+.vh-arrow:focus-visible {
+  outline: 2px solid var(--vh-accent);
+  outline-offset: 2px;
+}
+
+.vh-count {
+  min-width: 56px;
+  text-align: center;
+  color: var(--muted);
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, monospace);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: .12em;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 短點舞台（非拖曳）：燈控閃光脈衝 */
+.venue-band.is-flash .vh-beam {
+  animation: vh-flash-beam .68s cubic-bezier(.16, 1, .3, 1);
+}
+
+.venue-band.is-flash .vh-pool {
+  animation: vh-flash-pool .68s cubic-bezier(.16, 1, .3, 1);
+}
+
+.venue-band.is-flash .vh-cage-beam {
+  animation: vh-flash-pool .62s cubic-bezier(.16, 1, .3, 1);
+}
+
+.venue-band.is-flash .vh-truss i {
+  animation: vh-lamp-on .45s var(--ease);
+}
+
+@keyframes vh-flash-beam {
+  0% { filter: blur(12px) brightness(1); }
+  22% { filter: blur(10px) brightness(1.85); }
+  100% { filter: blur(12px) brightness(1); }
+}
+
+@keyframes vh-flash-pool {
+  0% { filter: blur(18px) brightness(1); transform: scale(1); }
+  22% { filter: blur(16px) brightness(2.05); transform: scale(1.06); }
+  100% { filter: blur(18px) brightness(1); transform: scale(1); }
+}
+
+/* 左下：kicker ＋ 場館大標 ＋ 一句說明 ＋ 主 CTA */
+.vh-copy {
+  position: absolute;
+  left: var(--vh-gutter);
+  bottom: calc(var(--vh-stats-h) + clamp(24px, 4.6vh, 46px));
+  z-index: 4;
+  max-width: min(760px, 84vw);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  pointer-events: none;
+  transition: opacity .22s var(--ease), transform .28s cubic-bezier(.16, 1, .3, 1);
+}
+
+.venue-band.is-swapping .vh-copy {
+  opacity: 0;
+  transform: translateY(8px);
+}
+
+.vh-kicker {
+  margin: 0;
+  color: var(--vh-accent);
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, monospace);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: .24em;
+}
+
+.vh-title {
+  margin: 0;
+  color: var(--text);
+  font-family: var(--font-ja);
+  font-size: clamp(34px, 4.7vw, 64px);
+  font-weight: 800;
+  line-height: 1.04;
+  letter-spacing: -.035em;
+  text-wrap: balance;
+  text-shadow: 0 8px 34px rgba(2, 6, 23, .82);
+}
+
+.vh-lead {
+  margin: 0;
+  max-width: 44em;
+  color: var(--muted);
+  font-size: clamp(14px, 1.3vw, 16px);
+  line-height: 1.6;
+  text-wrap: balance;
+  text-shadow: 0 2px 14px rgba(2, 6, 23, .78);
+}
+
+.vh-cta {
+  pointer-events: auto;
+  margin-top: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 13px 26px;
+  border-radius: 999px;
+  background: var(--vh-accent);
+  color: var(--color-slate-950);
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: .01em;
+  text-decoration: none;
+  transition: background .18s var(--ease), transform .18s cubic-bezier(.16, 1, .3, 1);
+}
+
+.vh-cta:hover {
+  background: var(--color-bahama-blue-200);
+  transform: translateY(-2px);
+}
+
+.vh-cta:active {
+  transform: scale(.97);
+}
+
+.vh-cta:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 3px;
+}
+
+.vh-drag {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  color: var(--faint);
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, monospace);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: .18em;
+  pointer-events: none;
+  transition: opacity .5s var(--ease);
+}
+
+.vh-drag-arr {
+  font-size: 13px;
+  letter-spacing: .28em;
+  color: var(--muted);
+  animation: vh-nudge 3.2s ease-in-out infinite;
+}
+
+.venue-band.is-interacted .vh-drag {
+  opacity: .38;
+}
+
+.venue-band.is-interacted .vh-drag-arr {
+  animation: none;
+}
+
+@keyframes vh-nudge {
+  0%, 100% { transform: translateX(0); }
+  50% { transform: translateX(-4px); }
+}
+
+/* ── 底部 4 格數據條（容納／最近車站／開場開演／置物櫃），資料與場館資訊卡同源 ── */
+.vh-stats {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 5;
+  margin: 0;
+  padding: 0;
+  min-height: var(--vh-stats-h);
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  background: rgba(7, 10, 18, .74);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-top: 1px solid rgba(148, 163, 184, .2);
+}
+
+.vh-stat {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  padding: 14px clamp(14px, 2.2vw, 28px);
+  border-left: 1px solid rgba(148, 163, 184, .14);
+  min-width: 0;
+}
+
+.vh-stat:first-child {
+  border-left: 0;
+}
+
+.vh-stat dt {
+  margin: 0;
+  color: var(--faint);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: .04em;
+}
+
+.vh-stat dd {
+  margin: 0;
+  color: var(--text);
+  font-size: clamp(14px, 1.3vw, 17px);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.vh-stats.is-pulse dd {
+  animation: vh-stat-pop .32s cubic-bezier(.16, 1, .3, 1);
+}
+
+@keyframes vh-stat-pop {
+  0% { opacity: .35; transform: translateY(4px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+
+/* ── 開場「燈亮」動畫（總長約 1.6s；使用者一拖曳立即加上 .is-ready 接手） ── */
+.venue-band.is-intro .vh-grid,
+.venue-band.is-intro .vh-beam,
+.venue-band.is-intro .vh-pool,
+.venue-band.is-intro .vh-truss i,
+.venue-band.is-intro .vh-rings,
+.venue-band.is-intro .vh-extrude,
+.venue-band.is-intro .vh-map-layer,
+.venue-band.is-intro .vh-cage-beam,
+.venue-band.is-intro .vh-truss,
+.venue-band.is-intro .vh-tag,
+.venue-band.is-intro .vh-copy,
+.venue-band.is-intro .vh-br,
+.venue-band.is-intro .vh-stats {
+  opacity: 0;
+}
+
+.venue-band.is-intro .vh-beam {
+  transform: scaleY(.76);
+}
+
+.venue-band.is-intro .vh-tag,
+.venue-band.is-intro .vh-copy,
+.venue-band.is-intro .vh-br,
+.venue-band.is-intro .vh-stats {
+  transform: translateY(14px);
+}
+
+.venue-band.is-intro.is-lighting .vh-grid {
+  animation: vh-fade-in .7s var(--ease) .04s forwards;
+}
+
+.venue-band.is-intro.is-lighting .vh-beam {
+  animation: vh-beam-on .68s cubic-bezier(.16, 1, .3, 1) calc(.08s + var(--bi, 0) * .11s) forwards;
+}
+
+.venue-band.is-intro.is-lighting .vh-truss i {
+  animation: vh-lamp-on .36s var(--ease) calc(.16s + var(--li, 0) * .065s) forwards;
+}
+
+.venue-band.is-intro.is-lighting .vh-pool {
+  animation: vh-fade-in .9s var(--ease) .3s forwards;
+}
+
+.venue-band.is-intro.is-lighting .vh-cage-beam {
+  animation: vh-fade-in .55s var(--ease) .38s forwards;
+}
+
+.venue-band.is-intro.is-lighting .vh-rings {
+  animation: vh-fade-in .55s var(--ease) .46s forwards;
+}
+
+.venue-band.is-intro.is-lighting .vh-extrude {
+  animation: vh-tier-on .58s cubic-bezier(.16, 1, .3, 1) .54s forwards;
+}
+
+.venue-band.is-intro.is-lighting .vh-map-layer {
+  animation: vh-tier-on .62s cubic-bezier(.16, 1, .3, 1) .64s forwards;
+}
+
+.venue-band.is-intro.is-lighting .vh-truss {
+  animation: vh-fade-in .6s var(--ease) .82s forwards;
+}
+
+.venue-band.is-intro.is-lighting .vh-tag {
+  animation: vh-rise-in .5s cubic-bezier(.16, 1, .3, 1) .92s forwards;
+}
+
+.venue-band.is-intro.is-lighting .vh-copy {
+  animation: vh-rise-in .58s cubic-bezier(.16, 1, .3, 1) 1.02s forwards;
+}
+
+.venue-band.is-intro.is-lighting .vh-stats {
+  animation: vh-rise-in .52s cubic-bezier(.16, 1, .3, 1) 1.08s forwards;
+}
+
+.venue-band.is-intro.is-lighting .vh-br {
+  animation: vh-rise-in .5s cubic-bezier(.16, 1, .3, 1) 1.12s forwards;
+}
+
+@keyframes vh-fade-in {
+  to { opacity: 1; }
+}
+
+@keyframes vh-rise-in {
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes vh-beam-on {
+  0% { opacity: 0; transform: scaleY(.76); }
+  28% { opacity: .95; transform: scaleY(1.02); }
+  46% { opacity: .45; }
+  100% { opacity: .85; transform: scaleY(1); }
+}
+
+@keyframes vh-lamp-on {
+  0% { opacity: 0; transform: scale(.35); }
+  50% { opacity: 1; transform: scale(1.35); }
+  100% { opacity: 1; transform: scale(1); }
+}
+
+@keyframes vh-tier-on {
+  0% { opacity: 0; transform: translateZ(calc(var(--lz, 0px) - 18px)); }
+  100% { opacity: 1; transform: translateZ(var(--lz, 0px)); }
+}
+
+/* 場館資訊卡（下方清單）同源附加資訊列 */
+.venue-card-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  margin-top: 2px;
+  color: var(--faint);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 平板與手機響應式配置 */
+@media (max-width: 900px) {
+  .venue-band {
+    --vh-stats-h: 112px;
+  }
+
+  .vh-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .vh-stat:nth-child(3) {
+    border-left: 0;
+    border-top: 1px solid rgba(148, 163, 184, .14);
+  }
+
+  .vh-stat:nth-child(4) {
+    border-top: 1px solid rgba(148, 163, 184, .14);
+  }
+
+  .vh-scene {
+    width: min(500px, 88vw, 56vh);
+    translate: 0 -6%;
+  }
+}
+
+@media (max-width: 640px) {
+  .venue-band {
+    --vh-stats-h: 122px;
+    --vh-gutter: 18px;
+    min-height: max(640px, 100svh);
+    height: auto;
+  }
+
+  .vh-tag {
+    top: calc(var(--bar-h, 52px) + 12px);
+    font-size: 11px;
+  }
+
+  .vh-beam {
+    opacity: .46;
+  }
+
+  .vh-scene {
+    width: min(350px, 90vw);
+    translate: 0 -12%;
+  }
+
+  .vh-copy {
+    right: var(--vh-gutter);
+    max-width: none;
+    bottom: calc(var(--vh-stats-h) + 22px);
+    gap: 8px;
+  }
+
+  .vh-title {
+    font-size: clamp(32px, 9.4vw, 42px);
+  }
+
+  .vh-lead {
+    font-size: 14px;
+    text-wrap: balance;
+  }
+
+  .vh-cta {
+    margin-top: 4px;
+    padding: 11px 22px;
+    font-size: 14px;
+  }
+
+  .vh-br {
+    bottom: calc(var(--vh-stats-h) + 22px);
+    gap: 0;
+  }
+
+  .vh-drag {
+    display: none;
+  }
+
+  .vh-pager {
+    padding: 3px;
+    gap: 4px;
+  }
+
+  .vh-arrow {
+    width: 34px;
+    height: 34px;
+  }
+
+  .vh-count {
+    min-width: 46px;
+    font-size: 11px;
+  }
+
+  .vh-stat {
+    padding: 10px 14px;
+  }
+
+  .vh-stat dd {
+    font-size: 13px;
+  }
+}
+
+/* 矮視窗與手機橫向：縮小場館並收斂底部間距，避免與大標擁擠 */
+@media (max-height: 700px) and (min-width: 641px) {
+  .venue-band {
+    min-height: 540px;
+    height: max(540px, 100svh);
+    --vh-stats-h: 64px;
+  }
+
+  .vh-scene {
+    width: min(460px, 42vw, 66vh);
+    translate: 8% -4%;
+  }
+
+  .vh-copy {
+    bottom: calc(var(--vh-stats-h) + 20px);
+    gap: 6px;
+  }
+
+  .vh-title {
+    font-size: clamp(30px, 4.2vw, 48px);
+  }
+
+  .vh-cta {
+    margin-top: 4px;
+    padding: 10px 22px;
+    font-size: 14px;
+  }
+
+  .vh-br {
+    bottom: calc(var(--vh-stats-h) + 20px);
+    gap: 10px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vh-motes i,
+  .vh-drag-arr,
+  .vh-stats.is-pulse dd,
+  .venue-band.is-intro.is-lighting * {
+    animation: none !important;
+  }
+
+  .vh-plane,
+  .vh-copy,
+  .vh-cta,
+  .vh-drag {
+    transition: none;
+  }
+}
+
+.venue-country-h {
+  margin: 0 0 16px;
+  font-size: clamp(20px, 2.4vw, 26px);
+}
+
+.venue-regions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 28px 20px;
+}
+
+.venue-region {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.venue-region-h {
+  margin: 0;
+  color: var(--faint);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: .06em;
+}
+
+.venue-cards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.venue-cards > li {
+  width: 280px;
+  max-width: 100%;
+}
+
+.venue-card {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  height: 100%;
+  overflow: hidden;
+  border-radius: var(--radius-card);
+  background: var(--card);
+  color: var(--text);
+  text-decoration: none;
+  outline: 2px solid transparent;
+  outline-offset: -2px;
+  transition: outline-color .15s, transform .15s;
+}
+
+.venue-card:hover,
+.venue-card:focus-visible {
+  outline-color: var(--primary);
+}
+
+.venue-card:active {
+  transform: scale(.98);
+}
+
+.venue-card-map {
+  display: block;
+  aspect-ratio: 1;
+  padding: 14px;
+  background: color-mix(in srgb, var(--fill) 45%, transparent);
+}
+
+.venue-card-map svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.venue-map-thumb .vm-fixed,
+.venue-map-thumb .vm-retractable,
+.venue-map-thumb .vm-floor-seats {
+  transition: fill .2s;
+}
+
+.venue-card:hover .venue-map-thumb .vm-floor-seats,
+.venue-card:focus-visible .venue-map-thumb .vm-floor-seats {
+  fill: color-mix(in srgb, var(--primary) 45%, transparent);
+}
+
+.venue-card-body {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  padding: 12px 16px 14px;
+}
+
+.venue-card-name {
+  font-size: 17px;
+  line-height: 1.3;
+  text-wrap: balance;
+}
+
+.venue-card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 10px;
+  color: var(--muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 600px) {
+  .venue-regions,
+  .venue-region,
+  .venue-cards > li {
+    width: 100%;
+  }
+
+  .venue-regions {
+    gap: 22px;
+  }
+
+  .venue-card {
+    grid-template-columns: 104px minmax(0, 1fr);
+    grid-template-rows: none;
+    align-items: center;
+  }
+
+  .venue-card-map {
+    height: 100%;
+    padding: 8px;
+  }
+
+  .venue-card-body {
+    padding: 12px 14px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .venue-card,
+  .venue-map-thumb .vm-fixed,
+  .venue-map-thumb .vm-retractable,
+  .venue-map-thumb .vm-floor-seats {
+    transition: none;
+  }
+
+  .venue-card:active {
+    transform: none;
+  }
+}
+
+/* route-css:end */
+/* route-css:start venue */
+/* venue-css:start */
+@media (max-width: 900px) {
+  .venue-app {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+
+  .venue-stage {
+    height: min(62vh, 560px);
+    min-height: 300px;
+  }
+}
+/* venue-css:end */
+/* route-css:end */
+
+/* route-css:start guide */
+/* 出發檢查清單裡接到站內頁的連結（例如 3D 場館頁）：對齊項目文字，放在那一項下面 */
+.on-guide .guide-check-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin: -6px 0 0 calc(var(--guide-pad-x) + 34px);
+  padding: 0 0 12px;
+  color: var(--tint);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.on-guide .guide-check-link svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+}
+
+/* route-css:end */

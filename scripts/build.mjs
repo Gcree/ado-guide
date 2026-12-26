@@ -118,7 +118,7 @@ const withRo = (id, lines) => {
   return lines.map(l => (l.jp && roMap[l.jp] ? { ...l, ro: roMap[l.jp] } : l));
 };
 const {
-  LYRICS_WITH_RO, lyFiles, lyIndex, mvHashes, liveHashes, karaokeHashes, karaokeFiles, LYV
+  LYRICS_WITH_RO, lyFiles, lyIndex, mvHashes, liveHashes, karaokeHashes, karaokeFiles, lyricsBundles, LYV
 } = buildLyricsAndKaraokeAssets({ root, SONGS, LYRICS_LIVE, LYRICS_BY_ID, withRo });
 
 // ── 版本號、更新日與外部設定 ──
@@ -232,7 +232,9 @@ function renderLang(L) {
 
   // 頁尾「網站」那組在歌曲練習後面加 3D 場館（有列表頁才有）和攻略頁連結，順序跟頂欄一樣
   const tpl = mustReplace(
-    langTemplate(src, L, T, { I18N, SHARE_CARD_V: assets.SHARE_CARD_V, i18nFiles, esc }),
+    langTemplate(src, L, T, {
+      I18N, SHARE_CARD_V: assets.SHARE_CARD_V, i18nFiles, esc
+    }),
     "<!-- build:foot-pages -->",
     () => `${HAS_VENUE_LIST ? `<a href="venue/">${esc((NAV_COPY[L.code] || NAV_COPY.zh).venue)}</a>\n            ` : ""}<a href="guide/">${esc(GC.linkFoot)}</a>`,
     "footer pages"
@@ -248,7 +250,8 @@ function renderLang(L) {
     LIVE_ALL_CNT, LIVE_VID_CNT, LIVE_AUD_CNT,
     VENUES, PRODUCTIONS, VENUE_COPY, venueTour, venueMapSvg,
     RULE_ART, alertArt, esc, paperTip, paperActsHTML,
-    isIndexable, indexableSongsOf, page, setRouteCss: assets.setRouteCss, write
+    isIndexable, indexableSongsOf, page, setRouteCss: assets.setRouteCss,
+    SONGS_EXTRA_V: assets.SONGS_EXTRA_V, PIP_V: assets.PIP_V, PENLIGHT_V: assets.PENLIGHT_V, write
   });
 
   renderSongPages({
@@ -257,7 +260,7 @@ function renderLang(L) {
     SONGS, LYRICS_BY_ID, LYRICS_WITH_RO, mvHashes, RESEARCH_BY_ID,
     ACT_MAP, esc, fmt, isoDuration, isNote, isOffbeat, jaStaticHTML, lineAct,
     songCueHighlights, relatedOf, songInlineSummary, penOf, songUpdated, isIndexable,
-    page, setRouteCss: assets.setRouteCss, write
+    page, setRouteCss: assets.setRouteCss, PIP_V: assets.PIP_V, PENLIGHT_V: assets.PENLIGHT_V, write
   });
 
   const homeCdHtml = renderTourPages({
@@ -268,7 +271,7 @@ function renderLang(L) {
     page, setRouteCss: assets.setRouteCss, write
   });
 
-  finalizeHomePage({ homeHtml, homeCdHtml, L, up, setRouteCss: assets.setRouteCss, write });
+  finalizeHomePage({ homeHtml, homeCdHtml, L, up, setRouteCss: assets.setRouteCss, HOME_EXTRA_V: assets.HOME_EXTRA_V, write });
 
   renderVenuePages({
     root, L, T, tpl, up, home, urls,
@@ -276,7 +279,7 @@ function renderLang(L) {
     SONGS, SONG_BY_ID, LYRICS_BY_ID, lyIndex, mvHashes, liveHashes, BEAT, CLIMAX,
     VENUE, VENUE_COPY, VENUE_PAGES, cachedSeats, venueMapSvg, venueOg,
     VENUE3DV: assets.VENUE3DV, VENUE_APP_V: assets.VENUE_APP_V, SHARE_CARD_V: assets.SHARE_CARD_V, VCV,
-    venueDataMin: assets.venueDataMin, prodDataMin: assets.prodDataMin, venueSongsFiles,
+    venueDataFiles: assets.venueDataFiles, prodDataFiles: assets.prodDataFiles, venueSongsFiles,
     esc, penOf, page, setRouteCss: assets.setRouteCss, write
   });
 
@@ -310,10 +313,17 @@ write("llms-full.txt", generateLlmsFullTxt({ SITE, SONGS, LYRICS_BY_ID, ACT_MAP,
 emitStaticAndSw({
   root, out, write, read, LANGS, TOURS,
   CSS_OUT: assets.CSS_OUT, CSS_V: assets.CSS_V,
-  songsOut: assets.songsOut, appOut: assets.appOut, karaokeSrcOut: assets.karaokeSrcOut,
+  songsOut: assets.songsOut, appOut: assets.appOut,
+  songsExtraOut: assets.songsExtraOut, homeExtraOut: assets.homeExtraOut,
+  pipOut: assets.pipOut, penlightOut: assets.penlightOut,
+  karaokeSrcOut: assets.karaokeSrcOut,
   pageUiOut: assets.pageUiOut, venueAppOut: assets.venueAppOut, shareCardOut: assets.shareCardOut,
+  venueDataFiles: assets.venueDataFiles, prodDataFiles: assets.prodDataFiles,
   venueSongsFiles, lyFiles, karaokeFiles, vcFiles, i18nFiles,
-  KARAOKE_V: assets.KARAOKE_V, PAGE_UI_V: assets.PAGE_UI_V, SHARE_CARD_V: assets.SHARE_CARD_V, LYV
+  SONGS_EXTRA_V: assets.SONGS_EXTRA_V, HOME_EXTRA_V: assets.HOME_EXTRA_V,
+  PIP_V: assets.PIP_V, PENLIGHT_V: assets.PENLIGHT_V,
+  KARAOKE_V: assets.KARAOKE_V, PAGE_UI_V: assets.PAGE_UI_V, SHARE_CARD_V: assets.SHARE_CARD_V,
+  lyricsBundles, LYV
 });
 
 const kCount = Object.keys(karaokeHashes).length;

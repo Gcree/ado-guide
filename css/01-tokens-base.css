@@ -1,0 +1,338 @@
+/* Layout: 無側欄外框，52px 頂欄＋1180px 置中欄。首頁＝大標＋歌曲清單＋動作說明＋參加須知；
+   歌曲頁＝大字歌名，左 MV＋現在動作（固定），右逐行歌詞。介面是帶藍近黑上的平面；
+   顏色只用來分應援動作，同一種動作在歌詞、圖示、提醒都是同一個顏色。 */
+/* venue-css:start */
+:root {
+  color-scheme: dark;
+
+  /* ── Bahama Blue Palette (Primary Brand & Accent) ── */
+  --color-bahama-blue-50: #eff9ff;
+  --color-bahama-blue-100: #def3ff;
+  --color-bahama-blue-200: #b6e9ff;
+  --color-bahama-blue-300: #76d9ff;
+  --color-bahama-blue-400: #2dc7ff;
+  --color-bahama-blue-500: #02b4f5;
+  --color-bahama-blue-600: #0094d2;
+  --color-bahama-blue-700: #0075aa;
+  --color-bahama-blue-800: #006896;
+  --color-bahama-blue-900: #075073;
+  --color-bahama-blue-950: #04334d;
+
+  /* ── Secondary Neutral Palette (WCAG 2.1 AA/AAA Compliant Cool Slate) ── */
+  --color-slate-50: #f8fafc;
+  --color-slate-100: #f1f5f9;
+  --color-slate-200: #e2e8f0;
+  --color-slate-300: #cbd5e1;
+  --color-slate-400: #94a3b8;
+  --color-slate-500: #64748b;
+  --color-slate-600: #475569;
+  --color-slate-700: #334155;
+  --color-slate-800: #1e293b;
+  --color-slate-900: #0f172a;
+  --color-slate-950: #020617;
+
+  /* ── Semantic System Tokens ── */
+  /* 主色系 (Primary / Accent) */
+  --primary: var(--color-bahama-blue-500);
+  --accent: var(--color-bahama-blue-500);
+
+  /* 全站段落節奏：段落與段落之間、段落標題到內容之間（首頁、巡演、新手須知共用） */
+  --sec-gap: clamp(104px, 12vw, 168px);
+  --head-gap: clamp(32px, 4vw, 48px);
+
+  /* 介面層次基底 (Dark Stage Atmosphere) */
+  --ground: #070a12;
+  /* 帶藍的近黑：熄燈後的場館 */
+  --surface: rgba(14, 19, 34, .9);
+  --raised: #1c2439;
+  --hover: #121a2c;
+  --line: var(--color-slate-700);
+  --text: var(--color-slate-50);
+  /* 主要文字：對比度 18.2:1 (WCAG AAA) */
+  --muted: var(--color-slate-300);
+  /* 內文輔助：對比度 11.5:1 (WCAG AAA) */
+  --faint: var(--color-slate-400);
+  /* 標籤弱化：對比度 6.8:1 (WCAG AA) */
+  --ph: var(--color-slate-500);
+  /* 佔位字 */
+  --paper: var(--color-slate-100);
+  --on-paper: var(--color-slate-950);
+
+  /* 應援動作色：在 --surface 上對比都在 4.5:1 以上；安靜聽用中性灰，不搶眼 */
+  --sing: var(--primary);
+  --clap: var(--primary);
+  --wave: #ffd84a;
+  --jump: #5fd68a;
+  --call: #ff7aa8;
+  --gesture: #bc9cff;
+  --listen: #9aa1b4;
+  --radius-card: 16px;
+  --gap: 16px;
+  --pad: 24px;
+  --font: "LINESeedTW", "LINE Seed TW", "LINESeedTW_OTF", "LINE Seed Sans TW", "LINE Seed JP", "Inter", "Noto Sans TC", "Noto Sans JP", "PingFang TC", "Hiragino Sans", "Microsoft JhengHei", system-ui, sans-serif;
+  /* 首頁改版用：卡片、填色按鈕、選單、頁尾底色；淺色版在檔案最後的 [data-theme="light"] 覆蓋 */
+  --card: #111827;
+  --menu: #1c2439;
+  --fill: rgba(148, 163, 184, .16);
+  --fill-hover: rgba(148, 163, 184, .24);
+  --fill-press: rgba(148, 163, 184, .32);
+  --row-hover: rgba(148, 163, 184, .08);
+  --row-press: rgba(148, 163, 184, .15);
+  --tint: var(--color-bahama-blue-500);
+  --bar-bg: rgba(7, 10, 18, .72);
+  --menu-shadow: 0 12px 32px rgba(0, 0, 0, .55);
+  --dot-ring: none;
+  --chip-on-bg: var(--color-slate-100);
+  --chip-on-fg: var(--color-slate-950);
+  --chip-on-hover: #ffffff;
+  --foot-bg: #0b101c;
+  --home-pad: clamp(20px, 4vw, 32px);
+  /* 電腦版頂欄、主視覺的標題和倒數膠囊離畫面左右邊緣的距離 */
+  --edge-gut: clamp(28px, 3.2vw, 56px);
+  /* 實心卡片上的按鈕：滑過、按下時往文字色偏一點 */
+  --card-hover: color-mix(in srgb, var(--card), var(--text) 7%);
+  --card-press: color-mix(in srgb, var(--card), var(--text) 13%);
+  --font-ja: "LINE Seed JP", "LINESeedTW", "LINE Seed TW", "LINESeedTW_OTF", "Noto Sans JP", "Hiragino Sans", "Yu Gothic", "Inter", sans-serif;
+
+  /* ── 動效規範：介面俐落不花俏，只有舞台特效（歌詞飛入、合唱衝擊）比較有彈性 ──
+     緩動：狀態變化用 --ease；出現用 --ease-out（快出、輕落）；消失用 --ease-in（慢起、快走）；
+     循環呼吸用 --ease-sine；放開按鈕、勾選、開關用 --ease-spring（約 5% 回彈）。
+     時長：滑過 90ms、按下 110ms、圖示與選單 180ms、放開與卡片 240ms、對話框 360ms、換頁 480ms。
+     出現比消失長；線性只留給跟拍子、跟捲動同步的東西。 */
+  --ease: cubic-bezier(.2, 0, 0, 1);
+  --ease-out: cubic-bezier(.05, .7, .1, 1);
+  --ease-in: cubic-bezier(.3, 0, 1, 1);
+  --ease-sine: cubic-bezier(.37, 0, .63, 1);
+  --ease-spring: cubic-bezier(.34, 1.4, .64, 1);
+  --dur-hover: 90ms;
+  --dur-press: 110ms;
+  --dur-quick: 180ms;
+  --dur-base: 240ms;
+  --dur-slow: 360ms;
+  --dur-page: 480ms;
+  /* 常用組合：填色按鈕的顏色變化、按下縮小後放開回彈 */
+  --tr-color: background-color var(--dur-hover) var(--ease), color var(--dur-hover) var(--ease), opacity var(--dur-hover) var(--ease);
+  --dur-spring: 240ms;
+  --tr-press: transform var(--dur-spring) var(--ease-spring);
+  /* 待練清單書籤按鈕、篩選膠囊計數 */
+  --setlist-on-bg: rgba(2, 180, 245, .14);
+  --setlist-on-fg: var(--color-bahama-blue-400);
+  --chip-cnt-on-bg: rgba(2, 6, 23, .12);
+  --jump-bg: color-mix(in srgb, var(--sing) 14%, transparent);
+  --qs-orig-bg: rgba(2, 180, 245, .16);
+  --qs-orig-fg: #76d9ff;
+  --qs-cover-bg: rgba(188, 156, 255, .16);
+  --qs-cover-fg: #d4bfff;
+  --qs-collab-bg: rgba(95, 214, 138, .15);
+  --qs-collab-fg: #7ae5a2;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+.svg-sprite {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+.skip-link {
+  position: fixed;
+  top: -100px;
+  left: max(12px, env(safe-area-inset-left, 0px));
+  z-index: 200;
+  padding: 10px 18px;
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--on-paper);
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+  box-shadow: var(--menu-shadow);
+  transition: top var(--dur-quick) var(--ease-out);
+}
+
+.skip-link:focus,
+.skip-link:focus-visible {
+  top: max(12px, env(safe-area-inset-top, 0px));
+  outline: 2px solid var(--tint);
+  outline-offset: 2px;
+}
+
+html,
+body {
+  background: var(--ground);
+  max-width: 100%;
+  overflow-x: clip;
+}
+
+body {
+  margin: 0;
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 15px;
+  line-height: 1.6;
+  font-variant-numeric: tabular-nums;
+}
+
+.shell {
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow-x: clip;
+}
+
+main.col {
+  width: 100%;
+  max-width: 1180px;
+  box-sizing: border-box;
+}
+
+.view {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+a {
+  color: inherit;
+}
+
+button,
+textarea,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+/* venue-css:end */
+
+.shell {
+  position: relative;
+  z-index: 1;
+}
+
+.a-sing {
+  --act: var(--sing);
+}
+
+.a-clap {
+  --act: var(--clap);
+}
+
+.a-wave {
+  --act: var(--wave);
+}
+
+.a-jump {
+  --act: var(--jump);
+}
+
+.a-call {
+  --act: var(--call);
+}
+
+.a-gesture {
+  --act: var(--gesture);
+}
+
+.a-listen {
+  --act: var(--listen);
+}
+
+/* 頂欄 */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0 0 auto;
+  height: env(safe-area-inset-top, 0px);
+  z-index: 10;
+  background: var(--ground);
+}
+
+.col {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+
+main.col {
+  padding-block: 8px 72px;
+  display: grid;
+  gap: var(--gap);
+}
+
+.view {
+  display: grid;
+  gap: var(--gap);
+}
+
+.btn {
+  height: 40px;
+  padding: 0 18px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  border: 0;
+  white-space: nowrap;
+}
+
+.btn:active {
+  transform: scale(.98);
+}
+
+.btn.primary {
+  background: var(--paper);
+  color: var(--on-paper);
+}
+
+.btn.primary:hover {
+  background: var(--text);
+}
+
+.btn.ghost {
+  background: transparent;
+  color: var(--text);
+  box-shadow: inset 0 0 0 1px var(--line);
+  /* taste-skill-ignore: outlined button */
+}
+
+.btn.ghost:hover {
+  background: var(--raised);
+}
+
+.btn svg {
+  width: 14px;
+  height: 14px;
+  fill: currentColor;
+}

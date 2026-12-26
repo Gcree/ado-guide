@@ -52,6 +52,7 @@ const ALLOWED_STATIC_FILES = new Set([
 const ALLOWED_STATIC_DIRS = [
   "tools/studio/ui",
   "assets",
+  "css",
   "js",
   "shared",
   "venues",

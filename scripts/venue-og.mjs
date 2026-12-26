@@ -3,6 +3,7 @@
 // 圖上的字不分語言（場館日文名＋英文名、區名），三種語言共用一張
 // 用法：node scripts/build.mjs dist && node scripts/venue-og.mjs dist [場館 id …]
 //   場館資料、舞台製作、3D 有改的時候重跑；WebGL 用 SwiftShader（跟 test-venue 一樣），一區大約 2 秒
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
@@ -19,6 +20,33 @@ const TOURS = require(path.join(root, "tours.js")).TOURS;
 const dir = path.resolve(process.argv[2] || "dist");
 const only = process.argv.slice(3);
 const W = 1200, H = 630;
+// 目標每張 OG 圖 ~30–40 KB（4:2:0 漸進式 JPEG）：本機有 ffmpeg 就從無損 PNG 單次壓縮，否則退回 canvas JPEG 0.55
+const FALLBACK_JPEG_QUALITY = 0.55;
+const FFMPEG_QV = "13";
+function findBin(name) {
+  for (const bin of [name, `/opt/homebrew/bin/${name}`]) {
+    try { execFileSync(bin, ["-h"], { stdio: "ignore" }); return bin; }
+    catch (e) { if (e.status != null) return bin; }
+  }
+  return null;
+}
+const FFMPEG = findBin("ffmpeg");
+const JPEGTRAN = findBin("jpegtran");
+function encodeJpeg(buf, isPng) {
+  let out = buf;
+  if (isPng && FFMPEG) {
+    out = execFileSync(FFMPEG, [
+      "-v", "error", "-f", "image2pipe", "-vcodec", "png", "-i", "pipe:0",
+      "-pix_fmt", "yuvj420p", "-q:v", FFMPEG_QV, "-f", "image2pipe", "-vcodec", "mjpeg", "pipe:1",
+    ], { input: out, maxBuffer: 16 * 1024 * 1024 });
+  }
+  if (JPEGTRAN) {
+    out = execFileSync(JPEGTRAN, ["-copy", "none", "-optimize", "-progressive"], {
+      input: out, maxBuffer: 16 * 1024 * 1024,
+    });
+  }
+  return out;
+}
 
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg" };
 const server = http.createServer((req, res) => {
@@ -66,7 +94,8 @@ async function shootOnce(url, lines) {
   }, [W, H]);
   await page.waitForFunction(() => !window.__venue3d.getState().flying, null, { timeout: 15000 });
   await page.waitForTimeout(1800);   // 燈光、螢幕開機跑一下
-  const data = await page.evaluate(([w, h, lines]) => {
+  const usePng = Boolean(FFMPEG);
+  const data = await page.evaluate(([w, h, lines, usePng, q]) => {
     const shot = window.__venue3d.snapshot(w);
     const c = document.createElement("canvas");
     c.width = w; c.height = h;
@@ -81,9 +110,9 @@ async function shootOnce(url, lines) {
     g.font = `800 64px ${font}`; g.fillText(lines[0], 56, h - 118);
     g.font = `600 30px ${font}`; g.globalAlpha = .86; g.fillText(lines[1], 56, h - 70);
     g.font = `700 22px ${font}`; g.globalAlpha = .7; g.fillText(lines[2], 56, h - 34);
-    return c.toDataURL("image/jpeg", 0.82);
-  }, [W, H, lines]);
-  return Buffer.from(data.split(",")[1], "base64");
+    return usePng ? c.toDataURL("image/png") : c.toDataURL("image/jpeg", q);
+  }, [W, H, lines, usePng, FALLBACK_JPEG_QUALITY]);
+  return encodeJpeg(Buffer.from(data.split(",")[1], "base64"), usePng);
 }
 
 let n = 0;

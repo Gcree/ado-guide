@@ -2,13 +2,22 @@
 // 建置時跟 shared/venue.js、venues/<id>.js、productions/<id>.js 一起壓縮內嵌進頁面；沒有 3D 時這支照樣能用（2D 版）。
 (function () {
   "use strict";
+  if (Array.isArray(window.__VENUE_INITS)) { window.__VENUE_INITS.forEach(function (fn) { fn(); }); window.__VENUE_INITS = null; }
   if (typeof window.__VENUE_INIT === "function") { window.__VENUE_INIT(); window.__VENUE_INIT = null; }
   var V = window.ADO_VENUE;
   var cfgEl = document.getElementById("venueCfg");
   if (!V || !cfgEl) return;
   var cfg = JSON.parse(cfgEl.textContent);
   var T = cfg.t, lang = cfg.lang, UI = T.ui || {};
-  var venue = window.ADO_VENUES[cfg.venue], prod = V.forVenue(window.ADO_PRODUCTIONS[cfg.prod], venue);
+  function readInlineVenueData() {
+    var el = document.querySelector('script[id="venueData"]');
+    if (!el) return null;
+    try { return JSON.parse(el.textContent); } catch (e) { return null; }
+  }
+  var venue = window.__ADO_VENUE_DATA || (window.ADO_VENUES && window.ADO_VENUES[cfg.venue]) || readInlineVenueData();
+  var prodRaw = window.__ADO_PROD_DATA || (window.ADO_PRODUCTIONS && window.ADO_PRODUCTIONS[cfg.prod]);
+  if (!venue || !prodRaw) return;
+  var prod = V.forVenue(prodRaw, venue);
   var lay = V.layout(venue, prod);
   var seats = V.allSeats(venue, prod);
   var byCode = new Map(seats.map(function (s) { return [V.seatCode(s), s]; }));
@@ -851,6 +860,11 @@
   var glProbe = null;
   function probeGl() {
     if (glProbe) return glProbe;
+    if (window.__ADO_GL_PROBE) {
+      glProbe = window.__ADO_GL_PROBE;
+      window.__ADO_GL_PROBE = null;
+      return glProbe;
+    }
     try {
       var c = document.createElement("canvas");
       var attrs = { antialias: !isMobile, alpha: true, powerPreference: "high-performance" };

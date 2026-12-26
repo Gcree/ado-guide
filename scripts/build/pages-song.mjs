@@ -147,9 +147,15 @@ export function renderHomeAndSongsPages({
   LIVE_ALL_CNT, LIVE_VID_CNT, LIVE_AUD_CNT,
   VENUES, PRODUCTIONS, VENUE_COPY, venueTour, venueMapSvg,
   RULE_ART, alertArt, esc, paperTip, paperActsHTML,
-  isIndexable, indexableSongsOf, page, setRouteCss, write
+  isIndexable, indexableSongsOf, page, setRouteCss, SONGS_EXTRA_V, PIP_V, PENLIGHT_V, write
 }) {
   const { thumbHtml, icon, penDots, pvBtn, subOf, actIcons, tipsOf, tileGlow } = helpers;
+  const setLazyAppAttrs = (html, label) => mustReplace(
+    html,
+    /(data-share-card="[^"]*")/,
+    `$1 data-pip-js="${up}pip.js?v=${PIP_V}" data-penlight-js="${up}penlight.js?v=${PENLIGHT_V}"`,
+    label
+  );
 
   // ── 首頁（靜態預渲染歌曲清單，讓搜尋引擎與 AI 爬蟲能直接索引所有內部連結） ──
   const usedActs = new Set(SONGS.flatMap(s => s.acts.filter(a => a !== "listen")));
@@ -246,6 +252,7 @@ export function renderHomeAndSongsPages({
   homeHtml = mustReplace(homeHtml, '<h1 id="sTitle" lang="ja"></h1>', '<p id="sTitle" lang="ja"></p>', "home #sTitle");
   homeHtml = stripSections(homeHtml, ["songsHero", "latest", "songs"], "home");
   homeHtml = markPage(homeHtml, "home");
+  homeHtml = setLazyAppAttrs(homeHtml, "home lazy app attrs");
   // 首頁 FAQ 第一題已列出的「推薦練習 9 首」加上行內連結，集中站內權重到重點曲目且完全不動現有 UI 排版
   {
     const faqStarterLinks = L.code === "en"
@@ -530,6 +537,7 @@ export function renderHomeAndSongsPages({
   songsHtml = mustReplace(songsHtml, '<h1 id="sTitle" lang="ja"></h1>', '<p id="sTitle" lang="ja"></p>', "songs #sTitle");
   songsHtml = stripSections(songsHtml, ["hero", "homeLinks", "homeNotes", "faq"], "songs");
   songsHtml = markPage(songsHtml, "songs");
+  songsHtml = setLazyAppAttrs(songsHtml, "songs lazy app attrs");
   songsHtml = mustReplace(songsHtml, '<ul class="songs tiles" id="songList"></ul>', `<ul class="songs tiles is-years" id="songList">${homeSongListHtml}</ul>`, "songs #songList");
   if (PAPER.length) {
     const s0 = PAPER[0];
@@ -552,14 +560,16 @@ export function renderHomeAndSongsPages({
   songsHtml = mustReplace(songsHtml, /(<b class="cnt" id="cntLiveVideo">)[^<]*(<\/b>)/, (m, a, b) => `${a}${LIVE_VID_CNT}${b}`, "songs #cntLiveVideo");
   songsHtml = mustReplace(songsHtml, /(<b class="cnt" id="cntLiveAudio">)[^<]*(<\/b>)/, (m, a, b) => `${a}${LIVE_AUD_CNT}${b}`, "songs #cntLiveAudio");
   songsHtml = mustReplace(songsHtml, /(<div class="home-legend" id="homeLegend"[^>]*>)(<\/div>)/, (m, a, b) => `${a}${homeLegendHtml}${b}`, "songs #homeLegend");
+  songsHtml = mustReplace(songsHtml, /(<script defer src="(?:\.\.\/)?app\.js\?v=[^"]*"><\/script>)/, (m, tag) => `<script defer src="${up}songs-extra.js?v=${SONGS_EXTRA_V}"></script>\n${tag}`, "songs songs-extra.js");
   write(`${L.dir}songs/index.html`, songsHtml);
 
   return homeHtml;
 }
 
-export function finalizeHomePage({ homeHtml, homeCdHtml, L, up, setRouteCss, write }) {
+export function finalizeHomePage({ homeHtml, homeCdHtml, L, up, setRouteCss, HOME_EXTRA_V, write }) {
   let html = mustReplace(homeHtml, '<section class="tour-cd-sec" id="tourBanner" hidden></section>', () => homeCdHtml, "home #tourBanner");
   html = setRouteCss(html, up, ["core", "song", "home"], "home route css");
+  html = mustReplace(html, /(<script defer src="(?:\.\.\/)?app\.js\?v=[^"]*"><\/script>)/, (m, tag) => `<script defer src="${up}home-extra.js?v=${HOME_EXTRA_V}"></script>\n${tag}`, "home home-extra.js");
   write(`${L.dir}index.html`, html);
 }
 
@@ -570,7 +580,7 @@ export function renderSongPages({
   SONGS, LYRICS_BY_ID, LYRICS_WITH_RO, mvHashes, RESEARCH_BY_ID,
   ACT_MAP, esc, fmt, isoDuration, isNote, isOffbeat, jaStaticHTML, lineAct,
   songCueHighlights, relatedOf, songInlineSummary, penOf, songUpdated, isIndexable,
-  page, setRouteCss, write
+  page, setRouteCss, PIP_V, PENLIGHT_V, write
 }) {
   const { thumbHtml, icon, penDots, tipsOf } = helpers;
 
@@ -652,6 +662,7 @@ export function renderSongPages({
       extra: songLyV ? `<link rel="preload" as="fetch" href="${up}lyrics/${s.id}.json?v=${songLyV}" crossorigin>` : ""
     });
     if (songLyV) songHtml = mustReplace(songHtml, `data-song="${s.id}" `, `data-song="${s.id}" data-song-ly-v="${songLyV}" `, "song data-song-ly-v");
+    songHtml = mustReplace(songHtml, /(data-share-card="[^"]*")/, `$1 data-pip-js="${up}pip.js?v=${PIP_V}" data-penlight-js="${up}penlight.js?v=${PENLIGHT_V}"`, "song lazy app attrs");
     songHtml = setRouteCss(songHtml, up, ["core", "song"], "song route css");
 
     // 靜態預渲染歌詞行與應援標記；第二行：中文版放中譯、英文版放羅馬拼音、日文版不放

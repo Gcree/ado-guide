@@ -1,0 +1,2478 @@
+/* route-css:start venue */
+/* venue-css:start */
+/* 3D 場館頁：跟著一首歌看演出 */
+.venue-song-lead,
+.venue-song-note {
+  margin: 0 0 12px;
+  color: var(--faint);
+  font-size: 13.5px;
+  line-height: 1.6;
+}
+
+.venue-song-note {
+  margin: 10px 0 0;
+  font-size: 12.5px;
+}
+
+/* 應援字幕：一排。動作標籤＋現在這句（＋翻譯），換句時往上捲進來；太長就左右跑馬 */
+.venue-caption {
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  bottom: 14px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100% - 24px);
+  margin: 0;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(5, 7, 13, .7);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  color: #f8fafc;
+  font-size: 15px;
+  line-height: 1.4;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.venue-caption[hidden],
+.venue-cue[hidden],
+.venue-ly-sub[hidden] {
+  display: none;
+}
+
+.venue-cue {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #02b4f5;
+  color: #020617;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.venue-cue[data-cue="sing"] { background: #ffd84a; }
+.venue-cue[data-cue="clap"],
+.venue-cue[data-cue="offbeat"] { background: #ff7ab8; }
+.venue-cue[data-cue="jump"] { background: #4ee08a; }
+.venue-cue[data-cue="listen"] { background: #cbd5e1; }
+
+.venue-ticker {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.venue-ticker-in {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.venue-ticker-in.is-in {
+  animation: venue-ticker-in .32s cubic-bezier(.2, .8, .2, 1);
+}
+
+.venue-ticker-in.is-long {
+  animation: venue-ticker-in .32s cubic-bezier(.2, .8, .2, 1), venue-ticker-run 7s 1.2s linear infinite alternate;
+}
+
+@keyframes venue-ticker-in {
+  from { opacity: 0; transform: translateY(70%); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes venue-ticker-run {
+  0%, 15% { transform: translateX(0); }
+  85%, 100% { transform: translateX(var(--over, 0)); }
+}
+
+.venue-line {
+  font-weight: 700;
+  text-shadow: 0 0 14px var(--venue-pen, transparent);
+}
+
+.venue-ly-sub {
+  color: rgba(248, 250, 252, .66);
+  font-size: .82em;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .venue-ticker-in.is-in,
+  .venue-ticker-in.is-long {
+    animation: none;
+  }
+}
+
+.venue-song-msg {
+  margin: 10px 0 0;
+  color: var(--text);
+  font-size: 13px;
+}
+
+.venue-song-msg[hidden] {
+  display: none;
+}
+
+.venue-css3d iframe {
+  border: 0;
+  pointer-events: none;
+}
+
+.venue-eye .venue-height {
+  display: flex;
+  flex-basis: 100%;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+  color: var(--faint);
+  font-size: 13px;
+  cursor: auto;
+}
+
+.venue-eye .venue-height span {
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.venue-eye .venue-height input {
+  position: static;
+  opacity: 1;
+  width: 84px;
+  height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--ground);
+  color: var(--text);
+  font: inherit;
+  font-size: 16px;
+}
+
+.venue-notes .chip.sm {
+  margin-top: 6px;
+}
+
+.venue-click-note {
+  color: var(--faint);
+  font-size: 12.5px;
+}
+
+#venueClick[aria-pressed="true"] {
+  background: var(--chip-on-bg);
+  color: var(--chip-on-fg);
+}
+
+.venue-countdown {
+  display: inline-flex;
+  margin: 10px 0 0;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--fill);
+  color: var(--faint);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.venue-countdown.is-live {
+  background: var(--chip-on-bg);
+  color: var(--chip-on-fg);
+}
+
+.venue-walk-btn {
+  margin-left: 6px;
+  vertical-align: middle;
+}
+
+.venue-cmp {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.venue-cmp label {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--faint);
+  font-size: 13px;
+}
+
+.venue-cmp-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.venue-cmp-row input {
+  flex: 1 1 120px;
+  min-width: 0;
+  height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--ground);
+  color: var(--text);
+  font: inherit;
+  font-size: 16px;
+}
+
+.venue-cmp-msg {
+  margin: 6px 0 0;
+  color: var(--danger, #d14);
+  font-size: 13px;
+}
+
+.venue-cmp-scroll {
+  overflow-x: auto;
+}
+
+.venue-cmp-table {
+  width: 100%;
+  margin-top: 10px;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.venue-cmp-table th,
+.venue-cmp-table td {
+  padding: 6px 4px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+
+.venue-cmp-table thead th {
+  font-weight: 700;
+}
+
+.venue-cmp-table tbody th {
+  color: var(--faint);
+  font-weight: 400;
+}
+
+.venue-cmp-table td.is-better {
+  font-weight: 700;
+  color: var(--primary);
+}
+
+.venue-cmp-labels {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  pointer-events: none;
+}
+
+.venue-stage.is-cmp-v .venue-cmp-labels {
+  grid-template-columns: 1fr;
+  grid-template-rows: 1fr 1fr;
+}
+
+.venue-cmp-labels span {
+  align-self: end;
+  justify-self: start;
+  margin: 10px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(4, 6, 12, .72);
+  color: #f4f6fb;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.venue-cmp-labels span + span {
+  color: #5fd4ff;
+}
+
+.venue-stage.is-cmp:not(.is-cmp-v)::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  z-index: 2;
+  width: 2px;
+  background: rgba(4, 6, 12, .9);
+  pointer-events: none;
+}
+
+.venue-stage.is-cmp-v::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  z-index: 2;
+  height: 2px;
+  background: rgba(4, 6, 12, .9);
+  pointer-events: none;
+}
+
+.venue-reviews {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.venue-reviews h3 {
+  margin: 0 0 8px;
+  font-size: 14px;
+}
+
+.venue-reviews ul {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.venue-reviews li p {
+  margin: 0 0 2px;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.venue-review-meta,
+.venue-reviews-empty,
+.venue-reviews-foot {
+  color: var(--faint);
+  font-size: 12.5px;
+}
+
+.venue-reviews-empty {
+  margin: 0;
+}
+
+.venue-reviews-foot {
+  margin: 8px 0 0;
+}
+/* ── 3D 場館：全螢幕版面（body.venue-full；每個場館都用，HTML 元件在 scripts/venue-ui.mjs）──
+   整頁就是場館畫面：左上座位圖＋座位、右上選單＋調整＋視角、底下座位面板（手機）／右下浮動面板（平板、桌面）。
+   顏色、圓角、間距、字級、按鈕高度都在下面這組變數：整體要放大縮小改這裡就好（各尺寸的斷點在最後面）。 */
+.venue-full {
+  /* 顏色（沉穩玻璃層次，讓 3D 舞台當主角） */
+  --vf-bg: rgba(8, 11, 19, .74);
+  --vf-bg-solid: #0a0e18;
+  --vf-bg-hi: rgba(255, 255, 255, .08);
+  --vf-line: rgba(255, 255, 255, .1);
+  --vf-text: #eef2f8;
+  --vf-faint: #9aa6b8;
+  --vf-accent: #38c6ff;
+  --vf-accent-ink: #03131c;
+  --vf-blur: blur(16px) saturate(1.25);
+  /* 尺寸（手機預設；平板、桌面在最後面放大一點） */
+  --vf-fs: 13px;          /* 一般字 */
+  --vf-fs-sm: 11.5px;     /* 小標、說明 */
+  --vf-fs-num: 18px;      /* 加減中間的大數字 */
+  --vf-pill-h: 34px;      /* 膠囊按鈕高 */
+  --vf-round: 38px;       /* 圓形按鈕 */
+  --vf-ico: 16px;         /* 圖示 */
+  --vf-r: 14px;
+  --vf-r-sm: 10px;
+  --vf-gap: 6px;
+  --vf-edge: 10px;        /* 離畫面邊緣 */
+  --vf-card-w: min(46vw, 184px);
+  --vf-map-h: 22vh;
+  --vf-panel-w: 360px;
+  margin: 0;
+  overflow: hidden;
+  background: #05070d;
+  color: var(--vf-text);
+  overscroll-behavior: none;
+}
+
+.venue-full::before {
+  display: none;
+}
+
+.vf {
+  position: fixed;
+  inset: 0;
+  height: 100dvh;
+  font-size: var(--vf-fs);
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* 沉浸導覽整頁是操作介面：觸控時不要點兩下放大、雙指縮放整頁、長按選字或跳出選單（不然整頁被放大或捲走、介面跑掉）
+   可以捲動的面板照樣能捲；3D 畫面自己處理拖曳、雙指縮放（.vf-stage 是 none）；輸入框照樣能選字
+   用 :where() 讓這條權重是 0，各元件自己寫的 touch-action 還是優先 */
+:where(.venue-full),
+:where(.venue-full) * {
+  touch-action: pan-x pan-y;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.venue-full .vf-stage,
+.venue-full .vf-stage * {
+  touch-action: none;
+}
+
+:where(.venue-full) :is(input, textarea, select, [contenteditable]) {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+}
+
+.venue-full .vf-stage {
+  position: absolute;
+  inset: 0;
+  height: auto;
+  min-height: 0;
+  border-radius: 0;
+}
+
+.venue-full .vf.is-2d .vf-stage {
+  height: auto;
+}
+
+.venue-full .vf.is-2d .venue-fallback {
+  position: absolute;
+}
+
+/* 浮在畫面上的東西共用的玻璃底 */
+.vf-card,
+.vf-pop,
+.vf-pill,
+.vf-round,
+.vf-modes,
+.vf-sheet,
+.venue-full .venue-hint {
+  border: 1px solid var(--vf-line);
+  background: var(--vf-bg);
+  backdrop-filter: var(--vf-blur);
+  -webkit-backdrop-filter: var(--vf-blur);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .05);
+  color: var(--vf-text);
+  transition: background-color 160ms cubic-bezier(.22, 1, .36, 1), border-color 160ms cubic-bezier(.22, 1, .36, 1), opacity 200ms cubic-bezier(.22, 1, .36, 1);
+}
+
+.vf-ui {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.vf-ui > * {
+  pointer-events: auto;
+}
+
+.vf-ui[hidden] {
+  display: none;
+}
+
+/* 按鈕 */
+.vf-pill,
+.vf-round,
+.vf-go {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: var(--vf-pill-h);
+  padding: 0 12px;
+  border-radius: 999px;
+  font: inherit;
+  font-size: var(--vf-fs);
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.vf-round {
+  width: var(--vf-round);
+  height: var(--vf-round);
+  min-height: 0;
+  padding: 0;
+}
+
+.vf-go {
+  border: 0;
+  background: var(--vf-accent);
+  color: var(--vf-accent-ink);
+}
+
+.vf-pill svg,
+.vf-round svg,
+.vf-seatbtn svg,
+.vf-mode svg,
+.vf-more svg {
+  flex: none;
+  width: var(--vf-ico);
+  height: var(--vf-ico);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.vf-pill:hover,
+.vf-round:hover {
+  background: rgba(30, 36, 52, .88);
+}
+
+.vf-pill:disabled,
+.vf-go:disabled {
+  opacity: .45;
+  cursor: default;
+}
+
+.vf-pill[aria-pressed="true"] {
+  border-color: transparent;
+  background: var(--vf-accent);
+  color: var(--vf-accent-ink);
+}
+
+.venue-full :focus-visible {
+  outline: 2px solid var(--vf-accent);
+  outline-offset: 2px;
+}
+
+.vf-plus {
+  margin-left: 2px;
+  font-size: 1.25em;
+  font-weight: 400;
+  line-height: 1;
+}
+
+.vf-chev {
+  transition: transform .2s;
+}
+
+[aria-expanded="false"] > .vf-chev {
+  transform: rotate(180deg);
+}
+
+/* 左上：場館名＋座位圖＋座位 */
+.vf-tl {
+  position: absolute;
+  top: max(var(--vf-edge), env(safe-area-inset-top));
+  left: max(var(--vf-edge), env(safe-area-inset-left));
+  display: grid;
+  justify-items: start;
+  gap: var(--vf-gap);
+  width: var(--vf-card-w);
+}
+
+.vf-card {
+  width: 100%;
+  overflow: hidden;
+  border-radius: var(--vf-r);
+}
+
+.vf-venue {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  margin: 0;
+  padding: 6px 4px 6px 10px;
+  border-bottom: 1px solid var(--vf-line);
+  font-size: calc(var(--vf-fs) + 1px);
+  font-weight: 800;
+  letter-spacing: .02em;
+  line-height: 1.25;
+}
+
+/* 場館名太長（Asue 競技場大阪、Port Messe 名古屋）就換行；英文「Predicted」標籤比較寬，手機上最多三行 */
+.vf-venue span:first-child {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.vf-venue .venue-tag {
+  flex: none;
+  margin: 0;
+  padding: 2px 6px;
+  font-size: 10px;
+  font-weight: 700;
+  opacity: .88;
+}
+
+/* 資訊清單裡的「推估／預測」改成安靜的文字標註，不堆疊膠囊方框造成視覺噪音 */
+.venue-full .venue-stats .venue-tag {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--vf-faint);
+  font-size: var(--vf-fs-sm);
+  font-weight: 500;
+  opacity: .82;
+}
+
+.venue-full .venue-stats .venue-tag::before {
+  content: "· ";
+}
+
+/* 開演中稍微壓低周圍 HUD 存在感，滑過或聚焦時恢復 */
+.vf.is-show .vf-tl,
+.vf.is-show .vf-tr,
+.vf.is-show .vf-hint {
+  opacity: .84;
+  transition: opacity 220ms cubic-bezier(.22, 1, .36, 1), transform 220ms cubic-bezier(.22, 1, .36, 1);
+}
+
+.vf.is-show .vf-tl:hover,
+.vf.is-show .vf-tl:focus-within,
+.vf.is-show .vf-tr:hover,
+.vf.is-show .vf-tr:focus-within {
+  opacity: 1;
+}
+
+/* 純觀演模式：只留 3D 舞台與應援字幕，其餘 HUD 全部隱去 */
+.vf-tl,
+.vf-tr,
+.vf-actions,
+.vf-sheet,
+.venue-full .vf-hint {
+  transition: opacity 200ms cubic-bezier(.22, 1, .36, 1), transform 200ms cubic-bezier(.22, 1, .36, 1);
+}
+
+.vf.is-pure .vf-tl,
+.vf.is-pure .vf-tr,
+.vf.is-pure .vf-hint,
+.vf.is-pure .vf-actions,
+.vf.is-pure .vf-sheet {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.vf.is-pure .vf-tl {
+  transform: translate3d(-10px, 0, 0);
+}
+
+.vf.is-pure .vf-tr {
+  transform: translate3d(10px, 0, 0);
+}
+
+.vf.is-pure .vf-actions,
+.vf.is-pure .vf-sheet {
+  transform: translate3d(0, 12px, 0);
+}
+
+.vf.is-pure .vf-bottom {
+  pointer-events: none;
+}
+
+.vf.is-pure .venue-caption {
+  margin-bottom: max(var(--vf-edge), env(safe-area-inset-bottom));
+}
+
+/* 純觀演模式退出鈕：浮在右上角，平時半透明不搶戲，滑過或聚焦時亮起 */
+.vf-pure-exit {
+  position: fixed;
+  z-index: 30;
+  top: max(var(--vf-edge), env(safe-area-inset-top));
+  right: max(var(--vf-edge), env(safe-area-inset-right));
+  opacity: .52;
+  transition: opacity 180ms cubic-bezier(.22, 1, .36, 1), background-color 160ms cubic-bezier(.22, 1, .36, 1), border-color 160ms cubic-bezier(.22, 1, .36, 1);
+}
+
+.vf-pure-exit[hidden] {
+  display: none;
+}
+
+.vf-pure-exit:hover,
+.vf-pure-exit:focus-visible {
+  opacity: 1;
+}
+
+/* 示意場館（Ado 沒有在這裡的場次）：座位卡場館名下面一行小字說明；標籤換成粉紅，跟「預測」分開 */
+.venue-tag.is-demo,
+.venue-disclaimer.is-demo strong {
+  background: color-mix(in srgb, #f472b6 22%, transparent);
+  color: #f9a8d4;
+}
+
+.vf-demo-note {
+  margin: 2px 8px 4px;
+  font-size: 11px;
+  line-height: 1.4;
+  color: #f9a8d4;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.vf-menu .vf-menu-demo {
+  padding: 8px 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: color-mix(in srgb, currentColor 80%, transparent);
+}
+
+.venue-full .vf-map {
+  margin: 0;
+  padding: 4px 6px;
+}
+
+.venue-full .vf-map svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: var(--vf-map-h);
+}
+
+/* 左上的小座位圖：整張可以點，點了放大成畫面中間的視窗；右下角一顆放大鈕提示 */
+.venue-full .vf-map {
+  position: relative;
+}
+
+.venue-full .vf-map > svg {
+  cursor: zoom-in;
+}
+
+.vf-mapzoom {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 9px 0 7px;
+  border: 1px solid var(--vf-line);
+  border-radius: 999px;
+  background: rgba(10, 13, 22, .72);
+  -webkit-backdrop-filter: var(--vf-blur);
+  backdrop-filter: var(--vf-blur);
+  color: var(--vf-text);
+  font: inherit;
+  font-size: var(--vf-fs-sm);
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  opacity: .82;
+  transition: opacity var(--dur-fast, 150ms), background var(--dur-fast, 150ms), border-color var(--dur-fast, 150ms);
+}
+
+.venue-full .vf-mapzoom svg {
+  display: block;
+  width: 13px;
+  height: 13px;
+  max-height: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+}
+
+/* 滑鼠移到座位圖上：整張圖可以點的提示（放大鈕亮起來、圖框一圈細線） */
+@media (hover: hover) {
+  .venue-full .vf-map:hover .vf-mapzoom {
+    opacity: 1;
+    border-color: color-mix(in srgb, var(--vf-accent) 60%, transparent);
+  }
+
+  .venue-full .vf-map:hover {
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .08);
+    border-radius: var(--vf-r-sm);
+  }
+
+  .vf-mapzoom:hover {
+    background: var(--vf-accent);
+    border-color: var(--vf-accent);
+    color: var(--vf-accent-ink);
+  }
+}
+
+.vf-mapzoom:focus-visible {
+  outline: 2px solid var(--vf-accent);
+  outline-offset: 2px;
+  opacity: 1;
+}
+
+/* 只能靜音播時：最外層的「目前沒有聲音・開聲音」，在舞台上方正中間，介面收起來也在 */
+.vf-unmute {
+  position: fixed;
+  z-index: 40;
+  top: max(30dvh, 160px);
+  left: 50%;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 18px 10px 14px;
+  border: 1px solid color-mix(in srgb, var(--vf-accent) 55%, transparent);
+  border-radius: 999px;
+  background: rgba(10, 13, 22, .86);
+  -webkit-backdrop-filter: var(--vf-blur);
+  backdrop-filter: var(--vf-blur);
+  box-shadow: 0 10px 36px rgba(0, 0, 0, .5), 0 0 0 6px color-mix(in srgb, var(--vf-accent) 14%, transparent);
+  color: var(--vf-text);
+  font: inherit;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  text-align: left;
+  cursor: pointer;
+  transform: translateX(-50%);
+  animation: vf-unmute-in var(--dur-slow, 360ms) var(--ease-out, ease-out);
+}
+
+.vf-unmute[hidden] {
+  display: none;
+}
+
+.vf-unmute svg {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.vf-unmute span {
+  display: grid;
+  gap: 1px;
+  line-height: 1.25;
+}
+
+.vf-unmute b {
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.vf-unmute small {
+  color: var(--vf-accent);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+@media (hover: hover) {
+  .vf-unmute:hover {
+    border-color: var(--vf-accent);
+  }
+}
+
+/* 「點這裡」提示：外圈一直往外擴散（像水波），右邊手指一下一下點；減少動態時都不動 */
+.vf-unmute::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border: 2px solid var(--vf-accent);
+  border-radius: inherit;
+  pointer-events: none;
+  animation: vf-unmute-ring 1.6s var(--ease-out, ease-out) infinite;
+}
+
+@keyframes vf-unmute-ring {
+  from { opacity: .7; transform: scale(1); }
+  to { opacity: 0; transform: scale(1.18, 1.45); }
+}
+
+.vf-unmute-tap {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  margin-left: 2px;
+  border-radius: 50%;
+  background: var(--vf-accent);
+  color: var(--vf-accent-ink);
+  animation: vf-unmute-tap 1.6s ease-in-out infinite;
+}
+
+.vf-unmute .vf-unmute-tap svg {
+  width: 18px;
+  height: 18px;
+  stroke-width: 1.8;
+}
+
+@keyframes vf-unmute-tap {
+  0%, 55%, 100% { transform: translateY(0) scale(1); }
+  20% { transform: translateY(-3px) scale(1.05); }
+  35% { transform: translateY(1px) scale(.88); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vf-unmute::after,
+  .vf-unmute-tap { animation: none; }
+  .vf-unmute::after { opacity: 0; }
+}
+
+.vf-unmute:focus-visible {
+  outline: 2px solid var(--vf-accent);
+  outline-offset: 3px;
+}
+
+/* 手機：左上座位卡比較高，往下移到舞台中間（卡片和底部面板之間），不蓋到卡片 */
+@media (max-width: 640px) {
+  .vf-unmute {
+    top: 46dvh;
+    max-width: calc(100vw - 32px);
+  }
+}
+
+@keyframes vf-unmute-in {
+  from { opacity: 0; transform: translate(-50%, 8px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vf-unmute { animation: none; }
+}
+
+/* 隨機帶入座位時的一句說明 */
+.vf-rand-note {
+  margin: 4px 6px 2px;
+  color: var(--vf-faint);
+  font-size: var(--vf-fs-sm);
+  line-height: 1.5;
+}
+
+/* ── 畫面中間的視窗（<dialog>）：放大的座位圖、切換場館 ── */
+.vf-modal {
+  width: min(calc(100vw - 32px), 560px);
+  max-height: min(calc(100dvh - 48px), 760px);
+  margin: auto;
+  padding: 18px 18px 16px;
+  border: 0;
+  border-radius: 20px;
+  background: var(--vf-bg-solid, #0b0f19);
+  color: var(--vf-text, #eef2f8);
+  box-shadow: 0 24px 80px rgba(0, 0, 0, .6), inset 0 0 0 1px rgba(255, 255, 255, .08);
+  overflow: hidden;
+}
+
+.vf-modal[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  animation: vf-modal-in var(--dur-slow, 360ms) var(--ease-out, ease-out);
+}
+
+.vf-modal::backdrop {
+  background: rgba(2, 4, 10, .62);
+  backdrop-filter: blur(4px);
+}
+
+@keyframes vf-modal-in {
+  from { opacity: 0; transform: translateY(10px) scale(.98); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vf-modal[open] { animation: none; }
+}
+
+.vf-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.vf-modal-head h2 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -.01em;
+}
+
+.vf-modal-sub {
+  margin: -6px 0 0;
+  color: var(--vf-faint, #9aa6b8);
+  font-size: 13px;
+}
+
+/* 放大的座位圖：照視窗大小撐開，可以點區 */
+.vf-mapdlg {
+  width: min(calc(100vw - 32px), 900px);
+}
+
+.vf-mapdlg-body {
+  display: grid;
+  place-items: center;
+  min-height: 0;
+  overflow: auto;
+}
+
+.vf-mapdlg-body svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: calc(min(100dvh - 48px, 760px) - 110px);
+}
+
+.vf-mapdlg-body .vm-block {
+  cursor: pointer;
+}
+
+/* 切換場館：搜尋＋照國家分組的清單 */
+.vf-modal.vf-venues .vf-venue-list {
+  display: grid;
+  gap: 14px;
+  min-height: 0;
+  margin: 0;
+  padding: 0 2px 0 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.vf-venue-group h3 {
+  margin: 0 0 4px 10px;
+  color: var(--vf-faint, #9aa6b8);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: .12em;
+}
+
+.vf-modal.vf-venues a {
+  padding: 10px 12px;
+  text-decoration: none;
+}
+
+.vf-modal.vf-venues small {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.vf-venue-empty {
+  margin: 4px 10px;
+  color: var(--vf-faint, #9aa6b8);
+  font-size: 13px;
+}
+
+.vf-seatbtn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  width: 100%;
+  min-height: var(--vf-round);
+  padding: 6px 10px;
+  border: 0;
+  border-top: 1px solid var(--vf-line);
+  background: transparent;
+  color: var(--vf-text);
+  font: inherit;
+  font-size: var(--vf-fs);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.3;
+  text-align: left;
+  cursor: pointer;
+}
+
+.vf-seatbtn svg {
+  width: 14px;
+  height: 14px;
+  color: var(--vf-faint);
+}
+
+/* 彈出框（改座位、切換場館、調整） */
+.vf-pop {
+  position: absolute;
+  z-index: 5;
+  width: min(calc(100vw - 2 * var(--vf-edge)), 300px);
+  max-height: calc(100dvh - 2 * var(--vf-edge));
+  overflow-y: auto;
+  padding: 12px;
+  border-radius: var(--vf-r);
+  background: rgba(10, 13, 22, .94);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, .45);
+}
+
+.vf-pop[hidden] {
+  display: none;
+}
+
+.vf-tl:has(.vf-pop:not([hidden])),
+.vf-tr:has(.vf-pop:not([hidden])) {
+  z-index: 15;
+}
+
+.vf-tl .vf-pop {
+  top: 0;
+  left: 0;
+}
+
+/* 調整框放在視角按鈕下面，打開時視角照樣能切 */
+.vf-tr .vf-pop {
+  top: calc(100% + var(--vf-gap));
+  right: 0;
+  max-height: calc(100dvh - 100% - 3 * var(--vf-edge));
+}
+
+.vf-pop h2 {
+  margin: 0 0 8px;
+  font-size: calc(var(--vf-fs) + 2px);
+}
+
+.vf-pick .venue-field {
+  margin-top: 8px;
+}
+
+.venue-full .venue-code input,
+.venue-full .venue-field select,
+.venue-full .venue-cmp-row input,
+.venue-full .venue-eye .venue-height input {
+  height: var(--vf-pill-h);
+  border-color: var(--vf-line);
+  background: rgba(0, 0, 0, .35);
+  color: var(--vf-text);
+  font-size: 16px;   /* 小於 16px 的輸入框 iPhone 會自己放大畫面 */
+}
+
+.venue-full .venue-code .vf-go {
+  height: var(--vf-pill-h);
+}
+
+.venue-full .venue-eye label span {
+  padding: 5px 12px;
+  font-size: var(--vf-fs);
+}
+
+.venue-full .venue-eye legend,
+.venue-full .venue-eye p,
+.venue-full .venue-eye .venue-height,
+.venue-full .venue-field {
+  font-size: var(--vf-fs-sm);
+}
+
+.vf-venues ul,
+.vf-menu ul {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.vf-venues a,
+.vf-menu li a {
+  display: grid;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: var(--vf-r-sm);
+  color: var(--vf-text);
+  text-decoration: none;
+}
+
+.vf-venues a:hover,
+.vf-menu li a:hover,
+.vf-venues a[aria-current] {
+  background: var(--vf-bg-hi);
+}
+
+.vf-venues a[aria-current] b::after {
+  content: " ●";
+  color: var(--vf-accent);
+  font-size: 9px;
+  vertical-align: 2px;
+}
+
+.vf-venues small,
+.vf-menu li small {
+  color: var(--vf-faint);
+  font-size: var(--vf-fs-sm);
+  font-weight: 400;
+}
+
+.vf-pop-more {
+  display: block;
+  margin-top: 4px;
+  padding: 8px 10px;
+  color: var(--vf-accent);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+/* 右上：選單、調整、視角 */
+.vf-tr {
+  position: absolute;
+  top: max(var(--vf-edge), env(safe-area-inset-top));
+  right: max(var(--vf-edge), env(safe-area-inset-right));
+  display: grid;
+  justify-items: end;
+  gap: var(--vf-gap);
+}
+
+.vf-modes {
+  display: grid;
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--vf-r);
+}
+
+.vf-mode {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 30px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: var(--vf-r-sm);
+  background: transparent;
+  color: var(--vf-faint);
+  font: inherit;
+  font-size: var(--vf-fs-sm);
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.vf-mode svg {
+  width: 14px;
+  height: 14px;
+}
+
+.vf-mode[aria-pressed="true"] {
+  background: var(--vf-text);
+  color: #0b0f19;
+}
+
+/* 俯瞰熱區色圖切換與圖例（只在俯瞰視角顯示，座位／Ado 視角完全不佔空間） */
+.vf-heat {
+  display: none;
+  gap: 5px;
+  padding: 4px;
+  border: 1px solid var(--vf-line);
+  border-radius: var(--vf-r);
+  background: var(--vf-bg);
+  backdrop-filter: var(--vf-blur);
+  -webkit-backdrop-filter: var(--vf-blur);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .05);
+}
+
+.vf.is-3d.is-over .vf-heat {
+  display: grid;
+}
+
+.vf-heat-btns {
+  display: flex;
+  gap: 2px;
+}
+
+.vf-heat-btn {
+  min-height: 26px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--vf-r-sm);
+  background: transparent;
+  color: var(--vf-faint);
+  font: inherit;
+  font-size: var(--vf-fs-sm);
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 140ms cubic-bezier(.22, 1, .36, 1), color 140ms cubic-bezier(.22, 1, .36, 1);
+}
+
+.vf-heat-btn:hover {
+  color: var(--vf-text);
+}
+
+.vf-heat-btn[aria-pressed="true"] {
+  background: var(--vf-text);
+  color: #0b0f19;
+}
+
+.vf-heat-legend {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 2px 6px 3px;
+  color: var(--vf-faint);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.vf-heat-legend[hidden] {
+  display: none;
+}
+
+.vf-heat-bar {
+  flex: 1 1 auto;
+  min-width: 44px;
+  height: 5px;
+  border-radius: 999px;
+}
+
+.vf-heat-bar.is-dist {
+  background: linear-gradient(90deg, #22d3ee, #facc15 50%, #f43f5e);
+}
+
+.vf-heat-bar.is-occ {
+  background: linear-gradient(90deg, #34d399, #fbbf24 50%, #ef4444);
+}
+
+.vf-heat-dot {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.vf-heat-dot i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+
+/* 平板／桌面：右下有浮動面板，熱區色圖移到上方正中央，完全不與操控列或面板重疊 */
+@media (min-width: 640px) and (min-height: 521px) {
+  .vf-heat {
+    position: fixed;
+    top: max(var(--vf-edge), env(safe-area-inset-top));
+    left: 50%;
+    z-index: 4;
+    transform: translateX(-50%);
+  }
+
+  .venue-full .vf.is-3d.is-over .vf-hint {
+    display: none;
+  }
+}
+
+.vf-adjust .venue-eye {
+  margin: 0;
+}
+
+.vf-adjust .venue-eye label span {
+  background: var(--vf-bg-hi);
+}
+
+.vf-adjust .venue-eye input:checked + span {
+  background: var(--vf-text);
+  color: #0b0f19;
+}
+
+.vf-adjust-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--vf-gap);
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--vf-line);
+}
+
+.venue-full .venue-click-note,
+.venue-full .venue-eye legend,
+.venue-full .venue-eye p,
+.venue-full .venue-eye .venue-height,
+.venue-full .venue-field {
+  color: var(--vf-faint);
+}
+
+/* 提示（只在寬畫面放上方中間） */
+.venue-full .vf-hint {
+  position: absolute;
+  top: max(var(--vf-edge), env(safe-area-inset-top));
+  left: 50%;
+  display: none;
+  max-width: min(40vw, 480px);
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: var(--vf-fs-sm);
+  transform: translateX(-50%);
+  text-align: center;
+  pointer-events: none;
+}
+
+/* 底部：動作列＋座位面板 */
+.vf-bottom {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);   /* 很長的應援字幕不能把整列撐出畫面 */
+  gap: var(--vf-gap);
+}
+
+.vf-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--vf-gap);
+  padding: 0 max(var(--vf-edge), env(safe-area-inset-right)) 0 max(var(--vf-edge), env(safe-area-inset-left));
+}
+
+/* 底下的迷你播放列：播放鍵＋歌名（點了打開歌曲設定） */
+.vf-miniplay {
+  flex: none;
+  border-color: transparent;
+  background: var(--vf-accent);
+  color: var(--vf-accent-ink);
+}
+
+.vf-miniplay:hover {
+  background: var(--vf-accent);
+  filter: brightness(1.1);
+}
+
+.vf-miniplay[hidden],
+.vf-now[hidden] {
+  display: none;
+}
+
+.vf-now {
+  justify-content: flex-start;
+  min-width: 0;
+  max-width: min(46vw, 230px);
+  margin-right: auto;
+}
+
+.vf-now span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.vf-playbtn svg,
+.vf-miniplay svg {
+  width: 16px;
+  height: 16px;
+  fill: currentColor;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+
+.vf-playbtn .ico-pause,
+.vf-miniplay .ico-pause {
+  fill: none;
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+[aria-pressed="true"] > .ico-play,
+[aria-pressed="false"] > .ico-pause {
+  display: none;
+}
+
+/* 各區塊自己收合：只有圖示的小按鈕 */
+.vf-mini {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--vf-faint);
+  cursor: pointer;
+}
+
+.vf-mini:hover {
+  background: var(--vf-bg-hi);
+  color: var(--vf-text);
+}
+
+.vf-mini svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.vf-venue .vf-mini {
+  flex: none;
+}
+
+.vf-tl.is-min .vf-map,
+.vf-tl.is-min #vfVenuesBtn,
+.vf-tl.is-min .vf-venues,
+.vf-tr.is-min #vfAdjustBtn,
+.vf-tr.is-min .vf-adjust,
+.vf-tr.is-min .vf-modes,
+.vf-tr.is-min .vf-heat {
+  display: none;
+}
+
+.vf.is-sheet-off .vf-actions {
+  padding-bottom: max(var(--vf-edge), env(safe-area-inset-bottom));
+}
+
+.vf-sheet {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  max-height: min(48dvh, 520px);   /* 再高動作列會壓到左上座位卡，內容多就在面板裡捲 */
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 10px max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  border-width: 1px 0 0;
+  border-radius: 18px 18px 0 0;
+  background: rgba(10, 13, 22, .92);
+}
+
+.vf-sheet[hidden] {
+  display: none;
+}
+
+.vf-sheet > *,
+.vf-panel > * {
+  min-width: 0;
+}
+
+.vf-sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--vf-gap);
+}
+
+.vf-tabs {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .06);
+}
+
+.vf-tabs button {
+  min-height: 28px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--vf-faint);
+  font: inherit;
+  font-size: var(--vf-fs-sm);
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.vf-tabs button[aria-selected="true"] {
+  background: var(--vf-text);
+  color: #0b0f19;
+}
+
+/* 沒有 3D（2D 版）時不能跟著歌 */
+.vf:not(.is-3d) [data-tab="song"] {
+  display: none;
+}
+
+.vf-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-height: 28px;
+  padding: 0 4px 0 8px;
+  border: 0;
+  background: transparent;
+  color: var(--vf-faint);
+  font: inherit;
+  font-size: var(--vf-fs-sm);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.vf-more svg {
+  width: 14px;
+  height: 14px;
+}
+
+.vf-more[aria-expanded="false"] > .vf-chev {
+  transform: rotate(180deg);
+}
+
+.vf-more[aria-expanded="true"] > .vf-chev {
+  transform: none;
+}
+
+.vf-panel[hidden] {
+  display: none;
+}
+
+/* 座位數字：精簡時橫向一張一張滑，詳細時是清單 */
+.venue-full .venue-info {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.venue-full .venue-info.is-empty .venue-stats,
+.venue-full .venue-info.is-empty .venue-side-fig,
+.venue-full .venue-info.is-empty .vf-share {
+  display: none;
+}
+
+.venue-full .venue-stats > div {
+  padding: 6px 0;
+  border-color: var(--vf-line);
+}
+
+.venue-full .venue-stats dt {
+  color: var(--vf-faint);
+  font-size: var(--vf-fs-sm);
+}
+
+.venue-full .venue-stats dd {
+  font-size: var(--vf-fs);
+  font-variant-numeric: tabular-nums;
+}
+
+.vf-sheet:not(.is-more) .venue-stats {
+  display: flex;
+  gap: var(--vf-gap);
+  margin: 0 -2px;
+  padding: 0 2px 2px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.vf-sheet:not(.is-more) .venue-stats::-webkit-scrollbar {
+  display: none;
+}
+
+.vf-sheet:not(.is-more) .venue-stats > div {
+  flex: none;
+  display: grid;
+  grid-template-columns: none;
+  gap: 1px;
+  min-width: 92px;
+  max-width: 170px;
+  padding: 6px 10px;
+  border: 1px solid var(--vf-line);
+  border-radius: var(--vf-r-sm);
+  background: rgba(255, 255, 255, .04);
+}
+
+.vf-sheet:not(.is-more) .venue-stats dt {
+  font-size: 10.5px;
+}
+
+.vf-sheet:not(.is-more) .venue-stats dd {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.vf-sheet:not(.is-more) .venue-stats dd .venue-tag,
+.vf-sheet:not(.is-more) .venue-stats dd button,
+.vf-sheet:not(.is-more) .vf-extra {
+  display: none;
+}
+
+/* 排、號、倍數的加減（詳細展開時放最上面，清單很長，不要把它推到看不到） */
+.vf-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--vf-gap);
+  margin-top: 8px;
+}
+
+.vf-sheet.is-more .vf-steps {
+  order: -1;
+  margin: 0 0 4px;
+}
+
+.vf-step-box {
+  display: grid;
+  justify-items: center;
+  gap: 0;
+  min-width: 0;
+  padding: 4px 2px 2px;
+  border: 1px solid var(--vf-line);
+  border-radius: var(--vf-r);
+  background: rgba(255, 255, 255, .04);
+}
+
+.vf-step-box label {
+  color: var(--vf-faint);
+  font-size: var(--vf-fs-sm);
+}
+
+.vf-stepper {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+}
+
+.vf-stepper button {
+  flex: none;
+  width: 28px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--vf-text);
+  font: inherit;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.vf-stepper button:hover:not(:disabled) {
+  background: var(--vf-bg-hi);
+}
+
+.vf-stepper button:disabled {
+  opacity: .3;
+  cursor: default;
+}
+
+/* 數字欄：width 0＋flex 1，iPhone 的數字輸入框才不會撐出盒子 */
+.vf-stepper input,
+.vf-stepper output {
+  flex: 1 1 0;
+  width: 0;
+  min-width: 0;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--vf-text);
+  font: inherit;
+  font-size: var(--vf-fs-num);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 34px;
+  text-align: center;
+  -webkit-appearance: none;
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+.vf-stepper input::-webkit-inner-spin-button,
+.vf-stepper input::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.vf-extra {
+  display: grid;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.vf-extra .venue-side-fig,
+.vf-extra .venue-reviews,
+.vf-extra .venue-notes {
+  margin: 0;
+}
+
+.venue-full .venue-side {
+  border-radius: var(--vf-r-sm);
+  background: rgba(255, 255, 255, .04);
+}
+
+.venue-full .venue-reviews {
+  padding-top: 10px;
+  border-top-color: var(--vf-line);
+}
+
+.vf-share {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--vf-gap);
+}
+
+.venue-full .venue-disclaimer {
+  background: rgba(255, 255, 255, .05);
+  color: var(--vf-faint);
+  font-size: var(--vf-fs-sm);
+}
+
+.venue-full .venue-notes,
+.venue-full .venue-song-lead,
+.venue-full .venue-song-note,
+.venue-full .venue-review-meta,
+.venue-full .venue-reviews-empty,
+.venue-full .venue-reviews-foot,
+.venue-full .venue-side-fig figcaption,
+.venue-full .venue-cmp label {
+  color: var(--vf-faint);
+  font-size: var(--vf-fs-sm);
+}
+
+/* 歌曲設定：搜尋選歌、選好的歌（現場／MV、播放、進度、副歌） */
+.vf-songpick {
+  position: relative;
+}
+
+.vf-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: calc(var(--vf-pill-h) + 4px);
+  padding: 0 12px;
+  border: 1px solid var(--vf-line);
+  border-radius: 999px;
+  background: rgba(0, 0, 0, .35);
+  color: var(--vf-faint);
+}
+
+.vf-search:focus-within {
+  border-color: var(--vf-accent);
+}
+
+.vf-search svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.vf-search input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--vf-text);
+  font: inherit;
+  font-size: 16px;   /* 小於 16px 的輸入框 iPhone 會自己放大畫面 */
+  outline: none;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.vf-search input::placeholder {
+  color: var(--vf-faint);
+  font-size: var(--vf-fs);
+}
+
+.venue-full .vf-search input:focus-visible {
+  outline: none;
+}
+
+.vf-songlist {
+  margin: 6px 0 0;
+  padding: 4px;
+  list-style: none;
+  max-height: min(40dvh, 320px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--vf-line);
+  border-radius: var(--vf-r);
+  background: rgba(6, 8, 14, .92);
+}
+
+.vf-songlist[hidden],
+.vf-songnow[hidden],
+.vf-src[hidden] {
+  display: none;
+}
+
+.vf-songgroup {
+  position: sticky;
+  top: -4px;
+  z-index: 1;
+  padding: 8px 10px 4px;
+  background: rgba(6, 8, 14, .97);
+  color: var(--vf-faint);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .04em;
+}
+
+.vf-songlist [role="option"] {
+  display: grid;
+  gap: 1px;
+  padding: 7px 10px;
+  border-radius: var(--vf-r-sm);
+  cursor: pointer;
+}
+
+.vf-songlist [role="option"] b {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--vf-fs);
+  font-weight: 700;
+}
+
+.vf-songlist [role="option"] small {
+  color: var(--vf-faint);
+  font-size: var(--vf-fs-sm);
+}
+
+.vf-songlist [role="option"]:hover,
+.vf-songlist .is-active {
+  background: var(--vf-bg-hi);
+}
+
+.vf-songlist [aria-selected="true"] b::before {
+  content: "";
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--vf-accent);
+}
+
+.vf-livetag {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(255, 96, 96, .18);
+  color: #ff9a9a;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.vf-songempty {
+  padding: 12px 10px;
+  color: var(--vf-faint);
+  font-size: var(--vf-fs-sm);
+}
+
+.vf-songnow {
+  display: grid;
+  gap: 10px;
+  margin-top: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--vf-line);
+  border-radius: var(--vf-r);
+  background: rgba(255, 255, 255, .04);
+}
+
+.vf-songnow-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.vf-songnow-name {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+  margin: 0;
+}
+
+.vf-songnow-name b {
+  overflow: hidden;
+  font-size: calc(var(--vf-fs) + 1.5px);
+  font-weight: 800;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.vf-songnow-name small {
+  color: var(--vf-faint);
+  font-size: var(--vf-fs-sm);
+}
+
+.vf-src {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .06);
+}
+
+.vf-src button {
+  display: flex;
+  flex: 1;
+  align-items: baseline;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: 28px;
+  padding: 5px 10px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--vf-faint);
+  font: inherit;
+  font-size: var(--vf-fs-sm);
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.vf-src button small {
+  overflow: hidden;
+  font-size: 10.5px;
+  font-weight: 400;
+  text-overflow: ellipsis;
+}
+
+.vf-src button[aria-pressed="true"] {
+  background: var(--vf-text);
+  color: #0b0f19;
+}
+
+.vf-player {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* 練習工具（重複這句、速度、回練習頁）：播放列下面一排；回練習頁靠右 */
+.vf-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.vf-tools .vf-pill:disabled {
+  opacity: .45;
+}
+
+#venueRate b {
+  min-width: 2.6em;
+  font-variant-numeric: tabular-nums;
+}
+
+.vf-tools .vf-back {
+  margin-left: auto;
+  text-decoration: none;
+}
+
+.vf-playbtn {
+  flex: none;
+  padding: 0 14px 0 10px;
+}
+
+.vf-seek {
+  flex: 1;
+  min-width: 40px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--vf-accent);
+}
+
+.vf-time {
+  flex: none;
+  color: var(--vf-faint);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+#venueSongClimax {
+  flex: none;
+  min-height: 30px;
+  padding: 0 10px;
+  font-size: var(--vf-fs-sm);
+}
+
+.venue-full .venue-song-msg {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--vf-faint);
+  font-size: var(--vf-fs-sm);
+}
+
+.venue-full .venue-cmp {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.venue-full .venue-cmp-table {
+  font-size: var(--vf-fs-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.venue-full .venue-cmp-table th,
+.venue-full .venue-cmp-table td {
+  border-bottom-color: var(--vf-line);
+}
+
+.venue-full .venue-cmp-table td.is-better {
+  color: var(--vf-accent);
+}
+
+/* 應援字幕放在底下操控欄上方：一排，跟操控欄同寬 */
+.venue-full .venue-caption {
+  position: static;
+  max-width: none;
+  margin: 0 max(var(--vf-edge), env(safe-area-inset-right)) 0 max(var(--vf-edge), env(safe-area-inset-left));
+  padding: 6px 12px;
+  border: 1px solid var(--vf-line);
+  background: var(--vf-bg);
+  font-size: calc(var(--vf-fs) + 1px);
+  transform: none;
+}
+
+.venue-full .venue-cue {
+  font-size: var(--vf-fs-sm);
+}
+
+.venue-full .vf.has-screen .vf-hint {
+  display: none;
+}
+
+.venue-full .venue-loading,
+.venue-full .venue-fallback {
+  color: var(--vf-faint);
+  font-size: var(--vf-fs);
+}
+
+/* 右側選單（連到網站其他頁）
+   一直畫在畫面外、用 transform 滑進來，不用 display:none 切換：
+   iPhone Safari 在 WebGL 畫面上把捲動區從 display:none 打開時，會只畫底色、不畫字 */
+.vf-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 9;
+  background: rgba(0, 0, 0, .45);
+}
+
+.vf-scrim[hidden] {
+  display: none;
+}
+
+.vf-menu {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 10;
+  display: block;
+  width: min(84vw, 320px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) 12px;
+  border-left: 1px solid var(--vf-line);
+  background: var(--vf-bg-solid);
+  color: var(--vf-text);
+  transform: translate3d(105%, 0, 0);
+  visibility: hidden;
+  will-change: transform;
+  transition: transform .26s cubic-bezier(.2, .8, .2, 1), visibility 0s linear .26s;
+}
+
+.vf-menu.is-open {
+  transform: translate3d(0, 0, 0);
+  visibility: visible;
+  transition: transform .26s cubic-bezier(.2, .8, .2, 1), visibility 0s;
+}
+
+.vf-menu-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--vf-gap);
+  margin-bottom: 6px;
+}
+
+.vf-brand {
+  color: var(--vf-text);
+  font-size: calc(var(--vf-fs) + 2px);
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.vf-menu h2 {
+  margin: 14px 10px 4px;
+  color: var(--vf-faint);
+  font-size: var(--vf-fs-sm);
+  font-weight: 700;
+  letter-spacing: .06em;
+}
+
+.vf-menu li a {
+  font-size: var(--vf-fs);
+  font-weight: 700;
+}
+
+.vf-menu .venue-countdown {
+  margin: 2px 0 0;
+  background: var(--vf-bg-hi);
+  color: var(--vf-text);
+  font-size: var(--vf-fs-sm);
+}
+
+.vf-langs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--vf-gap);
+  margin: 0 10px;
+}
+
+.vf-langs a {
+  padding: 5px 11px;
+  border: 1px solid var(--vf-line);
+  border-radius: 999px;
+  color: var(--vf-text);
+  font-size: var(--vf-fs-sm);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.vf-langs a[aria-current] {
+  border-color: transparent;
+  background: var(--vf-text);
+  color: #0b0f19;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vf-menu,
+  .vf-menu.is-open,
+  .vf-chev,
+  .vf-tl,
+  .vf-tr,
+  .vf-actions,
+  .vf-sheet,
+  .vf-pure-exit,
+  .venue-full .vf-hint {
+    transition: none;
+  }
+}
+
+/* ── 各種尺寸 ── */
+
+/* 很窄的手機（iPhone SE、折疊機外螢幕）：膠囊只留圖示、字再小一點 */
+@media (max-width: 360px) {
+  .venue-full {
+    --vf-fs: 12.5px;
+    --vf-fs-num: 16px;
+    --vf-edge: 8px;
+    --vf-card-w: 48vw;
+  }
+
+  /* 字只是看不到，按鈕名稱還在（讀螢幕軟體照樣念得出來） */
+  .vf-playbtn span,
+  #venueSongClimax span,
+  #vfAdjustBtn span:not(.vf-plus),
+  .vf-mode span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  .vf-tabs button {
+    padding: 0 8px;
+  }
+}
+
+/* 手機橫拿、矮的視窗：座位圖收起來，面板改成浮在左下，右上視角排成一列 */
+@media (max-height: 520px) and (orientation: landscape) {
+  .venue-full {
+    --vf-map-h: 0px;
+    --vf-card-w: 200px;
+  }
+
+  .venue-full .vf-map {
+    display: none;
+  }
+
+  .vf-modes {
+    grid-auto-flow: column;
+  }
+
+  .vf-bottom {
+    left: max(var(--vf-edge), env(safe-area-inset-left));
+    right: auto;
+    bottom: max(var(--vf-edge), env(safe-area-inset-bottom));
+    width: min(var(--vf-panel-w), 48vw);
+  }
+
+  .vf-actions {
+    padding: 0;
+  }
+
+  .vf-sheet {
+    max-height: calc(100dvh - 150px);
+    padding: 10px;
+    border-width: 1px;
+    border-radius: var(--vf-r);
+  }
+
+  .vf.is-sheet-off .vf-actions {
+    padding-bottom: 0;
+  }
+
+  .venue-full .venue-caption {
+    margin: 0;
+  }
+}
+
+/* 平板以上：面板浮在右下，跟左上座位卡一樣是浮動卡片 */
+@media (min-width: 640px) and (min-height: 521px) {
+  .venue-full {
+    --vf-edge: 14px;
+    --vf-card-w: 230px;
+    --vf-map-h: 30vh;
+  }
+
+  .vf-bottom {
+    left: auto;
+    right: max(var(--vf-edge), env(safe-area-inset-right));
+    bottom: max(var(--vf-edge), env(safe-area-inset-bottom));
+    width: var(--vf-panel-w);
+  }
+
+  .vf-actions {
+    justify-content: flex-end;
+    padding: 0;
+  }
+
+  .vf-now {
+    margin-right: 0;
+  }
+
+  .venue-full .venue-caption {
+    margin: 0;
+  }
+
+  .vf.is-sheet-off .vf-actions {
+    padding-bottom: 0;
+  }
+
+  .vf-sheet {
+    max-height: calc(100dvh - 300px);
+    padding: 12px;
+    border-width: 1px;
+    border-radius: var(--vf-r);
+  }
+
+  .vf-modes {
+    grid-auto-flow: row;
+  }
+
+}
+
+/* 桌面：提示放上方中間，尺寸回到一般 */
+@media (min-width: 1000px) and (min-height: 600px) {
+  .venue-full {
+    --vf-fs: 13.5px;
+    --vf-fs-sm: 12px;
+    --vf-fs-num: 19px;
+    --vf-pill-h: 36px;
+    --vf-round: 40px;
+    --vf-edge: 16px;
+    --vf-card-w: 250px;
+    --vf-map-h: 34vh;
+    --vf-panel-w: 370px;
+  }
+
+  .venue-full .vf-hint {
+    display: block;
+  }
+
+  /* 面板最高到右上視角按鈕的下面（右上那一排約 252px 高），操控列才不會蓋到「Ado 視角」 */
+  .vf-sheet {
+    max-height: calc(100dvh - 330px);
+  }
+}
+
+/* 桌面：應援字幕跟沉浸模式差不多——大字、沒有外框、在畫面下方置中；動作標籤在上、翻譯在下
+   寬度左右對稱讓開右下的面板（面板收起來時放寬、往上移到操控列上方）；畫面不夠寬時改成在面板左邊那塊置中 */
+@media (min-width: 1000px) and (min-height: 600px) {
+  .venue-full .venue-caption {
+    position: fixed;
+    left: 50%;
+    bottom: max(calc(var(--vf-edge) + 6px), env(safe-area-inset-bottom));
+    width: min(1000px, calc(100vw - 2 * (var(--vf-panel-w) + 2 * var(--vf-edge))));
+    flex-direction: column;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    font-size: clamp(26px, 2.6vw, 44px);
+    line-height: 1.3;
+    text-align: center;
+    transform: translateX(-50%);
+  }
+
+  .vf.is-sheet-off .venue-caption {
+    bottom: calc(var(--vf-edge) + var(--vf-round) + 14px);
+    width: min(1100px, calc(100vw - 4 * var(--vf-edge)));
+  }
+
+  .vf.is-pure .venue-caption {
+    left: 50%;
+    bottom: max(calc(var(--vf-edge) + 12px), env(safe-area-inset-bottom));
+    width: min(1100px, calc(100vw - 4 * var(--vf-edge)));
+    margin-bottom: 0;
+    transform: translateX(-50%);
+  }
+
+  .venue-full .venue-cue {
+    padding: 3px 10px;
+    font-size: 13px;
+  }
+
+  /* 只裁左右（跑馬用），上下讓字的光暈露出來，不會被裁成一塊方框；太長在跑馬時左右淡出 */
+  .venue-full .venue-ticker {
+    flex: none;
+    width: 100%;
+    margin-block: -24px;
+    padding-block: 24px;      /* 盒子含光暈：跑馬淡出的遮罩才不會把光暈上下裁掉 */
+    overflow-x: clip;
+    overflow-y: visible;
+  }
+
+  .venue-full .venue-ticker:has(.is-long) {
+    mask-image: linear-gradient(to right, transparent, #000 4%, #000 96%, transparent);
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 4%, #000 96%, transparent);
+  }
+
+  .venue-full .venue-ticker-in {
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .venue-full .venue-line {
+    color: #fff;
+    letter-spacing: -.01em;
+    text-shadow: 0 1px 14px rgba(0, 0, 0, .85), 0 0 22px var(--venue-pen, transparent), 0 0 44px var(--venue-pen, transparent);
+  }
+
+  .venue-full .venue-ly-sub {
+    color: rgba(244, 246, 251, .78);
+    font-size: clamp(14px, 1.25vw, 19px);
+    font-weight: 500;
+    text-shadow: 0 1px 10px rgba(0, 0, 0, .9);
+  }
+}
+
+@media (min-width: 1000px) and (max-width: 1399px) and (min-height: 600px) {
+  .venue-full .vf:not(.is-sheet-off):not(.is-pure) .venue-caption {
+    left: var(--vf-edge);
+    width: calc(100vw - var(--vf-panel-w) - 4 * var(--vf-edge));
+    transform: none;
+  }
+}
+
+/* 大螢幕：座位圖再大一點 */
+@media (min-width: 1600px) and (min-height: 900px) {
+  .venue-full {
+    --vf-card-w: 290px;
+    --vf-panel-w: 400px;
+  }
+}
+/* venue-css:end */
+/* route-css:end */
