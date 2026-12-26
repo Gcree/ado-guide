@@ -53,9 +53,7 @@
             sourceLabel: "官方公告原文",
             cards: [
               {
-                tone: "alert",
-                wide: true,
-                chips: true,
+                art: "rule-penlight",
                 kicker: "PENLIGHT · 無中控連動",
                 title: "本巡演無手燈無線中控，須自行切換顏色",
                 lead: "以下歷代 5 款 Ado 官方手燈皆可攜帶（可帶多支，使用時請勿遮擋他人視線）；嚴禁非官方手燈與螢光棒。",
@@ -68,7 +66,7 @@
                 ]
               },
               {
-                tone: "info",
+                art: "is-prep",
                 kicker: "TICKET & ENTRY",
                 title: "開演前 5 天顯示座位・Tixplus 臉部辨識入場",
                 lead: "本巡演為特定興行入場券，嚴禁轉售或轉讓，僅限票面記載本人透過 Tixplus App 臉部辨識入場。",
@@ -82,39 +80,40 @@
                 ]
               },
               {
-                tone: "warn",
+                art: "rule-binoculars",
+                warn: true,
                 kicker: "PROHIBITED & ETIQUETTE",
                 title: "全面禁帶望遠鏡與大型行李",
                 lead: "為防範錄影型望遠鏡偷拍，無論款式或有無錄影功能，所有望遠鏡一律禁止帶入場（安檢會擋下）。",
                 points: [
-                  "禁帶行李箱等大型行李（場內無寄放服務，請使用車站或周邊置物櫃；勿放置於地面或走道）",
-                  "可於原位站立觀賞，但禁止踏出走道或往前衝；禁應援板與扇子，並留意高鞋或髮型不遮擋後方視線",
-                  "歡迎歡呼與喊聲（請勿過度嘶吼）；現場有官方影像收錄，觀眾可能入鏡",
-                  "不收禮物、信件與粉絲企劃（聯署本、布條等）；周邊禁無許可發放／交換、陳列、席地而坐、亂丟垃圾與無斷停車"
+                  "禁帶行李箱等大型行李（場內無寄放，請用車站／周邊置物櫃；勿放置於地面或走道）",
+                  "可於原位站立，禁離位／衝前；禁應援板、扇子，並留意高鞋／髮型勿遮擋後方視線",
+                  "歡迎歡呼與喊聲（勿過度嘶吼）；現場有官方影像收錄，觀眾可能入鏡",
+                  "不收禮物、信件與粉絲企劃；周邊禁無許可發放／交換、席地而坐、亂丟垃圾與無斷停車"
                 ]
               },
               {
-                tone: "perk",
+                art: "rule-dresscode",
                 kicker: "VIP PERK & DRESS CODE",
                 title: "VIP 特典、服裝規範與 Dress Code",
                 lead: "VIP 席特典為「歌い手 10 週年紀念房間燈」（組裝式，本體約 W11.5×H14.5cm／外盒約 16×16×7cm）。",
                 points: [
-                  "Dress Code 為「薔薇」（薔薇飾品、服飾或 Ado 官方週邊皆可，非強制入場條件，安全為主）",
+                  "Dress Code 為「薔薇」（薔薇飾品、服飾或 Ado 官方週邊皆可，非強制入場條件）",
                   "僅允許穿著官方「なりきりお衣装 part.1」入場，禁止其他 Cosplay 服裝",
-                  "場內無更衣室與化妝區，請在家或飯店換妝完成；嚴禁於場館、車站或商場廁所更衣或久占補妝",
-                  "搭乘大眾運輸請外搭外套保暖；場地內禁止集團攝影會等行為"
+                  "無更衣室與化妝區，嚴禁於場館、車站或商場廁所更衣／久占補妝",
+                  "搭乘大眾運輸請外搭外套保暖；場地內禁止集團攝影會"
                 ]
               },
               {
-                tone: "more",
+                art: "rule-etiquette",
                 kicker: "GOODS · FLOWERS · CONTACT",
                 title: "二創規範、祝花條件與各站聯絡窗口",
-                lead: "Adoart 二創圖可照常發 SNS，但禁止以官方照片／Logo／封面／MV 角色或二創製作、販售或印製非官方週邊（含委託印刷）。",
+                lead: "Adoart 二創圖可照常發 SNS，但禁止以官方素材或二創製作、販售或委印非官方週邊。",
                 points: [
-                  "祝花須自行安排回收（場館不代為處理）；限高 180 × 底寬 40 × 深 40 cm 內、自立式單組，禁電源或開關裝飾",
+                  "祝花須自行安排回收；限高 180 × 底寬 40 × 深 40 cm 內、自立式單組，禁電源／開關裝飾",
                   "東京（1/10–11 有明アリーナ）：Disk Garage（info.diskgarage.com）",
                   "大阪（1/30–31 Asueアリーナ大阪）：Kyodo Information（0570-200-888）",
-                  "愛知（2/27–28 ポートメッセなごや 第1展示館）：Sunday Folk Promotion（052-320-9100）"
+                  "愛知（2/27–28 ポートメッセなごや 第1展示館）：Sunday Folk（052-320-9100）"
                 ],
                 links: [
                   { label: "東京窗口 Disk Garage", url: "https://info.diskgarage.com/" }
@@ -190,12 +189,10 @@
             sourceLabel: "Full official notice",
             cards: [
               {
-                tone: "alert",
-                wide: true,
-                chips: true,
+                art: "rule-penlight",
                 kicker: "PENLIGHT · MANUAL SWITCH",
                 title: "No wireless penlight sync — switch colors yourself",
-                lead: "All 5 past and current official Ado penlights are permitted (multiple allowed within reason; keep others' views clear). Unofficial penlights and chemical glow sticks are prohibited.",
+                lead: "All 5 past and current official Ado penlights are permitted (multiple allowed within reason; keep views clear). Unofficial penlights and glow sticks are prohibited.",
                 points: [
                   "Rose Penlight (Kigeki / Campanella)",
                   "Penlight That Lights Up the Night Sky (Shinkirou / Mirage)",
@@ -205,10 +202,10 @@
                 ]
               },
               {
-                tone: "info",
+                art: "is-prep",
                 kicker: "TICKET & ENTRY",
                 title: "Seats shown 5 days prior · Tixplus face recognition",
-                lead: "Tickets are Specified Entertainment Admission Tickets: resale or transfer is strictly prohibited, and only the named buyer may enter via Tixplus Face Photo Recognition.",
+                lead: "Specified Entertainment Admission Tickets: resale or transfer is strictly prohibited, and only the named buyer may enter via Tixplus Face Photo Recognition.",
                 points: [
                   "Seat numbers appear on your electronic ticket 5 days before each show",
                   "Baggage inspection at entry (arrive early); no re-entry and no entry if intoxicated",
@@ -219,36 +216,37 @@
                 ]
               },
               {
-                tone: "warn",
+                art: "rule-binoculars",
+                warn: true,
                 kicker: "PROHIBITED & ETIQUETTE",
                 title: "All binoculars and large luggage prohibited",
                 lead: "To prevent illicit filming, all binoculars are prohibited regardless of type or recording capability (denied at baggage check).",
                 points: [
-                  "No suitcases or large bags (no venue luggage storage — use station/nearby coin lockers; do not place bags on floors or aisles)",
-                  "Standing at your seat is allowed, but do not step into aisles or rush forward; no cheering boards/uchiwa fans, and mind tall footwear or hairstyles",
-                  "Cheering and calls are welcome without excessive shouting; official video recording is scheduled and attendees may appear on camera",
-                  "No presents, letters, or fan projects (message books/banners); no unauthorized handouts, trading, loitering, sitting, littering, or commercial parking around venues"
+                  "No suitcases or large bags (no venue storage — use station/nearby coin lockers; keep floors & aisles clear)",
+                  "Standing at your seat is allowed, not stepping into aisles or rushing forward; no boards/uchiwa fans",
+                  "Cheering & calls welcome without excessive shouting; official video recording is scheduled",
+                  "No presents, letters, or fan projects; no unauthorized handouts, trading, loitering, littering, or parking"
                 ]
               },
               {
-                tone: "perk",
+                art: "rule-dresscode",
                 kicker: "VIP PERK & DRESS CODE",
                 title: "VIP room light, cosplay rule & Rose dress code",
                 lead: "VIP ticket holders receive the 10th Anniversary Room Light (assembly type, approx. W11.5 × H14.5 cm; box approx. 16 × 16 × 7 cm).",
                 points: [
-                  "Dress code is Roses (rose accessories, rose patterns, or official Ado merch — optional for fun, not required for entry)",
-                  "Only the official \"Ado Costume Part. 1\" (なりきりお衣装 part.1) is permitted; other costumes are prohibited",
-                  "No changing rooms or makeup areas — dress before arriving; changing or prolonged makeup in venue, station, or mall restrooms is strictly prohibited",
+                  "Dress code is Roses (rose accessories, patterns, or Ado merch — optional, not required for entry)",
+                  "Only the official \"Ado Costume Part. 1\" (なりきりお衣装 part.1) is permitted; other costumes prohibited",
+                  "No changing rooms or makeup spaces — changing in venue, station, or mall restrooms is strictly prohibited",
                   "Wear a jacket or coat over your costume in transit; no group photoshoots on venue grounds"
                 ]
               },
               {
-                tone: "more",
+                art: "rule-etiquette",
                 kicker: "GOODS · FLOWERS · CONTACT",
                 title: "Fan art rules, flower stands & local promoters",
-                lead: "Posting Adoart fan illustrations on SNS is welcome, but making, selling, or distributing unofficial goods from official artwork/logos/MV characters or monetizing fan-art goods (including print-shop orders) is prohibited.",
+                lead: "Posting Adoart on SNS is welcome, but making, selling, or distributing unofficial goods from official artwork/logos/MV characters or monetizing fan-art goods (incl. print-shop orders) is prohibited.",
                 points: [
-                  "Flower stands require pre-arranged pickup; max H180 × W40 × D40 cm, self-supporting single unit only, no powered or switch-operated decorations",
+                  "Flower stands require pre-arranged pickup; max H180 × W40 × D40 cm, self-supporting single unit, no powered/switch decor",
                   "Tokyo (Jan 10–11, Ariake Arena): Disk Garage (info.diskgarage.com)",
                   "Osaka (Jan 30–31, Asue Arena Osaka): Kyodo Information (0570-200-888)",
                   "Aichi (Feb 27–28, Port Messe Nagoya Hall 1): Sunday Folk Promotion (052-320-9100)"
@@ -328,12 +326,10 @@
             sourceLabel: "公式案内原文を読む",
             cards: [
               {
-                tone: "alert",
-                wide: true,
-                chips: true,
+                art: "rule-penlight",
                 kicker: "PENLIGHT · 連動演出なし",
                 title: "本公演はペンライトの連動演出なし（手動切替）",
-                lead: "下記5種の歴代Ado公式ペンライトが持ち込み可能（複数持ち込み可・視界を妨げない範囲で使用）。非公式ペンライト・サイリウム類は禁止です。",
+                lead: "下記5種の歴代Ado公式ペンライトが持ち込み可能（複数可・視界を妨げない範囲で使用）。非公式ペンライト・サイリウム類は禁止です。",
                 points: [
                   "ローズペンライト（喜劇／カムパネルラ）",
                   "夜空を照らすペンライト（蜃気楼）",
@@ -343,7 +339,7 @@
                 ]
               },
               {
-                tone: "info",
+                art: "is-prep",
                 kicker: "TICKET & ENTRY",
                 title: "各公演5日前に座席表示・チケプラ顔認証入場",
                 lead: "特定興行入場券のため転売・譲渡は固く禁止。申込者本人のみ、顔認証システムのチケプラアプリで入場します。",
@@ -357,39 +353,40 @@
                 ]
               },
               {
-                tone: "warn",
+                art: "rule-binoculars",
+                warn: true,
                 kicker: "PROHIBITED & ETIQUETTE",
                 title: "双眼鏡は全種禁止・大きな荷物も持ち込み不可",
                 lead: "録画機能付き双眼鏡による盗撮防止のため、種類を問わず双眼鏡の持ち込みはお断り（手荷物検査で持ち込み不可）。",
                 points: [
-                  "キャリーケース等の大きな荷物は持ち込み遠慮（会場内の預かりなし、駅・近隣コインロッカーを利用。床・通路への放置禁止）",
-                  "自席での立ち見は可能（通路へのはみ出し・前方への駆け出し禁止）。応援ボード・うちわ使用不可、履物・髪型にも配慮",
-                  "歓声・掛け声は過度な発声を控えて楽しむ。映像収録予定あり（客席が映り込む場合あり）",
-                  "プレゼント・手紙・ファン企画（寄せ書き・横断幕等）の受取不可。会場周辺の無許可配布・交換・座り込み・ゴミ放置・無断駐車禁止"
+                  "キャリーケース等の大きな荷物は持ち込み遠慮（会場預かりなし、駅・近隣コインロッカー利用）",
+                  "自席での立ち見可（通路はみ出し・前方駆け出し禁止）。応援ボード・うちわ使用不可",
+                  "歓声・掛け声は過度な発声を控えて楽しむ。映像収録予定あり（客席映り込みの場合あり）",
+                  "プレゼント・手紙・ファン企画は受取不可。会場周辺の無許可配布・交換・座り込み・ゴミ放置・無断駐車禁止"
                 ]
               },
               {
-                tone: "perk",
+                art: "rule-dresscode",
                 kicker: "VIP PERK & DRESS CODE",
                 title: "VIP特典・コスプレ規定・ドレスコード",
                 lead: "VIP席特典は「歌い手10周年記念ルームライト」（組み立て式・本体約W11.5×H14.5cm／外箱約16×16×7cm）。",
                 points: [
                   "ドレスコードは「薔薇」（薔薇アイテムやAdoグッズもOK・強要ではなくお楽しみとして案内）",
-                  "着用来場できるコスチュームは公式「なりきりお衣装 part.1」のみ（他コスチュームは不可）",
-                  "更衣室・メイクエリアなし。会場・最寄り駅・近隣商業施設のトイレでの着替え・長時間メイク直しは厳禁",
-                  "公共交通機関での移動時は上着・コートを羽織ること。敷地内での集団撮影会は禁止"
+                  "着用来場できるコスチュームは公式「なりきりお衣装 part.1」のみ（他コスチューム不可）",
+                  "更衣室・メイクエリアなし。会場・駅・商業施設のトイレでの着替え・長時間メイク直し厳禁",
+                  "公共交通機関での移動時は上着・コート着用。敷地内での集団撮影会は禁止"
                 ]
               },
               {
-                tone: "more",
+                art: "rule-etiquette",
                 kicker: "GOODS · FLOWERS · CONTACT",
                 title: "二次創作・祝花規定・各公演問い合わせ先",
-                lead: "Adoart等のSNS投稿は可。公式写真・ロゴ・ジャケット・MVキャラや二次創作を使った非公式グッズ制作・販売・配布（印刷業者発注含む）は禁止。",
+                lead: "Adoart等のSNS投稿は可。公式素材や二次創作を使った非公式グッズ制作・販売・配布（印刷業者発注含む）は禁止。",
                 points: [
-                  "スタンド祝花は回収手配必須・高さ180×幅40×奥行40cm以内・自立式・単体のみ（電源／スイッチ操作装飾は不可）",
+                  "スタンド祝花は回収手配必須・高さ180×幅40×奥行40cm以内・自立式・単体のみ（電源／スイッチ装飾不可）",
                   "東京（1/10–11 有明アリーナ）：ディスクガレージ（info.diskgarage.com）",
                   "大阪（1/30–31 Asueアリーナ大阪）：キョードーインフォメーション（0570-200-888）",
-                  "愛知（2/27–28 ポートメッセなごや 第1展示館）：サンデーフォークプロモーション（052-320-9100）"
+                  "愛知（2/27–28 ポートメッセなごや 第1展示館）：サンデーフォーク（052-320-9100）"
                 ],
                 links: [
                   { label: "東京公演問い合わせ（ディスクガレージ）", url: "https://info.diskgarage.com/" }

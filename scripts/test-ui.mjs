@@ -1184,7 +1184,8 @@ await test("巡演專頁（tour/utattemita-2027/）：首頁橫幅導流、倒�
   assert.match(await page.textContent("#tourProg"), /2/);
   assert.equal(await page.locator("#group-recent-covers .tour-gprog:not([hidden])").count(), 0, "一首都沒練的組不顯示練過幾首");
   assert.equal(await page.locator("#tourLanyard .ly-item").count(), 6, "吊繩上應掛 6 場");
-  assert.equal(await page.locator("#notice .tour-notice-card").count(), 5, "官方公告須知 Carousel 應顯示 5 張重點卡");
+  assert.equal(await page.locator("#notice .hnc-slide").count(), 5, "官方公告須知 3D 輪播應顯示 5 張切角通行證卡");
+  assert.equal(await page.locator("#notice .hnc-slide .al-plush.ap-guide").count(), 5, "須知輪播每張卡應含像素 Ado 裝扮");
   assert.match(await page.getAttribute("#notice .tour-notice-src", "href") || "", /araRT8KnX2uFpwR4Btj8HZBN/, "須知右上角應連到 2026/12/26 官方公告原文");
   assert.equal(await page.locator('#tourLocal a[data-sec="notice"]').count(), 1, "本頁導覽應包含須知項目");
   assert.equal(await page.getAttribute(".tour-venue-3d", "href"), "venue/ariake-arena/", "東京有明場次應連到站內的 3D 場館頁");
@@ -1223,11 +1224,11 @@ await test("巡演專頁（tour/utattemita-2027/）：首頁橫幅導流、倒�
   await page.waitForFunction(() => !document.querySelector("#show-osaka-1 .tour-pass").classList.contains("is-flipped"));
   await page.click("#tourLanyard .ly-next");
   await page.waitForFunction(() => document.querySelectorAll(".ly-dot")[3].classList.contains("is-on"));
-  // 官方公告須知 Carousel：按鈕切到第 2 張、點分頁點回第 1 張
-  await page.click("#tourNoticeCar .tn-next");
-  await page.waitForFunction(() => document.querySelectorAll("#tourNoticeCar .tn-dot")[1].classList.contains("is-on"));
-  await page.click('#tourNoticeCar .tn-dot[data-go="0"]');
-  await page.waitForFunction(() => document.querySelectorAll("#tourNoticeCar .tn-dot")[0].classList.contains("is-on"));
+  // 官方公告須知 3D 輪播：按鈕切到第 2 張、點分頁點回第 1 張
+  await page.click('#tourNoticeCar [data-hnc-dir="1"]');
+  assert.equal(await page.getAttribute("#tourNoticeCar .hnc-slide[data-idx='1']", "data-pos"), "center");
+  await page.click('#tourNoticeCar [data-hnc-to="0"]');
+  assert.equal(await page.getAttribute("#tourNoticeCar .hnc-slide[data-idx='0']", "data-pos"), "center");
   assert.equal(await page.locator("#warmup .tour-shelf").count(), 4, "預熱應有 4 排分組書架");
   const shelfIds = await page.evaluate(() => [...document.querySelectorAll("#warmup .tour-shelf")].map(el => el.id));
   assert.deepEqual(shelfIds, ["group-album-2", "group-recent-covers", "group-album-1", "group-hot-covers"], "預熱順序應為：翻唱專輯 2 → 近期翻唱 → 翻唱專輯 1 → 熱門翻唱");

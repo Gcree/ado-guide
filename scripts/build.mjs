@@ -267,7 +267,7 @@ function renderLang(L) {
     L, T, tpl, up, home, urls, GC, helpers, tourInlineScript,
     SITE, THREADS, INSTAGRAM, OG_IMG: assets.OG_IMG, UPDATED, ADO,
     SONGS, SONG_BY_ID, TOURS, PEN, VENUES, PRODUCTIONS, VENUE_COPY,
-    venueOg, venueMapSvg, esc, sharedPenOf, isIndexable,
+    alertArt, venueOg, venueMapSvg, esc, sharedPenOf, isIndexable,
     page, setRouteCss: assets.setRouteCss, write
   });
 

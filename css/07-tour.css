@@ -3082,211 +3082,51 @@ details[open] > summary .tour-day-reveal svg {
   font-size: 13px;
 }
 
-/* ── 官方公演與入場須知（#notice）：橫向滑動 Carousel（scroll-snap ＋ 上／下一張 ＋ 分頁點） ── */
-.pill-btn.tour-notice-src {
-  gap: 6px;
-  min-height: 40px;
-  padding: 0 16px;
-  background: var(--fill);
-  color: var(--text);
-  font-size: 14px;
-  font-weight: 700;
+/* ── 官方公演與入場須知（#notice）：沿用首頁 .home-notes.is-carousel 3D 切角通行證樣式，這裡只補巡演頁卡片內外部連結與微調 ── */
+.home-notes.is-carousel.tour-notice .hnc-slide[data-pos="center"][data-rule]:hover {
+  transform: translateX(0) scale(1) rotateY(0deg);
+}
+
+/* 兩側預覽卡用 brightness 壓暗取代 opacity，保持與首頁一致的視覺層次同時維持文字原始對比度 */
+.home-notes.is-carousel.tour-notice .hnc-slide[data-pos="prev"],
+.home-notes.is-carousel.tour-notice .hnc-slide[data-pos="next"] {
+  opacity: 1;
+  filter: brightness(.42) saturate(.8);
+}
+
+:root[data-theme="light"] .home-notes.is-carousel.tour-notice .hnc-slide[data-pos="prev"],
+:root[data-theme="light"] .home-notes.is-carousel.tour-notice .hnc-slide[data-pos="next"] {
+  filter: brightness(.92) contrast(.75) saturate(.7);
 }
 
 @media (hover: hover) {
-  .pill-btn.tour-notice-src:hover {
-    background: var(--fill-hover);
+  .home-notes.is-carousel.tour-notice .hnc-slide[data-pos="prev"]:hover,
+  .home-notes.is-carousel.tour-notice .hnc-slide[data-pos="next"]:hover {
+    opacity: 1;
+    filter: brightness(.65) saturate(.9);
   }
 }
 
-.tour-notice-car {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  min-width: 0;
-}
-
-.tn-track {
-  display: flex;
-  align-items: stretch;
-  gap: 16px;
-  min-width: 0;
-  padding: 2px 2px 8px;
-  overflow-x: auto;
-  overflow-y: hidden;
-  scroll-snap-type: x mandatory;
-  scroll-padding-inline: 2px;
-  scrollbar-width: none;
-  -webkit-overflow-scrolling: touch;
-  cursor: grab;
-}
-
-.tn-track::-webkit-scrollbar {
-  display: none;
-}
-
-.tn-track.is-drag {
-  cursor: grabbing;
-  scroll-snap-type: none;
-  -webkit-user-select: none;
-  user-select: none;
-}
-
-.tour-notice-card {
-  flex: 0 0 min(620px, 84%);
-  scroll-snap-align: start;
-  scroll-snap-stop: always;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  min-width: 0;
-  padding: 24px 26px;
-  box-sizing: border-box;
-  border-radius: 26px;
-  background: var(--band);
-  box-shadow: var(--tile-line);
-  transition: opacity .35s var(--ease), transform .45s var(--ease-out);
-}
-
-.tour-notice-car.is-live .tour-notice-card:not(.is-on) {
-  opacity: .68;
-}
-
-.tour-notice-card.is-alert {
-  background:
-    radial-gradient(70% 140% at 100% 0%, color-mix(in srgb, var(--tb) 14%, transparent), transparent 68%),
-    radial-gradient(60% 140% at 0% 100%, color-mix(in srgb, var(--ta) 12%, transparent), transparent 68%),
-    var(--band);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tb) 38%, var(--line));
-}
-
-.tour-notice-card.is-warn {
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--warn-ink) 34%, var(--line));
-}
-
-.tn-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.tn-no {
-  flex: none;
-  color: var(--faint);
-  font-size: 12px;
-  font-weight: 800;
-  letter-spacing: .08em;
-  font-variant-numeric: tabular-nums;
-}
-
-.tn-kicker {
-  margin: 0;
-  padding: 3px 10px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--tint) 12%, transparent);
-  color: var(--text);
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: .12em;
-  text-transform: uppercase;
-}
-
-.tour-notice-card.is-alert .tn-kicker {
-  background: color-mix(in srgb, var(--tb) 18%, transparent);
-}
-
-.tour-notice-card.is-warn .tn-kicker {
-  background: color-mix(in srgb, var(--warn-ink) 18%, transparent);
-}
-
-.tn-title {
-  margin: 2px 0 0;
-  color: var(--text);
-  font-size: clamp(19px, 2.2vw, 24px);
-  font-weight: 800;
-  line-height: 1.3;
-  letter-spacing: -.02em;
-  text-wrap: pretty;
-}
-
-.tn-lead {
-  margin: 0;
-  color: var(--muted);
-  font-size: 15px;
-  line-height: 1.6;
-  text-wrap: pretty;
-}
-
-.tn-list {
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-  margin: 4px 0 0;
-  padding: 0;
-  list-style: none;
-  color: var(--muted);
+.tour-notice .hnc-slide .home-note-extra li {
   font-size: 14px;
+  line-height: 1.5;
+}
+
+.tour-notice .hnc-slide .hn-body {
+  font-size: 14.5px;
   line-height: 1.55;
 }
 
-.tn-list li {
-  position: relative;
-  padding-left: 15px;
-}
-
-.tn-list li::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: .62em;
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: var(--tint);
-}
-
-.tour-notice-card.is-warn .tn-list li::before {
-  background: var(--warn-ink);
-}
-
-.tour-notice-card.is-alert .tn-list li::before {
-  background: var(--tb);
-}
-
-.tn-list.is-chips {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+.tour-notice .hnc-content {
+  padding: 24px 28px 22px 26px;
   gap: 8px;
-  margin-top: 6px;
-}
-
-.tn-list.is-chips li {
-  padding: 9px 12px 9px 24px;
-  border-radius: 12px;
-  background: color-mix(in srgb, var(--ground) 62%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--line) 42%, transparent);
-  color: var(--text);
-  font-size: 13px;
-  font-weight: 700;
-  line-height: 1.45;
-}
-
-.tn-list.is-chips li:last-child:nth-child(odd) {
-  grid-column: 1 / -1;
-}
-
-.tn-list.is-chips li::before {
-  left: 11px;
-  top: .98em;
 }
 
 .tn-links {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin-top: auto;
-  padding-top: 8px;
+  margin-top: 4px;
 }
 
 .tn-link {
@@ -3317,54 +3157,6 @@ details[open] > summary .tour-day-reveal svg {
 .tn-link:focus-visible {
   outline: 2px solid var(--tint);
   outline-offset: 2px;
-}
-
-.tn-ctrl {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 14px;
-}
-
-.tn-dots {
-  display: flex;
-  align-items: center;
-}
-
-.tn-dot {
-  display: grid;
-  place-items: center;
-  width: 22px;
-  height: 32px;
-  padding: 0;
-  border: 0;
-  background: none;
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-}
-
-.tn-dot::before {
-  content: "";
-  width: 7px;
-  height: 7px;
-  border-radius: 4px;
-  background: color-mix(in srgb, var(--text) 22%, transparent);
-  transition: width .5s var(--ease-spring), background-color .3s var(--ease);
-}
-
-.tn-dot.is-on {
-  width: 36px;
-}
-
-.tn-dot.is-on::before {
-  width: 24px;
-  background: linear-gradient(90deg, var(--ta), var(--tb));
-}
-
-.tn-dot:focus-visible {
-  outline: 2px solid var(--tint);
-  outline-offset: -4px;
-  border-radius: 8px;
 }
 
 /* ── ③ 更多翻唱：音樂牆，一層一段；最後一層照年份，每年前面一格空心年份 ── */
@@ -3803,22 +3595,16 @@ details[open] > summary .tour-day-reveal svg {
     border-radius: 9px;
   }
 
-  .tn-track {
-    gap: 12px;
+  .tour-notice .hnc-content {
+    padding: 18px 20px 20px;
   }
+}
 
-  .tour-notice-card {
-    flex: 0 0 88%;
-    padding: 18px;
-    border-radius: 20px;
-  }
-
-  .tn-list.is-chips {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .tn-list.is-chips li:last-child:nth-child(odd) {
-    grid-column: auto;
+@media (max-width: 680px) {
+  .home-notes.is-carousel.tour-notice .hnc-slide[data-pos="prev"],
+  .home-notes.is-carousel.tour-notice .hnc-slide[data-pos="next"] {
+    opacity: 0;
+    filter: none;
   }
 }
 

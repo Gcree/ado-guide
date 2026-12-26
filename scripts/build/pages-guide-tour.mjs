@@ -28,7 +28,7 @@ export function renderTourPages({
   L, T, tpl, up, home, urls, GC, helpers, tourInlineScript,
   SITE, THREADS, INSTAGRAM, OG_IMG, UPDATED, ADO,
   SONGS, SONG_BY_ID, TOURS, PEN, VENUES, PRODUCTIONS, VENUE_COPY,
-  venueOg, venueMapSvg, esc, sharedPenOf, isIndexable,
+  alertArt, venueOg, venueMapSvg, esc, sharedPenOf, isIndexable,
   page, setRouteCss, write
 }) {
   const { thumbHtml, penDots, pvBtn, subOf, actIcons, tileGlow } = helpers;
@@ -508,38 +508,72 @@ export function renderTourPages({
     const theme = tour.theme || {};
     const themeStyle = `--ta:${theme.a || "#3d8bff"};--tb:${theme.b || "#ff5c9a"}`;
 
-    // ② 官方公演與入場須知（copy.<語言>.notice，選填；橫向滑動 Carousel）
+    // ② 官方公演與入場須知（copy.<語言>.notice，選填；沿用首頁新手須知 3D 切角通行證 Carousel 樣式＋像素 Ado 裝扮）
     const nc = tc.notice && Array.isArray(tc.notice.cards) && tc.notice.cards.length ? tc.notice : null;
     const noticeSourceUrl = tour.noticeUrl || tour.officialUrl || "";
     const noticeSide = nc && noticeSourceUrl && nc.sourceLabel
-      ? `<a class="pill-btn tour-notice-src" href="${esc(noticeSourceUrl)}" target="_blank" rel="noopener"><span>${esc(nc.sourceLabel)}</span><span aria-hidden="true">↗</span></a>`
+      ? `<a class="tint-link home-notes-more tour-notice-src" href="${esc(noticeSourceUrl)}" target="_blank" rel="noopener">${esc(nc.sourceLabel)}${arrow}</a>`
       : "";
     const noticeTotal = nc ? nc.cards.length : 0;
+    const noticePosOf = i => {
+      const half = Math.floor(noticeTotal / 2);
+      let d = i % noticeTotal;
+      if (d > half) d -= noticeTotal;
+      if (d < -half) d += noticeTotal;
+      return d === 0 ? "center" : d === -1 ? "prev" : d === 1 ? "next" : d < -1 ? "far-l" : "far-r";
+    };
+    const hncPrevIco = svgIco('<path d="M14.5 6l-6 6 6 6"/>');
+    const hncNextIco = svgIco('<path d="M9.5 6l6 6-6 6"/>');
+    const noticeUi = {
+      zh: { role: "輪播", region: "公演與入場須知輪播", dots: "須知分頁", dotN: n => `第 ${n} 張` },
+      en: { role: "carousel", region: "Attendance & venue guidelines carousel", dots: "Notice slides", dotN: n => `Slide ${n}` },
+      ja: { role: "カルーセル", region: "公演案内・注意事項カルーセル", dots: "注意事項ページ", dotN: n => `${n}枚目` }
+    }[L.code];
     const noticeCardHtml = (c, i) => {
-      const cls = ["tour-notice-card", c.tone ? `is-${esc(c.tone)}` : "", i === 0 ? "is-on" : ""].filter(Boolean).join(" ");
+      const pos = noticePosOf(i);
+      const artKey = c.art || "is-prep";
+      const artSvg = alertArt ? alertArt.guide(artKey) : "";
       const pts = (c.points || []).length
-        ? `<ul class="tn-list${c.chips ? " is-chips" : ""}">${c.points.map(p => `<li>${esc(p)}</li>`).join("")}</ul>`
+        ? `<ul class="home-note-extra">${c.points.map(p => `<li>${esc(p)}</li>`).join("")}</ul>`
         : "";
       const links = (c.links || []).length
-        ? `<div class="tn-links">${c.links.map(lk => `<a class="tn-link" href="${esc(lk.url)}" target="_blank" rel="noopener"><span>${esc(lk.label)}</span><span aria-hidden="true">↗</span></a>`).join("")}</div>`
+        ? `<div class="tn-links">${c.links.map(lk => `<a class="tn-link" href="${esc(lk.url)}" target="_blank" rel="noopener"${pos === "center" ? "" : ' tabindex="-1"'}><span>${esc(lk.label)}</span><span aria-hidden="true">↗</span></a>`).join("")}</div>`
         : "";
-      return `<article class="${cls}" data-idx="${i}" aria-labelledby="noticeC${i}">
-            <div class="tn-top">${c.kicker ? `<p class="tn-kicker">${esc(c.kicker)}</p>` : ""}<span class="tn-no" aria-hidden="true">${pad2(i + 1)} / ${pad2(noticeTotal)}</span></div>
-            <h3 class="tn-title" id="noticeC${i}">${esc(c.title)}</h3>
-            ${c.lead ? `<p class="tn-lead">${esc(c.lead)}</p>` : ""}
-            ${pts}${links}
-          </article>`;
+      return `<li class="home-note hnc-slide tour-notice-card${c.warn ? " is-warn" : ""}" data-rule="${esc(artKey)}" data-idx="${i}" data-pos="${pos}">
+              <div class="hnc-shell"${pos === "center" ? "" : ' aria-hidden="true"'}>
+                <div class="hnc-card">
+                  <div class="hnc-art" aria-hidden="true">${artSvg}</div>
+                  <span class="hnc-perf" aria-hidden="true"></span>
+                  <div class="hnc-content">
+                    <div class="hnc-meta">
+                      <span class="hnc-num">${pad2(i + 1)}</span>
+                      ${c.kicker ? `<span class="hn-kicker" aria-hidden="true">${esc(c.kicker)}</span>` : ""}
+                    </div>
+                    <h3 id="noticeC${i}">${esc(c.title)}</h3>
+                    ${c.lead ? `<p class="hn-body">${esc(c.lead)}</p>` : ""}
+                    ${pts}${links}
+                  </div>
+                </div>
+              </div>
+            </li>`;
     };
-    const noticeHtml = nc ? `<section class="tour-sec tour-notice" id="notice" aria-labelledby="noticeH">
+    const noticeDotsHtml = nc
+      ? nc.cards.map((c, i) => `<button type="button" class="hnc-dot" data-hnc-to="${i}" role="tab" aria-selected="${i === 0 ? "true" : "false"}" aria-label="${esc(`${noticeUi.dotN(i + 1)}：${c.title}`)}"></button>`).join("")
+      : "";
+    const noticeHtml = nc ? `<section class="tour-sec home-notes is-carousel tour-notice" id="notice" aria-labelledby="noticeH">
         ${headHtml("noticeH", nc.eyebrow || "Official notice", nc.title, nc.sub || "", noticeSide)}
-        <div class="tour-notice-car" id="tourNoticeCar" role="region" aria-roledescription="carousel" aria-labelledby="noticeH">
-          <div class="tn-track" id="tourNoticeTrack">
-            ${nc.cards.map(noticeCardHtml).join("\n            ")}
+        <div class="hnc" id="tourNoticeCar" data-hnc data-count="${noticeTotal}" role="region" aria-roledescription="${esc(noticeUi.role)}" aria-label="${esc(noticeUi.region)}">
+          <div class="hnc-stage" tabindex="0">
+            <ul class="hnc-track">
+              ${nc.cards.map(noticeCardHtml).join("\n              ")}
+            </ul>
           </div>
-          <div class="tn-ctrl">
-            <button type="button" class="round-btn tn-prev" aria-label="${esc(UI.noticePrev)}" aria-controls="tourNoticeTrack"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 6l-6 6 6 6"/></svg></span></button>
-            <div class="tn-dots">${nc.cards.map((c, i) => `<button type="button" class="tn-dot${i === 0 ? " is-on" : ""}" data-go="${i}" aria-label="${esc(`${pad2(i + 1)} ${c.title}`)}"${i === 0 ? ' aria-current="true"' : ""}></button>`).join("")}</div>
-            <button type="button" class="round-btn tn-next" aria-label="${esc(UI.noticeNext)}" aria-controls="tourNoticeTrack"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 6l6 6-6 6"/></svg></span></button>
+          <div class="hnc-controls">
+            <div class="hnc-dots" role="tablist" aria-label="${esc(noticeUi.dots)}">${noticeDotsHtml}</div>
+            <div class="hnc-nav">
+              <button type="button" class="hnc-btn" data-hnc-dir="-1" aria-label="${esc(UI.noticePrev)}">${hncPrevIco}</button>
+              <button type="button" class="hnc-btn" data-hnc-dir="1" aria-label="${esc(UI.noticeNext)}">${hncNextIco}</button>
+            </div>
           </div>
         </div>
       </section>` : "";
