@@ -63,6 +63,7 @@
           li.innerHTML = `<a href="song/${s.id}/" data-glass="${s.id}" draggable="false" aria-label="${esc(T("{0}，打開應援頁", s.ja))}"><img src="https://i.ytimg.com/vi/${s.yt}/mqdefault.jpg" alt="" decoding="async" draggable="false"><span class="glass-sheen" aria-hidden="true"></span></a>`;
           li._song = s;
           li._a = li.firstElementChild;
+          li._img = li._a.firstElementChild;
           list.append(li);
           return li;
         });
@@ -92,7 +93,7 @@
           if (a >= 3.9) {
             li.style.visibility = "hidden";
             li.style.opacity = "0";
-            if (li._a) li._a.style.filter = "";
+            if (li._img) { li._img.style.filter = ""; li._img.style.transform = ""; }
             li.classList.remove("is-on");
             return;
           }
@@ -105,12 +106,20 @@
             + `rotate3d(${(-UY * sg).toFixed(3)}, ${(UX * sg).toFixed(3)}, 0, ${(TILT * Math.min(a, 2.5)).toFixed(2)}deg) rotate(${(sg * TURN * a).toFixed(2)}deg) scale(${(1 + GROW * a).toFixed(3)})`;
           li.style.opacity = Math.max(0, Math.min(1, (3.9 - a) / .6)).toFixed(3);
           li.style.zIndex = String(100 + Math.round(a * 100));
-          // 紫青色偏由 img 的 box-shadow 畫（CSS 變數 --hx/--hy/--ca），blur/saturate 改掛在內層 <a> 與 3D 透視圖層分離，徹底避開 iOS Safari 的 drop-shadow 破圖線條
+          // 紫青色偏由 .glass-sheen 內光 inset box-shadow 畫在圓角內，blur/saturate 掛在內層 <img>（被 <a> overflow:hidden 裁切），徹底避免 iOS Safari 3D 透視圖層 ClampToEdge 紫紅破圖斜線
           const ca = reduce || d < .01 ? 0 : .75 * d;
           li.style.setProperty("--hx", ca ? `${h.toFixed(1)}px` : "0px");
           li.style.setProperty("--hy", ca ? `${(h * .4).toFixed(1)}px` : "0px");
           li.style.setProperty("--ca", ca ? ca.toFixed(2) : "0");
-          if (li._a) li._a.style.filter = d < .01 && blur < .05 ? "" : `blur(${blur.toFixed(2)}px) saturate(${(1 + d * .35).toFixed(2)})`;
+          if (li._img) {
+            if (d < .01 && blur < .05) {
+              li._img.style.filter = "";
+              li._img.style.transform = "";
+            } else {
+              li._img.style.filter = `blur(${blur.toFixed(2)}px) saturate(${(1 + d * .35).toFixed(2)})`;
+              li._img.style.transform = blur >= .05 ? `scale(${(1 + blur * .025).toFixed(3)})` : "";
+            }
+          }
           li.style.setProperty("--sheen", (d * .7).toFixed(3));
           li.classList.toggle("is-on", a < .2);
           if (a < 2.2) hiRes(li);
@@ -256,7 +265,7 @@
         const s = li._song;
         if (reduce) { location.hash = s.id; return; }
         busy = true; syncAuto();
-        const img = li.querySelector("img"), from = img.getBoundingClientRect();
+        const img = li._img || li.querySelector("img"), from = (li._a || img).getBoundingClientRect();
         const ghost = Object.assign(document.createElement("div"), { className: "arc-fly" });
         Object.assign(ghost.style, { left: from.left + "px", top: from.top + "px", width: from.width + "px", height: from.height + "px" });
         const gi = new Image(); gi.src = img.currentSrc || img.src; gi.alt = ""; ghost.append(gi);

@@ -1425,8 +1425,15 @@ html[lang="ja"] .hero #heroH {
   width: 100%;
   height: 100%;
   border-radius: var(--r);
+  overflow: hidden;
+  isolation: isolate;
+  box-shadow: 0 16px 36px -18px rgba(0, 0, 0, .5);
   -webkit-tap-highlight-color: transparent;
   -webkit-user-drag: none;
+}
+
+.glass-card.is-on>a {
+  box-shadow: 0 30px 64px -26px rgba(0, 0, 0, .6);
 }
 
 .glass-card img {
@@ -1436,19 +1443,7 @@ html[lang="ja"] .hero #heroH {
   object-fit: cover;
   border-radius: inherit;
   background: #222;
-  /* 紫青色偏改用 box-shadow（取代 filter: drop-shadow），避免 iOS Safari 3D 透視合成時紫紅邊線拉成破圖斜線 */
-  box-shadow:
-    var(--hx, 0px) 0 0 0 rgba(255, 40, 200, var(--ca, 0)),
-    calc(var(--hx, 0px) * -1) var(--hy, 0px) 0 0 rgba(0, 210, 255, var(--ca, 0)),
-    0 16px 36px -18px rgba(0, 0, 0, .5);
   pointer-events: none;
-}
-
-.glass-card.is-on img {
-  box-shadow:
-    var(--hx, 0px) 0 0 0 rgba(255, 40, 200, var(--ca, 0)),
-    calc(var(--hx, 0px) * -1) var(--hy, 0px) 0 0 rgba(0, 210, 255, var(--ca, 0)),
-    0 30px 64px -26px rgba(0, 0, 0, .6);
 }
 
 .glass-sheen {
@@ -1456,7 +1451,11 @@ html[lang="ja"] .hero #heroH {
   inset: 0;
   border-radius: inherit;
   background: linear-gradient(125deg, rgba(255, 255, 255, .7), rgba(255, 255, 255, 0) 42%, rgba(255, 255, 255, .28) 88%);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .55);
+  /* 紫青色偏改用內光 inset box-shadow 收在圓角與 overflow: hidden 內，徹底避免 iOS Safari 3D 透視圖層把外擴洋紅邊緣 ClampToEdge 拉成破圖斜線 */
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, .55),
+    inset calc(var(--hx, 0px) * -1) 0 8px -2px rgba(255, 40, 200, calc(var(--ca, 0) * .65)),
+    inset var(--hx, 0px) calc(var(--hy, 0px) * -1) 8px -2px rgba(0, 210, 255, calc(var(--ca, 0) * .65));
   opacity: var(--sheen, 0);
   pointer-events: none;
 }
