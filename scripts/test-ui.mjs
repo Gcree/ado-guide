@@ -1184,6 +1184,9 @@ await test("巡演專頁（tour/utattemita-2027/）：首頁橫幅導流、倒�
   assert.match(await page.textContent("#tourProg"), /2/);
   assert.equal(await page.locator("#group-recent-covers .tour-gprog:not([hidden])").count(), 0, "一首都沒練的組不顯示練過幾首");
   assert.equal(await page.locator("#tourLanyard .ly-item").count(), 6, "吊繩上應掛 6 場");
+  assert.equal(await page.locator("#notice .tour-notice-card").count(), 5, "官方公告須知應顯示 5 張重點卡");
+  assert.match(await page.getAttribute("#notice .tour-notice-src", "href") || "", /araRT8KnX2uFpwR4Btj8HZBN/, "須知右上角應連到 2026/12/26 官方公告原文");
+  assert.equal(await page.locator('#tourLocal a[data-sec="notice"]').count(), 1, "本頁導覽應包含須知項目");
   assert.equal(await page.getAttribute(".tour-venue-3d", "href"), "venue/ariake-arena/", "東京有明場次應連到站內的 3D 場館頁");
   assert.equal(await page.getAttribute(".tour-venue-3d", "target"), null, "站內連結不開新分頁");
   assert.equal(await page.locator("#show-tokyo-2 .tour-day-label").textContent(), "Day 2", "同場館第二天應標 Day 2");

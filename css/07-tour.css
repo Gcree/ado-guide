@@ -3082,6 +3082,195 @@ details[open] > summary .tour-day-reveal svg {
   font-size: 13px;
 }
 
+/* ── 官方公演與入場須知（#notice）：頂部一張強調重點卡（無中控手燈＋歷代5款），底下兩欄卡片整理入場、禁帶、VIP與聯絡窗口 ── */
+.pill-btn.tour-notice-src {
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 16px;
+  background: var(--fill);
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+@media (hover: hover) {
+  .pill-btn.tour-notice-src:hover {
+    background: var(--fill-hover);
+  }
+}
+
+.tour-notice-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.tour-notice-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 22px 24px;
+  border-radius: 24px;
+  background: var(--band);
+  box-shadow: var(--tile-line);
+}
+
+.tour-notice-card.is-wide {
+  grid-column: 1 / -1;
+}
+
+.tour-notice-card.is-alert {
+  background:
+    radial-gradient(70% 140% at 100% 0%, color-mix(in srgb, var(--tb) 14%, transparent), transparent 68%),
+    radial-gradient(60% 140% at 0% 100%, color-mix(in srgb, var(--ta) 12%, transparent), transparent 68%),
+    var(--band);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tb) 38%, var(--line));
+}
+
+.tour-notice-card.is-warn {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--warn-ink) 34%, var(--line));
+}
+
+.tn-kicker {
+  align-self: flex-start;
+  margin: 0;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--tint) 12%, transparent);
+  color: var(--text);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+
+.tour-notice-card.is-alert .tn-kicker {
+  background: color-mix(in srgb, var(--tb) 18%, transparent);
+}
+
+.tour-notice-card.is-warn .tn-kicker {
+  background: color-mix(in srgb, var(--warn-ink) 18%, transparent);
+}
+
+.tn-title {
+  margin: 0;
+  color: var(--text);
+  font-size: clamp(18px, 2vw, 22px);
+  font-weight: 800;
+  line-height: 1.3;
+  letter-spacing: -.02em;
+  text-wrap: pretty;
+}
+
+.tour-notice-card.is-wide .tn-title {
+  font-size: clamp(20px, 2.4vw, 26px);
+}
+
+.tn-lead {
+  margin: 0;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.6;
+  text-wrap: pretty;
+}
+
+.tn-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.tn-list li {
+  position: relative;
+  padding-left: 15px;
+}
+
+.tn-list li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: .62em;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--tint);
+}
+
+.tour-notice-card.is-warn .tn-list li::before {
+  background: var(--warn-ink);
+}
+
+.tour-notice-card.is-alert .tn-list li::before {
+  background: var(--tb);
+}
+
+.tn-list.is-chips {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.tn-list.is-chips li {
+  padding: 9px 13px 9px 26px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--ground) 62%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--line) 42%, transparent);
+  color: var(--text);
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
+.tn-list.is-chips li::before {
+  left: 12px;
+  top: 1.05em;
+}
+
+.tn-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 6px;
+}
+
+.tn-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: var(--fill);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+  transition: var(--tr-color), var(--tr-press);
+}
+
+@media (hover: hover) {
+  .tn-link:hover {
+    background: var(--fill-hover);
+  }
+}
+
+.tn-link:active {
+  transform: scale(.97);
+}
+
+.tn-link:focus-visible {
+  outline: 2px solid var(--tint);
+  outline-offset: 2px;
+}
+
 /* ── ③ 更多翻唱：音樂牆，一層一段；最後一層照年份，每年前面一格空心年份 ── */
 .tour-cover-tiers {
   display: flex;
@@ -3516,6 +3705,20 @@ details[open] > summary .tour-day-reveal svg {
     gap: 4px;
     padding: 9px;
     border-radius: 9px;
+  }
+
+  .tour-notice-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .tour-notice-card {
+    padding: 18px;
+    border-radius: 20px;
+  }
+
+  .tn-list.is-chips {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 

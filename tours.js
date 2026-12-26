@@ -4,11 +4,13 @@
 // 巡演頁是固定模板：下一次巡演或演唱會照下面這一筆複製一份、改資料就好，版面不用動。頁面由上往下是
 //   滿版主視覺（MV 封面排成會翻滾的一圈、開練按鈕、開演倒數到秒）→ 本頁導覽
 //   → ① 場次（shows，一場一張通行證掛在吊繩上，翻面是加入行事曆、3D 看座位、開演後的歌單）
-//   → ② 預熱（groups 每組一排）＋站長私心想聽（wishlist）→ ③ 更多歌曲（more）→ ④ 現場小提醒（copy.tips）→ ⑤ 常見問題（copy.faqs）
+//   → ② 官方公演與入場須知（copy.<語言>.notice，選填）
+//   → ③ 預熱（groups 每組一排）＋站長私心想聽（wishlist）→ ④ 更多歌曲（more）→ ⑤ 常見問題（copy.faqs）
 // 版面設定（都可以不寫）：
-//   theme  主視覺聚光燈、光暈的兩個顏色 { a, b }
-//   hero   主視覺轉盤上的歌（歌曲 ID）；沒寫就用預熱歌單前面有 MV 的歌
-//   more   「更多歌曲」那段放什麼：covers＝本站其他翻唱（扣掉預熱已列的）、originals＝其他原創曲；不寫就不放這段
+//   theme      主視覺聚光燈、光暈的兩個顏色 { a, b }
+//   hero       主視覺轉盤上的歌（歌曲 ID）；沒寫就用預熱歌單前面有 MV 的歌
+//   more       「更多歌曲」那段放什麼：covers＝本站其他翻唱（扣掉預熱已列的）、originals＝其他原創曲；不寫就不放這段
+//   noticeUrl  官方公演須知／注意事項公告連結（有 copy.<語言>.notice 時顯示於右上角）
 //   copy.<語言>.heroName  主視覺大標題，用 | 標出可以換行的地方（日文不會從詞中間斷開）；沒寫就用 name
 //   copy.<語言>.tips[].ico  小提醒卡上的圖：penlight（會換色的手燈）、call（麥克風）、play（播放鍵），沒寫用 i
 (function (root, factory) {
@@ -18,12 +20,13 @@
   const TOURS = [
     {
       id: "utattemita-2027",
-      updated: "2026-12-13",
+      updated: "2026-12-26",
       startDate: "2027-01-10",
       endDate: "2027-02-28",
       // 首頁入口橫幅顯示用（只顯示第一個 active: true 的巡演）
       active: true,
       officialUrl: "https://www.universal-music.co.jp/ado/",
+      noticeUrl: "https://ado-dokidokihimitsukichi-daigakuimo.com/articles/news/araRT8KnX2uFpwR4Btj8HZBN",
       theme: { a: "#3d8bff", b: "#ff5c9a" },
       more: "covers",
       copy: {
@@ -37,18 +40,94 @@
           bannerSub: "2027/01/10 東京開唱・兩張翻唱專輯與 YouTube 翻唱分組整理，不暴雷",
           bannerCta: "預習",
           title: "Ado 歌ってみた巡迴 2027 歌單預習與應援指南｜翻唱專輯《その２》",
-          desc: "Ado 歌い手活動 10 週年「Adoの歌ってみたツアー2027」（東京・大阪・愛知 6 公演）歌單預習：開演前照預熱歌單練兩張《歌ってみたアルバム》與 YouTube 上的翻唱，開演後照每一場（Day 1／Day 2）的實際歌單練，點一下就從第一首開始，不暴雷。",
+          desc: "Ado 歌い手活動 10 週年「Adoの歌ってみたツアー2027」（東京・大阪・愛知 6 公演）歌單預習與入場須知：收錄官方手燈（無中控連動、歷代 5 款可用）、Tixplus 臉部辨識入場與 VIP 特典重點，並可一鍵連播練習兩張《歌ってみたアルバム》與 YouTube 翻唱。",
           heroLead: "紀念歌い手活動 10 週年的翻唱巡迴，1/10 紀念日當天開唱。開演前照預熱歌單練，開演後照你那一場的歌單練。",
           warmTitle: "預熱",
           warmSub: "還不知道歌單，建議照這個順序練：《その２》→ 近期翻唱 → 第 1 張 → 熱門翻唱。",
           showsTitle: "場次與歌單",
           showsSub: "點通行證翻面：加入行事曆、3D 看座位；開演後也能照那一場的歌單練。",
+          notice: {
+            eyebrow: "Official notice · 2026/12/26",
+            title: "公演與入場須知",
+            sub: "依 2026/12/26 官方公告整理重點：本巡演無手燈無線中控、全面禁帶望遠鏡，入場採 Tixplus 臉部辨識。",
+            sourceLabel: "官方公告原文",
+            cards: [
+              {
+                tone: "alert",
+                wide: true,
+                chips: true,
+                kicker: "PENLIGHT · 無中控連動",
+                title: "本巡演無手燈無線中控，須自行切換顏色",
+                lead: "以下歷代 5 款 Ado 官方手燈皆可攜帶（可帶多支，使用時請勿遮擋他人視線）；嚴禁非官方手燈與螢光棒。",
+                points: [
+                  "ローズペンライト（喜劇／カムパネルラ）",
+                  "夜空を照らすペンライト（蜃気楼）",
+                  "クールにキメてこっ★ペンライト（マーズ）",
+                  "流石に多いカナ？でもかわいいでしょう⁈ペンライト（モナ・リザの横顔）",
+                  "大進化！割とデカいかも？！キラキラペンライト（Hibana／よだか／Ao 等現行款）"
+                ]
+              },
+              {
+                tone: "info",
+                kicker: "TICKET & ENTRY",
+                title: "開演前 5 天顯示座位・Tixplus 臉部辨識入場",
+                lead: "本巡演為特定興行入場券，嚴禁轉售或轉讓，僅限票面記載本人透過 Tixplus App 臉部辨識入場。",
+                points: [
+                  "各公演開演前 5 天於電子票顯示座位號碼",
+                  "入場須配合手荷物安檢，請提早到場；禁止再入場、禁止飲酒入場",
+                  "散場實施規制退場，請留在座位上待工作人員引導離場"
+                ],
+                links: [
+                  { label: "Tixplus 臉部辨識與電子票說明", url: "https://tixplus.jp/feature/ado/dticket/" }
+                ]
+              },
+              {
+                tone: "warn",
+                kicker: "PROHIBITED & ETIQUETTE",
+                title: "全面禁帶望遠鏡與大型行李",
+                lead: "為防範錄影型望遠鏡偷拍，無論款式或有無錄影功能，所有望遠鏡一律禁止帶入場（安檢會擋下）。",
+                points: [
+                  "禁帶行李箱等大型行李（場內無寄放服務，請使用車站或周邊置物櫃；勿放置於地面或走道）",
+                  "可於原位站立觀賞，但禁止踏出走道或往前衝；禁應援板與扇子，並留意高鞋或髮型不遮擋後方視線",
+                  "歡迎歡呼與喊聲（請勿過度嘶吼）；現場有官方影像收錄，觀眾可能入鏡",
+                  "不收禮物、信件與粉絲企劃（聯署本、布條等）；周邊禁無許可發放／交換、陳列、席地而坐、亂丟垃圾與無斷停車"
+                ]
+              },
+              {
+                tone: "perk",
+                kicker: "VIP PERK & DRESS CODE",
+                title: "VIP 特典、服裝規範與 Dress Code",
+                lead: "VIP 席特典為「歌い手 10 週年紀念房間燈」（組裝式，本體約 W11.5×H14.5cm／外盒約 16×16×7cm）。",
+                points: [
+                  "Dress Code 為「薔薇」（薔薇飾品、服飾或 Ado 官方週邊皆可，非強制入場條件，安全為主）",
+                  "僅允許穿著官方「なりきりお衣装 part.1」入場，禁止其他 Cosplay 服裝",
+                  "場內無更衣室與化妝區，請在家或飯店換妝完成；嚴禁於場館、車站或商場廁所更衣或久占補妝",
+                  "搭乘大眾運輸請外搭外套保暖；場地內禁止集團攝影會等行為"
+                ]
+              },
+              {
+                tone: "more",
+                kicker: "GOODS · FLOWERS · CONTACT",
+                title: "二創規範、祝花條件與各站聯絡窗口",
+                lead: "Adoart 二創圖可照常發 SNS，但禁止以官方照片／Logo／封面／MV 角色或二創製作、販售或印製非官方週邊（含委託印刷）。",
+                points: [
+                  "祝花須自行安排回收（場館不代為處理）；限高 180 × 底寬 40 × 深 40 cm 內、自立式單組，禁電源或開關裝飾",
+                  "東京（1/10–11 有明アリーナ）：Disk Garage（info.diskgarage.com）",
+                  "大阪（1/30–31 Asueアリーナ大阪）：Kyodo Information（0570-200-888）",
+                  "愛知（2/27–28 ポートメッセなごや 第1展示館）：Sunday Folk Promotion（052-320-9100）"
+                ],
+                links: [
+                  { label: "東京窗口 Disk Garage", url: "https://info.diskgarage.com/" }
+                ]
+              }
+            ]
+          },
           tipsTitle: "現場小提醒",
           tips: [
             {
               ico: "penlight",
-              title: "有開中控，手燈就不用自己切",
-              body: "現場有開中控時，手燈顏色由會場統一控制，不用自己切。沒開中控時才需要自己切：有標示顏色的翻唱照本站顏色切即可；未標示顏色的曲目代表還沒有現場資料，跟著舞台燈光或周圍觀眾就好。"
+              title: "本巡演沒有無線中控，手燈要自己切",
+              body: "官方已公告本巡演無手燈無線中控連動，需自行切換顏色；歷代 5 款 Ado 官方手燈皆可帶入場。有標示顏色的翻唱照本站顏色切即可；未標示顏色的曲目代表還沒有現場資料，跟著舞台燈光或周圍觀眾就好。"
             },
             {
               ico: "call",
@@ -76,12 +155,16 @@
               a: "不一定。每一場公開後會分開整理，同一個場館的 Day 1 和 Day 2 也分開列。歌單裡標「替換曲」的是不是每場都唱的歌；還沒公開的場次，可以先練「每場都唱」那份。"
             },
             {
-              q: "沒有標示應援或手燈顏色的翻唱曲該怎麼應援？",
-              a: "現場有開中控的話，手燈交給中控就好，不用自己切。沒開中控時，本站沒標顏色的歌代表還沒有現場資料，可以跟著舞台燈光或周圍觀眾換色。沒有固定 Call 的歌就跟著節奏搖手燈，互動以現場氣氛和 Ado 的帶動為準。"
+              q: "這場巡演有手燈中控嗎？沒有標顏色的翻唱曲該舉什麼色？",
+              a: "依 2026/12/26 官方公告，本巡演「沒有」手燈無線中控連動，需要自己切換顏色！歷代 5 款 Ado 官方手燈（喜劇／カムパネルラ、蜃気楼、マーズ、モナ・リザの横顔、以及 Hibana／よだか／Ao 現行款）都可以帶入場，嚴禁非官方手燈與螢光棒。有標顏色的曲目照本站切即可；未標顏色的歌代表還沒有現場資料，跟著舞台燈光或周圍觀眾換色就好。"
             },
             {
-              q: "《Adoの歌ってみたアルバム その２》的預留曲什麼時候會有歌詞與 MV？",
-              a: "專輯 2026 年 12 月 23 日發行，全 10 首曲目（含 CD 限定 Bonus Track〈ゲレンデがとけるほど恋したい Live ver.〉）皆已於官方試聽影片公布。其中〈くちばしにチェリー〉〈夏夜のマジック〉〈Fairytale,〉已有 MV 可直接練；其餘曲目在官方釋出音源或 MV 後會陸續補上同步歌詞與巡演應援。還沒有 MV 的歌不會排進「練這組」的連播。"
+              q: "入場有什麼必看規定？可以帶望遠鏡、行李箱或 Cosplay 嗎？",
+              a: "座位會在各公演開演前 5 天顯示於 Tixplus 電子票，入場須透過 Tixplus 臉部辨識並配合手荷物檢查（禁再入場、禁飲酒、散場規制退場）。所有望遠鏡（不論有無錄影功能）與行李箱等大型行李一律禁止帶入，場內不寄放行李。服裝方面僅允許穿著官方「なりきりお衣装 part.1」（場內外與車站商場廁所均禁更衣化妝）；Dress Code 為「薔薇」（非強制）。VIP 席特典為歌い手 10 週年紀念房間燈。"
+            },
+            {
+              q: "《Adoの歌ってみたアルバム その２》的曲目都可以直接練嗎？",
+              a: "專輯已於 2026 年 12 月 23 日發行，全 10 首曲目中已有 9 首收錄音源／MV 與同步歌詞，可直接照「翻唱專輯 その２」開練；僅 CD 限定 Bonus Track〈ゲレンデがとけるほど恋したい Live ver.〉尚未有公開影片，不會排進「練這組」的連播。巡演開唱後若有新確認的現場應援與手燈色會陸續補上。"
             }
           ]
         },
@@ -93,19 +176,95 @@
           bannerTitle: "Ado Utattemita Cover Tour 2027 Setlist Prep",
           bannerSub: "Starts Jan 10, 2027 in Tokyo — spoiler-free prep from both cover albums and YouTube covers",
           bannerCta: "Prep",
-          title: "Ado Utattemita Tour 2027 Setlist Prep & Cover Guide | Lightstick Colors",
-          desc: "Practice for Ado's 10th anniversary Utattemita Tour 2027 (Tokyo, Osaka, Aichi — 6 shows): a spoiler-free warm-up list from both Utattemita Albums and YouTube covers, then each show's actual setlist (Day 1 / Day 2) once the tour starts. One tap starts from the first song.",
+          title: "Ado Utattemita Tour 2027 Setlist Prep & Venue Guidelines | Lightstick Colors",
+          desc: "Practice and prepare for Ado's 10th anniversary Utattemita Tour 2027 (Tokyo, Osaka, Aichi — 6 shows): official venue & penlight guidelines (no wireless sync, all 5 official penlights allowed, Tixplus face recognition, VIP perk), plus spoiler-free warm-up playlists and per-show setlists.",
           heroLead: "A cover tour for Ado's 10th anniversary as an utaite, opening on the anniversary itself. Warm up with the prep list now; once shows start, practice the exact setlist of your day.",
           warmTitle: "Warm-up",
           warmSub: "No setlist yet — practice in this order: Album Vol. 2, recent covers, Album Vol. 1, then popular covers.",
           showsTitle: "Dates & Setlists",
           showsSub: "Tap a pass to flip it: add it to your calendar, see your seat in 3D, and practice that show's setlist once it's played.",
+          notice: {
+            eyebrow: "Official notice · Dec 26, 2026",
+            title: "Attendance & Venue Guidelines",
+            sub: "Key takeaways from the Dec 26, 2026 official announcement: no wireless penlight sync, all binoculars prohibited, and Tixplus face recognition entry.",
+            sourceLabel: "Full official notice",
+            cards: [
+              {
+                tone: "alert",
+                wide: true,
+                chips: true,
+                kicker: "PENLIGHT · MANUAL SWITCH",
+                title: "No wireless penlight sync — switch colors yourself",
+                lead: "All 5 past and current official Ado penlights are permitted (multiple allowed within reason; keep others' views clear). Unofficial penlights and chemical glow sticks are prohibited.",
+                points: [
+                  "Rose Penlight (Kigeki / Campanella)",
+                  "Penlight That Lights Up the Night Sky (Shinkirou / Mirage)",
+                  "Let's Look Cool★ Penlight (Mars)",
+                  "Maybe It's a Bit Too Much? But Isn't It Cute?! Penlight (Mona Lisa no Yokogao)",
+                  "Great Evolution! Might Be Pretty Big?! Sparkly Penlight (Hibana / Yodaka / Ao & current)"
+                ]
+              },
+              {
+                tone: "info",
+                kicker: "TICKET & ENTRY",
+                title: "Seats shown 5 days prior · Tixplus face recognition",
+                lead: "Tickets are Specified Entertainment Admission Tickets: resale or transfer is strictly prohibited, and only the named buyer may enter via Tixplus Face Photo Recognition.",
+                points: [
+                  "Seat numbers appear on your electronic ticket 5 days before each show",
+                  "Baggage inspection at entry (arrive early); no re-entry and no entry if intoxicated",
+                  "Staggered exit after the show — remain seated until guided by staff"
+                ],
+                links: [
+                  { label: "Tixplus e-ticket & face recognition guide", url: "https://tixplus.jp/feature/ado/dticket/" }
+                ]
+              },
+              {
+                tone: "warn",
+                kicker: "PROHIBITED & ETIQUETTE",
+                title: "All binoculars and large luggage prohibited",
+                lead: "To prevent illicit filming, all binoculars are prohibited regardless of type or recording capability (denied at baggage check).",
+                points: [
+                  "No suitcases or large bags (no venue luggage storage — use station/nearby coin lockers; do not place bags on floors or aisles)",
+                  "Standing at your seat is allowed, but do not step into aisles or rush forward; no cheering boards/uchiwa fans, and mind tall footwear or hairstyles",
+                  "Cheering and calls are welcome without excessive shouting; official video recording is scheduled and attendees may appear on camera",
+                  "No presents, letters, or fan projects (message books/banners); no unauthorized handouts, trading, loitering, sitting, littering, or commercial parking around venues"
+                ]
+              },
+              {
+                tone: "perk",
+                kicker: "VIP PERK & DRESS CODE",
+                title: "VIP room light, cosplay rule & Rose dress code",
+                lead: "VIP ticket holders receive the 10th Anniversary Room Light (assembly type, approx. W11.5 × H14.5 cm; box approx. 16 × 16 × 7 cm).",
+                points: [
+                  "Dress code is Roses (rose accessories, rose patterns, or official Ado merch — optional for fun, not required for entry)",
+                  "Only the official \"Ado Costume Part. 1\" (なりきりお衣装 part.1) is permitted; other costumes are prohibited",
+                  "No changing rooms or makeup areas — dress before arriving; changing or prolonged makeup in venue, station, or mall restrooms is strictly prohibited",
+                  "Wear a jacket or coat over your costume in transit; no group photoshoots on venue grounds"
+                ]
+              },
+              {
+                tone: "more",
+                kicker: "GOODS · FLOWERS · CONTACT",
+                title: "Fan art rules, flower stands & local promoters",
+                lead: "Posting Adoart fan illustrations on SNS is welcome, but making, selling, or distributing unofficial goods from official artwork/logos/MV characters or monetizing fan-art goods (including print-shop orders) is prohibited.",
+                points: [
+                  "Flower stands require pre-arranged pickup; max H180 × W40 × D40 cm, self-supporting single unit only, no powered or switch-operated decorations",
+                  "Tokyo (Jan 10–11, Ariake Arena): Disk Garage (info.diskgarage.com)",
+                  "Osaka (Jan 30–31, Asue Arena Osaka): Kyodo Information (0570-200-888)",
+                  "Aichi (Feb 27–28, Port Messe Nagoya Hall 1): Sunday Folk Promotion (052-320-9100)"
+                ],
+                links: [
+                  { label: "Tokyo contact: Disk Garage", url: "https://info.diskgarage.com/" }
+                ]
+              }
+            ]
+          },
           tipsTitle: "Quick Tips for the Show",
           tips: [
             {
               ico: "penlight",
-              title: "Central control on? Leave your lightstick alone",
-              body: "When the venue runs central (wireless) control, lightstick colors change automatically, so there's nothing to switch. Only without it do you switch yourself: use the colors listed on this site where available, and follow the stage lighting or the crowd for covers without live color data yet."
+              title: "No wireless sync — switch colors yourself",
+              body: "Official guidelines confirm there is no synchronized (wireless control) penlight effect for this tour, and all 5 official Ado penlights are permitted. Use the colors listed on this site where available, and follow the stage lighting or the crowd for covers without live color data yet."
             },
             {
               ico: "call",
@@ -122,7 +281,7 @@
           faqs: [
             {
               q: "What makes Ado's \"Utattemita\" Tour 2027 different from other Ado tours?",
-              a: "The official announcement calls it a \"Utattemita\" (cover) tour for Ado's 10th anniversary as an utaite, opening on the anniversary itself, Jan 10, 2027. The setlist hasn't been announced. Utattemita Album Vol. 2 comes out Dec 23, 2026, but the announcements don't link the album to the tour, so we include it as one warm-up group, not as a confirmed setlist."
+              a: "The official announcement calls it a \"Utattemita\" (cover) tour for Ado's 10th anniversary as an utaite, opening on the anniversary itself, Jan 10, 2027. The setlist hasn't been announced. Utattemita Album Vol. 2 released Dec 23, 2026, and while the announcements don't link the album to the tour, we include it as one warm-up group, not as a confirmed setlist."
             },
             {
               q: "Will the warm-up list spoil the actual setlist?",
@@ -133,12 +292,16 @@
               a: "Not necessarily. Each show's setlist is listed separately once published, including Day 1 and Day 2 at the same venue. Songs marked “Rotating” weren't played at every show; for shows that haven't happened yet, start with the “Played at every show” list."
             },
             {
-              q: "Which lightstick / penlight color should I use for covers without a listed color?",
-              a: "If the venue runs central control, leave it to that. Without it, a song with no color listed here means we have no live data yet — follow the stage lighting or the crowd."
+              q: "Is there wireless penlight control for this tour, and which penlights can I bring?",
+              a: "Per the Dec 26, 2026 official notice, there is NO synchronized (wireless control) penlight effect for Utattemita Tour 2027 — you will switch colors manually. All 5 official Ado penlights (Kigeki/Campanella, Shinkirou, Mars, Mona Lisa, and Hibana/Yodaka/Ao current model) are allowed; unofficial penlights and glow sticks are prohibited. For covers without listed color data yet, follow the stage lighting or the crowd."
             },
             {
-              q: "When will lyrics and MVs be added for the upcoming Utattemita Album Vol. 2 tracks?",
-              a: "The album releases on Dec 23, 2026, with all 10 tracks announced (including the CD-only bonus track “Gerende ga Tokeru hodo Koishitai Live ver.”). Kuchibashi ni Cherry, Natsuyo no Magic, and Fairytale, already have MVs to practice now; synced lyrics and any live chants for the remaining tracks will be added once official audio or MVs drop. Songs without an MV yet are skipped in “Practice this set”."
+              q: "What should I know before entry? Are binoculars, suitcases, or cosplay allowed?",
+              a: "Seats appear on your Tixplus e-ticket 5 days before each show, and entry requires Tixplus Face Photo Recognition plus baggage inspection (no re-entry, no intoxicated entry, staggered exit). All binoculars (regardless of type) and large luggage like suitcases are strictly prohibited with no venue storage. For costumes, only the official \"Ado Costume Part. 1\" is permitted (no changing rooms; do not change in public restrooms), the Rose dress code is optional, and VIP seats include the 10th Anniversary Room Light."
+            },
+            {
+              q: "Can I practice all tracks from Utattemita Album Vol. 2 on this site?",
+              a: "The album released on Dec 23, 2026. 9 of the 10 tracks already have audio/MVs and synced lyrics ready to practice under “Album Vol. 2”; only the CD-only bonus track “Gerende ga Tokeru hodo Koishitai Live ver.” has no public video and is skipped in “Practice this set”. Any live chants and penlight colors confirmed during the tour will be added as shows happen."
             }
           ]
         },
@@ -151,19 +314,95 @@
           bannerTitle: "Adoの歌ってみたツアー2027 セトリ予習・応援ガイド",
           bannerSub: "2027/1/10 有明アリーナ開幕・カバーアルバム2作とYouTubeの歌ってみたをネタバレなしで予習",
           bannerCta: "予習",
-          title: "Adoの歌ってみたツアー2027 セトリ予習・ペンライト色・コールまとめ",
-          desc: "歌い手活動10周年記念「Adoの歌ってみたツアー2027」（東京・大阪・愛知 全6公演）の予習ガイド。開幕前は『歌ってみたアルバム』2作とYouTubeの歌ってみたの予習リスト、開幕後は公演ごと（DAY1／DAY2）の実際のセトリで、ワンタップで1曲目から練習できます。",
+          title: "Adoの歌ってみたツアー2027 セトリ予習・公演案内・ペンライト規則まとめ",
+          desc: "歌い手活動10周年記念「Adoの歌ってみたツアー2027」（東京・大阪・愛知 全6公演）の予習＆公演案内ガイド。ペンライト連動演出なし・歴代公式5種持込可、チケプラ顔認証入場、VIP特典などの公式注意事項と、カバーアルバム2作・YouTubeの歌ってみた予習リストをまとめています。",
           heroLead: "歌い手活動10周年の記念日に開幕するカバーツアー。開幕前は予習リストで、開幕後は参戦する公演のセトリで練習できます。",
           warmTitle: "予習",
           warmSub: "セトリ発表前は、この順番での予習がおすすめ：『その２』→ 最近のカバー → 第1弾 → 定番カバー。",
           showsTitle: "公演日程とセトリ",
           showsSub: "パスをタップで裏返し：カレンダー追加、3Dで座席確認。終演後はその公演のセトリで練習できます。",
+          notice: {
+            eyebrow: "Official notice · 2026/12/26",
+            title: "公演案内・注意事項",
+            sub: "2026/12/26 公式発表の要点を整理。本公演はペンライト連動演出なし・双眼鏡は種類を問わず持ち込み禁止・チケプラ顔認証での入場です。",
+            sourceLabel: "公式案内原文を読む",
+            cards: [
+              {
+                tone: "alert",
+                wide: true,
+                chips: true,
+                kicker: "PENLIGHT · 連動演出なし",
+                title: "本公演はペンライトの連動演出なし（手動切替）",
+                lead: "下記5種の歴代Ado公式ペンライトが持ち込み可能（複数持ち込み可・視界を妨げない範囲で使用）。非公式ペンライト・サイリウム類は禁止です。",
+                points: [
+                  "ローズペンライト（喜劇／カムパネルラ）",
+                  "夜空を照らすペンライト（蜃気楼）",
+                  "クールにキメてこっ★ペンライト（マーズ）",
+                  "流石に多いカナ？でもかわいいでしょう⁈ペンライト（モナ・リザの横顔）",
+                  "大進化！割とデカいかも？！キラキラペンライト（Hibana／よだか／Ao 含む現行品）"
+                ]
+              },
+              {
+                tone: "info",
+                kicker: "TICKET & ENTRY",
+                title: "各公演5日前に座席表示・チケプラ顔認証入場",
+                lead: "特定興行入場券のため転売・譲渡は固く禁止。申込者本人のみ、顔認証システムのチケプラアプリで入場します。",
+                points: [
+                  "各公演5日前に電子チケットへ座席番号を表示",
+                  "入場時に手荷物検査を実施（余裕を持って来場）・再入場不可・飲酒入場不可",
+                  "終演後は混雑緩和のため規制退場を実施（係員の案内まで着席待機）"
+                ],
+                links: [
+                  { label: "チケットプラス（顔認証・電子チケット詳細）", url: "https://tixplus.jp/feature/ado/dticket/" }
+                ]
+              },
+              {
+                tone: "warn",
+                kicker: "PROHIBITED & ETIQUETTE",
+                title: "双眼鏡は全種禁止・大きな荷物も持ち込み不可",
+                lead: "録画機能付き双眼鏡による盗撮防止のため、種類を問わず双眼鏡の持ち込みはお断り（手荷物検査で持ち込み不可）。",
+                points: [
+                  "キャリーケース等の大きな荷物は持ち込み遠慮（会場内の預かりなし、駅・近隣コインロッカーを利用。床・通路への放置禁止）",
+                  "自席での立ち見は可能（通路へのはみ出し・前方への駆け出し禁止）。応援ボード・うちわ使用不可、履物・髪型にも配慮",
+                  "歓声・掛け声は過度な発声を控えて楽しむ。映像収録予定あり（客席が映り込む場合あり）",
+                  "プレゼント・手紙・ファン企画（寄せ書き・横断幕等）の受取不可。会場周辺の無許可配布・交換・座り込み・ゴミ放置・無断駐車禁止"
+                ]
+              },
+              {
+                tone: "perk",
+                kicker: "VIP PERK & DRESS CODE",
+                title: "VIP特典・コスプレ規定・ドレスコード",
+                lead: "VIP席特典は「歌い手10周年記念ルームライト」（組み立て式・本体約W11.5×H14.5cm／外箱約16×16×7cm）。",
+                points: [
+                  "ドレスコードは「薔薇」（薔薇アイテムやAdoグッズもOK・強要ではなくお楽しみとして案内）",
+                  "着用来場できるコスチュームは公式「なりきりお衣装 part.1」のみ（他コスチュームは不可）",
+                  "更衣室・メイクエリアなし。会場・最寄り駅・近隣商業施設のトイレでの着替え・長時間メイク直しは厳禁",
+                  "公共交通機関での移動時は上着・コートを羽織ること。敷地内での集団撮影会は禁止"
+                ]
+              },
+              {
+                tone: "more",
+                kicker: "GOODS · FLOWERS · CONTACT",
+                title: "二次創作・祝花規定・各公演問い合わせ先",
+                lead: "Adoart等のSNS投稿は可。公式写真・ロゴ・ジャケット・MVキャラや二次創作を使った非公式グッズ制作・販売・配布（印刷業者発注含む）は禁止。",
+                points: [
+                  "スタンド祝花は回収手配必須・高さ180×幅40×奥行40cm以内・自立式・単体のみ（電源／スイッチ操作装飾は不可）",
+                  "東京（1/10–11 有明アリーナ）：ディスクガレージ（info.diskgarage.com）",
+                  "大阪（1/30–31 Asueアリーナ大阪）：キョードーインフォメーション（0570-200-888）",
+                  "愛知（2/27–28 ポートメッセなごや 第1展示館）：サンデーフォークプロモーション（052-320-9100）"
+                ],
+                links: [
+                  { label: "東京公演問い合わせ（ディスクガレージ）", url: "https://info.diskgarage.com/" }
+                ]
+              }
+            ]
+          },
           tipsTitle: "当日のポイント",
           tips: [
             {
               ico: "penlight",
-              title: "無線制御があればペンライト操作は不要",
-              body: "会場で無線制御（一斉制御）が入っているときは、ペンライトの色は自動で変わるので自分で切り替える必要はありません。制御がないときだけ自分で：当サイトに色が記載されている曲はその色に、未記載の曲はステージの照明や周りに合わせましょう。"
+              title: "本公演は連動演出なし・手動で切り替え",
+              body: "公式案内により本公演はペンライトの無線連動演出がないことが発表されています。歴代5種のAdo公式ペンライトが持ち込み可能。当サイトに色が記載されている曲はその色に、未記載の曲はステージの照明や周りに合わせましょう。"
             },
             {
               ico: "call",
@@ -191,12 +430,16 @@
               a: "同じとは限りません。公開された公演ごとに分けて掲載し、同じ会場の DAY1 と DAY2 も別々に載せます。「日替わり」が付いた曲は全公演では歌われていない曲です。まだ開催前の公演は「全公演で披露」のリストから練習するのがおすすめです。"
             },
             {
-              q: "応援やペンライト色が未記載のカバー曲はどうすればいいですか？",
-              a: "無線制御が入っていればそのままでOK、自分で切り替える必要はありません。制御がないときは、当サイトで色が未記載の曲はまだライブの情報がないので、ステージの照明や周りに合わせましょう。コールや手拍子も現地の空気とAdoの煽りに合わせれば大丈夫です。"
+              q: "本公演にペンライトの無線制御はありますか？持ち込める種類は？",
+              a: "2026/12/26の公式案内で、本公演は「ペンライトの連動演出（無線制御）なし」と発表されました。色替えは手動で行います。持ち込み可能なのは歴代5種のAdo公式ペンライト（喜劇／カムパネルラ、蜃気楼、マーズ、モナ・リザの横顔、Hibana／よだか／Ao含む現行品）のみで、非公式ペンライトやサイリウム類は禁止です。色が未記載の曲はステージの照明や周りに合わせましょう。"
             },
             {
-              q: "『Adoの歌ってみたアルバム その２』の発売予定曲はいつ歌詞が追加されますか？",
-              a: "2026年12月23日発売、CD限定ボーナストラック『ゲレンデがとけるほど恋したい Live ver.』を含む全10曲がクロスフェード動画で発表済みです。「くちばしにチェリー」「夏夜のマジック」「Fairytale,」はMVでそのまま練習でき、残りの曲も公式音源・MVの公開にあわせて同期歌詞やツアーで定着した応援を順次追加します。MVがまだない曲は「このリストで練習」の連続再生には含まれません。"
+              q: "入場時の注意点や、双眼鏡・コスプレの規定は？",
+              a: "座席は各公演5日前にチケプラ電子チケットへ表示され、顔認証と手荷物検査での入場となります（再入場・飲酒入場不可、終演後は規制退場）。双眼鏡は種類を問わず一切持ち込み禁止、キャリーケース等の大きな荷物も会場預かりなしのためコインロッカーをご利用ください。コスプレは公式「なりきりお衣装 part.1」のみ可（更衣室なし・公共トイレでの着替え厳禁）、ドレスコードは「薔薇」（任意）、VIP席特典は歌い手10周年記念ルームライトです。"
+            },
+            {
+              q: "『Adoの歌ってみたアルバム その２』の曲はすべて練習できますか？",
+              a: "2026年12月23日発売の全10曲のうち、9曲は公式音源・MVと同期歌詞が登録済みで「アルバム その２」からそのまま練習できます。CD限定ボーナストラック『ゲレンデがとけるほど恋したい Live ver.』のみ公開映像がないため、「このリストで練習」の連続再生には含まれません。ツアー開幕後に定着した応援・ペンライト色は順次追加します。"
             }
           ]
         }
