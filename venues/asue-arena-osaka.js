@@ -207,7 +207,18 @@
     // 看台椅色（場內照片）：沉穩藍灰／深石板色樹脂座椅；坐進座位才用，俯瞰維持樓層色
     seatColors: { rules: [{ colors: ["#3c526b", "#485e75"] }] },
     blocks,
-    // 入口：官方沒有公開編號和位置，先不放（資訊卡不顯示入口；從入口走過去改成從通道走）
-    gates: []
+    // 入口：官方沒有編號，依 B2F 外周通道方位推估各區出入口（A 側 -x、J 側 +x、E 側 +z、N 側 -z）
+    gates: [
+      { id: "A", level: "1F", at: [-36, 0], approx: true },
+      { id: "J", level: "1F", at: [36, 0], approx: true },
+      { id: "E", level: "1F", at: [0, 49], approx: true },
+      { id: "N", level: "1F", at: [0, -49], approx: true },
+      { id: "2F-A", level: "2F", at: [-46, 0], approx: true },
+      { id: "2F-B", level: "2F", at: [-42, 22], approx: true },
+      { id: "2F-R", level: "2F", at: [-42, -22], approx: true },
+      { id: "2F-J", level: "2F", at: [46, 0], approx: true },
+      { id: "2F-H", level: "2F", at: [42, 22], approx: true },
+      { id: "2F-K", level: "2F", at: [42, -22], approx: true }
+    ]
   };
 });

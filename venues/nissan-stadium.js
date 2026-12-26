@@ -127,6 +127,16 @@
     levels: { "1F": { y: 1.2 }, "2F": { y: f2Y0 } },
     blocks,
     meta,
-    gates: []
+    // 入口：東（E 側・-x）／西（W 側・+x）／北（N 側・+z）／南（S 側・-z）四座外周閘門，座標為推估
+    gates: [
+      { id: "East", level: "1F", at: [-86, 0], approx: true },
+      { id: "West", level: "1F", at: [86, 0], approx: true },
+      { id: "North", level: "1F", at: [0, 128], approx: true },
+      { id: "South", level: "1F", at: [0, -128], approx: true },
+      { id: "East", level: "2F", at: [-103, 0], approx: true },
+      { id: "West", level: "2F", at: [103, 0], approx: true },
+      { id: "North", level: "2F", at: [0, 144], approx: true },
+      { id: "South", level: "2F", at: [0, -144], approx: true }
+    ]
   };
 });

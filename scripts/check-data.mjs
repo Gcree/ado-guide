@@ -447,6 +447,12 @@ function checkI18nKey(key, source) {
 }
 
 const scanFiles = ["app.js", "scripts/build.mjs", "shared/render.js"];
+const buildDir = path.join(root, "scripts", "build");
+if (fs.existsSync(buildDir)) {
+  for (const f of fs.readdirSync(buildDir).sort()) {
+    if (f.endsWith(".mjs")) scanFiles.push(`scripts/build/${f}`);
+  }
+}
 const jsDir = path.join(root, "js");
 if (fs.existsSync(jsDir)) {
   for (const f of fs.readdirSync(jsDir).sort()) {

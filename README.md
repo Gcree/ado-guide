@@ -84,7 +84,7 @@ npm run test:ui   # Playwright 畫面與無障礙冒煙測試
 npm run test:venue # 3D 場館頁冒煙測試（需本機 GPU）
 ```
 
-修改 `tools/stage3d/` 後請執行 `npm run stage3d:build` 更新 `assets/stage3d.js`、`assets/venue3d.js` 並一起提交。
+修改 `tools/stage3d/` 後請執行 `npm run stage3d:build` 更新 `assets/venue3d.js` 並一起提交。
 
 ---
 

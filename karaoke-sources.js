@@ -45,11 +45,13 @@
     return String(val).replace(/\{(\d+)\}/g, (_, i) => (args[i] !== undefined ? String(args[i]) : `{${i}}`));
   }
 
-  const PROVIDER_ORDER = Object.freeze([
-    tLabel(PROVIDER_KEY_MULTI),
-    PROVIDER_KEY_AMLL,
-    tLabel(PROVIDER_KEY_LRCLIB)
-  ]);
+  function getProviderOrder() {
+    return Object.freeze([
+      tLabel(PROVIDER_KEY_MULTI),
+      PROVIDER_KEY_AMLL,
+      tLabel(PROVIDER_KEY_LRCLIB)
+    ]);
+  }
 
   const pending = new Map();
   let lruClock = 0;
@@ -1101,7 +1103,10 @@
     DEFAULT_WORKER,
     AMLL_API,
     LRCLIB_API,
-    PROVIDER_ORDER,
+    get PROVIDER_ORDER() {
+      return getProviderOrder();
+    },
+    getProviderOrder,
     to22Id,
     normaliseText,
     stripRuby,

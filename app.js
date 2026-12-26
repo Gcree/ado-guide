@@ -3,17 +3,30 @@
   const SHARED = window.ADO_SHARED || {};
   const SETLIST = window.ADO_SETLIST || {};
   const PENLIGHT = window.ADO_PENLIGHT || {};
+  const SHELL = window.ADO_SHELL || {};
+  const PLAYER = window.ADO_PLAYER || {};
+  const PIP_MOD = window.ADO_PIP || {};
+  const HOME_HERO = window.ADO_HOME_HERO || {};
 
   // ── 語言：<html data-lang> 由建置寫入（zh／en／ja）；文字以中文原文當 key 查 i18n.js 的字典，查不到就顯示中文
   // ROOT：英文、日文版在 /en/、/jp/ 底下，歌詞檔、更新日誌這些共用檔案要往上一層找
   const LANG = document.documentElement.dataset.lang || "zh";
   const ROOT = document.documentElement.dataset.root || "";
   // 這是哪一種頁：home＝首頁（落地頁，沒有歌單）、songs＝歌曲練習頁（songs/，沒有主視覺）；歌曲頁是空的，兩種區塊都有
-  // 歌單從首頁搬到 songs/ 以後，舊的 #songs、#list=…、#…?f=… 連結轉過去，# 後面原封不動帶著
+  // 歌單從首頁搬到 songs/ 以後，舊的 #songs、#list=…、#…?f=… 連結轉過去，# 後面原封不動帶著；
+  // 歌曲獨立頁（只載入 core.css + song.css）收到 #songs 或不帶 ?play=1 的 #list=… 時也直接轉去 songs/，避免把 #home 打開
   const PAGE_KIND = document.documentElement.dataset.page || "";
   const PAGE_SONG = document.documentElement.dataset.song || "", PAGE_TITLE = document.title;
-  const songsPageHash = h => PAGE_KIND === "home" && (/^#(songs$|list=)/.test(h) || /^#[^?]*\?(.*&)?f=/.test(h));
-  const toSongsPage = h => location.replace("songs/" + (h === "#songs" ? "" : h));
+  const hasPlayQuery = h => {
+    const qIdx = h.indexOf("?");
+    return qIdx >= 0 && new URLSearchParams(h.slice(qIdx + 1)).get("play") === "1";
+  };
+  const songsPageHash = h => {
+    if (PAGE_KIND === "home") return /^#(songs$|list=)/.test(h) || /^#[^?]*\?(.*&)?f=/.test(h);
+    if (PAGE_SONG) return !hasPlayQuery(h) && (/^#(songs$|list=)/.test(h) || /^#[^?]*\?(.*&)?f=/.test(h));
+    return false;
+  };
+  const toSongsPage = h => location.replace(new URL("songs/" + (h === "#songs" ? "" : h), document.baseURI));
   // 只換 # 的網址：songs/ 和歌曲頁有 <base href="../">，直接寫 "#x" 會被解析成首頁的網址，要接在這一頁的路徑後面
   const hereHash = h => location.pathname + location.search + h;
   if (songsPageHash(location.hash)) { toSongsPage(location.hash); return; }
@@ -206,7 +219,8 @@
   const lineAct = SHARED.lineAct || (l => l.sing.length ? "sing" : mainAct(l.acts.filter(a => a !== "sing")) || mainAct(l.acts));
   // 提醒文字：有標籤用標籤，有要唱的字就寫出來
   const cueLabel = l => l.call || (l.sing.length ? T("唱「{0}」", l.sing.join(T("」「"))) : l.acts.map(a => ACT[a].name).join(T("、")));
-  const store = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} } };
+  const store = SHELL.store || { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} } };
+  const session = SHELL.session || { get: k => { try { return sessionStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { v == null ? sessionStorage.removeItem(k) : sessionStorage.setItem(k, v); } catch (e) {} } };
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
   // 一拍幾秒：有拍點用拍點；現場版沒有對齊的第一拍時仍用這首的 BPM；都沒有就當每秒 2 拍
   const beatLen = (t, b = beatAt(t)) => b ? b.P : (S && BEAT[S.id] && BEAT[S.id][0] > 0 ? 60 / BEAT[S.id][0] : .5);
@@ -271,7 +285,6 @@
   const emptyEl = document.getElementById("songEmpty");
   const sortBtn = document.getElementById("sortBtn"), sortLabel = document.getElementById("sortLabel");
   // 音樂牆一次全部列出（不分批），清單長度固定，從別頁按上一頁回來瀏覽器捲得回原位
-  const session = { get: k => { try { return sessionStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { sessionStorage.setItem(k, v); } catch (e) {} } };
   let filter = "original", sort = store.get("list-sort") === "cheer" ? "cheer" : "date";
   // 目前排序下的歌曲順序；切換上一首、下一首也照這個
   const ordered = () => sort === "cheer" ? [...SONGS].sort((a, b) => b.cheer - a.cheer || a.no - b.no) : SONGS;
@@ -1563,92 +1576,27 @@
   }
   syncBar();
 
-  // ── 下拉選單（頂欄的漢堡選單：外觀、語言、手燈 App）：點外面、按 Esc 或打開另一個就關；方向鍵在項目間移動 ──
-  const barMenus = [["barMenuBtn", "barMenuPop"]].map(([b, p]) => ({ btn: document.getElementById(b), pop: document.getElementById(p) })).filter(m => m.btn && m.pop);
-  // 藏起來的項目（例如這台電腦用不到的那顆手燈程式下載）不算，方向鍵才不會卡在看不到的項目上
-  const menuItems = m => [...m.pop.querySelectorAll('[role^="menuitem"]')].filter(el => !el.hidden);
-  function closeMenus(except) {
-    barMenus.forEach(m => {
-      if (m === except || m.pop.hidden) return;
-      m.pop.hidden = true;
-      m.btn.setAttribute("aria-expanded", "false");
-    });
-  }
-  barMenus.forEach(m => {
-    m.btn.addEventListener("click", ev => {
-      const open = m.pop.hidden;
-      closeMenus(m);
-      m.pop.hidden = !open;
-      m.btn.setAttribute("aria-expanded", String(open));
-      // 用鍵盤打開（click 的 detail 是 0）時，焦點直接移到目前選中的項目，沒有就第一個
-      if (open && ev.detail === 0) (m.pop.querySelector('[aria-checked="true"]') || menuItems(m)[0]).focus();
-    });
-    m.pop.addEventListener("keydown", ev => {
-      const items = menuItems(m), i = items.indexOf(document.activeElement);
-      if (ev.key === "ArrowDown" || ev.key === "ArrowUp") {
-        ev.preventDefault();
-        items[(i + (ev.key === "ArrowDown" ? 1 : -1) + items.length) % items.length].focus();
-      } else if (ev.key === "Home" || ev.key === "End") {
-        ev.preventDefault();
-        items[ev.key === "Home" ? 0 : items.length - 1].focus();
-      } else if (ev.key === "Tab") closeMenus();
-    });
-    m.pop.addEventListener("click", ev => {
-      if (!ev.target.closest('[role^="menuitem"]')) return;
-      closeMenus();
-      if (ev.detail === 0) m.btn.focus();
-    });
-  });
-  document.addEventListener("click", ev => { if (!ev.target.closest(".menu")) closeMenus(); });
-  document.addEventListener("keydown", ev => {
-    if (ev.key === "Escape" && nextUpState) {
-      const m = barMenus.find(x => !x.pop.hidden);
-      if (!m) { ev.stopPropagation(); cancelNextUp(); return; }
-    }
-    const m = ev.key === "Escape" && barMenus.find(x => !x.pop.hidden);
-    if (!m) return;
-    ev.stopPropagation();
-    closeMenus();
-    m.btn.focus();
-  });
-
-  // ── 外觀：淺色／深色／跟隨系統，記在這台裝置（head 裡的小段程式已經先套過一次） ──
-  const sysLight = matchMedia("(prefers-color-scheme: light)");
-  const themePref = () => { const p = store.get("theme"); return p === "light" || p === "dark" ? p : "system"; };
-  // 手機瀏覽器頂端的顏色跟著頁面底色
-  function syncThemeColor() {
-    const light = document.documentElement.dataset.theme === "light";
-    document.querySelector('meta[name="theme-color"]').content = light ? "#ffffff" : "#070a12";
-  }
-  let pipWin = null, pipEls = null, canvasPip = null, isPipActive = false;
-  let lastPipLine = -2, lastPipGap = -2, lastCanvasGapSig = "", lastPipPlayState = null, lastPipSongNo = -1, lastPipLines = null, lastPipPct = -1;
+  // ── 共用外殼（js/shell.js）：下拉選單、外觀主題切換、PenlightSync 系統偵測 ──
+  let pip = null;
   let nextUpState = null;
-  function applyTheme() {
-    const p = themePref();
-    document.documentElement.dataset.theme = p === "light" || (p === "system" && sysLight.matches) ? "light" : "dark";
-    document.querySelectorAll("[data-theme-pick]").forEach(b => b.setAttribute("aria-checked", String(b.dataset.themePick === p)));
-    syncThemeColor();
-    if (typeof syncPipState === "function") syncPipState();
-  }
-  document.querySelectorAll("[data-theme-pick]").forEach(b => b.addEventListener("click", () => {
-    store.set("theme", b.dataset.themePick === "system" ? null : b.dataset.themePick);
-    transition(applyTheme, "vt-theme");
-  }));
-  if (sysLight.addEventListener) sysLight.addEventListener("change", applyTheme);
-  applyTheme();
+  const shellMenus = SHELL.initMenus({
+    onOpen: m => { if (m.btn.id === "barMenuBtn") loadLampRelease(); },
+    onEscapeNoneOpen: ev => {
+      if (nextUpState) { ev.stopPropagation(); cancelNextUp(); }
+    }
+  });
+  const shellTheme = SHELL.initTheme({
+    onApply: () => { if (pip) pip.syncState(); },
+    onPick: apply => transition(apply, "vt-theme")
+  });
+  const syncThemeColor = shellTheme.syncThemeColor;
 
-  // ── 手燈 App 下載（PenlightSync）：抓最新版本，把下載連結、版本和檔案大小填進選單 ──
+  // ── 手燈 App 下載（PenlightSync）：依作業系統留對應下載鈕，打開選單時才抓最新版本 ──
   const lampDlWinLink = document.getElementById("lampDlWinLink"), lampDlMacLink = document.getElementById("lampDlMacLink");
   const lampDlWinDesc = document.getElementById("lampDlWinDesc"), lampDlMacDesc = document.getElementById("lampDlMacDesc");
-  document.querySelectorAll("[data-lamp-os]").forEach(a => a.addEventListener("click", () => toast(T("✨ 已開始下載 PenlightSync {0} 版！", a.dataset.lampOs === "mac" ? "macOS" : "Windows"))));
-  // 頂欄選單和頁尾都只留這台電腦能用的那一顆下載（iPad 會自稱 Mac，用觸控點數排除）；手機、平板、Linux 兩顆都藏，改顯示說明
-  {
-    const pf = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || "", ua = navigator.userAgent || "";
-    const os = /mac/i.test(pf) && navigator.maxTouchPoints <= 1 ? "mac" : /win/i.test(pf) || /windows nt/i.test(ua) ? "win" : "";
-    document.querySelectorAll("[data-lamp-os]").forEach(a => { a.hidden = a.dataset.lampOs !== os; });
-    document.querySelectorAll("[data-lamp-none]").forEach(el => { el.hidden = !!os; });
-    document.querySelectorAll("[data-lamp-note]").forEach(el => { el.hidden = !os; });
-  }
+  SHELL.initLampOs({
+    onDownload: os => toast(T("✨ 已開始下載 PenlightSync {0} 版！", os === "mac" ? "macOS" : "Windows"))
+  });
   const LAMP_RELEASE_KEY = "penlight-sync-release-v1";
   const LAMP_DL_PREFIX = "https://github.com/Gcree/penlight-sync/releases/download/";
   let lampReleaseLoaded = false;
@@ -1690,9 +1638,6 @@
       })
       .catch(() => { lampReleaseLoaded = false; });
   }
-  // 打開頂欄的漢堡選單時才去抓（手燈 App 的下載連結在選單裡）
-  const barMenuBtnEl = document.getElementById("barMenuBtn");
-  if (barMenuBtnEl) barMenuBtnEl.addEventListener("click", loadLampRelease);
 
   // ── 加入主畫面 Toast（PWA Install Toast） ──
   const pwaToast = document.getElementById("pwaToast");
@@ -2370,83 +2315,13 @@
     lineEls.forEach((el, i) => el.classList.toggle("dim", !!focusAct && !LINES[i].acts.includes(focusAct)));
   });
 
-  // ── niconico 嵌入播放器：包成跟 YT.Player 一樣的方法（getCurrentTime、seekTo、playVideo…），下面的播放邏輯不用分兩套
-  // 只給 YouTube 沒有官方版的歌（songs.js 的 nico）。用 embed.nicovideo.jp 的 postMessage 介面（非官方文件，2026-12 實測）：
-  // 時間單位是毫秒、約每 0.27 秒回報一次目前時間（中間用時鐘補）；playerStatus 1 待機、2 播放、3 暫停、4 播完；不能調速度
-  const NICO_ORIGIN = "https://embed.nicovideo.jp";
-  let nicoSeq = 0;
-  function NicoPlayer(elId, { videoId, startSeconds = 0, autoplay = true, events = {} }) {
-    const pid = String(++nicoSeq);
-    // started：影片真的開始走了沒。還沒開始走之前送 seek 會被吃掉（loadComplete、isVideoMetaDataLoaded、剛回報播放中的那一刻都一樣），
-    // 所以先記在 pendSeek（毫秒），等播放中、回報的時間大於 0 才跳
-    let frame = null, st = -1, cur = 0, curAt = 0, dur = 0, loaded = false, started = false, pendSeek = null, seekT = null, seekAt = 0, pending = null, dead = false, readyFired = false;
-    // 跳轉後一秒內，播放器可能還回報一兩次舊時間：離目標太遠的先不採用，免得歌詞亮的那句跳回去又跳回來
-    const doSeek = ms => { send("seek", { time: Math.round(ms) }); cur = seekT = ms; curAt = seekAt = performance.now(); };
-    const send = (eventName, data) => { if (frame && frame.contentWindow) frame.contentWindow.postMessage(Object.assign({ eventName, playerId: pid, sourceConnectorType: 1 }, data ? { data } : {}), NICO_ORIGIN); };
-    const setSt = v => { if (v === st) return; st = v; if (events.onStateChange) events.onStateChange({ data: v }); };
-    const mount = (id, from, play) => {
-      const old = document.getElementById(elId), f = document.createElement("iframe");
-      f.id = elId; f.title = "niconico"; f.allow = "autoplay; fullscreen; encrypted-media"; f.allowFullscreen = true;
-      f.src = `${NICO_ORIGIN}/watch/${encodeURIComponent(id)}?jsapi=1&playerId=${pid}`;
-      if (old) old.replaceWith(f); frame = f;
-      loaded = false; started = false; pendSeek = from > 0 ? from * 1000 : null; cur = Math.max(0, from) * 1000; curAt = performance.now(); dur = 0; st = -1; pending = { play };
-    };
-    const onMsg = e => {
-      if (dead || e.origin !== NICO_ORIGIN || !frame || e.source !== frame.contentWindow) return;
-      const d = e.data || {}; if (d.playerId && d.playerId !== pid) return;
-      const x = d.data || {};
-      if (d.eventName === "loadComplete") {
-        loaded = true;
-        if (x.videoInfo && x.videoInfo.lengthInSeconds) dur = x.videoInfo.lengthInSeconds * 1000;
-        send("commentVisibilityChange", { commentVisibility: false });   // 彈幕會蓋住畫面，練歌時先關掉
-        const pd = pending; pending = null;
-        if (!readyFired) { readyFired = true; setSt(5); if (events.onReady) events.onReady({ target: api }); }
-        else setSt(5);
-        if (pd && pd.play) send("play");
-      } else if (d.eventName === "playerMetadataChange") {
-        if (x.duration > 0) dur = x.duration;
-        if (!started && st === 1 && x.currentTime > 0) { started = true; if (pendSeek != null) { doSeek(pendSeek); pendSeek = null; return; } }
-        // 還沒跳到要的位置前，播放器回報的是舊時間：不要拿來蓋掉
-        if (pendSeek != null || !Number.isFinite(x.currentTime)) return;
-        if (seekT != null && performance.now() - seekAt < 1200 && Math.abs(x.currentTime - seekT) > 1500) return;
-        seekT = null; cur = x.currentTime; curAt = performance.now();
-      } else if (d.eventName === "playerStatusChange" || d.eventName === "statusChange") {
-        const ps = x.playerStatus;
-        if (d.eventName === "statusChange" && ps === 2 && x.seekStatus) setSt(3);
-        else if (ps === 2) setSt(1);
-        else if (ps === 3) setSt(2);
-        else if (ps === 4) setSt(0);
-      } else if (d.eventName === "error") {
-        if (events.onError) events.onError({ data: x });
-      }
-    };
-    addEventListener("message", onMsg);
-    const api = {
-      kind: "nico",
-      // 兩次回報之間用時鐘補；最多補 0.4 秒（緩衝卡住時回報的時間不動，不要一直往前算）
-      getCurrentTime: () => { const t = cur + (st === 1 ? Math.min(400, performance.now() - curAt) : 0); return Math.max(0, dur ? Math.min(dur, t) : t) / 1000; },
-      getDuration: () => dur / 1000,
-      getPlayerState: () => st,
-      seekTo: sec => { const ms = Math.max(0, sec) * 1000; cur = ms; curAt = performance.now(); if (started) doSeek(ms); else pendSeek = ms; },
-      playVideo: () => { if (loaded) send("play"); else if (pending) pending.play = true; },
-      pauseVideo: () => { if (loaded) send("pause"); else if (pending) pending.play = false; },
-      mute: () => send("mute", { mute: true }),
-      unMute: () => send("mute", { mute: false }),
-      setPlaybackRate: () => {},
-      loadVideoById: o => { const id = typeof o === "string" ? o : o.videoId; mount(id, (o && o.startSeconds) || 0, true); },
-      cueVideoById: o => { const id = typeof o === "string" ? o : o.videoId; mount(id, (o && o.startSeconds) || 0, false); },
-      destroy: () => { dead = true; removeEventListener("message", onMsg); if (frame) frame.remove(); frame = null; }
-    };
-    mount(videoId, startSeconds, autoplay);
-    return api;
-  }
-  const specVid = spec => (spec && (spec.yt || spec.nico)) || "";
-  const specKind = spec => spec && !spec.yt && spec.nico ? "nico" : "yt";
-  const playerKind = () => player && player.kind === "nico" ? "nico" : "yt";
+  // ── 播放器模組（js/player.js）：niconico 嵌入、影片規格純函式與 YouTube 載入 ──
+  const { specVid, specKind, playerKind: playerKindOf, activeVideoSpec: specFor, isClipSpec, activeVideoKey, activeVideoUrl, buildLoadOpts, NicoPlayer, createYTLoader, createClipController } = PLAYER;
+  const playerKind = () => playerKindOf(player);
 
   // 播放：同 Vaundy 版，YouTube 播放器只建立一次，換歌用 cueVideoById 換影片
   // 直接點開檔案（file://）時瀏覽器不送來源網址，YouTube 會拒絕嵌入，所以改顯示提示
-  let player = null, ready = false, vid = "", readyTimer = 0, playerRetries = 0, ytScriptEl = null, START = 0, muteTimer = 0, vloadTimer = 0;
+  let player = null, ready = false, vid = "", readyTimer = 0, playerRetries = 0, START = 0, muteTimer = 0, vloadTimer = 0;
   // 換語系前是暫停的：新語言的頁面接著同一秒，但播放器一準備好或一開始播就停住（ADO_HANDOFF.restore 設的，開別首歌時清掉）
   let resumePaused = false;
   const vstatus = document.getElementById("vstatus"), vmsg = document.getElementById("vmsg"), vload = document.getElementById("vload");
@@ -2462,40 +2337,8 @@
     return TOOL["prefer-live"] ? "live" : "mv";
   }
 
-  function activeVideoSpec(s = S, src = currentVideoSource(s)) {
-    if (!s) return { yt: "", nico: "", start: 0, end: 0 };
-    if (src === "live" && s.liveVideo) {
-      const st = Number.isFinite(s.liveVideo.start) && s.liveVideo.start > 0 ? s.liveVideo.start : 0;
-      const en = Number.isFinite(s.liveVideo.end) && s.liveVideo.end > st ? s.liveVideo.end : 0;
-      return { yt: s.liveVideo.yt || "", nico: "", start: st, end: en };
-    }
-    return { yt: s.yt || "", nico: s.yt ? "" : s.nico || "", start: 0, end: 0 };
-  }
-
-  function isClipSpec(spec) {
-    return Boolean(spec && spec.yt && spec.end > spec.start);
-  }
-
-  function activeVideoKey(spec) {
-    return specVid(spec) ? `${specVid(spec)}:${spec.start}:${spec.end}` : "";
-  }
-
-  function activeVideoUrl(spec) {
-    if (!specVid(spec)) return "";
-    if (specKind(spec) === "nico") return `https://www.nicovideo.jp/watch/${spec.nico}`;
-    return `https://www.youtube.com/watch?v=${spec.yt}${spec.start > 0 ? `&t=${Math.floor(spec.start)}s` : ""}`;
-  }
-
-  function buildLoadOpts(spec, relStart = 0) {
-    const startSeconds = spec.start + Math.max(0, relStart);
-    return spec.end > spec.start
-      ? { videoId: spec.yt, startSeconds, endSeconds: spec.end }
-      : { videoId: spec.yt, startSeconds };
-  }
-
-  function activeVideoId(s = S) {
-    return specVid(activeVideoSpec(s));
-  }
+  const activeVideoSpec = (s = S, src = currentVideoSource(s)) => specFor(s, src);
+  const activeVideoId = (s = S) => specVid(activeVideoSpec(s));
 
   function updateVideoSourceUi() {
     const pill = document.getElementById("videoSourcePill");
@@ -2681,143 +2524,26 @@
     const spec = activeVideoSpec(S);
     try { return ready && !!vid && vid === activeVideoKey(spec) && [1, 3].includes(player.getPlayerState()); } catch (e) { return false; }
   };
-  // 合輯片段（LIVE_VIDEOS start/end）區間鎖定與單曲迷你控制列
-  const clipBarEl = document.getElementById("clipBar");
-  const clipPlayEl = document.getElementById("clipPlay");
-  const clipReplayEl = document.getElementById("clipReplay");
-  const clipRangeEl = document.getElementById("clipRange");
-  const clipTimeEl = document.getElementById("clipTime");
-  const clipIcoPlay = clipPlayEl ? clipPlayEl.querySelector(".ico-play") : null;
-  const clipIcoPause = clipPlayEl ? clipPlayEl.querySelector(".ico-pause") : null;
-  let clipEndedFlag = false;
-  let clipGuardGraceUntil = 0;
-  let clipGuardToastAt = 0;
-  let clipDragging = false;
-  let lastClipTimeText = "";
-  let lastClipPlaying = null;
-
-  function resetClipGuard(graceMs = 1200) {
-    clipEndedFlag = false;
-    clipGuardGraceUntil = performance.now() + graceMs;
-  }
-
-  function showClipGuardToast() {
-    const nowMs = performance.now();
-    if (nowMs - clipGuardToastAt < 4000) return;
-    clipGuardToastAt = nowMs;
-    toast(T("已鎖定在本曲片段內"));
-  }
-
-  function guardClip() {
-    if (!ready || !player || !S || songV.hidden || !vid) return;
-    const spec = activeVideoSpec(S);
-    if (!isClipSpec(spec) || vid !== activeVideoKey(spec)) return;
-    let st = -1, raw = 0;
-    try {
-      st = player.getPlayerState();
-      raw = player.getCurrentTime() || 0;
-    } catch (e) { return; }
-    if (st !== 1) return;
-    const nowMs = performance.now();
-    if (nowMs < clipGuardGraceUntil) return;
-
-    if (raw < spec.start - 0.8) {
-      resetClipGuard(1000);
-      try { player.seekTo(spec.start, true); } catch (e) {}
-      showClipGuardToast();
-    } else if (raw > spec.end + 2.5) {
-      resetClipGuard(1000);
-      try { player.seekTo(spec.start, true); } catch (e) {}
-      showClipGuardToast();
-    } else if (raw >= spec.end - 0.15) {
-      if (!clipEndedFlag) {
-        clipEndedFlag = true;
-        try { player.pauseVideo(); } catch (e) {}
-        ended();
-      }
-    } else if (clipEndedFlag && raw < spec.end - 1) {
-      clipEndedFlag = false;
-    }
-  }
-
-  function setClipRangeVisual(val, dur) {
-    if (!clipRangeEl) return;
-    const pct = dur > 0 ? Math.max(0, Math.min(100, (val / dur) * 100)) : 0;
-    clipRangeEl.style.setProperty("--clip-pct", `${pct.toFixed(2)}%`);
-  }
-
-  function updateClipBar(t, playing) {
-    if (!clipBarEl) return;
-    const spec = S && !songV.hidden ? activeVideoSpec(S) : null;
-    const show = isClipSpec(spec);
-    if (clipBarEl.hidden !== !show) clipBarEl.hidden = !show;
-    if (!show) return;
-
-    const dur = Math.max(1, spec.end - spec.start);
-    const clamped = Math.max(0, Math.min(dur, Number.isFinite(t) ? t : 0));
-    if (playing !== lastClipPlaying) {
-      lastClipPlaying = playing;
-      if (clipIcoPlay) clipIcoPlay.hidden = playing;
-      if (clipIcoPause) clipIcoPause.hidden = !playing;
-      if (clipPlayEl) {
-        const lbl = T(playing ? "暫停" : "播放");
-        clipPlayEl.setAttribute("aria-label", lbl);
-        clipPlayEl.title = lbl;
-      }
-    }
-    if (clipRangeEl && !clipDragging) {
-      const maxStr = String(dur);
-      if (clipRangeEl.max !== maxStr) clipRangeEl.max = maxStr;
-      clipRangeEl.value = clamped.toFixed(1);
-      setClipRangeVisual(clamped, dur);
-    }
-    if (clipTimeEl && !clipDragging) {
-      const txt = `${fmt(clamped)} / ${fmt(dur)}`;
-      if (txt !== lastClipTimeText) {
-        lastClipTimeText = txt;
-        clipTimeEl.textContent = txt;
-      }
-    }
-  }
-
-  if (clipPlayEl) {
-    clipPlayEl.addEventListener("click", () => {
-      if (isPlaying()) pause();
-      else play();
-    });
-  }
-  if (clipReplayEl) {
-    clipReplayEl.addEventListener("click", () => {
-      seek(0);
-    });
-  }
-  if (clipRangeEl) {
-    const startDrag = () => { clipDragging = true; };
-    const commitDrag = () => {
-      if (!clipDragging) return;
-      clipDragging = false;
-      const v = parseFloat(clipRangeEl.value);
-      if (Number.isFinite(v)) seek(v);
-    };
-    clipRangeEl.addEventListener("pointerdown", startDrag);
-    clipRangeEl.addEventListener("touchstart", startDrag, { passive: true });
-    clipRangeEl.addEventListener("input", () => {
-      const dur = DUR();
-      const v = Math.max(0, Math.min(dur, parseFloat(clipRangeEl.value) || 0));
-      setClipRangeVisual(v, dur);
-      if (clipTimeEl) {
-        lastClipTimeText = `${fmt(v)} / ${fmt(dur)}`;
-        clipTimeEl.textContent = lastClipTimeText;
-      }
-    });
-    clipRangeEl.addEventListener("change", () => {
-      clipDragging = false;
-      const v = parseFloat(clipRangeEl.value);
-      if (Number.isFinite(v)) seek(v);
-    });
-    clipRangeEl.addEventListener("pointerup", commitDrag);
-    clipRangeEl.addEventListener("pointercancel", () => { clipDragging = false; });
-  }
+  // 合輯片段（LIVE_VIDEOS start/end）區間鎖定與單曲迷你控制列（js/player.js）
+  const clipCtrl = createClipController({
+    T, fmt,
+    getSong: () => S,
+    isSongVisible: () => !songV.hidden,
+    isReady: () => ready,
+    getPlayer: () => player,
+    getVid: () => vid,
+    getSpec: () => activeVideoSpec(S),
+    getDur: () => DUR(),
+    isPlaying: () => isPlaying(),
+    play: () => play(),
+    pause: () => pause(),
+    seek: t => seek(t),
+    ended: () => ended(),
+    toast
+  });
+  const resetClipGuard = graceMs => clipCtrl.resetGuard(graceMs);
+  const guardClip = () => clipCtrl.guard();
+  const updateClipBar = (t, playing) => clipCtrl.update(t, playing);
 
   function play() {
     cancelNextUp();
@@ -2827,7 +2553,7 @@
       if (isClipSpec(spec)) {
         const raw = player.getCurrentTime() || 0;
         const st = player.getPlayerState();
-        if (st === 0 || clipEndedFlag || raw < spec.start - 0.5 || raw >= spec.end - 0.25) {
+        if (st === 0 || clipCtrl.isEnded() || raw < spec.start - 0.5 || raw >= spec.end - 0.25) {
           resetClipGuard(1000);
           player.seekTo(spec.start, true);
         }
@@ -3012,7 +2738,7 @@
           vid = activeVideoKey(spec);
           createPlayer(spec, true);
         } else {
-          if (ytScriptEl) { ytScriptEl.remove(); ytScriptEl = null; }
+          ytLoader.resetScript();
           if (typeof reloadYT === "function") reloadYT();
           scheduleReadyCheck();
         }
@@ -3078,19 +2804,19 @@
             if (isClipSpec(spec) && vid === activeVideoKey(spec)) {
               try {
                 const raw = player.getCurrentTime() || 0;
-                if (clipEndedFlag && (raw < spec.start - 0.8 || raw >= spec.end - 0.25)) {
+                if (clipCtrl.isEnded() && (raw < spec.start - 0.8 || raw >= spec.end - 0.25)) {
                   resetClipGuard(1000);
                   player.seekTo(spec.start, true);
                 }
               } catch (err) {}
             } else {
-              clipEndedFlag = false;
+              clipCtrl.setEnded(false);
             }
           }
           else if (e.data === 5) applyRate();
           if (e.data === 0) {
-            if (!clipEndedFlag) {
-              clipEndedFlag = true;
+            if (!clipCtrl.isEnded()) {
+              clipCtrl.setEnded(true);
               ended();
             }
           }
@@ -3127,7 +2853,7 @@
     if (player && playerKind() !== specKind(targetSpec)) resetPlayer();
     if (specKind(targetSpec) !== "nico" && (!window.YT || !YT.Player)) {
       if (navigator.onLine && location.protocol !== "file:") {
-        if (!ytScriptEl && typeof reloadYT === "function") reloadYT();
+        if (!ytLoader.hasScript() && typeof reloadYT === "function") reloadYT();
         scheduleReadyCheck();
       }
       return;
@@ -3246,60 +2972,30 @@
   };
   if (unmutePill) unmutePill.addEventListener("click", unmuteOnTap);
   ["click", "keydown"].forEach(t => document.addEventListener(t, unmuteOnTap, true));
-  let reloadYT = null;
-  if (location.protocol === "file:") {
-    videoMsg(T("直接點開檔案時 YouTube 不允許嵌入播放。請改用資料夾裡的「開啟網站.command」，或放上 GitHub Pages 再看。"));
-  } else {
-    // 離線時（加到主畫面、在場館收不到訊號）影片播不了，先說清楚；連回網路就重新載入播放器
-    const OFFLINE = T("離線中：影片要連上網路才能播，歌詞和應援重點照樣可以看。");
-    const loadYT = () => {
-      if ((window.YT && YT.Player) || ytScriptEl) return;
-      const yts = document.createElement("script");
-      ytScriptEl = yts;
-      yts.src = "https://www.youtube.com/iframe_api";
-      yts.onload = () => { if (ytScriptEl === yts) ytScriptEl = null; };
-      yts.onerror = () => {
-        if (ytScriptEl === yts) ytScriptEl = null;
-        yts.remove();
-        if (S && !songV.hidden && !activeVideoId(S)) return;
-        if (!navigator.onLine) videoMsg(OFFLINE);
-        else if (S && !songV.hidden && playerRetries < 2) scheduleReadyCheck();
-        else videoMsg(T("無法載入 YouTube 播放器，請到 YouTube 觀看。"));
-      };
-      document.head.appendChild(yts);
-    };
-    reloadYT = loadYT;
-    window.onYouTubeIframeAPIReady = () => { loadVideo(); };
-    if (!navigator.onLine) videoMsg(OFFLINE);
-    addEventListener("online", () => {
+  const ytLoader = createYTLoader({
+    T,
+    videoMsg,
+    onApiReady: () => { loadVideo(); },
+    hasNoVideoOnScreen: () => Boolean(S && !songV.hidden && !activeVideoId(S)),
+    canRetry: () => Boolean(S && !songV.hidden && playerRetries < 2),
+    scheduleReadyCheck,
+    onOnline: loadYT => {
       if (!ready && S && !songV.hidden) {
         playerRetries = 0;
         if (activeVideoId(S)) { videoMsg(T("正在載入影片…"), true); scheduleReadyCheck(); }
         if (specKind(activeVideoSpec(S)) !== "nico") loadYT();
       }
-    });
-    addEventListener("offline", () => { if (!ready && !(S && !songV.hidden && !activeVideoId(S))) { clearTimeout(readyTimer); videoMsg(OFFLINE); } });
-  }
-  // 離線用的 Service Worker：只有建置過的網站才有 sw.js；ROOT 讓英文、日文版也註冊到網站根目錄
-  if (LYV && "serviceWorker" in navigator) {
-    const hadSwController = Boolean(navigator.serviceWorker.controller);
-    let swUpdateNotified = false;
-    navigator.serviceWorker.addEventListener("controllerchange", () => {
-      if (hadSwController && !swUpdateNotified) {
-        swUpdateNotified = true;
-        showUpdateToast();
+    },
+    onOffline: OFFLINE => {
+      if (!ready && !(S && !songV.hidden && !activeVideoId(S))) {
+        clearTimeout(readyTimer);
+        videoMsg(OFFLINE);
       }
-    });
-    addEventListener("load", () => navigator.serviceWorker.register(
-      new URL(ROOT + "sw.js", document.baseURI).href,
-      { scope: new URL(ROOT || "./", document.baseURI).pathname }
-    ).catch(() => {}));
-  }
-  // 本機直接開原始檔時：同網址以前跑過建置版留下的 Service Worker 會一直給舊的 style.css／app.js，清掉
-  else if ("serviceWorker" in navigator) {
-    navigator.serviceWorker.getRegistrations().then(rs => rs.forEach(r => r.unregister())).catch(() => {});
-    if (window.caches) caches.keys().then(ks => ks.filter(k => k.startsWith("ado-")).forEach(k => caches.delete(k))).catch(() => {});
-  }
+    }
+  });
+  const reloadYT = ytLoader.loadYT;
+  // 離線用的 Service Worker（js/shell.js）：正式建置註冊 sw.js 並顯示更新提示；本機開原始檔時清掉殘留 SW
+  SHELL.registerSw({ enabled: Boolean(LYV), root: ROOT, onUpdate: showUpdateToast, unregisterInDev: true });
 
   function openSong(s, t = 0) {
     if (window.ADO_PREVIEW) ADO_PREVIEW.stop();
@@ -3351,7 +3047,7 @@
     paintRelated(s);
     loadVideo();
     updateAmbientColors(s);
-    if (!hasDocPip()) prepCanvasPip();
+    if (pip) pip.prepare();
     ensureFrame();
   }
   // 歌詞相關的部分：歌詞檔載好後會再跑一次
@@ -4206,7 +3902,7 @@
     document.querySelectorAll("[data-opt]").forEach(b => b.setAttribute("aria-pressed", !!OPT[b.dataset.opt]));
     document.querySelectorAll("[data-size]").forEach(b => b.setAttribute("aria-pressed", b.dataset.size === OPT.size));
     document.querySelectorAll("[data-sing-only]").forEach(b => b.setAttribute("aria-pressed", OPT.sing));
-    if (typeof syncPipState === "function") syncPipState();
+    if (pip) pip.syncState();
   }
   const singOnly = document.getElementById("singOnly");
   const setOpt = (k, v) => {
@@ -4698,646 +4394,26 @@
 
   if (toolImmersive) toolImmersive.addEventListener("click", toggleImmersive);
 
-  // ── 歌詞子母畫面小窗 (Lyrics Document Picture-in-Picture & Fallback) ──
-  const stripFurigana = s => (s || "").replace(/([\u4e00-\u9fff々〆ヵヶ]+)[(（]([\u3040-\u30ffー]+)[)）]/g, "$1");
-  const toolPipBtn = document.getElementById("toolPipBtn");
-  const toolPipMenuBtn = document.getElementById("toolPipMenuBtn");
-
-  const PIP_STYLES = `
-    html, body {
-      width: 100%; height: 100%; margin: 0; overflow: hidden;
-      background: var(--ground, #04060c); color: var(--text, #f8fafc);
-      font-family: var(--font, system-ui, -apple-system, sans-serif);
-      user-select: none;
-    }
-    [hidden] { display: none !important; }
-    .document-pip {
-      box-sizing: border-box; position: relative;
-      display: flex !important; flex-direction: column; gap: 0;
-      width: 100%; height: 100%; min-height: 100%; padding: 0;
-      overflow: hidden; background: var(--ground, #04060c);
-      color: var(--text, #f8fafc);
-    }
-    .document-pip .pip-progress {
-      position: absolute; inset: 0 0 auto; z-index: 2; height: 3px;
-      overflow: hidden; background: var(--surface, #121829);
-      pointer-events: none;
-    }
-    .document-pip .pip-progress-fill {
-      position: absolute; inset: 0 auto 0 0; width: 100%;
-      background: var(--accent, #02b4f5);
-      transform: scaleX(0); transform-origin: left center;
-      transition: transform .1s linear;
-      box-shadow: 0 0 8px var(--accent, #02b4f5);
-    }
-    .document-pip .pip-controls {
-      flex: none; display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px;
-      align-items: center; gap: 8px; min-width: 0; min-height: 64px;
-      padding: 12px 18px 4px; box-sizing: border-box;
-    }
-    .document-pip .pip-track-controls {
-      display: flex; align-items: center; min-width: 0; height: 44px;
-      overflow: hidden; border-radius: 999px;
-      background: var(--surface, #121829);
-      border: 1px solid var(--line, rgba(255, 255, 255, 0.1));
-    }
-    .document-pip .pip-song-label {
-      flex: 1 1 auto; min-width: 0; height: 44px; display: flex;
-      align-items: center; justify-content: center; gap: 8px; padding: 0 6px;
-    }
-    .document-pip .pip-song-number {
-      flex: none; color: var(--accent, #02b4f5); font-size: 13px;
-      font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap;
-    }
-    .document-pip .pip-title {
-      min-width: 0; overflow: hidden; color: var(--text, #f8fafc);
-      font-size: 14.5px; font-weight: 600; line-height: 1.35;
-      text-overflow: ellipsis; white-space: nowrap;
-    }
-    .document-pip .pip-action {
-      width: 44px; min-width: 44px; height: 44px; min-height: 44px;
-      display: inline-flex; align-items: center; justify-content: center;
-      padding: 0; border: 0; border-radius: 50%;
-      background: var(--surface, #121829);
-      border: 1px solid var(--line, rgba(255, 255, 255, 0.1));
-      color: var(--text, #f8fafc); font: inherit; cursor: pointer;
-      transition: background .15s, border-color .15s, color .15s;
-    }
-    .document-pip .pip-controls > .pip-action { flex: none; }
-    .document-pip .pip-track-controls .pip-action {
-      width: 36px; min-width: 36px; height: 36px; min-height: 36px;
-      margin: 4px; background: transparent; border: 0;
-      color: var(--muted, #94a3b8);
-    }
-    .document-pip .pip-action:hover {
-      background: var(--raised, #1a2238); color: var(--accent, #02b4f5);
-      border-color: var(--accent, #02b4f5);
-    }
-    .document-pip .pip-action svg {
-      flex: none; width: 18px; height: 18px; fill: none;
-      stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
-    }
-    .document-pip .pip-lyrics {
-      flex: 1 1 auto; display: flex; flex-direction: column; justify-content: center;
-      min-height: 0; overflow: hidden; padding: 0 18px 8px;
-    }
-    .document-pip .pip-line-group { min-width: 0; }
-    .document-pip .pip-current-line, .document-pip .pip-next-line { min-width: 0; }
-    .document-pip .pip-empty {
-      margin: 0; padding: 12px 9px; border-radius: 8px;
-      color: var(--muted, #94a3b8); font-size: 13.5px; line-height: 1.45; text-align: center;
-    }
-    .document-pip .ln {
-      width: 100%; box-sizing: border-box; display: flex; flex-direction: column;
-      align-items: flex-start; gap: 3px; margin: 0; padding: 6px 12px;
-      border-radius: 10px; background: transparent; color: var(--text, #f8fafc);
-      cursor: default; pointer-events: none; text-align: left;
-      border-left: 3px solid transparent;
-    }
-    .document-pip .pip-current-line .ln {
-      min-height: 52px; border-left: 3px solid var(--accent, #02b4f5);
-      background: color-mix(in srgb, var(--text, #fff) 6%, transparent);
-    }
-    .document-pip .pip-current-line .ja {
-      font-size: clamp(15px, 3.8vw, 19px); font-weight: 700; line-height: 1.35; color: var(--text, #f8fafc);
-    }
-    .document-pip .pip-current-line .ja ruby { ruby-position: over; }
-    .document-pip .pip-current-line .ja rt { font-size: 10px; color: var(--faint, #64748b); font-weight: normal; }
-    .document-pip .pip-current-line .zh {
-      font-size: clamp(12px, 2.8vw, 14px); color: var(--muted, #94a3b8); line-height: 1.3;
-    }
-    .document-pip .pip-next-line { margin-top: 4px; opacity: .52; }
-    .document-pip .pip-next-line .ln { padding: 4px 12px; }
-    .document-pip .pip-next-line .ja {
-      font-size: clamp(11.5px, 2.7vw, 13.5px); line-height: 1.3; color: var(--muted, #94a3b8);
-    }
-    .document-pip .pip-next-line .zh {
-      font-size: clamp(10.5px, 2.4vw, 12px); color: var(--faint, #64748b); line-height: 1.3;
-    }
-    .document-pip .acts { display: flex; align-items: center; gap: 6px; margin-top: 2px; }
-    .document-pip .acts svg { width: 14px; height: 14px; }
-    .document-pip .call { font-size: 11px; padding: 1px 6px; border-radius: 999px; margin-left: 6px; }
-    .document-pip .gap-node {
-      display: flex; align-items: center; gap: 10px; padding: 8px 12px;
-      border-radius: 10px; border-left: 3px solid var(--accent, #02b4f5);
-      background: color-mix(in srgb, var(--text, #fff) 6%, transparent);
-    }
-    .document-pip .gap-node.charge { border-left-color: var(--act, #ffd84a); }
-    .document-pip .gap-badge { display: inline-flex; align-items: baseline; gap: 3px; font-variant-numeric: tabular-nums; color: var(--text, #f8fafc); }
-    .document-pip .gap-badge b { font-size: 20px; font-weight: 800; line-height: 1; }
-    .document-pip .gap-track { flex: 1; height: 5px; border-radius: 2px; background: rgba(255,255,255,.14); overflow: hidden; }
-    .document-pip .gap-track i { display: block; height: 100%; background: var(--act, var(--accent, #02b4f5)); transform-origin: 0 50%; }
-    .document-pip .gap-beats { display: flex; flex: 1; gap: 5px; }
-    .document-pip .gap-beats i { width: 14px; height: 10px; border-radius: 2px; background: rgba(255,255,255,.14); }
-    .document-pip .gap-beats i.on { background: var(--act, var(--accent, #02b4f5)); box-shadow: 0 0 8px var(--act, var(--accent, #02b4f5)); }
-    .document-pip .gap-next { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 6px; color: var(--act, var(--accent, #02b4f5)); background: color-mix(in srgb, var(--act, var(--accent, #02b4f5)) 18%, transparent); }
-    .document-pip .gap-next svg { width: 14px; height: 14px; }
-  `;
-
-  function copyStylesToPip(targetDoc) {
-    document.querySelectorAll('link[rel="stylesheet"]').forEach(l => {
-      const s = targetDoc.createElement("link");
-      s.rel = "stylesheet";
-      s.href = l.href;
-      targetDoc.head.appendChild(s);
-    });
-    document.querySelectorAll("style").forEach(st => {
-      targetDoc.head.appendChild(st.cloneNode(true));
-    });
-    const extra = targetDoc.createElement("style");
-    extra.textContent = PIP_STYLES;
-    targetDoc.head.appendChild(extra);
-  }
-
-  function copySvgIconsToPip(targetDoc) {
-    const sprite = document.querySelector("body > svg");
-    if (sprite) {
-      targetDoc.body.appendChild(sprite.cloneNode(true));
-    }
-  }
-
-  function updatePipButtonStates(active) {
-    isPipActive = active;
-    [toolPipBtn, toolPipMenuBtn].forEach(b => {
-      if (b) b.setAttribute("aria-pressed", active ? "true" : "false");
-    });
-  }
-
-  function syncPipState() {
-    if (!pipWin || pipWin.closed) return;
-    const doc = pipWin.document;
-    doc.documentElement.lang = document.documentElement.lang || "zh-Hant-TW";
-    if (document.documentElement.dataset.theme) {
-      doc.documentElement.dataset.theme = document.documentElement.dataset.theme;
-    } else {
-      delete doc.documentElement.dataset.theme;
-    }
-    const mainEl = pipEls ? pipEls.main : doc.querySelector("main.document-pip");
-    if (mainEl) {
-      mainEl.classList.toggle("hide-ja", !OPT.ja);
-      mainEl.classList.toggle("hide-kana", !OPT.kana);
-      mainEl.classList.toggle("hide-zh", !OPT.zh);
-      mainEl.classList.toggle("karaoke", !!OPT.karaoke);
-      if (!OPT.karaoke && pipEls && pipEls.curKs) {
-        pipEls.curKs.forEach(k => k.classList.remove("lit"));
-      }
-    }
-  }
-
-  async function openDocPip() {
-    if (pipWin && !pipWin.closed) {
-      pipWin.close();
-      pipWin = null;
-      pipEls = null;
-      updatePipButtonStates(false);
-      return;
-    }
-
-    try {
-      pipWin = await window.documentPictureInPicture.requestWindow({
-        width: 450,
-        height: 225
-      });
-    } catch (err) {
-      pipWin = null;
-      pipEls = null;
-      // requestWindow 失敗通常已用掉這次點擊的授權，授權還在才試備援，不然備援一定被擋
-      if (navigator.userActivation && navigator.userActivation.isActive) {
-        console.warn("documentPictureInPicture failed, falling back to Canvas PiP:", err);
-        return openCanvasPip();
-      }
-      // 這台瀏覽器的新式小窗不能用：之後改走畫布備援，先把影片準備好讓下一次點擊直接成功
-      console.warn("documentPictureInPicture failed:", err);
-      docPipFailed = true;
-      prepCanvasPip();
-      toast(document.pictureInPictureEnabled ? T("無法開啟歌詞小窗，請再按一次") : T("您的瀏覽器不支援子母畫面 (Picture-in-Picture) 功能"));
-      return;
-    }
-
-    updatePipButtonStates(true);
-    lastPipLine = -2;
-    lastPipGap = -2;
-    lastCanvasGapSig = "";
-    lastPipPlayState = null;
-    lastPipSongNo = -1;
-    lastPipLines = null;
-    lastPipPct = -1;
-
-    pipWin.addEventListener("pagehide", () => {
-      pipWin = null;
-      pipEls = null;
-      updatePipButtonStates(false);
-    });
-
-    const doc = pipWin.document;
-    doc.documentElement.lang = document.documentElement.lang || "zh-Hant-TW";
-    doc.title = `${T("歌詞小窗")}｜${S ? S.ja : T("Ado 應援指南")}`;
-
-    copyStylesToPip(doc);
-    copySvgIconsToPip(doc);
-
-    const mainEl = doc.createElement("main");
-    mainEl.className = "document-pip song-page";
-    mainEl.innerHTML = `
-      <div class="pip-progress" role="progressbar" aria-label="${esc(T("播放進度"))}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
-        <span class="pip-progress-fill"></span>
-      </div>
-      <header class="pip-controls" aria-label="${esc(T("字幕窗控制"))}">
-        <button type="button" class="pip-action pip-return" title="${esc(T("返回主頁"))}" aria-label="${esc(T("返回主頁"))}">
-          <svg viewBox="0 0 24 24"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
-        </button>
-        <div class="pip-track-controls" role="group" aria-label="${esc(T("切換歌曲"))}">
-          <button type="button" class="pip-action pip-prev" title="${esc(T("上一首"))}" aria-label="${esc(T("上一首"))}">
-            <svg viewBox="0 0 24 24"><path d="M14 6l-6 6 6 6"/></svg>
-          </button>
-          <div class="pip-song-label" aria-live="polite">
-            <span class="pip-song-number"></span>
-            <span class="pip-title"></span>
-          </div>
-          <button type="button" class="pip-action pip-next" title="${esc(T("下一首"))}" aria-label="${esc(T("下一首"))}">
-            <svg viewBox="0 0 24 24"><path d="M10 6l6 6-6 6"/></svg>
-          </button>
-        </div>
-        <button type="button" class="pip-action pip-play" title="${esc(T("播放"))}" aria-label="${esc(T("播放主頁影片"))}">
-          <svg class="icon-play" viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"/></svg>
-          <svg class="icon-pause" viewBox="0 0 24 24" style="display:none"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
-        </button>
-      </header>
-      <section class="pip-lyrics" aria-label="${esc(T("同步歌詞"))}">
-        <div class="pip-line-group pip-current-group">
-          <div class="pip-current-line"></div>
-        </div>
-        <div class="pip-line-group pip-next-group">
-          <div class="pip-next-line"></div>
-        </div>
-      </section>
-    `;
-    doc.body.appendChild(mainEl);
-
-    const playBtn = mainEl.querySelector(".pip-play");
-    pipEls = {
-      main: mainEl,
-      progressBar: mainEl.querySelector(".pip-progress"),
-      fill: mainEl.querySelector(".pip-progress-fill"),
-      noEl: mainEl.querySelector(".pip-song-number"),
-      titleEl: mainEl.querySelector(".pip-title"),
-      playBtn,
-      playSvg: playBtn.querySelector(".icon-play"),
-      pauseSvg: playBtn.querySelector(".icon-pause"),
-      curContainer: mainEl.querySelector(".pip-current-line"),
-      nextContainer: mainEl.querySelector(".pip-next-line"),
-      nextGroup: mainEl.querySelector(".pip-next-group"),
-      curKs: []
-    };
-    syncPipState();
-
-    mainEl.querySelector(".pip-return").addEventListener("click", () => {
-      try { window.focus(); } catch (e) {}
-    });
-    mainEl.querySelector(".pip-prev").addEventListener("click", () => {
-      const prev = document.getElementById("prevSong");
-      if (prev && prev.getAttribute("href")) prev.click();
-    });
-    mainEl.querySelector(".pip-next").addEventListener("click", () => {
-      const next = document.getElementById("nextSong");
-      if (next && next.getAttribute("href")) next.click();
-    });
-    playBtn.addEventListener("click", () => {
-      if (isPlaying()) pause(); else play();
-    });
-
-    updatePip();
-  }
-
-  function stopCanvasPip() {
-    if (!canvasPip) return;
-    try { canvasPip.video.pause(); } catch (e) {}
-    try {
-      const stream = canvasPip.video.srcObject;
-      if (stream && typeof stream.getTracks === "function") {
-        stream.getTracks().forEach(tr => tr.stop());
-      }
-      canvasPip.video.srcObject = null;
-      canvasPip.video.remove();
-    } catch (e) {}
-    canvasPip = null;
-  }
-
-  async function openCanvasPip() {
-    if (document.pictureInPictureElement) {
-      await document.exitPictureInPicture().catch(() => {});
-      updatePipButtonStates(false);
-      stopCanvasPip();
-      return;
-    }
-
-    if (!document.pictureInPictureEnabled) {
-      toast(T("您的瀏覽器不支援子母畫面 (Picture-in-Picture) 功能"));
-      return;
-    }
-
-    prepCanvasPip();
-    if (!canvasPip) {
-      toast(T("您的瀏覽器不支援子母畫面 (Picture-in-Picture) 功能"));
-      return;
-    }
-    lastPipLine = -2;
-    lastPipGap = -2;
-    lastCanvasGapSig = "";
-    const nextIdx = curLine >= 0 ? curLine + 1 : nextIdxAt(now());
-    renderCanvasPip(isPlaying(), curLine >= 0 ? LINES[curLine] : null, nextIdx < LINES.length ? LINES[nextIdx] : null, null);
-
-    // 先送出 PiP 請求再做其他 await，不然點擊的授權會在等待中失效
-    try {
-      const req = canvasPip.video.requestPictureInPicture();
-      canvasPip.video.play().catch(() => {});
-      await req;
-      updatePipButtonStates(true);
-    } catch (err) {
-      console.warn("Canvas PiP request failed:", err);
-      toast(T("無法開啟歌詞小窗，請再按一次"));
-    }
-  }
-
-  // 沒有 Document PiP 的瀏覽器改用畫布影片：開歌曲時先把影片準備好，按下按鈕才能立刻進子母畫面
-  function prepCanvasPip() {
-    if (canvasPip || !document.pictureInPictureEnabled) return;
-    const canvas = document.createElement("canvas");
-    if (typeof canvas.captureStream !== "function") return;
-    canvas.width = 640;
-    canvas.height = 360;
-    const ctx = canvas.getContext("2d");
-    const video = document.createElement("video");
-    video.muted = true;
-    video.playsInline = true;
-    video.setAttribute("aria-hidden", "true");
-    video.style.cssText = "position:fixed;left:0;bottom:0;width:1px;height:1px;opacity:0;pointer-events:none";
-    const stream = canvas.captureStream(25);
-    video.srcObject = stream;
-    document.body.appendChild(video);
-    canvasPip = { canvas, ctx, video, stream };
-    video.addEventListener("leavepictureinpicture", () => {
-      updatePipButtonStates(false);
-      stopCanvasPip();
-    });
-    renderCanvasPip(false, null, null);
-    video.play().catch(() => {});
-  }
-  let docPipFailed = false;
-  const hasDocPip = () => !docPipFailed && !!(window.documentPictureInPicture && typeof window.documentPictureInPicture.requestWindow === "function");
-
-  function togglePip() {
-    if (!S || songV.hidden) return;
-    if (hasDocPip()) {
-      openDocPip();
-    } else {
-      openCanvasPip();
-    }
-  }
-
-  function renderCanvasPip(playing, l, nextL, gapInfo) {
-    if (!canvasPip) return;
-    const { canvas, ctx } = canvasPip;
-    const w = canvas.width, h = canvas.height;
-
-    const grad = ctx.createRadialGradient(w / 2, 0, 10, w / 2, h / 2, w / 2);
-    grad.addColorStop(0, "#101d36");
-    grad.addColorStop(1, "#070b14");
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, w, h);
-
-    ctx.fillStyle = "#02b4f5";
-    ctx.font = 'bold 20px "LINESeedTW", "LINE Seed TW", "LINE Seed JP", -apple-system, BlinkMacSystemFont, sans-serif';
-    ctx.textAlign = "left";
-    ctx.fillText(S ? `Ado〈${S.ja}〉` : T("Ado 應援指南"), 24, 38);
-
-    ctx.fillStyle = "#64748b";
-    ctx.font = '15px "LINESeedTW", "LINE Seed TW", "LINE Seed JP", sans-serif';
-    ctx.textAlign = "right";
-    ctx.fillText(playing ? T("正在播放 ⏸") : T("已暫停 ▶"), w - 24, 38);
-
-    ctx.strokeStyle = "rgba(255, 255, 255, 0.08)";
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(24, 52);
-    ctx.lineTo(w - 24, 52);
-    ctx.stroke();
-
-    let curY = 96;
-    if (gapInfo) {
-      const col = gapInfo.color || "#02b4f5";
-      ctx.fillStyle = col;
-      ctx.font = 'bold 18px "LINESeedTW", "LINE Seed TW", "LINE Seed JP", -apple-system, BlinkMacSystemFont, sans-serif';
-      ctx.textAlign = "left";
-      ctx.fillText(gapInfo.label, 24, curY);
-      ctx.fillStyle = "#ffffff";
-      ctx.font = 'bold 34px "LINESeedTW", "LINE Seed TW", "LINE Seed JP", -apple-system, BlinkMacSystemFont, sans-serif';
-      ctx.fillText(`♪ ${gapInfo.sec}`, 24, curY + 42);
-      const bx = 110, by = curY + 22, bw = w - 134;
-      if (gapInfo.short) {
-        const cw = 36, ch = 18, cg = 10;
-        for (let j = 0; j < 4; j++) {
-          ctx.fillStyle = j < gapInfo.lit ? col : "rgba(255,255,255,.16)";
-          ctx.fillRect(bx + j * (cw + cg), by, cw, ch);
-        }
-      } else {
-        ctx.fillStyle = "rgba(255,255,255,.16)";
-        ctx.fillRect(bx, by + 4, bw, 10);
-        ctx.fillStyle = col;
-        ctx.fillRect(bx, by + 4, Math.max(4, bw * gapInfo.prog), 10);
-      }
-    } else {
-      if (l && l.acts && l.acts.length) {
-        const act = mainAct(l.acts);
-        const badgeText = l.call ? `【${l.call}】` : `【${ACT[act]?.name || act}】`;
-        ctx.fillStyle = act === "wave" ? "#ffd84a" : (act === "call" ? "#ff7ab8" : "#2dc7ff");
-        ctx.font = 'bold 16px "LINESeedTW", "LINE Seed TW", "LINE Seed JP", -apple-system, BlinkMacSystemFont, sans-serif';
-        ctx.textAlign = "left";
-        ctx.fillText(badgeText, 24, curY);
-        curY += 34;
-      } else {
-        curY += 10;
-      }
-
-      ctx.fillStyle = "#ffffff";
-      ctx.font = 'bold 26px "LINESeedTW", "LINE Seed TW", "LINE Seed JP", -apple-system, BlinkMacSystemFont, sans-serif';
-      ctx.textAlign = "left";
-      // LINES 的每行是 parseBuiltin 整理過的：日文在 ja、下面那行（中譯或羅馬拼音）在 zh
-      const curJp = l ? stripFurigana(l.ja || l.zh || "") : (S ? `〈${S.ja}〉` : T("等待播放…"));
-      ctx.fillText(curJp, 24, curY, w - 48);
-
-      if (l && l.ja && l.zh) {
-        ctx.fillStyle = "#94a3b8";
-        ctx.font = '17px "LINESeedTW", "LINE Seed TW", "LINE Seed JP", -apple-system, BlinkMacSystemFont, sans-serif';
-        ctx.fillText(l.zh, 24, curY + 34, w - 48);
-      }
-    }
-
-    if (nextL && (nextL.ja || nextL.zh)) {
-      ctx.strokeStyle = "rgba(255, 255, 255, 0.06)";
-      ctx.beginPath();
-      ctx.moveTo(24, h - 54);
-      ctx.lineTo(w - 24, h - 54);
-      ctx.stroke();
-
-      ctx.fillStyle = "#475569";
-      ctx.font = 'bold 13px "LINESeedTW", "LINE Seed TW", "LINE Seed JP", -apple-system, BlinkMacSystemFont, sans-serif';
-      ctx.fillText(T("下一句"), 24, h - 24);
-
-      ctx.fillStyle = "#64748b";
-      ctx.font = '14px "LINESeedTW", "LINE Seed TW", "LINE Seed JP", -apple-system, BlinkMacSystemFont, sans-serif';
-      ctx.fillText(stripFurigana(nextL.ja || nextL.zh), 74, h - 24, w - 100);
-    }
-  }
-
-  function updatePip() {
-    if (!isPipActive) return;
-    // 換歌或歌詞檔晚到時，就算行號一樣也要重畫，不然會留著上一首的文字
-    if (lastPipLines !== LINES || (S && lastPipSongNo !== S.no)) { lastPipLines = LINES; lastPipLine = -2; }
-    const playing = isPlaying();
-    const t = now();
-    const dur = DUR();
-    const progress = dur > 0 ? Math.max(0, Math.min(1, t / dur)) : 0;
-    const l = curLine >= 0 ? LINES[curLine] : null;
-    const nextIdx = curLine >= 0 ? curLine + 1 : nextIdxAt(t);
-    const nextL = nextIdx < LINES.length ? LINES[nextIdx] : null;
-
-    if (pipWin && !pipWin.closed && pipEls) {
-      const doc = pipWin.document;
-
-      // Progress bar
-      if (pipEls.fill) pipEls.fill.style.transform = `scaleX(${progress})`;
-      const pct = Math.round(progress * 100);
-      if (pipEls.progressBar && pct !== lastPipPct) {
-        lastPipPct = pct;
-        pipEls.progressBar.setAttribute("aria-valuenow", String(pct));
-      }
-
-      // Song header & title
-      if (S && lastPipSongNo !== S.no) {
-        lastPipSongNo = S.no;
-        if (pipEls.noEl) pipEls.noEl.textContent = String(S.no).padStart(2, "0");
-        if (pipEls.titleEl) pipEls.titleEl.textContent = S.ja;
-        doc.title = `${T("歌詞小窗")}｜${S.ja}`;
-      }
-
-      // Play/Pause button
-      if (lastPipPlayState !== playing) {
-        lastPipPlayState = playing;
-        if (pipEls.playBtn) {
-          if (pipEls.playSvg) pipEls.playSvg.style.display = playing ? "none" : "";
-          if (pipEls.pauseSvg) pipEls.pauseSvg.style.display = playing ? "" : "none";
-          pipEls.playBtn.setAttribute("title", playing ? T("暫停") : T("播放"));
-          pipEls.playBtn.setAttribute("aria-label", playing ? T("暫停主頁影片") : T("播放主頁影片"));
-        }
-      }
-
-      // Current Line, Interlude Gap Countdown, & Next Line
-      const gapObj = curLine < 0 && curGap >= 0 ? gapEls[curGap] : null;
-      if (lastPipLine !== curLine || lastPipGap !== (gapObj ? curGap : -1)) {
-        lastPipLine = curLine;
-        lastPipGap = gapObj ? curGap : -1;
-        const { curContainer, nextContainer, nextGroup } = pipEls;
-        pipEls.gap = null;
-
-        if (curContainer) {
-          if (curLine >= 0 && lineEls[curLine]) {
-            const cloned = lineEls[curLine].cloneNode(true);
-            cloned.querySelectorAll(".chorus-glyph-wave").forEach(el => el.remove());
-            curContainer.replaceChildren(cloned);
-            pipEls.curKs = [...cloned.querySelectorAll(".k")];
-          } else if (gapObj) {
-            const gapClone = gapObj.el.cloneNode(true);
-            gapClone.removeAttribute("tabindex");
-            gapClone.classList.add("now");
-            curContainer.replaceChildren(gapClone);
-            pipEls.curKs = [];
-            pipEls.gap = {
-              el: gapClone,
-              sec: gapClone.querySelector("b"),
-              fill: gapClone.querySelector(".gap-track i"),
-              cells: [...gapClone.querySelectorAll(".gap-beats i")]
-            };
-          } else {
-            curContainer.innerHTML = `<p class="pip-empty">${S ? T("〈{0}〉等待播放…", esc(S.ja)) : T("等待同步…")}</p>`;
-            pipEls.curKs = [];
-          }
-        }
-
-        if (nextContainer && nextGroup) {
-          const upcomingIdx = curLine >= 0 ? curLine + 1 : (gapObj && gapObj.next >= 0 ? gapObj.next : nextIdx);
-          if (upcomingIdx >= 0 && upcomingIdx < lineEls.length && lineEls[upcomingIdx]) {
-            const nextClone = lineEls[upcomingIdx].cloneNode(true);
-            nextClone.querySelectorAll(".chorus-glyph-wave").forEach(el => el.remove());
-            nextContainer.replaceChildren(nextClone);
-            nextGroup.hidden = false;
-          } else {
-            nextContainer.textContent = "";
-            nextGroup.hidden = true;
-          }
-        }
-      }
-
-      // 間奏倒數即時同步至 Document PiP
-      if (gapObj && pipEls.gap) {
-        const pGap = pipEls.gap;
-        pGap.el.classList.toggle("charge", gapObj.el.classList.contains("charge"));
-        if (pGap.sec && gapObj.secEl) pGap.sec.textContent = gapObj.secEl.textContent;
-        if (pGap.fill && gapObj.fillEl) pGap.fill.style.transform = gapObj.fillEl.style.transform;
-        if (pGap.cells.length && gapObj.cells.length === pGap.cells.length) {
-          pGap.cells.forEach((c, j) => c.classList.toggle("on", gapObj.cells[j].classList.contains("on")));
-        }
-      }
-
-      // 卡拉OK逐字點亮即時同步至子母小窗
-      if (OPT.karaoke && curLine >= 0 && lineEls[curLine]) {
-        const curKs = pipEls.curKs;
-        const origKs = lineEls[curLine]._ks || lineEls[curLine].querySelectorAll(".k");
-        if (curKs && curKs.length && origKs && curKs.length === origKs.length) {
-          for (let idx = 0; idx < curKs.length; idx++) {
-            curKs[idx].classList.toggle("lit", origKs[idx].classList.contains("lit"));
-          }
-        }
-      }
-    }
-
-    if (canvasPip && document.pictureInPictureElement === canvasPip.video) {
-      const gapObj = curLine < 0 && curGap >= 0 ? gapEls[curGap] : null;
-      let gapInfo = null, gapSig = "";
-      if (gapObj) {
-        const rem = Math.max(0, gapObj.end - t), P = beatLen(t), charge = rem <= P * 4;
-        const beatRem = Math.min(4, Math.max(1, Math.ceil(rem / P)));
-        const lit = charge ? Math.min(4, Math.max(1, 5 - beatRem)) : 0;
-        const nl = gapObj.next >= 0 ? LINES[gapObj.next] : null;
-        const act = nl && nl.acts.length ? gapActOf(nl) : "";
-        const prog = Math.min(1, Math.max(0, 1 - rem / gapObj.dur));
-        const secText = charge ? String(beatRem) : String(Math.max(1, Math.ceil(rem)));
-        const actColors = { sing: "#02b4f5", clap: "#02b4f5", wave: "#ffd84a", jump: "#5fd68a", call: "#ff7aa8", gesture: "#bc9cff" };
-        gapInfo = {
-          sec: secText,
-          short: gapObj.short || charge,
-          lit,
-          prog,
-          color: actColors[act] || "#02b4f5",
-          label: act && ACT[act] ? T("下一個 {0}", ACT[act].name) : T("準備開始")
-        };
-        gapSig = `${curGap}|${secText}|${charge ? 1 : 0}|${lit}|${gapInfo.short ? 1 : 0}|${gapInfo.short ? 0 : Math.round(prog * 20)}`;
-      }
-      if (lastPipLine !== curLine || lastCanvasGapSig !== gapSig || lastPipPlayState !== playing || (S && lastPipSongNo !== S.no)) {
-        lastPipLine = curLine;
-        lastCanvasGapSig = gapSig;
-        lastPipPlayState = playing;
-        if (S) lastPipSongNo = S.no;
-        const upcomingIdx = curLine >= 0 ? curLine + 1 : (gapObj && gapObj.next >= 0 ? gapObj.next : nextIdx);
-        renderCanvasPip(playing, l, upcomingIdx >= 0 && upcomingIdx < LINES.length ? LINES[upcomingIdx] : null, gapInfo);
-      }
-    }
-  }
-
-  if (toolPipBtn) toolPipBtn.addEventListener("click", togglePip);
-  if (toolPipMenuBtn) {
-    toolPipMenuBtn.addEventListener("click", togglePip);
-  }
+  // ── 歌詞子母畫面小窗（js/pip.js：Document PiP ＋ Canvas PiP 備援） ──
+  pip = PIP_MOD.createPipController({
+    T, esc, ACT, mainAct, gapActOf,
+    getSong: () => S,
+    isSongVisible: () => !songV.hidden,
+    getLines: () => LINES,
+    getLineEls: () => lineEls,
+    getCurLine: () => curLine,
+    getGapEls: () => gapEls,
+    getCurGap: () => curGap,
+    getOpt: () => OPT,
+    now,
+    dur: DUR,
+    isPlaying,
+    beatLen,
+    nextIdxAt,
+    play,
+    pause,
+    toast
+  });
 
   document.querySelectorAll("[data-tool]").forEach(b => b.addEventListener("click", () => {
     const k = b.dataset.tool;
@@ -5782,7 +4858,7 @@
 
   // 鍵盤：首頁按 / 聚焦搜尋；歌曲頁空白鍵播放／暫停，← → 上一句、下一句（在輸入框裡不搶按鍵）
   addEventListener("keydown", e => {
-    if (e.metaKey || e.ctrlKey || e.altKey || dlg.open || logDlg.open || SHEETS.some(sh => sh.dlg.open) || barMenus.some(m => !m.pop.hidden)) return;
+    if (e.metaKey || e.ctrlKey || e.altKey || dlg.open || logDlg.open || SHEETS.some(sh => sh.dlg.open) || shellMenus.isAnyOpen()) return;
     if (e.target.closest("input, textarea, select, [contenteditable]")) return;
     if (!homeEl.hidden && e.key === "/") {
       e.preventDefault();
@@ -5810,7 +4886,7 @@
       toggleLoop();
     } else if (e.key === "p" || e.key === "P") {
       e.preventDefault();
-      togglePip();
+      if (pip) pip.toggle();
     } else if (e.key === " " || e.key === "k" || e.key === "K") {
       if (e.target.closest("button, summary, a") && e.key === " ") return;
       e.preventDefault(); isPlaying() ? pause() : play();
@@ -5940,10 +5016,7 @@
       stopFrame();
       clearTimeout(readyTimer); clearTimeout(muteTimer); clearRippleTimers();
       switchSeq++; karaokeLoadSeq++; karaokeLoadingId = null; karaokeTiming = null;
-      if (pipWin && !pipWin.closed) { try { pipWin.close(); } catch (e) {} pipWin = null; pipEls = null; }
-      if (document.pictureInPictureElement) { document.exitPictureInPicture().catch(() => {}); }
-      stopCanvasPip();
-      updatePipButtonStates(false);
+      if (pip) pip.close();
       lampStop(); pause(); hideAlert(); cancelNextUp(); setVideoLoading(false); S = null;
       document.body.classList.remove("on-song"); document.documentElement.classList.remove("on-song"); syncThemeColor();
       songV.hidden = true; homeV.hidden = false;
@@ -5986,397 +5059,29 @@
     if (quietNav) { quietNav = false; pendingMorphEl = null; route(); } else transition(route, cls);
   });
 
-  // ── 首頁主視覺：斜線輪播（MV 縮圖沿一條斜線排開；正中間那張最正、原尺寸，往左上、右下每多一張就多轉 15°、放大、往鏡頭靠近，越外面的疊在越上面）──
-  // 每次進首頁從原創 MV 隨機抽 10 首，無限循環。每一步快速移一格、停 1.4 秒；可拖曳、點旁邊的卡片、左右鍵、觸控板左右滑，空白鍵暫停。
-  // 點正中間那張（或搜尋欄右端的「練這首」）：縮圖直接放大成歌曲頁的影片框
+  // ── 首頁主視覺（js/home-hero.js）：CD 圖示、斜線輪播、新手須知 3D 輪播、巡演倒數 ──
+  const homeHero = HOME_HERO.createHomeHero({
+    SONGS, homeV, songV, reduce, T, esc, penOf, PENC,
+    tapPlay, route,
+    setQuietNav: v => { quietNav = v; }
+  });
+  heroShow = () => homeHero.show();
+
+  // ── 首頁新手須知：行前注意事項的勾選框（委派給 ADO_SHELL.initGuideCheck，與新手須知頁共用「guide-check」） ──
   {
-    // CD 和其他地方用的兩個顏色：螢光棒的前兩色；彩色的用粉紅＋水藍
-    const inks = s => {
-      const { keys } = penOf(s), cs = keys.filter(k => k !== "彩").map(k => PENC[k][1]), rb = keys.includes("彩");
-      return [cs[0] || (rb ? "#ff7ab8" : "#5fd4ff"), cs[1] || (rb ? "#5fd4ff" : "#c9d3e3")];
-    };
-    let moldN = 0;
-    // CD 本體：首頁書架滑過時抽出的 CD、歌曲頁標題旁的小唱片共用
-    window.ADO_CD = s => {
-      const [p1, p2] = inks(s), id = `cd-mold-${++moldN}`;
-      return `<span class="cd" style="--p1:${p1};--p2:${p2}"><span class="cd-face"></span><span class="cd-rain"></span><span class="cd-spin"><svg class="cd-mold" viewBox="0 0 100 100" aria-hidden="true">`
-        + `<path id="${id}" d="M50 50m-10.6 0a10.6 10.6 0 1 1 21.2 0a10.6 10.6 0 1 1 -21.2 0" fill="none"/><text><textPath href="#${id}">ADO · ${esc(s.ja)} · 応援 ·</textPath></text></svg></span></span>`;
-    };
-
-    // 歌曲練習頁（songs/）沒有主視覺：CD 照樣給書架用，輪播整段不跑
-    if (document.getElementById("glassStage")) {
-    const N = 10, POOL = SONGS.filter(s => s.yt && !s.hold && !s.cover && !s.collab && !s.upcoming);
-    const hero = document.querySelector(".hero"), stage = document.getElementById("glassStage"), list = document.getElementById("glass"), goBtn = document.getElementById("glassGo"), goT = document.getElementById("glassGoT"), heroField = document.getElementById("heroSearch"), qIn = document.getElementById("q");
-    // 斜線方向（往右下）；尺寸都以正中間那張的邊長 card 為單位：旁邊那張的距離、堆疊間距、往鏡頭靠近多少
-    const UX = .848, UY = .53, TURN = 15, GROW = .1, TILT = 6, SP = 1.067, ST = .267, DEPTH = .3;
-    const STEP_MS = 900, HOLD_MS = 1400;
-    let picks = [], cards = [], card = 300, t = 0, tw = null, raf = 0, built = false, busy = false, waitT = 0;
-    const wrap = o => ((o % N) + N * 1.5) % N - N / 2;
-    const cur = () => ((Math.round(tw ? tw.to : t) % N) + N) % N;
-
-    // 縮圖先用中尺寸（快），靠近中間才換高解析；YouTube 沒有高解析時回 120×90 的灰圖，就留在中尺寸
-    const hiRes = li => {
-      if (li._hi) return;
-      li._hi = true;
-      const probe = new Image();
-      probe.onload = () => { if (probe.naturalWidth >= 200) li.querySelector("img").src = probe.src; };
-      probe.src = `https://i.ytimg.com/vi/${li._song.yt}/maxresdefault.jpg`;
-    };
-    function build() {
-      picks = [...POOL].sort(() => Math.random() - .5).slice(0, N);
-      list.innerHTML = "";
-      cards = picks.map((s, i) => {
-        const li = document.createElement("li");
-        li.className = "glass-card";
-        li.setAttribute("aria-roledescription", T("投影片"));
-        li.setAttribute("aria-label", T("第 {0}／{1} 首", i + 1, N));
-        li.innerHTML = `<a href="song/${s.id}/" data-glass="${s.id}" draggable="false" aria-label="${esc(T("{0}，打開應援頁", s.ja))}"><img src="https://i.ytimg.com/vi/${s.yt}/mqdefault.jpg" alt="" decoding="async" draggable="false"><span class="glass-sheen" aria-hidden="true"></span></a>`;
-        li._song = s;
-        li._a = li.firstElementChild;
-        list.append(li);
-        return li;
-      });
-      built = true;
-      t = 0; tw = null;
-      measure(); paint(); settle();
-    }
-    // 卡片邊長跟著舞台大小：寬的 27%（手機 40%）、高的 42%，取小的
-    function measure() {
-      // 頂欄直接蓋在主視覺上（不佔位置）：主視覺往上拉到頁面最頂端（--hero-pull），撐滿一整個畫面；
-      // --bar-h 是頂欄高度，右上角的倒數膠囊、手機版的標題從頂欄底下開始排
-      hero.style.setProperty("--hero-pull", "0px");
-      const natTop = Math.round(hero.getBoundingClientRect().top + scrollY), barEl = document.getElementById("bar");
-      hero.style.setProperty("--hero-pull", natTop + "px");
-      hero.style.setProperty("--hero-top", "0px");
-      if (barEl) hero.style.setProperty("--bar-h", Math.round(barEl.getBoundingClientRect().bottom) + "px");
-      hero.style.setProperty("--sbw", Math.max(0, innerWidth - document.documentElement.clientWidth) + "px");
-      const w = stage.clientWidth, h = stage.clientHeight;
-      card = Math.round(Math.max(140, Math.min(300, w * (w < 700 ? .4 : .27), h * .42)));
-      list.style.setProperty("--card", card + "px");
-    }
-    // 依目前位置 t（移動中是小數）擺每一張
-    function paint() {
-      const vel = tw ? Math.max(0, 1 - (performance.now() - tw.start) / tw.dur) : 0;
-      cards.forEach((li, i) => {
-        const o = wrap(i - t), a = Math.abs(o), sg = o < 0 ? -1 : 1;
-        if (a >= 3.9) {
-          li.style.visibility = "hidden";
-          li.style.opacity = "0";
-          if (li._a) li._a.style.filter = "";
-          li.classList.remove("is-on");
-          return;
-        }
-        const dist = sg * (Math.min(a, 1) * SP + Math.max(0, a - 1) * ST) * card;
-        const d = Math.min(1, Math.max(0, a - .6) / 1.4);
-        const h = reduce ? 0 : d * 6 + vel * Math.min(a, 1) * 5;
-        const blur = reduce ? 0 : Math.max(0, a - 1.2) * 1.3 + vel * .8 * Math.min(a, 1);
-        li.style.visibility = "";
-        li.style.transform = `perspective(${(card * 3.67).toFixed(0)}px) translate3d(${(dist * UX).toFixed(1)}px, ${(dist * UY).toFixed(1)}px, ${(DEPTH * card * a).toFixed(1)}px) `
-          + `rotate3d(${(-UY * sg).toFixed(3)}, ${(UX * sg).toFixed(3)}, 0, ${(TILT * Math.min(a, 2.5)).toFixed(2)}deg) rotate(${(sg * TURN * a).toFixed(2)}deg) scale(${(1 + GROW * a).toFixed(3)})`;
-        li.style.opacity = Math.max(0, Math.min(1, (3.9 - a) / .6)).toFixed(3);
-        li.style.zIndex = String(100 + Math.round(a * 100));
-        // 紫青色偏由 img 的 box-shadow 畫（CSS 變數 --hx/--hy/--ca），blur/saturate 改掛在內層 <a> 與 3D 透視圖層分離，徹底避開 iOS Safari 的 drop-shadow 破圖線條
-        const ca = reduce || d < .01 ? 0 : .75 * d;
-        li.style.setProperty("--hx", ca ? `${h.toFixed(1)}px` : "0px");
-        li.style.setProperty("--hy", ca ? `${(h * .4).toFixed(1)}px` : "0px");
-        li.style.setProperty("--ca", ca ? ca.toFixed(2) : "0");
-        if (li._a) li._a.style.filter = d < .01 && blur < .05 ? "" : `blur(${blur.toFixed(2)}px) saturate(${(1 + d * .35).toFixed(2)})`;
-        li.style.setProperty("--sheen", (d * .7).toFixed(3));
-        li.classList.toggle("is-on", a < .2);
-        if (a < 2.2) hiRes(li);
-      });
-    }
-    const syncGoWidth = () => {
-      const w = goBtn.offsetWidth;
-      if (w) heroField.style.setProperty("--go-w", w + "px");
-    };
-    if (window.ResizeObserver && goBtn && heroField) {
-      new ResizeObserver(es => {
-        const boxSize = es[0].borderBoxSize;
-        const w = Math.round(boxSize && boxSize[0] ? boxSize[0].inlineSize : es[0].contentRect.width);
-        if (w) heroField.style.setProperty("--go-w", w + "px");
-      }).observe(goBtn);
-    }
-    // 停下來以後：只有正中間那張可以 Tab 到；搜尋欄右端的「練這首」換成這首
-    function settle() {
-      const c = cur(), s = picks[c];
-      if (!s) return;
-      cards.forEach((li, i) => {
-        const on = i === c;
-        li.setAttribute("aria-hidden", String(!on));
-        li.querySelector("a").tabIndex = on ? 0 : -1;
-      });
-      goBtn.href = `song/${s.id}/`;
-      goBtn.dataset.id = s.id;
-      goBtn.setAttribute("aria-label", T("練這首〈{0}〉", s.ja));
-      // 按鈕上直接寫正中間那首的歌名；搜尋欄右邊留的空間由 ResizeObserver 非同步更新，避免同步重排
-      if (goT.textContent !== s.ja) {
-        goT.textContent = s.ja;
-        goT.lang = "ja";
-        goBtn.title = s.ja;
-        if (!reduce) goT.animate([{ transform: "translateY(35%)", filter: "blur(3px)" }, { transform: "none", filter: "none" }], { duration: 320, easing: "cubic-bezier(.05, .7, .1, 1)" });
-      }
-      if (!window.ResizeObserver) requestAnimationFrame(syncGoWidth);
-    }
-    // 每一步：一開始快、後面慢慢停（ease-out quart）
-    function frame(now) {
-      raf = 0;
-      if (tw) {
-        const p = Math.min(1, (now - tw.start) / tw.dur);
-        t = tw.from + (tw.to - tw.from) * (1 - Math.pow(1 - p, 4));
-        if (p >= 1) { t = tw.to; tw = null; settle(); }
-        paint();
-      }
-      if (tw) raf = requestAnimationFrame(frame);
-    }
-    function goTo(target) {
-      if (!built || busy) return;
-      waitT = performance.now();
-      if (reduce) { tw = null; t = target; paint(); settle(); return; }
-      const k = Math.min(2, .7 + .3 * Math.abs(target - t));
-      tw = { from: t, to: target, start: performance.now(), dur: STEP_MS * k };
-      if (!raf) raf = requestAnimationFrame(frame);
-    }
-    const go = d => goTo(Math.round(tw ? tw.to : t) + d);
-
-    // 自動輪播：首頁看得到、舞台在畫面裡、焦點不在舞台裡、沒在拖、沒按空白鍵暫停，才會自己走
-    let paused = reduce, focused = false, inView = false, auto = 0;
-    // 在搜尋欄打字時也停：按鈕上的歌名一直換、搜尋欄跟著伸縮會干擾
-    const autoOn = () => !paused && !focused && inView && !drag && !busy && !homeV.hidden && !document.hidden && document.activeElement !== qIn;
-    function syncAuto() {
-      clearInterval(auto);
-      if (autoOn()) auto = setInterval(() => { if (autoOn() && !tw && performance.now() - waitT >= HOLD_MS) go(1); }, 200);
-    }
-    new IntersectionObserver(([e]) => { inView = e.isIntersecting; syncAuto(); }).observe(stage);
-    document.addEventListener("visibilitychange", syncAuto);
-    qIn.addEventListener("focus", syncAuto);
-    qIn.addEventListener("blur", syncAuto);
-    stage.addEventListener("focusin", () => { focused = true; syncAuto(); });
-    stage.addEventListener("focusout", e => { if (!stage.contains(e.relatedTarget)) { focused = false; syncAuto(); } });
-    // 鍵盤：左右（上下）鍵換一張，焦點跟著到正中間那張；空白鍵暫停／繼續
-    stage.addEventListener("keydown", e => {
-      if (e.key === " ") { e.preventDefault(); paused = !paused; syncAuto(); return; }
-      const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
-      if (!d) return;
-      e.preventDefault(); e.stopPropagation();
-      go(d);
-      settle();
-      cards[cur()].querySelector("a").focus({ preventScroll: true });
-    });
-    // 觸控板左右滑（只認水平方向，直向滾輪照常捲頁面）
-    let wheelAcc = 0, wheelAt = 0;
-    stage.addEventListener("wheel", e => {
-      if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
-      e.preventDefault();
-      wheelAcc += e.deltaX;
-      const now = performance.now();
-      if (Math.abs(wheelAcc) > 40 && now - wheelAt > 260) { go(Math.sign(wheelAcc)); wheelAcc = 0; wheelAt = now; }
-    }, { passive: false });
-
-    // 拖曳：沿斜線拖，卡片跟著手走，放開時依速度吸到最近的一張；直向滑照常捲頁面（touch-action: pan-y）
-    let drag = null, swallowClick = false;
-    stage.addEventListener("pointerdown", e => {
-      if (!built || busy || e.button !== 0) return;
-      drag = { x: e.clientX, y: e.clientY, t0: t, on: false, id: e.pointerId, lt: t, lw: performance.now(), v: 0 };
-    });
-    stage.addEventListener("pointermove", e => {
-      if (!drag || e.pointerId !== drag.id) return;
-      const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
-      if (!drag.on) {
-        if (Math.abs(dx) < 8 || Math.abs(dx) < Math.abs(dy) * .8) { if (Math.abs(dy) > 12) drag = null; return; }
-        drag.on = true; drag.t0 = t; tw = null;
-        try { stage.setPointerCapture(e.pointerId); } catch (err) {}
-        stage.classList.add("is-drag"); syncAuto();
-      }
-      const nt = drag.t0 - (dx * UX + dy * UY) / (SP * card * .9), now = performance.now();
-      drag.v = drag.v * .6 + ((nt - drag.lt) / Math.max(.001, (now - drag.lw) / 1000)) * .4;
-      drag.lt = nt; drag.lw = now; t = nt;
-      paint();
-    });
-    const endDrag = e => {
-      if (!drag) return;
-      const d = drag; drag = null;
-      stage.classList.remove("is-drag");
-      if (!d.on) { syncAuto(); return; }
-      swallowClick = true; setTimeout(() => { swallowClick = false; }, 300);
-      try { if (e && e.pointerId != null && stage.hasPointerCapture(e.pointerId)) stage.releasePointerCapture(e.pointerId); } catch (err) {}
-      goTo(Math.round(t + Math.max(-3, Math.min(3, d.v * .14))));
-      syncAuto();
-    };
-    stage.addEventListener("pointerup", endDrag);
-    stage.addEventListener("pointercancel", endDrag);
-
-    // 點擊：旁邊的卡片轉到正中間；正中間那張直接打開（影片在點下去這一刻先開始播）
-    const open = (li, kb) => { tapPlay(li._song); launch(li, kb); };
-    list.addEventListener("click", e => {
-      const a = e.target.closest("a[data-glass]");
-      if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
-      e.preventDefault();
-      if (swallowClick || busy) return;
-      const li = a.parentElement, i = cards.indexOf(li), o = wrap(i - t);
-      if (Math.abs(o) > .3) { goTo(Math.round(t + o)); return; }
-      open(li, e.detail === 0);
-    });
-    goBtn.addEventListener("click", e => {
-      if (!built || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
-      e.preventDefault();
-      if (busy) return;
-      // 移動中按下去：打開按鈕上寫的那首（上一次停下來的那張），不是正要轉過來的那張
-      const i = Math.max(0, picks.findIndex(s => s.id === goBtn.dataset.id));
-      if (tw || Math.abs(wrap(i - t)) > .01) { tw = null; t = Math.round(t + wrap(i - t)); paint(); settle(); }
-      open(cards[i], e.detail === 0);
-    });
-    // 正中間那張放大成歌曲頁的影片框：首頁淡掉 → 換頁 → 替身從卡片的位置飛到影片框，落地後淡掉
-    async function launch(li, kb) {
-      const s = li._song;
-      if (reduce) { location.hash = s.id; return; }
-      busy = true; syncAuto();
-      const img = li.querySelector("img"), from = img.getBoundingClientRect();
-      const ghost = Object.assign(document.createElement("div"), { className: "arc-fly" });
-      Object.assign(ghost.style, { left: from.left + "px", top: from.top + "px", width: from.width + "px", height: from.height + "px" });
-      const gi = new Image(); gi.src = img.currentSrc || img.src; gi.alt = ""; ghost.append(gi);
-      document.body.append(ghost);
-      const r0 = parseFloat(getComputedStyle(img).borderTopLeftRadius) || 0;
-      let fades = [];
-      try {
-        li.style.visibility = "hidden";
-        fades = [homeV, document.getElementById("bar")].map(el => el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, easing: "cubic-bezier(.3, 0, 1, 1)", fill: "forwards" }));
-        await Promise.all(fades.map(f => f.finished.catch(() => {})));
-        if (location.hash.slice(1) === s.id) route();
-        else {
-          const routed = new Promise(r => addEventListener("hashchange", r, { once: true }));
-          quietNav = true;
-          location.hash = s.id;
-          await routed;
-        }
-        fades.forEach(f => { try { f.cancel(); } catch (err) {} });
-        fades = [];
-        const screen = document.getElementById("screen"), to = screen.getBoundingClientRect();
-        screen.style.visibility = "hidden";
-        if (songV) songV.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 360, delay: 80, easing: "cubic-bezier(.05, .7, .1, 1)", fill: "backwards" });
-        const radius = parseFloat(getComputedStyle(screen).borderTopLeftRadius) || 0;
-        // 正方形的卡片拉成 16:9 的影片框：圖用 object-fit: cover，拉伸時跟著裁
-        await ghost.animate([
-          { transform: "none", borderRadius: `${r0}px` },
-          { transform: `translate(${to.left - from.left}px, ${to.top - from.top}px) scale(${to.width / from.width}, ${to.height / from.height})`, borderRadius: `${radius * from.width / to.width}px / ${radius * from.height / to.height}px` }
-        ], { duration: 560, easing: "cubic-bezier(.25, .35, .2, 1)", fill: "forwards" }).finished.catch(() => {});
-        screen.style.visibility = "";
-        await ghost.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, easing: "ease-out", fill: "forwards" }).finished.catch(() => {});
-        if (kb) document.querySelector(".songbar a.ib")?.focus({ preventScroll: true });
-      } finally {
-        fades.forEach(f => { try { f.cancel(); } catch (err) {} });
-        const screen = document.getElementById("screen");
-        if (screen) screen.style.visibility = "";
-        ghost.remove();
-        li.style.visibility = "";
-        busy = false;
-        syncAuto();
-      }
-    }
-
-    // 直接打開歌曲頁時首頁是隱藏的，量不到舞台大小：等回到首頁再排
-    heroShow = () => { if (!built) build(); else { measure(); paint(); } syncAuto(); };
-    let rw = innerWidth, rh = innerHeight;
-    addEventListener("resize", () => {
-      if (!built || (Math.abs(innerWidth - rw) < 20 && Math.abs(innerHeight - rh) < 60)) return;
-      rw = innerWidth; rh = innerHeight;
-      if (!homeV.hidden) { measure(); paint(); }
-    });
-    }
-  }
-  // ── 首頁新手須知 3D 輪播：左右按鈕、底部圓點、點擊兩側卡片、鍵盤方向鍵、觸控／指標水平滑動 ──
-  {
-    const root = document.querySelector("#homeNotes [data-hnc]");
-    if (root) {
-      const stage = root.querySelector(".hnc-stage");
-      const slides = [...root.querySelectorAll(".hnc-slide")];
-      const dots = [...root.querySelectorAll(".hnc-dot[data-hnc-to]")];
-      const n = slides.length;
-      if (n > 0) {
-        let cur = 0;
-        const posOf = i => {
-          const half = Math.floor(n / 2);
-          let d = (i - cur) % n;
-          if (d > half) d -= n;
-          if (d < -half) d += n;
-          return d === 0 ? "center" : d === -1 ? "prev" : d === 1 ? "next" : d < -1 ? "far-l" : "far-r";
-        };
-        const sync = () => {
-          slides.forEach((el, i) => {
-            const p = posOf(i);
-            const active = p === "center";
-            el.dataset.pos = p;
-            el.querySelectorAll("a, input").forEach(ctrl => {
-              if (active) ctrl.removeAttribute("tabindex");
-              else ctrl.setAttribute("tabindex", "-1");
-            });
-          });
-          dots.forEach((dot, i) => dot.setAttribute("aria-selected", i === cur ? "true" : "false"));
-        };
-        const go = next => {
-          cur = ((next % n) + n) % n;
-          sync();
-        };
-        sync();
-        root.addEventListener("click", ev => {
-          const btn = ev.target.closest("[data-hnc-dir]");
-          if (btn) { go(cur + Number(btn.dataset.hncDir)); return; }
-          const dot = ev.target.closest("[data-hnc-to]");
-          if (dot) { go(Number(dot.dataset.hncTo)); return; }
-          const side = ev.target.closest(".hnc-slide");
-          if (side && (side.dataset.pos === "prev" || side.dataset.pos === "next")) {
-            go(Number(side.dataset.idx));
+    const checkBox = document.querySelector("#homeNotes [data-check-key]");
+    if (checkBox) {
+      const ticket = checkBox.closest(".is-prep");
+      SHELL.initGuideCheck(checkBox, {
+        readyTarget: ticket,
+        toggleDone: false,
+        onChange: b => {
+          if (b.checked) {
+            microPop(b.nextElementSibling, 1.25);
+            const mascot = ticket && ticket.querySelector(".ap-guide");
+            if (mascot) replay(mascot, "ap-boop", 380);
           }
-        });
-        root.addEventListener("keydown", ev => {
-          if (ev.key === "ArrowLeft") { ev.preventDefault(); go(cur - 1); }
-          else if (ev.key === "ArrowRight") { ev.preventDefault(); go(cur + 1); }
-        });
-        if (stage) {
-          let sx = 0, sy = 0, tracking = false;
-          stage.addEventListener("pointerdown", ev => {
-            if (ev.pointerType === "mouse" && ev.button !== 0) return;
-            if (ev.target.closest("label, input, a, button")) return;
-            sx = ev.clientX; sy = ev.clientY; tracking = true;
-          });
-          const end = ev => {
-            if (!tracking) return;
-            tracking = false;
-            const dx = ev.clientX - sx, dy = ev.clientY - sy;
-            if (Math.abs(dx) >= 42 && Math.abs(dx) > Math.abs(dy) * 1.2) {
-              go(cur + (dx < 0 ? 1 : -1));
-            }
-          };
-          stage.addEventListener("pointerup", end);
-          stage.addEventListener("pointercancel", () => { tracking = false; });
         }
-      }
-    }
-  }
-  // ── 首頁新手須知：行前注意事項的勾選框記在這台裝置，跟新手須知頁的出發檢查清單共用同一份（localStorage「guide-check」，{ id: 1 }） ──
-  {
-    const box = document.querySelector("#homeNotes [data-check-key]");
-    if (box) {
-      const key = box.dataset.checkKey, boxes = [...box.querySelectorAll("input[data-check]")];
-      let saved = {};
-      try { saved = JSON.parse(store.get(key) || "{}") || {}; } catch (e) {}
-      boxes.forEach(b => { b.checked = !!saved[b.dataset.check]; });
-      // 全部勾完，門票的票根蓋上「READY!」章（只是裝飾，不顯示勾了幾項）
-      const ticket = box.closest(".is-prep");
-      const stamp = () => ticket && ticket.classList.toggle("is-ready", boxes.every(x => x.checked));
-      stamp();
-      box.addEventListener("change", ev => {
-        const b = ev.target.closest("input[data-check]");
-        if (!b) return;
-        const o = {};
-        boxes.forEach(x => { if (x.checked) o[x.dataset.check] = 1; });
-        store.set(key, Object.keys(o).length ? JSON.stringify(o) : null);
-        if (b.checked) {
-          microPop(b.nextElementSibling, 1.25);
-          const mascot = ticket && ticket.querySelector(".ap-guide");
-          if (mascot) replay(mascot, "ap-boop", 380);
-        }
-        stamp();
       });
       const prepMascot = ticket && ticket.querySelector(".ap-guide");
       if (prepMascot) prepMascot.addEventListener("click", () => replay(prepMascot, "ap-boop", 380));
@@ -6387,45 +5092,6 @@
     const cameoSvg = ev.target.closest && ev.target.closest(".empty-cameo .ap-cameo, .empty > .ap-cameo");
     if (cameoSvg) replay(cameoSvg, "ap-boop", 380);
   });
-  // ── 首頁巡演倒數（天、時、分）：挑最近、還沒結束的那場（開演後 4 小時內算正在開演）倒數到開演；全部演完就收起來。
-  // 首頁看不到、分頁在背景時不跑；數字換了才寫，換的那一下從上面滑進來（減少動態效果時不動）
-  {
-    const $ = id => document.getElementById(id), box = $("tourCd"), data = $("tourCdData");
-    let CD = null;
-    try { CD = data && JSON.parse(data.textContent); } catch (e) {}
-    if (box && CD && CD.shows && CD.shows.length) {
-      const shows = CD.shows.map(s => ({ ...s, ms: Date.parse(s.at) })).sort((a, b) => a.ms - b.ms);
-      const el = { d: $("tcdD"), h: $("tcdH"), m: $("tcdM") }, two = n => String(n).padStart(2, "0");
-      const put = (e, t) => {
-        if (e.textContent === t) return;
-        e.textContent = t;
-        if (!reduce) { e.classList.remove("tick"); void e.offsetWidth; e.classList.add("tick"); }
-      };
-      let cur = null;
-      const render = () => {
-        if (homeV.hidden || document.hidden) return;
-        const now = Date.now(), x = shows.find(s => now < s.ms + 4 * 3600e3);
-        if (!x) { $("tourBanner").hidden = true; clearInterval(timer); return; }
-        if (x !== cur) {
-          cur = x;
-          $("tcdDate").textContent = x.d; $("tcdVenue").textContent = x.v; $("tcdTime").textContent = x.t;
-        }
-        const live = now >= x.ms;
-        box.classList.toggle("is-live", live);
-        $("tcdLive").hidden = !live;
-        // 只到分：剩 30 秒也算 1 分（無條件進位），開演那一刻剛好歸零
-        const left = Math.max(0, Math.ceil((x.ms - now) / 60e3));
-        const d = Math.floor(left / 1440), h = Math.floor(left % 1440 / 60), m = left % 60;
-        put(el.d, String(d)); put(el.h, two(h)); put(el.m, two(m));
-        const sr = live ? CD.t.live : CD.t.sr.replace("{0}", x.name).replace("{1}", d).replace("{2}", h).replace("{3}", m);
-        if ($("tcdSr").textContent !== sr) $("tcdSr").textContent = sr;
-      };
-      // 每 5 秒看一次就夠（只顯示到分），回到首頁、切回分頁時馬上重算
-      const timer = setInterval(render, 5000);
-      document.addEventListener("visibilitychange", render);
-      render();
-    }
-  }
 
   // ── 首頁訪客人數徽章：每個瀏覽器首次打開首頁時向計數端點登記一次，記住專屬序號並同步顯示累計總數 ──
   let visitInited = false;
@@ -6586,7 +5252,7 @@
       lampFrame(t, playing);
       loopCheck(t, playing);
       countPractice(t, playing);
-      updatePip();
+      if (pip) pip.update();
       keepRunning = playing;
     } catch (err) {
       console.error(err);

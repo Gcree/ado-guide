@@ -1,69 +1,10 @@
-// 獨立靜態頁共用互動腳本（tour/、guide/、venue/ 列表頁），由 scripts/build.mjs 與 micro.js、preview.js、nav.js 合併壓縮輸出為 page-ui.js
+// 獨立靜態頁共用互動腳本（tour/、guide/、venue/ 列表頁），由 scripts/build.mjs 與 micro.js、preview.js、nav.js、shell.js 合併壓縮輸出為 page-ui.js
 (function(){
   var MI=window.ADO_MICRO;
-  var menus=[["barMenuBtn","barMenuPop"]].map(function(p){return[document.getElementById(p[0]),document.getElementById(p[1])];}).filter(function(p){return p[0]&&p[1];});
-  function menuItems(p){return[].slice.call(p[1].querySelectorAll('[role^="menuitem"]')).filter(function(el){return!el.hidden;});}
-  function closeAll(){menus.forEach(function(p){p[1].hidden=true;p[0].setAttribute("aria-expanded","false");});}
-  menus.forEach(function(p){
-    p[0].addEventListener("click",function(e){
-      e.stopPropagation();
-      var open=!p[1].hidden;
-      closeAll();
-      if(!open){
-        p[1].hidden=false;p[0].setAttribute("aria-expanded","true");
-        if(e.detail===0){var tgt=p[1].querySelector('[aria-checked="true"]')||menuItems(p)[0];if(tgt)tgt.focus();}
-      }
-    });
-    p[1].addEventListener("keydown",function(e){
-      var items=menuItems(p),i=items.indexOf(document.activeElement);
-      if(e.key==="ArrowDown"||e.key==="ArrowUp"){
-        e.preventDefault();
-        if(items.length)items[(i+(e.key==="ArrowDown"?1:-1)+items.length)%items.length].focus();
-      }else if(e.key==="Home"||e.key==="End"){
-        e.preventDefault();
-        if(items.length)items[e.key==="Home"?0:items.length-1].focus();
-      }else if(e.key==="Tab"){closeAll();}
-    });
-    p[1].addEventListener("click",function(e){
-      if(!e.target.closest('[role^="menuitem"]'))return;
-      closeAll();
-      if(e.detail===0)p[0].focus();
-    });
-  });
-  document.addEventListener("click",function(e){if(!e.target.closest(".menu"))closeAll();});
-  // 手燈連動程式只留這台電腦能用的那一顆下載（跟主站 app.js 同一套判斷）
-  (function(){var pf=(navigator.userAgentData&&navigator.userAgentData.platform)||navigator.platform||"",ua=navigator.userAgent||"";
-    var os=/mac/i.test(pf)&&navigator.maxTouchPoints<=1?"mac":(/win/i.test(pf)||/windows nt/i.test(ua))?"win":"";
-    [].forEach.call(document.querySelectorAll("[data-lamp-os]"),function(a){a.hidden=a.getAttribute("data-lamp-os")!==os;});
-    [].forEach.call(document.querySelectorAll("[data-lamp-none]"),function(el){el.hidden=!!os;});
-    [].forEach.call(document.querySelectorAll("[data-lamp-note]"),function(el){el.hidden=!os;});})();
-  document.addEventListener("keydown",function(e){
-    if(e.key!=="Escape")return;
-    var openMenu=menus.find(function(p){return!p[1].hidden;});
-    if(!openMenu)return;
-    e.stopPropagation();
-    closeAll();
-    openMenu[0].focus();
-  });
-  var mq=matchMedia("(prefers-color-scheme: light)");
-  function applyTheme(mode){
-    var light=mode==="light"||(mode!=="dark"&&mq.matches);
-    document.documentElement.dataset.theme=light?"light":"dark";
-    var mc=document.querySelector('meta[name="theme-color"]');
-    if(mc)mc.content=light?"#ffffff":"#070a12";
-    document.querySelectorAll("[data-theme-pick]").forEach(function(b){b.setAttribute("aria-checked",String(b.dataset.themePick===mode));});
-  }
-  var saved="system";
-  try{saved=localStorage.getItem("theme")||"system";}catch(e){}
-  applyTheme(saved);
-  mq.addEventListener("change",function(){var cur="system";try{cur=localStorage.getItem("theme")||"system";}catch(e){}if(cur==="system")applyTheme("system");});
-  document.querySelectorAll("[data-theme-pick]").forEach(function(b){
-    b.addEventListener("click",function(){
-      var m=b.dataset.themePick;
-      try{if(m==="system")localStorage.removeItem("theme");else localStorage.setItem("theme",m);}catch(e){}
-      applyTheme(m);closeAll();
-    });
-  });
+  var SH=window.ADO_SHELL;
+  var shellMenus=SH.initMenus();
+  SH.initLampOs();
+  SH.initTheme({onPick:function(apply){apply();shellMenus.closeAll();}});
   var bar=document.getElementById("bar");
   function syncBar(){if(bar)bar.classList.toggle("is-stuck",scrollY>4);}
   addEventListener("scroll",syncBar,{passive:true});syncBar();
@@ -601,28 +542,8 @@
       if(lyH)lyH.scrollIntoView({block:"center"});else hashEl.scrollIntoView({block:"start"});
     });
   }
-  // 出發檢查清單（guide/ 的門票）：勾選記在這台裝置，顯示完成幾項；全部勾完票根蓋「READY!」章（.is-ready）
-  document.querySelectorAll("[data-check-key]").forEach(function(box){
-    var key=box.getAttribute("data-check-key"),boxes=[].slice.call(box.querySelectorAll("input[data-check]"));
-    var prog=box.querySelector("[data-check-prog]"),fill=box.querySelector("[data-check-fill]"),reset=box.querySelector("[data-check-reset]");
-    if(!boxes.length)return;
-    var saved={};try{saved=JSON.parse(localStorage.getItem(key)||"{}")||{};}catch(e){}
-    boxes.forEach(function(b){b.checked=!!saved[b.getAttribute("data-check")];});
-    var lastN=-1;
-    function paint(){
-      var n=boxes.filter(function(b){return b.checked;}).length,all=n===boxes.length;
-      if(MI&&lastN>=0&&n!==lastN)MI.pop(prog,all?1.25:1.12);
-      lastN=n;
-      prog.textContent=all?box.getAttribute("data-all"):box.getAttribute("data-tpl").replace("{0}",n).replace("{1}",boxes.length);
-      if(fill)fill.style.width=(n/boxes.length*100)+"%";
-      box.classList.toggle("is-done",all);box.classList.toggle("is-ready",all);
-      if(reset)reset.hidden=!n;
-    }
-    function save(){var o={};boxes.forEach(function(b){if(b.checked)o[b.getAttribute("data-check")]=1;});try{if(Object.keys(o).length)localStorage.setItem(key,JSON.stringify(o));else localStorage.removeItem(key);}catch(e){}}
-    boxes.forEach(function(b){b.addEventListener("change",function(){save();paint();});});
-    if(reset)reset.addEventListener("click",function(){boxes.forEach(function(b){b.checked=false;});save();paint();boxes[0].focus();});
-    paint();
-  });
+  // 出發檢查清單（guide/ 的門票）：委派給 ADO_SHELL.initGuideChecks
+  SH.initGuideChecks(document,{onPop:MI?function(el,k){MI.pop(el,k);}:null});
   // 點巡演頁的單曲卡片進歌曲頁時，記下同一排書架／清單的曲目順序，讓上一首、下一首照這排走
   document.addEventListener("click",function(e){
     var a=e.target.closest("a[data-id],a[data-wish-id]");if(!a)return;
@@ -921,37 +842,5 @@
     }
     document.addEventListener("visibilitychange",function(){if(!document.hidden&&!reduce&&!interacted)kickCam();});
   }
-  if("serviceWorker"in navigator&&document.documentElement.dataset.lyrics){
-    var r=document.documentElement.dataset.root||"";
-    var hadCtrl=Boolean(navigator.serviceWorker.controller),swNotified=false;
-    navigator.serviceWorker.addEventListener("controllerchange",function(){
-      if(!hadCtrl||swNotified)return;
-      swNotified=true;
-      var lang=document.documentElement.dataset.lang||"zh";
-      var copy={
-        zh:["網站已更新到最新版","重新整理","關閉"],
-        en:["Site updated to the latest version","Reload","Close"],
-        ja:["サイトが最新版に更新されました","再読み込み","閉じる"]
-      }[lang]||["網站已更新到最新版","重新整理","關閉"];
-      var el=document.getElementById("pwaToast");
-      if(!el){
-        el=document.createElement("div");
-        el.className="toast pwa-toast";
-        el.id="pwaToast";
-        el.setAttribute("role","status");
-        el.setAttribute("aria-live","polite");
-        el.innerHTML='<span class="pwa-toast-text"></span><button type="button" class="pwa-toast-btn"></button><button type="button" class="pwa-toast-x">✕</button>';
-        document.body.appendChild(el);
-      }
-      var txt=el.querySelector(".pwa-toast-text"),btn=el.querySelector(".pwa-toast-btn"),x=el.querySelector(".pwa-toast-x");
-      var hideT=0,hide=function(){clearTimeout(hideT);el.classList.remove("show");setTimeout(function(){if(!el.classList.contains("show"))el.hidden=true;},240);};
-      if(txt)txt.textContent=copy[0];
-      if(btn){btn.textContent=copy[1];btn.hidden=false;btn.onclick=function(){location.reload();};}
-      if(x){x.setAttribute("aria-label",copy[2]);x.hidden=false;x.onclick=hide;}
-      el.hidden=false;
-      requestAnimationFrame(function(){el.classList.add("show");});
-      hideT=setTimeout(hide,10000);
-    });
-    addEventListener("load",function(){navigator.serviceWorker.register(new URL(r+"sw.js",document.baseURI).href,{scope:new URL(r||"./",document.baseURI).pathname}).catch(function(){});});
-  }
+  SH.registerSw();
 })();

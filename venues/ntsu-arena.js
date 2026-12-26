@@ -82,7 +82,23 @@
     meta,
     // 畫面上的區名照票面（黃2B-1）；id 用英文字母（Y 黃、O 橙、L 藍），網址、預覽圖檔名才不會有中文
     names: Object.fromEntries(blocks.map(b => [b.id, NAME[b.id[0]].zh + b.id.slice(1)])),
-    // 入口：座位圖上有門的位置（黃一門、藍三門…），但沒有門和區的完整對照，先不放
-    gates: []
+    // 入口：2F／3F 外周依橙（+x）・藍（+z）・黃（-x）色系門別推估位置，1F 為平面特區入口
+    gates: [
+      { id: "橙1", level: "2F", at: [39, -22], approx: true },
+      { id: "橙2", level: "2F", at: [39, -2], approx: true },
+      { id: "藍1", level: "2F", at: [34, 30], approx: true },
+      { id: "藍3", level: "2F", at: [0, 50], approx: true },
+      { id: "藍5", level: "2F", at: [-34, 30], approx: true },
+      { id: "黃2", level: "2F", at: [-39, -2], approx: true },
+      { id: "黃1", level: "2F", at: [-39, -22], approx: true },
+      { id: "橙1", level: "3F", at: [51, -24], approx: true },
+      { id: "橙2", level: "3F", at: [51, -2], approx: true },
+      { id: "藍1", level: "3F", at: [42, 42], approx: true },
+      { id: "藍3", level: "3F", at: [0, 64], approx: true },
+      { id: "藍5", level: "3F", at: [-42, 42], approx: true },
+      { id: "黃2", level: "3F", at: [-51, -2], approx: true },
+      { id: "黃1", level: "3F", at: [-51, -24], approx: true },
+      { id: "1F", level: "1F", note: "平面特區" }
+    ]
   };
 });

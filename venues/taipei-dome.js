@@ -128,7 +128,37 @@
     seatColors: { rules: [{ colors: ["#2a2c30", "#85888c", "#d3d1ca"] }] },
     blocks,
     meta,
-    // 入口：官方圖有 Gate 1–5（本壘後方、東邊）、6・7（三壘外野側）、8・9（一壘外野側），沒有每區走哪個門，先不放
-    gates: []
+    // 入口：官方園區圖 Gate 1–5（東側內野）與 Gate 6–9（西側外野），各層外周位置為推估
+    gates: [
+      { id: "1", level: "B1", at: [98, 22], approx: true },
+      { id: "2", level: "B1", at: [74, 84], approx: true },
+      { id: "3", level: "B1", at: [0, 116], approx: true },
+      { id: "4", level: "B1", at: [-74, 84], approx: true },
+      { id: "5", level: "B1", at: [-98, 22], approx: true },
+      { id: "6", level: "B1", at: [-92, -24], approx: true },
+      { id: "7", level: "B1", at: [-46, -72], approx: true },
+      { id: "8", level: "B1", at: [46, -72], approx: true },
+      { id: "9", level: "B1", at: [92, -24], approx: true },
+      { id: "1", level: "L2", at: [116, 22], approx: true },
+      { id: "2", level: "L2", at: [84, 96], approx: true },
+      { id: "3", level: "L2", at: [0, 132], approx: true },
+      { id: "4", level: "L2", at: [-84, 96], approx: true },
+      { id: "5", level: "L2", at: [-116, 22], approx: true },
+      { id: "6", level: "L2", at: [-106, -30], approx: true },
+      { id: "7", level: "L2", at: [-52, -88], approx: true },
+      { id: "8", level: "L2", at: [52, -88], approx: true },
+      { id: "9", level: "L2", at: [106, -30], approx: true },
+      { id: "2", level: "L3", at: [86, 76], approx: true },
+      { id: "4", level: "L3", at: [-86, 76], approx: true },
+      { id: "2", level: "L4", at: [84, 92], approx: true },
+      { id: "3", level: "L4", at: [0, 128], approx: true },
+      { id: "4", level: "L4", at: [-84, 92], approx: true },
+      { id: "2", level: "L5", at: [88, 96], approx: true },
+      { id: "3", level: "L5", at: [0, 134], approx: true },
+      { id: "4", level: "L5", at: [-88, 96], approx: true },
+      { id: "2", level: "1F", note: "B2 平面特區" },
+      { id: "3", level: "1F", note: "B2 平面特區" },
+      { id: "4", level: "1F", note: "B2 平面特區" }
+    ]
   };
 });

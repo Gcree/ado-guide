@@ -158,6 +158,26 @@
     mapLabelFit: true,
     blocks,
     meta,
-    gates: []
+    // 入口：3F 外周順時針主要閘門（1・3・4・6・10・11・13・14），下段／上段共用外周入口，座標為推估
+    gates: [
+      { id: "1", level: "下段", at: [76, 51], approx: true },
+      { id: "3", level: "下段", at: [28, 86], approx: true },
+      { id: "4", level: "下段", at: [-28, 86], approx: true },
+      { id: "6", level: "下段", at: [-82, 42], approx: true },
+      { id: "10", level: "下段", at: [-80, -47], approx: true },
+      { id: "11", level: "下段", at: [-24, -90], approx: true },
+      { id: "13", level: "下段", at: [56, -74], approx: true },
+      { id: "14", level: "下段", at: [92, -8], approx: true },
+      { id: "1", level: "上段", at: [77, 51], approx: true },
+      { id: "3", level: "上段", at: [28, 87], approx: true },
+      { id: "4", level: "上段", at: [-28, 87], approx: true },
+      { id: "6", level: "上段", at: [-83, 42], approx: true },
+      { id: "10", level: "上段", at: [-81, -47], approx: true },
+      { id: "11", level: "上段", at: [-24, -91], approx: true },
+      { id: "13", level: "上段", at: [57, -75], approx: true },
+      { id: "14", level: "上段", at: [93, -8], approx: true },
+      { id: "1", level: "1F", note: "アリーナ" },
+      { id: "6", level: "1F", note: "アリーナ" }
+    ]
   };
 });

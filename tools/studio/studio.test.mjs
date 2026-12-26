@@ -277,7 +277,7 @@ test("server.mjs: 靜態白名單（isAllowedStaticPath / isHiddenPath）與 tru
   for (const ok of [
     "index.html", "style.css", "app.js", "songs.js", "song-lyrics.js", "song-lyrics-live.js",
     "tools/studio/ui/app.js", "tools/studio/ui/index.html",
-    "assets/stage3d.js", "js/nav.js", "shared/render.js", "venues/k-arena.js",
+    "assets/venue3d.js", "js/nav.js", "shared/render.js", "venues/k-arena.js",
     "tools/studio/work/odo/audio.mp3", "tools/studio/work/odo/audio.webm", "tools/studio/work/odo/vocals.wav"
   ]) {
     assert.equal(isAllowedStaticPath(ok), true, `應允許 ${ok}`);
@@ -853,7 +853,7 @@ test("server.mjs: 靜態白名單封鎖敏感檔、串流（GET/HEAD/Range）與
   fs.writeFileSync(path.join(tmpRoot, "index.html"), htmlContent);
   fs.writeFileSync(path.join(tmpRoot, "songs.js"), "/* songs */");
   fs.mkdirSync(path.join(tmpRoot, "assets"), { recursive: true });
-  fs.writeFileSync(path.join(tmpRoot, "assets", "stage3d.js"), "/* stage3d */");
+  fs.writeFileSync(path.join(tmpRoot, "assets", "venue3d.js"), "/* venue3d */");
   fs.mkdirSync(path.join(tmpRoot, "venues"), { recursive: true });
   fs.writeFileSync(path.join(tmpRoot, "venues", "k-arena.js"), "/* venue */");
   fs.mkdirSync(path.join(tmpRoot, "tools", "studio", "work", "odo"), { recursive: true });
@@ -904,7 +904,7 @@ test("server.mjs: 靜態白名單封鎖敏感檔、串流（GET/HEAD/Range）與
   assert.equal(await rRange.text(), "ID3");
 
   assert.equal((await fetch(`${base}/songs.js`)).status, 200);
-  assert.equal((await fetch(`${base}/assets/stage3d.js`)).status, 200);
+  assert.equal((await fetch(`${base}/assets/venue3d.js`)).status, 200);
   assert.equal((await fetch(`${base}/venues/k-arena.js`)).status, 200);
   assert.equal((await fetch(`${base}/shared/render.js`)).status, 200);
 

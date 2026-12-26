@@ -501,7 +501,15 @@
     kawakiwoameku: { w: ["美波"], c: ["美波"] },
     lagata: { w: ["Rafael Pérez-Botija García"], c: ["Rafael Pérez-Botija García"] },
     minagoroshi: { w: ["なきそ"], c: ["なきそ"] },
-    gerende: { w: ["広瀬香美"], c: ["広瀬香美"] }
+    gerende: { w: ["広瀬香美"], c: ["広瀬香美"] },
+    fakingofcomedy: { w: ["jon-YAKITORY"], c: ["jon-YAKITORY"], x: ["蝸旋"] },
+    eat: { w: ["jon-YAKITORY"], c: ["jon-YAKITORY"], x: ["蝸旋"] },
+    stranger: { w: ["藤原聡 (Official髭男dism)", "Snoop Dogg", "Tori Kelly", "Michael Pollack", "Jamil Kazmi", "Pete Nappi", "Kiddo (Amanda Ibanez)"], c: ["藤原聡 (Official髭男dism)", "Snoop Dogg", "Tori Kelly", "Michael Pollack", "Jamil Kazmi", "Pete Nappi", "Kiddo (Amanda Ibanez)"], a: ["Pete Nappi", "Jamil Kazmi"] },
+    brain: { w: ["Kanaria"], c: ["Kanaria"], x: ["KING", "エンヴィーベイビー"] },
+    senbonzakura: { w: ["黒うさP"], c: ["黒うさP"], a: ["てにをは"] },
+    staywithme: { w: ["三浦徳子"], c: ["林哲司"] },
+    badapple: { w: ["Haruka"], c: ["ZUN"], a: ["Masayoshi Minoshima (Alstroemeria Records)"] },
+    tachiirikinshi: { w: ["まふまふ"], c: ["まふまふ"], a: ["Ayase (YOASOBI)"] }
   };
   // 同一部作品（電影、動畫、節目、專輯）裡的歌：歌曲頁「關聯曲」用
   const SERIES = [

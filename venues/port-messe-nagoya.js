@@ -96,7 +96,13 @@
       side(1, "W", "C", -12.5), side(2, "W", "B", 22.8), side(3, "W", "A", 61.8),
       back
     ],
-    // 入口：官方只寫「各ホール出入口（コンコース側）」（南邊 +x 那側），沒有編號，先不放
-    gates: []
+    // 入口：西側コンコース長邊（+x）的 5 處展示ホール出入口（依官方平面圖方位推估，無官方編號）
+    gates: [
+      { id: "D", level: "1F", at: [46.5, -55], approx: true },
+      { id: "C", level: "1F", at: [46.5, -17], approx: true },
+      { id: "B", level: "1F", at: [46.5, 18], approx: true },
+      { id: "A1", level: "1F", at: [46.5, 55], approx: true },
+      { id: "A2", level: "1F", at: [46.5, 92], approx: true }
+    ]
   };
 });

@@ -197,6 +197,19 @@
     mapLabelFit: true,
     blocks,
     meta,
-    gates: []
+    // 入口：1F（11・20–25）、BAL（30・33）、2F（40・41）照官方外周閘門方位推估
+    gates: [
+      { id: "22", level: "1F", at: [0, 118], approx: true },
+      { id: "21", level: "1F", at: [72, 92], approx: true },
+      { id: "20", level: "1F", at: [108, 28], approx: true },
+      { id: "25", level: "1F", at: [80, -68], approx: true },
+      { id: "23", level: "1F", at: [-72, 92], approx: true },
+      { id: "24", level: "1F", at: [-108, 28], approx: true },
+      { id: "11", level: "1F", at: [-80, -68], approx: true },
+      { id: "30", level: "BAL", at: [112, 46], approx: true },
+      { id: "33", level: "BAL", at: [-112, 46], approx: true },
+      { id: "40", level: "2F", at: [80, 96], approx: true },
+      { id: "41", level: "2F", at: [-80, 96], approx: true }
+    ]
   };
 });

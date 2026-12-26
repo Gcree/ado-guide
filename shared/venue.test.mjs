@@ -490,20 +490,43 @@ test("validate：座位超出圓形外牆會被抓到", () => {
   assert.deepEqual(V.validate(mk({ shape: "circle", r: 50, center: [10, 10] })), [], "圓心偏移後在牆內");
 });
 
-test("walkPath：全站 9 座場館路線皆收尾於目標座位、座標有限且不出外牆", () => {
+test("walkPath：全站 9 座場館皆有閘門資料、路線從具名入口出發、收尾於目標座位、座標有限且不出外牆", () => {
   for (const id of VENUE_IDS) {
     const v = require(path.join(root, "venues", `${id}.js`));
+    assert.ok(Array.isArray(v.gates) && v.gates.length > 0, `${id} 應設定 gates`);
+    const W = v.shell.walls;
+    const plan = v.shell.plan;
+    const [cx, cz] = (plan && plan.center) || [0, 0];
+    const placedLevels = new Set();
+    for (const g of v.gates) {
+      if (!g.at) continue;
+      placedLevels.add(g.level);
+      assert.equal(g.approx, true, `${id} 入口 ${g.id} 座標應標記 approx: true`);
+      assert.ok(Math.abs(g.at[0]) <= W.x && Math.abs(g.at[1]) <= W.z, `${id} 入口 ${g.id} 在外牆範圍內`);
+      if (plan && plan.shape === "circle" && plan.r > 0) {
+        assert.ok(Math.hypot(g.at[0] - cx, g.at[1] - cz) <= plan.r, `${id} 入口 ${g.id} 在圓形外牆內`);
+      }
+    }
+    assert.ok(placedLevels.size > 0, `${id} 至少有一層具備座標入口`);
+
     const prod = V.forVenue(PROD, v);
     const all = V.allSeats(v, prod);
-    const W = v.shell.walls;
     const ar = V.area(v, prod);
     const opts = ar.wall != null ? { back: ar.wall } : {};
+    let namedGateWalks = 0;
     // 抽樣涵蓋不同樓層與地板席
     const step = Math.max(1, Math.floor(all.length / 40));
     for (let i = 0; i < all.length; i += step) {
       const s = all[i];
+      const gf = V.gatesFor(v, s);
+      assert.ok(gf.ids.length > 0, `${id} ${V.seatCode(s)} gatesFor 應回傳入口`);
       const pts = V.walkPath(v, all, s, opts);
       assert.ok(pts.length >= 2, `${id} ${V.seatCode(s)} 至少兩段`);
+      if (s.kind !== "floor" && placedLevels.has(s.level)) {
+        assert.equal(pts[0].leg, "gate", `${id} ${V.seatCode(s)} 應從具名入口出發`);
+        assert.equal(pts[0].gate, gf.ids[0], `${id} ${V.seatCode(s)} 入口與 gatesFor 一致`);
+        namedGateWalks++;
+      }
       const last = pts[pts.length - 1];
       assert.equal(last.leg, "seat", `${id} ${V.seatCode(s)} 最後一段是 seat`);
       assert.deepEqual(last.at, [s.x, s.y, s.z], `${id} ${V.seatCode(s)} 終點對上座位`);
@@ -512,6 +535,7 @@ test("walkPath：全站 9 座場館路線皆收尾於目標座位、座標有限
         assert.ok(Math.abs(p.at[0]) <= W.x + 1 && Math.abs(p.at[2]) <= W.z + 1, `${id} ${V.seatCode(s)} ${p.leg} 在外牆附近合理範圍內`);
       }
     }
+    assert.ok(namedGateWalks > 0, `${id} 至少驗證到一條由具名入口出發的路線`);
   }
 });
 

@@ -104,7 +104,22 @@
     levels: { "1F": { y: 1 }, "2F": { y: 12 } },
     blocks,
     meta,
-    // 入口：沒有官方的入口和區的對照，先不放
-    gates: []
+    // 入口：C 字形外周 B–H 門（依演唱會實測門別與分區方位推估）
+    gates: [
+      { id: "B", level: "1F", at: [66, -60], approx: true },
+      { id: "C", level: "1F", at: [74, 0], approx: true },
+      { id: "D", level: "1F", at: [72, 62], approx: true },
+      { id: "E", level: "1F", at: [0, 118], approx: true },
+      { id: "F", level: "1F", at: [-72, 62], approx: true },
+      { id: "G", level: "1F", at: [-82, 0], approx: true },
+      { id: "H", level: "1F", at: [-70, -60], approx: true },
+      { id: "B", level: "2F", at: [86, -64], approx: true },
+      { id: "C", level: "2F", at: [94, 0], approx: true },
+      { id: "D", level: "2F", at: [90, 72], approx: true },
+      { id: "E", level: "2F", at: [0, 130], approx: true },
+      { id: "F", level: "2F", at: [-90, 72], approx: true },
+      { id: "G", level: "2F", at: [-96, 0], approx: true },
+      { id: "H", level: "2F", at: [-88, -64], approx: true }
+    ]
   };
 });
