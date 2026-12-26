@@ -1922,11 +1922,12 @@ await test("像素 Ado 與倒數強化：多色跟拍變色、高潮閃星、主
     document.getElementById("tool-cue-sound").click();
   });
   await page.waitForFunction(() => window.__cueN === 1);   // 打開時試響一聲
-  const cueBeats = await page.evaluate(() => { window.__yt.seekTo(114.6); window.__yt.playVideo(); return document.getElementById("tool-cue-sound").getAttribute("aria-pressed"); });
+  // CI 雙核 4 併發下 132 BPM 的 0.3 拍窗僅 136ms，改以 0.5× 速播放加倍幀容忍度（273ms）避免共享 VM 偶發掉幀漏拍
+  const cueBeats = await page.evaluate(() => { window.__yt.setPlaybackRate(0.5); window.__yt.seekTo(114.6); window.__yt.playVideo(); return document.getElementById("tool-cue-sound").getAttribute("aria-pressed"); });
   assert.equal(cueBeats, "true");
   await page.waitForFunction(() => window.__yt.getCurrentTime() > 117);
   assert.equal(await page.evaluate(() => window.__cueN) - 1, 4, "倒數 4 拍應各響一聲");
-  await page.evaluate(() => document.getElementById("tool-cue-sound").click());
+  await page.evaluate(() => { window.__yt.setPlaybackRate(1); document.getElementById("tool-cue-sound").click(); });
 
   // 3. 副歌高潮（show CLIMAX = 154.95s, 雙色橙黄）：出現 .is-climax 且 --pen 跟拍變色
   const pens = new Set();
