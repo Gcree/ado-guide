@@ -41007,6 +41007,59 @@
         "tr": "啊，我的全部 便都有了意義——"
       },
       {
+        "time": 105.6,
+        "jp": "Oh-oh-oh Oh-oh-oh Oh-oh-oh-oh-oh",
+        "tr": "Oh-oh-oh Oh-oh-oh Oh-oh-oh-oh-oh",
+        "duration": 4.3,
+        "acts": [
+          "sing"
+        ],
+        "sing": [
+          "Oh-oh-oh Oh-oh-oh Oh-oh-oh-oh-oh"
+        ]
+      },
+      {
+        "time": 109.9,
+        "jp": "Oh-oh-oh Oh-oh-oh Oh-oh-oh-oh-oh",
+        "tr": "Oh-oh-oh Oh-oh-oh Oh-oh-oh-oh-oh",
+        "duration": 4.3,
+        "acts": [
+          "sing"
+        ],
+        "sing": [
+          "Oh-oh-oh Oh-oh-oh Oh-oh-oh-oh-oh"
+        ]
+      },
+      {
+        "time": 114.21,
+        "jp": "Oh-oh-oh Oh-oh-oh Oh-oh-oh-oh-oh",
+        "tr": "Oh-oh-oh Oh-oh-oh Oh-oh-oh-oh-oh",
+        "duration": 4.3,
+        "acts": [
+          "sing"
+        ],
+        "sing": [
+          "Oh-oh-oh Oh-oh-oh Oh-oh-oh-oh-oh"
+        ]
+      },
+      {
+        "time": 118.52,
+        "jp": "Oh-oh-oh Oh-oh-oh Oh-oh-oh-oh-oh",
+        "tr": "Oh-oh-oh Oh-oh-oh Oh-oh-oh-oh-oh",
+        "duration": 4.3,
+        "acts": [
+          "sing"
+        ],
+        "sing": [
+          "Oh-oh-oh Oh-oh-oh Oh-oh-oh-oh-oh"
+        ]
+      },
+      {
+        "time": 122.82,
+        "jp": "（間奏）",
+        "tr": ""
+      },
+      {
         "time": 130.54,
         "jp": "ねえ、愛を語るのなら",
         "tr": "吶，如果要談論愛的話"
@@ -41064,7 +41117,13 @@
       {
         "time": 152.02,
         "jp": "ライラ ライ ライ",
-        "tr": "Laila Lai Lai"
+        "tr": "Laila Lai Lai",
+        "acts": [
+          "sing"
+        ],
+        "sing": [
+          "ライラ ライ ライ"
+        ]
       },
       {
         "time": 153,
@@ -41084,7 +41143,13 @@
       {
         "time": 156.28,
         "jp": "バイ ババイ バイ",
-        "tr": "Bye Ba-Bye Bye"
+        "tr": "Bye Ba-Bye Bye",
+        "acts": [
+          "sing"
+        ],
+        "sing": [
+          "バイ ババイ バイ"
+        ]
       },
       {
         "time": 157.24,
@@ -41104,7 +41169,13 @@
       {
         "time": 160.62,
         "jp": "如何して、如何して",
-        "tr": "為什麼、為什麼"
+        "tr": "為什麼、為什麼",
+        "acts": [
+          "sing"
+        ],
+        "sing": [
+          "如何して、如何して"
+        ]
       },
       {
         "time": 161.62,
@@ -41200,6 +41271,102 @@
         "time": 214.2,
         "jp": "それ、あたしの行く末を照らす灯なんだろう？",
         "tr": "那一定就是照亮我前路的燈火吧？"
+      },
+      {
+        "time": 218,
+        "jp": "Oh-oh-oh Oh-oh-oh Oh-oh-oh-oh-oh",
+        "tr": "Oh-oh-oh Oh-oh-oh Oh-oh-oh-oh-oh",
+        "duration": 4.3,
+        "acts": [
+          "sing"
+        ],
+        "sing": [
+          "Oh-oh-oh Oh-oh-oh Oh-oh-oh-oh-oh"
+        ]
+      },
+      {
+        "time": 222.31,
+        "jp": "Oh-oh-oh Oh-oh-oh Oh-oh-oh-oh-oh",
+        "tr": "Oh-oh-oh Oh-oh-oh Oh-oh-oh-oh-oh",
+        "duration": 4.3,
+        "acts": [
+          "sing"
+        ],
+        "sing": [
+          "Oh-oh-oh Oh-oh-oh Oh-oh-oh-oh-oh"
+        ]
+      },
+      {
+        "time": 226.61,
+        "jp": "Oh-oh-oh Oh-oh-oh Oh-oh-oh-oh-oh",
+        "tr": "Oh-oh-oh Oh-oh-oh Oh-oh-oh-oh-oh",
+        "duration": 4.3,
+        "acts": [
+          "sing"
+        ],
+        "sing": [
+          "Oh-oh-oh Oh-oh-oh Oh-oh-oh-oh-oh"
+        ]
+      },
+      {
+        "time": 230.92,
+        "jp": "Oh-oh-oh Oh-oh-oh Oh-oh-oh-oh-oh",
+        "tr": "Oh-oh-oh Oh-oh-oh Oh-oh-oh-oh-oh",
+        "duration": 4.3,
+        "acts": [
+          "sing"
+        ],
+        "sing": [
+          "Oh-oh-oh Oh-oh-oh Oh-oh-oh-oh-oh"
+        ]
+      },
+      {
+        "time": 235.23,
+        "jp": "Oh-oh-oh Oh-oh-oh Oh-oh-oh-oh-oh",
+        "tr": "Oh-oh-oh Oh-oh-oh Oh-oh-oh-oh-oh",
+        "duration": 4.3,
+        "acts": [
+          "sing"
+        ],
+        "sing": [
+          "Oh-oh-oh Oh-oh-oh Oh-oh-oh-oh-oh"
+        ]
+      },
+      {
+        "time": 239.53,
+        "jp": "Oh-oh-oh Oh-oh-oh Oh-oh-oh-oh-oh",
+        "tr": "Oh-oh-oh Oh-oh-oh Oh-oh-oh-oh-oh",
+        "duration": 4.3,
+        "acts": [
+          "sing"
+        ],
+        "sing": [
+          "Oh-oh-oh Oh-oh-oh Oh-oh-oh-oh-oh"
+        ]
+      },
+      {
+        "time": 243.84,
+        "jp": "Oh-oh-oh Oh-oh-oh Oh-oh-oh-oh-oh",
+        "tr": "Oh-oh-oh Oh-oh-oh Oh-oh-oh-oh-oh",
+        "duration": 4.3,
+        "acts": [
+          "sing"
+        ],
+        "sing": [
+          "Oh-oh-oh Oh-oh-oh Oh-oh-oh-oh-oh"
+        ]
+      },
+      {
+        "time": 248.15,
+        "jp": "Oh-oh-oh Oh-oh-oh Oh-oh-oh-oh-oh",
+        "tr": "Oh-oh-oh Oh-oh-oh Oh-oh-oh-oh-oh",
+        "duration": 4.3,
+        "acts": [
+          "sing"
+        ],
+        "sing": [
+          "Oh-oh-oh Oh-oh-oh Oh-oh-oh-oh-oh"
+        ]
       },
       {
         "time": 252.68,

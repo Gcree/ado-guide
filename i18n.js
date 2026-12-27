@@ -747,7 +747,9 @@
       "酷狗音樂 KRC": "Kugou Music KRC",
       "開源多來源（{0}）": "Open multi-source ({0})",
       "LRCLIB syncedLyrics（逐行時間）": "LRCLIB syncedLyrics (line-by-line timing)",
-      "靜態快取": "Static cache"
+      "靜態快取": "Static cache",
+      "兩段副歌後「Oh-oh-oh Oh-oh-oh Oh-oh-oh-oh-oh」全場大合唱": "Sing along to \"Oh-oh-oh Oh-oh-oh Oh-oh-oh-oh-oh\" after both choruses",
+      "C 段「ライラ ライ ライ」「バイ ババイ バイ」「如何して、如何して」跟著一起喊唱": "Shout/sing \"Laila Lai Lai\", \"Bye Ba-Bye Bye\", and \"Doushite, doushite\" in the bridge"
     },
     ja: {
       "練這首": "練習する",
@@ -1491,7 +1493,9 @@
       "酷狗音樂 KRC": "Kugou音楽 KRC",
       "開源多來源（{0}）": "オープン複数ソース（{0}）",
       "LRCLIB syncedLyrics（逐行時間）": "LRCLIB syncedLyrics（行単位タイミング）",
-      "靜態快取": "静的キャッシュ"
+      "靜態快取": "静的キャッシュ",
+      "兩段副歌後「Oh-oh-oh Oh-oh-oh Oh-oh-oh-oh-oh」全場大合唱": "1番・ラスサビ後の「Oh-oh-oh Oh-oh-oh Oh-oh-oh-oh-oh」を会場みんなで大合唱",
+      "C 段「ライラ ライ ライ」「バイ ババイ バイ」「如何して、如何して」跟著一起喊唱": "Cメロの「ライラ ライ ライ」「バイ ババイ バイ」「如何して、如何して」を一緒に掛け声"
     }
   };
 });
