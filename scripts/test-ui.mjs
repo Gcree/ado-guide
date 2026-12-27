@@ -1075,10 +1075,11 @@ checkSync("攻略＆手燈小抄（guide/）：三語輸出、sitemap、hreflang
     for (const bad of ['id="guideQ"', 'type="search"', "data-fc=", "data-fa=", "data-fk=", "data-view=", 'class="guide-item"', 'id="guideList"', 'id="guidePlay"']) {
       assert.equal(h.includes(bad), false, `${p.rel} 不應再有重複的歌單工具：${bad}`);
     }
-    // 手燈顏色：涵蓋所有可索引的歌（與 sitemap 的歌曲頁一致），每首只出現一次，不寫死
+    // 手燈顏色：涵蓋全部已確認曲目（必含 sitemap 全部可索引應援曲，並保留自由搖曲目供查色），每首只出現一次
     const ids = [...h.matchAll(/<a class="guide-pill-song(?: is-must)?" href="song\/([^/]+)\/"/g)].map(m => m[1]);
     assert.equal(new Set(ids).size, ids.length, `${p.rel} 手燈顏色不應重複`);
-    assert.deepEqual([...ids].sort(), [...indexableIds].sort(), `${p.rel} 手燈顏色應涵蓋全部可索引的歌`);
+    assert.ok(indexableIds.every(id => ids.includes(id)), `${p.rel} 手燈顏色應涵蓋全部可索引應援曲`);
+    assert.ok(ids.length >= indexableIds.length, `${p.rel} 手燈顏色曲數應不小於可索引曲數`);
     assert.equal(ids.includes("renaesaiban") || ids.includes("gerende"), false, `${p.rel} 手燈顏色不應包含整理中或未發行的歌`);
     // 一個主色一張卡，照 PEN_ORDER 排，每張有可直接連結的 id、一支那個顏色的手燈
     const rowTags = [...h.matchAll(/<section class="guide-color" id="([\w-]+)" data-g="([^"]+)"/g)].map(m => ({ id: m[1], k: m[2] }));
@@ -1375,7 +1376,7 @@ await test("攻略＆手燈小抄（guide/）：首頁導流、規定在手燈�
   const allIds = wall.flatMap(c => c.ids);
   assert.equal(new Set(allIds).size, allIds.length, "每首歌只出現一次");
   const indexable = await page.evaluate(() => fetch("sitemap.xml").then(r => r.text())).then(x => [...x.matchAll(/<loc>https:\/\/ado\.kuti\.cc\/song\/([^/]+)\/<\/loc>/g)].map(m => m[1]));
-  assert.deepEqual([...allIds].sort(), [...indexable].sort(), "手燈顏色應涵蓋全部可索引的歌");
+  assert.ok(indexable.every(id => allIds.includes(id)), "手燈顏色應涵蓋全部可索引應援曲");
   // 主色：膠囊所在的卡＝那首歌的第一個手燈色；迷你色點只放「其他」顏色
   const blue = wall.find(c => c.g === "青");
   assert.ok(blue && blue.ids.includes("usseewa"), "うっせぇわ（青赤）應在藍色那張卡");
@@ -1672,6 +1673,20 @@ await test("Mobile-First SEO：手機直拿歌曲頁顯示速覽、時間軸與�
 
   const noidxSample = fs.readFileSync(path.join(dir, "song/kuchibashi/index.html"), "utf8");
   assert.ok(!/rel="alternate"\s+hreflang=/.test(noidxSample), "noindex 歌曲頁不應輸出 hreflang");
+  // 1c. GSC 索引收斂檢查：自由搖薄頁、非主打英日歌曲頁、示意場館與英日單館頁皆標 noindex 且移出 sitemap；404 不含 meta refresh
+  assert.equal(smSet.has("https://ado.kuti.cc/song/angelseek/"), false, "自由搖歌曲頁不應進入 sitemap");
+  assert.equal(smSet.has("https://ado.kuti.cc/en/song/charles/"), false, "非主打英文歌曲頁不應進入 sitemap");
+  assert.equal(smSet.has("https://ado.kuti.cc/en/song/usseewa/"), true, "主打必練曲英文頁應保留於 sitemap");
+  assert.equal(smSet.has("https://ado.kuti.cc/venue/ariake-arena/"), true, "中文正式巡演場館頁應保留於 sitemap");
+  assert.equal(smSet.has("https://ado.kuti.cc/venue/taipei-dome/"), false, "示意場館頁不應進入 sitemap");
+  assert.equal(smSet.has("https://ado.kuti.cc/en/venue/ariake-arena/"), false, "英文單館頁不應進入 sitemap");
+  for (const rel of ["song/angelseek/index.html", "en/song/charles/index.html", "jp/song/charles/index.html", "venue/taipei-dome/index.html", "en/venue/ariake-arena/index.html"]) {
+    const h = fs.readFileSync(path.join(dir, rel), "utf8");
+    assert.ok(h.includes('<meta name="robots" content="noindex, follow">'), `${rel} 應標記 noindex, follow`);
+    assert.ok(!/rel="alternate"\s+hreflang=/.test(h), `${rel} 為 noindex 不應輸出 hreflang`);
+  }
+  const notFoundHtml = fs.readFileSync(path.join(dir, "404.html"), "utf8");
+  assert.equal(/http-equiv="refresh"/i.test(notFoundHtml), false, "404.html 不應含 meta refresh=0 以免觸發 Soft-404");
 
   for (const homeFile of ["index.html", "en/index.html", "jp/index.html"]) {
     const hh = fs.readFileSync(path.join(dir, homeFile), "utf8");

@@ -66,12 +66,12 @@ export function stage(c) {
   const { VC, UI } = c;
   return `<div class="venue-stage vf-stage" id="venueStage">
     <div class="venue-cmp-labels" id="venueCmpLabels" hidden aria-hidden="true"><span></span><span></span></div>
-    <p class="venue-loading" id="venueLoading">${esc(VC.loading)}</p>
-    <div class="venue-fallback" id="venueFallback" hidden>
+    <p class="venue-loading" id="venueLoading" data-nosnippet>${esc(VC.loading)}</p>
+    <div class="venue-fallback" id="venueFallback" hidden data-nosnippet>
       <p id="venueFallbackMsg">${esc(VC.noGl)}</p>
       <button type="button" class="vf-pill" id="venueOpen3d" hidden>${esc(VC.open3d)}</button>
     </div>
-    <div id="venueCtxLost" role="alert" hidden style="position:absolute;left:50%;bottom:16px;transform:translateX(-50%);z-index:20;max-width:min(92vw,460px);width:max-content">
+    <div id="venueCtxLost" role="alert" hidden data-nosnippet style="position:absolute;left:50%;bottom:16px;transform:translateX(-50%);z-index:20;max-width:min(92vw,460px);width:max-content">
       <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;padding:10px 14px;border-radius:14px;background:rgba(10,13,22,.94);border:1px solid rgba(255,255,255,.16);color:#eef2f8;box-shadow:0 12px 36px rgba(0,0,0,.55);font-size:13px">
         <span>${esc(UI.ctxLost)}</span>
         <button type="button" class="vf-pill" id="venueCtxReload">${esc(UI.ctxReload)}</button>

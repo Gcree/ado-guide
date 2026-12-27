@@ -858,13 +858,13 @@ export function generateLlmsFullTxt({ SITE, SONGS, LYRICS_BY_ID, ACT_MAP, fmt, p
 }
 
 export function writeSitemapAnd404({
-  SITE, UPDATED, urls, SONG_BY_ID, TOUR_BY_ID, VENUE_BY_ID, VENUE_LIST_UPDATED,
-  songUpdated, guideUpdatedOf, isIndexable, write
+  SITE, UPDATED, urls, SONG_BY_ID, TOUR_BY_ID, VENUE_BY_ID, VENUE_SETUP_BY_ID, VENUE_LIST_UPDATED,
+  songUpdated, guideUpdatedOf, isIndexable, isVenueIndexable, write
 }) {
-  // 找不到的網址回首頁
-  write("404.html", `<!doctype html><html lang="zh-Hant-TW"><meta charset="utf-8"><meta name="robots" content="noindex"><title>找不到這一頁｜Ado 應援指南</title><meta http-equiv="refresh" content="0;url=${SITE}"><p>找不到這一頁，<a href="${SITE}">回 Ado 應援指南首頁</a>。 Page not found — <a href="${SITE}en/">Ado Fan Chant Guide</a>｜<a href="${SITE}jp/">Ado 応援ガイド</a></p></html>\n`);
+  // 找不到的網址：不放 meta refresh=0（避免被 Google 判成 Soft-404），直接提供清晰導覽連結
+  write("404.html", `<!doctype html><html lang="zh-Hant-TW"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex, follow"><title>找不到這一頁｜Ado 應援指南</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;background:#05070d;color:#f1f5f9;font:16px/1.6 system-ui,-apple-system,sans-serif;text-align:center}main{max-width:460px}h1{margin:0 0 8px;font-size:28px}p{margin:0 0 20px;color:#94a3b8}nav{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}a{padding:10px 18px;border-radius:999px;background:#1e293b;color:#f8fafc;text-decoration:none;font-weight:700}a.p{background:#02b4f5;color:#020617}</style><main><h1>找不到這一頁（404）</h1><p>你造訪的網址可能已移動或不存在。</p><nav><a class="p" href="${SITE}">回到首頁</a><a href="${SITE}songs/">歌曲練習</a><a href="${SITE}guide/">新手須知</a><a href="${SITE}tour/utattemita-2027/">2027 巡迴</a><a href="${SITE}en/">English</a><a href="${SITE}jp/">日本語</a></nav></main></html>\n`);
 
-  // 網站地圖：每個網址列出三種語言版本（xhtml:link），Google 才知道它們是同一頁的不同語言
+  // 網站地圖：每個網址只列出可索引的語言版本（xhtml:link），Google 才知道它們是同一頁的不同語言
   // lastmod：首頁用 CHANGELOG 最新一版的日期；歌曲頁用那首歌自己最後改動的日期。只有內容真的變了日期才動，Google 才會相信
   const lastmodOf = (rest, lang = "zh") => {
     const m = /^song\/([^/]+)\/$/.exec(rest);
@@ -878,7 +878,7 @@ export function writeSitemapAnd404({
     return UPDATED;
   };
   const alts = rest => {
-    const langs = indexableLangsForRest(rest, { SONG_BY_ID, isIndexable });
+    const langs = indexableLangsForRest(rest, { SONG_BY_ID, isIndexable, VENUE_SETUP_BY_ID, isVenueIndexable });
     if (langs.length < 2) return "";
     const lines = langs.map(x => `    <xhtml:link rel="alternate" hreflang="${hreflang(x)}" href="${SITE}${x.dir}${rest}"/>`);
     if (langs.some(x => x.code === "zh")) lines.push(`    <xhtml:link rel="alternate" hreflang="x-default" href="${SITE}${rest}"/>`);
@@ -886,7 +886,7 @@ export function writeSitemapAnd404({
   };
   write(
     "sitemap.xml",
-    `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${LANGS.flatMap(L => urls.filter(rest => indexableLangsForRest(rest, { SONG_BY_ID, isIndexable }).some(x => x.code === L.code)).map(
+    `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${LANGS.flatMap(L => urls.filter(rest => indexableLangsForRest(rest, { SONG_BY_ID, isIndexable, VENUE_SETUP_BY_ID, isVenueIndexable }).some(x => x.code === L.code)).map(
       rest => `  <url>\n    <loc>${SITE}${L.dir}${rest}</loc>\n    <lastmod>${lastmodOf(rest, L.code)}</lastmod>${alts(rest)}\n  </url>`
     )).join("\n")}\n</urlset>\n`
   );

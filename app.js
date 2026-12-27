@@ -2722,8 +2722,11 @@
     }
   }
 
+  const IS_SEARCH_BOT = /Googlebot|Google-InspectionTool|Storebot-Google|AdsBot-Google|Mediapartners-Google|bingbot|Applebot|YandexBot|DuckDuckBot|Baiduspider/i.test(navigator.userAgent || "");
+
   function scheduleReadyCheck() {
     clearTimeout(readyTimer);
+    if (IS_SEARCH_BOT) return;
     if (ready || !S || songV.hidden || !activeVideoId(S) || !navigator.onLine || location.protocol === "file:") return;
     readyTimer = setTimeout(() => {
       if (ready || !S || songV.hidden || !navigator.onLine) return;
@@ -2747,6 +2750,7 @@
   }
 
   function createPlayer(spec, startPlaying = true) {
+    if (IS_SEARCH_BOT) { setVideoLoading(false); videoMsg(""); return; }
     const nico = specKind(spec) === "nico";
     if (player || !specVid(spec) || (!nico && (!window.YT || !YT.Player))) return;
     const origin = location.protocol.startsWith("http") ? location.origin : undefined;
@@ -2830,6 +2834,13 @@
 
   function loadVideo() {
     if (!S || songV.hidden) return;
+    if (IS_SEARCH_BOT) {
+      clearTimeout(readyTimer);
+      clearTimeout(muteTimer);
+      setVideoLoading(false);
+      videoMsg("");
+      return;
+    }
     const targetSpec = activeVideoSpec(S);
     const targetKey = activeVideoKey(targetSpec);
     if (!specVid(targetSpec)) {

@@ -85,11 +85,20 @@ SONGS.forEach(s => {
 });
 SONGS.sort((a, b) => a.date.localeCompare(b.date)).forEach((s, i) => (s.no = i + 1));
 
-// 只有已確認應援資料（有應援重點或確認為自由搖）且非未發行預留曲才納入索引與 sitemap；
-// 尚在整理中（hold／sug）或未發行的預留頁（upcoming）仍保留站內可看，但標 noindex, follow，避免薄頁拉低整站品質
-const isIndexable = (s, lang) => Boolean(s) && !s.hold && !s.upcoming;
+// 只有已確認「有實際應援動作」且非未發行預留曲的歌才納入索引與 sitemap；
+// - 中文（zh）：所有已確認有應援的歌（!hold && !upcoming && !free），排除 21 首「自由搖（無固定應援）」薄頁
+// - 英／日文（en／ja）：僅索引具備人工撰寫三語實戰攻略（STARTER_GUIDE_NOTES）的 9 首主打必練曲，
+//   其餘英／日文歌曲頁維持站內可看並標 noindex, follow，避免跨語系重複歌詞頁稀釋全站索引品質（GSC 2026-12-28 收斂）
+const isIndexable = (s, lang = "zh") => {
+  if (!s || s.hold || s.upcoming || s.free) return false;
+  if (lang === "zh") return true;
+  return Object.hasOwn(STARTER_GUIDE_NOTES, s.id);
+};
 const indexableSongsOf = lang => SONGS.filter(s => isIndexable(s, lang));
 const INDEXABLE_SONGS = indexableSongsOf("zh");
+// 3D 場館頁可索引判定：僅索引中文版的正式巡演場館（非 demo 示意場館）；
+// 示意場館與英／日文單館頁維持站內可瀏覽但標 noindex, follow，入口列表 /venue/、/en/venue/、/jp/venue/ 維持三語索引
+const isVenueIndexable = (setup, lang = "zh") => Boolean(setup) && !setup.demo && lang === "zh";
 const SONG_BY_ID = new Map(SONGS.map(s => [s.id, s]));
 const TOUR_BY_ID = new Map(TOURS.map(t => [t.id, t]));
 const RESEARCH_BY_ID = new Map();
@@ -170,6 +179,7 @@ const { vcFiles, VCV } = loadVideoColors(root);
 const venueOg = createVenueOg(root, SITE);
 const venueCtx = createVenueContext({ VENUE, VENUES, PRODUCTIONS, TOURS, UPDATED, esc });
 const { VENUE_BY_ID, venueTour, VENUE_PAGES, VENUE_LIST_UPDATED, HAS_VENUE_LIST, cachedSeats, venueMapSvg } = venueCtx;
+const VENUE_SETUP_BY_ID = new Map(VENUE_PAGES.map(x => [x.v.id, x]));
 const venueSongsFiles = {};
 
 const { isRuntimeKey } = buildRuntimeKeySet({ read, SONGS, SERIES, LYRICS, LYRICS_LIVE, TIER_LABEL, PENC, ACT_MAP, isNote });
@@ -202,7 +212,7 @@ src = mustReplace(src, "</body>", `<script type="application/json" id="immData">
 src = mustReplace(src, '<html lang="zh-Hant-TW">', `<html lang="zh-Hant-TW" data-lyrics="${LYV}" data-karaoke="${assets.KARAOKE_V}"${assets.VENUE_PRE ? ` data-venue-pre="${assets.VENUE_PRE}"` : ""}>`, 'index.html <html lang="zh-Hant-TW">');
 
 const page = createPageRenderer({
-  SITE, OG_IMG: assets.OG_IMG, gaScript, TOURS, HAS_VENUE_LIST, SONG_BY_ID, isIndexable, thumbSrc, esc, json
+  SITE, OG_IMG: assets.OG_IMG, gaScript, TOURS, HAS_VENUE_LIST, SONG_BY_ID, isIndexable, VENUE_SETUP_BY_ID, isVenueIndexable, thumbSrc, esc, json
 });
 
 // ── 清空輸出資料夾並開始產生三語靜態頁 ──
@@ -277,7 +287,7 @@ function renderLang(L) {
     root, L, T, tpl, up, home, urls,
     SITE, UPDATED, REPORT_FORM,
     SONGS, SONG_BY_ID, LYRICS_BY_ID, lyIndex, mvHashes, liveHashes, BEAT, CLIMAX,
-    VENUE, VENUE_COPY, VENUE_PAGES, cachedSeats, venueMapSvg, venueOg,
+    VENUE, VENUE_COPY, VENUE_PAGES, cachedSeats, venueMapSvg, venueOg, isVenueIndexable,
     VENUE3DV: assets.VENUE3DV, VENUE_APP_V: assets.VENUE_APP_V, SHARE_CARD_V: assets.SHARE_CARD_V, VCV,
     venueDataFiles: assets.venueDataFiles, prodDataFiles: assets.prodDataFiles, venueSongsFiles,
     esc, penOf, page, setRouteCss: assets.setRouteCss, write
@@ -304,8 +314,8 @@ LANGS.forEach(renderLang);
 for (const [code, text] of Object.entries(i18nFiles)) write(`i18n/${code}.js`, text);
 
 writeSitemapAnd404({
-  SITE, UPDATED, urls, SONG_BY_ID, TOUR_BY_ID, VENUE_BY_ID, VENUE_LIST_UPDATED,
-  songUpdated, guideUpdatedOf, isIndexable, write
+  SITE, UPDATED, urls, SONG_BY_ID, TOUR_BY_ID, VENUE_BY_ID, VENUE_SETUP_BY_ID, VENUE_LIST_UPDATED,
+  songUpdated, guideUpdatedOf, isIndexable, isVenueIndexable, write
 });
 write("llms.txt", generateLlmsTxt({ SITE, SONGS, GUIDE, TOURS, ACT_MAP, penOf }));
 write("llms-full.txt", generateLlmsFullTxt({ SITE, SONGS, LYRICS_BY_ID, ACT_MAP, fmt, penOf }));

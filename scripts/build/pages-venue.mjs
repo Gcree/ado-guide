@@ -163,17 +163,19 @@ export function renderVenuePages({
   root, L, T, tpl, up, home, urls,
   SITE, UPDATED, REPORT_FORM,
   SONGS, SONG_BY_ID, LYRICS_BY_ID, lyIndex, mvHashes, liveHashes, BEAT, CLIMAX,
-  VENUE, VENUE_COPY, VENUE_PAGES, cachedSeats, venueMapSvg, venueOg,
+  VENUE, VENUE_COPY, VENUE_PAGES, cachedSeats, venueMapSvg, venueOg, isVenueIndexable,
   VENUE3DV, VENUE_APP_V, SHARE_CARD_V, VCV,
   venueDataFiles, prodDataFiles, venueSongsFiles,
   esc, penOf, page, setRouteCss, write
 }) {
-  for (const { v: venue, tour, prod, demo } of VENUE_PAGES) {
+  for (const setup of VENUE_PAGES) {
+    const { v: venue, tour, prod, demo } = setup;
     const VC = VENUE_COPY[L.code];
     if (!VC) continue;
     const rest = `venue/${venue.id}/`;
     const url = home + rest;
-    if (L.code === "zh") urls.push(rest);
+    const venueIndexable = !isVenueIndexable || isVenueIndexable(setup, L.code);
+    if (venueIndexable && !urls.includes(rest)) urls.push(rest);
     const vf = (str, ...a) => String(str).replace(/\{(\d)\}/g, (m, i) => a[+i]);
     const vName = venue.name[L.code], vCity = venue.city[L.code];
     // 示意場館的舞台照 Ado 哪一場擺（製作裡的 demoBasis）
@@ -362,7 +364,7 @@ export function renderVenuePages({
       prodDataFile ? `<script defer src="${up}venue-data/prod-${prod.id}.js?v=${prodDataFile.v}"></script>` : "",
       `<script defer src="${up}venue-app.js?v=${VENUE_APP_V}"></script>`
     ].filter(Boolean).join("\n");
-    let venueHtml = page(tpl, L, T, { rest, base: "../../", title, desc, ld: venueLd, og: ogIdx && { img: ogIdx, alt: title }, extra: venueHeadExtra });
+    let venueHtml = page(tpl, L, T, { rest, base: "../../", title, desc, ld: venueLd, robots: venueIndexable ? undefined : "noindex, follow", og: ogIdx && { img: ogIdx, alt: title }, extra: venueHeadExtra });
     // 場館頁改載獨立瘦身的 venue.css（不載整站 style.css）
     venueHtml = setRouteCss(venueHtml, up, ["venue"], "venue venue.css");
     // 語言連結沿用模板頂欄算好的（每種語言的這一頁）

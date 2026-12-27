@@ -212,18 +212,23 @@ export function langTemplate(src, L, T, { I18N, SHARE_CARD_V, i18nFiles, esc }) 
 }
 
 // hreflang：只列出可索引的語言版本（noindex 頁不輸出 hreflang；只剩單一可索引語言也不輸出；中文可索引時才附 x-default）
-export function indexableLangsForRest(rest, { SONG_BY_ID, isIndexable }) {
+export function indexableLangsForRest(rest, { SONG_BY_ID, isIndexable, VENUE_SETUP_BY_ID, isVenueIndexable }) {
   const m = /^song\/([^/]+)\/$/.exec(rest);
   if (m) {
     const s = SONG_BY_ID.get(m[1]);
     return LANGS.filter(x => isIndexable(s, x.code));
   }
+  const vm = /^venue\/([^/]+)\/$/.exec(rest);
+  if (vm && VENUE_SETUP_BY_ID && isVenueIndexable) {
+    const setup = VENUE_SETUP_BY_ID.get(vm[1]);
+    return LANGS.filter(x => isVenueIndexable(setup, x.code));
+  }
   return LANGS;
 }
 
-export function altLinks(rest, selfIndexable, { SITE, SONG_BY_ID, isIndexable }) {
+export function altLinks(rest, selfIndexable, { SITE, SONG_BY_ID, isIndexable, VENUE_SETUP_BY_ID, isVenueIndexable }) {
   if (!selfIndexable) return "";
-  const langs = indexableLangsForRest(rest, { SONG_BY_ID, isIndexable });
+  const langs = indexableLangsForRest(rest, { SONG_BY_ID, isIndexable, VENUE_SETUP_BY_ID, isVenueIndexable });
   if (langs.length < 2) return "";
   const links = langs.map(x => `<link rel="alternate" hreflang="${hreflang(x)}" href="${SITE}${x.dir}${rest}">`);
   if (langs.some(x => x.code === "zh")) links.push(`<link rel="alternate" hreflang="x-default" href="${SITE}${rest}">`);
@@ -242,7 +247,7 @@ export function langLinks(html, L, rest) {
   });
 }
 
-export function createPageRenderer({ SITE, OG_IMG, gaScript, TOURS, HAS_VENUE_LIST, SONG_BY_ID, isIndexable, thumbSrc, esc, json }) {
+export function createPageRenderer({ SITE, OG_IMG, gaScript, TOURS, HAS_VENUE_LIST, SONG_BY_ID, isIndexable, VENUE_SETUP_BY_ID, isVenueIndexable, thumbSrc, esc, json }) {
   return function page(tpl, L, T, { rest, title, desc, ld, base, song, robots, og, extra = "" }) {
     const url = SITE + L.dir + rest;
     // og：頁面自己的預覽圖 { img, alt }（1200×630），例如 3D 場館頁
@@ -253,7 +258,7 @@ export function createPageRenderer({ SITE, OG_IMG, gaScript, TOURS, HAS_VENUE_LI
     const selfIndexable = !robots || !/noindex/i.test(robots);
     const seoBlock = [
       `<link rel="canonical" href="${url}">`,
-      altLinks(rest, selfIndexable, { SITE, SONG_BY_ID, isIndexable }),
+      altLinks(rest, selfIndexable, { SITE, SONG_BY_ID, isIndexable, VENUE_SETUP_BY_ID, isVenueIndexable }),
       `<meta property="og:url" content="${url}">`,
       `<meta property="og:site_name" content="${L.name}">`,
       `<meta property="og:locale" content="${L.og}">`,

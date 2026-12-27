@@ -728,17 +728,18 @@ export function renderGuidePage({
   page, setRouteCss, write
 }) {
   const { pvBtn } = helpers;
-  const langIndexableSongs = indexableSongsOf(L.code);
+  // 色票牆呈現全部已確認曲目（含自由搖），不隨單語 SEO 索引收斂而缺歌
+  const guideConfirmedSongs = SONGS.filter(s => !s.hold && !s.upcoming);
   const rest = "guide/";
   const url = home + rest;
   if (L.code === "zh") urls.push(rest);
   const fill = (str, map) => String(str).replace(/\{(\w+)\}/g, (m, k) => (k in map ? map[k] : m));
   const sep = L.code === "en" ? ", " : T("、");
 
-  // 色票牆上的歌：該語系可索引的歌（已確認應援或自由搖、已發行）；每首只放進主色（第一個顏色）那張卡，
+  // 色票牆上的歌：已確認應援或自由搖、已發行；每首只放進主色（第一個顏色）那張卡，
   // 卡內必練曲照 PRACTICE[1] 的順序排最前面，其餘照發行日期
   const MUST = PRACTICE[1] || [];
-  const wallSongs = langIndexableSongs.slice().sort((a, b) => {
+  const wallSongs = guideConfirmedSongs.slice().sort((a, b) => {
     const ia = MUST.indexOf(a.id), ib = MUST.indexOf(b.id);
     if (ia >= 0 || ib >= 0) return (ia < 0 ? 1e3 : ia) - (ib < 0 ? 1e3 : ib);
     return a.date.localeCompare(b.date) || a.no - b.no;
