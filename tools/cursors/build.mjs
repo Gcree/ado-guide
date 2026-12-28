@@ -130,14 +130,14 @@ const P = {
   halo: "#f8fafc"
 };
 
-// ── 共用元件 1：左上角俐落指標三角形（熱點 2,2，保留完整深框與外白光暈不裁切） ──
-function drawCornerTri(g, ox = 2, oy = 2, size = 7) {
+// ── 共用元件 1：左上角精巧指標三角形（熱點 2,2，保留完整深框與外白光暈不裁切） ──
+function drawCornerTri(g, ox = 2, oy = 2, size = 4) {
   // 實心斜角指標三角（左上尖端 (ox,oy) 最銳利）
   for (let r = 0; r < size; r++) {
     for (let c = 0; c < size - r; c++) {
       const col = (r === 0 && c === 0) ? P.white
-        : (r + c <= 2) ? P.cyanXL
-        : (r <= 1 || c <= 1) ? P.cyanL
+        : (r + c <= 1) ? P.cyanXL
+        : (r + c === 2) ? P.cyanL
         : P.cyan;
       g.set(ox + c, oy + r, col);
     }
@@ -272,11 +272,11 @@ const CURSORS = [
     css: "default",
     zh: "預設指標（藍玫瑰＋左上三角）",
     en: "Default (Blue Rose + Pointer Triangle)",
-    desc: "左上角銳利青白指標三角形（熱點 2,2）＋ 純盛開 16-bit 藍玫瑰花冠（無葉莖）",
+    desc: "左上角精巧青白指標小三角（熱點 2,2）＋ 純盛開 16-bit 藍玫瑰花冠（無葉莖）",
     hot: [2, 2],
     draw(g) {
-      drawBlueRose(g, 17, 17, 1.05, false);
-      drawCornerTri(g, 2, 2, 7);
+      drawBlueRose(g, 16, 16, 1.08, false);
+      drawCornerTri(g, 2, 2, 4);
       g.addOutline(P.ink);
       g.addOutline(P.halo);
     }
@@ -422,7 +422,7 @@ const CURSORS = [
       // 右上星芒
       g.set(27, 7, P.goldL); g.set(27, 6, P.gold); g.set(27, 8, P.gold);
       g.set(26, 7, P.gold); g.set(28, 7, P.gold);
-      drawCornerTri(g, 2, 2, 7);
+      drawCornerTri(g, 2, 2, 5);
       g.addOutline(P.ink);
       g.addOutline(P.halo);
     }
@@ -449,7 +449,7 @@ const CURSORS = [
       // 蝴蝶結垂帶
       g.rect(14, 25, 2, 3, P.royal); g.set(14, 27, P.cyan);
       g.rect(20, 25, 2, 3, P.royal); g.set(21, 27, P.cyan);
-      drawCornerTri(g, 2, 2, 7);
+      drawCornerTri(g, 2, 2, 5);
       g.addOutline(P.ink);
       g.addOutline(P.halo);
     }
