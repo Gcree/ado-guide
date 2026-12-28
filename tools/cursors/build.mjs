@@ -272,10 +272,10 @@ const CURSORS = [
     css: "default",
     zh: "預設指標（藍玫瑰＋左上三角）",
     en: "Default (Blue Rose + Pointer Triangle)",
-    desc: "左上角銳利青白指標三角形（熱點 2,2）＋ 盛開 16-bit 藍玫瑰",
+    desc: "左上角銳利青白指標三角形（熱點 2,2）＋ 純盛開 16-bit 藍玫瑰花冠（無葉莖）",
     hot: [2, 2],
     draw(g) {
-      drawBlueRose(g, 15, 15, 0.9, true);
+      drawBlueRose(g, 17, 17, 1.05, false);
       drawCornerTri(g, 2, 2, 7);
       g.addOutline(P.ink);
       g.addOutline(P.halo);
