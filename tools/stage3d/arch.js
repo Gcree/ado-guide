@@ -307,6 +307,7 @@ export function collectVenueArch({ venue, prod, seats, zStage, big }) {
   const frontWallLines = [];
 
   const bar4 = venue.railStyle === "bars4";
+  const continuousBowl = venue.id === "taipei-dome" && !!venue.frames;
   function addBalustrade(cx, cz, yaw, ax, az, w, yBase) {
     if (bar4) {
       // 臺北大巨蛋實測欄杆（twconcertview.com）：上層 0.62m 水泥矮牆＋4 根水平金屬橫桿至 1.14m；下層 B1 實心矮牆＋頂部金屬扶手
@@ -381,8 +382,9 @@ export function collectVenueArch({ venue, prod, seats, zStage, big }) {
     const bayW = frontW / nBays;
 
     // 1. 分跨（~7.5m）建立前緣水泥樑（Fascia）／落地裙牆、玻璃扶手欄杆、以及下層封實背陰通道牆與壁柱
+    //    大巨蛋（continuousBowl）改由 taipei-details.js 繪製無縫連續碗體、界外斜牆與全層欄杆，避免斜切區產生斷裂單排短牆與鏤空
     const bayBots = [];
-    for (let b = 0; b < nBays; b++) {
+    for (let b = 0; !continuousBowl && b < nBays; b++) {
       const bayT = fLo + (b + 0.5) * bayW;
       const bc = bayCenter(r0, partMid, bayT);
       const rx = bc.x + r0.nx * 0.50, rz = bc.z + r0.nz * 0.50;
@@ -423,7 +425,7 @@ export function collectVenueArch({ venue, prod, seats, zStage, big }) {
     }
 
     // 結構壁柱（Pilaster）：設於下層封實通道牆的分跨交界處（含兩端）
-    if (r0.y >= 4.0) {
+    if (!continuousBowl && r0.y >= 4.0) {
       for (let p = 0; p <= nBays; p++) {
         const ybL = p > 0 ? bayBots[p - 1] : null;
         const ybR = p < nBays ? bayBots[p] : null;
@@ -489,7 +491,7 @@ export function collectVenueArch({ venue, prod, seats, zStage, big }) {
     }
 
     // 1c. 實心兩側收邊側牆（Side Caps）：僅封住真正開放的看台側緣，自動避開圓形／多角形相鄰看台區（間距 < 1.9m 不封）
-    for (const sgn of [-1, 1]) {
+    for (const sgn of continuousBowl ? [] : [-1, 1]) {
       const tEdge = sgn < 0 ? partT0 - 0.52 : partT1 + 0.52;
       const e0 = bayCenter(r0, partMid, tEdge);
       const yBaseGuess = r0.y <= 6.5 ? 0 : Math.max(0, r0.y - 2.6);
@@ -517,7 +519,7 @@ export function collectVenueArch({ venue, prod, seats, zStage, big }) {
     // 1d. 看台最後一排後方的封背牆與下層走道平台（收掉踏階背後與上下層間鏤空）
     const rearW = fullW + 0.6, rearH = openRoof ? Math.min(4.5, rb.y + 1.2) : Math.min(6.0, rb.y + 2.4);
     const rbMid = bayCenter(rb, partMid, partMid);
-    const rBays = Math.max(1, Math.round(rearW / 7.5));
+    const rBays = continuousBowl ? 0 : Math.max(1, Math.round(rearW / 7.5));
     const rbW = rearW / rBays;
     for (let b = 0; b < rBays; b++) {
       const offT = -rearW / 2 + (b + 0.5) * rbW;
