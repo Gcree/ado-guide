@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>16-bit 像素 Ado 游標圖示集（15 種動作）</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 28px 24px 44px; background: #070b14; color: #f1f5f9; font: 14px/1.5 system-ui, -apple-system, sans-serif; cursor: url('svg/default.svg') 1 1, default; }
+  header { max-width: 1120px; margin: 0 auto 22px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; }
+  h1 { margin: 0; font-size: 24px; letter-spacing: -.02em; }
+  header p { margin: 4px 0 0; color: #94a3b8; font-size: 13px; }
+  .toggle { background: #162036; color: #e2e8f0; border: 1px solid #293855; border-radius: 999px; padding: 7px 14px; font-size: 12.5px; cursor: url('svg/pointer.svg') 3 2, pointer; }
+  .toggle:hover { border-color: #02b4f5; color: #fff; }
+  .grid { max-width: 1120px; margin: 0 auto; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+  @media (max-width: 900px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 600px) { .grid { grid-template-columns: 1fr; } }
+  .card { background: #101727; border: 1px solid #1e293b; border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 10px; transition: border-color .15s, transform .15s; }
+  .card:hover { border-color: #02b4f5; transform: translateY(-2px); }
+  .stage-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .box { padding: 12px 6px; border-radius: 12px; display: grid; place-items: center; overflow: hidden; }
+  .box.dark { background: radial-gradient(circle at 50% 35%, #17233b, #090e1a); border: 1px solid #1e293b; }
+  .box.light { background: #f1f5f9; border: 1px solid #cbd5e1; }
+  .spr { position: relative; width: 128px; height: 128px; flex: none; }
+  .spr img { width: 128px; height: 128px; image-rendering: pixelated; display: block; }
+  .hot { position: absolute; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: #ff3b5c; box-shadow: 0 0 0 1.5px #fff; pointer-events: none; opacity: .9; }
+  body.hide-hot .hot { display: none; }
+  .meta { display: flex; flex-direction: column; gap: 4px; }
+  .top { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; }
+  .top b { font-size: 14px; color: #f8fafc; }
+  code { font-size: 11px; padding: 2px 7px; border-radius: 999px; background: rgba(2,180,245,.14); color: #7dd3fc; font-family: ui-monospace, monospace; }
+  .meta p { margin: 0; font-size: 12px; color: #94a3b8; line-height: 1.45; }
+  .foot { display: flex; justify-content: space-between; font-size: 11px; color: #64748b; margin-top: 2px; font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>16-bit 像素 Ado 游標圖示集（15 種動作）</h1>
+      <p>滑鼠移到每張卡片上可直接試用游標・紅點為精準點擊熱點（32×32 SVG / PNG / @2x PNG / Windows CUR）</p>
+    </div>
+    <button class="toggle" onclick="document.body.classList.toggle('hide-hot')">切換熱點標記</button>
+  </header>
+  <main class="grid">
+    <article class="card" style="cursor:url('svg/default.svg') 1 1, default">
+      <div class="stage-pair">
+        <div class="box dark"><div class="spr"><img src="png-64/default.png" width="128" height="128" alt="預設指標"><span class="hot" style="left:6px;top:6px"></span></div></div>
+        <div class="box light"><div class="spr"><img src="png-64/default.png" width="128" height="128" alt="預設指標"><span class="hot" style="left:6px;top:6px"></span></div></div>
+      </div>
+      <div class="meta">
+        <div class="top"><b>01 預設指標</b><code>default</code></div>
+        <p>經典酷臉 Ado ＋ 左上角藍白像素箭頭</p>
+        <div class="foot"><span>hotspot (1, 1)</span><span>32×32 · SVG / PNG / CUR</span></div>
+      </div>
+    </article>
+
+    <article class="card" style="cursor:url('svg/pointer.svg') 3 2, pointer">
+      <div class="stage-pair">
+        <div class="box dark"><div class="spr"><img src="png-64/pointer.png" width="128" height="128" alt="連結點選（舉手燈）"><span class="hot" style="left:14px;top:10px"></span></div></div>
+        <div class="box light"><div class="spr"><img src="png-64/pointer.png" width="128" height="128" alt="連結點選（舉手燈）"><span class="hot" style="left:14px;top:10px"></span></div></div>
+      </div>
+      <div class="meta">
+        <div class="top"><b>02 連結點選（舉手燈）</b><code>pointer</code></div>
+        <p>開心 Ado 左手斜舉發光青藍手燈，燈尖即點擊熱點</p>
+        <div class="foot"><span>hotspot (3, 2)</span><span>32×32 · SVG / PNG / CUR</span></div>
+      </div>
+    </article>
+
+    <article class="card" style="cursor:url('svg/text.svg') 4 15, text">
+      <div class="stage-pair">
+        <div class="box dark"><div class="spr"><img src="png-64/text.png" width="128" height="128" alt="文字輸入（筆記本）"><span class="hot" style="left:18px;top:62px"></span></div></div>
+        <div class="box light"><div class="spr"><img src="png-64/text.png" width="128" height="128" alt="文字輸入（筆記本）"><span class="hot" style="left:18px;top:62px"></span></div></div>
+      </div>
+      <div class="meta">
+        <div class="top"><b>03 文字輸入（筆記本）</b><code>text</code></div>
+        <p>左側高對比像素 I-Beam ＋ 抱著筆記本專注看的 Ado</p>
+        <div class="foot"><span>hotspot (4, 15)</span><span>32×32 · SVG / PNG / CUR</span></div>
+      </div>
+    </article>
+
+    <article class="card" style="cursor:url('svg/grab.svg') 16 16, grab">
+      <div class="stage-pair">
+        <div class="box dark"><div class="spr"><img src="png-64/grab.png" width="128" height="128" alt="可拖曳（張手準備）"><span class="hot" style="left:66px;top:66px"></span></div></div>
+        <div class="box light"><div class="spr"><img src="png-64/grab.png" width="128" height="128" alt="可拖曳（張手準備）"><span class="hot" style="left:66px;top:66px"></span></div></div>
+      </div>
+      <div class="meta">
+        <div class="top"><b>04 可拖曳（張手準備）</b><code>grab</code></div>
+        <p>雙手向外張開準備抓起卡片的開心 Ado</p>
+        <div class="foot"><span>hotspot (16, 16)</span><span>32×32 · SVG / PNG / CUR</span></div>
+      </div>
+    </article>
+
+    <article class="card" style="cursor:url('svg/grabbing.svg') 16 16, grabbing">
+      <div class="stage-pair">
+        <div class="box dark"><div class="spr"><img src="png-64/grabbing.png" width="128" height="128" alt="拖曳中（緊抱唱片）"><span class="hot" style="left:66px;top:66px"></span></div></div>
+        <div class="box light"><div class="spr"><img src="png-64/grabbing.png" width="128" height="128" alt="拖曳中（緊抱唱片）"><span class="hot" style="left:66px;top:66px"></span></div></div>
+      </div>
+      <div class="meta">
+        <div class="top"><b>05 拖曳中（緊抱唱片）</b><code>grabbing</code></div>
+        <p>緊緊抱住黑膠唱片搬運中的 Ado</p>
+        <div class="foot"><span>hotspot (16, 16)</span><span>32×32 · SVG / PNG / CUR</span></div>
+      </div>
+    </article>
+
+    <article class="card" style="cursor:url('svg/wait.svg') 16 16, wait">
+      <div class="stage-pair">
+        <div class="box dark"><div class="spr"><img src="png-64/wait.png" width="128" height="128" alt="載入忙碌（戴耳機）"><span class="hot" style="left:66px;top:66px"></span></div></div>
+        <div class="box light"><div class="spr"><img src="png-64/wait.png" width="128" height="128" alt="載入忙碌（戴耳機）"><span class="hot" style="left:66px;top:66px"></span></div></div>
+      </div>
+      <div class="meta">
+        <div class="top"><b>06 載入忙碌（戴耳機）</b><code>wait</code></div>
+        <p>戴著發光耳機聽音樂等待中，頭頂浮動金藍音符</p>
+        <div class="foot"><span>hotspot (16, 16)</span><span>32×32 · SVG / PNG / CUR</span></div>
+      </div>
+    </article>
+
+    <article class="card" style="cursor:url('svg/progress.svg') 1 1, progress">
+      <div class="stage-pair">
+        <div class="box dark"><div class="spr"><img src="png-64/progress.png" width="128" height="128" alt="背景處理（箭頭＋揮手燈）"><span class="hot" style="left:6px;top:6px"></span></div></div>
+        <div class="box light"><div class="spr"><img src="png-64/progress.png" width="128" height="128" alt="背景處理（箭頭＋揮手燈）"><span class="hot" style="left:6px;top:6px"></span></div></div>
+      </div>
+      <div class="meta">
+        <div class="top"><b>07 背景處理（箭頭＋揮手燈）</b><code>progress</code></div>
+        <p>左上像素箭頭可正常點擊 ＋ 右側揮動金色手燈的 Ado</p>
+        <div class="foot"><span>hotspot (1, 1)</span><span>32×32 · SVG / PNG / CUR</span></div>
+      </div>
+    </article>
+
+    <article class="card" style="cursor:url('svg/help.svg') 1 1, help">
+      <div class="stage-pair">
+        <div class="box dark"><div class="spr"><img src="png-64/help.png" width="128" height="128" alt="說明求助（問號）"><span class="hot" style="left:6px;top:6px"></span></div></div>
+        <div class="box light"><div class="spr"><img src="png-64/help.png" width="128" height="128" alt="說明求助（問號）"><span class="hot" style="left:6px;top:6px"></span></div></div>
+      </div>
+      <div class="meta">
+        <div class="top"><b>08 說明求助（問號）</b><code>help</code></div>
+        <p>左上像素箭頭 ＋ 旁邊冒出金黃問號徽章的 Ado</p>
+        <div class="foot"><span>hotspot (1, 1)</span><span>32×32 · SVG / PNG / CUR</span></div>
+      </div>
+    </article>
+
+    <article class="card" style="cursor:url('svg/not-allowed.svg') 16 16, not-allowed">
+      <div class="stage-pair">
+        <div class="box dark"><div class="spr"><img src="png-64/not-allowed.png" width="128" height="128" alt="禁止不可點（糾察 Ado）"><span class="hot" style="left:66px;top:66px"></span></div></div>
+        <div class="box light"><div class="spr"><img src="png-64/not-allowed.png" width="128" height="128" alt="禁止不可點（糾察 Ado）"><span class="hot" style="left:66px;top:66px"></span></div></div>
+      </div>
+      <div class="meta">
+        <div class="top"><b>09 禁止不可點（糾察 Ado）</b><code>not-allowed</code></div>
+        <p>戴糾察帽＋紅袖章搖頭制止 ＋ 紅色圓形禁止標誌</p>
+        <div class="foot"><span>hotspot (16, 16)</span><span>32×32 · SVG / PNG / CUR</span></div>
+      </div>
+    </article>
+
+    <article class="card" style="cursor:url('svg/zoom-in.svg') 7 7, zoom-in">
+      <div class="stage-pair">
+        <div class="box dark"><div class="spr"><img src="png-64/zoom-in.png" width="128" height="128" alt="放大搜尋（放大鏡）"><span class="hot" style="left:30px;top:30px"></span></div></div>
+        <div class="box light"><div class="spr"><img src="png-64/zoom-in.png" width="128" height="128" alt="放大搜尋（放大鏡）"><span class="hot" style="left:30px;top:30px"></span></div></div>
+      </div>
+      <div class="meta">
+        <div class="top"><b>10 放大搜尋（放大鏡）</b><code>zoom-in</code></div>
+        <p>左上發光放大鏡（含 + 號）＋ 仔細觀察的 Ado</p>
+        <div class="foot"><span>hotspot (7, 7)</span><span>32×32 · SVG / PNG / CUR</span></div>
+      </div>
+    </article>
+
+    <article class="card" style="cursor:url('svg/move.svg') 16 16, move">
+      <div class="stage-pair">
+        <div class="box dark"><div class="spr"><img src="png-64/move.png" width="128" height="128" alt="移動（跳躍四向箭頭）"><span class="hot" style="left:66px;top:66px"></span></div></div>
+        <div class="box light"><div class="spr"><img src="png-64/move.png" width="128" height="128" alt="移動（跳躍四向箭頭）"><span class="hot" style="left:66px;top:66px"></span></div></div>
+      </div>
+      <div class="meta">
+        <div class="top"><b>11 移動（跳躍四向箭頭）</b><code>move</code></div>
+        <p>興奮跳躍的 Ado ＋ 上下左右高對比四向像素箭頭</p>
+        <div class="foot"><span>hotspot (16, 16)</span><span>32×32 · SVG / PNG / CUR</span></div>
+      </div>
+    </article>
+
+    <article class="card" style="cursor:url('svg/crosshair.svg') 7 7, crosshair">
+      <div class="stage-pair">
+        <div class="box dark"><div class="spr"><img src="png-64/crosshair.png" width="128" height="128" alt="精準選取（墨鏡瞄準）"><span class="hot" style="left:30px;top:30px"></span></div></div>
+        <div class="box light"><div class="spr"><img src="png-64/crosshair.png" width="128" height="128" alt="精準選取（墨鏡瞄準）"><span class="hot" style="left:30px;top:30px"></span></div></div>
+      </div>
+      <div class="meta">
+        <div class="top"><b>12 精準選取（墨鏡瞄準）</b><code>crosshair</code></div>
+        <p>左上清晰準星（熱點 7,7）＋ 戴酷炫墨鏡的 Ado</p>
+        <div class="foot"><span>hotspot (7, 7)</span><span>32×32 · SVG / PNG / CUR</span></div>
+      </div>
+    </article>
+
+    <article class="card" style="cursor:url('svg/sing.svg') 4 4, pointer">
+      <div class="stage-pair">
+        <div class="box dark"><div class="spr"><img src="png-64/sing.png" width="128" height="128" alt="大合唱應援（麥克風）"><span class="hot" style="left:18px;top:18px"></span></div></div>
+        <div class="box light"><div class="spr"><img src="png-64/sing.png" width="128" height="128" alt="大合唱應援（麥克風）"><span class="hot" style="left:18px;top:18px"></span></div></div>
+      </div>
+      <div class="meta">
+        <div class="top"><b>13 大合唱應援（麥克風）</b><code>sing</code></div>
+        <p>高舉舞台麥克風熱情大喊唱歌 ＋ 掛繩與漂浮音符</p>
+        <div class="foot"><span>hotspot (4, 4)</span><span>32×32 · SVG / PNG / CUR</span></div>
+      </div>
+    </article>
+
+    <article class="card" style="cursor:url('svg/clap.svg') 16 16, pointer">
+      <div class="stage-pair">
+        <div class="box dark"><div class="spr"><img src="png-64/clap.png" width="128" height="128" alt="拍手應援（閃光拍點）"><span class="hot" style="left:66px;top:66px"></span></div></div>
+        <div class="box light"><div class="spr"><img src="png-64/clap.png" width="128" height="128" alt="拍手應援（閃光拍點）"><span class="hot" style="left:66px;top:66px"></span></div></div>
+      </div>
+      <div class="meta">
+        <div class="top"><b>14 拍手應援（閃光拍點）</b><code>clap</code></div>
+        <p>開心雙手拍掌 ＋ 高對比金色拍點星光綻放</p>
+        <div class="foot"><span>hotspot (16, 16)</span><span>32×32 · SVG / PNG / CUR</span></div>
+      </div>
+    </article>
+
+    <article class="card" style="cursor:url('svg/rose.svg') 4 4, pointer">
+      <div class="stage-pair">
+        <div class="box dark"><div class="spr"><img src="png-64/rose.png" width="128" height="128" alt="藍玫瑰彩蛋（Dress Code）"><span class="hot" style="left:18px;top:18px"></span></div></div>
+        <div class="box light"><div class="spr"><img src="png-64/rose.png" width="128" height="128" alt="藍玫瑰彩蛋（Dress Code）"><span class="hot" style="left:18px;top:18px"></span></div></div>
+      </div>
+      <div class="meta">
+        <div class="top"><b>15 藍玫瑰彩蛋（Dress Code）</b><code>rose</code></div>
+        <p>頭戴藍玫瑰髮飾、穿球鞋、左手舉起藍玫瑰指向左上</p>
+        <div class="foot"><span>hotspot (4, 4)</span><span>32×32 · SVG / PNG / CUR</span></div>
+      </div>
+    </article></main>
+</body>
+</html>

@@ -1,0 +1,317 @@
+[
+  {
+    "id": "default",
+    "css": "default",
+    "zh": "預設指標",
+    "en": "Default",
+    "desc": "經典酷臉 Ado ＋ 左上角藍白像素箭頭",
+    "size": [
+      32,
+      32
+    ],
+    "hotspot": [
+      1,
+      1
+    ],
+    "files": {
+      "svg": "svg/default.svg",
+      "png32": "png-32/default.png",
+      "png64": "png-64/default.png",
+      "cur": "cur/default.cur"
+    }
+  },
+  {
+    "id": "pointer",
+    "css": "pointer",
+    "zh": "連結點選（舉手燈）",
+    "en": "Pointer (Penlight)",
+    "desc": "開心 Ado 左手斜舉發光青藍手燈，燈尖即點擊熱點",
+    "size": [
+      32,
+      32
+    ],
+    "hotspot": [
+      3,
+      2
+    ],
+    "files": {
+      "svg": "svg/pointer.svg",
+      "png32": "png-32/pointer.png",
+      "png64": "png-64/pointer.png",
+      "cur": "cur/pointer.cur"
+    }
+  },
+  {
+    "id": "text",
+    "css": "text",
+    "zh": "文字輸入（筆記本）",
+    "en": "Text (I-Beam)",
+    "desc": "左側高對比像素 I-Beam ＋ 抱著筆記本專注看的 Ado",
+    "size": [
+      32,
+      32
+    ],
+    "hotspot": [
+      4,
+      15
+    ],
+    "files": {
+      "svg": "svg/text.svg",
+      "png32": "png-32/text.png",
+      "png64": "png-64/text.png",
+      "cur": "cur/text.cur"
+    }
+  },
+  {
+    "id": "grab",
+    "css": "grab",
+    "zh": "可拖曳（張手準備）",
+    "en": "Grab (Open)",
+    "desc": "雙手向外張開準備抓起卡片的開心 Ado",
+    "size": [
+      32,
+      32
+    ],
+    "hotspot": [
+      16,
+      16
+    ],
+    "files": {
+      "svg": "svg/grab.svg",
+      "png32": "png-32/grab.png",
+      "png64": "png-64/grab.png",
+      "cur": "cur/grab.cur"
+    }
+  },
+  {
+    "id": "grabbing",
+    "css": "grabbing",
+    "zh": "拖曳中（緊抱唱片）",
+    "en": "Grabbing (Vinyl)",
+    "desc": "緊緊抱住黑膠唱片搬運中的 Ado",
+    "size": [
+      32,
+      32
+    ],
+    "hotspot": [
+      16,
+      16
+    ],
+    "files": {
+      "svg": "svg/grabbing.svg",
+      "png32": "png-32/grabbing.png",
+      "png64": "png-64/grabbing.png",
+      "cur": "cur/grabbing.cur"
+    }
+  },
+  {
+    "id": "wait",
+    "css": "wait",
+    "zh": "載入忙碌（戴耳機）",
+    "en": "Wait (Headphones)",
+    "desc": "戴著發光耳機聽音樂等待中，頭頂浮動金藍音符",
+    "size": [
+      32,
+      32
+    ],
+    "hotspot": [
+      16,
+      16
+    ],
+    "files": {
+      "svg": "svg/wait.svg",
+      "png32": "png-32/wait.png",
+      "png64": "png-64/wait.png",
+      "cur": "cur/wait.cur"
+    }
+  },
+  {
+    "id": "progress",
+    "css": "progress",
+    "zh": "背景處理（箭頭＋揮手燈）",
+    "en": "Progress (Arrow + Lightstick)",
+    "desc": "左上像素箭頭可正常點擊 ＋ 右側揮動金色手燈的 Ado",
+    "size": [
+      32,
+      32
+    ],
+    "hotspot": [
+      1,
+      1
+    ],
+    "files": {
+      "svg": "svg/progress.svg",
+      "png32": "png-32/progress.png",
+      "png64": "png-64/progress.png",
+      "cur": "cur/progress.cur"
+    }
+  },
+  {
+    "id": "help",
+    "css": "help",
+    "zh": "說明求助（問號）",
+    "en": "Help (?)",
+    "desc": "左上像素箭頭 ＋ 旁邊冒出金黃問號徽章的 Ado",
+    "size": [
+      32,
+      32
+    ],
+    "hotspot": [
+      1,
+      1
+    ],
+    "files": {
+      "svg": "svg/help.svg",
+      "png32": "png-32/help.png",
+      "png64": "png-64/help.png",
+      "cur": "cur/help.cur"
+    }
+  },
+  {
+    "id": "not-allowed",
+    "css": "not-allowed",
+    "zh": "禁止不可點（糾察 Ado）",
+    "en": "Not Allowed (Ban)",
+    "desc": "戴糾察帽＋紅袖章搖頭制止 ＋ 紅色圓形禁止標誌",
+    "size": [
+      32,
+      32
+    ],
+    "hotspot": [
+      16,
+      16
+    ],
+    "files": {
+      "svg": "svg/not-allowed.svg",
+      "png32": "png-32/not-allowed.png",
+      "png64": "png-64/not-allowed.png",
+      "cur": "cur/not-allowed.cur"
+    }
+  },
+  {
+    "id": "zoom-in",
+    "css": "zoom-in",
+    "zh": "放大搜尋（放大鏡）",
+    "en": "Zoom In (Magnifier)",
+    "desc": "左上發光放大鏡（含 + 號）＋ 仔細觀察的 Ado",
+    "size": [
+      32,
+      32
+    ],
+    "hotspot": [
+      7,
+      7
+    ],
+    "files": {
+      "svg": "svg/zoom-in.svg",
+      "png32": "png-32/zoom-in.png",
+      "png64": "png-64/zoom-in.png",
+      "cur": "cur/zoom-in.cur"
+    }
+  },
+  {
+    "id": "move",
+    "css": "move",
+    "zh": "移動（跳躍四向箭頭）",
+    "en": "Move (Jump 4-Way)",
+    "desc": "興奮跳躍的 Ado ＋ 上下左右高對比四向像素箭頭",
+    "size": [
+      32,
+      32
+    ],
+    "hotspot": [
+      16,
+      16
+    ],
+    "files": {
+      "svg": "svg/move.svg",
+      "png32": "png-32/move.png",
+      "png64": "png-64/move.png",
+      "cur": "cur/move.cur"
+    }
+  },
+  {
+    "id": "crosshair",
+    "css": "crosshair",
+    "zh": "精準選取（墨鏡瞄準）",
+    "en": "Crosshair (Cool Shades)",
+    "desc": "左上清晰準星（熱點 7,7）＋ 戴酷炫墨鏡的 Ado",
+    "size": [
+      32,
+      32
+    ],
+    "hotspot": [
+      7,
+      7
+    ],
+    "files": {
+      "svg": "svg/crosshair.svg",
+      "png32": "png-32/crosshair.png",
+      "png64": "png-64/crosshair.png",
+      "cur": "cur/crosshair.cur"
+    }
+  },
+  {
+    "id": "sing",
+    "css": "pointer",
+    "zh": "大合唱應援（麥克風）",
+    "en": "Cheer: Sing (Mic)",
+    "desc": "高舉舞台麥克風熱情大喊唱歌 ＋ 掛繩與漂浮音符",
+    "size": [
+      32,
+      32
+    ],
+    "hotspot": [
+      4,
+      4
+    ],
+    "files": {
+      "svg": "svg/sing.svg",
+      "png32": "png-32/sing.png",
+      "png64": "png-64/sing.png",
+      "cur": "cur/sing.cur"
+    }
+  },
+  {
+    "id": "clap",
+    "css": "pointer",
+    "zh": "拍手應援（閃光拍點）",
+    "en": "Cheer: Clap",
+    "desc": "開心雙手拍掌 ＋ 高對比金色拍點星光綻放",
+    "size": [
+      32,
+      32
+    ],
+    "hotspot": [
+      16,
+      16
+    ],
+    "files": {
+      "svg": "svg/clap.svg",
+      "png32": "png-32/clap.png",
+      "png64": "png-64/clap.png",
+      "cur": "cur/clap.cur"
+    }
+  },
+  {
+    "id": "rose",
+    "css": "pointer",
+    "zh": "藍玫瑰彩蛋（Dress Code）",
+    "en": "Dress Code: Blue Rose",
+    "desc": "頭戴藍玫瑰髮飾、穿球鞋、左手舉起藍玫瑰指向左上",
+    "size": [
+      32,
+      32
+    ],
+    "hotspot": [
+      4,
+      4
+    ],
+    "files": {
+      "svg": "svg/rose.svg",
+      "png32": "png-32/rose.png",
+      "png64": "png-64/rose.png",
+      "cur": "cur/rose.cur"
+    }
+  }
+]
