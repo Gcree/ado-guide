@@ -396,7 +396,7 @@ main.col.tour-main.tour-page {
   perspective: calc(var(--R) * 2.6);
   perspective-origin: 50% 38%;
   touch-action: pan-y;
-  cursor: grab;
+  cursor: var(--cur-grab);
   -webkit-user-select: none;
   user-select: none;
   -webkit-tap-highlight-color: transparent;
@@ -411,7 +411,7 @@ main.col.tour-main.tour-page {
 }
 
 .tumble.is-drag {
-  cursor: grabbing;
+  cursor: var(--cur-grabbing);
 }
 
 .tb-ring {
@@ -1871,7 +1871,7 @@ main.col.tour-main.tour-page {
 
 .lanyard.is-live .tour-pass {
   height: var(--pass-h);
-  cursor: pointer;
+  cursor: var(--cur-pointer);
 }
 
 .tour-pass.is-flipped {
@@ -2138,7 +2138,7 @@ main.col.tour-main.tour-page {
   background: var(--fill);
   color: var(--text);
   font: inherit;
-  cursor: pointer;
+  cursor: var(--cur-pointer);
   transition: var(--tr-color), var(--tr-press);
 }
 
@@ -2256,7 +2256,7 @@ main.col.tour-main.tour-page {
   font-size: 15px;
   font-weight: 800;
   text-align: left;
-  cursor: pointer;
+  cursor: var(--cur-pointer);
   box-shadow: 0 12px 26px -12px color-mix(in srgb, var(--tb) 80%, transparent);
   transition: var(--tr-press), box-shadow var(--dur-base) var(--ease);
 }
@@ -2418,7 +2418,7 @@ main.col.tour-main.tour-page {
   padding: 0;
   border: 0;
   background: none;
-  cursor: pointer;
+  cursor: var(--cur-pointer);
   -webkit-tap-highlight-color: transparent;
 }
 
@@ -2476,7 +2476,7 @@ main.col.tour-main.tour-page {
 }
 
 .lanyard.is-drag .ly-track {
-  cursor: grabbing;
+  cursor: var(--cur-grabbing);
 }
 
 .tour-setlists {
@@ -2663,7 +2663,7 @@ main.col.tour-main.tour-page {
   border-radius: 50%;
   background: var(--fill);
   color: var(--text);
-  cursor: pointer;
+  cursor: var(--cur-pointer);
   transition: var(--tr-color), var(--tr-press);
 }
 
@@ -2965,7 +2965,7 @@ details.tour-day > summary {
   display: flex;
   flex-direction: column;
   list-style: none;
-  cursor: pointer;
+  cursor: var(--cur-pointer);
   -webkit-tap-highlight-color: transparent;
 }
 
@@ -3224,7 +3224,7 @@ details[open] > summary .tour-day-reveal svg {
   font-size: 15px;
   font-weight: 700;
   list-style: none;
-  cursor: pointer;
+  cursor: var(--cur-pointer);
   transition: var(--tr-color), var(--tr-press);
 }
 

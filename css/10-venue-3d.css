@@ -486,7 +486,7 @@
   font-size: var(--vf-fs);
   font-weight: 700;
   white-space: nowrap;
-  cursor: pointer;
+  cursor: var(--cur-pointer);
 }
 
 .vf-round {
@@ -525,7 +525,7 @@
 .vf-pill:disabled,
 .vf-go:disabled {
   opacity: .45;
-  cursor: default;
+  cursor: var(--cur-default);
 }
 
 .vf-pill[aria-pressed="true"] {
@@ -742,7 +742,7 @@
 }
 
 .venue-full .vf-map > svg {
-  cursor: zoom-in;
+  cursor: var(--cur-zoom-in);
 }
 
 .vf-mapzoom {
@@ -764,7 +764,7 @@
   font-size: var(--vf-fs-sm);
   font-weight: 700;
   line-height: 1;
-  cursor: pointer;
+  cursor: var(--cur-pointer);
   opacity: .82;
   transition: opacity var(--dur-fast, 150ms), background var(--dur-fast, 150ms), border-color var(--dur-fast, 150ms);
 }
@@ -826,7 +826,7 @@
   width: max-content;
   max-width: calc(100vw - 32px);
   text-align: left;
-  cursor: pointer;
+  cursor: var(--cur-pointer);
   transform: translateX(-50%);
   animation: vf-unmute-in var(--dur-slow, 360ms) var(--ease-out, ease-out);
 }
@@ -1019,7 +1019,7 @@
 }
 
 .vf-mapdlg-body .vm-block {
-  cursor: pointer;
+  cursor: var(--cur-pointer);
 }
 
 /* 切換場館：搜尋＋照國家分組的清單 */
@@ -1076,7 +1076,7 @@
   font-variant-numeric: tabular-nums;
   line-height: 1.3;
   text-align: left;
-  cursor: pointer;
+  cursor: var(--cur-pointer);
 }
 
 .vf-seatbtn svg {
@@ -1234,7 +1234,7 @@
   font-size: var(--vf-fs-sm);
   font-weight: 700;
   white-space: nowrap;
-  cursor: pointer;
+  cursor: var(--cur-pointer);
 }
 
 .vf-mode svg {
@@ -1280,7 +1280,7 @@
   font-size: var(--vf-fs-sm);
   font-weight: 700;
   white-space: nowrap;
-  cursor: pointer;
+  cursor: var(--cur-pointer);
   transition: background-color 140ms cubic-bezier(.22, 1, .36, 1), color 140ms cubic-bezier(.22, 1, .36, 1);
 }
 
@@ -1479,7 +1479,7 @@
   border-radius: 999px;
   background: transparent;
   color: var(--vf-faint);
-  cursor: pointer;
+  cursor: var(--cur-pointer);
 }
 
 .vf-mini:hover {
@@ -1563,7 +1563,7 @@
   font-size: var(--vf-fs-sm);
   font-weight: 700;
   white-space: nowrap;
-  cursor: pointer;
+  cursor: var(--cur-pointer);
 }
 
 .vf-tabs button[aria-selected="true"] {
@@ -1588,7 +1588,7 @@
   font: inherit;
   font-size: var(--vf-fs-sm);
   font-weight: 700;
-  cursor: pointer;
+  cursor: var(--cur-pointer);
 }
 
 .vf-more svg {
@@ -1725,7 +1725,7 @@
   font: inherit;
   font-size: 18px;
   line-height: 1;
-  cursor: pointer;
+  cursor: var(--cur-pointer);
 }
 
 .vf-stepper button:hover:not(:disabled) {
@@ -1734,7 +1734,7 @@
 
 .vf-stepper button:disabled {
   opacity: .3;
-  cursor: default;
+  cursor: var(--cur-default);
 }
 
 /* 數字欄：width 0＋flex 1，iPhone 的數字輸入框才不會撐出盒子 */
@@ -1902,7 +1902,7 @@
   gap: 1px;
   padding: 7px 10px;
   border-radius: var(--vf-r-sm);
-  cursor: pointer;
+  cursor: var(--cur-pointer);
 }
 
 .vf-songlist [role="option"] b {
@@ -2009,7 +2009,7 @@
   font-size: var(--vf-fs-sm);
   font-weight: 700;
   white-space: nowrap;
-  cursor: pointer;
+  cursor: var(--cur-pointer);
 }
 
 .vf-src button small {

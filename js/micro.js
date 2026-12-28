@@ -300,5 +300,94 @@
     });
   }
 
-  return { SPRING, reduce, pop, countTo, done, announce, seg, reveal, enter, smooth, heads };
+  // 空畫面點擊時從藍玫瑰預設游標飄出 16-bit 像素花瓣（只在電腦滑鼠、未開減少動態效果、且點在非互動空白處時觸發）
+  let petalInit = false;
+  function rosePetals() {
+    if (petalInit || !hasWin || typeof document === "undefined") return;
+    if (!window.matchMedia || !matchMedia("(pointer: fine)").matches) return;
+    petalInit = true;
+    const PETALS = [
+      '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="12" viewBox="0 0 7 6" shape-rendering="crispEdges"><rect x="2" y="0" width="3" height="1" fill="#0f172a"/><rect x="1" y="1" width="1" height="1" fill="#0f172a"/><rect x="2" y="1" width="2" height="1" fill="#7dd3fc"/><rect x="4" y="1" width="1" height="1" fill="#02b4f5"/><rect x="5" y="1" width="1" height="1" fill="#0f172a"/><rect x="0" y="2" width="1" height="2" fill="#0f172a"/><rect x="1" y="2" width="1" height="1" fill="#e0f2fe"/><rect x="2" y="2" width="2" height="1" fill="#02b4f5"/><rect x="4" y="2" width="2" height="1" fill="#2563eb"/><rect x="6" y="2" width="1" height="2" fill="#0f172a"/><rect x="1" y="3" width="2" height="1" fill="#02b4f5"/><rect x="3" y="3" width="2" height="1" fill="#1d4ed8"/><rect x="5" y="3" width="1" height="1" fill="#172554"/><rect x="1" y="4" width="1" height="1" fill="#0f172a"/><rect x="2" y="4" width="3" height="1" fill="#1d4ed8"/><rect x="5" y="4" width="1" height="1" fill="#0f172a"/><rect x="2" y="5" width="3" height="1" fill="#0f172a"/></svg>',
+      '<svg xmlns="http://www.w3.org/2000/svg" width="12" height="14" viewBox="0 0 6 7" shape-rendering="crispEdges"><rect x="2" y="0" width="2" height="1" fill="#0f172a"/><rect x="1" y="1" width="1" height="1" fill="#0f172a"/><rect x="2" y="1" width="2" height="1" fill="#e0f2fe"/><rect x="4" y="1" width="1" height="1" fill="#0f172a"/><rect x="0" y="2" width="1" height="3" fill="#0f172a"/><rect x="1" y="2" width="2" height="1" fill="#7dd3fc"/><rect x="3" y="2" width="1" height="1" fill="#02b4f5"/><rect x="4" y="2" width="1" height="1" fill="#2563eb"/><rect x="5" y="2" width="1" height="3" fill="#0f172a"/><rect x="1" y="3" width="2" height="1" fill="#02b4f5"/><rect x="3" y="3" width="2" height="1" fill="#1d4ed8"/><rect x="1" y="4" width="1" height="1" fill="#2563eb"/><rect x="2" y="4" width="2" height="1" fill="#1d4ed8"/><rect x="4" y="4" width="1" height="1" fill="#172554"/><rect x="1" y="5" width="1" height="1" fill="#0f172a"/><rect x="2" y="5" width="2" height="1" fill="#172554"/><rect x="4" y="5" width="1" height="1" fill="#0f172a"/><rect x="2" y="6" width="2" height="1" fill="#0f172a"/></svg>',
+      '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 5 5" shape-rendering="crispEdges"><rect x="2" y="0" width="1" height="1" fill="#0f172a"/><rect x="1" y="1" width="1" height="1" fill="#0f172a"/><rect x="2" y="1" width="1" height="1" fill="#e0f2fe"/><rect x="3" y="1" width="1" height="1" fill="#0f172a"/><rect x="0" y="2" width="1" height="1" fill="#0f172a"/><rect x="1" y="2" width="1" height="1" fill="#7dd3fc"/><rect x="2" y="2" width="1" height="1" fill="#02b4f5"/><rect x="3" y="2" width="1" height="1" fill="#1d4ed8"/><rect x="4" y="2" width="1" height="1" fill="#0f172a"/><rect x="1" y="3" width="1" height="1" fill="#0f172a"/><rect x="2" y="3" width="1" height="1" fill="#2563eb"/><rect x="3" y="3" width="1" height="1" fill="#0f172a"/><rect x="2" y="4" width="1" height="1" fill="#0f172a"/></svg>'
+    ];
+    const INTERACTIVE = 'a, button, input, textarea, select, option, label, summary, [role="button"], [role="link"], [role="tab"], [role="menuitem"], [role="switch"], [role="checkbox"], [role="slider"], [contenteditable="true"], iframe, video, audio, canvas, dialog, .btn, .vm-block, .song-card, .tcard, .act-card, .gcard, .lyric-line, .row';
+    const NON_DEFAULT_CUR = /\b(pointer|text|grab|grabbing|move|not-allowed|zoom-in|zoom-out|crosshair|wait|progress|help|resize)\b/;
+    let layer = null;
+    let down = null;
+    const ensureLayer = () => {
+      if (layer && layer.isConnected) return layer;
+      if (!document.body) return null;
+      layer = document.createElement("div");
+      layer.className = "ado-petal-layer";
+      layer.setAttribute("aria-hidden", "true");
+      document.body.appendChild(layer);
+      return layer;
+    };
+    const isBlank = target => {
+      if (!target || target.nodeType !== 1) return false;
+      if (target.closest && target.closest(INTERACTIVE)) return false;
+      const cur = getComputedStyle(target).cursor || "";
+      if (NON_DEFAULT_CUR.test(cur)) return false;
+      return true;
+    };
+    const spawn = (clientX, clientY) => {
+      if (reduce()) return;
+      const box = ensureLayer();
+      if (!box) return;
+      // 從預設藍玫瑰游標的花冠中心（相對熱點 2,2 偏移約 +14,+14）飄出
+      const cx = clientX + 14;
+      const cy = clientY + 14;
+      const count = 7 + Math.floor(Math.random() * 3);
+      for (let i = 0; i < count; i++) {
+        if (box.childElementCount >= 48) box.firstElementChild.remove();
+        const el = document.createElement("span");
+        el.className = "ado-petal";
+        el.innerHTML = PETALS[i % PETALS.length];
+        if (!el.animate) { el.remove(); return; }
+        const ang = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.7;
+        const dist = 16 + Math.random() * 34;
+        const sx = cx + (Math.random() - 0.5) * 8;
+        const sy = cy + (Math.random() - 0.5) * 8;
+        const vx = Math.cos(ang) * dist;
+        const vy = Math.sin(ang) * dist * 0.65 - (10 + Math.random() * 20);
+        const sway = (Math.random() < 0.5 ? -1 : 1) * (14 + Math.random() * 22);
+        const fall = 42 + Math.random() * 48;
+        const r0 = (Math.random() - 0.5) * 40;
+        const r1 = r0 + (Math.random() < 0.5 ? -1 : 1) * (60 + Math.random() * 90);
+        const r2 = r1 + (Math.random() < 0.5 ? -1 : 1) * (50 + Math.random() * 80);
+        const sc = 0.85 + Math.random() * 0.4;
+        el.style.left = `${sx}px`;
+        el.style.top = `${sy}px`;
+        box.appendChild(el);
+        try {
+          const anim = el.animate([
+            { transform: `translate(-50%,-50%) translate(0,0) rotate(${r0}deg) scale(${sc * 0.55})`, opacity: 0 },
+            { transform: `translate(-50%,-50%) translate(${vx * 0.75}px,${vy}px) rotate(${(r0 + r1) * 0.5}deg) scale(${sc})`, opacity: 1, offset: 0.18 },
+            { transform: `translate(-50%,-50%) translate(${vx + sway}px,${vy + fall * 0.42}px) rotate(${r1}deg) scale(${sc},${sc * 0.62})`, opacity: 0.95, offset: 0.55 },
+            { transform: `translate(-50%,-50%) translate(${vx - sway * 0.45}px,${vy + fall}px) rotate(${r2}deg) scale(${sc * 0.82})`, opacity: 0 }
+          ], { duration: 860 + Math.random() * 420, delay: i * 18, easing: "cubic-bezier(.22,.61,.36,1)", fill: "forwards" });
+          anim.onfinish = () => el.remove();
+        } catch (e) { el.remove(); }
+      }
+    };
+    addEventListener("pointerdown", e => {
+      down = e.button === 0 && e.pointerType !== "touch" ? [e.clientX, e.clientY] : null;
+    }, { passive: true });
+    addEventListener("click", e => {
+      if (!down || e.detail < 1 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      const dx = e.clientX - down[0], dy = e.clientY - down[1];
+      down = null;
+      if (dx * dx + dy * dy > 64) return;
+      if (window.getSelection && window.getSelection().toString().trim()) return;
+      if (!isBlank(e.target)) return;
+      spawn(e.clientX, e.clientY);
+    });
+  }
+  if (hasWin && typeof document !== "undefined") {
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", rosePetals, { once: true });
+    else rosePetals();
+  }
+
+  return { SPRING, reduce, pop, countTo, done, announce, seg, reveal, enter, smooth, heads, rosePetals };
 });

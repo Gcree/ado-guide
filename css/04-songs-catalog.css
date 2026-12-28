@@ -186,7 +186,7 @@
   position: relative;
   z-index: 1;
   margin-inline: calc(50% - (100vw - var(--sbw, 0px)) / 2);
-  cursor: grab;
+  cursor: var(--cur-grab);
   touch-action: pan-y;
   -webkit-user-select: none;
   user-select: none;
@@ -194,11 +194,11 @@
 }
 
 .sh-stage.is-hot {
-  cursor: pointer;
+  cursor: var(--cur-pointer);
 }
 
 .sh-stage.is-drag {
-  cursor: grabbing;
+  cursor: var(--cur-grabbing);
 }
 
 .sh-stage:focus-visible::after {
@@ -450,7 +450,7 @@
   background: transparent;
   color: var(--text);
   box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--text) 20%, transparent);
-  cursor: pointer;
+  cursor: var(--cur-pointer);
   transition: var(--tr-press), background-color var(--dur-hover) var(--ease), box-shadow var(--dur-hover) var(--ease);
 }
 
@@ -1632,7 +1632,7 @@ html[data-page="songs"] .list-bar .chips.is-stuck {
   font-weight: 700;
   color: var(--text);
   list-style: none;
-  cursor: pointer;
+  cursor: var(--cur-pointer);
   -webkit-tap-highlight-color: transparent;
 }
 

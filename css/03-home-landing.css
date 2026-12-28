@@ -1172,7 +1172,7 @@ a.home-link:focus-visible {
   color: var(--muted);
   font-size: 15px;
   line-height: 1.55;
-  cursor: pointer;
+  cursor: var(--cur-pointer);
   -webkit-tap-highlight-color: transparent;
   transition: background-color var(--dur-hover) var(--ease);
 }
@@ -1327,14 +1327,14 @@ a.home-link:focus-visible {
   transform: translateX(-60%) scale(.84) rotateY(12deg);
   opacity: .34;
   z-index: 2;
-  cursor: pointer;
+  cursor: var(--cur-pointer);
 }
 
 .home-notes.is-carousel .hnc-slide[data-pos="next"] {
   transform: translateX(60%) scale(.84) rotateY(-12deg);
   opacity: .34;
   z-index: 2;
-  cursor: pointer;
+  cursor: var(--cur-pointer);
 }
 
 .home-notes.is-carousel .hnc-slide[data-pos="far-l"] {
@@ -1662,7 +1662,7 @@ a.home-link:focus-visible {
   border: 0;
   border-radius: 999px;
   background: color-mix(in srgb, var(--text) 24%, transparent);
-  cursor: pointer;
+  cursor: var(--cur-pointer);
   transition: width 260ms var(--ease-spring), background-color 200ms var(--ease);
 }
 
@@ -1699,7 +1699,7 @@ a.home-link:focus-visible {
   background: var(--band);
   box-shadow: var(--tile-line);
   color: var(--text);
-  cursor: pointer;
+  cursor: var(--cur-pointer);
   transition: transform var(--dur-spring) var(--ease-spring), background-color var(--dur-hover) var(--ease);
 }
 
@@ -2056,7 +2056,7 @@ html[data-page="home"] .faq,
   font: inherit;
   font-size: 15px;
   font-weight: 700;
-  cursor: pointer;
+  cursor: var(--cur-pointer);
   transition: var(--tr-press), filter var(--dur-hover) var(--ease);
 }
 

@@ -125,6 +125,37 @@
   --qs-cover-fg: #d4bfff;
   --qs-collab-bg: rgba(95, 214, 138, .15);
   --qs-collab-fg: #7ae5a2;
+
+  /* ── 16-bit 像素 Ado 藍玫瑰 × Hibana 應援道具游標（觸控裝置維持系統預設，電腦滑鼠升級為自訂像素游標） ── */
+  --cur-default: default;
+  --cur-pointer: pointer;
+  --cur-text: text;
+  --cur-grab: grab;
+  --cur-grabbing: grabbing;
+  --cur-not-allowed: not-allowed;
+  --cur-zoom-in: zoom-in;
+  --cur-move: move;
+  --cur-crosshair: crosshair;
+  --cur-wait: wait;
+  --cur-progress: progress;
+  --cur-help: help;
+}
+
+@media (pointer: fine) {
+  :root:not([data-cursors="system"]) {
+    --cur-default: url("/assets/cursors/default.svg") 2 2, default;
+    --cur-pointer: url("/assets/cursors/pointer.svg") 3 3, pointer;
+    --cur-text: url("/assets/cursors/text.svg") 16 16, text;
+    --cur-grab: url("/assets/cursors/grab.svg") 16 14, grab;
+    --cur-grabbing: url("/assets/cursors/grabbing.svg") 16 16, grabbing;
+    --cur-not-allowed: url("/assets/cursors/not-allowed.svg") 16 16, not-allowed;
+    --cur-zoom-in: url("/assets/cursors/zoom-in.svg") 12 12, zoom-in;
+    --cur-move: url("/assets/cursors/move.svg") 16 16, move;
+    --cur-crosshair: url("/assets/cursors/crosshair.svg") 16 16, crosshair;
+    --cur-wait: url("/assets/cursors/wait.svg") 16 16, wait;
+    --cur-progress: url("/assets/cursors/progress.svg") 2 2, progress;
+    --cur-help: url("/assets/cursors/help.svg") 2 2, help;
+  }
 }
 
 * {
@@ -183,6 +214,48 @@ body {
   background: var(--ground);
   max-width: 100%;
   overflow-x: clip;
+  cursor: var(--cur-default);
+}
+
+a[href],
+button:not(:disabled),
+[role="button"]:not([aria-disabled="true"]),
+summary,
+label[for],
+select:not(:disabled) {
+  cursor: var(--cur-pointer);
+}
+
+input[type="text"],
+input[type="search"],
+input[type="url"],
+input[type="email"],
+textarea {
+  cursor: var(--cur-text);
+}
+
+[disabled],
+[aria-disabled="true"] {
+  cursor: var(--cur-not-allowed);
+}
+
+/* 空畫面點擊時從藍玫瑰游標飄出的 16-bit 像素花瓣層 */
+.ado-petal-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 9999;
+  overflow: hidden;
+}
+
+.ado-petal {
+  position: fixed;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  image-rendering: pixelated;
+  will-change: transform, opacity;
+  line-height: 0;
 }
 
 body {
@@ -302,7 +375,7 @@ main.col {
   font-size: 14px;
   font-weight: 600;
   text-decoration: none;
-  cursor: pointer;
+  cursor: var(--cur-pointer);
   border: 0;
   white-space: nowrap;
 }

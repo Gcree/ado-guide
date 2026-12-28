@@ -284,7 +284,7 @@
   border: 0;
   font-size: 12.5px;
   font-weight: 700;
-  cursor: pointer;
+  cursor: var(--cur-pointer);
   white-space: nowrap;
   transition: var(--tr-color), var(--tr-press);
 }
@@ -341,7 +341,7 @@
   line-height: 1.4;
   text-align: center;
   text-wrap: balance;
-  cursor: pointer;
+  cursor: var(--cur-pointer);
   box-shadow: 0 10px 28px rgba(0, 0, 0, .5), 0 0 0 1px rgba(2, 180, 245, .18);
   -webkit-tap-highlight-color: transparent;
 }
@@ -391,7 +391,7 @@
   color: var(--paper);
   font-size: 12.5px;
   font-weight: 600;
-  cursor: pointer;
+  cursor: var(--cur-pointer);
   white-space: nowrap;
   flex: none;
   transition: var(--tr-color), var(--tr-press);
@@ -415,7 +415,7 @@
   opacity: .65;
   display: grid;
   place-items: center;
-  cursor: pointer;
+  cursor: var(--cur-pointer);
   padding: 0;
   font-size: 14px;
   flex: none;
@@ -528,7 +528,7 @@
   border-radius: 999px;
   background: transparent;
   color: var(--text);
-  cursor: pointer;
+  cursor: var(--cur-pointer);
   flex: none;
   -webkit-tap-highlight-color: transparent;
   transition: var(--tr-color), var(--tr-press);
@@ -564,7 +564,7 @@
   height: 24px;
   margin: 0;
   background: transparent;
-  cursor: pointer;
+  cursor: var(--cur-pointer);
 }
 
 .clip-range::-webkit-slider-runnable-track {
@@ -687,7 +687,7 @@
   font-size: 12.5px;
   font-weight: 600;
   letter-spacing: .02em;
-  cursor: pointer;
+  cursor: var(--cur-pointer);
   -webkit-tap-highlight-color: transparent;
   transition: var(--tr-color), var(--tr-press);
 }
@@ -747,7 +747,7 @@
   font-size: 14px;
   font-family: inherit;
   font-weight: 500;
-  cursor: pointer;
+  cursor: var(--cur-pointer);
   white-space: nowrap;
   transition: var(--tr-color), border-color var(--dur-hover) var(--ease), box-shadow var(--dur-base) var(--ease), var(--tr-press);
   user-select: none;
@@ -1181,7 +1181,7 @@
   gap: 2px 12px;
   padding: 10px 14px;
   border-radius: 12px;
-  cursor: pointer;
+  cursor: var(--cur-pointer);
   transition: background-color var(--dur-quick) var(--ease), box-shadow var(--dur-base) var(--ease);
   width: 100%;
   max-width: 100%;
@@ -1390,7 +1390,7 @@
   padding: 8px 14px;
   border-radius: 14px;
   opacity: .42;
-  cursor: pointer;
+  cursor: var(--cur-pointer);
   transition: opacity var(--dur-base) var(--ease), background-color var(--dur-base) var(--ease), transform var(--dur-slow) var(--ease-out);
   -webkit-tap-highlight-color: transparent;
 }
@@ -1638,7 +1638,7 @@
   padding: 4px 10px;
   margin: 0;
   border-radius: 999px;
-  cursor: pointer;
+  cursor: var(--cur-pointer);
 }
 
 .legend button:hover {
@@ -1684,7 +1684,7 @@
   border-radius: 50%;
   font-size: 17px;
   line-height: 1;
-  cursor: pointer;
+  cursor: var(--cur-pointer);
 }
 
 .jump button:hover:not(:disabled) {
@@ -1694,7 +1694,7 @@
 .jump button:disabled {
   color: var(--faint);
   opacity: .5;
-  cursor: default;
+  cursor: var(--cur-default);
 }
 
 /* 手燈連動開關：只在電腦版支援，手機／平板隱藏 */
@@ -1850,7 +1850,7 @@
   place-items: center;
   background: var(--surface);
   color: var(--text);
-  cursor: pointer;
+  cursor: var(--cur-pointer);
 }
 
 .log .x svg {
@@ -2871,7 +2871,7 @@ body.seek-snap :is(.alert, .alert .card, .gap-node, .gap-track i, .ln) {
 .is-prep .ap-guide,
 .empty-cameo .ap-cameo,
 .empty > .ap-cameo {
-  cursor: pointer;
+  cursor: var(--cur-pointer);
 }
 
 .al-plush.ap-boop {

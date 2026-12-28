@@ -406,7 +406,7 @@ body,
   color: var(--tint);
   font-size: 15px;
   font-weight: 500;
-  cursor: pointer;
+  cursor: var(--cur-pointer);
   -webkit-tap-highlight-color: transparent;
   transition: var(--tr-color), var(--tr-press);
 }
@@ -444,7 +444,7 @@ body,
 
 .bar-btn:disabled {
   opacity: .4;
-  cursor: not-allowed;
+  cursor: var(--cur-not-allowed);
 }
 
 /* 下拉選單 */
@@ -593,7 +593,7 @@ body,
   font-size: 16px;
   text-align: left;
   text-decoration: none;
-  cursor: pointer;
+  cursor: var(--cur-pointer);
   transition: var(--tr-color);
 }
 
@@ -725,7 +725,7 @@ body,
 
 .field input:disabled {
   opacity: .45;
-  cursor: not-allowed;
+  cursor: var(--cur-not-allowed);
 }
 
 .field.sm {
@@ -824,7 +824,7 @@ body,
   border-radius: 999px;
   background: transparent;
   color: var(--faint);
-  cursor: pointer;
+  cursor: var(--cur-pointer);
   transition: var(--tr-color), var(--tr-press);
 }
 
@@ -1188,7 +1188,7 @@ html[lang="ja"] .hero #heroH {
   color: var(--tint);
   font-size: 14px;
   font-weight: 600;
-  cursor: pointer;
+  cursor: var(--cur-pointer);
   transition: var(--tr-color), var(--tr-press);
 }
 
@@ -1364,7 +1364,7 @@ html[lang="ja"] .hero #heroH {
   margin: 14px calc(50% - 50vw) 0;
   overflow: hidden;
   background: var(--band);
-  cursor: grab;
+  cursor: var(--cur-grab);
   touch-action: pan-y;
   -webkit-user-select: none;
   user-select: none;
@@ -1372,7 +1372,7 @@ html[lang="ja"] .hero #heroH {
 }
 
 .glass-stage.is-drag {
-  cursor: grabbing;
+  cursor: var(--cur-grabbing);
 }
 
 .hero-copy {
@@ -2069,7 +2069,7 @@ html[lang="ja"] .hero #heroH {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  cursor: pointer;
+  cursor: var(--cur-pointer);
   outline: none;
   -webkit-tap-highlight-color: transparent;
 }
@@ -2113,7 +2113,7 @@ html[lang="ja"] .hero #heroH {
 
 .round-btn:disabled {
   opacity: .35;
-  cursor: default;
+  cursor: var(--cur-default);
 }
 
 /* 排序：文字按鈕 */
@@ -2130,7 +2130,7 @@ html[lang="ja"] .hero #heroH {
   background: transparent;
   color: var(--tint);
   font-size: 15px;
-  cursor: pointer;
+  cursor: var(--cur-pointer);
   transition: opacity var(--dur-hover) var(--ease);
 }
 
@@ -2156,7 +2156,7 @@ html[lang="ja"] .hero #heroH {
 
 .text-btn:disabled {
   opacity: .35;
-  cursor: not-allowed;
+  cursor: var(--cur-not-allowed);
 }
 
 /* 篩選膠囊：外層 44px 好點，裡面 34px 的膠囊 */
@@ -2179,7 +2179,7 @@ html[lang="ja"] .hero #heroH {
   padding: 5px 0;
   border: 0;
   background: transparent;
-  cursor: pointer;
+  cursor: var(--cur-pointer);
   outline: none;
   -webkit-tap-highlight-color: transparent;
 }
@@ -2255,7 +2255,7 @@ html[lang="ja"] .hero #heroH {
 
 .chip.sm:disabled {
   opacity: .4;
-  cursor: not-allowed;
+  cursor: var(--cur-not-allowed);
 }
 
 #setlistPlayBtn {
@@ -2298,7 +2298,7 @@ html[lang="ja"] .hero #heroH {
 }
 
 .chip:disabled {
-  cursor: not-allowed;
+  cursor: var(--cur-not-allowed);
 }
 
 .chip:disabled>span {
@@ -2323,7 +2323,7 @@ html[lang="ja"] .hero #heroH {
   padding: 3px 0;
   border: 0;
   background: transparent;
-  cursor: pointer;
+  cursor: var(--cur-pointer);
   outline: none;
   -webkit-tap-highlight-color: transparent;
 }
@@ -2454,7 +2454,7 @@ html[lang="ja"] .hero #heroH {
   color: var(--tint);
   font-size: 15px;
   font-weight: 700;
-  cursor: pointer;
+  cursor: var(--cur-pointer);
   transition: var(--tr-color), var(--tr-press);
 }
 
@@ -2471,7 +2471,7 @@ html[lang="ja"] .hero #heroH {
 
 .pill-btn:disabled {
   opacity: .4;
-  cursor: not-allowed;
+  cursor: var(--cur-not-allowed);
 }
 
 /* 歌曲列：縮圖＋歌名＋動作圖示；沒有分隔線，靠留白分開 */
@@ -2688,7 +2688,7 @@ html[lang="ja"] .hero #heroH {
   border-radius: 999px;
   background: transparent;
   color: var(--faint);
-  cursor: pointer;
+  cursor: var(--cur-pointer);
   -webkit-tap-highlight-color: transparent;
   transition: var(--tr-color), var(--tr-press);
 }
@@ -2791,7 +2791,7 @@ html[lang="ja"] .hero #heroH {
   color: var(--tint);
   font-size: 13.5px;
   font-weight: 700;
-  cursor: pointer;
+  cursor: var(--cur-pointer);
   white-space: nowrap;
   transition: var(--tr-color), var(--tr-press);
 }
@@ -2852,7 +2852,7 @@ html[lang="ja"] .hero #heroH {
   border-radius: 8px;
   font-size: 17px;
   list-style: none;
-  cursor: pointer;
+  cursor: var(--cur-pointer);
   outline: none;
   -webkit-tap-highlight-color: transparent;
 }
@@ -2994,7 +2994,7 @@ html[lang="ja"] .hero #heroH {
   text-align: left;
   text-decoration: none;
   text-underline-offset: 3px;
-  cursor: pointer;
+  cursor: var(--cur-pointer);
   transition: var(--tr-color);
 }
 
@@ -3020,7 +3020,7 @@ html[lang="ja"] .hero #heroH {
 
 .foot-nav button:disabled {
   opacity: .4;
-  cursor: not-allowed;
+  cursor: var(--cur-not-allowed);
 }
 
 .foot-legal {

@@ -90,7 +90,7 @@
 
 .lamp-btn:disabled {
   opacity: .4;
-  cursor: not-allowed;
+  cursor: var(--cur-not-allowed);
 }
 
 /* 歌詞列、圖例、跳到大合唱 */
@@ -223,7 +223,7 @@
 
 .btn:disabled {
   opacity: .4;
-  cursor: not-allowed;
+  cursor: var(--cur-not-allowed);
   transform: none;
 }
 
@@ -1055,7 +1055,7 @@ html[lang="ja"] body {
   font-size: 14px;
   font-weight: 500;
   white-space: nowrap;
-  cursor: pointer;
+  cursor: var(--cur-pointer);
   -webkit-tap-highlight-color: transparent;
   transition: var(--tr-color), var(--tr-press);
 }
@@ -1113,7 +1113,7 @@ html[lang="ja"] body {
 
 .dock-btn:disabled {
   opacity: .4;
-  cursor: not-allowed;
+  cursor: var(--cur-not-allowed);
 }
 
 .sheet-seg {
@@ -1136,7 +1136,7 @@ html[lang="ja"] body {
   font-size: 14px;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
-  cursor: pointer;
+  cursor: var(--cur-pointer);
   transition: var(--tr-color);
 }
 
@@ -1164,7 +1164,7 @@ html[lang="ja"] body {
   font: inherit;
   font-size: 13px;
   font-weight: 600;
-  cursor: pointer;
+  cursor: var(--cur-pointer);
   transition: var(--tr-color);
   -webkit-tap-highlight-color: transparent;
 }
@@ -1189,7 +1189,7 @@ html[lang="ja"] body {
   font-size: 13px;
   font-weight: 600;
   list-style: none;
-  cursor: pointer;
+  cursor: var(--cur-pointer);
   -webkit-tap-highlight-color: transparent;
 }
 
@@ -1233,7 +1233,7 @@ html[lang="ja"] body {
   font: inherit;
   font-size: 13px;
   font-weight: 500;
-  cursor: pointer;
+  cursor: var(--cur-pointer);
   transition: var(--tr-color);
 }
 
@@ -1303,7 +1303,7 @@ html[lang="ja"] body {
   color: var(--faint);
   display: grid;
   place-items: center;
-  cursor: pointer;
+  cursor: var(--cur-pointer);
   -webkit-tap-highlight-color: transparent;
   transition: var(--tr-color), var(--tr-press);
 }
@@ -2198,7 +2198,7 @@ html[lang="ja"] body {
   background: transparent;
   color: var(--text);
   text-align: left;
-  cursor: pointer;
+  cursor: var(--cur-pointer);
   transition: var(--tr-color);
 }
 
@@ -2237,13 +2237,13 @@ html[lang="ja"] body {
   height: 12px;
   border-radius: 6px;
   background: var(--fill);
-  cursor: pointer;
+  cursor: var(--cur-pointer);
   touch-action: none;
   user-select: none;
 }
 
 .cue-track.is-scrubbing {
-  cursor: grabbing;
+  cursor: var(--cur-grabbing);
 }
 
 .cue-track .segs {
@@ -2351,7 +2351,7 @@ html[lang="ja"] body {
 
 .song-guide-card dd a:not([href]) {
   color: var(--muted);
-  cursor: default;
+  cursor: var(--cur-default);
   text-decoration: none;
 }
 

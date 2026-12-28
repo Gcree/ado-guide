@@ -125,7 +125,7 @@ main.col.tour-main.guide-main {
   grid-template-columns: minmax(0, 1fr) minmax(320px, 42%);
   grid-template-rows: auto minmax(0, 1fr);
   column-gap: clamp(24px, 4vw, 64px);
-  cursor: default;
+  cursor: var(--cur-default);
   background:
     radial-gradient(60% 55% at 78% 100%, color-mix(in srgb, var(--tint) 30%, transparent), transparent 72%),
     radial-gradient(42% 50% at 100% 0, rgba(255, 122, 168, .2), transparent 70%),
@@ -203,7 +203,7 @@ main.col.tour-main.guide-main {
   height: min(520px, 62vh);
   margin-bottom: calc(-1 * clamp(32px, 6vh, 64px) - 10px);
   translate: 0 calc(var(--hp, 0) * 56px);
-  cursor: pointer;
+  cursor: var(--cur-pointer);
 }
 
 .on-guide .guide-fan i {
@@ -734,7 +734,7 @@ main.col.tour-main.guide-main {
   font: inherit;
   font-size: 14px;
   font-weight: 600;
-  cursor: pointer;
+  cursor: var(--cur-pointer);
   transition: var(--tr-color), var(--tr-press);
 }
 
@@ -827,7 +827,7 @@ main.col.tour-main.guide-main {
   font: inherit;
   font-size: 14px;
   font-weight: 600;
-  cursor: pointer;
+  cursor: var(--cur-pointer);
   transition: var(--tr-color), var(--tr-press);
 }
 
@@ -977,7 +977,7 @@ main.col.tour-main.guide-main {
   color: var(--text);
   font: inherit;
   text-align: left;
-  cursor: pointer;
+  cursor: var(--cur-pointer);
   -webkit-tap-highlight-color: transparent;
   transition: transform var(--dur-base) var(--ease-spring), box-shadow var(--dur-base) var(--ease), background-color var(--dur-hover) var(--ease);
 }

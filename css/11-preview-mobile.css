@@ -18,7 +18,7 @@
   -webkit-backdrop-filter: saturate(170%) blur(14px);
   backdrop-filter: saturate(170%) blur(14px);
   box-shadow: 0 6px 14px -8px rgba(0, 0, 0, .5);
-  cursor: pointer;
+  cursor: var(--cur-pointer);
   -webkit-tap-highlight-color: transparent;
   transition: var(--tr-color), var(--tr-press);
 }
@@ -246,7 +246,7 @@ li:has(> .pv-btn-pill) {
 
 /* 換頁後瀏覽器擋住自動播放：整條可以點，CD 上浮一個播放鍵 */
 .pv-bar.is-blocked {
-  cursor: pointer;
+  cursor: var(--cur-pointer);
 }
 
 .pv-bar.is-blocked .pv-cd-disc::after {
@@ -461,7 +461,7 @@ li:has(> .pv-btn-pill) {
   border-radius: 999px;
   background: transparent;
   color: var(--text);
-  cursor: pointer;
+  cursor: var(--cur-pointer);
   transition: var(--tr-color), var(--tr-press);
 }
 
