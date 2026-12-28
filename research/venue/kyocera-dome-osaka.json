@@ -1,6 +1,6 @@
 {
   "id": "kyocera-dome-osaka",
-  "updated": "2026-12-24",
+  "updated": "2026-12-29",
   "note": "venues/kyocera-dome-osaka.js 每個數字的出處。official＝場館官方；press＝日本媒體現場報導；estimate＝推估。Ado 2025 年在這裡舉辦 DOME TOUR 2025「よだか」，目前沒有 2027 巡演場次，場館頁是示意（productions/utattemita-2027.js 的 demoPast 配置）。",
   "sources": [
     {
@@ -94,7 +94,7 @@
     },
     {
       "key": "stage.yodaka",
-      "value": "外野主舞台＋LED 圓柱＋高空交叉雷射＋大氣球繞場；舞台後方 R701–R601、A601–A721、Y721–Y621、B621–B721、X721–X621、C621–C721 推測不賣；地板 A–F × 1–8 區",
+      "value": "外野主舞台（寬 62m×深 16m）＋中央巨型半透明 LED 圓柱籠（11.4×14.2m）與 3.2m 圓弧發光底座＋平面三段螢幕牆（中央主螢幕 26×17.5m、左右直立 IMAG 副螢幕各 11.5×17.5m、頂部 66m 通長橫樑光條）＋高空交叉雷射＋大氣球繞場；舞台後方 R701–R601、A601–A721、Y721–Y621、B621–B721、X721–X621、C621–C721 推測不賣；地板 A–F × 1–8 區",
       "source": "yodaka-osaka, estimate"
     },
     {

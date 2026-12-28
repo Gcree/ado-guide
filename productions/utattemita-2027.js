@@ -225,18 +225,16 @@
         demoScreenSub: { zh: "2025 Ado よだか", en: "2025 Ado Yodaka", ja: "2025 Ado よだか" },
         fx: { lasers: true, roam: "balloon" },
         front: 7,
-        stage: { w: 60, d: 18, h: 2, setback: 1.5, panels: false,
-          riser: { w: 34, d: 6, h: 3, z: 0, boxes: [{ x: -6.5, w: 5, d: 4, h: 4 }, { x: 6.5, w: 5, d: 4, h: 4 }] },
-          hang: [[-8.6, 6, 1.6, 13], [8.6, 6, 1.6, 13]] },
-        cage: { shape: "round", w: 4, d: 4, h: 5, bars: 24, at: [0, 5, 4.5] },
+        stage: { w: 62, d: 16, h: 2, setback: 1.5, panels: false, riser: null,
+          hang: [[-13.8, 2, 1.3, 18.2], [13.8, 2, 1.3, 18.2]],
+          header: { w: 66, y: 20.5, z: 1.8 } },
+        cage: { shape: "round", ledMesh: true, baseH: 3.2, w: 11.4, d: 11.4, h: 14.2, bars: 36, at: [0, 5.2, 7.6] },
         screens: {
-          main: { w: 14, h: 13.5, at: [0, 11.75, 0.5] },
-          left: { w: 16, h: 21, at: [-19.5, 11, 2] },
-          right: { w: 16, h: 21, at: [19.5, 11, 2] },
-          stripL: { w: 1.2, h: 20, at: [-10.8, 10.5, 2.5], feed: "wall" },
-          stripR: { w: 1.2, h: 20, at: [10.8, 10.5, 2.5], feed: "wall" },
-          outerL: { w: 18, h: 24, at: [-37.5, 12.5, 6], yaw: 15, feed: "wall" },
-          outerR: { w: 18, h: 24, at: [37.5, 12.5, 6], yaw: -15, feed: "wall" }
+          main: { w: 26, h: 17.5, at: [0, 11.0, 0.8] },
+          left: { w: 11.5, h: 17.5, at: [-21.0, 11.0, 1.4] },
+          right: { w: 11.5, h: 17.5, at: [21.0, 11.0, 1.4] },
+          stripL: { w: 1.0, h: 17.5, at: [-13.8, 11.0, 1.8], feed: "wall" },
+          stripR: { w: 1.0, h: 17.5, at: [13.8, 11.0, 1.8], feed: "wall" }
         },
         // 中外野バックスクリーン兩側（F07–F14）在舞台正後方
         behind: ["F07", "F08", "F09", "F10", "F11", "F12", "F13", "F14"],
@@ -249,20 +247,17 @@
         demo: true, demoPast: 2025, demoBasis: { zh: "2025 年 DOME TOUR「よだか」京瓷巨蛋場", en: "2025 DOME TOUR 'Yodaka' Kyocera Dome", ja: "2025年DOME TOUR「よだか」京セラドーム大阪" },
         demoScreenSub: { zh: "2025 Ado よだか", en: "2025 Ado Yodaka", ja: "2025 Ado よだか" },
         fx: { lasers: true, roam: "balloon" },
-        front: 14,   // 看台是同心圓、中外野那端比較窄：舞台離圍牆 14m，兩側外螢幕才不會插進看台
-       
-        stage: { w: 60, d: 18, h: 2, setback: 1.5, panels: false,
-          riser: { w: 34, d: 6, h: 3, z: 0, boxes: [{ x: -6.5, w: 5, d: 4, h: 4 }, { x: 6.5, w: 5, d: 4, h: 4 }] },
-          hang: [[-8.6, 6, 1.6, 13], [8.6, 6, 1.6, 13]] },
-        cage: { shape: "round", w: 4, d: 4, h: 5, bars: 24, at: [0, 5, 4.5] },
+        front: 14,   // 看台是同心圓、中外野那端比較窄：舞台離圍牆 14m，留出兩側看台淨空
+        stage: { w: 62, d: 16, h: 2, setback: 1.5, panels: false, riser: null,
+          hang: [[-13.8, 2, 1.3, 18.2], [13.8, 2, 1.3, 18.2]],
+          header: { w: 66, y: 20.5, z: 1.8 } },
+        cage: { shape: "round", ledMesh: true, baseH: 3.2, w: 11.4, d: 11.4, h: 14.2, bars: 36, at: [0, 5.2, 7.6] },
         screens: {
-          main: { w: 14, h: 13.5, at: [0, 11.75, 0.5] },
-          left: { w: 16, h: 21, at: [-19.5, 11, 2] },
-          right: { w: 16, h: 21, at: [19.5, 11, 2] },
-          stripL: { w: 1.2, h: 20, at: [-10.8, 10.5, 2.5], feed: "wall" },
-          stripR: { w: 1.2, h: 20, at: [10.8, 10.5, 2.5], feed: "wall" },
-          outerL: { w: 18, h: 24, at: [-37.5, 12.5, 6], yaw: 15, feed: "wall" },
-          outerR: { w: 18, h: 24, at: [37.5, 12.5, 6], yaw: -15, feed: "wall" }
+          main: { w: 26, h: 17.5, at: [0, 11.0, 0.8] },
+          left: { w: 11.5, h: 17.5, at: [-21.0, 11.0, 1.4] },
+          right: { w: 11.5, h: 17.5, at: [21.0, 11.0, 1.4] },
+          stripL: { w: 1.0, h: 17.5, at: [-13.8, 11.0, 1.8], feed: "wall" },
+          stripR: { w: 1.0, h: 17.5, at: [13.8, 11.0, 1.8], feed: "wall" }
         },
         // 中外野左右各 30° 以內的下段 18–33 排與上段（舞台正後方）
         behind: [
