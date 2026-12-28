@@ -415,6 +415,9 @@ main.col.venue-main {
 .venue-map .vm-stage { fill: color-mix(in srgb, var(--primary) 22%, transparent); stroke: var(--primary); stroke-width: 1.5; }
 .venue-map .vm-partition { stroke: var(--muted); stroke-width: 3; stroke-dasharray: 8 6; }
 .venue-map .vm-stage-label { fill: var(--primary); font-size: 14px; font-weight: 700; }
+.venue-map .vm-wing { stroke: var(--primary); stroke-width: 6; }
+.venue-map .vm-foh { fill: color-mix(in srgb, var(--faint) 30%, transparent); stroke: var(--faint); stroke-width: 1; stroke-dasharray: 4 3; }
+.venue-map .vm-foh-label { fill: var(--muted); font-size: 12px; }
 .venue-map .vm-mark circle:first-child { fill: none; stroke: #f59e0b; stroke-width: 3; }
 .venue-map .vm-mark circle:last-child { fill: #f59e0b; }
 /* venue-css:end */

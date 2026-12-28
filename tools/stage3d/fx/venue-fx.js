@@ -145,6 +145,19 @@ export function buildCartTrack({ venue, seats = [], front, zBack }) {
   return { rx, zFront, total, at };
 }
 
+// 安可大氣球（roam: "balloon"）的軌道：內野上空的橢圓，在舞台前緣和觀眾最後面之間（arch.test.mjs 直接驗證）
+//   y 是吊籃底；氣球中心在 y + 6.2、半徑 4.2
+export function buildBalloonTrack({ venue, front, zBack }) {
+  const rx = Math.min(48, venue.floor.w * 0.42), rz = Math.min(54, (zBack - front) * 0.42), cz = front + rz + 8;
+  return {
+    rx, rz, cz,
+    at(phase) {
+      const a = phase * Math.PI * 2;
+      return { x: Math.sin(a) * rx, y: 22 + Math.sin(a * 2) * 1.8, z: cz - Math.cos(a) * rz };
+    }
+  };
+}
+
 export function createVenueFx({ scene, stage, U, st, mainScreen, cagePos, front, trussY, zBack, venue, seats = [], fxCfg = {}, mobile = false, reduce = false, silhouetteTex, glowTex }) {
   const cfg = fxCfg || {};
   const root = new Group();
@@ -232,7 +245,7 @@ export function createVenueFx({ scene, stage, U, st, mainScreen, cagePos, front,
 
   // ── 4. 安可繞場（roam: "balloon" 大氣球 / "cart" 台車，啟動繞場才建立）──
   let roamGroup = null, roamBuilt = false, roamOn = false, roamPhase = 0, roamGlow = null, roamShellMat = null;
-  let cartTrack = null;
+  let cartTrack = null, balloonTrack = null;
   const roamKind = cfg.roam || "";
   function ensureRoam() {
     if (roamBuilt || !roamKind) return;
@@ -291,11 +304,9 @@ export function createVenueFx({ scene, stage, U, st, mainScreen, cagePos, front,
     if (!roamGroup) return;
     if (roamKind === "balloon") {
       // 大巨蛋內野高空橢圓弧線（面向 L2–L4 看台高度約 21–24m）
-      const a = phase * Math.PI * 2;
-      const rx = Math.min(48, venue.floor.w * 0.42);
-      const rz = Math.min(54, (zBack - front) * 0.42);
-      const cz = front + rz + 8;
-      roamGroup.position.set(Math.sin(a) * rx, 22 + Math.sin(a * 2) * 1.8, cz - Math.cos(a) * rz);
+      balloonTrack = balloonTrack || buildBalloonTrack({ venue, front, zBack });
+      const p = balloonTrack.at(phase);
+      roamGroup.position.set(p.x, p.y, p.z);
     } else if (roamKind === "cart" && cartTrack) {
       // 世運／日產 400m 跑道外圈平穩繞場（完整避開所有地板席）
       const p = cartTrack.at(phase);

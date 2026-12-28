@@ -12,7 +12,7 @@ import { collectVenueArch } from "./arch.js";
 import { roofY as calcRoofY } from "./roof.js";
 import { boardMatrix, collectBoards } from "./boards.js";
 import { seatColorOf } from "./seatcolor.js";
-import { buildCartTrack } from "./fx/venue-fx.js";
+import { buildBalloonTrack, buildCartTrack } from "./fx/venue-fx.js";
 import { placeSigns } from "./signs.js";
 import { buildVenueShell } from "./shell.js";
 import { Group, Scene, Texture } from "three";
@@ -165,6 +165,36 @@ test("taipei-dome：上層屋簷不擋下面看籠子、主螢幕", () => {
   for (const [name, target] of [["籠子", [cage[0], cage[1] + 1.5, zStage(cage[2])]], ["主螢幕上緣", [main.at[0], main.at[1] + main.h / 2, zStage(main.at[2])]]]) {
     const blocked = blockedRays(eaves, stand, target).filter(s => s.endsWith("@1.15"));
     assert.equal(blocked.length, 0, `屋簷擋到${name}：${summary(blocked)}`);
+  }
+});
+
+test("taipei-dome：控台照製作的位置、只畫一座、不壓地板席、不擋看台看籠子", () => {
+  const { venue, prod, seats, zStage, big, sold } = setup("taipei-dome"), foh = prod.venues["taipei-dome"].foh;
+  const { fohParts } = collectVenueArch({ venue, prod, seats, zStage, big });
+  assert.equal(fohParts.length, 2, "一座控台＝棚身＋棚頂");
+  for (const m of fohParts) assert.ok(Math.abs(m.elements[12] - foh.at[0]) < 0.01 && Math.abs(m.elements[14] - zStage(foh.at[1])) < 0.01, "在設定的位置");
+  const floor = seats.filter(s => s.kind === "floor");
+  for (const m of fohParts) { const inv = m.clone().invert().elements; for (const s of floor) for (const h of [0.4, 1.4]) assert.ok(!inside(toLocal(inv, s.x, h, s.z)), `控台壓到 ${s.block}-${s.row}-${s.num}`); }
+  const c = prod.cage.at, blocked = blockedRays(fohParts, sold, [c[0], c[1] + 1.5, zStage(c[2])]);
+  assert.equal(blocked.length, 0, `擋到看籠子的視線：${summary(blocked)}`);
+});
+
+test("安可大氣球（buildBalloonTrack）：大巨蛋、東京巨蛋繞場不碰舞台、螢幕、看台觀眾和屋頂", () => {
+  for (const id of ["taipei-dome", "tokyo-dome"]) {
+    const { venue, prod, seats, zStage } = setup(id), front = zStage(prod.stage.setback + prod.stage.d), zBack = V.area(venue, prod).z1;
+    const track = buildBalloonTrack({ venue, front, zBack }), screens = V.screens(venue, prod);
+    for (let i = 0; i < 120; i++) {
+      const p = track.at(i / 120), R = 4.2, cy = p.y + 6.2;
+      assert.ok(p.z - R > front, `${id} 第 ${i} 點在舞台前面`);
+      for (const q of screens) {
+        const w = ((q.yaw || 0) * Math.PI) / 180, dx = p.x - q.at[0], dz = p.z - zStage(q.at[2]);
+        const u = Math.max(0, Math.abs(dx * Math.cos(w) - dz * Math.sin(w)) - q.w / 2), n = dx * Math.sin(w) + dz * Math.cos(w), v = Math.max(0, Math.abs(cy - q.at[1]) - q.h / 2);
+        assert.ok(Math.hypot(u, n, v) > R + 0.5, `${id} 第 ${i} 點碰到螢幕 ${q.id}`);
+      }
+      // 觀眾頭頂 2.1m：氣球、吊籃（y 起算 1.1m 高）都不碰
+      for (const s of seats) if (Math.hypot(s.x - p.x, s.z - p.z) < R + 0.5) assert.ok(s.y + 2.1 < p.y || s.y > cy + R, `${id} 第 ${i} 點碰到 ${s.block}-${s.row}-${s.num}`);
+      assert.ok(cy + R + 1 < calcRoofY(venue, p.x, p.z), `${id} 第 ${i} 點碰到屋頂`);
+    }
   }
 });
 

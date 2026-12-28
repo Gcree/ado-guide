@@ -696,6 +696,7 @@ export function collectVenueArch({ venue, prod, seats, zStage, big }) {
     }
   }
 
+  let fohDone = false;
   // 5. 大型體育場：對齊實際地板走道（xGaps / zGaps）的延遲音響塔與無衝突 FOH 控台
   if (big > 1.2 && maxStandY > 12 && hasFloor) {
     const xs = [...floorXs].sort((a, b) => a - b);
@@ -721,18 +722,21 @@ export function collectVenueArch({ venue, prod, seats, zStage, big }) {
       pushM(beacons, px, 14.75, pz, 0, 0.18, 0.18, 0.18);
     }
 
-    const fohZ = Math.min(floorMaxZ + 4.5, fHalfD - 3.5);
-    if (seatClear(0, fohZ, 0, 4.7, 2.7, -0.5, 4)) {
-      pushM(fohParts, 0, 1.5, fohZ, 0, 9.0, 3.0, 5.0);
-      pushM(fohParts, 0, 3.15, fohZ, 0, 9.6, 0.24, 5.4);
-      pushM(fohGlow, 0, 1.35, fohZ - 1.6, 0, 5.5, 0.18, 0.35);
+    // 控台：製作有寫 foh 就照它的位置和大小（大巨蛋在地板中間），沒寫就放地板最後面
+    const own = zStage && prod && prod.venues && prod.venues[venue.id] && prod.venues[venue.id].foh;
+    const fohX = own ? own.at[0] : 0, fohZ = own ? zStage(own.at[1]) : Math.min(floorMaxZ + 4.5, fHalfD - 3.5), fw = own ? own.w - 0.6 : 9.0, fd = own ? own.d - 0.4 : 5.0;
+    if (seatClear(fohX, fohZ, 0, fw / 2 + 0.2, fd / 2 + 0.2, -0.5, 4)) {
+      fohDone = !!own;
+      pushM(fohParts, fohX, 1.5, fohZ, 0, fw, 3.0, fd);
+      pushM(fohParts, fohX, 3.15, fohZ, 0, fw + 0.6, 0.24, fd + 0.4);
+      pushM(fohGlow, fohX, 1.35, fohZ - (own ? fd / 2 - 0.1 : 1.6), 0, 5.5, 0.18, 0.35);
     }
   }
 
   // 5b. 中小型館的控台：位置讀製作的設定（productions/ 的 foh，推測），沒寫就不畫。
   //     只有矮平台、桌子、設備箱和幾片螢幕光，最高 1.3m：不搭棚，後面看台坐著也看得過去
   const foh = prod && prod.venues && prod.venues[venue.id] && prod.venues[venue.id].foh;
-  if (foh && zStage) {
+  if (foh && zStage && !fohDone) {
     const [fx, fz] = [foh.at[0], zStage(foh.at[1])], { w, d } = foh;
     if (seatClear(fx, fz, 0, w / 2, d / 2, -0.5, 1.4)) {
       pushM(fohParts, fx, 0.08, fz, 0, w, 0.16, d);

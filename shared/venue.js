@@ -509,6 +509,10 @@
 
   // venue.mapWedge：一段照每排實際多寬畫成扇形（前排窄、後排寬）的外框，不畫成長方形；回傳凸包 [[沿排, 往外], …]
   function wedgeOutline(seats, part, n) {
+    return hull(rowEnds(seats, part, n));
+  }
+  // 每排兩端的四個角 [[沿排, 往外], …]
+  function rowEnds(seats, part, n) {
     const rows = new Map();
     for (const s of seats) {
       const dx = s.x - part.c[0], dz = s.z - part.c[1], a = dx * part.dir[0] + dz * part.dir[1], o = dx * n[0] + dz * n[1];
@@ -517,6 +521,13 @@
     }
     const pts = [];
     for (const [a0, a1, o] of rows.values()) for (const a of [a0 - 0.3, a1 + 0.3]) for (const k of [-0.45, 0.45]) pts.push([a, o + k]);
+    return pts;
+  }
+  // 地板區的外框（2D 座位圖）：被場地邊緣裁掉的區照實際剩下的座位畫；回傳凸包 [[x, z], …]
+  function floorOutline(seats) {
+    return hull(rowEnds(seats, { c: [0, 0], dir: [1, 0] }, [0, 1]));
+  }
+  function hull(pts) {
     pts.sort((p, q) => p[0] - q[0] || p[1] - q[1]);
     const half = list => {
       const h = [];
@@ -640,11 +651,17 @@
     const pts = arr => arr.map(([x, z]) => `${X(x)},${Y(z)}`).join(" ");
     const seats = opts.seats || buildSeats(venue);
 
-    const items = mapItems(venue, seats, opts.levels);
+    // opts.hide：不畫的區（大巨蛋演唱會不開放的外野）；這時圖裁到場地和看台，不留空白
+    const hide = opts.hide && opts.hide.length ? new Set(opts.hide) : null;
+    const items = mapItems(venue, seats, opts.levels).filter(it => !hide || !hide.has(it.block.id));
 
     // 3. 擴充 viewBox 包住所有展開後的看台（原本的 X/Y 座標與 floor/extra 完全不動）
     let vx0 = 0, vy0 = 0, vx1 = r2(2 * W * scale), vy1 = r2(2 * D * scale);
     const mPad = pad * scale;
+    if (hide) {
+      const xs = floorPts.map(p => X(p[0])), ys = floorPts.map(p => Y(p[1]));
+      vx0 = r2(Math.min(...xs) - mPad); vx1 = r2(Math.max(...xs) + mPad); vy0 = r2(Math.min(...ys) - mPad); vy1 = r2(Math.max(...ys) + mPad);
+    }
     for (const it of items) {
       for (const p of it.polys) for (const [px, pz] of p.pts) {
         const sx = X(px), sy = Y(pz);
@@ -685,7 +702,7 @@
       parts.push(`<g class="vm-seats" fill="none" stroke-linecap="round" stroke-width="${r2(scale * 0.36)}">`);
       const byLevel = {};
       for (const s of seats) {
-        if (opts.levels && !opts.levels.includes(s.level)) continue;
+        if ((opts.levels && !opts.levels.includes(s.level)) || (hide && hide.has(s.block))) continue;
         const sh = shiftMap.get(s.block) || [0, 0];
         (byLevel[s.level] = byLevel[s.level] || []).push(`M${Math.round(+X(s.x + sh[0]))} ${Math.round(+Y(s.z + sh[1]))}h0`);
       }
@@ -728,7 +745,9 @@
   }
 
   // 地板座位：區名＝字母（從舞台往後）＋數字（面向舞台從左到右），區內排從 1 開始、號碼從左邊開始
+  //   f.clear：控台（配置的 foh）四周幾公尺內不排座位（大巨蛋的控台在地板中間，兩旁還有座位）
   //   f.fit：地板四角是圓的（看台前緣），超出地板範圍（往內縮 f.fit 公尺）的座位不排：後排角落的區會短一點
+  //   f.min：裁完不到這麼多席的區整區不排
   function buildFloorSeats(venue, prod) {
     const f = layout(venue, prod).floor;
     if (!f) return [];
@@ -738,6 +757,8 @@
     const box = poly ? polyBox(poly) : null;
     const inside = (x, z) => !m || (poly ? pointInPoly(poly, box, x, z, m, m2)
       : Math.abs(x) <= hw - m + 1e-6 && Math.abs(z) <= hd - m + 1e-6 && Math.abs(x) + Math.abs(z) <= hw + hd - ch - m * Math.SQRT2 + 1e-6);
+    const foh = f.clear != null && layout(venue, prod).foh;
+    const atFoh = (x, z) => !!foh && Math.abs(x - foh.at[0]) < foh.w / 2 + f.clear && Math.abs(z - z00 - foh.at[1]) < foh.d / 2 + f.clear;
     const widths = f.cols.map(n => (n - 1) * f.pitch);
     const total = widths.reduce((a, b) => a + b, 0) + f.colAisle * (f.cols.length - 1);
     const blockDepth = (f.rowsPer - 1) * f.dd;
@@ -750,14 +771,18 @@
         for (let row = 1; row <= f.rowsPer; row++) {
           const z = z00 + zStart + (row - 1) * f.dd;
           for (let num = 1; num <= n; num++) {
-            if (!inside(x0 + (num - 1) * f.pitch, z)) continue;
+            if (!inside(x0 + (num - 1) * f.pitch, z) || atFoh(x0 + (num - 1) * f.pitch, z)) continue;
             out.push({ block, level: "1F", kind: "floor", row, num, x: r2(x0 + (num - 1) * f.pitch), y: 0, z: r2(z), yaw: r2(Math.PI) });
           }
         }
         x0 += widths[ci] + f.colAisle;
       });
     });
-    return out;
+    // min：裁完剩不到這麼多席的區整區不排（邊緣的碎角現場不會單獨成一區）
+    if (!f.min) return out;
+    const count = {};
+    for (const s of out) count[s.block] = (count[s.block] || 0) + 1;
+    return out.filter(s => count[s.block] >= f.min);
   }
 
   // 整場的座位：看台（照配置收起可動席）＋地板
@@ -1179,7 +1204,7 @@
   }
 
   return {
-    buildSeats, countSeats, validate, findSeat, parseSeat, parseAny, view, mapSvg, roofY, blocks,
+    buildSeats, countSeats, validate, findSeat, parseSeat, parseAny, view, mapSvg, floorOutline, roofY, blocks,
     toVenue, layout, forVenue, buildFloorSeats, allSeats, targets, ticketsFor, gatesFor, walkPath, notesFor, rowRanges, seatCode, blockSeat, area, crowdHeight, nakedEye, occlusion, screens, standSeatsIn, origin,
     floorPoly, onFloor, ringPath, ringSection, ringStands, blockName
   };

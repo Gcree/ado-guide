@@ -111,8 +111,10 @@ export function createVenueContext({ VENUE, VENUES, PRODUCTIONS, TOURS, UPDATED,
     const S = 4, MW = venue.shell.walls.x + 4, MD = venue.shell.walls.z + 4;
     const mx = x => +((x + MW) * S).toFixed(1), mz = z => +((z + MD) * S).toFixed(1);
     const floorByBlock = new Map();
+    const lay = VENUE.layout(venue, prod), floorSeatsOf = new Map();
     for (const s of seats) {
       if (s.kind !== "floor") continue;
+      if (venue.mapWedge) { if (!floorSeatsOf.has(s.block)) floorSeatsOf.set(s.block, []); floorSeatsOf.get(s.block).push(s); }
       let b = floorByBlock.get(s.block);
       if (!b) floorByBlock.set(s.block, b = { x0: s.x, x1: s.x, z0: s.z, z1: s.z });
       else {
@@ -124,10 +126,22 @@ export function createVenueContext({ VENUE, VENUES, PRODUCTIONS, TOURS, UPDATED,
     }
     const floorGroups = [...floorByBlock.entries()].map(([b, box]) => {
       const x0 = box.x0 - .3, x1 = box.x1 + .3, z0 = box.z0 - .45, z1 = box.z1 + .45;
+      if (venue.mapWedge) {
+        // 照實際剩下的座位畫（被場地邊緣裁掉的區是斜邊），區名放在座位的中心
+        const own = floorSeatsOf.get(b), mid = k => own.reduce((t, s) => t + s[k], 0) / own.length;
+        return `<g class="vm-block vm-floorblock" data-block="${b}" data-level="1F" tabindex="0" role="button" aria-label="${esc(`${VC.floor} ${b}`)}"><polygon class="vm-floor-seats" points="${VENUE.floorOutline(own).map(([x, z]) => `${mx(x)},${mz(z)}`).join(" ")}"/><text class="vm-label" x="${mx(mid("x"))}" y="${mz(mid("z"))}" text-anchor="middle" dominant-baseline="central">${b}</text></g>`;
+      }
       return `<g class="vm-block vm-floorblock" data-block="${b}" data-level="1F" tabindex="0" role="button" aria-label="${esc(`${VC.floor} ${b}`)}"><rect class="vm-floor-seats" x="${mx(x0)}" y="${mz(z0)}" width="${((x1 - x0) * S).toFixed(1)}" height="${((z1 - z0) * S).toFixed(1)}" rx="3"/><text class="vm-label" x="${mx((x0 + x1) / 2)}" y="${mz((z0 + z1) / 2)}" text-anchor="middle" dominant-baseline="central">${b}</text></g>`;
     }).join("");
     const st = prod.stage, sz0 = VENUE.origin(venue, prod) + st.setback;
     const stageSvg = `<rect class="vm-stage" x="${mx(-st.w / 2)}" y="${mz(sz0)}" width="${st.w * S}" height="${st.d * S}" rx="4"/><text class="vm-stage-label" x="${mx(0)}" y="${mz(sz0 + st.d / 2)}" text-anchor="middle" dominant-baseline="central">${esc(VC.stageMark)}</text>`;
+    const foh = lay.foh && lay.foh.map ? lay.foh : null, fohZ = foh && VENUE.origin(venue, prod) + foh.at[1];
+    const fohSvg = foh ? `<rect class="vm-foh" x="${mx(foh.at[0] - foh.w / 2)}" y="${mz(fohZ - foh.d / 2)}" width="${foh.w * S}" height="${foh.d * S}" rx="3"/><text class="vm-stage-label vm-foh-label" x="${mx(foh.at[0])}" y="${mz(fohZ)}" text-anchor="middle" dominant-baseline="central">${esc(VC.fohMark)}</text>` : "";
+    // 左右翼螢幕：標準擺法從舞台兩旁斜到標竿前面，圖上照螢幕的位置和角度畫（只有外野收起來的圖有空位畫）
+    const wingSvg = lay.hideBehind ? VENUE.screens(venue, prod).filter(q => q.yaw).map(q => {
+      const w = q.yaw * Math.PI / 180, dx = Math.cos(w) * q.w / 2, dz = -Math.sin(w) * q.w / 2, z = VENUE.origin(venue, prod) + q.at[2];
+      return `<line class="vm-wing" x1="${mx(q.at[0] - dx)}" y1="${mz(z - dz)}" x2="${mx(q.at[0] + dx)}" y2="${mz(z + dz)}"/>`;
+    }).join("") : "";
     const markSvg = thumb ? "" : `<g id="vmMark" class="vm-mark" style="display:none"><circle r="9"/><circle r="4"/></g>`;
     // 展覽館只用一部分（製作有 partition）：畫出隔間牆，圖裁到牆為止
     const ar = VENUE.area(venue, prod);
@@ -137,7 +151,7 @@ export function createVenueContext({ VENUE, VENUES, PRODUCTIONS, TOURS, UPDATED,
     const backstage = ar.z0 > -venue.floor.d / 2 + 0.5;
     const hline = (z, hw = venue.shell.walls.x) => `<line class="vm-partition" x1="${mx(-hw)}" y1="${mz(z)}" x2="${mx(hw)}" y2="${mz(z)}"/>`;
     const wallSvg = (ar.wall != null ? hline(ar.wall) : "") + (backstage ? hline(ar.z0, ring ? prod.stage.w / 2 : undefined) : "");
-    let svg = VENUE.mapSvg(venue, { seats, scale: S, lang, label: esc(label), extra: wallSvg + stageSvg + floorGroups + markSvg });
+    let svg = VENUE.mapSvg(venue, { seats, scale: S, lang, label: esc(label), hide: lay.hideBehind ? lay.behind : null, extra: wallSvg + stageSvg + wingSvg + fohSvg + floorGroups + markSvg });
     if (ar.wall != null || (backstage && !ring)) svg = svg.replace(/viewBox="0 0 ([\d.]+) ([\d.]+)"/, (m, w, h) => {
       const y0 = backstage && !ring ? mz(ar.z0 - 2) : 0, y1 = ar.wall != null ? mz(ar.wall + 2) : +h;
       return `viewBox="0 ${y0} ${w} ${+(y1 - y0).toFixed(1)}"`;
@@ -147,7 +161,7 @@ export function createVenueContext({ VENUE, VENUES, PRODUCTIONS, TOURS, UPDATED,
     if (!thumb) return optimizeVenueSvg(svg.replace('role="img"', `role="group" data-scale="${S}"`), { thumb: false });
     const outSvg = optimizeVenueSvg(svg
       .replace(/ role="img" aria-label="[^"]*"/, ' aria-hidden="true" focusable="false"')
-      .replace(/<text class="vm-(?:label|stage-label)"[^>]*>[^<]*<\/text>/g, "")
+      .replace(/<text class="vm-(?:label|stage-label)[^"]*"[^>]*>[^<]*<\/text>/g, "")
       .replace(/ tabindex="0" role="button" aria-label="[^"]*"/g, "")
       .replace('class="venue-map"', 'class="venue-map venue-map-thumb" preserveAspectRatio="xMidYMid meet"'), { thumb: true });
     THUMB_SVG_CACHE.set(thumbKey, outSvg);

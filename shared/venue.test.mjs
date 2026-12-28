@@ -261,7 +261,7 @@ test("臺北大巨蛋、世運（示意場館）：各層、各組座位數對�
     assert.equal(new Set(all.map(V.seatCode)).size, all.length, `${v.id} 座號不重複`);
     assert.deepEqual(V.ticketsFor(PROD, floor[0], v.id), [], "示意場館沒有票種");
   }
-  assert.equal(V.allSeats(TPE, PROD).filter(s => s.kind === "floor").length, 6600);
+  assert.equal(V.allSeats(TPE, PROD).filter(s => s.kind === "floor").length, 8334);
   assert.deepEqual(V.parseAny("113區20排10號"), { block: "113", row: 20, num: 10 });
   assert.deepEqual(V.parseAny("e08 10 6"), { block: "E08", row: 10, num: 6 });
   // 號碼方向：面向場內從左到右；同一層相鄰的區接著排
@@ -315,12 +315,46 @@ test("臺北大巨蛋：看台形狀、各層對齊照官方座位區域圖", ()
   assert.ok(ends("113")[0].x < ends("113")[1].x && ends("106")[0].z > ends("106")[1].z && ends("120")[0].z < ends("120")[1].z);
 });
 
-test("臺北大巨蛋：舞台背面的外野區不賣，有賣的區都在主螢幕前面", () => {
-  const TPE = require(path.join(root, "venues/taipei-dome.js")), behind = new Set(V.layout(TPE, PROD).behind);
-  const ids = new Set(TPE.blocks.map(b => b.id));
-  for (const id of behind) assert.ok(ids.has(id), `${id} 有這一區`);
-  const main = V.screens(TPE, PROD).find(s => s.feed === "penlight"), z = V.origin(TPE, PROD) + main.at[2];
-  for (const s of V.buildSeats(TPE)) if (!behind.has(s.block)) assert.ok(s.z > z + 5, `${s.block}-${s.row}-${s.num} 在主螢幕背面`);
+test("臺北大巨蛋：演唱會標準擺法——舞台在內外野交界、外野全部不開放、地板前寬後窄、控台在後段中央", () => {
+  const TPE = require(path.join(root, "venues/taipei-dome.js")), prod = V.forVenue(PROD, TPE), lay = V.layout(TPE, PROD);
+  const stand = V.buildSeats(TPE), floor = V.buildFloorSeats(TPE, PROD), z0 = V.origin(TPE, PROD), behind = new Set(lay.behind);
+  // 外野（1xx 的 131 以後、2xx 的 233 以後）剛好就是不開放的區；內野每一區都有賣、都在主螢幕前面
+  const outfield = TPE.blocks.map(b => b.id).filter(id => (id >= "131" && id <= "146") || (id >= "233" && id <= "244"));
+  assert.deepEqual([...behind].sort(), outfield.sort());
+  const main = V.screens(TPE, PROD).find(s => s.feed === "penlight"), zMain = z0 + main.at[2];
+  for (const s of stand) if (!behind.has(s.block)) assert.ok(s.z > zMain + 5, `${s.block}-${s.row}-${s.num} 在主螢幕背面`);
+  // 舞台前緣在標竿連線（102 區最前面）附近，整個舞台離外野看台夠遠
+  const front = z0 + prod.stage.setback + prod.stage.d, pole = Math.min(...stand.filter(s => s.block === "102").map(s => s.z));
+  assert.ok(front < pole && front > pole - 16, `舞台前緣 ${front}、標竿 ${pole}`);
+  for (const q of V.screens(TPE, PROD)) for (const k of [-0.5, 0, 0.5]) {
+    const w = ((q.yaw || 0) * Math.PI) / 180, x = q.at[0] + Math.cos(w) * q.w * k, z = z0 + q.at[2] - Math.sin(w) * q.w * k;
+    assert.ok(V.onFloor(TPE, x, z, 5), `${q.id} 在場內`);
+    assert.ok(stand.every(s => Math.hypot(s.x - x, s.z - z) > 8), `${q.id} 離看台夠遠`);
+  }
+  // 地板：越往後越窄；控台在後段正中央、兩旁有座位，控台範圍裡沒有座位
+  const half = L => Math.max(...floor.filter(s => s.block[0] === L).map(s => Math.abs(s.x)));
+  assert.ok(half("A") >= half("B") && half("B") > half("C") && half("C") > half("D") && half("D") > half("E") && half("E") < half("A") * 0.65);
+  const foh = lay.foh, fz = z0 + foh.at[1];
+  assert.ok(floor.every(s => Math.abs(s.x - foh.at[0]) > foh.w / 2 + 1 || Math.abs(s.z - fz) > foh.d / 2 + 1), "控台不壓座位");
+  for (const k of [-1, 1]) assert.ok(floor.some(s => s.x * k > foh.w / 2 && Math.abs(s.z - fz) < 1), "控台兩旁有座位");
+  const n = {};
+  for (const s of floor) n[s.block] = (n[s.block] || 0) + 1;
+  assert.ok(Object.values(n).every(x => x >= 60), `沒有只剩幾席的區：${JSON.stringify(n)}`);
+});
+
+test("座位圖的 hide：不開放的外野不畫、不留文字，圖裁到場地和看台；不給 hide 就跟以前一樣", () => {
+  const TPE = require(path.join(root, "venues/taipei-dome.js")), seats = V.allSeats(TPE, PROD), lay = V.layout(TPE, PROD);
+  assert.equal(lay.hideBehind, true);
+  const ids = svg => [...svg.matchAll(/data-block="([^"]+)"/g)].map(m => m[1]), full = V.mapSvg(TPE, { seats, scale: 4 }), svg = V.mapSvg(TPE, { seats, scale: 4, hide: lay.behind });
+  assert.equal(ids(full).length, TPE.blocks.length);
+  assert.deepEqual(ids(svg).sort(), TPE.blocks.map(b => b.id).filter(id => !lay.behind.includes(id)).sort());
+  for (const id of lay.behind) assert.doesNotMatch(svg, new RegExp(`>${id}<`));
+  const vb = x => x.match(/viewBox="([^"]+)"/)[1].split(" ").map(Number);
+  assert.ok(vb(svg)[3] < vb(full)[3], "圖裁小");
+  const [x, y, w, h] = vb(svg);
+  for (const m of svg.matchAll(/points="([^"]+)"/g)) for (const p of m[1].split(" ")) { const [px, py] = p.split(",").map(Number); assert.ok(px >= x && px <= x + w && py >= y && py <= y + h, "都在圖裡"); }
+  // 只有大巨蛋開這個選項
+  assert.deepEqual(Object.keys(PROD.venues).filter(id => PROD.venues[id].hideBehind), ["taipei-dome"]);
 });
 
 test("座位圖的 mapWedge、mapTier：大巨蛋的區畫成扇形、外野中層不跟著內野往外推", () => {
