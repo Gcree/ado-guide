@@ -235,16 +235,16 @@ export function collectTaipeiDetails(venue) {
           pushM(ledge, mx, my + ledgeH + 0.03, mz, yaw, segW, 0.06, 0.25);
         }
       }
-      // 水平金屬欄杆（多層橫桿，支援斜坡傾角）
+      // 水平金屬欄杆（多層橫桿，支援斜坡傾角：實測 1.6cm 不鏽鋼細橫桿＋3.2cm 頂部圓扶手）
       if (bars > 0) {
-        const startY = ledgeH + 0.12;
+        const startY = ledgeH + 0.11;
         for (let bi = 0; bi < bars; bi++) {
           const by = my + startY + (bi * (topH - startY)) / Math.max(1, bars - 1);
-          const thick = bi === bars - 1 ? 0.048 : 0.025;
+          const thick = bi === bars - 1 ? 0.032 : 0.016;
           pushM(rails, mx, by, mz, yaw, slopeLen, thick, thick);
         }
       } else if (topH > ledgeH + 0.05) {
-        pushM(rails, mx, my + topH, mz, yaw, slopeLen, 0.045, 0.045);
+        pushM(rails, mx, my + topH, mz, yaw, slopeLen, 0.034, 0.034);
       }
       // 立柱（每 ~1.8m 一支）
       postAcc += horiz;
@@ -334,22 +334,23 @@ export function collectTaipeiDetails(venue) {
   addContinuousRail({ frame: F.IN2, u0: 190.9, u1: 239.9, vFrontFn: () => 27.6, yOfV: yB1I, ledgeH: 0.85, topH: 1.05, bars: 0, wallDown: true });
   addContinuousRail({ frame: F.IN2, u0: 239.9, u1: 257.5, vFrontFn: sampleB1IFront, yOfV: yB1I, ledgeH: 0.90, topH: 1.08, bars: 0, wallDown: true });
 
-  // A2. L2 內野（202–224）＋兩翼小看台（201／225）：無縫懸挑碗體＋4 橫桿欄杆
+  // A2. L2 內野（202–224）＋兩翼小看台（201／225）：無縫懸挑碗體＋4 橫桿欄杆（前緣留足 ~0.82m 走道）
   const yL2I = v => {
     const r = Math.max(1, Math.min(19, 19 - (v - (-4.005)) / 0.845));
     return 11.32 + ((r - 1) / 18) * (18.35 - 11.32);
   };
-  addSolidBowl({ frame: F.IN2, u0: 5.31, u1: 314.39, vFrontFn: sampleL2IFront, vBackFn: () => -4.65, yOfV: yL2I, ground: false, soffitThick: 0.88, rearTopY: 20.6, step: 2.2 });
-  addContinuousRail({ frame: F.IN2, u0: 5.31, u1: 314.39, vFrontFn: sampleL2IFront, yOfV: yL2I, ledgeH: 0.62, topH: 1.14, bars: 4, step: 2.8 });
+  const sampleL2IRail = u => sampleL2IFront(u) + 0.30;
+  addSolidBowl({ frame: F.IN2, u0: 5.31, u1: 314.39, vFrontFn: sampleL2IRail, vBackFn: () => -4.65, yOfV: yL2I, ground: false, soffitThick: 0.88, rearTopY: 20.6, step: 2.2 });
+  addContinuousRail({ frame: F.IN2, u0: 5.31, u1: 314.39, vFrontFn: sampleL2IRail, yOfV: yL2I, ledgeH: 0.56, topH: 1.08, bars: 4, step: 2.8 });
 
   const yL2W = v => {
     const r = Math.max(12, Math.min(15, 15 - v / 0.845));
     return 15.62 + ((r - 12) / 3) * (16.79 - 15.62);
   };
-  addSolidBowl({ frame: F.C201, u0: 0.8, u1: 8.9, vFrontFn: () => 3.1, vBackFn: () => -0.55, yOfV: yL2W, ground: false, soffitThick: 0.85, rearTopY: 18.2, step: 2.0 });
-  addContinuousRail({ frame: F.C201, u0: 0.8, u1: 8.9, vFrontFn: () => 3.1, yOfV: yL2W, ledgeH: 0.59, topH: 1.11, bars: 4, step: 2.0 });
-  addSolidBowl({ frame: F.C225, u0: 2.1, u1: 10.2, vFrontFn: () => 3.1, vBackFn: () => -0.55, yOfV: yL2W, ground: false, soffitThick: 0.85, rearTopY: 18.2, step: 2.0 });
-  addContinuousRail({ frame: F.C225, u0: 2.1, u1: 10.2, vFrontFn: () => 3.1, yOfV: yL2W, ledgeH: 0.59, topH: 1.11, bars: 4, step: 2.0 });
+  addSolidBowl({ frame: F.C201, u0: 0.8, u1: 8.9, vFrontFn: () => 3.35, vBackFn: () => -0.55, yOfV: yL2W, ground: false, soffitThick: 0.85, rearTopY: 18.2, step: 2.0 });
+  addContinuousRail({ frame: F.C201, u0: 0.8, u1: 8.9, vFrontFn: () => 3.35, yOfV: yL2W, ledgeH: 0.56, topH: 1.08, bars: 4, step: 2.0 });
+  addSolidBowl({ frame: F.C225, u0: 2.1, u1: 10.2, vFrontFn: () => 3.35, vBackFn: () => -0.55, yOfV: yL2W, ground: false, soffitThick: 0.85, rearTopY: 18.2, step: 2.0 });
+  addContinuousRail({ frame: F.C225, u0: 2.1, u1: 10.2, vFrontFn: () => 3.35, yOfV: yL2W, ledgeH: 0.56, topH: 1.08, bars: 4, step: 2.0 });
 
   // A3. L3 VIP（301–304、314–317）：薄型 0.60m 懸挑底板（不擋 L2 後排視線）＋無縫 4 橫桿欄杆
   const yL3 = v => {
@@ -357,25 +358,25 @@ export function collectTaipeiDetails(venue) {
     return 20.64 + ((r - 1) / 7) * (24.14 - 20.64);
   };
   for (const [u0, u1] of [[61.8, 113.4], [206.1, 257.6]]) {
-    addSolidBowl({ frame: F.IN, u0, u1, vFrontFn: () => 2.85, vBackFn: () => -4.65, yOfV: yL3, ground: false, soffitThick: 0.60, rearTopY: 26.8, step: 2.5 });
-    addContinuousRail({ frame: F.IN, u0, u1, vFrontFn: () => 2.85, yOfV: yL3, ledgeH: 0.62, topH: 1.14, bars: 4, step: 2.8 });
+    addSolidBowl({ frame: F.IN, u0, u1, vFrontFn: () => 3.12, vBackFn: () => -4.65, yOfV: yL3, ground: false, soffitThick: 0.60, rearTopY: 26.8, step: 2.5 });
+    addContinuousRail({ frame: F.IN, u0, u1, vFrontFn: () => 3.12, yOfV: yL3, ledgeH: 0.56, topH: 1.08, bars: 4, step: 2.8 });
   }
 
-  // A4. L4 上層（401–417）：無縫懸挑碗體＋後背通道牆＋4 橫桿欄杆（前緣留足 0.7m 腳部走道，坐姿不裁切欄杆）
+  // A4. L4 上層（401–417）：無縫懸挑碗體＋後背通道牆＋4 橫桿欄杆（前緣留足 ~0.82m 走道）
   const yL4 = v => {
     const r = Math.max(1, Math.min(7, 7 - (v - (-9.74)) / 0.87));
     return 26.84 + ((r - 1) / 6) * (30.32 - 26.84);
   };
-  addSolidBowl({ frame: F.IN, u0: 59.58, u1: 259.93, vFrontFn: () => -3.70, vBackFn: () => -10.5, yOfV: yL4, ground: false, soffitThick: 0.85, rearTopY: 32.8, step: 2.5 });
-  addContinuousRail({ frame: F.IN, u0: 59.58, u1: 259.93, vFrontFn: () => -3.70, yOfV: yL4, ledgeH: 0.62, topH: 1.14, bars: 4, step: 2.8 });
+  addSolidBowl({ frame: F.IN, u0: 59.58, u1: 259.93, vFrontFn: () => -3.38, vBackFn: () => -10.5, yOfV: yL4, ground: false, soffitThick: 0.85, rearTopY: 32.8, step: 2.5 });
+  addContinuousRail({ frame: F.IN, u0: 59.58, u1: 259.93, vFrontFn: () => -3.38, yOfV: yL4, ledgeH: 0.56, topH: 1.08, bars: 4, step: 2.8 });
 
-  // A5. L5 最上層（503–515）：依 6→18 排階梯收尾切齊背緣＋高聳封頂背牆＋4 橫桿欄杆
+  // A5. L5 最上層（503–515）：依 6→18 排階梯收尾切齊背緣＋高聳封頂背牆＋4 橫桿欄杆（前緣留足 ~0.80m 走道）
   const yL5 = v => {
     const r = Math.max(1, Math.min(18, 18 - (v - (-27.26)) / 0.87));
     return 33.11 + ((r - 1) / 17) * (42.49 - 33.11);
   };
-  addSolidBowl({ frame: F.IN, u0: 76.17, u1: 243.78, vFrontFn: () => -11.65, vBackFn: sampleL5Back, yOfV: yL5, ground: false, soffitThick: 0.90, rearTopY: 48.0, step: 2.4 });
-  addContinuousRail({ frame: F.IN, u0: 76.17, u1: 243.78, vFrontFn: () => -11.65, yOfV: yL5, ledgeH: 0.62, topH: 1.14, bars: 4, step: 2.8 });
+  addSolidBowl({ frame: F.IN, u0: 76.17, u1: 243.78, vFrontFn: () => -11.20, vBackFn: sampleL5Back, yOfV: yL5, ground: false, soffitThick: 0.90, rearTopY: 48.0, step: 2.4 });
+  addContinuousRail({ frame: F.IN, u0: 76.17, u1: 243.78, vFrontFn: () => -11.20, yOfV: yL5, ledgeH: 0.56, topH: 1.08, bars: 4, step: 2.8 });
 
   // A6. B1 外野（131–146）與 L2 外野（233–244）：實心落地碗體與無縫上層懸挑＋4 橫桿欄杆
   const yB1O = v => {
@@ -508,9 +509,9 @@ export function collectTaipeiDetails(venue) {
   pushM(darkMetal, -71.39, 20.10, -46.25, Math.atan2(0.917, 0.4), 5.9, 19.3, 4.5);
 
   // 8. 環形 LED 字幕帶（L2I／L3／S01–S18 前緣，緊貼水泥前緣樑表面）
-  addStrip(ribbon, F.IN2, 32.3, 287.0, 12.16, 11.25, 0.96, 0.14, 5.0);
-  addStrip(ribbon, F.IN, 62.0, 110.0, 2.95, 20.68, 0.88, 0.14, 5.0);
-  addStrip(ribbon, F.IN, 209.5, 257.5, 2.95, 20.68, 0.88, 0.14, 5.0);
+  addStrip(ribbon, F.IN2, 32.3, 287.0, 12.46, 11.25, 0.96, 0.14, 5.0);
+  addStrip(ribbon, F.IN, 62.0, 110.0, 3.22, 20.68, 0.88, 0.14, 5.0);
+  addStrip(ribbon, F.IN, 209.5, 257.5, 3.22, 20.68, 0.88, 0.14, 5.0);
   addStrip(ribbon, F.IN, 116.3, 203.4, -3.12, 22.34, 0.58, 0.12, 5.0);
 
   // 9. 外野全壘打緩衝牆（高 3.22m）＋黃色頂線（0.18m）＋中外野打者之眼（Batter's Eye）
