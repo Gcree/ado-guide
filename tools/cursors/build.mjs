@@ -771,9 +771,9 @@ cssLines.push(".ado-cursors [disabled] { cursor: var(--cursor-ado-not-allowed); 
 fs.writeFileSync(path.join(OUT, "cursors.css"), cssLines.join("\n") + "\n");
 fs.writeFileSync(path.join(OUT, "manifest.json"), JSON.stringify(manifest, null, 2) + "\n");
 
-// 互動式預覽與實測頁（同時呈現 1:1 實際尺寸 ＋ 深／淺底 3× 放大 ＋ 熱點開關）
+// 互動式預覽與實測頁（同時呈現 1:1 實際尺寸 ＋ 深／淺底 3× 放大 ＋ 熱點開關 ＋ 15 種游標專屬互動動畫）
 const cardsHtml = manifest.map((m, i) => `
-    <article class="card" style="cursor:url('svg/${m.id}.svg') ${m.hotspot[0]} ${m.hotspot[1]}, ${m.css}">
+    <article class="card" data-cur="${m.id}" style="cursor:url('svg/${m.id}.svg') ${m.hotspot[0]} ${m.hotspot[1]}, ${m.css}">
       <div class="stage-row">
         <div class="box dark actual"><small>1:1</small><img class="s1" src="png-32/${m.id}.png" width="32" height="32" alt="${m.zh}"></div>
         <div class="box dark"><div class="spr"><img src="png-64/${m.id}.png" width="96" height="96" alt="${m.zh}"><span class="hot" style="left:${m.hotspot[0] * 3 + 1.5}px;top:${m.hotspot[1] * 3 + 1.5}px"></span></div></div>
@@ -782,7 +782,7 @@ const cardsHtml = manifest.map((m, i) => `
       <div class="meta">
         <div class="top"><b>${String(i + 1).padStart(2, "0")} ${m.zh}</b><code>${m.id}</code></div>
         <p>${m.desc}</p>
-        <div class="foot"><span>hotspot (${m.hotspot[0]}, ${m.hotspot[1]})</span><span>32×32 · SVG / PNG / CUR</span></div>
+        <div class="foot"><span>hotspot (${m.hotspot[0]}, ${m.hotspot[1]})</span><span>點擊／拖曳試動畫</span></div>
       </div>
     </article>`).join("\n");
 
@@ -794,7 +794,7 @@ const previewHtml = `<!doctype html>
 <title>16-bit 像素風 Ado 藍玫瑰 × Hibana 應援道具游標集（15 種動作）</title>
 <style>
   * { box-sizing: border-box; }
-  body { margin: 0; padding: 28px 24px 44px; background: #070b14; color: #f1f5f9; font: 14px/1.5 system-ui, -apple-system, sans-serif; cursor: url('svg/default.svg') 2 2, default; }
+  body { margin: 0; padding: 28px 24px 44px; background: #070b14; color: #f1f5f9; font: 14px/1.5 system-ui, -apple-system, sans-serif; cursor: url('svg/default.svg') 2 2, default; user-select: none; }
   header { max-width: 1180px; margin: 0 auto 22px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; }
   h1 { margin: 0; font-size: 23px; letter-spacing: -.02em; }
   header p { margin: 4px 0 0; color: #94a3b8; font-size: 13px; }
@@ -822,71 +822,19 @@ const previewHtml = `<!doctype html>
   .meta p { margin: 0; font-size: 11.8px; color: #94a3b8; line-height: 1.45; }
   .foot { display: flex; justify-content: space-between; font-size: 10.8px; color: #64748b; margin-top: 2px; font-variant-numeric: tabular-nums; }
   .ado-petal-layer { position: fixed; inset: 0; pointer-events: none; z-index: 9999; overflow: hidden; }
-  .ado-petal { position: fixed; top: 0; left: 0; pointer-events: none; image-rendering: pixelated; will-change: transform, opacity; }
+  .ado-petal { position: fixed; top: 0; left: 0; pointer-events: none; image-rendering: pixelated; will-change: transform, opacity; line-height: 0; }
 </style>
 </head>
 <body>
   <header>
     <div>
       <h1>16-bit 像素風 Ado 藍玫瑰 × Hibana 應援道具游標集（15 種動作）</h1>
-      <p>滑鼠移到每張卡片上可直接試用游標・點擊空白背景會從藍玫瑰飄出像素花瓣・紅點為精準點擊熱點</p>
+      <p>移到每張卡片上直接點擊或拖曳，即可實測對應的 16-bit 互動動畫（空白處點擊飄出藍玫瑰花瓣）</p>
     </div>
     <button class="toggle" onclick="document.body.classList.toggle('hide-hot')">切換熱點標記</button>
   </header>
   <main class="grid">${cardsHtml}</main>
-  <script>
-    (function () {
-      if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-      const PETALS = [
-        '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="12" viewBox="0 0 7 6" shape-rendering="crispEdges"><rect x="2" y="0" width="3" height="1" fill="#0f172a"/><rect x="1" y="1" width="1" height="1" fill="#0f172a"/><rect x="2" y="1" width="2" height="1" fill="#7dd3fc"/><rect x="4" y="1" width="1" height="1" fill="#02b4f5"/><rect x="5" y="1" width="1" height="1" fill="#0f172a"/><rect x="0" y="2" width="1" height="2" fill="#0f172a"/><rect x="1" y="2" width="1" height="1" fill="#e0f2fe"/><rect x="2" y="2" width="2" height="1" fill="#02b4f5"/><rect x="4" y="2" width="2" height="1" fill="#2563eb"/><rect x="6" y="2" width="1" height="2" fill="#0f172a"/><rect x="1" y="3" width="2" height="1" fill="#02b4f5"/><rect x="3" y="3" width="2" height="1" fill="#1d4ed8"/><rect x="5" y="3" width="1" height="1" fill="#172554"/><rect x="1" y="4" width="1" height="1" fill="#0f172a"/><rect x="2" y="4" width="3" height="1" fill="#1d4ed8"/><rect x="5" y="4" width="1" height="1" fill="#0f172a"/><rect x="2" y="5" width="3" height="1" fill="#0f172a"/></svg>',
-        '<svg xmlns="http://www.w3.org/2000/svg" width="12" height="14" viewBox="0 0 6 7" shape-rendering="crispEdges"><rect x="2" y="0" width="2" height="1" fill="#0f172a"/><rect x="1" y="1" width="1" height="1" fill="#0f172a"/><rect x="2" y="1" width="2" height="1" fill="#e0f2fe"/><rect x="4" y="1" width="1" height="1" fill="#0f172a"/><rect x="0" y="2" width="1" height="3" fill="#0f172a"/><rect x="1" y="2" width="2" height="1" fill="#7dd3fc"/><rect x="3" y="2" width="1" height="1" fill="#02b4f5"/><rect x="4" y="2" width="1" height="1" fill="#2563eb"/><rect x="5" y="2" width="1" height="3" fill="#0f172a"/><rect x="1" y="3" width="2" height="1" fill="#02b4f5"/><rect x="3" y="3" width="2" height="1" fill="#1d4ed8"/><rect x="1" y="4" width="1" height="1" fill="#2563eb"/><rect x="2" y="4" width="2" height="1" fill="#1d4ed8"/><rect x="4" y="4" width="1" height="1" fill="#172554"/><rect x="1" y="5" width="1" height="1" fill="#0f172a"/><rect x="2" y="5" width="2" height="1" fill="#172554"/><rect x="4" y="5" width="1" height="1" fill="#0f172a"/><rect x="2" y="6" width="2" height="1" fill="#0f172a"/></svg>',
-        '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 5 5" shape-rendering="crispEdges"><rect x="2" y="0" width="1" height="1" fill="#0f172a"/><rect x="1" y="1" width="1" height="1" fill="#0f172a"/><rect x="2" y="1" width="1" height="1" fill="#e0f2fe"/><rect x="3" y="1" width="1" height="1" fill="#0f172a"/><rect x="0" y="2" width="1" height="1" fill="#0f172a"/><rect x="1" y="2" width="1" height="1" fill="#7dd3fc"/><rect x="2" y="2" width="1" height="1" fill="#02b4f5"/><rect x="3" y="2" width="1" height="1" fill="#1d4ed8"/><rect x="4" y="2" width="1" height="1" fill="#0f172a"/><rect x="1" y="3" width="1" height="1" fill="#0f172a"/><rect x="2" y="3" width="1" height="1" fill="#2563eb"/><rect x="3" y="3" width="1" height="1" fill="#0f172a"/><rect x="2" y="4" width="1" height="1" fill="#0f172a"/></svg>'
-      ];
-      const layer = document.createElement("div");
-      layer.className = "ado-petal-layer";
-      layer.setAttribute("aria-hidden", "true");
-      document.body.appendChild(layer);
-      let down = null;
-      addEventListener("pointerdown", e => { down = e.button === 0 && e.pointerType !== "touch" ? [e.clientX, e.clientY] : null; }, { passive: true });
-      addEventListener("click", e => {
-        if (!down || e.detail < 1) return;
-        const dx0 = e.clientX - down[0], dy0 = e.clientY - down[1];
-        down = null;
-        if (dx0 * dx0 + dy0 * dy0 > 64) return;
-        if (e.target.closest("button, a, .card")) return;
-        const cx = e.clientX + 14, cy = e.clientY + 14;
-        const count = 7 + Math.floor(Math.random() * 3);
-        for (let i = 0; i < count; i++) {
-          if (layer.childElementCount > 48) layer.firstElementChild.remove();
-          const el = document.createElement("span");
-          el.className = "ado-petal";
-          el.innerHTML = PETALS[i % PETALS.length];
-          const ang = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.7;
-          const dist = 16 + Math.random() * 34;
-          const sx = cx + (Math.random() - 0.5) * 8;
-          const sy = cy + (Math.random() - 0.5) * 8;
-          const vx = Math.cos(ang) * dist;
-          const vy = Math.sin(ang) * dist * 0.65 - (10 + Math.random() * 20);
-          const sway = (Math.random() < 0.5 ? -1 : 1) * (14 + Math.random() * 22);
-          const fall = 42 + Math.random() * 48;
-          const r0 = (Math.random() - 0.5) * 40;
-          const r1 = r0 + (Math.random() < 0.5 ? -1 : 1) * (60 + Math.random() * 90);
-          const r2 = r1 + (Math.random() < 0.5 ? -1 : 1) * (50 + Math.random() * 80);
-          const sc = 0.85 + Math.random() * 0.4;
-          el.style.left = sx + "px";
-          el.style.top = sy + "px";
-          layer.appendChild(el);
-          const anim = el.animate([
-            { transform: \`translate(-50%,-50%) translate(0,0) rotate(\${r0}deg) scale(\${sc * 0.55})\`, opacity: 0 },
-            { transform: \`translate(-50%,-50%) translate(\${vx * 0.75}px,\${vy}px) rotate(\${(r0 + r1) * 0.5}deg) scale(\${sc})\`, opacity: 1, offset: 0.18 },
-            { transform: \`translate(-50%,-50%) translate(\${vx + sway}px,\${vy + fall * 0.42}px) rotate(\${r1}deg) scale(\${sc},\${sc * 0.62})\`, opacity: 0.95, offset: 0.55 },
-            { transform: \`translate(-50%,-50%) translate(\${vx - sway * 0.45}px,\${vy + fall}px) rotate(\${r2}deg) scale(\${sc * 0.82})\`, opacity: 0 }
-          ], { duration: 860 + Math.random() * 420, delay: i * 18, easing: "cubic-bezier(.22,.61,.36,1)", fill: "forwards" });
-          anim.onfinish = () => el.remove();
-        }
-      });
-    })();
-  </script>
+  <script src="../../../js/micro.js"></script>
 </body>
 </html>
 `;

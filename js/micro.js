@@ -300,21 +300,47 @@
     });
   }
 
-  // 空畫面點擊時從藍玫瑰預設游標飄出 16-bit 像素花瓣（只在電腦滑鼠、未開減少動態效果、且點在非互動空白處時觸發）
-  let petalInit = false;
-  function rosePetals() {
-    if (petalInit || !hasWin || typeof document === "undefined") return;
+  // 全套 16-bit 像素游標互動特效（只在電腦滑鼠、未開減少動態效果時啟用）
+  // 依目前游標種類觸發對應 16-bit 像素回饋：
+  //   - default      空畫面點擊：藍玫瑰花冠飄出 7–9 片像素花瓣
+  //   - pointer      點連結／按鈕：Hibana 手燈燈尖迸出青金星芒
+  //   - grab/grabbing 抓起與拖曳：黑膠唱片衝擊波紋＋拖曳軌跡飄出音符
+  //   - text         點文字輸入框：藍玫瑰花芽微光綻開
+  //   - not-allowed  點停用／禁止項：紅光荊棘叉叉短促震顫
+  //   - zoom-in      點放大項：青藍像素對焦擴散框
+  //   - move/crosshair/wait/progress/help/sing/clap/rose：皆對應專屬像素動畫
+  let cursorFxInit = false;
+  function cursorFx() {
+    if (cursorFxInit || !hasWin || typeof document === "undefined") return;
     if (!window.matchMedia || !matchMedia("(pointer: fine)").matches) return;
-    petalInit = true;
-    const PETALS = [
-      '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="12" viewBox="0 0 7 6" shape-rendering="crispEdges"><rect x="2" y="0" width="3" height="1" fill="#0f172a"/><rect x="1" y="1" width="1" height="1" fill="#0f172a"/><rect x="2" y="1" width="2" height="1" fill="#7dd3fc"/><rect x="4" y="1" width="1" height="1" fill="#02b4f5"/><rect x="5" y="1" width="1" height="1" fill="#0f172a"/><rect x="0" y="2" width="1" height="2" fill="#0f172a"/><rect x="1" y="2" width="1" height="1" fill="#e0f2fe"/><rect x="2" y="2" width="2" height="1" fill="#02b4f5"/><rect x="4" y="2" width="2" height="1" fill="#2563eb"/><rect x="6" y="2" width="1" height="2" fill="#0f172a"/><rect x="1" y="3" width="2" height="1" fill="#02b4f5"/><rect x="3" y="3" width="2" height="1" fill="#1d4ed8"/><rect x="5" y="3" width="1" height="1" fill="#172554"/><rect x="1" y="4" width="1" height="1" fill="#0f172a"/><rect x="2" y="4" width="3" height="1" fill="#1d4ed8"/><rect x="5" y="4" width="1" height="1" fill="#0f172a"/><rect x="2" y="5" width="3" height="1" fill="#0f172a"/></svg>',
-      '<svg xmlns="http://www.w3.org/2000/svg" width="12" height="14" viewBox="0 0 6 7" shape-rendering="crispEdges"><rect x="2" y="0" width="2" height="1" fill="#0f172a"/><rect x="1" y="1" width="1" height="1" fill="#0f172a"/><rect x="2" y="1" width="2" height="1" fill="#e0f2fe"/><rect x="4" y="1" width="1" height="1" fill="#0f172a"/><rect x="0" y="2" width="1" height="3" fill="#0f172a"/><rect x="1" y="2" width="2" height="1" fill="#7dd3fc"/><rect x="3" y="2" width="1" height="1" fill="#02b4f5"/><rect x="4" y="2" width="1" height="1" fill="#2563eb"/><rect x="5" y="2" width="1" height="3" fill="#0f172a"/><rect x="1" y="3" width="2" height="1" fill="#02b4f5"/><rect x="3" y="3" width="2" height="1" fill="#1d4ed8"/><rect x="1" y="4" width="1" height="1" fill="#2563eb"/><rect x="2" y="4" width="2" height="1" fill="#1d4ed8"/><rect x="4" y="4" width="1" height="1" fill="#172554"/><rect x="1" y="5" width="1" height="1" fill="#0f172a"/><rect x="2" y="5" width="2" height="1" fill="#172554"/><rect x="4" y="5" width="1" height="1" fill="#0f172a"/><rect x="2" y="6" width="2" height="1" fill="#0f172a"/></svg>',
-      '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 5 5" shape-rendering="crispEdges"><rect x="2" y="0" width="1" height="1" fill="#0f172a"/><rect x="1" y="1" width="1" height="1" fill="#0f172a"/><rect x="2" y="1" width="1" height="1" fill="#e0f2fe"/><rect x="3" y="1" width="1" height="1" fill="#0f172a"/><rect x="0" y="2" width="1" height="1" fill="#0f172a"/><rect x="1" y="2" width="1" height="1" fill="#7dd3fc"/><rect x="2" y="2" width="1" height="1" fill="#02b4f5"/><rect x="3" y="2" width="1" height="1" fill="#1d4ed8"/><rect x="4" y="2" width="1" height="1" fill="#0f172a"/><rect x="1" y="3" width="1" height="1" fill="#0f172a"/><rect x="2" y="3" width="1" height="1" fill="#2563eb"/><rect x="3" y="3" width="1" height="1" fill="#0f172a"/><rect x="2" y="4" width="1" height="1" fill="#0f172a"/></svg>'
-    ];
+    cursorFxInit = true;
+
+    const SPR = {
+      petal1: '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="12" viewBox="0 0 7 6" shape-rendering="crispEdges"><rect x="2" y="0" width="3" height="1" fill="#0f172a"/><rect x="1" y="1" width="1" height="1" fill="#0f172a"/><rect x="2" y="1" width="2" height="1" fill="#7dd3fc"/><rect x="4" y="1" width="1" height="1" fill="#02b4f5"/><rect x="5" y="1" width="1" height="1" fill="#0f172a"/><rect x="0" y="2" width="1" height="2" fill="#0f172a"/><rect x="1" y="2" width="1" height="1" fill="#e0f2fe"/><rect x="2" y="2" width="2" height="1" fill="#02b4f5"/><rect x="4" y="2" width="2" height="1" fill="#2563eb"/><rect x="6" y="2" width="1" height="2" fill="#0f172a"/><rect x="1" y="3" width="2" height="1" fill="#02b4f5"/><rect x="3" y="3" width="2" height="1" fill="#1d4ed8"/><rect x="5" y="3" width="1" height="1" fill="#172554"/><rect x="1" y="4" width="1" height="1" fill="#0f172a"/><rect x="2" y="4" width="3" height="1" fill="#1d4ed8"/><rect x="5" y="4" width="1" height="1" fill="#0f172a"/><rect x="2" y="5" width="3" height="1" fill="#0f172a"/></svg>',
+      petal2: '<svg xmlns="http://www.w3.org/2000/svg" width="12" height="14" viewBox="0 0 6 7" shape-rendering="crispEdges"><rect x="2" y="0" width="2" height="1" fill="#0f172a"/><rect x="1" y="1" width="1" height="1" fill="#0f172a"/><rect x="2" y="1" width="2" height="1" fill="#e0f2fe"/><rect x="4" y="1" width="1" height="1" fill="#0f172a"/><rect x="0" y="2" width="1" height="3" fill="#0f172a"/><rect x="1" y="2" width="2" height="1" fill="#7dd3fc"/><rect x="3" y="2" width="1" height="1" fill="#02b4f5"/><rect x="4" y="2" width="1" height="1" fill="#2563eb"/><rect x="5" y="2" width="1" height="3" fill="#0f172a"/><rect x="1" y="3" width="2" height="1" fill="#02b4f5"/><rect x="3" y="3" width="2" height="1" fill="#1d4ed8"/><rect x="1" y="4" width="1" height="1" fill="#2563eb"/><rect x="2" y="4" width="2" height="1" fill="#1d4ed8"/><rect x="4" y="4" width="1" height="1" fill="#172554"/><rect x="1" y="5" width="1" height="1" fill="#0f172a"/><rect x="2" y="5" width="2" height="1" fill="#172554"/><rect x="4" y="5" width="1" height="1" fill="#0f172a"/><rect x="2" y="6" width="2" height="1" fill="#0f172a"/></svg>',
+      petal3: '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 5 5" shape-rendering="crispEdges"><rect x="2" y="0" width="1" height="1" fill="#0f172a"/><rect x="1" y="1" width="1" height="1" fill="#0f172a"/><rect x="2" y="1" width="1" height="1" fill="#e0f2fe"/><rect x="3" y="1" width="1" height="1" fill="#0f172a"/><rect x="0" y="2" width="1" height="1" fill="#0f172a"/><rect x="1" y="2" width="1" height="1" fill="#7dd3fc"/><rect x="2" y="2" width="1" height="1" fill="#02b4f5"/><rect x="3" y="2" width="1" height="1" fill="#1d4ed8"/><rect x="4" y="2" width="1" height="1" fill="#0f172a"/><rect x="1" y="3" width="1" height="1" fill="#0f172a"/><rect x="2" y="3" width="1" height="1" fill="#2563eb"/><rect x="3" y="3" width="1" height="1" fill="#0f172a"/><rect x="2" y="4" width="1" height="1" fill="#0f172a"/></svg>',
+      sparkC: '<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 7 7" shape-rendering="crispEdges"><rect x="3" y="0" width="1" height="1" fill="#0f172a"/><rect x="2" y="1" width="3" height="1" fill="#0f172a"/><rect x="3" y="1" width="1" height="5" fill="#7dd3fc"/><rect x="1" y="2" width="5" height="3" fill="#0f172a"/><rect x="2" y="2" width="3" height="3" fill="#02b4f5"/><rect x="0" y="3" width="1" height="1" fill="#0f172a"/><rect x="6" y="3" width="1" height="1" fill="#0f172a"/><rect x="1" y="3" width="5" height="1" fill="#7dd3fc"/><rect x="3" y="3" width="1" height="1" fill="#ffffff"/><rect x="2" y="5" width="3" height="1" fill="#0f172a"/><rect x="3" y="6" width="1" height="1" fill="#0f172a"/></svg>',
+      sparkG: '<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 7 7" shape-rendering="crispEdges"><rect x="3" y="0" width="1" height="1" fill="#0f172a"/><rect x="2" y="1" width="3" height="1" fill="#0f172a"/><rect x="3" y="1" width="1" height="5" fill="#fef08a"/><rect x="1" y="2" width="5" height="3" fill="#0f172a"/><rect x="2" y="2" width="3" height="3" fill="#fbbf24"/><rect x="0" y="3" width="1" height="1" fill="#0f172a"/><rect x="6" y="3" width="1" height="1" fill="#0f172a"/><rect x="1" y="3" width="5" height="1" fill="#fef08a"/><rect x="3" y="3" width="1" height="1" fill="#ffffff"/><rect x="2" y="5" width="3" height="1" fill="#0f172a"/><rect x="3" y="6" width="1" height="1" fill="#0f172a"/></svg>',
+      noteC: '<svg xmlns="http://www.w3.org/2000/svg" width="12" height="14" viewBox="0 0 6 7" shape-rendering="crispEdges"><rect x="2" y="0" width="4" height="3" fill="#0f172a"/><rect x="2" y="2" width="3" height="4" fill="#0f172a"/><rect x="0" y="4" width="5" height="3" fill="#0f172a"/><rect x="3" y="1" width="2" height="1" fill="#7dd3fc"/><rect x="3" y="2" width="1" height="3" fill="#02b4f5"/><rect x="1" y="5" width="3" height="1" fill="#02b4f5"/><rect x="1" y="5" width="1" height="1" fill="#e0f2fe"/></svg>',
+      noteG: '<svg xmlns="http://www.w3.org/2000/svg" width="12" height="14" viewBox="0 0 6 7" shape-rendering="crispEdges"><rect x="2" y="0" width="4" height="3" fill="#0f172a"/><rect x="2" y="2" width="3" height="4" fill="#0f172a"/><rect x="0" y="4" width="5" height="3" fill="#0f172a"/><rect x="3" y="1" width="2" height="1" fill="#fef08a"/><rect x="3" y="2" width="1" height="3" fill="#fbbf24"/><rect x="1" y="5" width="3" height="1" fill="#fbbf24"/><rect x="1" y="5" width="1" height="1" fill="#ffffff"/></svg>',
+      ring: '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 10 10" shape-rendering="crispEdges"><rect x="3" y="0" width="4" height="1" fill="#7dd3fc"/><rect x="1" y="1" width="2" height="1" fill="#02b4f5"/><rect x="7" y="1" width="2" height="1" fill="#02b4f5"/><rect x="0" y="3" width="1" height="4" fill="#7dd3fc"/><rect x="9" y="3" width="1" height="4" fill="#7dd3fc"/><rect x="1" y="8" width="2" height="1" fill="#02b4f5"/><rect x="7" y="8" width="2" height="1" fill="#02b4f5"/><rect x="3" y="9" width="4" height="1" fill="#7dd3fc"/></svg>',
+      thornX: '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 7 7" shape-rendering="crispEdges"><rect x="0" y="0" width="3" height="3" fill="#0f172a"/><rect x="4" y="0" width="3" height="3" fill="#0f172a"/><rect x="2" y="2" width="3" height="3" fill="#0f172a"/><rect x="0" y="4" width="3" height="3" fill="#0f172a"/><rect x="4" y="4" width="3" height="3" fill="#0f172a"/><rect x="1" y="1" width="1" height="1" fill="#fda4af"/><rect x="5" y="1" width="1" height="1" fill="#f43f5e"/><rect x="2" y="2" width="1" height="1" fill="#f43f5e"/><rect x="4" y="2" width="1" height="1" fill="#f43f5e"/><rect x="3" y="3" width="1" height="1" fill="#ffffff"/><rect x="2" y="4" width="1" height="1" fill="#f43f5e"/><rect x="4" y="4" width="1" height="1" fill="#be123c"/><rect x="1" y="5" width="1" height="1" fill="#f43f5e"/><rect x="5" y="5" width="1" height="1" fill="#be123c"/></svg>',
+      zoomBox: '<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 11 11" shape-rendering="crispEdges"><rect x="0" y="0" width="4" height="1" fill="#0f172a"/><rect x="0" y="0" width="1" height="4" fill="#0f172a"/><rect x="1" y="1" width="3" height="1" fill="#7dd3fc"/><rect x="1" y="1" width="1" height="3" fill="#7dd3fc"/><rect x="7" y="0" width="4" height="1" fill="#0f172a"/><rect x="10" y="0" width="1" height="4" fill="#0f172a"/><rect x="7" y="1" width="3" height="1" fill="#7dd3fc"/><rect x="9" y="1" width="1" height="3" fill="#7dd3fc"/><rect x="0" y="7" width="1" height="4" fill="#0f172a"/><rect x="0" y="10" width="4" height="1" fill="#0f172a"/><rect x="1" y="7" width="1" height="3" fill="#02b4f5"/><rect x="1" y="9" width="3" height="1" fill="#02b4f5"/><rect x="10" y="7" width="1" height="4" fill="#0f172a"/><rect x="7" y="10" width="4" height="1" fill="#0f172a"/><rect x="9" y="7" width="1" height="3" fill="#02b4f5"/><rect x="7" y="9" width="3" height="1" fill="#02b4f5"/></svg>',
+      qmark: '<svg xmlns="http://www.w3.org/2000/svg" width="12" height="16" viewBox="0 0 6 8" shape-rendering="crispEdges"><rect x="1" y="0" width="4" height="1" fill="#0f172a"/><rect x="0" y="1" width="6" height="3" fill="#0f172a"/><rect x="2" y="3" width="3" height="3" fill="#0f172a"/><rect x="2" y="6" width="3" height="2" fill="#0f172a"/><rect x="1" y="1" width="4" height="1" fill="#fef08a"/><rect x="1" y="2" width="1" height="1" fill="#fbbf24"/><rect x="4" y="2" width="1" height="1" fill="#fbbf24"/><rect x="3" y="3" width="1" height="2" fill="#fbbf24"/><rect x="3" y="6" width="1" height="1" fill="#fef08a"/></svg>',
+      wave: '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 7 7" shape-rendering="crispEdges"><rect x="1" y="0" width="3" height="1" fill="#0f172a"/><rect x="3" y="1" width="3" height="2" fill="#0f172a"/><rect x="5" y="3" width="2" height="3" fill="#0f172a"/><rect x="1" y="1" width="3" height="1" fill="#7dd3fc"/><rect x="4" y="2" width="1" height="1" fill="#02b4f5"/><rect x="5" y="3" width="1" height="3" fill="#02b4f5"/></svg>',
+      arrowU: '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 5 5" shape-rendering="crispEdges"><rect x="2" y="0" width="1" height="1" fill="#0f172a"/><rect x="1" y="1" width="3" height="1" fill="#0f172a"/><rect x="0" y="2" width="5" height="2" fill="#0f172a"/><rect x="2" y="1" width="1" height="1" fill="#ffffff"/><rect x="1" y="2" width="3" height="1" fill="#02b4f5"/></svg>'
+    };
+    const PETALS = [SPR.petal1, SPR.petal2, SPR.petal3];
     const INTERACTIVE = 'a, button, input, textarea, select, option, label, summary, [role="button"], [role="link"], [role="tab"], [role="menuitem"], [role="switch"], [role="checkbox"], [role="slider"], [contenteditable="true"], iframe, video, audio, canvas, dialog, .btn, .vm-block, .song-card, .tcard, .act-card, .gcard, .lyric-line, .row';
-    const NON_DEFAULT_CUR = /\b(pointer|text|grab|grabbing|move|not-allowed|zoom-in|zoom-out|crosshair|wait|progress|help|resize)\b/;
+    const CUR_FILE_RE = /(?:cursors|svg)\/([a-z-]+)\.svg/;
+    const CUR_KW_RE = /\b(not-allowed|grabbing|grab|zoom-in|crosshair|pointer|text|move|wait|progress|help|default)\b/;
+
     let layer = null;
     let down = null;
+    let dragKind = null;
+    let lastDragAt = 0;
+    let lastDragPos = null;
+
     const ensureLayer = () => {
       if (layer && layer.isConnected) return layer;
       if (!document.body) return null;
@@ -324,31 +350,52 @@
       document.body.appendChild(layer);
       return layer;
     };
-    const isBlank = target => {
-      if (!target || target.nodeType !== 1) return false;
-      if (target.closest && target.closest(INTERACTIVE)) return false;
-      const cur = getComputedStyle(target).cursor || "";
-      if (NON_DEFAULT_CUR.test(cur)) return false;
-      return true;
-    };
-    const spawn = (clientX, clientY) => {
+
+    const emit = (html, x, y, keyframes, opts) => {
       if (reduce()) return;
       const box = ensureLayer();
       if (!box) return;
-      // 從預設藍玫瑰游標的花冠中心（相對熱點 2,2 偏移約 +14,+14）飄出
-      const cx = clientX + 14;
-      const cy = clientY + 14;
-      const count = 7 + Math.floor(Math.random() * 3);
+      while (box.childElementCount >= 56) box.firstElementChild.remove();
+      const el = document.createElement("span");
+      el.className = "ado-petal";
+      el.innerHTML = html;
+      if (!el.animate) { el.remove(); return; }
+      el.style.left = `${x}px`;
+      el.style.top = `${y}px`;
+      box.appendChild(el);
+      try {
+        const anim = el.animate(keyframes, { fill: "forwards", ...opts });
+        anim.onfinish = () => el.remove();
+        anim.oncancel = () => el.remove();
+      } catch (e) { el.remove(); }
+    };
+
+    const detectKind = (target, clientX, clientY) => {
+      let el = target && target.nodeType === 1 ? target : null;
+      // disabled button 在部分瀏覽器會把 pointerdown 送到父層，用座標補查一次最準
+      if (document.elementFromPoint && Number.isFinite(clientX) && Number.isFinite(clientY)) {
+        const hit = document.elementFromPoint(clientX, clientY);
+        if (hit && hit.nodeType === 1) el = hit;
+      }
+      if (!el) return "default";
+      const explicit = el.closest && el.closest("[data-cursor-fx]");
+      if (explicit && explicit.dataset.cursorFx) return explicit.dataset.cursorFx;
+      if (el.closest && el.closest('[disabled], [aria-disabled="true"]')) return "not-allowed";
+      const cur = getComputedStyle(el).cursor || "";
+      const mf = cur.match(CUR_FILE_RE);
+      if (mf) return mf[1];
+      const mk = cur.match(CUR_KW_RE);
+      if (mk) return mk[1];
+      if (el.closest && el.closest('input[type="text"], input[type="search"], input[type="url"], input[type="email"], textarea, [contenteditable="true"]')) return "text";
+      if (el.closest && el.closest('a[href], button, [role="button"], summary, label[for], select')) return "pointer";
+      return "default";
+    };
+
+    // 1. default / rose：藍玫瑰花冠飄出 16-bit 藍色花瓣
+    const burstPetals = (cx, cy, count = 8) => {
       for (let i = 0; i < count; i++) {
-        if (box.childElementCount >= 48) box.firstElementChild.remove();
-        const el = document.createElement("span");
-        el.className = "ado-petal";
-        el.innerHTML = PETALS[i % PETALS.length];
-        if (!el.animate) { el.remove(); return; }
         const ang = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.7;
         const dist = 16 + Math.random() * 34;
-        const sx = cx + (Math.random() - 0.5) * 8;
-        const sy = cy + (Math.random() - 0.5) * 8;
         const vx = Math.cos(ang) * dist;
         const vy = Math.sin(ang) * dist * 0.65 - (10 + Math.random() * 20);
         const sway = (Math.random() < 0.5 ? -1 : 1) * (14 + Math.random() * 22);
@@ -357,37 +404,237 @@
         const r1 = r0 + (Math.random() < 0.5 ? -1 : 1) * (60 + Math.random() * 90);
         const r2 = r1 + (Math.random() < 0.5 ? -1 : 1) * (50 + Math.random() * 80);
         const sc = 0.85 + Math.random() * 0.4;
-        el.style.left = `${sx}px`;
-        el.style.top = `${sy}px`;
-        box.appendChild(el);
-        try {
-          const anim = el.animate([
-            { transform: `translate(-50%,-50%) translate(0,0) rotate(${r0}deg) scale(${sc * 0.55})`, opacity: 0 },
-            { transform: `translate(-50%,-50%) translate(${vx * 0.75}px,${vy}px) rotate(${(r0 + r1) * 0.5}deg) scale(${sc})`, opacity: 1, offset: 0.18 },
-            { transform: `translate(-50%,-50%) translate(${vx + sway}px,${vy + fall * 0.42}px) rotate(${r1}deg) scale(${sc},${sc * 0.62})`, opacity: 0.95, offset: 0.55 },
-            { transform: `translate(-50%,-50%) translate(${vx - sway * 0.45}px,${vy + fall}px) rotate(${r2}deg) scale(${sc * 0.82})`, opacity: 0 }
-          ], { duration: 860 + Math.random() * 420, delay: i * 18, easing: "cubic-bezier(.22,.61,.36,1)", fill: "forwards" });
-          anim.onfinish = () => el.remove();
-        } catch (e) { el.remove(); }
+        emit(PETALS[i % PETALS.length], cx + (Math.random() - 0.5) * 8, cy + (Math.random() - 0.5) * 8, [
+          { transform: `translate(-50%,-50%) translate(0,0) rotate(${r0}deg) scale(${sc * 0.55})`, opacity: 0 },
+          { transform: `translate(-50%,-50%) translate(${vx * 0.75}px,${vy}px) rotate(${(r0 + r1) * 0.5}deg) scale(${sc})`, opacity: 1, offset: 0.18 },
+          { transform: `translate(-50%,-50%) translate(${vx + sway}px,${vy + fall * 0.42}px) rotate(${r1}deg) scale(${sc},${sc * 0.62})`, opacity: 0.95, offset: 0.55 },
+          { transform: `translate(-50%,-50%) translate(${vx - sway * 0.45}px,${vy + fall}px) rotate(${r2}deg) scale(${sc * 0.82})`, opacity: 0 }
+        ], { duration: 860 + Math.random() * 420, delay: i * 18, easing: "cubic-bezier(.22,.61,.36,1)" });
       }
     };
+
+    // 2. pointer：Hibana キラキラ手燈燈尖青金星芒閃耀
+    const burstHibana = (x, y) => {
+      emit(SPR.ring, x + 2, y + 2, [
+        { transform: "translate(-50%,-50%) scale(0.35)", opacity: 0.95 },
+        { transform: "translate(-50%,-50%) scale(1.45)", opacity: 0 }
+      ], { duration: 360, easing: "cubic-bezier(.16,1,.3,1)" });
+      const n = 6;
+      for (let i = 0; i < n; i++) {
+        const ang = (Math.PI * 2 * i) / n + (Math.random() - 0.5) * 0.5;
+        const d = 14 + Math.random() * 20;
+        const tx = Math.cos(ang) * d, ty = Math.sin(ang) * d;
+        const sc = 0.65 + Math.random() * 0.45;
+        emit(i % 2 === 0 ? SPR.sparkC : SPR.sparkG, x + 2, y + 2, [
+          { transform: `translate(-50%,-50%) translate(0,0) scale(${sc * 0.4}) rotate(0deg)`, opacity: 1 },
+          { transform: `translate(-50%,-50%) translate(${tx * 0.75}px,${ty * 0.75}px) scale(${sc}) rotate(45deg)`, opacity: 1, offset: 0.45 },
+          { transform: `translate(-50%,-50%) translate(${tx}px,${ty}px) scale(0.2) rotate(90deg)`, opacity: 0 }
+        ], { duration: 420 + Math.random() * 180, delay: i * 14, easing: "cubic-bezier(.16,1,.3,1)" });
+      }
+    };
+
+    // 3. grab / grabbing：黑膠抓起脈衝＋拖曳軌跡飄音符
+    const burstGrabStart = (x, y) => {
+      emit(SPR.ring, x, y, [
+        { transform: "translate(-50%,-50%) scale(0.5)", opacity: 0.95 },
+        { transform: "translate(-50%,-50%) scale(1.65)", opacity: 0 }
+      ], { duration: 420, easing: "cubic-bezier(.16,1,.3,1)" });
+      for (let i = 0; i < 4; i++) {
+        const ang = -Math.PI * 0.85 + (Math.PI * 0.7 * i) / 3 + (Math.random() - 0.5) * 0.25;
+        const tx = Math.cos(ang) * (18 + Math.random() * 14);
+        const ty = Math.sin(ang) * (18 + Math.random() * 14) - 8;
+        emit(i % 2 === 0 ? SPR.noteC : SPR.noteG, x, y, [
+          { transform: "translate(-50%,-50%) scale(0.5)", opacity: 0 },
+          { transform: `translate(-50%,-50%) translate(${tx * 0.6}px,${ty * 0.6}px) scale(0.95)`, opacity: 1, offset: 0.3 },
+          { transform: `translate(-50%,-50%) translate(${tx}px,${ty - 10}px) scale(0.75)`, opacity: 0 }
+        ], { duration: 640 + Math.random() * 180, delay: i * 35, easing: "cubic-bezier(.22,.61,.36,1)" });
+      }
+    };
+    const emitDragTrail = (x, y) => {
+      const tx = (Math.random() - 0.5) * 20;
+      const ty = -(14 + Math.random() * 18);
+      const spr = Math.random() < 0.55 ? SPR.noteC : Math.random() < 0.85 ? SPR.noteG : SPR.sparkC;
+      emit(spr, x + (Math.random() - 0.5) * 10, y + (Math.random() - 0.5) * 10, [
+        { transform: "translate(-50%,-50%) scale(0.55)", opacity: 0.9 },
+        { transform: `translate(-50%,-50%) translate(${tx}px,${ty}px) scale(0.9) rotate(${(Math.random() - 0.5) * 30}deg)`, opacity: 0 }
+      ], { duration: 560, easing: "ease-out" });
+    };
+
+    // 4. text：花莖 I-Beam 輕點喚醒花芽微光（克制不遮字）
+    const burstText = (x, y) => {
+      for (let i = 0; i < 3; i++) {
+        const tx = (i - 1) * 12 + (Math.random() - 0.5) * 4;
+        const ty = -(10 + Math.random() * 12);
+        emit(i === 1 ? SPR.petal3 : SPR.sparkC, x, y - 4, [
+          { transform: "translate(-50%,-50%) scale(0.4)", opacity: 0 },
+          { transform: `translate(-50%,-50%) translate(${tx * 0.6}px,${ty * 0.6}px) scale(0.85)`, opacity: 0.95, offset: 0.35 },
+          { transform: `translate(-50%,-50%) translate(${tx}px,${ty}px) scale(0.5)`, opacity: 0 }
+        ], { duration: 460, delay: i * 30, easing: "ease-out" });
+      }
+    };
+
+    // 5. not-allowed：荊棘紅光叉叉短促左右震顫
+    const burstDeny = (x, y) => {
+      emit(SPR.thornX, x, y, [
+        { transform: "translate(-50%,-50%) translateX(0) scale(0.75)", opacity: 1 },
+        { transform: "translate(-50%,-50%) translateX(-7px) scale(1.1)", opacity: 1, offset: 0.2 },
+        { transform: "translate(-50%,-50%) translateX(7px) scale(1.1)", opacity: 1, offset: 0.45 },
+        { transform: "translate(-50%,-50%) translateX(-4px) scale(1)", opacity: 0.85, offset: 0.7 },
+        { transform: "translate(-50%,-50%) translateX(0) scale(0.7)", opacity: 0 }
+      ], { duration: 420, easing: "ease-in-out" });
+    };
+
+    // 6. zoom-in：藍晶放大鏡像素對焦擴散框
+    const burstZoom = (x, y) => {
+      for (let i = 0; i < 2; i++) {
+        emit(SPR.zoomBox, x, y, [
+          { transform: `translate(-50%,-50%) scale(${0.45 + i * 0.2})`, opacity: 0.95 },
+          { transform: `translate(-50%,-50%) scale(${1.55 + i * 0.35})`, opacity: 0 }
+        ], { duration: 420, delay: i * 90, easing: "cubic-bezier(.16,1,.3,1)" });
+      }
+    };
+
+    // 7. move：四向藍玫瑰小箭頭向外彈射
+    const burstMove = (x, y) => {
+      const dirs = [[0, -22, 0], [22, 0, 90], [0, 22, 180], [-22, 0, 270]];
+      dirs.forEach(([dx, dy, rot]) => {
+        emit(SPR.arrowU, x, y, [
+          { transform: `translate(-50%,-50%) translate(0,0) rotate(${rot}deg) scale(0.6)`, opacity: 1 },
+          { transform: `translate(-50%,-50%) translate(${dx}px,${dy}px) rotate(${rot}deg) scale(1.05)`, opacity: 0 }
+        ], { duration: 440, easing: "cubic-bezier(.16,1,.3,1)" });
+      });
+    };
+
+    // 8. crosshair：舞台追光準星鎖定收縮脈衝
+    const burstCrosshair = (x, y) => {
+      emit(SPR.zoomBox, x, y, [
+        { transform: "translate(-50%,-50%) scale(1.65) rotate(0deg)", opacity: 0.9 },
+        { transform: "translate(-50%,-50%) scale(0.45) rotate(45deg)", opacity: 1, offset: 0.65 },
+        { transform: "translate(-50%,-50%) scale(0.25) rotate(45deg)", opacity: 0 }
+      ], { duration: 420, easing: "cubic-bezier(.22,1,.36,1)" });
+      emit(SPR.sparkC, x, y, [
+        { transform: "translate(-50%,-50%) scale(0.3)", opacity: 1 },
+        { transform: "translate(-50%,-50%) scale(1.2)", opacity: 0 }
+      ], { duration: 360, delay: 140, easing: "ease-out" });
+    };
+
+    // 9. wait / progress：鳥籠／背景處理飄出音符
+    const burstNotes = (x, y) => {
+      for (let i = 0; i < 4; i++) {
+        const tx = (i - 1.5) * 14 + (Math.random() - 0.5) * 6;
+        const ty = -(22 + Math.random() * 20);
+        emit(i % 2 === 0 ? SPR.noteG : SPR.noteC, x + 6, y + 6, [
+          { transform: "translate(-50%,-50%) scale(0.5)", opacity: 0 },
+          { transform: `translate(-50%,-50%) translate(${tx * 0.5}px,${ty * 0.5}px) scale(1)`, opacity: 1, offset: 0.3 },
+          { transform: `translate(-50%,-50%) translate(${tx}px,${ty}px) scale(0.8)`, opacity: 0 }
+        ], { duration: 760, delay: i * 65, easing: "ease-out" });
+      }
+    };
+
+    // 10. help：金黃問號氣泡彈跳
+    const burstHelp = (x, y) => {
+      emit(SPR.qmark, x + 12, y + 4, [
+        { transform: "translate(-50%,-50%) translateY(6px) scale(0.5)", opacity: 0 },
+        { transform: "translate(-50%,-50%) translateY(-16px) scale(1.15)", opacity: 1, offset: 0.35 },
+        { transform: "translate(-50%,-50%) translateY(-24px) scale(0.95)", opacity: 0 }
+      ], { duration: 680, easing: "cubic-bezier(.34,1.56,.64,1)" });
+      emit(SPR.sparkC, x + 20, y - 4, [
+        { transform: "translate(-50%,-50%) scale(0.4)", opacity: 1 },
+        { transform: "translate(-50%,-50%) translate(8px,-10px) scale(0.9)", opacity: 0 }
+      ], { duration: 480, delay: 60, easing: "ease-out" });
+    };
+
+    // 11. sing：復古麥克風發射青藍音波與音符
+    const burstSing = (x, y) => {
+      for (let i = 0; i < 2; i++) {
+        emit(SPR.wave, x + 10, y - 2, [
+          { transform: "translate(-50%,-50%) translate(0,0) scale(0.55)", opacity: 0.95 },
+          { transform: `translate(-50%,-50%) translate(${16 + i * 10}px,${-(14 + i * 8)}px) scale(${1.15 + i * 0.25})`, opacity: 0 }
+        ], { duration: 540, delay: i * 95, easing: "ease-out" });
+      }
+      burstNotes(x + 6, y - 4);
+    };
+
+    // 12. clap：雙 Hibana 手燈交叉金色拍點星芒爆發
+    const burstClap = (x, y) => {
+      for (let i = 0; i < 7; i++) {
+        const ang = -Math.PI + (Math.PI * i) / 6 + (Math.random() - 0.5) * 0.2;
+        const d = 18 + Math.random() * 20;
+        emit(i % 3 === 0 ? SPR.sparkC : SPR.sparkG, x, y - 4, [
+          { transform: "translate(-50%,-50%) scale(0.4)", opacity: 1 },
+          { transform: `translate(-50%,-50%) translate(${Math.cos(ang) * d}px,${Math.sin(ang) * d - 6}px) scale(1.1) rotate(90deg)`, opacity: 0 }
+        ], { duration: 500 + Math.random() * 140, delay: i * 18, easing: "cubic-bezier(.16,1,.3,1)" });
+      }
+    };
+
+    const triggerImmediate = (kind, x, y) => {
+      if (kind === "pointer") burstHibana(x, y);
+      else if (kind === "grab" || kind === "grabbing") burstGrabStart(x, y);
+      else if (kind === "text") burstText(x, y);
+      else if (kind === "not-allowed") burstDeny(x, y);
+      else if (kind === "zoom-in") burstZoom(x, y);
+      else if (kind === "move") burstMove(x, y);
+      else if (kind === "crosshair") burstCrosshair(x, y);
+      else if (kind === "wait" || kind === "progress") burstNotes(x, y);
+      else if (kind === "help") burstHelp(x, y);
+      else if (kind === "sing") burstSing(x, y);
+      else if (kind === "clap") burstClap(x, y);
+      else if (kind === "rose") burstPetals(x + 10, y + 10, 11);
+    };
+
     addEventListener("pointerdown", e => {
-      down = e.button === 0 && e.pointerType !== "touch" ? [e.clientX, e.clientY] : null;
+      if (e.button !== 0 || e.pointerType === "touch") { down = null; dragKind = null; return; }
+      const kind = detectKind(e.target, e.clientX, e.clientY);
+      down = { x: e.clientX, y: e.clientY, kind };
+      if (kind !== "default") triggerImmediate(kind, e.clientX, e.clientY);
+      if (kind === "grab" || kind === "grabbing" || kind === "move") {
+        dragKind = kind;
+        lastDragAt = performance.now();
+        lastDragPos = [e.clientX, e.clientY];
+      } else {
+        dragKind = null;
+      }
+    }, { passive: true, capture: true });
+
+    addEventListener("pointermove", e => {
+      if (!dragKind || !(e.buttons & 1) || e.pointerType === "touch") return;
+      const now = performance.now();
+      if (now - lastDragAt < 85) return;
+      const dx = e.clientX - lastDragPos[0], dy = e.clientY - lastDragPos[1];
+      if (dx * dx + dy * dy < 625) return;
+      lastDragAt = now;
+      lastDragPos = [e.clientX, e.clientY];
+      if (dragKind === "move") burstMove(e.clientX, e.clientY);
+      else emitDragTrail(e.clientX, e.clientY);
     }, { passive: true });
+
+    const endDrag = e => {
+      if (!dragKind) return;
+      if (dragKind === "grab" || dragKind === "grabbing") {
+        emitDragTrail(e.clientX, e.clientY);
+      }
+      dragKind = null;
+    };
+    addEventListener("pointerup", endDrag, { passive: true });
+    addEventListener("pointercancel", () => { dragKind = null; }, { passive: true });
+
+    // 預設藍玫瑰游標只在「空畫面輕點（非互動、非拖曳反白）」時飄出藍玫瑰花瓣
     addEventListener("click", e => {
       if (!down || e.detail < 1 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-      const dx = e.clientX - down[0], dy = e.clientY - down[1];
+      const dx = e.clientX - down.x, dy = e.clientY - down.y;
+      const kind = down.kind;
       down = null;
+      if (kind !== "default") return;
       if (dx * dx + dy * dy > 64) return;
       if (window.getSelection && window.getSelection().toString().trim()) return;
-      if (!isBlank(e.target)) return;
-      spawn(e.clientX, e.clientY);
+      if (e.target && e.target.closest && e.target.closest(INTERACTIVE)) return;
+      burstPetals(e.clientX + 14, e.clientY + 14, 7 + Math.floor(Math.random() * 3));
     });
   }
   if (hasWin && typeof document !== "undefined") {
-    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", rosePetals, { once: true });
-    else rosePetals();
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", cursorFx, { once: true });
+    else cursorFx();
   }
 
-  return { SPRING, reduce, pop, countTo, done, announce, seg, reveal, enter, smooth, heads, rosePetals };
+  return { SPRING, reduce, pop, countTo, done, announce, seg, reveal, enter, smooth, heads, cursorFx, rosePetals: cursorFx };
 });
