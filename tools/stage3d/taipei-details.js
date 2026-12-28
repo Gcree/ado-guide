@@ -8,7 +8,7 @@ import {
 } from "three";
 
 const CENTER = [0, 23.5];
-const LAYER_DETAIL = 3;
+const LAYER_DETAIL = 4;
 const noRay = () => {};
 
 function makeFrame(F) {
