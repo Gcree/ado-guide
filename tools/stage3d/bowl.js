@@ -14,16 +14,26 @@ const FILL_MAX = 4;          // 比前一排窄這麼多以內就把踏面補齊
 function makeGrid() {
   const map = new Map();
   return {
+    map,
     add(x, z, v) {
       const k = key(Math.floor(x / CELL), Math.floor(z / CELL)), b = map.get(k);
-      if (b) b.push(v); else map.set(k, [v]);
+      if (b) {
+        b.list.push(v);
+        if (v.y < b.minY) b.minY = v.y;
+        if (v.y > b.maxY) b.maxY = v.y;
+      } else {
+        map.set(k, { list: [v], minY: v.y, maxY: v.y });
+      }
     },
     // 對 (x, z) 半徑 r 內的格子逐一呼叫 fn；fn 回傳 true 就停
     near(x, z, r, fn) {
       const x0 = Math.floor((x - r) / CELL), x1 = Math.floor((x + r) / CELL), z0 = Math.floor((z - r) / CELL), z1 = Math.floor((z + r) / CELL);
       for (let gx = x0; gx <= x1; gx++) for (let gz = z0; gz <= z1; gz++) {
         const b = map.get(key(gx, gz));
-        if (b) for (let i = 0; i < b.length; i++) if (fn(b[i])) return true;
+        if (b) {
+          const list = b.list;
+          for (let i = 0; i < list.length; i++) if (fn(list[i])) return true;
+        }
       }
       return false;
     }
@@ -74,44 +84,75 @@ export function collectBowl(seats) {
   // 方塊範圍（沿 yaw）裡、比 y 低至少 0.4m 的最高座位；沒有就是 -Infinity
   function highestBelow(x, z, yaw, hw, hd, y) {
     const ax = Math.cos(yaw), az = -Math.sin(yaw), nx = Math.sin(yaw), nz = Math.cos(yaw);
+    const r = Math.hypot(hw, hd) + 0.3, limY = y - 0.4;
+    const x0 = Math.floor((x - r) / CELL), x1 = Math.floor((x + r) / CELL);
+    const z0 = Math.floor((z - r) / CELL), z1 = Math.floor((z + r) / CELL);
+    const map = grid.map, hwP = hw + 0.25, hdP = hd + 0.25;
     let top = -Infinity;
-    grid.near(x, z, Math.hypot(hw, hd) + 0.3, s => {
-      if (s.y > y - 0.4 || s.y <= top) return false;
-      const dx = s.x - x, dz = s.z - z;
-      if (Math.abs(dx * ax + dz * az) < hw + 0.25 && Math.abs(dx * nx + dz * nz) < hd + 0.25) top = s.y;
-      return false;
-    });
+    for (let gx = x0; gx <= x1; gx++) for (let gz = z0; gz <= z1; gz++) {
+      const b = map.get(key(gx, gz));
+      if (!b || b.minY > limY || b.maxY <= top) continue;
+      const list = b.list;
+      for (let i = 0; i < list.length; i++) {
+        const s = list[i];
+        if (s.y > limY || s.y <= top) continue;
+        const dx = s.x - x, dz = s.z - z;
+        if (Math.abs(dx * ax + dz * az) < hwP && Math.abs(dx * nx + dz * nz) < hdP) top = s.y;
+      }
+    }
     return top;
   }
   // 方塊會不會蓋到人（座位地板往上 2.1m）
   function hitsSeat(x, z, yaw, hw, hd, yMin, yMax) {
     const ax = Math.cos(yaw), az = -Math.sin(yaw), nx = Math.sin(yaw), nz = Math.cos(yaw);
-    return grid.near(x, z, Math.hypot(hw, hd) + 0.3, s => {
-      if (s.y + 2.1 <= yMin || s.y >= yMax) return false;
-      const dx = s.x - x, dz = s.z - z;
-      return Math.abs(dx * ax + dz * az) < hw + 0.23 && Math.abs(dx * nx + dz * nz) < hd + 0.2;
-    });
+    const r = Math.hypot(hw, hd) + 0.3;
+    const x0 = Math.floor((x - r) / CELL), x1 = Math.floor((x + r) / CELL);
+    const z0 = Math.floor((z - r) / CELL), z1 = Math.floor((z + r) / CELL);
+    const map = grid.map, hwP = hw + 0.23, hdP = hd + 0.2;
+    for (let gx = x0; gx <= x1; gx++) for (let gz = z0; gz <= z1; gz++) {
+      const b = map.get(key(gx, gz));
+      if (!b || b.maxY + 2.1 <= yMin || b.minY >= yMax) continue;
+      const list = b.list;
+      for (let i = 0; i < list.length; i++) {
+        const s = list[i];
+        if (s.y + 2.1 <= yMin || s.y >= yMax) continue;
+        const dx = s.x - x, dz = s.z - z;
+        if (Math.abs(dx * ax + dz * az) < hwP && Math.abs(dx * nx + dz * nz) < hdP) return true;
+      }
+    }
+    return false;
   }
 
   // 每排約每 2m 取一點：找「這一排後面還有沒有更低的看台」用（有的話落地會變成擋在下層前面的牆）
   const samples = makeGrid();
+  let minSampleY = Infinity;
   for (const r of rows) {
+    if (r.y < minSampleY) minSampleY = r.y;
     const n = Math.max(1, Math.ceil((r.t1 - r.t0) / 2));
     for (let i = 0; i <= n; i++) { const [x, z] = at(r, r.t0 + ((r.t1 - r.t0) * i) / n); samples.add(x, z, { x, z, y: r.y }); }
   }
   function lowerBehind(x, z, yaw, hw, y) {
+    const limY = y - 0.4;
+    if (minSampleY > limY) return false;
     const ax = Math.cos(yaw), az = -Math.sin(yaw), nx = Math.sin(yaw), nz = Math.cos(yaw);
-    const L = 36, step = CELL * 2;
-    for (let back = step / 2; back < L; back += step) {
-      const cx = x - nx * back, cz = z - nz * back;
-      const n = Math.max(1, Math.ceil((hw * 2) / step));
-      for (let i = 0; i < n; i++) {
-        const u0 = -hw + ((i + 0.5) * hw * 2) / n;
-        if (samples.near(cx + ax * u0, cz + az * u0, step / 2, p => {
-          if (p.y > y - 0.4) return false;
-          const dx = p.x - x, dz = p.z - z;
-          return Math.abs(dx * ax + dz * az) < hw && -(dx * nx + dz * nz) > 0.3;
-        })) return true;
+    const L = 36, halfL = L / 2;
+    // 直接掃過後方 L×(2·hw) 旋轉矩形覆蓋到的網格，每個格子只走訪一次並先用 cell.minY 剪枝
+    const cx = x - nx * halfL, cz = z - nz * halfL;
+    const ex = Math.abs(ax) * hw + Math.abs(nx) * halfL;
+    const ez = Math.abs(az) * hw + Math.abs(nz) * halfL;
+    const x0 = Math.floor((cx - ex) / CELL), x1 = Math.floor((cx + ex) / CELL);
+    const z0 = Math.floor((cz - ez) / CELL), z1 = Math.floor((cz + ez) / CELL);
+    const map = samples.map;
+    for (let gx = x0; gx <= x1; gx++) for (let gz = z0; gz <= z1; gz++) {
+      const b = map.get(key(gx, gz));
+      if (!b || b.minY > limY) continue;
+      const list = b.list;
+      for (let i = 0; i < list.length; i++) {
+        const p = list[i];
+        if (p.y > limY) continue;
+        const dx = p.x - x, dz = p.z - z;
+        const back = -(dx * nx + dz * nz);
+        if (back > 0.3 && back < L && Math.abs(dx * ax + dz * az) < hw) return true;
       }
     }
     return false;
@@ -120,9 +161,11 @@ export function collectBowl(seats) {
   const upper = r => r.part.rows[0].y >= 9;
   // 這塊踏面能不能落地；不能的話最厚能做多厚：不壓到正下方和後面 6m 內下層觀眾的頭頂（不然會擋到他們往舞台看），
   // 但至少比排高（rise）厚一點，前後兩排之間才不會透光
-  function base(x, z, yaw, hw, hd, y, rise, upper) {
-    const below = highestBelow(x, z, yaw, hw, hd, y);
-    if (below === -Infinity && !lowerBehind(x, z, yaw, hw + (upper ? 2.5 : 0), y)) return { grounded: true, h: y + 0.05 };
+  function base(x, z, yaw, hw, hd, y, rise, isUpper, allowGround = true) {
+    if (allowGround) {
+      const below = highestBelow(x, z, yaw, hw, hd, y);
+      if (below === -Infinity && !lowerBehind(x, z, yaw, hw + (isUpper ? 2.5 : 0), y)) return { grounded: true, h: y + 0.05 };
+    }
     const near = highestBelow(x - Math.sin(yaw) * 3, z - Math.cos(yaw) * 3, yaw, hw, hd + 3, y);
     return { grounded: false, h: Math.min(y + 0.05, near === -Infinity ? THIN : Math.max(0.35, rise + 0.08, Math.min(THIN, y - near - 2.1))) };
   }
@@ -235,8 +278,9 @@ export function collectBowl(seats) {
     while (w > 0.3 && hitsSeat(l.x + l.nx * off, l.z + l.nz * off, l.yaw, w / 2, hd - 0.2, l.y - 0.35, l.y - 0.01)) w -= 0.2;
     if (w <= 0.3) continue;
     // 走道窄，正下方常常剛好也是下層的走道：兩邊的看台都落地才跟著落地，不然會變成立在下層走道裡的柱子
-    const b = base(l.x, l.z, l.yaw, w / 2, 0.45, l.y, l.next ? l.next.y - l.y : 0, upper(l.a));
-    if (b.grounded && !(l.a.grounded && l.b.grounded)) { b.grounded = false; b.h = Math.max(0.35, l.y - Math.max(l.a.bottom, l.b.bottom)); }
+    const bothGrounded = l.a.grounded && l.b.grounded;
+    const b = base(l.x, l.z, l.yaw, w / 2, 0.45, l.y, l.next ? l.next.y - l.y : 0, upper(l.a), bothGrounded);
+    if (!bothGrounded) b.h = Math.min(b.h, Math.max(0.35, l.y - Math.max(l.a.bottom, l.b.bottom)));
     l.grounded = b.grounded; l.bottom = l.y - b.h;
     push(l, l.x, l.z, w, back, l.y - 0.004, b);
   }
