@@ -507,6 +507,32 @@
     return true;
   }
 
+  // venue.mapWedge：一段照每排實際多寬畫成扇形（前排窄、後排寬）的外框，不畫成長方形；回傳凸包 [[沿排, 往外], …]
+  function wedgeOutline(seats, part, n) {
+    const rows = new Map();
+    for (const s of seats) {
+      const dx = s.x - part.c[0], dz = s.z - part.c[1], a = dx * part.dir[0] + dz * part.dir[1], o = dx * n[0] + dz * n[1];
+      const g = rows.get(s.row);
+      if (g) { g[0] = Math.min(g[0], a); g[1] = Math.max(g[1], a); } else rows.set(s.row, [a, a, o]);
+    }
+    const pts = [];
+    for (const [a0, a1, o] of rows.values()) for (const a of [a0 - 0.3, a1 + 0.3]) for (const k of [-0.45, 0.45]) pts.push([a, o + k]);
+    pts.sort((p, q) => p[0] - q[0] || p[1] - q[1]);
+    const half = list => {
+      const h = [];
+      for (const p of list) {
+        while (h.length > 1) {
+          const [a, b] = h.slice(-2);
+          if ((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]) > 1e-6) break;
+          h.pop();
+        }
+        h.push(p);
+      }
+      return h.slice(0, -1);
+    };
+    return [...half(pts), ...half(pts.slice().reverse())];
+  }
+
   // 看台區的 2D 幾何（mapSvg 的第 1、2 步）：只跟場館和座位有關，跟語言、縮放、標籤無關。
   // 同一個 seats 陣列只算一次（用陣列本身當 key）；所以傳進來的 seats 不能事後改內容，座位不同就給新陣列
   const mapGeo = new WeakMap();
@@ -551,7 +577,7 @@
           }
           a0 -= 0.3; a1 += 0.3; o0 -= 0.45; o1 += 0.45;
           const P = (a, o) => [part.c[0] + part.dir[0] * a + n[0] * o, part.c[1] + part.dir[1] * a + n[1] * o];
-          polys.push({ kind, pts: [P(a0, o0), P(a1, o0), P(a1, o1), P(a0, o1)] });
+          polys.push({ kind, pts: venue.mapWedge ? wedgeOutline(inPart, part, n).map(([a, o]) => P(a, o)) : [P(a0, o0), P(a1, o0), P(a1, o1), P(a0, o1)] });
           nxSum += n[0]; nzSum += n[1];
         }
       }
@@ -565,10 +591,12 @@
     }
 
     // 2. 依樓層由低到高計算 2D 往外展開距離（同樓層整圈一起推，避免層與層疊在一起）
+    //    block.mapTier：同一層分成幾組各推各的（大巨蛋中層：內野蓋在下層上面要推開，外野沒有疊到、不必跟著推）
     const byLevel = new Map();
     for (const it of items) {
-      let g = byLevel.get(it.block.level);
-      if (!g) { g = { minY: Infinity, items: [] }; byLevel.set(it.block.level, g); }
+      const key = it.block.mapTier || it.block.level;
+      let g = byLevel.get(key);
+      if (!g) { g = { minY: Infinity, items: [] }; byLevel.set(key, g); }
       if (it.minY < g.minY) g.minY = it.minY;
       g.items.push(it);
     }

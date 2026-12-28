@@ -269,6 +269,70 @@ test("臺北大巨蛋、世運（示意場館）：各層、各組座位數對�
   assert.ok(Math.abs(s113[0].x - s113[s113.length - 1].x) > 5);
 });
 
+test("臺北大巨蛋：看台形狀、各層對齊照官方座位區域圖", () => {
+  const TPE = require(path.join(root, "venues/taipei-dome.js")), seats = V.buildSeats(TPE), by = {};
+  for (const s of seats) (by[s.block] = by[s.block] || []).push(s);
+  const ids = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => String(a + i));
+  assert.deepEqual(Object.keys(by).sort(), [...ids(102, 124), ...ids(131, 146), ...ids(201, 225), ...ids(233, 244), ...ids(301, 304), ...ids(314, 317), ...ids(401, 417), ...ids(503, 515)].sort());
+  const mid = id => ["x", "z"].map(k => by[id].reduce((t, s) => t + s[k], 0) / by[id].length);
+  const depth = id => TPE.meta[id].depth, between = (v, a, b, msg) => assert.ok(v >= a && v <= b, `${msg}：${v}`);
+  // 官方圖上每區的中心（像素 → 公尺，3.47 px/m）；挑沒有被上層蓋住的區
+  const chart = { 104: [624, 565], 122: [209, 565], 132: [155, 373], 138: [393, 233], 141: [532, 255], 145: [678, 373], 204: [678, 574], 222: [155, 574],
+    234: [196, 276], 239: [443, 192], 243: [637, 276], 301: [666, 654], 317: [173, 654], 401: [692, 647], 417: [146, 647], 509: [418, 918], 515: [156, 731] };
+  for (const [id, [px, py]] of Object.entries(chart)) {
+    const [x, z] = mid(id), d = Math.hypot(x - (px - 418) / 3.47, z - (53.5 + (py - 700) / 3.47));
+    assert.ok(d < 6, `${id} 區中心離官方圖 ${d.toFixed(1)}m`);
+  }
+  // 左右對稱、同一層順著繞（內野 1xx、2xx、4xx、5xx 從一壘側到三壘側）
+  for (const [a, b] of [[102, 124], [201, 225], [401, 417], [503, 515]]) for (const id of ids(a, b)) {
+    const p = mid(id), q = mid(String(a + b - id));
+    assert.ok(Math.hypot(p[0] + q[0], p[1] - q[1]) < 0.6, `${id} 左右對稱`);
+  }
+  // 深淺：下層標竿旁淺、中間深；中層兩翼深、本壘後面那條淺；外野中層比下層深
+  //   標竿旁和通道旁的區是前面被切掉，最後一排都在 36–38 排
+  assert.ok(depth("102") < depth("103") && depth("103") < depth("104") && depth("104") < depth("105"));
+  for (const id of ids(102, 124)) between(Math.max(...by[id].map(s => s.row)), 36, 38, `${id} 最後一排`);
+  for (const id of ["111", "115"]) assert.ok(Math.min(...by[id].map(s => s.row)) > 10, `${id} 前排是通道`);
+  // 公開的實拍視野圖上出現過的排都要有、座號大致對得上（waihann.tw、vocus，見 research）；每排號碼置中排，最旁邊一兩號會差一點
+  for (const k of ["102-36-32", "103-38-25", "104-36-20", "105-38-15", "106-36-15", "107-35-15", "110-36-21", "111-29-4", "113-38-22", "114-38-11", "115-31-14", "116-21-8",
+    "119-17-1", "143-12-16", "146-2-20", "402-3-29", "416-3-29", "405-6-22", "413-6-23", "503-1-1"]) assert.ok(V.findSeat(seats, ...k.split("-")), `${k} 找得到`);
+  for (const id of ids(205, 221)) assert.ok(depth(id) < depth("203") && depth(id) < depth("204"), `${id} 比兩翼淺`);
+  for (const id of ids(234, 243)) assert.ok(depth(id) > 1.5 * depth(String(id - 100)), `${id} 比前面的下層深`);
+  assert.ok(by["233"].length < by["234"].length / 2 && by["244"].length < by["243"].length / 2, "233、244 是兩端小塊");
+  // 對齊：從場地中間看過去的方位角
+  const C = [0, 20], ang = ([x, z]) => Math.atan2(x - C[0], z - C[1]) * 180 / Math.PI;
+  const range = list => { const a = list.flatMap(id => by[id].map(s => ang([s.x, s.z]))); return [Math.min(...a), Math.max(...a)]; };
+  const inside = (a, b, tol, msg) => assert.ok(a[0] >= b[0] - tol && a[1] <= b[1] + tol, `${msg}：${a.map(Math.round)} 要在 ${b.map(Math.round)} 裡`);
+  inside(range(ids(301, 304)), range(ids(205, 209)), 2, "301–304 在 205–209 後面");
+  inside(range(ids(314, 317)), range(ids(217, 221)), 2, "314–317 在 217–221 後面");
+  //   L5：圖上 503 從 402 中段開始、515 到 416 中段；401／417 後面沒有 L5
+  const l5 = range(ids(503, 515));
+  inside(range(ids(403, 415)), l5, 2, "403–415 後面都有 L5"); inside(l5, range(ids(402, 416)), 0, "L5 不超過 402–416");
+  for (const id of ["401", "417"]) assert.ok(Math.abs(ang(mid(id))) > l5[1], `${id} 後面沒有 L5`);
+  for (const id of ["113", "213", "409", "509"]) assert.ok(Math.abs(mid(id)[0]) < 0.3, `${id} 在正中間`);
+  // 內野座號：面向場內從左到右，1 號靠三壘（一壘側看台的 1 號離本壘近）
+  const ends = id => { const r = by[id].filter(s => s.row === 5).sort((a, b) => a.num - b.num); return [r[0], r[r.length - 1]]; };
+  assert.ok(ends("113")[0].x < ends("113")[1].x && ends("106")[0].z > ends("106")[1].z && ends("120")[0].z < ends("120")[1].z);
+});
+
+test("臺北大巨蛋：舞台背面的外野區不賣，有賣的區都在主螢幕前面", () => {
+  const TPE = require(path.join(root, "venues/taipei-dome.js")), behind = new Set(V.layout(TPE, PROD).behind);
+  const ids = new Set(TPE.blocks.map(b => b.id));
+  for (const id of behind) assert.ok(ids.has(id), `${id} 有這一區`);
+  const main = V.screens(TPE, PROD).find(s => s.feed === "penlight"), z = V.origin(TPE, PROD) + main.at[2];
+  for (const s of V.buildSeats(TPE)) if (!behind.has(s.block)) assert.ok(s.z > z + 5, `${s.block}-${s.row}-${s.num} 在主螢幕背面`);
+});
+
+test("座位圖的 mapWedge、mapTier：大巨蛋的區畫成扇形、外野中層不跟著內野往外推", () => {
+  const TPE = require(path.join(root, "venues/taipei-dome.js")), seats = V.buildSeats(TPE), svg = V.mapSvg(TPE, { seats, scale: 4 });
+  const pts = id => svg.match(new RegExp(`data-block="${id}"[^>]*>\\s*<polygon[^>]*points="([^"]+)"`))[1].split(" ").map(p => p.split(",").map(Number));
+  const p113 = pts("113"), y0 = Math.min(...p113.map(p => p[1])), y1 = Math.max(...p113.map(p => p[1]));
+  const wide = y => { const x = p113.filter(p => Math.abs(p[1] - y) < 6).map(p => p[0]); return Math.max(...x) - Math.min(...x); };
+  assert.ok(wide(y1) > wide(y0) * 1.2, "113 區後排比前排寬");
+  const shift = id => { const m = svg.match(new RegExp(`data-block="${id}"[^>]*data-shift="([^"]+)"`)); return m ? Math.hypot(...m[1].split(",").map(Number)) : 0; };
+  assert.ok(shift("238") < 3 && shift("213") > 5, `238 推 ${shift("238")}m、213 推 ${shift("213")}m`);
+});
+
 test("林口體育館（示意場館）：看台照 Ado 2025 台北場的區名和排號、地板特 A–D、票面寫法都認得", () => {
   const LK = require(path.join(root, "venues/ntsu-arena.js"));
   assert.deepEqual(V.validate(LK), []);

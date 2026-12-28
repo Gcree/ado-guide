@@ -156,6 +156,18 @@ for (const id of VENUES) {
   });
 }
 
+// 大巨蛋下層後排在中層屋簷底下：屋簷可以壓迫，但不能擋到籠子和主螢幕上緣
+test("taipei-dome：上層屋簷不擋下面看籠子、主螢幕", () => {
+  const { venue, prod, seats, zStage, big, sold } = setup("taipei-dome");
+  const arch = collectVenueArch({ venue, prod, seats, zStage, big });
+  const eaves = [...arch.fascia, ...arch.concourses], stand = sold.filter(s => s.kind !== "floor");
+  const cage = prod.cage.at, main = V.screens(venue, prod).find(sc => sc.feed === "penlight");
+  for (const [name, target] of [["籠子", [cage[0], cage[1] + 1.5, zStage(cage[2])]], ["主螢幕上緣", [main.at[0], main.at[1] + main.h / 2, zStage(main.at[2])]]]) {
+    const blocked = blockedRays(eaves, stand, target).filter(s => s.endsWith("@1.15"));
+    assert.equal(blocked.length, 0, `屋簷擋到${name}：${summary(blocked)}`);
+  }
+});
+
 // 計分板、環帶（boards.js）：不能擋到看籠子的視線、不能壓到座位，也不能穿出屋頂
 for (const id of ["tokyo-dome", "kyocera-dome-osaka", "taipei-dome"]) {
   test(`${id}：計分板不擋視線、不壓座位、在屋頂下面`, () => {
