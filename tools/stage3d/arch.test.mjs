@@ -9,6 +9,7 @@ import path from "node:path";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { collectVenueArch } from "./arch.js";
+import { collectTaipeiDetails } from "./taipei-details.js";
 import { roofY as calcRoofY } from "./roof.js";
 import { boardMatrix, collectBoards } from "./boards.js";
 import { seatColorOf } from "./seatcolor.js";
@@ -342,5 +343,31 @@ test("區號牌（signs.js）與場館外殼（shell.js）：9 館皆無 NaN 頂
   } finally {
     if (prevDoc === undefined) delete globalThis.document;
     else globalThis.document = prevDoc;
+  }
+});
+
+test("臺北大巨蛋建築細節（taipei-details.js）：標竿、包廂、柱列、天花肋樑與護牆皆有限值、不壓到有賣座位的眼睛、不擋看台看籠子", () => {
+  const { venue, prod, zStage, sold } = setup("taipei-dome");
+  const g = collectTaipeiDetails(venue);
+  assert.ok(g, "collectTaipeiDetails 應回傳物件");
+  for (const k of ["yellow", "concrete", "ledge", "soffit", "darkMetal", "greenPad", "glass", "warmGlow", "ribbon", "netMesh"]) {
+    assert.ok(Array.isArray(g[k]) && g[k].length > 0, `taipei-details.${k} 應有幾何`);
+    for (const m of g[k]) for (let i = 0; i < 16; i++) assert.ok(Number.isFinite(m.elements[i]), `${k} 矩陣含 NaN`);
+  }
+  const solid = [...g.yellow, ...g.concrete, ...g.ledge, ...g.soffit, ...g.darkMetal, ...g.greenPad, ...g.ribbon];
+  const hit = [];
+  for (const m of solid) {
+    const inv = m.clone().invert().elements;
+    for (const s of sold) {
+      for (const h of [1.15, 1.55]) if (inside(toLocal(inv, s.x, s.y + h, s.z))) hit.push(`${s.block}-${s.row}-${s.num} @${h}`);
+    }
+  }
+  assert.equal(hit.length, 0, `大巨蛋細節不應蓋住座位眼睛：${summary(hit)}`);
+  // B1 懸挑天花（soffit）不可擋到任何看台坐姿視線看籠子或主螢幕上緣
+  const stand = sold.filter(s => s.kind !== "floor");
+  const cage = prod.cage.at, main = V.screens(venue, prod).find(sc => sc.feed === "penlight");
+  for (const [name, target] of [["籠子", [cage[0], cage[1] + 1.5, zStage(cage[2])]], ["主螢幕上緣", [main.at[0], main.at[1] + main.h / 2, zStage(main.at[2])]]]) {
+    const blocked = blockedRays(g.soffit, stand, target).filter(s => s.endsWith("@1.15"));
+    assert.equal(blocked.length, 0, `B1 懸挑天花擋到${name}：${summary(blocked)}`);
   }
 });

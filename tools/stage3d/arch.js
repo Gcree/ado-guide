@@ -11,6 +11,7 @@ import {
   MeshLambertMaterial, MeshBasicMaterial, FrontSide, Color, BufferAttribute
 } from "three";
 import { roofY as calcRoofY } from "./roof.js";
+import { buildTaipeiDetails } from "./taipei-details.js";
 
 const noRay = () => {};
 
@@ -305,7 +306,34 @@ export function collectVenueArch({ venue, prod, seats, zStage, big }) {
   // 記錄已建立的前緣護牆位置，供場館地板角落補牆時避免重複疊出 Z-fighting
   const frontWallLines = [];
 
+  const bar4 = venue.railStyle === "bars4";
   function addBalustrade(cx, cz, yaw, ax, az, w, yBase) {
+    if (bar4) {
+      // 臺北大巨蛋實測欄杆（twconcertview.com）：上層 0.62m 水泥矮牆＋4 根水平金屬橫桿至 1.14m；下層 B1 實心矮牆＋頂部金屬扶手
+      if (yBase >= 8.0) {
+        if (w < 0.4 || !seatClear(cx, cz, yaw, w / 2 - 0.02, 0.12, yBase, yBase + 0.72)) return;
+        pushM(fascia, cx, yBase + 0.085, cz, yaw, w, 0.17, 0.20);
+        for (let bi = 0; bi < 4; bi++) {
+          const by = yBase + 0.25 + (bi * 0.44) / 3;
+          pushM(rails, cx, by, cz, yaw, w, bi === 3 ? 0.048 : 0.026, bi === 3 ? 0.048 : 0.026);
+        }
+        const nPosts = Math.max(2, Math.round(w / 1.8) + 1);
+        for (let p = 0; p < nPosts; p++) {
+          const offT = -w / 2 + 0.08 + ((w - 0.16) * p) / Math.max(1, nPosts - 1);
+          pushM(posts, cx + ax * offT, yBase + 0.43, cz + az * offT, yaw, 0.04, 0.54, 0.04);
+        }
+        return;
+      }
+      if (w < 0.4 || !seatClear(cx, cz, yaw, w / 2 - 0.02, 0.12, yBase, yBase + 0.65)) return;
+      pushM(parapets, cx, yBase + 0.225, cz, yaw, w, 0.45, 0.24);
+      pushM(rails, cx, yBase + 0.58, cz, yaw, w, 0.045, 0.045);
+      const nPosts = Math.max(2, Math.round(w / 2.2) + 1);
+      for (let p = 0; p < nPosts; p++) {
+        const offT = -w / 2 + 0.08 + ((w - 0.16) * p) / Math.max(1, nPosts - 1);
+        pushM(posts, cx + ax * offT, yBase + 0.515, cz + az * offT, yaw, 0.036, 0.14, 0.036);
+      }
+      return;
+    }
     if (w < 0.4 || !seatClear(cx, cz, yaw, w / 2 - 0.02, 0.12, yBase, yBase + 0.55)) return;
     pushM(glassPanels, cx, yBase + 0.23, cz, yaw, w, 0.46, 0.03);
     pushM(rails, cx, yBase + 0.47, cz, yaw, w, 0.05, 0.05);
@@ -346,14 +374,16 @@ export function collectVenueArch({ venue, prod, seats, zStage, big }) {
     const { rows, partT0, partT1, partMid, partW } = part;
     const r0 = rows[0], rb = rows[rows.length - 1];
     const fullW = partW + 0.42;
-    const tLo = partT0 - 0.21, tHi = partT1 + 0.21;
-    const nBays = Math.max(1, Math.round(fullW / 7.5));
-    const bayW = fullW / nBays;
+    // 扇形區（大巨蛋等前排窄、後排寬）：前緣護牆與欄杆改用最前排實際寬度，避免兩端伸進相鄰區座位而被跳過
+    const fLo = (bar4 ? r0.t0 : partT0) - 0.21, fHi = (bar4 ? r0.t1 : partT1) + 0.21;
+    const frontW = fHi - fLo;
+    const nBays = Math.max(1, Math.round(frontW / 7.5));
+    const bayW = frontW / nBays;
 
     // 1. 分跨（~7.5m）建立前緣水泥樑（Fascia）／落地裙牆、玻璃扶手欄杆、以及下層封實背陰通道牆與壁柱
     const bayBots = [];
     for (let b = 0; b < nBays; b++) {
-      const bayT = tLo + (b + 0.5) * bayW;
+      const bayT = fLo + (b + 0.5) * bayW;
       const bc = bayCenter(r0, partMid, bayT);
       const rx = bc.x + r0.nx * 0.50, rz = bc.z + r0.nz * 0.50;
       const skirtOk = r0.y <= 6.5 && seatClear(rx, rz, r0.yaw, bayW / 2 - 0.02, 0.20, 0.2, r0.y - 0.1);
@@ -399,7 +429,7 @@ export function collectVenueArch({ venue, prod, seats, zStage, big }) {
         const ybR = p < nBays ? bayBots[p] : null;
         const ybWall = ybL !== null && ybR !== null ? Math.max(ybL, ybR) : (ybL !== null ? ybL : ybR);
         if (ybWall === null) continue;
-        const pT = tLo + p * bayW;
+        const pT = fLo + p * bayW;
         const pc = bayCenter(r0, partMid, pT);
         const px = pc.x + r0.nx * 0.22, pz = pc.z + r0.nz * 0.22;
         const yTop = r0.y - 0.35;
@@ -434,7 +464,7 @@ export function collectVenueArch({ venue, prod, seats, zStage, big }) {
           if (ri <= 2) {
             const frontFillD = -((rA.px - r0.px) * rA.nx + (rA.pz - r0.pz) * rA.nz) + 0.8;
             if (frontFillD > 0.7) {
-              const fc = bayCenter(r0, partMid, tLo + (b + 0.5) * cW);
+              const fc = bayCenter(r0, partMid, fLo + (b + 0.5) * cW);
               const fx = fc.x - r0.nx * (frontFillD / 2 - 0.35), fz = fc.z - r0.nz * (frontFillD / 2 - 0.35);
               if (seatClear(fx, fz, r0.yaw, cW / 2 - 0.08, frontFillD / 2, r0.y - 1.55, r0.y + 0.4)) {
                 pushM(concourses, fx, r0.y + 0.02 - 0.8, fz, r0.yaw, cW, 1.6, frontFillD);
@@ -548,12 +578,27 @@ export function collectVenueArch({ venue, prod, seats, zStage, big }) {
       }
       prevCutouts = curCutouts.map(c => c._group);
 
-      // 2b. 區右側與鄰區之間的區間雙踏階樓梯
+      // 2b. 區右側與鄰區之間的區間雙踏階樓梯（大巨蛋 L4/L5 陡坡加設中央金屬扶手）
       const { eX, eZ, gap } = measureStairGap(r);
       const sw = Math.min(0.76, gap - 0.08);
       if (sw >= 0.34) {
         const sx = eX + r.ax * (gap / 2), sz = eZ + r.az * (gap / 2);
-        addDoubleStair(sx, r.y, sz, r, sw, dyRow, ri % 2 === 0);
+        const ok = addDoubleStair(sx, r.y, sz, r, sw, dyRow, ri % 2 === 0);
+        if (ok && bar4 && r.y >= 26 && sw >= 0.50) {
+          if (ri % 2 === 0 && seatClear(sx, sz, r.yaw, 0.05, 0.05, r.y, r.y + 0.92)) {
+            pushM(posts, sx, r.y + 0.45, sz, r.yaw, 0.036, 0.90, 0.036);
+          }
+          if (ri > 0) {
+            const pr = rows[ri - 1];
+            const pitchD = Math.max(0.7, Math.hypot((r.px - pr.px) * r.nx + (r.pz - pr.pz) * r.nz, 0.01));
+            const slLen = Math.hypot(pitchD, dyRow);
+            const slRx = Math.atan2(dyRow, pitchD);
+            const hx = sx + r.nx * (pitchD / 2), hz = sz + r.nz * (pitchD / 2);
+            if (seatClear(hx, hz, r.yaw, 0.05, pitchD / 2 - 0.05, r.y - dyRow + 0.78, r.y + 0.95)) {
+              pushM(rails, hx, r.y - dyRow / 2 + 0.88, hz, r.yaw, 0.042, 0.042, slLen + 0.06, slRx);
+            }
+          }
+        }
       }
     }
 
@@ -888,6 +933,10 @@ export function buildVenueArch({ scene, venue, prod, seats, zStage, big, ceiling
   for (const [geo, mat, mats] of cBatches) {
     const m = makeInstanced(geo, mat, mats, LAYER_DETAIL);
     if (m) ceilingGroup.add(m);
+  }
+
+  if (venue.id === "taipei-dome" && venue.frames) {
+    buildTaipeiDetails({ scene, venue });
   }
 
   return { ceilingGroup, stripsMat: stripsMesh ? stripsMat : null, exitMat: exitMesh ? exitMat : null };

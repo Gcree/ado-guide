@@ -173,6 +173,8 @@
     levels: { B1: { y: 0.12 }, L2: { y: 11.32 }, L3: { y: 20.64 }, L4: { y: 26.84 }, L5: { y: 33.11 } },
     seatColors: { rules: [{ colors: ["#2a2c30", "#85888c", "#d3d1ca"] }] },
     mapWedge: true,
+    railStyle: "bars4",
+    frames: FRAMES,
     blocks,
     meta,
     gates: [

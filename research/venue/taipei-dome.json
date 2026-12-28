@@ -325,6 +325,11 @@
       "source": "taipei-wiki, taipei-ltn, taipei-photo"
     },
     {
+      "key": "architectural_details",
+      "value": "補齊全館實測建築細節（tools/stage3d/taipei-details.js 與 arch.js bars4）：左右 20.65m 黃色全壘打標竿與界內網翼、L2–L5 0.62m 水泥矮牆＋4 根水平欄杆（高 1.14m）、L4／L5 陡坡區間樓梯中央扶手、B1 內野 31 支護網細柱與休息區（108–110／116–118）及 111／115 門洞漸昇擋牆、B1 後排 L2 懸挑天花板肋樑與延遲喇叭、L3 內野 S01–S18 玻璃包廂、外野 S19–S34 包廂廊道與 19 根結構柱／鰭片、左右外野轉角巨型柱體與三壘高塔、L2／L3／包廂環形 LED 字幕帶、外野 3.22m 全壘打緩衝牆與黃色頂線",
+      "source": "twcv-3d, taipei-photo, wahaha-dome, veritickets-dome"
+    },
+    {
       "key": "floor.colors",
       "value": "人工草皮黃綠、警戒區橘紅：色相照照片，壓暗降彩度",
       "source": "taipei-photo, estimate"
