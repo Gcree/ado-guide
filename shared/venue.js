@@ -573,7 +573,15 @@
       for (const kind of ["retractable", "fixed"]) {
         const ss = own.filter(s => s.kind === kind);
         if (!ss.length) continue;
-        for (const part of block.parts.filter(p => (p.kind || "fixed") === kind)) {
+        const kParts = block.parts.filter(p => (p.kind || "fixed") === kind);
+        if (venue.mapWedge && kParts.length) {
+          const ref = kParts[0], n = outward(ref);
+          const P = (a, o) => [ref.c[0] + ref.dir[0] * a + n[0] * o, ref.c[1] + ref.dir[1] * a + n[1] * o];
+          polys.push({ kind, pts: wedgeOutline(ss, ref, n).map(([a, o]) => P(a, o)) });
+          nxSum += n[0]; nzSum += n[1];
+          continue;
+        }
+        for (const part of kParts) {
           const n = outward(part);
           const off = slotOffsets(part);
           const inPart = ss.filter(s =>

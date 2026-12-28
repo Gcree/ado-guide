@@ -393,7 +393,7 @@ const magenta = async (page, sel) => {
 };
 
 await test3d("所有 LED 由導播排畫面：開演前平常的流動畫面；有應援切譜面（側螢幕、外側大螢幕、平台正面一起）；一般句子直書歌詞＋拍觀眾；找到你；高潮空拍；不選歌回到輪播", async page => {
-  await page.goto(BASE + "venue/taipei-dome/?seat=E9-8-7&song=hibana&src=mv");
+  await page.goto(BASE + "venue/kaohsiung-national-stadium/?seat=E4-6-10&song=hibana&src=mv");
   await ready3d(page);
   await page.waitForFunction(() => window.__venuePage.song.show && window.__venue3d.getState().led.segs > 0, null, { timeout: 8000 });
   const led = async () => (await state3d(page)).led;

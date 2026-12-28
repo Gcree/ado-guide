@@ -154,7 +154,7 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
     //   球場、田徑場（地板有外形、看台一圈）：幕跟舞台一樣寬、到 28m 高（再寬會插進舞台兩側的看台；露天也沒有屋頂可以掛）
     if (backstage) {
       const ring = roof.open || !!f.shape;
-      const top = ring ? Math.min(28, roofY(0, z0)) : roofY(0, z0), m = new Mesh(new PlaneGeometry(ring ? Math.min(wx * 2, prod.stage.w) : wx * 2, top), new MeshLambertMaterial({ color: "#05070c" }));
+      const top = ring ? Math.min(prod.stage.header ? prod.stage.header.y : 28, roofY(0, z0)) : roofY(0, z0), m = new Mesh(new PlaneGeometry(ring ? Math.min(wx * 2, prod.stage.w) : wx * 2, top), new MeshLambertMaterial({ color: "#05070c" }));
       m.position.set(0, top / 2, z0);
       scene.add(m);
     }
@@ -359,8 +359,9 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
     const wedges = [];
     for (let i = 0; i < wn; i++) wedges.push(partMatrix(((i + 0.5) / wn - 0.5) * (st.w * 0.72), st.h + 0.18, wzFront, 1, 1, 1, 0, 0.28));
     addBatch(stage, wedgeGeo, wedgeMat, wedges);
-    const bandZ = zStage(st.setback + Math.min(st.d - 2.4, (st.riser ? (st.riser.z || 0) + st.riser.d + 2.2 : st.d * 0.55)));
-    const span = Math.min(st.w * 0.36, 14);
+    const cgBase = prod.cage && prod.cage.baseH ? prod.cage : null;
+    const bandZ = zStage(st.setback + Math.min(st.d - 2.0, cgBase ? (cgBase.at[2] - st.setback + cgBase.d / 2 + 1.4) : (st.riser ? (st.riser.z || 0) + st.riser.d + 2.2 : st.d * 0.55)));
+    const span = cgBase ? Math.max(cgBase.w * 0.76, 8.6) : Math.min(st.w * 0.36, 14);
     const roles = [["guitar", -span], ["drums", -span * 0.34], ["bass", span * 0.34], ["keys", span]];
     for (const [role, bx] of roles) {
       const sp = makeSilhouetteMesh(bandSilhouetteTexture(role), 0.9, 0.55);
@@ -462,10 +463,70 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
       bars.push(partMatrix(x, cg.h / 2, z));
     }
     addBatch(cage, barGeo, metal, bars);
-    if (cg.shape === "round") for (const y of [0.04, cg.h]) {
-      const ring = new Mesh(new CylinderGeometry(cg.w / 2, cg.w / 2, 0.08, 32, 1, true), metal);
-      ring.position.y = y;
-      cage.add(ring);
+    if (cg.shape === "round") {
+      // 巨型圓柱底座（cg.baseH，東京巨蛋「よだか」圓弧發光 LED 底座）：坐落在主舞台上、Ado 站在頂面
+      if (cg.baseH) {
+        const baseMat = new ShaderMaterial({
+          uniforms: { ...U },
+          side: DoubleSide,
+          vertexShader: /* glsl */`varying vec2 vUv; varying vec3 vN; void main() { vUv = uv; vN = normalize(normalMatrix * normal); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+          fragmentShader: /* glsl */`
+            varying vec2 vUv; varying vec3 vN;
+            uniform vec3 uC1, uC2; uniform float uT, uHit, uRaise, uFireK, uHouse;
+            void main() {
+              vec3 showCol = mix(uC1, uC2, 0.5 + 0.5 * sin(vUv.x * 12.566 + uT * 0.8));
+              showCol = mix(showCol, vec3(1.0, 0.55, 0.25), uFireK * 0.55);
+              // 底座發白亮光帶（東京巨蛋廣角照裡舞台中央最搶眼的白色圓弧）
+              float band = smoothstep(0.0, 0.14, vUv.y) * smoothstep(1.0, 0.84, vUv.y);
+              vec3 col = mix(vec3(0.92, 0.96, 1.0), showCol * 1.15, 0.36) * (0.85 + 0.35 * band + uHit * 0.22 + uRaise * 0.14);
+              col = mix(col, vec3(0.18, 0.21, 0.28), uHouse * 0.78);
+              gl_FragColor = vec4(col, 1.0);
+            }`
+        });
+        const drum = new Mesh(new CylinderGeometry(cg.w / 2, cg.w / 2, cg.baseH, 48, 1, true), baseMat);
+        drum.position.y = -cg.baseH / 2;
+        cage.add(drum);
+        const cap = new Mesh(new CylinderGeometry(cg.w / 2, cg.w / 2, 0.08, 48), deckMat);
+        cap.position.y = -0.04;
+        cage.add(cap);
+      }
+      // 巨型半透明 LED 網格圓柱（cg.ledMesh，東京巨蛋「よだか」）：保留透視讓 Ado 剪影清晰，同時呈現細密發光格柵
+      if (cg.ledMesh) {
+        const meshMat = new ShaderMaterial({
+          uniforms: { ...U },
+          transparent: true, depthWrite: false, side: DoubleSide,
+          vertexShader: /* glsl */`varying vec2 vUv; varying vec3 vN; varying vec3 vV; void main() { vUv = uv; vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }`,
+          fragmentShader: /* glsl */`
+            varying vec2 vUv; varying vec3 vN; varying vec3 vV;
+            uniform vec3 uC1, uC2; uniform float uT, uHit, uRaise, uFireK, uHouse;
+            void main() {
+              float gx = smoothstep(0.76, 0.96, abs(cos(vUv.x * 3.14159 * 72.0)));
+              float gy = smoothstep(0.78, 0.96, abs(cos(vUv.y * 3.14159 * 28.0)));
+              float grid = max(gx, gy);
+              float rim = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 1.35);
+              float topGlow = smoothstep(0.18, 0.88, vUv.y);
+              vec3 showCol = mix(uC1, uC2, smoothstep(0.15, 0.85, vUv.y) + 0.15 * sin(vUv.x * 6.283 + uT * 0.7));
+              showCol = mix(showCol, vec3(1.0, 0.45, 0.18), uFireK * 0.65);
+              vec3 col = mix(showCol * 0.85, vec3(0.95, 0.97, 1.0), topGlow * 0.35 * (0.4 + uHit * 0.6));
+              col = mix(col, vec3(0.22, 0.26, 0.35), uHouse * 0.82);
+              // 中央下段（Ado 站立處）降低遮罩不透明度，確保剪影清晰銳利；上段與兩側輪廓較亮
+              float centerClear = mix(0.24, 1.0, smoothstep(0.05, 0.42, vUv.y));
+              float alpha = (grid * 0.38 + rim * 0.34 + topGlow * 0.16) * centerClear * mix(0.92 + uHit * 0.18 + uRaise * 0.12, 0.32, uHouse);
+              gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.72));
+            }`
+        });
+        const cyl = new Mesh(new CylinderGeometry(cg.w / 2 - 0.03, cg.w / 2 - 0.03, cg.h, 48, 1, true), meshMat);
+        cyl.position.y = cg.h / 2;
+        cyl.renderOrder = 2;
+        cage.add(cyl);
+      }
+      const rN = Math.max(2, Math.round(cg.h / 2.2) + 1);
+      const ringYs = cg.ledMesh ? Array.from({ length: rN }, (_, i) => i === 0 ? 0.04 : (i === rN - 1 ? cg.h : (i / (rN - 1)) * cg.h)) : [0.04, cg.h];
+      for (const y of ringYs) {
+        const ring = new Mesh(new CylinderGeometry(cg.w / 2, cg.w / 2, y === cg.h || y < 0.1 ? 0.12 : 0.04, 40, 1, true), metal);
+        ring.position.y = y;
+        cage.add(ring);
+      }
     }
     else {
       const beams = [];
@@ -475,8 +536,8 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
       addBatch(cage, new BoxGeometry(1, 1, 1), metal, beams);
     }
     if (cg.roof === "flat") {
-      const top = new Mesh(cg.shape === "round" ? new CylinderGeometry(cg.w / 2, cg.w / 2, 0.01, 32).toNonIndexed() : new PlaneGeometry(cg.w, cg.d), new MeshBasicMaterial({ color: "#101522", transparent: true, opacity: 0.6, side: DoubleSide }));
-      top.rotation.x = -Math.PI / 2;
+      const top = new Mesh(cg.shape === "round" ? new CylinderGeometry(cg.w / 2, cg.w / 2, 0.04, 32).toNonIndexed() : new PlaneGeometry(cg.w, cg.d), new MeshBasicMaterial({ color: "#101522", transparent: true, opacity: 0.6, side: DoubleSide }));
+      if (cg.shape !== "round") top.rotation.x = -Math.PI / 2;
       top.position.y = cg.h;
       cage.add(top);
     }
@@ -594,6 +655,16 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
   const truss = new Mesh(new BoxGeometry(trussW, 0.65, 0.65), darkMat);
   truss.position.set(0, TRUSS_Y + 0.3, zStage(st.setback + 3));
   stage.add(truss);
+  // 頂部通長橫樑發光燈條（stage.header，東京巨蛋「よだか」廣角照上方超出兩側螢幕的整條橫向光帶）
+  if (st.header) {
+    const hz = zStage(st.setback + (st.header.z || 1.8)), hy = st.header.y || (TRUSS_Y - 0.2);
+    const hBeam = new Mesh(new BoxGeometry(st.header.w, 0.36, 0.42), rigMat);
+    hBeam.position.set(0, hy + 0.22, hz);
+    stage.add(hBeam);
+    const hStrip = new Mesh(new BoxGeometry(st.header.w, 0.16, 0.08), lipMat);
+    hStrip.position.set(0, hy, hz + 0.24);
+    stage.add(hStrip);
+  }
   // 舞台正面一排圓形 LED 燈，每拍單雙號輪流亮
   const parN = mobile ? 10 : 14;
   const pars = new Mesh(new PlaneGeometry(1, 1), parMaterial(U, parN, [st.w - 2, st.h * 0.8]));

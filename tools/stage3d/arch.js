@@ -366,8 +366,9 @@ export function collectVenueArch({ venue, prod, seats, zStage, big }) {
         frontWallLines.push({ x: rx, z: rz, nx: r0.nx, nz: r0.nz, hw: bayW / 2 });
         bayBots.push(null);
       } else {
-        const paraH = (r0.y > 6.5 && seatClear(rx, rz, r0.yaw, bayW / 2 - 0.02, 0.14, r0.y + 0.45 - 2.2, r0.y + 1.0)) ? 2.2
-          : (r0.y > 4 && seatClear(rx, rz, r0.yaw, bayW / 2 - 0.02, 0.14, r0.y - 1.05, r0.y + 1.0)) ? 1.5
+        const bx = rx - r0.nx * 1.25, bz = rz - r0.nz * 1.25;
+        const paraH = (r0.y > 6.5 && seatClear(rx, rz, r0.yaw, bayW / 2 - 0.02, 0.14, r0.y + 0.45 - 2.2, r0.y + 1.0) && seatClear(bx, bz, r0.yaw, bayW / 2 - 0.02, 1.35, r0.y + 0.45 - 2.2, r0.y + 0.45)) ? 2.2
+          : (r0.y > 4 && seatClear(rx, rz, r0.yaw, bayW / 2 - 0.02, 0.14, r0.y - 1.05, r0.y + 1.0) && seatClear(bx, bz, r0.yaw, bayW / 2 - 0.02, 1.35, r0.y - 1.05, r0.y + 0.45)) ? 1.5
           : 0.65;
         if (seatClear(rx, rz, r0.yaw, bayW / 2 - 0.02, 0.14, r0.y + 0.45 - paraH, r0.y + 1.0)) {
           pushM(fascia, rx, r0.y + 0.45 - paraH / 2, rz, r0.yaw, bayW, paraH, 0.24);
@@ -724,12 +725,12 @@ export function collectVenueArch({ venue, prod, seats, zStage, big }) {
 
     // 控台：製作有寫 foh 就照它的位置和大小（大巨蛋在地板中間），沒寫就放地板最後面
     const own = zStage && prod && prod.venues && prod.venues[venue.id] && prod.venues[venue.id].foh;
-    const fohX = own ? own.at[0] : 0, fohZ = own ? zStage(own.at[1]) : Math.min(floorMaxZ + 4.5, fHalfD - 3.5), fw = own ? own.w - 0.6 : 9.0, fd = own ? own.d - 0.4 : 5.0;
-    if (seatClear(fohX, fohZ, 0, fw / 2 + 0.2, fd / 2 + 0.2, -0.5, 4)) {
+    const fohX = own ? own.at[0] : 0, fohZ = own ? zStage(own.at[1]) : Math.min(floorMaxZ + 4.5, fHalfD - 3.5), fw = own ? own.w - 0.6 : 9.0, fd = own ? own.d - 0.4 : 5.0, fh = (own && own.h) || 3.0;
+    if (seatClear(fohX, fohZ, 0, fw / 2 + 0.2, fd / 2 + 0.2, -0.5, fh + 1)) {
       fohDone = !!own;
-      pushM(fohParts, fohX, 1.5, fohZ, 0, fw, 3.0, fd);
-      pushM(fohParts, fohX, 3.15, fohZ, 0, fw + 0.6, 0.24, fd + 0.4);
-      pushM(fohGlow, fohX, 1.35, fohZ - (own ? fd / 2 - 0.1 : 1.6), 0, 5.5, 0.18, 0.35);
+      pushM(fohParts, fohX, fh / 2, fohZ, 0, fw, fh, fd);
+      pushM(fohParts, fohX, fh + 0.15, fohZ, 0, fw + 0.6, 0.24, fd + 0.4);
+      pushM(fohGlow, fohX, Math.min(1.35, fh * 0.55), fohZ - (own ? fd / 2 - 0.1 : 1.6), 0, Math.min(5.5, fw * 0.72), 0.18, 0.35);
     }
   }
 
