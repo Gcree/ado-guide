@@ -664,17 +664,55 @@ test("occlusion 空間索引效能與正確性：東京巨蛋全場熱區 < 100m
     if (!groups.has(gk)) groups.set(gk, []);
     groups.get(gk).push(i);
   }
+  // 與暴力線性掃描（不經空間索引）逐筆比對，避免不同 CPU/Node 的浮點尾數導致固定總和飄移
+  const linearOcc = (rep) => {
+    const [ax, ay, az] = adoBase, ex = rep.x, ey = rep.y + 1.55, ez = rep.z;
+    const hx = ax - ex, hz = az - ez, hl = Math.hypot(hx, hz) || 1, ux = hx / hl, uz = hz / hl;
+    const near = [];
+    for (let i = 0; i < all.length; i++) {
+      const p = all[i];
+      if (p === rep || behind.has(p.block)) continue;
+      const dx = p.x - ex, dz = p.z - ez, along = dx * ux + dz * uz;
+      if (along <= 0.05 || along >= hl || Math.abs(dx * uz - dz * ux) > 0.65) continue;
+      const top = V.crowdHeight(p);
+      near.push([p.x, p.y, p.z, top, top - 0.27]);
+    }
+    if (!near.length) return 0;
+    let blocked = 0;
+    const tyBase = ay + 0.05, tyStep = 1.5 / 11;
+    for (let c = 0; c < 5; c++) {
+      const off = (c / 4 - 0.5) * 0.44, Dx = ax + uz * off - ex, Dz = az - ux * off - ez, invDD = 1 / (Dx * Dx + Dz * Dz);
+      let maxH = -Infinity, inc = false;
+      for (const [px, py, pz, top, sh] of near) {
+        const t = ((px - ex) * Dx + (pz - ez) * Dz) * invDD;
+        if (t <= 0 || t >= 1) continue;
+        const rx = ex + t * Dx - px, rz = ez + t * Dz - pz, p2 = rx * rx + rz * rz;
+        if (p2 >= 0.0484) continue;
+        const head = p2 < 0.01, lim = ey + (py + (head ? top : sh) - ey) / t;
+        if (lim > maxH || (lim === maxH && head)) { maxH = lim; inc = head; }
+      }
+      if (maxH <= -1e8) continue;
+      for (let r = 0; r < 12; r++) {
+        const ty = tyBase + r * tyStep;
+        if (inc ? ty <= maxH : ty < maxH) blocked++;
+      }
+    }
+    return Math.round((blocked / 60) * 100);
+  };
   const opts = { heightOf: V.crowdHeight, stand: true, lean: [0], skip: p => behind.has(p.block) };
+  const sample = [];
   const t0 = performance.now();
-  let sum = 0;
+  let sum = 0, gi = 0;
   groups.forEach(idxs => {
     const rep = all[idxs[Math.floor(idxs.length / 2)]];
     const pct = V.occlusion(all, rep, 1.55, adoBase, opts);
     assert.ok(pct >= 0 && pct <= 100);
     sum += pct;
+    if (gi++ % 15 === 0) sample.push([rep, pct]);
   });
   const ms = performance.now() - t0;
-  assert.equal(sum, 96223, "空間索引與線性掃描總遮擋值逐筆一致");
+  for (const [rep, pct] of sample) assert.equal(pct, linearOcc(rep), `空間索引與線性掃描應逐筆一致（${V.seatCode(rep)}）`);
+  assert.ok(sum > 50000 && sum < groups.size * 100, `東京巨蛋總遮擋值合理：${sum}`);
   const limitMs = process.env.CI ? 350 : 120;
   assert.ok(ms < limitMs, `東京巨蛋遮擋熱區耗時 ${ms.toFixed(1)}ms，應低於 ${limitMs}ms`);
   // 驗證多組 adoBase 與 lean 陣列切換不互相污染快取
