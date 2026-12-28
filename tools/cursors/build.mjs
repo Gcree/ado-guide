@@ -1,12 +1,13 @@
 #!/usr/bin/env node
-// 將 16-bit 像素風 Ado 布偶依比例縮小至 32×32 精準像素格，輸出全套 15 種動作游標圖示：
-//   - svg/      32×32 銳利像素 SVG（shape-rendering="crispEdges"，純 <rect> 無濾鏡，可直接用於 CSS cursor）
-//   - png-32/   32×32 @1x PNG
-//   - png-64/   64×64 @2x Retina 整數倍無模糊 PNG
-//   - cur/      Windows .cur 游標檔（內嵌 32×32 PNG 與精準熱點座標）
-//   - cursors.css   可直接引入網頁的 CSS 游標表
-//   - preview.html  本機即時滑鼠移入測試頁
-//   - manifest.json 各動作名稱、用途、熱點與檔案清單
+// 16-bit 像素風 Ado 藍玫瑰 × Hibana 應援道具游標圖示集（全套 15 種動作，32×32 精準像素格）
+// 輸出至 tools/cursors/out/：
+//   - svg/          32×32 銳利像素 SVG（shape-rendering="crispEdges"，純 <rect> 無濾鏡）
+//   - png-32/       32×32 @1x PNG
+//   - png-64/       64×64 @2x Retina 整數倍無模糊 PNG
+//   - cur/          Windows .cur 原生游標檔（內嵌 32×32 PNG + 精準熱點座標）
+//   - cursors.css   可直接套用於網頁的 CSS 變數與游標樣式表
+//   - preview.html  本機即時滑鼠移入測試頁（含 1:1 實際尺寸＋深／淺底 4× 放大＋熱點開關）
+//   - manifest.json 全套 15 種動作清單、說明與熱點
 //
 // 用法：node tools/cursors/build.mjs
 
@@ -30,14 +31,62 @@ function createCanvas(w = W, h = H) {
   const rect = (x, y, rw, rh, c) => {
     for (let dy = 0; dy < rh; dy++) for (let dx = 0; dx < rw; dx++) set(x + dx, y + dy, c);
   };
-  const clear = (x, y, rw = 1, rh = 1) => rect(x, y, rw, rh, null);
-  const addHalo = (color = "#f8fafc", skipMask = null) => {
+  const line = (x0, y0, x1, y1, c, r = 0) => {
+    const steps = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0), 1) * 2;
+    for (let i = 0; i <= steps; i++) {
+      const x = Math.round(x0 + ((x1 - x0) * i) / steps);
+      const y = Math.round(y0 + ((y1 - y0) * i) / steps);
+      if (r <= 0) set(x, y, c);
+      else rect(x - r, y - r, r * 2 + 1, r * 2 + 1, c);
+    }
+  };
+  const disc = (cx, cy, rad, c) => {
+    const r2 = rad * rad;
+    for (let y = Math.floor(cy - rad); y <= Math.ceil(cy + rad); y++) {
+      for (let x = Math.floor(cx - rad); x <= Math.ceil(cx + rad); x++) {
+        if ((x - cx) ** 2 + (y - cy) ** 2 <= r2) set(x, y, c);
+      }
+    }
+  };
+  const ring = (cx, cy, rIn, rOut, c) => {
+    for (let y = Math.floor(cy - rOut); y <= Math.ceil(cy + rOut); y++) {
+      for (let x = Math.floor(cx - rOut); x <= Math.ceil(cx + rOut); x++) {
+        const d2 = (x - cx) ** 2 + (y - cy) ** 2;
+        if (d2 <= rOut * rOut && d2 >= rIn * rIn) set(x, y, c);
+      }
+    }
+  };
+  const poly = (pts, c) => {
+    let minY = h, maxY = 0;
+    for (const [, y] of pts) {
+      if (y < minY) minY = Math.floor(y);
+      if (y > maxY) maxY = Math.ceil(y);
+    }
+    minY = Math.max(0, minY);
+    maxY = Math.min(h - 1, maxY);
+    for (let y = minY; y <= maxY; y++) {
+      const sy = y + 0.5;
+      const xs = [];
+      for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+        const [xi, yi] = pts[i], [xj, yj] = pts[j];
+        if ((yi > sy) !== (yj > sy)) {
+          xs.push(xi + ((sy - yi) * (xj - xi)) / (yj - yi));
+        }
+      }
+      xs.sort((a, b) => a - b);
+      for (let k = 0; k + 1 < xs.length; k += 2) {
+        const x0 = Math.max(0, Math.floor(xs[k]));
+        const x1 = Math.min(w - 1, Math.floor(xs[k + 1]));
+        for (let x = x0; x <= x1; x++) set(x, y, c);
+      }
+    }
+  };
+  const addOutline = (color = "#0f172a") => {
     const snap = px.map(r => r.slice());
     const dirs = [[-1, 0], [1, 0], [0, -1], [0, 1]];
     for (let y = 0; y < h; y++) {
       for (let x = 0; x < w; x++) {
         if (snap[y][x]) continue;
-        if (skipMask && skipMask(x, y)) continue;
         for (const [dx, dy] of dirs) {
           const nx = x + dx, ny = y + dy;
           if (nx >= 0 && nx < w && ny >= 0 && ny < h && snap[ny][nx]) {
@@ -48,660 +97,534 @@ function createCanvas(w = W, h = H) {
       }
     }
   };
-  return { w, h, px, set, rect, clear, addHalo };
+  return { w, h, px, set, rect, line, disc, ring, poly, addOutline };
 }
 
-// ── 色彩表（延續 shared/render.js 的 16-bit 像素 Ado 色票） ──
-const C = {
-  ink: "#161e31",
-  hairD: "#1e3152",
-  hair: "#2b446e",
-  hairH: "#3f5f91",
-  tealD: "#1d6f7a",
-  teal: "#2fa3ad",
-  tealH: "#56c4cc",
-  skin: "#f7e6c9",
-  skinD: "#e5cba8",
-  blush: "#f2b6a8",
-  eyeD: "#1a4563",
-  eye: "#3ba5c7",
-  eyeH: "#7ee0f5",
-  mouthH: "#e06c7a",
-  mouthS: "#b84458",
-  mouthSL: "#f08392",
-  coat: "#25314d",
-  coatD: "#182135",
-  shirt: "#f4f7fb",
-  shirtD: "#d5deea",
-  bowD: "#147da8",
-  bow: "#22b2e0",
-  bowH: "#70e2ff",
-  leg: "#1e2a45",
-  legH: "#2b3a5c",
+// ── 色票（統一 Ado 藍玫瑰＋Hibana 銀黑水晶＋應援青金） ──
+const P = {
+  ink: "#0f172a",
+  black: "#111827",
+  charcoal: "#1e293b",
+  navy: "#172554",
+  royal: "#1d4ed8",
+  blue: "#2563eb",
   cyan: "#02b4f5",
   cyanL: "#7dd3fc",
   cyanXL: "#e0f2fe",
-  gold: "#ffd84a",
-  goldD: "#f59e0b",
-  red: "#ff5a5f",
-  redL: "#fecaca",
-  orange: "#ff7b4a",
-  pink: "#ff6fae",
-  purple: "#a374ff",
-  purpleL: "#c4b5fd",
-  green: "#22c55e",
-  greenL: "#4ee08a",
-  slateD: "#334155",
-  slate: "#64748b",
+  ice: "#bae6fd",
+  tealD: "#0f766e",
+  teal: "#14b8a6",
+  tealL: "#5eead4",
+  goldD: "#d97706",
+  gold: "#fbbf24",
+  goldL: "#fef08a",
+  redD: "#be123c",
+  red: "#f43f5e",
+  redL: "#fda4af",
+  slateD: "#1e293b",
+  slate: "#475569",
+  slateM: "#94a3b8",
   slateL: "#cbd5e1",
+  silver: "#e2e8f0",
   white: "#ffffff",
-  dark: "#0b1120"
+  halo: "#f8fafc"
 };
 
-// ── 縮小版 16-bit 像素 Ado 核心骨架（約 19×23 px，基準點 ox, oy 為頭頂外框起點） ──
-function drawAdo(g, ox, oy, opts = {}) {
-  const {
-    face = "cool",      // cool | happy | shout | sunglasses
-    armL = "down",      // down | up | wave | grab | clap | hip | hold
-    armR = "down",      // down | up | pen | clap | grab | hold
-    legs = "stand",     // stand | jump | step | sneakers
-    hat = null,         // null | cap | rose | phones
-    penColor = C.cyan,
-    lanyard = false,
-    armband = false
-  } = opts;
-
-  // 1. 背後青綠色內層長髮（經典 Ado 剪影）
-  g.rect(ox + 2, oy + 10, 15, 7, C.ink);
-  g.rect(ox + 1, oy + 12, 17, 6, C.ink);
-  g.rect(ox + 1, oy + 17, 4, 3, C.ink);
-  g.rect(ox + 14, oy + 17, 4, 3, C.ink);
-  g.rect(ox + 3, oy + 11, 13, 2, C.hairD);
-  g.rect(ox + 2, oy + 13, 15, 4, C.teal);
-  g.rect(ox + 3, oy + 13, 13, 1, C.tealD);
-  g.rect(ox + 2, oy + 14, 2, 3, C.tealH);
-  g.rect(ox + 15, oy + 14, 2, 3, C.tealH);
-  g.rect(ox + 2, oy + 17, 2, 2, C.teal);
-  g.rect(ox + 15, oy + 17, 2, 2, C.teal);
-  g.set(ox + 2, oy + 19, C.tealH);
-  g.set(ox + 16, oy + 19, C.tealH);
-
-  // 2. 雙腿
-  if (legs === "jump") {
-    g.rect(ox + 5, oy + 19, 3, 2, C.ink);
-    g.set(ox + 6, oy + 19, C.leg);
-    g.rect(ox + 11, oy + 18, 3, 2, C.ink);
-    g.set(ox + 12, oy + 18, C.leg);
-  } else if (legs === "step") {
-    g.rect(ox + 5, oy + 19, 3, 3, C.ink);
-    g.rect(ox + 6, oy + 19, 1, 2, C.leg);
-    g.rect(ox + 11, oy + 18, 3, 3, C.ink);
-    g.rect(ox + 12, oy + 18, 1, 2, C.leg);
-  } else {
-    g.rect(ox + 6, oy + 19, 3, 4, C.ink);
-    g.rect(ox + 7, oy + 19, 1, 3, C.leg);
-    g.rect(ox + 10, oy + 19, 3, 4, C.ink);
-    g.rect(ox + 11, oy + 19, 1, 3, C.leg);
-    if (legs === "sneakers") {
-      g.rect(ox + 6, oy + 21, 3, 1, C.shirt);
-      g.set(ox + 7, oy + 21, C.cyan);
-      g.rect(ox + 10, oy + 21, 3, 1, C.shirt);
-      g.set(ox + 11, oy + 21, C.cyan);
+// ── 共用元件 1：左上角俐落指標三角形（熱點 2,2，保留完整深框與外白光暈不裁切） ──
+function drawCornerTri(g, ox = 2, oy = 2, size = 7) {
+  // 實心斜角指標三角（左上尖端 (ox,oy) 最銳利）
+  for (let r = 0; r < size; r++) {
+    for (let c = 0; c < size - r; c++) {
+      const col = (r === 0 && c === 0) ? P.white
+        : (r + c <= 2) ? P.cyanXL
+        : (r <= 1 || c <= 1) ? P.cyanL
+        : P.cyan;
+      g.set(ox + c, oy + r, col);
     }
   }
-
-  // 3. 身體：深藍西裝外套＋白襯衫＋招牌藍色領結
-  g.rect(ox + 5, oy + 12, 9, 8, C.ink);
-  g.rect(ox + 6, oy + 13, 2, 6, C.coat);
-  g.rect(ox + 11, oy + 13, 2, 6, C.coat);
-  g.set(ox + 6, oy + 13, C.coatD);
-  g.set(ox + 12, oy + 13, C.coatD);
-  g.rect(ox + 8, oy + 13, 3, 6, C.shirt);
-  g.rect(ox + 8, oy + 18, 3, 1, C.shirtD);
-  // 藍色蝴蝶結
-  g.rect(ox + 8, oy + 13, 3, 2, C.bowD);
-  g.rect(ox + 8, oy + 13, 3, 1, C.bow);
-  g.set(ox + 9, oy + 14, C.bow);
-  g.set(ox + 9, oy + 13, C.bowH);
-  if (lanyard) {
-    g.rect(ox + 8, oy + 15, 1, 2, C.purple);
-    g.rect(ox + 10, oy + 15, 1, 2, C.purple);
-    g.rect(ox + 8, oy + 17, 3, 2, C.ink);
-    g.set(ox + 9, oy + 17, C.shirt);
-  }
-
-  // 4. 頭部與臉部
-  g.rect(ox + 6, oy + 0, 7, 1, C.ink);
-  g.rect(ox + 4, oy + 1, 11, 1, C.ink);
-  g.rect(ox + 3, oy + 2, 13, 1, C.ink);
-  g.rect(ox + 2, oy + 3, 15, 9, C.ink);
-  g.rect(ox + 3, oy + 12, 13, 1, C.ink);
-  g.rect(ox + 5, oy + 13, 9, 1, C.ink);
-  // 臉部肌膚
-  g.rect(ox + 4, oy + 5, 11, 7, C.skin);
-  g.rect(ox + 5, oy + 11, 9, 1, C.skinD);
-  // 招牌淚痣
-  g.set(ox + 5, oy + 10, C.ink);
-
-  // 表情
-  if (face === "happy") {
-    // ^ ^ 開心笑眼＋腮紅
-    g.set(ox + 5, oy + 8, C.ink); g.set(ox + 6, oy + 7, C.ink); g.set(ox + 7, oy + 8, C.ink);
-    g.set(ox + 11, oy + 8, C.ink); g.set(ox + 12, oy + 7, C.ink); g.set(ox + 13, oy + 8, C.ink);
-    g.set(ox + 4, oy + 9, C.blush); g.set(ox + 14, oy + 9, C.blush);
-    g.rect(ox + 8, oy + 10, 3, 1, C.ink);
-    g.set(ox + 9, oy + 10, C.mouthH);
-  } else if (face === "shout") {
-    // 氣勢眉＋張口大唱
-    g.rect(ox + 5, oy + 6, 2, 1, C.ink); g.set(ox + 7, oy + 7, C.ink);
-    g.rect(ox + 12, oy + 6, 2, 1, C.ink); g.set(ox + 11, oy + 7, C.ink);
-    g.rect(ox + 5, oy + 7, 2, 2, C.eye); g.set(ox + 6, oy + 7, C.eyeH);
-    g.rect(ox + 12, oy + 7, 2, 2, C.eye); g.set(ox + 12, oy + 7, C.eyeH);
-    g.rect(ox + 8, oy + 9, 3, 3, C.ink);
-    g.set(ox + 9, oy + 10, C.mouthS);
-    g.set(ox + 9, oy + 11, C.mouthSL);
-  } else if (face === "sunglasses") {
-    g.rect(ox + 4, oy + 7, 11, 1, C.dark);
-    g.rect(ox + 4, oy + 8, 4, 2, C.dark);
-    g.rect(ox + 11, oy + 8, 4, 2, C.dark);
-    g.rect(ox + 8, oy + 8, 3, 1, C.dark);
-    g.rect(ox + 5, oy + 8, 2, 1, C.cyan);
-    g.set(ox + 6, oy + 9, C.cyanL);
-    g.rect(ox + 12, oy + 8, 2, 1, C.cyan);
-    g.set(ox + 13, oy + 9, C.cyanL);
-    g.rect(ox + 8, oy + 11, 3, 1, C.ink);
-  } else {
-    // cool 經典酷眼
-    g.rect(ox + 5, oy + 7, 3, 1, C.ink);
-    g.rect(ox + 5, oy + 8, 3, 2, C.eye);
-    g.rect(ox + 5, oy + 8, 3, 1, C.eyeD);
-    g.set(ox + 6, oy + 9, C.eyeH);
-    g.rect(ox + 11, oy + 7, 3, 1, C.ink);
-    g.rect(ox + 11, oy + 8, 3, 2, C.eye);
-    g.rect(ox + 11, oy + 8, 3, 1, C.eyeD);
-    g.set(ox + 12, oy + 9, C.eyeH);
-    g.set(ox + 8, oy + 11, C.ink); g.set(ox + 9, oy + 10, C.ink); g.set(ox + 10, oy + 11, C.ink);
-  }
-
-  // 頭髮前景（瀏海＋兩側鬢角）
-  g.rect(ox + 6, oy + 1, 7, 1, C.hair);
-  g.rect(ox + 4, oy + 2, 11, 3, C.hair);
-  g.rect(ox + 3, oy + 3, 13, 2, C.hair);
-  g.rect(ox + 6, oy + 2, 3, 1, C.hairH);
-  g.rect(ox + 11, oy + 2, 2, 1, C.hairH);
-  // 三撮瀏海
-  g.rect(ox + 4, oy + 5, 3, 1, C.hair); g.set(ox + 5, oy + 6, C.hairD);
-  g.rect(ox + 8, oy + 5, 3, 1, C.hair); g.set(ox + 9, oy + 6, C.hairD);
-  g.rect(ox + 12, oy + 5, 3, 1, C.hair); g.set(ox + 13, oy + 6, C.hairD);
-  // 兩側長鬢角
-  g.rect(ox + 3, oy + 4, 1, 9, C.hair);
-  g.rect(ox + 3, oy + 11, 1, 3, C.hairD);
-  g.rect(ox + 15, oy + 4, 1, 9, C.hair);
-  g.rect(ox + 15, oy + 11, 1, 3, C.hairD);
-
-  // 5. 雙手（依動作擺位）
-  // 左手
-  if (armL === "grab") {
-    // 向左外張的抓握手掌
-    g.rect(ox - 1, oy + 10, 4, 5, C.ink);
-    g.rect(ox + 2, oy + 12, 3, 4, C.ink);
-    g.rect(ox + 2, oy + 13, 2, 2, C.coat);
-    g.rect(ox + 0, oy + 11, 2, 3, C.skin);
-    g.set(ox + 0, oy + 11, C.white);
-    g.set(ox + 1, oy + 13, C.skinD);
-  } else if (armL === "up" || armL === "wave") {
-    g.rect(ox + 1, oy + 10, 4, 4, C.ink);
-    g.rect(ox + 2, oy + 12, 3, 2, C.coat);
-    g.rect(ox + 2, oy + 10, 2, 2, C.skin);
-  } else if (armL === "clap") {
-    g.rect(ox + 4, oy + 13, 5, 4, C.ink);
-    g.rect(ox + 5, oy + 14, 2, 2, C.coat);
-    g.rect(ox + 7, oy + 14, 2, 2, C.skin);
-  } else if (armL === "hold") {
-    g.rect(ox + 3, oy + 13, 4, 4, C.ink);
-    g.rect(ox + 4, oy + 14, 2, 2, C.coat);
-    g.rect(ox + 5, oy + 14, 2, 2, C.skin);
-  } else {
-    g.rect(ox + 3, oy + 13, 3, 4, C.ink);
-    g.rect(ox + 4, oy + 14, 2, 2, C.coat);
-    g.set(ox + 3, oy + 15, C.shirt);
-    g.set(ox + 4, oy + 16, C.shirtD);
-  }
-  if (armband) {
-    g.rect(ox + 3, oy + 14, 3, 1, C.red);
-    g.set(ox + 4, oy + 14, C.redL);
-  }
-
-  // 右手
-  if (armR === "grab") {
-    // 向右外張的抓握手掌
-    g.rect(ox + 16, oy + 10, 4, 5, C.ink);
-    g.rect(ox + 14, oy + 12, 3, 4, C.ink);
-    g.rect(ox + 15, oy + 13, 2, 2, C.coat);
-    g.rect(ox + 17, oy + 11, 2, 3, C.skin);
-    g.set(ox + 18, oy + 11, C.white);
-    g.set(ox + 17, oy + 13, C.skinD);
-  } else if (armR === "up") {
-    g.rect(ox + 14, oy + 10, 4, 4, C.ink);
-    g.rect(ox + 14, oy + 12, 3, 2, C.coat);
-    g.rect(ox + 15, oy + 10, 2, 2, C.skin);
-  } else if (armR === "clap") {
-    g.rect(ox + 10, oy + 13, 5, 4, C.ink);
-    g.rect(ox + 12, oy + 14, 2, 2, C.coat);
-    g.rect(ox + 10, oy + 14, 2, 2, C.skin);
-  } else if (armR === "hold") {
-    g.rect(ox + 12, oy + 13, 4, 4, C.ink);
-    g.rect(ox + 13, oy + 14, 2, 2, C.coat);
-    g.rect(ox + 12, oy + 14, 2, 2, C.skin);
-  } else if (armR === "pen") {
-    // 舉起發光手燈（完整留白給白光暈）
-    g.rect(ox + 16, oy + 4, 4, 9, C.ink);
-    g.rect(ox + 17, oy + 5, 2, 6, penColor);
-    g.set(ox + 17, oy + 5, C.white);
-    g.set(ox + 18, oy + 6, "#fef08a");
-    g.rect(ox + 17, oy + 11, 2, 2, C.slateL);
-    g.rect(ox + 14, oy + 12, 4, 4, C.ink);
-    g.rect(ox + 14, oy + 13, 2, 2, C.coat);
-    g.rect(ox + 16, oy + 13, 2, 2, C.skin);
-  } else {
-    g.rect(ox + 13, oy + 13, 3, 4, C.ink);
-    g.rect(ox + 13, oy + 14, 2, 2, C.coat);
-    g.set(ox + 15, oy + 15, C.shirt);
-    g.set(ox + 14, oy + 16, C.shirtD);
-  }
-
-  // 6. 頭飾（糾察帽／藍玫瑰／耳機）
-  if (hat === "cap") {
-    g.rect(ox + 4, oy - 1, 11, 3, C.ink);
-    g.rect(ox + 5, oy + 0, 9, 2, C.legH);
-    g.rect(ox + 2, oy + 2, 15, 2, C.ink);
-    g.rect(ox + 3, oy + 2, 13, 1, C.red);
-    g.rect(ox + 8, oy - 2, 3, 2, C.ink);
-    g.set(ox + 9, oy - 1, C.red);
-  } else if (hat === "rose") {
-    g.rect(ox + 2, oy + 0, 5, 5, C.ink);
-    g.set(ox + 1, oy + 2, C.greenL);
-    g.set(ox + 7, oy + 1, C.green);
-    g.rect(ox + 3, oy + 1, 3, 3, "#1d4ed8");
-    g.rect(ox + 3, oy + 1, 2, 2, C.cyan);
-    g.set(ox + 4, oy + 2, C.cyanXL);
-  } else if (hat === "phones") {
-    g.rect(ox + 4, oy - 1, 11, 1, C.dark);
-    g.rect(ox + 2, oy + 0, 2, 2, C.dark);
-    g.rect(ox + 15, oy + 0, 2, 2, C.dark);
-    g.rect(ox + 1, oy + 5, 3, 5, C.dark);
-    g.rect(ox + 15, oy + 5, 3, 5, C.dark);
-    g.rect(ox + 2, oy + 6, 1, 3, C.cyan);
-    g.rect(ox + 16, oy + 6, 1, 3, C.cyan);
+  // 三角形斜邊加深色分隔線，確保與後方道具層次分明
+  for (let i = 0; i <= size; i++) {
+    g.set(ox + i, oy + (size - i), P.ink);
   }
 }
 
-// ── 左上角精準像素游標箭頭（熱點 1,1） ──
-function drawArrow(g, ax = 1, ay = 1, fill = C.cyan, accent = C.white) {
-  const rows = [
-    [0, 1],
-    [0, 2],
-    [0, 3],
-    [0, 4],
-    [0, 5],
-    [0, 6],
-    [0, 7],
-    [0, 8],
-    [0, 5],
-    [0, 3],
-    [0, 2]
+// ── 共用元件 2：標準立體 16-bit 藍玫瑰（含波浪花瓣外緣、螺旋花心與綠葉） ──
+function drawBlueRose(g, cx, cy, scale = 1, withStem = true) {
+  if (withStem) {
+    const sx = cx + Math.round(4 * scale), sy = cy + Math.round(4 * scale);
+    const ex = cx + Math.round(11 * scale), ey = cy + Math.round(11 * scale);
+    g.line(sx, sy, ex, ey, P.tealD, scale >= 1 ? 1 : 0);
+    g.line(sx, sy, ex, ey, P.teal, 0);
+    if (scale >= 0.85) {
+      // 雙片翡翠青玫瑰葉
+      g.rect(cx + Math.round(7 * scale), cy + Math.round(5 * scale), 4, 2, P.tealL);
+      g.rect(cx + Math.round(8 * scale), cy + Math.round(7 * scale), 3, 1, P.teal);
+      g.rect(cx + Math.round(4 * scale), cy + Math.round(8 * scale), 2, 4, P.teal);
+      g.rect(cx + Math.round(6 * scale), cy + Math.round(9 * scale), 1, 3, P.tealD);
+    } else {
+      g.rect(cx + 5, cy + 4, 3, 2, P.tealL);
+      g.rect(cx + 3, cy + 6, 2, 3, P.teal);
+    }
+  }
+  // 多瓣立體花冠（五角波浪外瓣，避免單純圓形像棒棒糖）
+  const rOut = 6.6 * scale;
+  g.disc(cx, cy, rOut, P.navy);
+  const o = Math.round(5 * scale);
+  const p = Math.max(3, Math.round(4 * scale));
+  // 外層五瓣突出花瓣
+  g.rect(cx - o - 1, cy - o - 1, p, p, P.royal); g.set(cx - o - 1, cy - o - 1, P.cyanL);
+  g.rect(cx + 2, cy - o - 2, p, Math.max(3, p - 1), P.royal); g.set(cx + 2 + p - 1, cy - o - 1, P.blue);
+  g.rect(cx + o - 1, cy, p, p, P.navy); g.rect(cx + o, cy + 1, Math.max(2, p - 2), Math.max(2, p - 2), P.royal);
+  g.rect(cx - o - 2, cy, p, p, P.royal); g.set(cx - o - 1, cy + p - 1, P.blue);
+  g.rect(cx - 2, cy + o - 1, p + 1, Math.max(3, p - 1), P.navy);
+  g.rect(cx - 1, cy + o, Math.max(2, p - 1), Math.max(2, p - 2), P.royal);
+  // 中層亮藍花瓣
+  g.disc(cx, cy - 0.5, 4.6 * scale, P.blue);
+  g.disc(cx, cy - 0.5, 3.4 * scale, P.cyan);
+  // 經典螺旋玫瑰花心紋路
+  const s = scale >= 0.9 ? 1 : 0.78;
+  const spiral = [
+    [-2, -2], [-1, -3], [1, -3], [2, -2],
+    [3, 0], [2, 2], [0, 3], [-2, 3],
+    [-3, 1], [-3, -1]
   ];
-  // 黑色外框
-  for (let r = 0; r < rows.length; r++) {
-    const [s, e] = rows[r];
-    for (let c = s; c <= e; c++) g.set(ax + c, ay + r, C.ink);
-  }
-  // 內部填色
-  for (let r = 1; r <= 7; r++) {
-    for (let c = 1; c < rows[r][1]; c++) {
-      g.set(ax + c, ay + r, c === 1 && r <= 5 ? accent : fill);
-    }
-  }
-  g.set(ax + 1, ay + 8, fill);
-  g.set(ax + 1, ay + 9, fill);
-  // 小尾巴
-  g.rect(ax + 4, ay + 8, 2, 2, C.ink);
-  g.rect(ax + 5, ay + 9, 2, 2, C.ink);
-  g.set(ax + 4, ay + 8, fill);
-  g.set(ax + 5, ay + 9, fill);
+  for (const [dx, dy] of spiral) g.set(cx + Math.round(dx * s), cy + Math.round(dy * s), P.navy);
+  // 內瓣與亮晶高光
+  g.rect(cx - 1, cy - 1, 2, 2, P.cyanL);
+  g.set(cx - 1, cy - 1, P.white);
+  g.set(cx, cy, P.cyanXL);
+  g.set(cx - Math.round(4 * s), cy - Math.round(4 * s), P.cyanL);
+  g.set(cx + Math.round(3 * s), cy - Math.round(4 * s), P.cyanL);
 }
 
-// ── 定義 15 種動作游標 ──
+// ── 共用元件 3：官方 Hibana「大進化！割とデカいかも？！キラキラペンライト」 ──
+// 實物特徵：上方為鑽石切面梯形透明水晶罩（內含閃亮亮粉與立體玫瑰）＋標誌波浪銀白花托領口＋霧黑細長握把＋藍色薔薇電源鍵＋黑色手腕掛繩
+function drawHibanaPenlight(g) {
+  // 1. 霧黑細長圓筒握把（從花托 14,14 延伸至尾端 27,27）
+  g.line(15, 15, 27, 27, P.black, 2);
+  g.line(16, 16, 26, 26, P.charcoal, 1);
+  // 握把微立體高光（左上方受光）
+  g.line(17, 15, 26, 24, P.slate, 0);
+  // 招牌藍色薔薇電源鍵（握把偏上方正面）
+  g.rect(18, 18, 2, 2, P.royal);
+  g.set(18, 18, P.cyan);
+  g.set(19, 19, P.cyanL);
+  // 尾端側邊黑色手腕掛繩（實物掛在握把下段右側）
+  g.line(23, 26, 20, 29, P.charcoal, 0);
+  g.line(20, 29, 18, 28, P.slate, 0);
+  g.line(18, 28, 20, 26, P.charcoal, 0);
+  g.set(22, 26, P.slateM); // 掛繩金屬小環
+
+  // 2. 標誌性波浪斜切銀白花托領口（連接水晶罩與黑握把，兩側略外擴）
+  g.line(10, 17, 17, 10, P.slateL, 1);
+  g.line(11, 17, 17, 11, P.white, 0);
+  g.line(12, 17, 17, 12, P.silver, 0);
+  // 花托中央向下微凹 V 型波浪弧（實物靈魂特徵！）
+  g.set(14, 15, P.black);
+  g.set(15, 14, P.black);
+  g.set(15, 15, P.charcoal);
+
+  // 3. 鑽石切面梯形透明水晶罩（斜 45° 朝左上延伸，頂端有梯形斜角削頂）
+  // 多邊形座標：頂端平削(3,6)-(6,3) → 寬肩(10,2) & (2,10) → 收窄至花托(16,10) & (10,16)
+  const prism = [
+    [3, 6], [6, 3], [11, 2], [16, 9],
+    [15, 11], [11, 15], [9, 16], [2, 11]
+  ];
+  g.poly(prism, P.ice);
+  // 左上受光面（冰白透明折射）
+  const topFacet = [[3, 6], [6, 3], [11, 2], [9, 7], [7, 9], [2, 11]];
+  g.poly(topFacet, P.cyanXL);
+  // 右下背光切面（微藍水晶折射）
+  const botFacet = [[11, 15], [15, 11], [16, 9], [11, 8], [8, 11], [9, 16]];
+  g.poly(botFacet, P.cyanL);
+  // 水晶稜線切面線條（展現鑽石立體感）
+  g.line(6, 3, 12, 9, P.white, 0);
+  g.line(3, 6, 9, 12, P.white, 0);
+  g.line(11, 2, 10, 7, P.cyan, 0);
+  g.line(2, 11, 7, 10, P.cyan, 0);
+
+  // 4. 水晶罩內部的立體藍玫瑰（花苞＋斜莖＋兩片葉）
+  g.line(10, 10, 13, 13, P.royal, 0); // 花莖
+  g.set(10, 12, P.teal);              // 左葉
+  g.set(12, 10, P.teal);              // 右葉
+  // 玫瑰花苞（位於水晶罩中心偏上 7..10, 7..10）
+  g.rect(7, 7, 4, 4, P.royal);
+  g.rect(7, 7, 3, 3, P.cyan);
+  g.set(8, 8, P.white);
+  g.set(9, 7, P.navy);
+  g.set(7, 9, P.navy);
+  g.set(9, 9, P.blue);
+
+  // 5. キラキラ閃亮亮粉＋左上燈尖星芒（熱點 3,3）
+  g.set(5, 4, P.white);
+  g.set(11, 5, P.white);
+  g.set(5, 11, P.white);
+  g.set(13, 8, P.cyanXL);
+  g.set(3, 3, P.goldL);
+  g.set(3, 2, P.gold);
+  g.set(2, 3, P.gold);
+}
+
+// ── 定義全套 15 種 16-bit 像素道具游標 ──
 const CURSORS = [
   {
     id: "default",
     css: "default",
-    zh: "預設指標",
-    en: "Default",
-    desc: "經典酷臉 Ado ＋ 左上角藍白像素箭頭",
-    hot: [1, 1],
+    zh: "預設指標（藍玫瑰＋左上三角）",
+    en: "Default (Blue Rose + Pointer Triangle)",
+    desc: "左上角銳利青白指標三角形（熱點 2,2）＋ 盛開 16-bit 藍玫瑰",
+    hot: [2, 2],
     draw(g) {
-      drawAdo(g, 11, 7, { face: "cool", armL: "down", armR: "down" });
-      drawArrow(g, 1, 1, C.cyan, C.white);
-      g.addHalo();
+      drawBlueRose(g, 15, 15, 0.9, true);
+      drawCornerTri(g, 2, 2, 7);
+      g.addOutline(P.ink);
+      g.addOutline(P.halo);
     }
   },
   {
     id: "pointer",
     css: "pointer",
-    zh: "連結點選（舉手燈）",
-    en: "Pointer (Penlight)",
-    desc: "開心 Ado 左手斜舉發光青藍手燈，燈尖即點擊熱點",
-    hot: [3, 2],
+    zh: "連結點選（Hibana 官方手燈）",
+    en: "Pointer (Hibana Penlight)",
+    desc: "依 Hibana キラキラ手燈實物繪製：鑽石切面水晶罩＋內嵌藍玫瑰＋銀白波浪領口＋霧黑握把與掛繩",
+    hot: [3, 3],
     draw(g) {
-      drawAdo(g, 10, 7, { face: "happy", armL: "up", armR: "down" });
-      // 斜向青藍手燈指向左上 (3,2)
-      const blade = [[3, 2], [4, 3], [5, 4], [6, 5], [7, 6], [8, 7], [9, 8], [10, 9]];
-      for (const [x, y] of blade) {
-        g.rect(x - 1, y - 1, 3, 3, C.ink);
-      }
-      for (let i = 0; i < blade.length; i++) {
-        const [x, y] = blade[i];
-        g.set(x, y, i < 6 ? C.cyan : C.shirtD);
-        if (i < 5) g.set(x + 1, y, C.cyanL);
-      }
-      g.set(3, 2, C.white);
-      // 燈尖星光
-      g.set(1, 4, C.gold); g.set(5, 1, C.gold);
-      g.addHalo();
+      drawHibanaPenlight(g);
+      g.addOutline(P.ink);
+      g.addOutline(P.halo);
     }
   },
   {
     id: "text",
     css: "text",
-    zh: "文字輸入（筆記本）",
-    en: "Text (I-Beam)",
-    desc: "左側高對比像素 I-Beam ＋ 抱著筆記本專注看的 Ado",
-    hot: [4, 15],
+    zh: "文字輸入（藍玫瑰花莖 I-Beam）",
+    en: "Text (Rose Stem I-Beam)",
+    desc: "高對比青藍像素 I-Beam，頂端點綴迷你藍玫瑰花苞與中央對齊線",
+    hot: [16, 16],
     draw(g) {
-      // 左側清晰 I-beam（中心 x=4, y=7..23）
-      g.rect(1, 6, 7, 3, C.ink);
-      g.rect(3, 8, 3, 14, C.ink);
-      g.rect(1, 22, 7, 3, C.ink);
-      g.rect(2, 7, 5, 1, C.cyan);
-      g.rect(4, 8, 1, 14, C.white);
-      g.rect(2, 23, 5, 1, C.cyan);
-      // 右側抱筆記本的 Ado
-      drawAdo(g, 11, 7, { face: "cool", armL: "hold", armR: "hold" });
-      // 筆記本
-      g.rect(16, 20, 9, 7, C.ink);
-      g.rect(17, 21, 7, 5, "#0284c7");
-      g.rect(18, 21, 5, 5, C.shirt);
-      g.rect(19, 22, 3, 1, C.slate);
-      g.rect(19, 24, 3, 1, C.slate);
-      g.addHalo();
+      g.rect(11, 5, 10, 2, P.cyan);
+      g.rect(11, 25, 10, 2, P.cyan);
+      g.rect(15, 7, 2, 18, P.cyanL);
+      g.rect(16, 7, 1, 18, P.cyan);
+      // 頂端迷你藍玫瑰花苞
+      g.rect(14, 3, 4, 3, P.royal);
+      g.rect(15, 3, 2, 2, P.cyanL);
+      g.set(15, 3, P.white);
+      // 中央橫槓方便對齊文字行
+      g.rect(13, 16, 6, 1, P.cyanXL);
+      g.addOutline(P.ink);
+      g.addOutline(P.halo);
     }
   },
   {
     id: "grab",
     css: "grab",
-    zh: "可拖曳（張手準備）",
-    en: "Grab (Open)",
-    desc: "雙手向外張開準備抓起卡片的開心 Ado",
-    hot: [16, 16],
+    zh: "可拖曳（手套張開）",
+    en: "Grab (Open Glove)",
+    desc: "張開五指的經典像素白手套＋Ado 招牌藍領結袖口",
+    hot: [16, 14],
     draw(g) {
-      drawAdo(g, 6, 6, { face: "happy", armL: "grab", armR: "grab", legs: "step" });
-      // 雙手上方抓握動態小弧線
-      g.rect(3, 12, 2, 1, C.ink); g.set(3, 13, C.cyan);
-      g.rect(26, 12, 2, 1, C.ink); g.set(27, 13, C.cyan);
-      g.addHalo();
+      // 五根手指（中指略高）
+      g.rect(8, 12, 3, 7, P.silver); g.rect(9, 12, 1, 6, P.white);   // 拇指
+      g.rect(11, 6, 3, 10, P.white); g.set(13, 7, P.slateL);         // 食指
+      g.rect(15, 4, 3, 12, P.white); g.set(17, 5, P.slateL);         // 中指
+      g.rect(19, 6, 3, 10, P.white); g.set(21, 7, P.slateL);         // 無名指
+      g.rect(23, 9, 2, 8, P.silver); g.set(23, 9, P.white);          // 小指
+      // 手指縫線
+      g.rect(14, 8, 1, 7, P.ink);
+      g.rect(18, 7, 1, 8, P.ink);
+      g.rect(22, 9, 1, 6, P.ink);
+      // 手掌
+      g.rect(10, 14, 14, 8, P.white);
+      g.rect(11, 20, 12, 2, P.silver);
+      // 深藍西裝袖口＋招牌藍寶石領結點綴
+      g.rect(11, 22, 12, 5, P.charcoal);
+      g.rect(12, 23, 10, 3, P.navy);
+      g.rect(15, 23, 4, 3, P.cyan);
+      g.set(16, 24, P.cyanXL); g.set(17, 24, P.white);
+      g.addOutline(P.ink);
+      g.addOutline(P.halo);
     }
   },
   {
     id: "grabbing",
     css: "grabbing",
-    zh: "拖曳中（緊抱唱片）",
-    en: "Grabbing (Vinyl)",
-    desc: "緊緊抱住黑膠唱片搬運中的 Ado",
+    zh: "拖曳中（Ado 黑膠唱片）",
+    en: "Grabbing (Vinyl Record)",
+    desc: "反光音紋黑膠唱片 Vinyl ＋ 中央 Ado 青藍圓標",
     hot: [16, 16],
     draw(g) {
-      drawAdo(g, 6, 6, { face: "cool", armL: "hold", armR: "hold", legs: "jump" });
-      // 圓潤黑膠唱片（去四角呈圓形）
-      g.rect(12, 17, 7, 9, C.dark);
-      g.rect(11, 18, 9, 7, C.dark);
-      g.rect(10, 19, 11, 5, C.dark);
-      g.rect(12, 19, 7, 5, "#1e293b");
-      g.rect(13, 18, 5, 7, "#1e293b");
-      // 唱片亮光弧線與青藍圓標
-      g.set(12, 19, C.slateL); g.set(13, 18, C.slate);
-      g.rect(14, 20, 3, 3, C.cyan);
-      g.set(15, 21, C.dark);
-      // 緊握在唱片兩側的雙手
-      g.rect(9, 20, 3, 3, C.ink); g.rect(10, 21, 2, 1, C.skin);
-      g.rect(19, 20, 3, 3, C.ink); g.rect(19, 21, 2, 1, C.skin);
-      g.addHalo();
+      g.disc(16, 16, 11.2, P.slateD);
+      g.ring(16, 16, 8.2, 9.2, "#293548");
+      g.ring(16, 16, 6.2, 7.1, "#293548");
+      // 唱片斜向反光弧
+      g.set(10, 10, P.slateM); g.set(11, 9, P.slateM); g.set(12, 8, P.slateL);
+      g.set(22, 22, P.slate); g.set(21, 23, P.slate);
+      // 中央青藍圓標
+      g.disc(16, 16, 4.6, P.royal);
+      g.disc(16, 16, 3.6, P.cyan);
+      g.set(14, 14, P.cyanXL); g.set(15, 13, P.cyanL);
+      g.rect(15, 15, 2, 2, P.ink);
+      g.addOutline(P.ink);
+      g.addOutline(P.halo);
     }
   },
   {
     id: "wait",
     css: "wait",
-    zh: "載入忙碌（戴耳機）",
-    en: "Wait (Headphones)",
-    desc: "戴著發光耳機聽音樂等待中，頭頂浮動金藍音符",
+    zh: "載入忙碌（Ado Box 鳥籠）",
+    en: "Wait (Ado Box Birdcage)",
+    desc: "演唱會經典黑色鐵籠 Ado Box ＋ 籠內發光金青音符",
     hot: [16, 16],
     draw(g) {
-      drawAdo(g, 6, 7, { face: "happy", armL: "down", armR: "down", hat: "phones" });
-      // 右上深框金音符（深淺底都高對比）
-      g.rect(24, 2, 6, 4, C.ink); g.rect(24, 5, 3, 4, C.ink); g.rect(22, 7, 5, 4, C.ink);
-      g.rect(25, 3, 4, 1, C.gold); g.rect(25, 4, 1, 4, C.gold);
-      g.rect(23, 8, 3, 2, C.gold); g.set(23, 8, C.white);
-      // 左上深框青音符 ♪（旗標朝右）
-      g.rect(3, 3, 5, 3, C.ink); g.rect(3, 5, 3, 4, C.ink); g.rect(1, 7, 5, 4, C.ink);
-      g.rect(4, 4, 3, 1, C.cyan); g.rect(4, 5, 1, 3, C.cyan);
-      g.rect(2, 8, 3, 2, C.cyan); g.set(2, 8, C.cyanXL);
-      g.addHalo();
+      // 頂端吊環
+      g.rect(15, 2, 2, 2, P.slateM);
+      // 拱頂與籠身底色
+      g.rect(11, 5, 10, 2, P.navy);
+      g.rect(9, 7, 14, 3, P.navy);
+      g.rect(8, 10, 16, 16, P.slateD);
+      g.rect(10, 11, 12, 13, "#0c4a6e");
+      // 籠內發光雙音符 ♫
+      g.rect(14, 11, 6, 2, P.gold);
+      g.rect(14, 13, 1, 7, P.gold);
+      g.rect(19, 13, 1, 6, P.cyanL);
+      g.rect(12, 19, 3, 2, P.goldL);
+      g.rect(17, 18, 3, 2, P.cyanL);
+      // 鐵籠柵欄
+      g.rect(8, 10, 1, 16, P.ink);
+      g.rect(23, 10, 1, 16, P.ink);
+      g.rect(11, 6, 1, 20, P.ink);
+      g.rect(20, 6, 1, 20, P.ink);
+      g.rect(9, 14, 14, 1, P.ink);
+      g.rect(11, 5, 10, 1, P.ink);
+      // 底座
+      g.rect(7, 26, 18, 2, P.ink);
+      g.rect(8, 26, 16, 1, P.slate);
+      g.addOutline(P.ink);
+      g.addOutline(P.halo);
     }
   },
   {
     id: "progress",
     css: "progress",
-    zh: "背景處理（箭頭＋揮手燈）",
-    en: "Progress (Arrow + Lightstick)",
-    desc: "左上像素箭頭可正常點擊 ＋ 右側揮動金色手燈的 Ado",
-    hot: [1, 1],
+    zh: "背景處理（三角指標＋音符）",
+    en: "Progress (Pointer + Music Notes)",
+    desc: "左上角指標三角形可正常點擊 ＋ 右下發光雙音符與星芒",
+    hot: [2, 2],
     draw(g) {
-      drawAdo(g, 10, 7, { face: "happy", armL: "down", armR: "pen", penColor: C.gold });
-      drawArrow(g, 1, 1, C.cyan, C.white);
-      // 燈尖應援星點
-      g.set(25, 9, C.ink); g.set(25, 10, C.cyan);
-      g.set(29, 8, C.ink); g.set(29, 9, C.goldD);
-      g.addHalo();
+      // 右下雙八分音符 ♫（青金雙色）
+      g.rect(14, 11, 12, 3, P.gold);
+      g.rect(14, 12, 12, 1, P.goldL);
+      g.rect(14, 14, 2, 10, P.gold);
+      g.rect(24, 14, 2, 9, P.cyan);
+      g.rect(10, 22, 6, 4, P.gold); g.rect(11, 23, 2, 1, P.white);
+      g.rect(20, 20, 6, 4, P.cyan); g.rect(21, 21, 2, 1, P.cyanXL);
+      // 右上星芒
+      g.set(27, 7, P.goldL); g.set(27, 6, P.gold); g.set(27, 8, P.gold);
+      g.set(26, 7, P.gold); g.set(28, 7, P.gold);
+      drawCornerTri(g, 2, 2, 7);
+      g.addOutline(P.ink);
+      g.addOutline(P.halo);
     }
   },
   {
     id: "help",
     css: "help",
-    zh: "說明求助（問號）",
-    en: "Help (?)",
-    desc: "左上像素箭頭 ＋ 旁邊冒出金黃問號徽章的 Ado",
-    hot: [1, 1],
+    zh: "說明求助（三角＋藍蝴蝶結 ?）",
+    en: "Help (Blue Bow + ?)",
+    desc: "左上角指標三角形 ＋ Ado 招牌藍蝴蝶結與金黃問號",
+    hot: [2, 2],
     draw(g) {
-      drawAdo(g, 10, 8, { face: "cool", armL: "down", armR: "up" });
-      drawArrow(g, 1, 1, C.cyan, C.white);
-      // 右上圓角深藍問號徽章
-      g.rect(24, 1, 5, 9, C.ink);
-      g.rect(23, 2, 7, 7, C.ink);
-      g.rect(24, 2, 5, 7, C.hairD);
-      g.rect(25, 2, 3, 1, C.gold);
-      g.set(28, 3, C.gold);
-      g.rect(26, 4, 2, 1, C.gold);
-      g.set(26, 5, C.gold);
-      g.set(26, 7, C.gold);
-      g.addHalo();
+      // 中央偏右金黃問號 ?
+      g.rect(14, 6, 8, 2, P.gold); g.rect(15, 6, 6, 1, P.goldL);
+      g.rect(13, 8, 2, 2, P.gold);
+      g.rect(21, 8, 2, 4, P.gold);
+      g.rect(17, 11, 5, 2, P.gold);
+      g.rect(17, 13, 2, 3, P.gold);
+      g.rect(17, 17, 2, 2, P.goldL);
+      // 下方 Ado 招牌藍蝴蝶結
+      g.rect(10, 21, 5, 5, P.royal); g.rect(11, 22, 3, 3, P.cyan); g.set(11, 22, P.cyanXL);
+      g.rect(21, 21, 5, 5, P.royal); g.rect(22, 22, 3, 3, P.cyan); g.set(24, 22, P.cyanL);
+      g.rect(15, 22, 6, 3, P.blue); g.rect(16, 22, 4, 2, P.cyanL); g.set(17, 22, P.white);
+      // 蝴蝶結垂帶
+      g.rect(14, 25, 2, 3, P.royal); g.set(14, 27, P.cyan);
+      g.rect(20, 25, 2, 3, P.royal); g.set(21, 27, P.cyan);
+      drawCornerTri(g, 2, 2, 7);
+      g.addOutline(P.ink);
+      g.addOutline(P.halo);
     }
   },
   {
     id: "not-allowed",
     css: "not-allowed",
-    zh: "禁止不可點（糾察 Ado）",
-    en: "Not Allowed (Ban)",
-    desc: "戴糾察帽＋紅袖章搖頭制止 ＋ 紅色圓形禁止標誌",
+    zh: "禁止不可點（荊棘禁止環）",
+    en: "Not Allowed (Thorn Ban Ring)",
+    desc: "高對比深紅禁止環 ⊘ ＋ 四向突刺玫瑰荊棘",
     hot: [16, 16],
     draw(g) {
-      drawAdo(g, 4, 8, { face: "shout", armL: "up", armR: "down", hat: "cap", armband: true });
-      // 右上圓形紅色禁止標誌 ⊘（去除四角成圓形）
-      g.rect(22, 2, 5, 9, C.ink);
-      g.rect(21, 3, 7, 7, C.ink);
-      g.rect(20, 4, 9, 5, C.ink);
-      // 紅環
-      g.rect(22, 3, 5, 7, C.red);
-      g.rect(21, 4, 7, 5, C.red);
-      // 內部深色圓洞 + 斜槓
-      g.rect(23, 4, 3, 5, C.dark);
-      g.rect(22, 5, 5, 3, C.dark);
-      for (let i = 0; i < 5; i++) g.set(22 + i, 4 + i, C.red);
-      g.addHalo();
+      g.ring(16, 16, 7.2, 10.5, P.red);
+      g.ring(16, 16, 9.2, 10.5, P.redD);
+      g.set(11, 8, P.redL); g.set(12, 7, P.redL); g.set(13, 7, P.redL);
+      g.line(9, 9, 23, 23, P.red, 1);
+      g.line(10, 9, 23, 22, P.redL, 0);
+      // 四向玫瑰荊棘刺
+      g.rect(15, 4, 2, 2, P.ink); g.set(16, 3, P.tealD);
+      g.rect(15, 26, 2, 2, P.ink); g.set(16, 28, P.tealD);
+      g.rect(4, 15, 2, 2, P.ink); g.set(3, 16, P.tealD);
+      g.rect(26, 15, 2, 2, P.ink); g.set(28, 16, P.tealD);
+      g.addOutline(P.ink);
+      g.addOutline(P.halo);
     }
   },
   {
     id: "zoom-in",
     css: "zoom-in",
-    zh: "放大搜尋（放大鏡）",
-    en: "Zoom In (Magnifier)",
-    desc: "左上發光放大鏡（含 + 號）＋ 仔細觀察的 Ado",
-    hot: [7, 7],
+    zh: "放大搜尋（藍晶放大鏡）",
+    en: "Zoom In (Crystal Magnifier)",
+    desc: "藍光晶鏡放大鏡（含 + 號，熱點位於鏡心 12,12）＋ 霧黑手燈握把",
+    hot: [12, 12],
     draw(g) {
-      drawAdo(g, 12, 8, { face: "cool", armL: "hold", armR: "down" });
-      // 像素放大鏡（中心 7,7）
-      g.rect(4, 2, 7, 11, C.ink);
-      g.rect(2, 4, 11, 7, C.ink);
-      g.rect(3, 3, 9, 9, C.ink);
-      g.rect(4, 4, 7, 7, C.cyanL);
-      g.rect(4, 4, 3, 2, C.cyanXL);
-      // 內嵌 + 號
-      g.rect(5, 7, 5, 1, C.ink);
-      g.rect(7, 5, 1, 5, C.ink);
-      // 握把
-      g.rect(11, 11, 3, 3, C.ink);
-      g.rect(13, 13, 3, 3, C.ink);
-      g.set(12, 12, C.slateL);
-      g.set(14, 14, C.slate);
-      g.addHalo();
+      // 斜向霧黑握把（右下）
+      g.line(18, 18, 26, 26, P.black, 2);
+      g.line(19, 19, 25, 25, P.slate, 0);
+      // 銀色鏡框＋透明青藍鏡面（圓心 12,12）
+      g.disc(12, 12, 8.6, P.slateL);
+      g.disc(12, 12, 7.2, P.royal);
+      g.disc(12, 12, 6.2, P.cyanL);
+      g.disc(10, 10, 3.2, P.cyanXL);
+      g.rect(8, 8, 2, 2, P.white);
+      // 中央深藍加號 +
+      g.rect(9, 12, 7, 1, P.ink);
+      g.rect(12, 9, 1, 7, P.ink);
+      g.addOutline(P.ink);
+      g.addOutline(P.halo);
     }
   },
   {
     id: "move",
     css: "move",
-    zh: "移動（跳躍四向箭頭）",
-    en: "Move (Jump 4-Way)",
-    desc: "興奮跳躍的 Ado ＋ 上下左右高對比四向像素箭頭",
+    zh: "移動（藍玫瑰四向羅盤）",
+    en: "Move (Blue Rose 4-Way)",
+    desc: "中央藍玫瑰花心 ＋ 上下左右四向高對比箭頭",
     hot: [16, 16],
     draw(g) {
-      drawAdo(g, 6, 6, { face: "happy", armL: "up", armR: "up", legs: "jump" });
-      // 上箭頭（深框＋青填）
-      g.rect(14, 1, 3, 1, C.ink); g.rect(13, 2, 5, 1, C.ink); g.rect(12, 3, 7, 2, C.ink);
-      g.set(15, 2, C.cyanL); g.rect(14, 3, 3, 1, C.cyan);
+      // 十字軸線
+      g.rect(15, 6, 3, 21, P.royal);
+      g.rect(6, 15, 21, 3, P.royal);
+      g.rect(16, 6, 1, 21, P.cyan);
+      g.rect(6, 16, 21, 1, P.cyan);
+      // 上箭頭
+      g.set(16, 3, P.white); g.rect(15, 4, 3, 1, P.cyanXL); g.rect(14, 5, 5, 1, P.cyanL); g.rect(13, 6, 7, 2, P.cyan);
       // 下箭頭
-      g.rect(12, 27, 7, 2, C.ink); g.rect(13, 29, 5, 1, C.ink); g.rect(14, 30, 3, 1, C.ink);
-      g.rect(14, 28, 3, 1, C.cyan); g.set(15, 29, C.cyanL);
+      g.rect(13, 25, 7, 2, P.cyan); g.rect(14, 27, 5, 1, P.cyanL); g.rect(15, 28, 3, 1, P.cyanXL); g.set(16, 29, P.white);
       // 左箭頭
-      g.rect(1, 15, 1, 3, C.ink); g.rect(2, 14, 1, 5, C.ink); g.rect(3, 13, 2, 7, C.ink);
-      g.set(2, 16, C.cyanL); g.rect(3, 15, 1, 3, C.cyan);
+      g.set(3, 16, P.white); g.rect(4, 15, 1, 3, P.cyanXL); g.rect(5, 14, 1, 5, P.cyanL); g.rect(6, 13, 2, 7, P.cyan);
       // 右箭頭
-      g.rect(27, 13, 2, 7, C.ink); g.rect(29, 14, 1, 5, C.ink); g.rect(30, 15, 1, 3, C.ink);
-      g.rect(28, 15, 1, 3, C.cyan); g.set(29, 16, C.cyanL);
-      g.addHalo();
+      g.rect(25, 13, 2, 7, P.cyan); g.rect(27, 14, 1, 5, P.cyanL); g.rect(28, 15, 1, 3, P.cyanXL); g.set(29, 16, P.white);
+      // 中央迷你藍玫瑰菱芯
+      g.disc(16, 16, 4.2, P.navy);
+      g.disc(16, 16, 3.0, P.blue);
+      g.rect(15, 15, 3, 3, P.cyan);
+      g.set(15, 15, P.white); g.set(17, 17, P.navy);
+      g.addOutline(P.ink);
+      g.addOutline(P.halo);
     }
   },
   {
     id: "crosshair",
     css: "crosshair",
-    zh: "精準選取（墨鏡瞄準）",
-    en: "Crosshair (Cool Shades)",
-    desc: "左上清晰準星（熱點 7,7）＋ 戴酷炫墨鏡的 Ado",
-    hot: [7, 7],
+    zh: "精準選取（舞台追光準星）",
+    en: "Crosshair (Stage Spotlight)",
+    desc: "演唱會舞台追光燈準星（熱點中心 16,16 紅光精準點）",
+    hot: [16, 16],
     draw(g) {
-      drawAdo(g, 12, 8, { face: "sunglasses", armL: "down", armR: "down" });
-      // 左上準星（中心 7,7）
-      g.rect(6, 1, 3, 5, C.ink); g.rect(7, 2, 1, 3, C.cyan);
-      g.rect(6, 9, 3, 5, C.ink); g.rect(7, 10, 1, 3, C.cyan);
-      g.rect(1, 6, 5, 3, C.ink); g.rect(2, 7, 3, 1, C.cyan);
-      g.rect(9, 6, 5, 3, C.ink); g.rect(10, 7, 3, 1, C.cyan);
-      g.set(7, 7, C.red);
-      g.addHalo();
+      // 外環細圓（四角斷開成狙擊／追光感）
+      g.ring(16, 16, 7.6, 8.8, P.cyanL);
+      g.rect(14, 6, 5, 4, null);
+      g.rect(14, 23, 5, 4, null);
+      g.rect(6, 14, 4, 5, null);
+      g.rect(23, 14, 4, 5, null);
+      // 四向準星刻度
+      g.rect(15, 3, 3, 8, P.royal); g.rect(16, 3, 1, 8, P.cyanXL);
+      g.rect(15, 22, 3, 8, P.royal); g.rect(16, 22, 1, 8, P.cyanXL);
+      g.rect(3, 15, 8, 3, P.royal); g.rect(3, 16, 8, 1, P.cyanXL);
+      g.rect(22, 15, 8, 3, P.royal); g.rect(22, 16, 8, 1, P.cyanXL);
+      // 中心精準熱點（16,16）
+      g.rect(15, 15, 3, 3, P.red);
+      g.set(16, 16, P.white);
+      g.addOutline(P.ink);
+      g.addOutline(P.halo);
     }
   },
   {
     id: "sing",
     css: "pointer",
-    zh: "大合唱應援（麥克風）",
-    en: "Cheer: Sing (Mic)",
-    desc: "高舉舞台麥克風熱情大喊唱歌 ＋ 掛繩與漂浮音符",
-    hot: [4, 4],
+    zh: "應援大合唱（復古舞台麥克風）",
+    en: "Cheer: Sing (Stage Mic)",
+    desc: "斜 45° 金屬網頭舞台麥克風 ＋ 青藍發光音波",
+    hot: [5, 5],
     draw(g) {
-      drawAdo(g, 10, 7, { face: "shout", armL: "up", armR: "down", lanyard: true });
-      // 麥克風握把斜向連接到左手 (11,17)
-      const stem = [[6, 7], [7, 8], [8, 9], [9, 10], [10, 11], [11, 13], [11, 15]];
-      for (const [x, y] of stem) g.rect(x - 1, y - 1, 3, 3, C.ink);
-      for (let i = 0; i < 5; i++) g.set(stem[i][0], stem[i][1], i === 0 ? C.cyan : C.slate);
-      g.set(10, 12, C.slate); g.set(11, 14, C.slate);
-      // 麥克風圓頭（指向左上 4,4）
-      g.rect(3, 2, 4, 6, C.ink);
-      g.rect(2, 3, 6, 4, C.ink);
-      g.rect(3, 3, 4, 4, C.slateL);
-      g.set(4, 3, C.white); g.set(3, 4, C.white);
-      g.set(6, 5, C.cyan); g.set(5, 6, C.slate);
-      // 漂浮深框紫音符 ♪（旗標朝右）與右側青音符
-      g.rect(3, 13, 5, 3, C.ink); g.rect(3, 15, 3, 4, C.ink); g.rect(1, 17, 5, 4, C.ink);
-      g.rect(4, 14, 3, 1, C.purpleL); g.rect(4, 15, 1, 3, C.purpleL);
-      g.rect(2, 18, 3, 2, C.purple); g.set(2, 18, C.white);
-      g.rect(26, 2, 4, 4, C.ink); g.set(27, 3, C.cyan); g.set(28, 4, C.cyanL);
-      g.addHalo();
+      // 霧黑握把
+      g.line(15, 15, 25, 25, P.slateD, 2);
+      g.line(16, 16, 24, 24, P.slate, 0);
+      // 青藍燈環
+      g.line(13, 17, 17, 13, P.cyan, 0);
+      // 金屬網頭
+      g.disc(10, 10, 5.6, P.slateM);
+      g.disc(9, 9, 4.2, P.slateL);
+      g.rect(7, 7, 2, 2, P.white);
+      g.line(6, 14, 14, 6, P.ink, 0);
+      g.set(11, 12, P.slate); g.set(12, 11, P.slate);
+      // 右上青藍音波弧
+      g.set(21, 6, P.cyan); g.set(22, 6, P.cyan); g.set(23, 7, P.cyan); g.set(24, 8, P.cyan); g.set(24, 9, P.cyan);
+      g.set(24, 3, P.cyanL); g.set(25, 4, P.cyanL); g.set(26, 5, P.cyanL); g.set(27, 6, P.cyanL);
+      g.addOutline(P.ink);
+      g.addOutline(P.halo);
     }
   },
   {
     id: "clap",
     css: "pointer",
-    zh: "拍手應援（閃光拍點）",
-    en: "Cheer: Clap",
-    desc: "開心雙手拍掌 ＋ 高對比金色拍點星光綻放",
-    hot: [16, 16],
+    zh: "應援拍手（雙 Hibana 手燈敲擊）",
+    en: "Cheer: Clap (Crossed Hibana Penlights)",
+    desc: "兩支迷你 Hibana 鑽石手燈交叉應援 ＋ 頂端金色拍點星光",
+    hot: [16, 12],
     draw(g) {
-      drawAdo(g, 6, 7, { face: "happy", armL: "clap", armR: "clap", legs: "step" });
-      // 頭頂深框金色節拍光芒（深淺底都清晰）
-      g.rect(14, 1, 3, 4, C.ink); g.rect(15, 2, 1, 2, C.gold);
-      g.rect(10, 2, 3, 3, C.ink); g.set(11, 3, C.gold); g.set(10, 2, C.goldD);
-      g.rect(18, 2, 3, 3, C.ink); g.set(19, 3, C.gold); g.set(20, 2, C.goldD);
-      // 左右拍點星光
-      g.rect(1, 17, 5, 3, C.ink); g.rect(2, 16, 3, 5, C.ink);
-      g.rect(2, 18, 3, 1, C.gold); g.rect(3, 17, 1, 3, C.gold); g.set(3, 18, C.white);
-      g.rect(25, 17, 5, 3, C.ink); g.rect(26, 16, 3, 5, C.ink);
-      g.rect(26, 18, 3, 1, C.gold); g.rect(27, 17, 1, 3, C.gold); g.set(27, 18, C.white);
-      g.addHalo();
+      // 左上→右下手燈（修長鑽石棱柱＋銀領口＋霧黑握把）
+      g.line(13, 17, 24, 28, P.black, 1);
+      g.line(14, 17, 23, 26, P.slate, 0);
+      g.line(10, 17, 15, 12, P.white, 0);
+      g.poly([[3, 11], [6, 7], [11, 7], [14, 12], [10, 16], [5, 14]], P.cyanL);
+      g.poly([[3, 11], [6, 7], [10, 9], [7, 13]], P.cyanXL);
+      g.rect(7, 9, 3, 3, P.royal); g.set(8, 10, P.cyan); g.set(7, 9, P.white);
+      // 右上→左下手燈（交疊於前方）
+      g.line(19, 17, 8, 28, P.black, 1);
+      g.line(18, 17, 9, 26, P.slate, 0);
+      g.line(17, 12, 22, 17, P.white, 0);
+      g.poly([[29, 11], [26, 7], [21, 7], [18, 12], [22, 16], [27, 14]], P.ice);
+      g.poly([[29, 11], [26, 7], [22, 9], [25, 13]], P.white);
+      g.rect(22, 9, 3, 3, P.royal); g.set(23, 10, P.cyan); g.set(24, 9, P.white);
+      // 正上方綻放金色十字拍點星芒
+      g.rect(15, 2, 2, 7, P.gold); g.rect(13, 4, 6, 2, P.gold);
+      g.rect(15, 4, 2, 2, P.white);
+      g.set(16, 2, P.goldL); g.set(13, 4, P.goldL); g.set(18, 4, P.goldL);
+      g.addOutline(P.ink);
+      g.addOutline(P.halo);
     }
   },
   {
     id: "rose",
     css: "pointer",
-    zh: "藍玫瑰彩蛋（Dress Code）",
-    en: "Dress Code: Blue Rose",
-    desc: "頭戴藍玫瑰髮飾、穿球鞋、左手舉起藍玫瑰指向左上",
-    hot: [4, 4],
+    zh: "藍玫瑰彩蛋（盛開大藍玫瑰）",
+    en: "Dress Code: Blooming Blue Rose",
+    desc: "滿版盛開 Ado 藍玫瑰（五瓣波浪花冠＋螺旋花心＋翡翠雙葉）",
+    hot: [5, 5],
     draw(g) {
-      drawAdo(g, 11, 7, { face: "happy", armL: "up", armR: "down", hat: "rose", legs: "sneakers" });
-      // 綠莖斜向連接至左手 (12,17)
-      const stem = [[7, 9], [8, 10], [9, 11], [10, 12], [11, 14], [12, 16]];
-      for (const [x, y] of stem) g.rect(x - 1, y - 1, 3, 3, C.ink);
-      for (const [x, y] of stem) g.set(x, y, C.green);
-      // 莖上小綠葉
-      g.rect(6, 11, 3, 2, C.ink); g.set(7, 12, C.greenL);
-      g.rect(9, 10, 3, 2, C.ink); g.set(10, 11, C.greenL);
-      // 層次藍玫瑰花苞（指向左上 4,4）
-      g.rect(3, 2, 5, 7, C.ink);
-      g.rect(2, 3, 7, 5, C.ink);
-      g.rect(3, 3, 5, 5, "#1d4ed8");
-      g.rect(3, 3, 4, 4, C.cyan);
-      g.rect(4, 4, 2, 2, C.cyanL);
-      g.set(4, 4, C.white);
-      g.set(6, 6, "#1e3a8a");
-      // 飄落藍色小花瓣（深框高對比）
-      g.rect(1, 17, 4, 4, C.ink); g.rect(2, 18, 2, 2, C.cyan); g.set(2, 18, C.cyanXL);
-      g.addHalo();
+      drawBlueRose(g, 11, 11, 1.05, true);
+      // 左上與右下微光亮點
+      g.set(4, 3, P.goldL);
+      g.addOutline(P.ink);
+      g.addOutline(P.halo);
     }
   }
 ];
@@ -713,7 +636,6 @@ function hexToRgba(hex) {
 }
 
 function toSvg(g) {
-  // 合併同行相鄰同色像素，讓 SVG 體積更精簡
   const rects = [];
   for (let y = 0; y < g.h; y++) {
     let x = 0;
@@ -729,7 +651,6 @@ function toSvg(g) {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${g.w}" height="${g.h}" viewBox="0 0 ${g.w} ${g.h}" shape-rendering="crispEdges">${rects.join("")}</svg>\n`;
 }
 
-// CRC32 table for PNG chunks
 const CRC_TABLE = new Uint32Array(256);
 for (let i = 0; i < 256; i++) {
   let c = i;
@@ -754,7 +675,7 @@ function toPng(g, scale = 1) {
   const raw = Buffer.alloc((pw * 4 + 1) * ph);
   for (let y = 0; y < ph; y++) {
     const rowOff = y * (pw * 4 + 1);
-    raw[rowOff] = 0; // filter: None
+    raw[rowOff] = 0;
     const sy = Math.floor(y / scale);
     for (let x = 0; x < pw; x++) {
       const col = g.px[sy][Math.floor(x / scale)];
@@ -767,8 +688,8 @@ function toPng(g, scale = 1) {
   const ihdr = Buffer.alloc(13);
   ihdr.writeUInt32BE(pw, 0);
   ihdr.writeUInt32BE(ph, 4);
-  ihdr[8] = 8; // bit depth
-  ihdr[9] = 6; // RGBA
+  ihdr[8] = 8;
+  ihdr[9] = 6;
   const idat = zlib.deflateSync(raw, { level: 9 });
   return Buffer.concat([
     Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
@@ -778,21 +699,20 @@ function toPng(g, scale = 1) {
   ]);
 }
 
-// Windows .CUR（ICONDIR type=2 + ICONDIRENTRY 內含熱點 X/Y + PNG 圖像資料）
 function toCur(pngBuf, w, h, hotX, hotY) {
   const header = Buffer.alloc(6);
-  header.writeUInt16LE(0, 0); // reserved
-  header.writeUInt16LE(2, 2); // type 2 = CUR
-  header.writeUInt16LE(1, 4); // image count = 1
+  header.writeUInt16LE(0, 0);
+  header.writeUInt16LE(2, 2);
+  header.writeUInt16LE(1, 4);
   const entry = Buffer.alloc(16);
   entry[0] = w >= 256 ? 0 : w;
   entry[1] = h >= 256 ? 0 : h;
-  entry[2] = 0; // palette colors
-  entry[3] = 0; // reserved
+  entry[2] = 0;
+  entry[3] = 0;
   entry.writeUInt16LE(hotX, 4);
   entry.writeUInt16LE(hotY, 6);
   entry.writeUInt32LE(pngBuf.length, 8);
-  entry.writeUInt32LE(22, 12); // image offset = 6 + 16
+  entry.writeUInt32LE(22, 12);
   return Buffer.concat([header, entry, pngBuf]);
 }
 
@@ -803,7 +723,7 @@ for (const sub of ["svg", "png-32", "png-64", "cur"]) {
 
 const manifest = [];
 const cssLines = [
-  "/* 16-bit 像素風 Ado 游標圖示集（32×32 精準像素，自動生成自 tools/cursors/build.mjs） */",
+  "/* 16-bit 像素風 Ado 藍玫瑰 × Hibana 應援道具游標圖示集（32×32，自動生成自 tools/cursors/build.mjs） */",
   ":root {"
 ];
 
@@ -847,12 +767,13 @@ cssLines.push(".ado-cursors [disabled] { cursor: var(--cursor-ado-not-allowed); 
 fs.writeFileSync(path.join(OUT, "cursors.css"), cssLines.join("\n") + "\n");
 fs.writeFileSync(path.join(OUT, "manifest.json"), JSON.stringify(manifest, null, 2) + "\n");
 
-// 互動式預覽與實測頁（可直接移上去試用每一顆游標，並附深／淺底 4× 放大與熱點標記）
+// 互動式預覽與實測頁（同時呈現 1:1 實際尺寸 ＋ 深／淺底 3× 放大 ＋ 熱點開關）
 const cardsHtml = manifest.map((m, i) => `
     <article class="card" style="cursor:url('svg/${m.id}.svg') ${m.hotspot[0]} ${m.hotspot[1]}, ${m.css}">
-      <div class="stage-pair">
-        <div class="box dark"><div class="spr"><img src="png-64/${m.id}.png" width="128" height="128" alt="${m.zh}"><span class="hot" style="left:${m.hotspot[0] * 4 + 2}px;top:${m.hotspot[1] * 4 + 2}px"></span></div></div>
-        <div class="box light"><div class="spr"><img src="png-64/${m.id}.png" width="128" height="128" alt="${m.zh}"><span class="hot" style="left:${m.hotspot[0] * 4 + 2}px;top:${m.hotspot[1] * 4 + 2}px"></span></div></div>
+      <div class="stage-row">
+        <div class="box dark actual"><small>1:1</small><img class="s1" src="png-32/${m.id}.png" width="32" height="32" alt="${m.zh}"></div>
+        <div class="box dark"><div class="spr"><img src="png-64/${m.id}.png" width="96" height="96" alt="${m.zh}"><span class="hot" style="left:${m.hotspot[0] * 3 + 1.5}px;top:${m.hotspot[1] * 3 + 1.5}px"></span></div></div>
+        <div class="box light"><div class="spr"><img src="png-64/${m.id}.png" width="96" height="96" alt="${m.zh}"><span class="hot" style="left:${m.hotspot[0] * 3 + 1.5}px;top:${m.hotspot[1] * 3 + 1.5}px"></span></div></div>
       </div>
       <div class="meta">
         <div class="top"><b>${String(i + 1).padStart(2, "0")} ${m.zh}</b><code>${m.id}</code></div>
@@ -866,41 +787,43 @@ const previewHtml = `<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>16-bit 像素 Ado 游標圖示集（15 種動作）</title>
+<title>16-bit 像素風 Ado 藍玫瑰 × Hibana 應援道具游標集（15 種動作）</title>
 <style>
   * { box-sizing: border-box; }
-  body { margin: 0; padding: 28px 24px 44px; background: #070b14; color: #f1f5f9; font: 14px/1.5 system-ui, -apple-system, sans-serif; cursor: url('svg/default.svg') 1 1, default; }
-  header { max-width: 1120px; margin: 0 auto 22px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; }
-  h1 { margin: 0; font-size: 24px; letter-spacing: -.02em; }
+  body { margin: 0; padding: 28px 24px 44px; background: #070b14; color: #f1f5f9; font: 14px/1.5 system-ui, -apple-system, sans-serif; cursor: url('svg/default.svg') 2 2, default; }
+  header { max-width: 1180px; margin: 0 auto 22px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; }
+  h1 { margin: 0; font-size: 23px; letter-spacing: -.02em; }
   header p { margin: 4px 0 0; color: #94a3b8; font-size: 13px; }
-  .toggle { background: #162036; color: #e2e8f0; border: 1px solid #293855; border-radius: 999px; padding: 7px 14px; font-size: 12.5px; cursor: url('svg/pointer.svg') 3 2, pointer; }
+  .toggle { background: #162036; color: #e2e8f0; border: 1px solid #293855; border-radius: 999px; padding: 7px 14px; font-size: 12.5px; cursor: url('svg/pointer.svg') 3 3, pointer; }
   .toggle:hover { border-color: #02b4f5; color: #fff; }
-  .grid { max-width: 1120px; margin: 0 auto; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
-  @media (max-width: 900px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-  @media (max-width: 600px) { .grid { grid-template-columns: 1fr; } }
-  .card { background: #101727; border: 1px solid #1e293b; border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 10px; transition: border-color .15s, transform .15s; }
+  .grid { max-width: 1180px; margin: 0 auto; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 15px; }
+  @media (max-width: 960px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 620px) { .grid { grid-template-columns: 1fr; } }
+  .card { background: #101727; border: 1px solid #1e293b; border-radius: 16px; padding: 13px; display: flex; flex-direction: column; gap: 10px; transition: border-color .15s, transform .15s; }
   .card:hover { border-color: #02b4f5; transform: translateY(-2px); }
-  .stage-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-  .box { padding: 12px 6px; border-radius: 12px; display: grid; place-items: center; overflow: hidden; }
+  .stage-row { display: grid; grid-template-columns: 54px 1fr 1fr; gap: 8px; }
+  .box { padding: 10px 4px; border-radius: 11px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; overflow: hidden; }
+  .box small { font-size: 10px; color: #94a3b8; }
   .box.dark { background: radial-gradient(circle at 50% 35%, #17233b, #090e1a); border: 1px solid #1e293b; }
   .box.light { background: #f1f5f9; border: 1px solid #cbd5e1; }
-  .spr { position: relative; width: 128px; height: 128px; flex: none; }
-  .spr img { width: 128px; height: 128px; image-rendering: pixelated; display: block; }
+  .s1 { width: 32px; height: 32px; image-rendering: pixelated; display: block; }
+  .spr { position: relative; width: 96px; height: 96px; flex: none; }
+  .spr img { width: 96px; height: 96px; image-rendering: pixelated; display: block; }
   .hot { position: absolute; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: #ff3b5c; box-shadow: 0 0 0 1.5px #fff; pointer-events: none; opacity: .9; }
   body.hide-hot .hot { display: none; }
   .meta { display: flex; flex-direction: column; gap: 4px; }
   .top { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; }
-  .top b { font-size: 14px; color: #f8fafc; }
+  .top b { font-size: 13.5px; color: #f8fafc; }
   code { font-size: 11px; padding: 2px 7px; border-radius: 999px; background: rgba(2,180,245,.14); color: #7dd3fc; font-family: ui-monospace, monospace; }
-  .meta p { margin: 0; font-size: 12px; color: #94a3b8; line-height: 1.45; }
-  .foot { display: flex; justify-content: space-between; font-size: 11px; color: #64748b; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .meta p { margin: 0; font-size: 11.8px; color: #94a3b8; line-height: 1.45; }
+  .foot { display: flex; justify-content: space-between; font-size: 10.8px; color: #64748b; margin-top: 2px; font-variant-numeric: tabular-nums; }
 </style>
 </head>
 <body>
   <header>
     <div>
-      <h1>16-bit 像素 Ado 游標圖示集（15 種動作）</h1>
-      <p>滑鼠移到每張卡片上可直接試用游標・紅點為精準點擊熱點（32×32 SVG / PNG / @2x PNG / Windows CUR）</p>
+      <h1>16-bit 像素風 Ado 藍玫瑰 × Hibana 應援道具游標集（15 種動作）</h1>
+      <p>滑鼠移到每張卡片上可直接試用游標・左起 1:1 實際尺寸／深底 3×／淺底 3×・紅點為精準點擊熱點</p>
     </div>
     <button class="toggle" onclick="document.body.classList.toggle('hide-hot')">切換熱點標記</button>
   </header>
@@ -910,5 +833,4 @@ const previewHtml = `<!doctype html>
 `;
 fs.writeFileSync(path.join(OUT, "preview.html"), previewHtml);
 
-console.log(`已輸出 ${CURSORS.length} 種像素 Ado 游標至 ${OUT}`);
-console.log("格式：svg/ (32x32), png-32/ (32x32), png-64/ (64x64 @2x), cur/ (Windows .cur), cursors.css, preview.html, manifest.json");
+console.log(`已輸出 ${CURSORS.length} 種 16-bit 像素 Ado 道具游標至 ${OUT}`);

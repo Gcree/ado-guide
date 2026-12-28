@@ -1,20 +1,20 @@
-/* 16-bit 像素風 Ado 游標圖示集（32×32 精準像素，自動生成自 tools/cursors/build.mjs） */
+/* 16-bit 像素風 Ado 藍玫瑰 × Hibana 應援道具游標圖示集（32×32，自動生成自 tools/cursors/build.mjs） */
 :root {
-  --cursor-ado-default: url("svg/default.svg") 1 1, default;
-  --cursor-ado-pointer: url("svg/pointer.svg") 3 2, pointer;
-  --cursor-ado-text: url("svg/text.svg") 4 15, text;
-  --cursor-ado-grab: url("svg/grab.svg") 16 16, grab;
+  --cursor-ado-default: url("svg/default.svg") 2 2, default;
+  --cursor-ado-pointer: url("svg/pointer.svg") 3 3, pointer;
+  --cursor-ado-text: url("svg/text.svg") 16 16, text;
+  --cursor-ado-grab: url("svg/grab.svg") 16 14, grab;
   --cursor-ado-grabbing: url("svg/grabbing.svg") 16 16, grabbing;
   --cursor-ado-wait: url("svg/wait.svg") 16 16, wait;
-  --cursor-ado-progress: url("svg/progress.svg") 1 1, progress;
-  --cursor-ado-help: url("svg/help.svg") 1 1, help;
+  --cursor-ado-progress: url("svg/progress.svg") 2 2, progress;
+  --cursor-ado-help: url("svg/help.svg") 2 2, help;
   --cursor-ado-not-allowed: url("svg/not-allowed.svg") 16 16, not-allowed;
-  --cursor-ado-zoom-in: url("svg/zoom-in.svg") 7 7, zoom-in;
+  --cursor-ado-zoom-in: url("svg/zoom-in.svg") 12 12, zoom-in;
   --cursor-ado-move: url("svg/move.svg") 16 16, move;
-  --cursor-ado-crosshair: url("svg/crosshair.svg") 7 7, crosshair;
-  --cursor-ado-sing: url("svg/sing.svg") 4 4, pointer;
-  --cursor-ado-clap: url("svg/clap.svg") 16 16, pointer;
-  --cursor-ado-rose: url("svg/rose.svg") 4 4, pointer;
+  --cursor-ado-crosshair: url("svg/crosshair.svg") 16 16, crosshair;
+  --cursor-ado-sing: url("svg/sing.svg") 5 5, pointer;
+  --cursor-ado-clap: url("svg/clap.svg") 16 12, pointer;
+  --cursor-ado-rose: url("svg/rose.svg") 5 5, pointer;
 }
 
 /* 直接套用範例 */
