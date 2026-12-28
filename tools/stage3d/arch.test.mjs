@@ -9,6 +9,7 @@ import path from "node:path";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { collectVenueArch } from "./arch.js";
+import { collectBowl } from "./bowl.js";
 import { collectTaipeiDetails } from "./taipei-details.js";
 import { roofY as calcRoofY } from "./roof.js";
 import { boardMatrix, collectBoards } from "./boards.js";
@@ -16,7 +17,7 @@ import { seatColorOf } from "./seatcolor.js";
 import { buildBalloonTrack, buildCartTrack } from "./fx/venue-fx.js";
 import { placeSigns } from "./signs.js";
 import { buildVenueShell } from "./shell.js";
-import { Group, Scene, Texture } from "three";
+import { Group, Matrix4, Quaternion, Scene, Texture, Vector3 } from "three";
 
 const require = createRequire(import.meta.url);
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -156,6 +157,103 @@ for (const id of VENUES) {
     assert.ok(ms < MAX_MS, `collectVenueArch 花了 ${ms.toFixed(1)}ms，上限 ${MAX_MS}ms`);
   });
 }
+
+// ── 看台封實（bowl.js、arch.js 的 buildPartShell）：大巨蛋以外 8 館，不能再出現懸空踏階、斷裂短牆、缺欄杆、區跟區之間的縫 ──
+// 場館座標 (px, pz) 有沒有被某個方塊蓋到（水平方向，tol 是前後容許）；方塊要跟 y0–y1 有重疊
+const covers = (mats, [px, pz], y0, y1, tol) => mats.some(m => {
+  const e = m.elements, sx = Math.hypot(e[0], e[1], e[2]), sy = Math.hypot(e[4], e[5], e[6]), sz = Math.hypot(e[8], e[9], e[10]);
+  if (e[13] + sy / 2 < y0 || e[13] - sy / 2 > y1) return false;
+  const dx = px - e[12], dz = pz - e[14];
+  return Math.abs((dx * e[0] + dz * e[2]) / sx) <= sx / 2 + 0.1 && Math.abs((dx * e[8] + dz * e[10]) / sz) <= sz / 2 + tol;
+});
+// 沿一排均勻取 5 點，回傳被蓋到的比例；dv 是往場內多少公尺
+function rowCover(bowl, r, dv, mats, y0, y1, n = 5) {
+  let hit = 0;
+  for (let i = 0; i < n; i++) if (covers(mats, bowl.at(r, r.t0 + ((r.t1 - r.t0) * (i + 0.5)) / n, dv), r.y + y0, r.y + y1, 0.25)) hit++;
+  return hit / n;
+}
+const frontRail = (bowl, arch, p) => rowCover(bowl, p.rows[0], 0.5, arch.rails, 0.6, 1.2);
+const rearWall = (bowl, arch, p) => rowCover(bowl, p.rows.at(-1), -0.82, arch.rearWalls, -0.1, 1.5);
+// 第 1 排正前方緊接著矮 1m 以內的另一區（東京 D 第 10 排→E 第 11 排）：同一片看台，中間本來就沒有欄杆。取 5 點過半才算
+function continuesInFront(bowl, p) {
+  const r = p.rows[0], near = bowl.rows.filter(q => q.part !== p && q.y < r.y && q.y > r.y - 1);
+  let hit = 0;
+  for (let i = 0; i < 5; i++) {
+    const [x, z] = bowl.at(r, r.t0 + ((r.t1 - r.t0) * (i + 0.5)) / 5, 1);
+    if (near.some(q => { const t = x * q.ax + z * q.az, v = x * q.nx + z * q.nz; return t > q.t0 - 0.8 && t < q.t1 + 0.8 && Math.abs(v - q.v) < 0.5; })) hit++;
+  }
+  return hit >= 3;
+}
+const blocksOf = (bowl, names) => { const l = bowl.parts.filter(p => names.includes(p.rows[0].block)); assert.ok(l.length >= names.length, `找不到區：${names}`); return l; };
+const MIN_CONCOURSES = {   // 修復前：世運、日產 0
+  "ariake-arena": 200, "asue-arena-osaka": 60, "kaohsiung-national-stadium": 150, "kyocera-dome-osaka": 220,
+  "nissan-stadium": 200, "ntsu-arena": 30, "tokyo-dome": 300
+};
+
+for (const id of VENUES.filter(v => v !== "taipei-dome")) {
+  test(`${id}：看台封實（落地、區間密合、前緣欄杆、背牆、走道平台）`, t => {
+    const { venue, prod, seats, zStage, big, sold } = setup(id), bowl = collectBowl(seats);
+    const arch = collectVenueArch({ venue, prod, seats, zStage, big, bowl }), parts = bowl.parts.filter(p => !p.inside);
+
+    // 踏階：數值正常、眼睛不在裡面、不蓋到任何座位（含地板席）的人
+    const stairs = bowl.treads.map(b => new Matrix4().compose(new Vector3(b.x, b.y, b.z), new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), b.yaw), new Vector3(b.w, b.h, b.d)));
+    for (const m of stairs) assert.ok(m.elements.every(Number.isFinite) && m.determinant() > 0, "踏階的矩陣有問題");
+    const eyes = eyesInBoxes({ ...Object.fromEntries(OPAQUE.map(k => [k, []])), stairs }, sold);
+    assert.equal(eyes.length, 0, `眼睛在踏階裡：${summary(eyes)}`);
+
+    // 正下方、正後方都沒有更低座位的踏階一路落地：不落地的踏階底下一定找得到更低的座位
+    for (const b of bowl.treads) if (b.grounded) assert.ok(b.y - b.h / 2 <= 0.01, "落地踏階的底部要到地面");
+    const floating = bowl.parts.filter(p => p.rows[0].y < 4 && !p.rows[0].grounded && p.rows[0].y > 2.25);
+    assert.equal(floating.length, 0, `地面看台懸空：${summary(floating.map(p => p.key))}`);
+
+    // 相鄰區同高度的排接成一圈：接縫中點一定踩得到踏階
+    const treadGrid = new Map();
+    for (const b of bowl.treads) {
+      const rad = Math.hypot(b.w, b.d) / 2;
+      for (let gx = Math.floor((b.x - rad) / CELL); gx <= Math.floor((b.x + rad) / CELL); gx++) for (let gz = Math.floor((b.z - rad) / CELL); gz <= Math.floor((b.z + rad) / CELL); gz++) {
+        const k = `${gx},${gz}`; if (!treadGrid.has(k)) treadGrid.set(k, []); treadGrid.get(k).push(b);
+      }
+    }
+    const open = bowl.links.filter(l => !(treadGrid.get(`${Math.floor(l.x / CELL)},${Math.floor(l.z / CELL)}`) || []).some(b => {
+      const dx = l.x - b.x, dz = l.z - b.z, c = Math.cos(b.yaw), n = Math.sin(b.yaw);
+      return Math.abs(b.y + b.h / 2 - l.y) < 0.5 && Math.abs(dx * c - dz * n) <= b.w / 2 + 0.02 && Math.abs(dx * n + dz * c) <= b.d / 2 + 0.02;
+    }));
+    assert.ok(open.length <= bowl.links.length * 0.01, `區跟區之間有縫：${summary(open.map(l => `${l.a.block}-${l.a.row}／${l.b.block}-${l.b.row}`))}`);
+
+    // 前緣欄杆、最後一排背牆
+    const noRail = parts.filter(p => frontRail(bowl, arch, p) < 0.6 && !continuesInFront(bowl, p));
+    assert.equal(noRail.length, 0, `前緣缺欄杆：${summary(noRail.map(p => p.key))}`);
+    // 背牆擋到別人看舞台就不做，但踏階要是落地的實心量體（背面沒有洞）
+    const noWall = parts.filter(p => rearWall(bowl, arch, p) < 0.6), hollow = noWall.filter(p => !p.rows.at(-1).grounded);
+    assert.equal(hollow.length, 0, `最後一排背面是空的：${summary(hollow.map(p => p.key))}`);
+    assert.ok(noWall.length <= parts.length * 0.02, `缺背牆：${summary(noWall.map(p => p.key))}`);
+    // 前段的背牆不能高過後段第 1 排的護牆（不然後段前排看不到場地）
+    const tall = parts.filter(p => [1, 2, 3, 4].some(d => rowCover(bowl, p.rows[0], d, arch.rearWalls, 0.6, 1.2) > 0.2));
+    assert.equal(tall.length, 0, `前方背牆太高：${summary(tall.map(p => p.key))}`);
+    if (MIN_CONCOURSES[id]) assert.ok(arch.concourses.length >= MIN_CONCOURSES[id], `走道平台只有 ${arch.concourses.length} 塊`);
+    t.diagnostic(`${id}：${parts.length} 區、踏階 ${bowl.treads.length}、接縫 ${bowl.links.length}（未蓋 ${open.length}）、欄杆 ${arch.rails.length}、背牆 ${arch.rearWalls.length}（缺 ${noWall.length} 區）、平台 ${arch.concourses.length}、側牆 ${arch.sideCaps.length}`);
+  });
+}
+
+test("東京巨蛋 A 區、有明 F／H 區：前緣欄杆從頭到尾不中斷", () => {
+  for (const [id, names] of [["tokyo-dome", ["A02", "A03", "A04", "A05", "A22", "A23", "A24", "A25", "A26", "A27", "A28"]], ["ariake-arena", ["F", "H"]]]) {
+    const { venue, prod, seats, zStage, big } = setup(id), bowl = collectBowl(seats), arch = collectVenueArch({ venue, prod, seats, zStage, big, bowl });
+    for (const p of blocksOf(bowl, names)) {
+      const c = rowCover(bowl, p.rows[0], 0.5, arch.rails, 0.6, 1.2, 20);
+      assert.ok(c >= 0.9, `${id} ${p.key} 前緣欄杆只蓋到 ${Math.round(c * 100)}%`);
+    }
+  }
+});
+
+test("名古屋可動席：看台落地，不壓到地板席", () => {
+  const { seats } = setup("port-messe-nagoya"), bowl = collectBowl(seats), floor = seats.filter(s => s.kind === "floor"), hit = [];
+  for (const b of bowl.treads) {
+    assert.ok(b.y - b.h / 2 <= 0.01, "可動席的踏階要落地");
+    const c = Math.cos(b.yaw), n = Math.sin(b.yaw);
+    for (const s of floor) { const dx = s.x - b.x, dz = s.z - b.z; if (Math.abs(dx * c - dz * n) < b.w / 2 + 0.2 && Math.abs(dx * n + dz * c) < b.d / 2 + 0.2) hit.push(`${s.block}-${s.row}-${s.num}`); }
+  }
+  assert.equal(hit.length, 0, `踏階壓到地板席：${summary(hit)}`);
+});
 
 // 大巨蛋下層後排在中層屋簷底下：屋簷可以壓迫，但不能擋到籠子和主螢幕上緣
 test("taipei-dome：上層屋簷不擋下面看籠子、主螢幕", () => {

@@ -11,6 +11,7 @@ import {
   MeshLambertMaterial, MeshBasicMaterial, FrontSide, Color, BufferAttribute
 } from "three";
 import { roofY as calcRoofY } from "./roof.js";
+import { collectBowl } from "./bowl.js";
 import { buildTaipeiDetails } from "./taipei-details.js";
 
 const noRay = () => {};
@@ -64,7 +65,7 @@ function getFloorPoly(venue) {
 
 // 背陰牆的視線檢查：有賣的座位（坐 1.15m、站 1.55m）看籠子和主螢幕的視線不能被牆擋到。
 // 每個目標先把座位照方位角分格，一面牆只看它張開的那個角度裡、比牆遠的座位（日產 6.4 萬席也只多幾毫秒）。
-// 回傳函式 (cx, cz, yaw, halfW, halfD, yb, yTop) → 不擋視線的最低牆底（每次抬 0.5m，最高到 yTop - 1.2），抬了還是擋就回傳 null。
+// 回傳函式 (cx, cz, yaw, halfW, halfD, yb, yTop, minH) → 不擋視線的最低牆底（每次抬 0.5m，最高到 yTop - minH），抬了還是擋就回傳 null。
 const EYES = [1.15, 1.55];
 const SIGHT_BINS = 1440;
 function makeSightCheck({ venue, prod, seats, zStage }) {
@@ -92,9 +93,9 @@ function makeSightCheck({ venue, prod, seats, zStage }) {
     return { x, y, z, start, order };
   });
 
-  return (cx, cz, yaw, halfW, halfD, yb, yTop) => {
+  return (cx, cz, yaw, halfW, halfD, yb, yTop, minH = 1.2) => {
     const ax = Math.cos(yaw), az = -Math.sin(yaw), nx = Math.sin(yaw), nz = Math.cos(yaw);
-    const maxYb = yTop - 1.2;
+    const maxYb = yTop - minH;
     const w = halfW + 0.02, d = halfD + 0.02;
     let need = yb;
     for (const t of targets) {
@@ -142,7 +143,7 @@ function makeSightCheck({ venue, prod, seats, zStage }) {
   };
 }
 
-export function collectVenueArch({ venue, prod, seats, zStage, big }) {
+export function collectVenueArch({ venue, prod, seats, zStage, big, bowl = null }) {
   const cell = 2;
   const gridKey = (gx, gz) => gx * 65536 + gz;   // 數字鍵比字串鍵快，八萬席的場館差很多
   const grid = new Map();
@@ -308,6 +309,8 @@ export function collectVenueArch({ venue, prod, seats, zStage, big }) {
 
   const bar4 = venue.railStyle === "bars4";
   const continuousBowl = venue.id === "taipei-dome" && !!venue.frames;
+  // 其他 8 館：每一排的左右端接到哪一區、踏階有沒有落地（bowl.js，跟 venue3d.js 的踏階同一份）
+  if (!continuousBowl && !bowl) bowl = collectBowl(seats);
   function addBalustrade(cx, cz, yaw, ax, az, w, yBase) {
     if (bar4) {
       // 臺北大巨蛋實測欄杆（twconcertview.com）：上層 0.62m 水泥矮牆＋4 根水平金屬橫桿至 1.14m；下層 B1 實心矮牆＋頂部金屬扶手
@@ -345,7 +348,19 @@ export function collectVenueArch({ venue, prod, seats, zStage, big }) {
     }
   }
 
-  function addDoubleStair(cx, y, cz, r, sw, dyRow, withStrip) {
+  function addDoubleStair(cx, y, cz, r, sw, dyRow, withStrip, half = true) {
+    if (!continuousBowl) {
+      // 踏階已經補滿走道：上半階是走道面（淡色），下半階踩在前一排的踏面上；最前排和橫向走道後面沒有下半階（前面是欄杆）
+      if (sw < 0.34 || !seatClear(cx, cz, r.yaw, sw / 2, 0.38, y - dyRow - 0.1, y + 0.35)) return false;
+      if (half) half = seatClear(cx + r.nx * 0.55, cz + r.nz * 0.55, r.yaw, sw / 2, 0.18, y - dyRow - 0.1, y);
+      pushM(stairs, cx, y - 0.045, cz, r.yaw, sw, 0.12, 0.77);
+      if (half) pushM(stairs, cx + r.nx * 0.55, y - dyRow * 0.75 - 0.03, cz + r.nz * 0.55, r.yaw, sw, dyRow * 0.5 + 0.06, 0.36);
+      if (withStrip) {
+        pushM(strips, cx + r.nx * 0.37, y + 0.005, cz + r.nz * 0.37, r.yaw, sw - 0.06, 0.03, 0.04);
+        if (half) pushM(strips, cx + r.nx * 0.72, y - dyRow * 0.5 - 0.01, cz + r.nz * 0.72, r.yaw, sw - 0.06, 0.03, 0.04);
+      }
+      return true;
+    }
     if (sw < 0.34 || !seatClear(cx, cz, r.yaw, sw / 2, 0.44, y - dyRow - 0.1, y + 0.35)) return false;
     pushM(stairs, cx + r.nx * 0.20, y - dyRow * 0.55, cz + r.nz * 0.20, r.yaw, sw, 0.22, 0.44);
     pushM(stairs, cx - r.nx * 0.20, y - dyRow * 0.12, cz - r.nz * 0.20, r.yaw, sw, 0.22, 0.44);
@@ -370,81 +385,273 @@ export function collectVenueArch({ venue, prod, seats, zStage, big }) {
     return null;
   };
 
+  // 二樓環廊的轉角樓板（4c）從哪裡開始：|x| + |z| 大於這個值就是樓板（場地切角外面）；沒有環廊的場館是 null
+  const floorRect = venue.floor || { w: 54, d: 76 };
+  const ringCorner = !continuousBowl && !openRoof && minStandY >= 5 && minStandY <= 7 ? floorRect.w / 2 + floorRect.d / 2 - (floorRect.chamfer || 0) : null;
+
+  // ── 以下幾個函式蓋一跨：F 是方位（yaw、ax／az 沿排、nx／nz 朝場內），(cx, cz) 是那一跨在座位線上的中心，y 是踏面高度 ──
+  // 端點微碰隔壁斜區時兩端各自往內縮（每次 0.25m、最多 1m），不讓整跨消失
+  const SHRINK = [];
+  for (let i = 0; i <= 4; i++) for (let j = 0; j <= 4; j++) SHRINK.push([i * 0.25, j * 0.25]);
+  SHRINK.sort((p, q) => p[0] + p[1] - q[0] - q[1] || Math.max(...p) - Math.max(...q));
+  function fitBay(F, cx, cz, w, ok) {
+    for (const [l, r] of SHRINK) {
+      const w2 = w - l - r;
+      if (w2 < 0.4) continue;
+      const off = (l - r) / 2, x = cx + F.ax * off, z = cz + F.az * off;
+      if (ok(x, z, w2)) return { x, z, w: w2 };
+    }
+    return null;
+  }
+
+  // 前緣護牆＋樑＋欄杆，底下夠高就再封一面背陰牆。回傳背陰牆的牆底（沒有就 null）
+  function frontBay(F, cx, cz, w, y, grounded, pad = 0, botA = 0, botB = 0) {
+    const railOk = (x, z, w2) => seatClear(x + F.nx * 0.5, z + F.nz * 0.5, F.yaw, w2 / 2 - 0.02, 0.14, y - 0.2, y + 1.0);
+    const fit = fitBay(F, cx, cz, w, railOk);
+    if (!fit) return null;
+    const { x, z, w: fw } = fit, rx = x + F.nx * 0.5, rz = z + F.nz * 0.5, hw = fw / 2;
+    let yb = null;
+    if (y <= 6.5 && seatClear(rx, rz, F.yaw, hw - 0.02, 0.2, 0.2, y - 0.1)) {
+      pushM(parapets, rx, (y + 0.44) / 2, rz, F.yaw, fw, y + 0.44, 0.28);   // 頂面比樑低 1cm，不跟樑閃爍
+      if (seatClear(rx, rz, F.yaw, hw - 0.02, 0.18, y + 0.1, y + 0.55)) pushM(fascia, rx, y + 0.29, rz, F.yaw, fw, 0.32, 0.34);
+    } else {
+      const bx = rx - F.nx * 1.25, bz = rz - F.nz * 1.25;
+      const deep = (h, y0) => seatClear(rx, rz, F.yaw, hw - 0.02, 0.14, y0, y + 1.0) && seatClear(bx, bz, F.yaw, hw - 0.02, 1.35, y0, y + 0.45) ? h : 0;
+      const paraH = (y > 6.5 && deep(2.2, y - 1.75)) || (y > 4 && deep(1.5, y - 1.05)) || 0.65;
+      pushM(fascia, rx, y + 0.45 - paraH / 2, rz, F.yaw, fw, paraH, 0.24);
+      if (y >= 4 && botA !== null && botB !== null) {
+        // 落地的踏階本身就是實心的：背陰牆貼在它前面
+        const f = grounded ? 0.26 : 0.14, ux = x + F.nx * f, uz = z + F.nz * f, yTop = y - 0.35;
+        yb = findClearYBot(ux, uz, F.yaw, hw - 0.05 + pad, 0.24, yTop);
+        if (yb !== null) yb = Math.max(yb, botA, botB);
+        // 牆後面（低層）的座位看籠子、主螢幕不能被擋：抬高牆底，抬了還是擋就整跨不做
+        if (yb !== null) yb = sightYBot(ux, uz, F.yaw, hw, 0.22, yb, yTop);
+        if (yb !== null && yTop - yb >= 1.2) pushM(underWalls, ux, yb + (yTop - yb) / 2, uz, F.yaw, fw, yTop - yb, 0.44);
+        else yb = null;
+      }
+    }
+    addBalustrade(rx, rz, F.yaw, F.ax, F.az, fw, y + 0.45);
+    frontWallLines.push({ x: rx, z: rz, nx: F.nx, nz: F.nz, hw });
+    return yb;
+  }
+
+  // 走道平台（或看台之間的地面）：從座位線後面 v0 到 v1，頂面 yTop；不壓座位、不擋任何人看籠子和主螢幕才蓋
+  function deck(F, cx, cz, w, v0, v1, yTop, thick) {
+    for (let v = v1; v - v0 >= 0.2; v -= Math.max(0.3, (v1 - v0) * 0.25)) {
+      const m = (v0 + v) / 2, hd = (v - v0) / 2, y0 = yTop - thick;
+      const fit = fitBay(F, cx - F.nx * m, cz - F.nz * m, w, (x, z, w2) => seatClear(x, z, F.yaw, w2 / 2 - 0.06, Math.max(0.05, hd - 0.12), y0 + 0.05, yTop + 0.25));
+      if (!fit) continue;
+      if (sightYBot(fit.x, fit.z, F.yaw, fit.w / 2, hd, y0, yTop, 0) !== y0) return false;
+      pushM(concourses, fit.x, yTop - thick / 2, fit.z, F.yaw, fit.w, thick, hd * 2);
+      return true;
+    }
+    return false;
+  }
+
+  // 這一跨正後方最近的一排（同段後區或上一段）離多遠（g）、多高（y）；9m 內沒有就回傳 null
+  function gapBehind(F, cx, cz, w, y) {
+    let g = Infinity, gy = 0;
+    const L = 9, rad = Math.hypot(w / 2, L / 2), mx = cx - F.nx * L / 2, mz = cz - F.nz * L / 2;
+    for (let gx = Math.floor((mx - rad) / cell); gx <= Math.floor((mx + rad) / cell); gx++) {
+      for (let gz = Math.floor((mz - rad) / cell); gz <= Math.floor((mz + rad) / cell); gz++) {
+        const list = grid.get(gridKey(gx, gz));
+        if (!list) continue;
+        for (let i = 0; i < list.length; i++) {
+          const s = list[i];
+          if (s.y < y - 0.6 || s.y > y + 7) continue;
+          const dx = s.x - cx, dz = s.z - cz, v = -(dx * F.nx + dz * F.nz);
+          if (v > 0.7 && v < g && Math.abs(dx * F.ax + dz * F.az) < w / 2) { g = v; gy = s.y; }
+        }
+      }
+    }
+    return g < L ? { g, y: gy } : null;
+  }
+
+  // 最後一排後面的封背牆＋背後走道平台。牆頂被後面更高的座位擋到就降低（1.4 → 0.15m），牆底裁到下層觀眾頭頂上面；
+  // 後面緊接著看台時牆頂不高過後段第 1 排的護牆，後段的人才看得到場地
+  function rearBay(F, cx, cz, w, y, pad = 0) {
+    const base = Math.max(0, y + 1.4 - (openRoof ? 4.5 : 6)), off = 0.8;
+    const back = gapBehind(F, cx, cz, w, y), cap = back && back.y > y - 0.1 ? Math.max(y + 0.15, back.y + 0.44) : Infinity;
+    const wall = (x, z, w2) => {
+      for (const up of [1.4, 0.9, 0.45, 0.15]) {
+        const yTop = Math.min(y + up, cap);
+        let yb = base;
+        while (yb < yTop - 0.6 && !(seatClear(x, z, F.yaw, w2 / 2 - 0.04, 0.25, yb + 0.08, yTop + 0.2) && (!pad || seatClear(x, z, F.yaw, w2 / 2 + pad, 0.25, yb + 0.08, y - 1)))) yb += 0.5;
+        if (yb >= yTop - 0.6) continue;
+        yb = sightYBot(x, z, F.yaw, w2 / 2, 0.23, yb, yTop, 0.6);
+        if (yb === null) continue;
+        pushM(rearWalls, x, (yTop + yb) / 2, z, F.yaw, w2, yTop - yb, 0.46);
+        return true;
+      }
+      return false;
+    };
+    const done = !!fitBay(F, cx - F.nx * off, cz - F.nz * off, w, wall);
+    if (back) { if (back.g > 1.1) deck(F, cx, cz, w, 0.55, back.g - 0.38, y + 0.05, 0.8); }
+    // 後面沒有更高的看台：平台做成落地的實心量體，從外面俯瞰才不會是一片懸空的板子
+    else if (y < maxStandY - 1.0 && !deck(F, cx, cz, w, 0.55, 3.3, y + 0.05, y + 0.05)) deck(F, cx, cz, w, 0.55, 3.3, y + 0.05, 0.8);
+    return done;
+  }
+
+  // 沿排 [t0, t1] 分成約 7.5m 一跨
+  const eachBay = (r, t0, t1, fn) => {
+    const n = Math.max(1, Math.round((t1 - t0) / 7.5)), w = (t1 - t0) / n;
+    for (let b = 0; b < n; b++) { const [x, z] = bowl.at(r, t0 + (b + 0.5) * w); fn(x, z, w, b, n); }
+    return n;
+  };
+
+  const isOpenEnd = (r, side) => r.open[side];
+  const hasHalf = (rows, ri) => ri > 0 && Math.abs((rows[ri].px - rows[ri - 1].px) * rows[ri].nx + (rows[ri].pz - rows[ri - 1].pz) * rows[ri].nz) <= 1.35;
+
+  // 一區的前緣、斜切外緣、側牆、背牆（臺北大巨蛋以外的 8 館）
+  function buildPartShell(rows) {
+    const r0 = rows[0], rb = rows[rows.length - 1], pitch = i => rows[i - 1].v - rows[i].v;
+    const ext = (r, side) => (side ? r.hi - 0.35 : r.lo + 0.35);       // 踏面（含補寬）的邊，換回最旁邊座位的位置
+    const outer = (a, b, side) => (side ? a - b : b - a);              // a 比 b 往外多多少
+
+    // 1a. 前緣。前幾排只剩中間有座位、後面隔著橫向走道就變寬（有明 2F、4F 的輪椅席）：前面是一整條平台，護牆跟著平台走
+    const front = [r0.t0, r0.t1], plat = [0, 0];
+    for (const side of [0, 1]) {
+      let walk = false;
+      for (let k = 1; k <= Math.min(3, rows.length - 1); k++) {
+        walk = walk || pitch(k) > 1.35;
+        const e = side ? rows[k].t1 : rows[k].t0;
+        if (!walk || r0.link[side] || outer(e, front[side], side) < 2.5) continue;
+        const a = Math.min(e, front[side]), b = Math.max(e, front[side]), D = r0.v - rows[k].v;
+        let free = true;
+        eachBay(r0, a, b, (x, z, w) => {
+          const m = D / 2 - 0.1;
+          free = free && seatClear(x - r0.nx * m, z - r0.nz * m, r0.yaw, w / 2 - 0.3, D / 2 - 0.3, r0.y - 1.5, r0.y + 0.4);
+        });
+        if (free) {
+          eachBay(r0, a, b, (x, z, w) => deck(r0, x, z, w + 0.04, -0.4, D - 0.35, r0.y + 0.01, r0.grounded ? r0.y : 1.6));
+          front[side] = e; plat[side] = k;
+        }
+        break;
+      }
+    }
+    // 平台伸進轉角樓板（4c）的那一段前面也是地板：護牆只做到切角的角上，不橫在平台中間
+    if (ringCorner) for (const side of [0, 1]) {
+      const stop = side ? r0.t1 : r0.t0, step = side ? -0.25 : 0.25;
+      const inRing = t => { const [x, z] = bowl.at(r0, t, 0.5); return Math.abs(x) + Math.abs(z) > ringCorner + 0.1; };
+      if (plat[side]) { while (outer(front[side], stop, side) > 0.3 && inRing(front[side] - step)) front[side] += step; continue; }
+      // 差一點才到切角的角（有明 A、C 區差 1m）：護牆和平台接過去
+      let e = stop;
+      while (Math.abs(e - stop) < 1.6 && !inRing(e)) e -= step;
+      if (e === stop || !inRing(e)) continue;
+      const a = Math.min(e, stop) + (side ? 0.44 : -0.21), b = Math.max(e, stop) + (side ? 0.21 : -0.44), [x, z] = bowl.at(r0, (a + b) / 2);
+      if (b - a > 0.3) deck(r0, x, z, b - a, -0.4, 3, r0.y - 0.02, 0.8);
+      front[side] = e;
+    }
+    const lo = front[0] - 0.21, hi = front[1] + 0.21, bots = [];
+    const nBays = eachBay(r0, lo, hi, (x, z, w) => bots.push(frontBay(r0, x, z, w, r0.y, r0.grounded)));
+    const wb = bots.filter(v => v !== null);
+    r0.part.wallBot = r0.y < 4 || !wb.length ? null : Math.max(...wb);
+    // 結構壁柱（Pilaster）：背陰牆的分跨交界處（含兩端）
+    for (let p = 0; p <= nBays; p++) {
+      if (p === nBays && r0.link[1] && r0.link[1].dist < 4) continue;   // 走道兩側只留一支，窄區才不會每 3m 就立兩支
+      const has = [bots[p - 1], bots[p]].filter(v => v != null);
+      if (!has.length) continue;
+      const [bx, bz] = bowl.at(r0, lo + ((hi - lo) * p) / nBays, r0.grounded ? 0.32 : 0.22), yTop = r0.y - 0.35;
+      // 壁柱比牆凸出、兩端多出半根，自己再檢查一次視線
+      const yb = sightYBot(bx, bz, r0.yaw, 0.26, 0.25, Math.max(...has), yTop);
+      if (yb !== null && yTop - yb >= 1.2 && seatClear(bx, bz, r0.yaw, 0.28, 0.28, yb + 0.08, yTop)) pushM(pilasters, bx, yb + (yTop - yb) / 2, bz, r0.yaw, 0.52, yTop - yb, 0.5);
+    }
+
+    for (let i = 1; i < rows.length; i++) {
+      const r = rows[i], pr = rows[i - 1], D = pitch(i);
+      // 1b. 橫向走道：樓板鋪滿前後兩排較寬的範圍，後段前緣補樑和欄杆
+      if (D > 1.35) {
+        const a = Math.min(pr.lo, r.lo), b = Math.max(pr.hi, r.hi);
+        eachBay(pr, a, b, (x, z, w) => deck(pr, x, z, w + 0.04, 0.5, D - 0.33, pr.y + 0.01, pr.grounded ? pr.y : 1.6));
+        eachBay(r, r.t0 - 0.21, r.t1 + 0.21, (x, z, w) => {
+          const fit = fitBay(r, x, z, w, (fx, fz, w2) => seatClear(fx + r.nx * 0.5, fz + r.nz * 0.5, r.yaw, w2 / 2 - 0.04, 0.14, r.y - 0.65, r.y + 0.95));
+          if (!fit) return;
+          const hx = fit.x + r.nx * 0.5, hz = fit.z + r.nz * 0.5, y0 = Math.min(r.y - 0.36, pr.y);
+          pushM(fascia, hx, (r.y + 0.46 + y0) / 2, hz, r.yaw, fit.w, r.y + 0.46 - y0, 0.22);
+          addBalustrade(hx, hz, r.yaw, r.ax, r.az, fit.w, r.y + 0.45);
+        });
+      }
+      // 1c. 比前一排寬出去的那段（斜切外緣、門洞後面）：露出來的前緣補護牆和欄杆
+      for (const side of [0, 1]) {
+        const e = side ? r.t1 : r.t0, pe = ext(pr, side), grow = outer(e, pe, side), sg = side ? 1 : -1;
+        if (grow <= 0.35 || pr.link[side] || D > 1.35) continue;   // 橫向走道後面那排，1b 已經做了整排前緣
+        if (grow <= 1.3 && isOpenEnd(r, side) && isOpenEnd(pr, side)) {
+          // 逐排慢慢外擴：護牆貼著斜線走
+          const [x0, z0] = bowl.at(pr, pe + sg * 0.42, 0.42), [x1, z1] = bowl.at(r, e + sg * 0.42, 0.42);
+          const len = Math.hypot(x1 - x0, z1 - z0), nx = sg * (z0 - z1) / len, nz = sg * (x1 - x0) / len, yaw = Math.atan2(nx, nz);
+          const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2, yTop = r.y + 0.45, yb = findClearYBot(mx, mz, yaw, len / 2 - 0.1, 0.1, yTop);
+          const y0 = yb === null ? r.y - 0.65 : Math.max(yb, pr.bottom);
+          if (seatClear(mx, mz, yaw, len / 2 - 0.12, 0.08, y0 + 0.08, yTop + 0.5)) {
+            pushM(parapets, mx, (yTop + y0) / 2, mz, yaw, len + 0.12, yTop - y0, 0.2);
+            addBalustrade(mx, mz, yaw, Math.cos(yaw), -Math.sin(yaw), len, yTop);
+            // 斜牆跟踏階之間的小三角補平
+            const [fx, fz] = [mx - nx * 0.28, mz - nz * 0.28], fh = Math.max(0.4, pr.y - y0);
+            if (seatClear(fx, fz, yaw, len / 2 - 0.25, 0.05, pr.y - fh, pr.y)) pushM(concourses, fx, pr.y - 0.01 - fh / 2, fz, yaw, len, fh, 0.44);
+          }
+          continue;
+        }
+        // 一次寬出一大截：直的前緣；前面如果是門洞凹口，凹口的地面也鋪起來
+        const a = side ? pe + 0.21 : e - 0.21, b = side ? e + 0.21 : pe - 0.21;
+        if (b - a < 0.4) continue;
+        eachBay(r, a, b, (x, z, w) => frontBay(r, x, z, w, r.y, r.grounded));
+        let j = i - 1;
+        while (j >= 0 && outer(e, ext(rows[j], side), side) > 0.6) j--;
+        if (j < 0 && !plat[side]) continue;
+        if (j >= 0) {
+          const q = rows[j], dv = q.v - r.v;
+          if (dv > 1.35) eachBay(q, a, b, (x, z, w) => deck(q, x, z, w, 0.5, dv - 0.33, q.y + 0.01, q.grounded ? q.y : 1.6));
+        }
+      }
+    }
+
+    // 1d. 兩側收邊側牆：貼著每一排真正的邊，只封開放的那幾排；地面看台一路落地
+    for (const side of [0, 1]) {
+      const sg = side ? 1 : -1;
+      let prevCap = null;
+      for (let i = 0; i < rows.length; i++) {
+        const r = rows[i];
+        if (!isOpenEnd(r, side)) { prevCap = null; continue; }
+        const back = i + 1 < rows.length && pitch(i + 1) <= 1.35 ? Math.max(0.48, pitch(i + 1) - 0.42) : 0.56;
+        const t = side ? r.hi + 0.09 : r.lo - 0.09, m = (0.46 - back) / 2, hd = (0.46 + back) / 2, [x, z] = bowl.at(r, t, m);
+        const clear = findClearYBot(x, z, r.yaw, 0.17, hd - 0.02, r.y + 0.2);
+        const y0 = clear === null ? r.y - 1.0 : Math.max(clear, r.bottom);
+        // 高出踏面 0.25m；旁邊的人斜看舞台會被擋到就跟踏面切齊
+        const sees = up => sightYBot(x, z, r.yaw, 0.17, hd, y0, r.y + up, 0) === y0;
+        const up = sees(0.25) ? 0.25 : sees(0.01) ? 0.01 : -9, h = r.y + up - y0;
+        if (h < 0.3 || !seatClear(x, z, r.yaw, 0.17, hd - 0.02, y0 + 0.08, r.y + 0.45)) { prevCap = null; continue; }
+        pushM(sideCaps, x, y0 + h / 2, z, r.yaw, 0.34, h, hd * 2);
+        // 側牆頂的扶手：順著階梯斜下去，前後兩排的邊對齊才接
+        if (prevCap && Math.abs(prevCap.t - t) < 0.3 && prevCap.i === i - 1 && pitch(i) <= 1.35) {
+          const D = pitch(i), dy = r.y - prevCap.r.y, [hx, hz] = bowl.at(r, t, D / 2);
+          if (seatClear(hx, hz, r.yaw, 0.03, D / 2, r.y - dy + 0.7, r.y + 0.95)) {
+            pushM(rails, hx, r.y - dy / 2 + 0.88, hz, r.yaw, 0.045, 0.045, Math.hypot(D, dy) + 0.05, Math.atan2(dy, D));
+            if (i % 2 === 0) { const [qx, qz] = bowl.at(r, t); pushM(posts, qx, r.y + 0.56, qz, r.yaw, 0.04, 0.64, 0.04); }
+          }
+        }
+        prevCap = { t, i, r };
+      }
+      // 後排比前一排窄一大截：露出來的那段後面補背牆
+      for (let i = 1; i < rows.length; i++) {
+        const pr = rows[i - 1], cut = outer(ext(pr, side), ext(rows[i], side), side);
+        if (cut < 2 || pr.link[side]) continue;
+        const e = ext(pr, side), pe = ext(rows[i], side);
+        eachBay(pr, Math.min(e, pe) + (side ? 0.4 : -0.35), Math.max(e, pe) + (side ? 0.35 : -0.4), (x, z, w) => rearBay(pr, x, z, w, pr.y));
+      }
+    }
+
+    // 1e. 看台最後一排後方的封背牆與背後走道平台
+    eachBay(rb, rb.lo - 0.15, rb.hi + 0.15, (x, z, w) => rearBay(rb, x, z, w, rb.y));
+  }
+
   for (let pi = 0; pi < parts.length; pi++) {
     const part = parts[pi];
     const { rows, partT0, partT1, partMid, partW } = part;
     const r0 = rows[0], rb = rows[rows.length - 1];
     const fullW = partW + 0.42;
-    // 扇形區（大巨蛋等前排窄、後排寬）：前緣護牆與欄杆改用最前排實際寬度，避免兩端伸進相鄰區座位而被跳過
-    const fLo = (bar4 ? r0.t0 : partT0) - 0.21, fHi = (bar4 ? r0.t1 : partT1) + 0.21;
-    const frontW = fHi - fLo;
-    const nBays = Math.max(1, Math.round(frontW / 7.5));
-    const bayW = frontW / nBays;
-
-    // 1. 分跨（~7.5m）建立前緣水泥樑（Fascia）／落地裙牆、玻璃扶手欄杆、以及下層封實背陰通道牆與壁柱
-    //    大巨蛋（continuousBowl）改由 taipei-details.js 繪製無縫連續碗體、界外斜牆與全層欄杆，避免斜切區產生斷裂單排短牆與鏤空
-    const bayBots = [];
-    for (let b = 0; !continuousBowl && b < nBays; b++) {
-      const bayT = fLo + (b + 0.5) * bayW;
-      const bc = bayCenter(r0, partMid, bayT);
-      const rx = bc.x + r0.nx * 0.50, rz = bc.z + r0.nz * 0.50;
-      const skirtOk = r0.y <= 6.5 && seatClear(rx, rz, r0.yaw, bayW / 2 - 0.02, 0.20, 0.2, r0.y - 0.1);
-      if (skirtOk) {
-        pushM(parapets, rx, (r0.y + 0.45) / 2, rz, r0.yaw, bayW, r0.y + 0.45, 0.28);
-        if (seatClear(rx, rz, r0.yaw, bayW / 2 - 0.02, 0.18, r0.y + 0.1, r0.y + 0.55)) {
-          pushM(fascia, rx, r0.y + 0.29, rz, r0.yaw, bayW, 0.32, 0.34);
-        }
-        addBalustrade(rx, rz, r0.yaw, r0.ax, r0.az, bayW, r0.y + 0.45);
-        frontWallLines.push({ x: rx, z: rz, nx: r0.nx, nz: r0.nz, hw: bayW / 2 });
-        bayBots.push(null);
-      } else {
-        const bx = rx - r0.nx * 1.25, bz = rz - r0.nz * 1.25;
-        const paraH = (r0.y > 6.5 && seatClear(rx, rz, r0.yaw, bayW / 2 - 0.02, 0.14, r0.y + 0.45 - 2.2, r0.y + 1.0) && seatClear(bx, bz, r0.yaw, bayW / 2 - 0.02, 1.35, r0.y + 0.45 - 2.2, r0.y + 0.45)) ? 2.2
-          : (r0.y > 4 && seatClear(rx, rz, r0.yaw, bayW / 2 - 0.02, 0.14, r0.y - 1.05, r0.y + 1.0) && seatClear(bx, bz, r0.yaw, bayW / 2 - 0.02, 1.35, r0.y - 1.05, r0.y + 0.45)) ? 1.5
-          : 0.65;
-        if (seatClear(rx, rz, r0.yaw, bayW / 2 - 0.02, 0.14, r0.y + 0.45 - paraH, r0.y + 1.0)) {
-          pushM(fascia, rx, r0.y + 0.45 - paraH / 2, rz, r0.yaw, bayW, paraH, 0.24);
-          addBalustrade(rx, rz, r0.yaw, r0.ax, r0.az, bayW, r0.y + 0.45);
-          frontWallLines.push({ x: rx, z: rz, nx: r0.nx, nz: r0.nz, hw: bayW / 2 });
-        }
-        let yb = null;
-        if (r0.y >= 4.0) {
-          const ux = bc.x + r0.nx * 0.14, uz = bc.z + r0.nz * 0.14;
-          const yTop = r0.y - 0.35;
-          yb = findClearYBot(ux, uz, r0.yaw, bayW / 2 - 0.05, 0.24, yTop);
-          // 牆後面（低層）的座位看籠子、主螢幕不能被擋：抬高牆底，抬了還是擋就整跨不做
-          if (yb !== null) yb = sightYBot(ux, uz, r0.yaw, bayW / 2, 0.22, yb, yTop);
-          if (yb !== null && yTop - yb >= 1.2) {
-            pushM(underWalls, ux, yb + (yTop - yb) / 2, uz, r0.yaw, bayW, yTop - yb, 0.44);
-          } else {
-            yb = null;
-          }
-        }
-        bayBots.push(yb);
-      }
-    }
-
-    // 結構壁柱（Pilaster）：設於下層封實通道牆的分跨交界處（含兩端）
-    if (!continuousBowl && r0.y >= 4.0) {
-      for (let p = 0; p <= nBays; p++) {
-        const ybL = p > 0 ? bayBots[p - 1] : null;
-        const ybR = p < nBays ? bayBots[p] : null;
-        const ybWall = ybL !== null && ybR !== null ? Math.max(ybL, ybR) : (ybL !== null ? ybL : ybR);
-        if (ybWall === null) continue;
-        const pT = fLo + p * bayW;
-        const pc = bayCenter(r0, partMid, pT);
-        const px = pc.x + r0.nx * 0.22, pz = pc.z + r0.nz * 0.22;
-        const yTop = r0.y - 0.35;
-        // 壁柱比牆凸出 0.33m、兩端多出半根，自己再檢查一次視線
-        const yb = sightYBot(px, pz, r0.yaw, 0.26, 0.25, ybWall, yTop);
-        if (yb !== null && yTop - yb >= 1.2 && seatClear(px, pz, r0.yaw, 0.28, 0.28, yb + 0.08, yTop)) {
-          pushM(pilasters, px, yb + (yTop - yb) / 2, pz, r0.yaw, 0.52, yTop - yb, 0.50);
-        }
-      }
-    }
-
-    // 1b. 同段前後區之間的橫向走道樓板＋前緣缺席平台補實＋後段前緣欄杆與前緣樑
-    for (let ri = 0; ri < rows.length - 1; ri++) {
+    const rowsB = continuousBowl ? null : bowl.parts[pi].rows;
+    // 1. 前緣護牆與欄杆、斜切外緣、側牆、背牆；大巨蛋（continuousBowl）這些在 taipei-details.js，這裡只補區內橫向走道
+    if (!continuousBowl) { if (!bowl.parts[pi].inside) buildPartShell(rowsB); }
+    else for (let ri = 0; ri < rows.length - 1; ri++) {
       const rA = rows[ri], rB = rows[ri + 1];
       const gapD = -((rB.px - rA.px) * rA.nx + (rB.pz - rA.pz) * rA.nz);
       if (gapD <= 1.35) continue;
@@ -466,7 +673,7 @@ export function collectVenueArch({ venue, prod, seats, zStage, big }) {
           if (ri <= 2) {
             const frontFillD = -((rA.px - r0.px) * rA.nx + (rA.pz - r0.pz) * rA.nz) + 0.8;
             if (frontFillD > 0.7) {
-              const fc = bayCenter(r0, partMid, fLo + (b + 0.5) * cW);
+              const fc = bayCenter(r0, partMid, r0.t0 - 0.21 + (b + 0.5) * cW);
               const fx = fc.x - r0.nx * (frontFillD / 2 - 0.35), fz = fc.z - r0.nz * (frontFillD / 2 - 0.35);
               if (seatClear(fx, fz, r0.yaw, cW / 2 - 0.08, frontFillD / 2, r0.y - 1.55, r0.y + 0.4)) {
                 pushM(concourses, fx, r0.y + 0.02 - 0.8, fz, r0.yaw, cW, 1.6, frontFillD);
@@ -490,54 +697,6 @@ export function collectVenueArch({ venue, prod, seats, zStage, big }) {
       }
     }
 
-    // 1c. 實心兩側收邊側牆（Side Caps）：僅封住真正開放的看台側緣，自動避開圓形／多角形相鄰看台區（間距 < 1.9m 不封）
-    for (const sgn of continuousBowl ? [] : [-1, 1]) {
-      const tEdge = sgn < 0 ? partT0 - 0.52 : partT1 + 0.52;
-      const e0 = bayCenter(r0, partMid, tEdge);
-      const yBaseGuess = r0.y <= 6.5 ? 0 : Math.max(0, r0.y - 2.6);
-      const midR = rows[Math.floor(rows.length / 2)];
-      const tProbe = sgn < 0 ? midR.t0 - 2.25 : midR.t1 + 2.25;
-      const probeMid = bayCenter(midR, partMid, tProbe);
-      if (!seatClear(probeMid.x, probeMid.z, r0.yaw, 1.65, 1.5, midR.y - 1.2, midR.y + 1.4)) continue;
-      for (let ri = 0; ri < rows.length; ri++) {
-        const r = rows[ri];
-        const rc = bayCenter(r, partMid, tEdge);
-        const yBotCap = findClearYBot(rc.x, rc.z, r.yaw, 0.17, 0.46, r.y + 0.2);
-        const yBot = yBotCap !== null ? Math.max(yBaseGuess, yBotCap) : r.y - 1.6;
-        const capH = r.y + 0.25 - yBot;
-        if (capH > 0.6 && seatClear(rc.x, rc.z, r.yaw, 0.17, 0.48, yBot + 0.05, r.y + 0.45)) {
-          pushM(sideCaps, rc.x, yBot + capH / 2, rc.z, r.yaw, 0.34, capH, 0.96);
-        }
-      }
-      // 順便補第一排最前緣的小轉角閉合
-      if (e0 && r0.y > 4 && seatClear(e0.x + r0.nx * 0.25, e0.z + r0.nz * 0.25, r0.yaw, 0.17, 0.23, yBaseGuess + 0.1, r0.y + 0.45)) {
-        const eh = r0.y + 0.45 - yBaseGuess;
-        pushM(sideCaps, e0.x + r0.nx * 0.25, yBaseGuess + eh / 2, e0.z + r0.nz * 0.25, r0.yaw, 0.30, eh, 0.46);
-      }
-    }
-
-    // 1d. 看台最後一排後方的封背牆與下層走道平台（收掉踏階背後與上下層間鏤空）
-    const rearW = fullW + 0.6, rearH = openRoof ? Math.min(4.5, rb.y + 1.2) : Math.min(6.0, rb.y + 2.4);
-    const rbMid = bayCenter(rb, partMid, partMid);
-    const rBays = continuousBowl ? 0 : Math.max(1, Math.round(rearW / 7.5));
-    const rbW = rearW / rBays;
-    for (let b = 0; b < rBays; b++) {
-      const offT = -rearW / 2 + (b + 0.5) * rbW;
-      const bx = rbMid.x + rb.ax * offT - rb.nx * 0.85;
-      const bz = rbMid.z + rb.az * offT - rb.nz * 0.85;
-      if (seatClear(bx, bz, rb.yaw, rbW / 2 - 0.04, 0.25, rb.y + 1.4 - rearH, rb.y + 1.6)) {
-        pushM(rearWalls, bx, rb.y + 1.4 - rearH / 2, bz, rb.yaw, rbW, rearH, 0.35);
-      }
-      // 中低層看台後方加一條背後通道平台，避免高層視角看進與外牆之間的縫隙
-      if (!openRoof && rb.y < maxStandY - 2.0) {
-        const deckX = rbMid.x + rb.ax * offT - rb.nx * 2.1;
-        const deckZ = rbMid.z + rb.az * offT - rb.nz * 2.1;
-        if (seatClear(deckX, deckZ, rb.yaw, rbW / 2 - 0.06, 1.15, rb.y - 0.8, rb.y + 0.3)) {
-          pushM(concourses, deckX, rb.y - 0.35, deckZ, rb.yaw, rbW, 0.8, 2.4);
-        }
-      }
-    }
-
     // 2. 區內雙踏階樓梯＋安全條、區間雙踏階樓梯、以及多排對齊的門洞（Vomitory）／轉播室
     const cutoutGroups = [];
     let prevCutouts = [];
@@ -553,7 +712,7 @@ export function collectVenueArch({ venue, prod, seats, zStage, big }) {
         if (gap > 1.15 && gap < 3.2) {
           const sw = Math.min(0.88, gap - 0.54);
           const sx = r.px + r.ax * (tMid - r.mid), sz = r.pz + r.az * (tMid - r.mid);
-          addDoubleStair(sx, r.y, sz, r, sw, dyRow, ri % 2 === 0);
+          addDoubleStair(sx, r.y, sz, r, sw, dyRow, ri % 2 === 0, hasHalf(rows, ri));
         } else if (gap >= 2.4 && gap <= 12.0) {
           curCutouts.push({ ri, tMid, gap, y: r.y, r });
         }
@@ -582,10 +741,13 @@ export function collectVenueArch({ venue, prod, seats, zStage, big }) {
 
       // 2b. 區右側與鄰區之間的區間雙踏階樓梯（大巨蛋 L4/L5 陡坡加設中央金屬扶手）
       const { eX, eZ, gap } = measureStairGap(r);
-      const sw = Math.min(0.76, gap - 0.08);
+      // 外側沒有鄰區的那一端是收邊側牆，不是走道
+      const sw = !continuousBowl && isOpenEnd(rowsB[ri], 1) ? 0 : Math.min(0.76, gap - 0.08);
       if (sw >= 0.34) {
         const sx = eX + r.ax * (gap / 2), sz = eZ + r.az * (gap / 2);
-        const ok = addDoubleStair(sx, r.y, sz, r, sw, dyRow, ri % 2 === 0);
+        // 走道的第一階（前面是護牆）沒有下半階，不然會戳出牆外
+        const half = hasHalf(rows, ri) && (continuousBowl || !rowsB[ri].link[1] || !!rowsB[ri].link[1].prev);
+        const ok = addDoubleStair(sx, r.y, sz, r, sw, dyRow, ri % 2 === 0, half);
         if (ok && bar4 && r.y >= 26 && sw >= 0.50) {
           if (ri % 2 === 0 && seatClear(sx, sz, r.yaw, 0.05, 0.05, r.y, r.y + 0.92)) {
             pushM(posts, sx, r.y + 0.45, sz, r.yaw, 0.036, 0.90, 0.036);
@@ -686,6 +848,16 @@ export function collectVenueArch({ venue, prod, seats, zStage, big }) {
     }
   }
 
+  // 相鄰兩區之間的楔形走道：最前面補護牆欄杆、最後面補背牆
+  // 背陰牆跟著兩邊的區走：兩邊都有才補，底也對齊，不會在走道上方單獨吊一塊
+  const wallBot = r => (r.i > 0 ? 0 : r.part.wallBot);
+  if (!continuousBowl) for (const l of bowl.links) {
+    if (l.dist < 0.76) continue;
+    // pad：上層的走道下面通常也是下層的走道，左右多看 1.5m，牆才不會垂到下層走道裡
+    if (!l.prev) frontBay(l, l.x, l.z, l.dist - 0.36, l.y, l.grounded, 1.5, wallBot(l.a), wallBot(l.b));
+    if (!l.next) rearBay(l, l.x, l.z, l.dist - 0.5, l.y, 1.5);
+  }
+
   // 4b. 室內低層環形圍牆與轉角封閉（例如有明競技場 2F 位於地板上方 5.5m 的角落與切角缺口）
   if (!openRoof && isFinite(minStandY) && minStandY >= 3.0 && minStandY <= 7.0) {
     const poly = getFloorPoly(venue);
@@ -728,7 +900,7 @@ export function collectVenueArch({ venue, prod, seats, zStage, big }) {
         if (Math.abs(mx) < sxHalf && mz > szMin && mz < szMax) continue;
         if (alreadyCovered(mx, mz, nx, nz)) continue;
         if (!seatClear(mx, mz, yaw, segLen / 2 - 0.04, 0.24, 0.1, minStandY + 1.0)) continue;
-        const wh = minStandY + 0.45;
+        const wh = minStandY + 0.44;
         pushM(parapets, mx, wh / 2, mz, yaw, segLen + 0.25, wh, 0.28);
         pushM(fascia, mx, minStandY + 0.29, mz, yaw, segLen + 0.25, 0.32, 0.34);
         addBalustrade(mx, mz, yaw, Math.cos(yaw), -Math.sin(yaw), segLen + 0.2, minStandY + 0.45);
@@ -741,6 +913,17 @@ export function collectVenueArch({ venue, prod, seats, zStage, big }) {
           }
         }
       }
+    }
+  }
+
+  // 4c. 室內場館二樓環廊：看台轉角之間鋪一層樓板到外牆，從上層往轉角看不會直接看穿到地面
+  if (ringCorner) {
+    const f = floorRect, W = shell.walls, T = 3, ch = f.chamfer || 0;
+    const nx = Math.floor((W.x - f.w / 2 + ch) / T), nz = Math.floor((W.z - f.d / 2 + ch) / T), top = minStandY - 0.02;
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
+      const x = W.x - (i + 0.5) * T, z = W.z - (j + 0.5) * T;
+      if (x - T / 2 + z - T / 2 < ringCorner + 0.6) continue;   // 切角外框裡面是地板
+      if (seatClear(sx * x, sz * z, 0, T / 2 - 0.02, T / 2 - 0.02, top - 0.7, top + 0.2)) pushM(concourses, sx * x, top - 0.4, sz * z, 0, T, 0.8, T);
     }
   }
 
@@ -852,8 +1035,8 @@ export function collectVenueArch({ venue, prod, seats, zStage, big }) {
 const LAYER_DETAIL = 4;
 
 // ceilingGroup：跟 shell.js 的室內屋頂共用的群組（俯瞰時整組隱藏），呼叫端自己加進 scene；沒傳就自己建一個加進去
-export function buildVenueArch({ scene, venue, prod, seats, zStage, big, ceilingGroup = null }) {
-  const g = collectVenueArch({ venue, prod, seats, zStage, big });
+export function buildVenueArch({ scene, venue, prod, seats, zStage, big, ceilingGroup = null, bowl = null }) {
+  const g = collectVenueArch({ venue, prod, seats, zStage, big, bowl });
   const box = new BoxGeometry(1, 1, 1);
   // 露天棚頂面：正面朝下（-Y）並帶細微結構頂點色（內緣略亮、外緣受陰影壓暗），改用受光 MeshLambertMaterial 反應場燈與舞台反光
   const canopyGeo = new PlaneGeometry(1, 1, 2, 2);

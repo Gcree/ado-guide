@@ -22,6 +22,7 @@ import { createVenueFx } from "./fx/venue-fx.js";
 import { createImmersion } from "./fx/immersion.js";
 import { crowdGeo, headMaterial, stickMaterial } from "./fx/penlights.js";
 import { buildVenueArch } from "./arch.js";
+import { collectBowl, rowTreads } from "./bowl.js";
 import { buildVenueFloor } from "./floor.js";
 import { buildSectionSigns } from "./signs.js";
 import { roofY as calcRoofY } from "./roof.js";
@@ -125,7 +126,7 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
   const [pcx, pcz] = plan.center || [0, 0];
   const gx = Math.max(venue.shell.walls.x, (plan.r || 0) + Math.abs(pcx)) + 4;
   const gz = Math.max(venue.shell.walls.z, (plan.r || 0) + Math.abs(pcz)) + 4;
-  const ground = new Mesh(new PlaneGeometry(gx * 2, gz * 2), new MeshLambertMaterial({ color: "#1a1c22" }));
+  const ground = new Mesh(new PlaneGeometry(gx * 2, gz * 2), new MeshLambertMaterial({ color: venue.id === "taipei-dome" ? "#1a1c22" : "#34373e" }));
   ground.rotation.x = -Math.PI / 2;
   ground.position.y = -0.02;
   scene.add(ground);
@@ -167,16 +168,11 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
     }
   }
 
-  // ── 看台：每一排一塊踏階（從座位資料算：同區同排同方向的座位連成一條），座位是 10 個三角形的椅子 ──
+  // ── 看台：每一排一塊踏階（落地、相鄰區密合、前後不留縫的算法在 bowl.js），座位是 10 個三角形的椅子 ──
   const dummy = new Object3D();
+  const bowl = venue.id === "taipei-dome" && venue.frames ? null : collectBowl(seats);   // 臺北大巨蛋的碗體在 taipei-details.js
   {
-    const rows = new Map();
-    for (const s of seats) {
-      if (s.kind === "floor") continue;
-      const k = `${s.block}|${s.row}|${s.yaw.toFixed(2)}`;
-      if (!rows.has(k)) rows.set(k, []);
-      rows.get(k).push(s);
-    }
+    const boxes = bowl ? bowl.treads : rowTreads(seats);
     // 頂點色當環境遮蔽：踏面前緣最亮、靠後排暗一點、立面往下漸暗
     const treadGeo = new BoxGeometry(1, 1, 1);
     {
@@ -187,24 +183,18 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
       }
       treadGeo.setAttribute("color", new Float32BufferAttribute(c, 3));
     }
-    const treads = new InstancedMesh(treadGeo, new MeshLambertMaterial({ color: "#6b6e76", vertexColors: true }), rows.size);
-    let i = 0;
-    for (const list of rows.values()) {
-      const yaw = list[0].yaw, ax = Math.cos(yaw), az = -Math.sin(yaw);
-      let t0 = Infinity, t1 = -Infinity, sx = 0, sz = 0;
-      for (const s of list) { const t = s.x * ax + s.z * az; t0 = Math.min(t0, t); t1 = Math.max(t1, t); sx += s.x; sz += s.z; }
-      const cx = sx / list.length, cz = sz / list.length, tc = cx * ax + cz * az, mid = (t0 + t1) / 2;
-      const depth = 0.95, h = 2.2, y = list[0].y;
-      dummy.position.set(cx + ax * (mid - tc) - Math.sin(yaw) * 0.1, y - h / 2, cz + az * (mid - tc) - Math.cos(yaw) * 0.1);
-      dummy.rotation.set(0, yaw, 0);
-      dummy.scale.set(t1 - t0 + 0.7, h, depth);
+    const treads = new InstancedMesh(treadGeo, new MeshLambertMaterial({ color: "#6b6e76", vertexColors: true }), boxes.length);
+    boxes.forEach((b, i) => {
+      dummy.position.set(b.x, b.y, b.z);
+      dummy.rotation.set(0, b.yaw, 0);
+      dummy.scale.set(b.w, b.h, b.d);
       dummy.updateMatrix();
-      treads.setMatrixAt(i++, dummy.matrix);
-    }
+      treads.setMatrixAt(i, dummy.matrix);
+    });
     scene.add(treads);
   }
   // 沒有出口燈（或燈條）的場館，對應的材質是 null
-  const { stripsMat, exitMat } = buildVenueArch({ scene, venue, prod, seats, zStage, big, ceilingGroup });
+  const { stripsMat, exitMat } = buildVenueArch({ scene, venue, prod, seats, zStage, big, ceilingGroup, bowl });
   // 座位：椅面＋微傾椅背（seatGeometry，朝場內是 +z）；顏色分樓層，舞台後方的區暗一點
   // 分 9 桶（地板區＋繞場館中心 8 個方位），每桶一個 InstancedMesh：鏡頭看不到的方位整桶不畫
   // 座位的全域編號（seats 的索引）↔ 桶內編號：seatLoc[全域] = { mesh, localIdx }、mesh.userData.globalIndices[桶內] = 全域
