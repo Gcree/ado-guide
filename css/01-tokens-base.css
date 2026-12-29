@@ -36,9 +36,42 @@
   --primary: var(--color-bahama-blue-500);
   --accent: var(--color-bahama-blue-500);
 
-  /* 全站段落節奏：段落與段落之間、段落標題到內容之間（首頁、巡演、新手須知共用） */
-  --sec-gap: clamp(104px, 12vw, 168px);
-  --head-gap: clamp(32px, 4vw, 48px);
+  /* ── Spacing Scale（4pt / 8pt 基準階梯）── */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+
+  /* ── Semantic Layout Rhythm（語意化版面節奏：首頁、歌曲、巡演、新手須知、場館共用）── */
+  /* 主段落之間：收斂大段黑幕，維持穩定呼吸感 */
+  --sec-gap: clamp(64px, 7.5vw, 112px);
+  /* 同級區段之間（歌曲頁最近→全部、場館國別群組、歌曲頁詳情段） */
+  --sec-gap-sm: clamp(48px, 6vw, 80px);
+  /* 段落標題到內容之間：遵循 Gestalt 接近性原則 */
+  --head-gap: clamp(20px, 2.6vw, 32px);
+  /* 卡片格線間距 */
+  --grid-gap: clamp(12px, 1.4vw, 16px);
+  /* 面板與卡片標準內距 */
+  --panel-pad: clamp(18px, 2vw, 24px);
+
+  /* ── Semantic Radii（語意化圓角階梯）── */
+  --radius-sm: 10px;
+  --radius-md: 16px;
+  --radius-lg: 22px;
+  --radius-xl: 28px;
+  --radius-pill: 999px;
+
+  /* ── Semantic Touch Targets（Apple HIG 44pt / WCAG 2.2 觸控熱區規範）── */
+  --tap-min: 44px;
+  --tap-compact: 36px;
+  /* 隱形擴充熱區（視覺大小不變，實際點擊判定補齊至 ≥44px） */
+  --tap-hit-sm: -6px;
+  --tap-hit-md: -9px;
 
   /* 介面層次基底 (Dark Stage Atmosphere) */
   --ground: #070a12;
@@ -67,9 +100,9 @@
   --call: #ff7aa8;
   --gesture: #bc9cff;
   --listen: #9aa1b4;
-  --radius-card: 16px;
-  --gap: 16px;
-  --pad: 24px;
+  --radius-card: var(--radius-md);
+  --gap: var(--space-4);
+  --pad: var(--space-6);
   --font: "LINESeedTW", "LINE Seed TW", "LINESeedTW_OTF", "LINE Seed Sans TW", "LINE Seed JP", "Inter", "Noto Sans TC", "Noto Sans JP", "PingFang TC", "Hiragino Sans", "Microsoft JhengHei", system-ui, sans-serif;
   /* 首頁改版用：卡片、填色按鈕、選單、頁尾底色；淺色版在檔案最後的 [data-theme="light"] 覆蓋 */
   --card: #111827;
@@ -80,6 +113,12 @@
   --row-hover: rgba(148, 163, 184, .08);
   --row-press: rgba(148, 163, 184, .15);
   --tint: var(--color-bahama-blue-500);
+  /* 品牌藍白字氣泡底色（確保深淺色對白字對比度皆達 WCAG 2.1 AA ≥ 4.5:1） */
+  --bubble-bg: var(--color-bahama-blue-700);
+  /* 參考原曲／提醒徽章語意色（深淺色皆達 WCAG 2.1 AA ≥ 4.5:1） */
+  --badge-warn-bg: rgba(255, 178, 64, .16);
+  --badge-warn-fg: #ffc56c;
+  --badge-warn-bd: rgba(255, 178, 64, .34);
   --bar-bg: rgba(7, 10, 18, .72);
   --menu-shadow: 0 12px 32px rgba(0, 0, 0, .55);
   --dot-ring: none;
@@ -140,6 +179,13 @@
   --cur-wait: wait;
   --cur-progress: progress;
   --cur-help: help;
+}
+
+@media (max-width: 600px) {
+  :root {
+    --radius-lg: 18px;
+    --radius-xl: 24px;
+  }
 }
 
 @media (pointer: fine) {

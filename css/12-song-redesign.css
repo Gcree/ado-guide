@@ -9,7 +9,7 @@
 body.on-song:not(.immersive-mode) {
   --sp-panel: color-mix(in srgb, var(--card) 70%, transparent);
   --sp-edge: rgba(255, 255, 255, .07);
-  --sp-radius: 22px;
+  --sp-radius: var(--radius-lg);
 }
 
 :root[data-theme="light"] body.on-song:not(.immersive-mode) {
@@ -189,7 +189,7 @@ body.on-song:not(.immersive-mode) .dock {
   }
 
   body.on-song:not(.immersive-mode) {
-    --sp-radius: 18px;
+    --sp-radius: var(--radius-lg);
   }
 }
 
@@ -198,10 +198,10 @@ body.on-song:not(.immersive-mode) .song-guide-inline {
   display: grid;
   /* 電腦固定兩欄、各一半，跟上面的影片＋歌詞同寬；手機一欄（見下面的 900px） */
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--gap);
+  gap: var(--grid-gap);
   align-items: start;
   margin: 0;
-  padding: clamp(56px, 7vw, 104px) 0 calc(96px + env(safe-area-inset-bottom, 0px));
+  padding: var(--sec-gap-sm) 0 calc(96px + env(safe-area-inset-bottom, 0px));
   border: 0;
   border-radius: 0;
   background: transparent;
@@ -245,7 +245,7 @@ body.on-song:not(.immersive-mode) .song-guide-inline .guide-inline-note {
 
 body.on-song:not(.immersive-mode) .song-guide-inline :is(.guide-cues, .song-guide-card) {
   margin: 0;
-  padding: 22px 24px;
+  padding: var(--panel-pad);
   border: 0;
   border-radius: var(--sp-radius);
   background: var(--sp-panel);

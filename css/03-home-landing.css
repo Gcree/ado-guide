@@ -1,8 +1,8 @@
 /* ── 應援說明卡（巡演頁）& 歌曲頁內文應援詳情 ── */
 .guide-pill {
   background: var(--card);
-  border-radius: 14px;
-  padding: 18px 20px;
+  border-radius: var(--radius-md);
+  padding: var(--panel-pad);
   min-width: 0;
 }
 
@@ -189,7 +189,7 @@ html[data-page="home"] .home {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   grid-auto-rows: minmax(236px, auto);
-  gap: 14px;
+  gap: var(--grid-gap);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -222,10 +222,10 @@ html[data-page="home"] .home {
   gap: 6px;
   width: 100%;
   min-width: 0;
-  padding: 24px;
+  padding: var(--panel-pad);
   box-sizing: border-box;
   overflow: hidden;
-  border-radius: 28px;
+  border-radius: var(--radius-xl);
   background: var(--band);
   box-shadow: var(--tile-line);
   color: var(--text);
@@ -1651,35 +1651,45 @@ a.home-link:focus-visible {
 .hnc-dots {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 0;
 }
 
 .hnc-dot {
   position: relative;
-  width: 8px;
-  height: 8px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: var(--tap-min);
   padding: 0;
   border: 0;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--text) 24%, transparent);
+  border-radius: var(--radius-pill);
+  background: transparent;
   cursor: var(--cur-pointer);
+  -webkit-tap-highlight-color: transparent;
+  transition: width 260ms var(--ease-spring);
+}
+
+.hnc-dot::after {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--text) 24%, transparent);
   transition: width 260ms var(--ease-spring), background-color 200ms var(--ease);
 }
 
-.hnc-dot::before {
-  content: "";
-  position: absolute;
-  inset: -14px -6px;
+.hnc-dot[aria-selected="true"] {
+  width: 40px;
 }
 
-.hnc-dot[aria-selected="true"] {
+.hnc-dot[aria-selected="true"]::after {
   width: 32px;
   background: var(--text);
 }
 
 .hnc-dot:focus-visible {
   outline: 2px solid var(--tint);
-  outline-offset: 4px;
+  outline-offset: -4px;
 }
 
 .hnc-nav {
@@ -2109,7 +2119,7 @@ html[data-page="home"] .faq-item,
   margin: 0;
   padding: 14px 20px;
   border-radius: 24px 24px 6px 24px;
-  background: var(--tint);
+  background: var(--bubble-bg);
   color: #fff;
   font-size: 17px;
   font-weight: 700;
@@ -2230,13 +2240,13 @@ html[data-page="home"] .faq-a p,
 /* 手機：一欄；卡片圓角、留白收小；巡演和手燈的裝飾縮小；門票的票根改到上面、撕線變成橫的 */
 @media (max-width: 600px) {
   html[data-page="home"] .home {
-    gap: 64px;
+    gap: var(--sec-gap);
   }
 
   .home-links-grid {
     grid-template-columns: minmax(0, 1fr);
     grid-auto-rows: auto;
-    gap: 10px;
+    gap: var(--grid-gap);
   }
 
   .hl-songs,
@@ -2246,8 +2256,8 @@ html[data-page="home"] .faq-a p,
   }
 
   .home-link {
-    padding: 20px;
-    border-radius: 24px;
+    padding: var(--space-5);
+    border-radius: var(--radius-xl);
   }
 
   .hl-art {

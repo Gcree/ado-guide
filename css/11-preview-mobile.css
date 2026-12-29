@@ -26,7 +26,7 @@
 .pv-btn::before {
   content: "";
   position: absolute;
-  inset: -5px;
+  inset: var(--tap-hit-sm);
 }
 
 .pv-btn svg {
@@ -111,7 +111,7 @@
   }
 
   .tile > .pv-btn::before {
-    inset: -8px;
+    inset: var(--tap-hit-md);
   }
 
   .tile > .pv-btn svg {
@@ -163,6 +163,10 @@ li:has(> .pv-btn-pill) {
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
   box-shadow: none;
+}
+
+.pv-btn-pill::before {
+  inset: -8px;
 }
 
 .pv-btn-pill svg {

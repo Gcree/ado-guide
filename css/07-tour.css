@@ -1386,16 +1386,10 @@ main.col.tour-main.tour-page {
   font-size: 11px;
   font-weight: 700;
   line-height: 1.3;
-  background: rgba(255, 178, 64, .16);
-  color: #ffc56c;
-  border: 1px solid rgba(255, 178, 64, .32);
+  background: var(--badge-warn-bg);
+  color: var(--badge-warn-fg);
+  border: 1px solid var(--badge-warn-bd);
   white-space: nowrap;
-}
-
-:root[data-theme="light"] .wu-meta .orig-tag {
-  background: rgba(217, 119, 6, .11);
-  color: #b45309;
-  border-color: rgba(217, 119, 6, .26);
 }
 
 .wu-pen {
@@ -1441,13 +1435,14 @@ main.col.tour-main.tour-page {
   transition: transform .4s var(--ease-spring), stroke .3s var(--ease);
 }
 
-/* 有 JS 時：沒輪到的歌淡下來，唱過的（上面的）半淡，輪到的那首全黑（深色時全白）、往前一步，左邊亮一條那首的手燈色 */
+/* 有 JS 時：沒輪到的歌淡下來，唱過的（上面的）半淡，輪到的那首全黑（深色時全白）、往前一步，左邊亮一條那首的手燈色；
+   淡化比例維持 WCAG 2.1 AA 大字 ≥ 3:1 對比度 */
 .wu.is-live .wu-t {
-  color: color-mix(in srgb, var(--text) 28%, transparent);
+  color: color-mix(in srgb, var(--text) 50%, transparent);
 }
 
 .wu.is-live .wu-li.is-past .wu-t {
-  color: color-mix(in srgb, var(--text) 52%, transparent);
+  color: color-mix(in srgb, var(--text) 68%, transparent);
 }
 
 .wu.is-live .wu-li.is-on .wu-t,
@@ -2145,13 +2140,14 @@ main.col.tour-main.tour-page {
 }
 
 .ps-flip {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
   flex: none;
-  width: 36px;
-  height: 36px;
+  width: var(--tap-compact);
+  height: var(--tap-compact);
   padding: 0;
   border: 0;
   border-radius: 50%;
@@ -2160,6 +2156,12 @@ main.col.tour-main.tour-page {
   font: inherit;
   cursor: var(--cur-pointer);
   transition: var(--tr-color), var(--tr-press);
+}
+
+.ps-flip::before {
+  content: "";
+  position: absolute;
+  inset: var(--tap-hit-sm);
 }
 
 .ps-flip svg {
@@ -2333,18 +2335,25 @@ main.col.tour-main.tour-page {
 }
 
 .tour-venue-3d {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-height: 36px;
+  min-height: var(--tap-compact);
   padding: 0 14px 0 11px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--chip-on-bg);
   color: var(--chip-on-fg);
   font-size: 13px;
   font-weight: 800;
   text-decoration: none;
   transition: var(--tr-color), var(--tr-press);
+}
+
+.tour-venue-3d::before {
+  content: "";
+  position: absolute;
+  inset: -4px 0;
 }
 
 .tour-venue-3d svg {
@@ -2433,8 +2442,8 @@ main.col.tour-main.tour-page {
 .ly-dot {
   display: grid;
   place-items: center;
-  width: 22px;
-  height: 32px;
+  width: 24px;
+  height: var(--tap-min);
   padding: 0;
   border: 0;
   background: none;
@@ -3152,17 +3161,24 @@ a.tsd-row:focus-visible {
 }
 
 .tour-cal-link {
+  position: relative;
   display: inline-flex;
   align-items: center;
   min-height: 30px;
   padding: 0 11px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--fill);
   color: var(--text);
   font-size: 12px;
   font-weight: 700;
   text-decoration: none;
   transition: var(--tr-color), var(--tr-press);
+}
+
+.tour-cal-link::before {
+  content: "";
+  position: absolute;
+  inset: -7px -2px;
 }
 
 @media (hover: hover) {

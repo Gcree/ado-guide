@@ -425,7 +425,7 @@ main.col.venue-main {
 /* route-css:start venue-list */
 main.col.venue-list-main {
   max-width: 1180px;
-  gap: clamp(56px, 7vw, 96px);
+  gap: var(--sec-gap-sm);
 }
 
 /* ── 全幅 3D 場館主視覺（venue/）：取消獨立標題欄，3D 場館佔滿整個視窗，只留四角極簡疊層與底部 4 格數據條 ──
@@ -859,6 +859,7 @@ main.col.venue-list-main {
 }
 
 .vh-arrow {
+  position: relative;
   appearance: none;
   display: grid;
   place-items: center;
@@ -870,6 +871,12 @@ main.col.venue-list-main {
   color: var(--text);
   cursor: var(--cur-pointer);
   transition: background .18s var(--ease), border-color .18s var(--ease), color .18s var(--ease), transform .16s var(--ease);
+}
+
+.vh-arrow::before {
+  content: "";
+  position: absolute;
+  inset: var(--tap-hit-sm);
 }
 
 .vh-arrow svg {
@@ -1414,7 +1421,7 @@ main.col.venue-list-main {
 .venue-cards {
   display: flex;
   flex-wrap: wrap;
-  gap: 16px;
+  gap: var(--grid-gap);
   margin: 0;
   padding: 0;
   list-style: none;

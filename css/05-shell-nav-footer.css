@@ -27,6 +27,10 @@
   --row-hover: rgba(100, 116, 139, .07);
   --row-press: rgba(100, 116, 139, .14);
   --tint: var(--color-bahama-blue-800);
+  --bubble-bg: var(--color-bahama-blue-800);
+  --badge-warn-bg: rgba(217, 119, 6, .11);
+  --badge-warn-fg: #9a3412;
+  --badge-warn-bd: rgba(217, 119, 6, .28);
   --bar-bg: rgba(255, 255, 255, .78);
   --menu-shadow: 0 12px 32px rgba(2, 6, 23, .16);
   --dot-ring: inset 0 0 0 1px rgba(2, 6, 23, .25);
@@ -79,6 +83,10 @@
     --row-hover: rgba(100, 116, 139, .07);
     --row-press: rgba(100, 116, 139, .14);
     --tint: var(--color-bahama-blue-800);
+  --bubble-bg: var(--color-bahama-blue-800);
+  --badge-warn-bg: rgba(217, 119, 6, .11);
+  --badge-warn-fg: #9a3412;
+  --badge-warn-bd: rgba(217, 119, 6, .28);
     --bar-bg: rgba(255, 255, 255, .78);
     --menu-shadow: 0 12px 32px rgba(2, 6, 23, .16);
     --dot-ring: inset 0 0 0 1px rgba(2, 6, 23, .25);
@@ -2614,13 +2622,8 @@ html[lang="ja"] .hero #heroH {
 }
 
 .song .orig-tag {
-  background: rgba(255, 178, 64, .16);
-  color: #ffc56c;
-}
-
-:root[data-theme="light"] .song .orig-tag {
-  background: rgba(217, 119, 6, .12);
-  color: #b45309;
+  background: var(--badge-warn-bg);
+  color: var(--badge-warn-fg);
 }
 
 .song .acts {
@@ -2924,10 +2927,10 @@ html[lang="ja"] .hero #heroH {
 
 .site-foot .col {
   max-width: 1080px;
-  padding: 48px max(var(--home-pad), env(safe-area-inset-right, 0px)) max(24px, env(safe-area-inset-bottom, 0px)) max(var(--home-pad), env(safe-area-inset-left, 0px));
+  padding: var(--space-10) max(var(--home-pad), env(safe-area-inset-right, 0px)) max(var(--space-6), env(safe-area-inset-bottom, 0px)) max(var(--home-pad), env(safe-area-inset-left, 0px));
   display: flex;
   flex-direction: column;
-  gap: 40px;
+  gap: var(--space-8);
 }
 
 /* 桌機：左品牌、右兩組連結（.foot-links 用 display: contents 讓兩組直接當 .foot-top 的欄）；窄畫面上下疊 */
@@ -2997,7 +3000,7 @@ html[lang="ja"] .hero #heroH {
 .foot-nav button {
   display: inline-flex;
   align-items: center;
-  min-height: 36px;
+  min-height: var(--tap-compact);
   padding: 0;
   border: 0;
   border-radius: 6px;
@@ -3079,8 +3082,15 @@ html[lang="ja"] .hero #heroH {
 }
 
 .lang-switch a {
+  position: relative;
   color: var(--faint);
   text-decoration: none;
+}
+
+.lang-switch a::before {
+  content: "";
+  position: absolute;
+  inset: -13px -6px;
 }
 
 .lang-switch a[aria-current="true"] {
@@ -3124,10 +3134,15 @@ html[lang="ja"] .hero #heroH {
     padding: 0;
   }
 
-  /* 手機：留白收緊 */
+  /* 手機：留白收緊，頁尾連結高度補齊至標準觸控熱區 */
   .site-foot .col {
-    padding-top: 32px;
-    gap: 28px;
+    padding-top: var(--space-8);
+    gap: var(--space-6);
+  }
+
+  .foot-nav a,
+  .foot-nav button {
+    min-height: var(--tap-min);
   }
 
   .foot-top {

@@ -675,7 +675,7 @@
 /* ── 歌曲練習頁主視覺下面的區塊：跟主視覺、首頁同一套 ──
    標題是英文小標＋粗標題（.home-head），區塊之間留大一點的空；搜尋＋篩選捲動時黏在頂欄下面，黏住才有毛玻璃底色 */
 html[data-page="songs"] .home {
-  gap: clamp(64px, 8vw, 104px);
+  gap: var(--sec-gap-sm);
 }
 
 html[data-page="songs"] .sec-head {
@@ -1460,7 +1460,7 @@ html[data-page="songs"] .list-bar .chips.is-stuck {
   }
 
   #songList .tile .setlist-btn::before {
-    inset: -8px;
+    inset: var(--tap-hit-md);
   }
 
   #songList .tile .setlist-btn svg {

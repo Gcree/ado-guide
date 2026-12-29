@@ -821,7 +821,7 @@ main.col.tour-main.guide-main {
   min-height: 34px;
   padding: 0 14px 0 12px;
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--fill);
   color: var(--text);
   font: inherit;
@@ -829,6 +829,12 @@ main.col.tour-main.guide-main {
   font-weight: 600;
   cursor: var(--cur-pointer);
   transition: var(--tr-color), var(--tr-press);
+}
+
+.on-guide .guide-try-sound::before {
+  content: "";
+  position: absolute;
+  inset: var(--tap-hit-sm);
 }
 
 .on-guide .guide-try-sound svg {
@@ -1201,6 +1207,7 @@ main.col.tour-main.guide-main {
 }
 
 .on-guide .guide-pill-song {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -1209,7 +1216,7 @@ main.col.tour-main.guide-main {
   min-height: 34px;
   padding: 4px 13px;
   box-sizing: border-box;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--fill);
   color: var(--text);
   font-family: var(--font-ja);
@@ -1220,6 +1227,12 @@ main.col.tour-main.guide-main {
   overflow-wrap: anywhere;
   -webkit-tap-highlight-color: transparent;
   transition: background-color var(--dur-hover) var(--ease), transform var(--dur-quick) var(--ease-spring);
+}
+
+.on-guide .guide-pill-song::before {
+  content: "";
+  position: absolute;
+  inset: -5px 0;
 }
 
 .on-guide .guide-pill-song.is-must {

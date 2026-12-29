@@ -2592,14 +2592,15 @@ html[lang="ja"] body {
 
 /* 「看預習歌單」：跟主視覺的「練這首」同一組實心膠囊，縮小一號 */
 .tcd-go {
+  position: relative;
   display: inline-flex;
   flex: none;
   align-items: center;
   justify-content: center;
   gap: 2px;
-  height: 36px;
+  height: var(--tap-compact);
   padding: 0 10px 0 14px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--chip-on-bg);
   color: var(--chip-on-fg);
   font-size: 13px;
@@ -2607,6 +2608,12 @@ html[lang="ja"] body {
   white-space: nowrap;
   text-decoration: none;
   transition: var(--tr-press), filter var(--dur-hover) var(--ease);
+}
+
+.tcd-go::before {
+  content: "";
+  position: absolute;
+  inset: var(--tap-hit-sm);
 }
 
 .tcd-go svg {
