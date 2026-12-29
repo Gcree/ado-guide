@@ -184,14 +184,16 @@ export function renderTourPages({
     const songRow = (s, tag = "", no = 0) => {
       const noHtml = no ? `<span class="tour-set-no">${String(no).padStart(2, "0")}</span>` : "";
       const tipHint = !s.hold && s.tips && s.tips.length ? `<span class="tour-song-tip">${esc(T(s.tips[0]))}</span>` : "";
-      return `<li><a class="song" href="song/${s.id}/" data-id="${s.id}">${noHtml}${thumbHtml(s, 80, 45, true)}<span class="song-main"><span class="name"><span class="ja" lang="ja">${esc(s.ja)}</span><span class="sub"><span class="zh">${esc(subOf(s))}</span>${tag}${penDots(s)}</span>${tipHint}</span><span class="acts">${actIcons(s)}${s.free ? `<span class="free">${T("自由搖")}</span>` : ""}</span></span></a>${pvBtn(s, "pv-btn-row")}</li>`;
+      const origBadge = s.orig ? `<span class="orig-tag">${esc(T("參考原曲"))}</span>` : "";
+      return `<li><a class="song" href="song/${s.id}/" data-id="${s.id}">${noHtml}${thumbHtml(s, 80, 45, true)}<span class="song-main"><span class="name"><span class="ja" lang="ja">${esc(s.ja)}</span><span class="sub"><span class="zh">${esc(subOf(s))}</span>${origBadge}${tag}${penDots(s)}</span>${tipHint}</span><span class="acts">${actIcons(s)}${s.free ? `<span class="free">${T("自由搖")}</span>` : ""}</span></span></a>${pvBtn(s, "pv-btn-row")}</li>`;
     };
     // 封面格子：跟歌曲練習頁的音樂牆同一個樣子（封面、歌名疊在下緣、底邊一條手燈色光）；
     // 這台裝置練過的歌（主站記的練習次數）由頁面腳本加 .is-played，封面右上角打勾
     const tourTile = (s, badge = "") => {
       const glow = tileGlow(s);
       const cover = thumbSrc(s, true) ? `<img class="thumb" src="${thumbSrc(s, true)}" alt="" width="480" height="360" decoding="async" loading="lazy">` : thumbHtml(s, 480, 360, true);
-      const tags = badge ? `<span class="cover-tags"><span class="tier-tag is-t1">${esc(badge)}</span></span>` : "";
+      const tagList = [badge ? `<span class="tier-tag is-t1">${esc(badge)}</span>` : "", s.orig ? `<span class="orig-tag">${esc(T("參考原曲"))}</span>` : ""].filter(Boolean).join("");
+      const tags = tagList ? `<span class="cover-tags">${tagList}</span>` : "";
       const acts = `${actIcons(s)}${s.free ? `<span class="free">${T("自由搖")}</span>` : ""}`;
       return `<li class="tile" data-song="${s.id}"${glow ? ` style="--glow:${glow}"` : ""}><a class="tile-a" href="song/${s.id}/" data-id="${s.id}"><span class="tile-text"><span class="ja" lang="ja">${esc(s.ja)}</span><span class="sub"><span class="zh">${esc(subOf(s))}</span>${penDots(s)}</span></span><span class="cover">${cover}${tags}${acts ? `<span class="acts">${acts}</span>` : ""}<span class="tour-played" aria-hidden="true">${svgIco('<path d="M5 12.5l4.5 4.5L19 7.5"/>')}</span><span class="cover-play" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5.2v13.6L19 12z"/></svg></span></span></a>${pvBtn(s)}</li>`;
     };
@@ -228,7 +230,7 @@ export function renderTourPages({
     const warmRow = (s, badge) => {
       const no = ++warmNo, p = sharedPenOf(s, PEN, T);
       const thumb = thumbSrc(s) ? `<img class="wu-thumb" src="${thumbSrc(s)}" alt="" width="320" height="180" loading="lazy" decoding="async">` : `<span class="wu-thumb is-ph" aria-hidden="true"></span>`;
-      return `<li class="wu-li" data-song="${s.id}"><a class="wu-row" href="song/${s.id}/" data-id="${s.id}" data-n="${no}"${thumbSrc(s) ? ` data-thumb="${thumbSrc(s)}"` : ""} data-cols="${p.cols.join(",")}" data-glow="${esc(p.shortText)}" style="--rc:${p.cols[0]}"><span class="wu-no">${pad2(no)}</span>${thumb}<span class="wu-t" lang="ja">${esc(s.ja)}</span><span class="wu-meta"><span class="wu-sub">${esc(subOf(s))}</span>${badge ? `<span class="tier-tag is-t1">${esc(badge)}</span>` : ""}</span><span class="wu-pen">${penDots(s)}</span><span class="wu-check" aria-hidden="true">${svgIco('<path d="M5 12.5l4.5 4.5L19 7.5"/>')}</span>${outArrow}</a>${pvBtn(s, "pv-btn-row")}</li>`;
+      return `<li class="wu-li" data-song="${s.id}"><a class="wu-row" href="song/${s.id}/" data-id="${s.id}" data-n="${no}"${thumbSrc(s) ? ` data-thumb="${thumbSrc(s)}"` : ""} data-cols="${p.cols.join(",")}" data-glow="${esc(p.shortText)}" style="--rc:${p.cols[0]}"><span class="wu-no">${pad2(no)}</span>${thumb}<span class="wu-t" lang="ja">${esc(s.ja)}</span><span class="wu-meta"><span class="wu-sub">${esc(subOf(s))}</span>${s.orig ? `<span class="orig-tag">${esc(T("參考原曲"))}</span>` : ""}${badge ? `<span class="tier-tag is-t1">${esc(badge)}</span>` : ""}</span><span class="wu-pen">${penDots(s)}</span><span class="wu-check" aria-hidden="true">${svgIco('<path d="M5 12.5l4.5 4.5L19 7.5"/>')}</span>${outArrow}</a>${pvBtn(s, "pv-btn-row")}</li>`;
     };
     const blocksHtml = (tour.groups || []).map((g, gi) => {
       const ordered = groupOrdered[gi];
@@ -268,7 +270,7 @@ export function renderTourPages({
     const moreKind = tour.more === "covers" || tour.more === "originals" ? tour.more : "";
     const POOL = moreKind === "covers" ? SONGS.filter(s => s.cover) : moreKind === "originals" ? SONGS.filter(s => !s.cover && !s.collab) : [];
     const restSongs = POOL.filter(s => !placedIn.has(s.id));
-    const moreTier = s => (!s.hold ? 1 : hasLive(s) ? 2 : s.album && moreKind === "covers" ? 3 : 4);
+    const moreTier = s => (!s.hold && !s.orig ? 1 : (hasLive(s) || s.orig) ? 2 : s.album && moreKind === "covers" ? 3 : 4);
     const tierDefs = [1, 2, 3, 4].map(n => ({
       n,
       id: `covers-t${n}`,
@@ -728,8 +730,8 @@ export function renderGuidePage({
   page, setRouteCss, write
 }) {
   const { pvBtn } = helpers;
-  // 色票牆呈現全部已確認曲目（含自由搖），不隨單語 SEO 索引收斂而缺歌
-  const guideConfirmedSongs = SONGS.filter(s => !s.hold && !s.upcoming);
+  // 色票牆呈現全部已確認曲目（含自由搖，排除僅參考原曲與未發行曲），不隨單語 SEO 索引收斂而缺歌
+  const guideConfirmedSongs = SONGS.filter(s => !s.hold && !s.upcoming && !s.orig);
   const rest = "guide/";
   const url = home + rest;
   if (L.code === "zh") urls.push(rest);

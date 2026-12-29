@@ -189,8 +189,8 @@
   };
   const ACT_KEYS = Object.keys(ACT_INFO);
   const PEN_INFO = { 青: ["藍", "#5d9dfe"], 水: ["水藍", "#5fd4ff"], 白: ["白", "#f2efe8"], 赤: ["紅", "#ff4a5a"], 桃: ["粉紅", "#ff7ab8"], 紫: ["紫", "#a374ff"], 橙: ["橘", "#ff9a3c"], 黄: ["黃", "#ffd84a"], 緑: ["綠", "#4ee08a"], 彩: ["彩色", "conic-gradient(red,yellow,lime,cyan,blue,magenta,red)"] };
-  const STATUS = { "": ["正式", "green"], sug: ["暫定建議", "yellow"], free: ["自由應援", "blue"], hold: ["整理中", "gray"] };
-  const GROUPS = [["hold", "整理中"], ["sug", "暫定建議"], ["free", "自由應援"], ["", "正式"]];
+  const STATUS = { "": ["正式", "green"], orig: ["參考原曲", "orange"], sug: ["暫定建議", "yellow"], free: ["自由應援", "blue"], hold: ["整理中", "gray"] };
+  const GROUPS = [["hold", "整理中"], ["sug", "暫定建議"], ["orig", "參考原曲"], ["free", "自由應援"], ["", "正式"]];
   const LEVEL = { high: ["高", "green"], ok: ["已確認", "green"], mid: ["中", "yellow"], low: ["要檢查", "red"], none: ["沒對上", "red"] };
   const SEC_COLORS = ["gray", "blue", "purple", "green", "brown", "pink"];
 

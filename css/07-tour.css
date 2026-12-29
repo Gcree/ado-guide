@@ -1378,6 +1378,26 @@ main.col.tour-main.tour-page {
   font-weight: 700;
 }
 
+.wu-meta .orig-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.3;
+  background: rgba(255, 178, 64, .16);
+  color: #ffc56c;
+  border: 1px solid rgba(255, 178, 64, .32);
+  white-space: nowrap;
+}
+
+:root[data-theme="light"] .wu-meta .orig-tag {
+  background: rgba(217, 119, 6, .11);
+  color: #b45309;
+  border-color: rgba(217, 119, 6, .26);
+}
+
 .wu-pen {
   justify-self: end;
 }

@@ -754,6 +754,20 @@ test("預留曲目（upcoming: true, yt: '', len: ''）：SongMetaStore、Lyrics
   assert.equal(afterViva.collab, true);
   assert.match(resViva.songs, /\{ id: "vivahappy",[^\n]*free: true, cover: true, collab: true  \}/);
 
+  // orig（參考原曲）狀態寫入、讀取與驗證（需要至少一條重點、且不會出現「網站不顯示」警告）
+  const mOrig = SongMetaStore.readMeta(resViva.songs, resViva.i18n, "vivahappy");
+  mOrig.status = "orig";
+  mOrig.acts = ["call"];
+  mOrig.tips = [{ zh: "副歌接唱", en: "Sing chorus", ja: "サビ合唱" }];
+  assert.deepEqual(SongMetaStore.validate(mOrig).errors, []);
+  assert.equal(SongMetaStore.validate(mOrig).warnings.some(w => w.includes("不會顯示")), false);
+  assert.ok(SongMetaStore.validate({ ...mOrig, tips: [] }).errors.some(e => e.includes("參考原曲")));
+  const resOrig = SongMetaStore.applyMeta(resViva.songs, resViva.i18n, mOrig);
+  const afterOrig = SongMetaStore.evalUmd(resOrig.songs).SONGS.find(s => s.id === "vivahappy");
+  assert.equal(afterOrig.orig, true);
+  assert.equal(afterOrig.free, undefined);
+  assert.equal(SongMetaStore.readMeta(resOrig.songs, resOrig.i18n, "vivahappy").status, "orig");
+
   // 5. SongMetaStore.setSongVideo 與 core.setVideo：補齊預留曲目影片、替換既有 MV（保留 date 與歌詞）、擋重複 yt
   const vidRes = core.setVideo("delta", { yt: "https://youtu.be/twOUCvWppnY?list=RDtwOUCvWppnY", len: "3:44", date: "2026-12-16" }, db);
   const deltaAfter = SongMetaStore.evalUmd(vidRes.files["songs.js"]).SONGS.find(s => s.id === "delta");

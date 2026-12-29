@@ -90,7 +90,7 @@ SONGS.sort((a, b) => a.date.localeCompare(b.date)).forEach((s, i) => (s.no = i +
 // - 英／日文（en／ja）：僅索引具備人工撰寫三語實戰攻略（STARTER_GUIDE_NOTES）的 9 首主打必練曲，
 //   其餘英／日文歌曲頁維持站內可看並標 noindex, follow，避免跨語系重複歌詞頁稀釋全站索引品質（GSC 2026-12-28 收斂）
 const isIndexable = (s, lang = "zh") => {
-  if (!s || s.hold || s.upcoming || s.free) return false;
+  if (!s || s.hold || s.upcoming || s.free || s.orig) return false;
   if (lang === "zh") return true;
   return Object.hasOwn(STARTER_GUIDE_NOTES, s.id);
 };

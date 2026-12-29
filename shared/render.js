@@ -427,7 +427,7 @@
           ? "No live penlight color on record yet: leave it to central control if the venue uses it, otherwise follow the stage lighting or the crowd."
           : `Recommended concert penlight color: ${(safePen.words || []).join(", ")}.`,
         safeTips.length
-          ? `Main audience participation${actNames.length ? ` (${actNames.join(", ")})` : ""}${cheerLines ? ` across ${cheerLines} cued lyric ${cheerLines === 1 ? "line" : "lines"}` : ""}: ${safeTips.join("; ")}.`
+          ? `${s.orig ? "Original-song live reference (not yet confirmed at Ado shows) — main" : "Main"} audience participation${actNames.length ? ` (${actNames.join(", ")})` : ""}${cheerLines ? ` across ${cheerLines} cued lyric ${cheerLines === 1 ? "line" : "lines"}` : ""}: ${safeTips.join("; ")}.`
           : (s.free
             ? "There is no fixed chant or clap routine for this track—sway your penlight naturally to the beat and enjoy Ado's vocals."
             : s.upcoming
@@ -447,7 +447,7 @@
           ? "ライブでのペンライト色の情報はまだありません。無線制御があればそのままで、なければステージの照明や周りに合わせましょう。"
           : `ライブのおすすめペンライト色は「${(safePen.words || []).join("・")}」です。`,
         safeTips.length
-          ? `主な応援ポイント${actNames.length ? `（${actNames.join("・")}）` : ""}${cheerLines ? `（同期歌詞 ${cheerLines} 行に合図あり）` : ""}：${safeTips.join("／")}。`
+          ? `${s.orig ? "原曲ライブ参考（Ado公演未確認）の" : ""}主な応援ポイント${actNames.length ? `（${actNames.join("・")}）` : ""}${cheerLines ? `（同期歌詞 ${cheerLines} 行に合図あり）` : ""}：${safeTips.join("／")}。`
           : (s.free
             ? "この曲は固定のコールや手拍子の決まりがなく、リズムに合わせて自由にペンライトを振りながら Ado の歌声を聴くスタイルです。"
             : s.upcoming
@@ -466,7 +466,7 @@
         ? "本站還沒有這首的現場手燈色資料：有開中控就交給中控，沒有的話跟著舞台燈光或周圍觀眾。"
         : `演唱會推薦手燈顏色為「${(safePen.words || []).join("、")}」，也可搭配 PenlightSync 隨音樂自動變色。`,
       safeTips.length
-        ? `主要應援方式包含${actNames.join("、")}${cheerLines ? `（共 ${cheerLines} 句標記動作）` : ""}：${safeTips.join("；")}。`
+        ? `${s.orig ? "以下為參考原曲現場慣例整理（Ado 現場尚未確認），" : ""}主要應援方式包含${actNames.length ? actNames.join("、") : "安靜聆聽"}${cheerLines ? `（共 ${cheerLines} 句標記動作）` : ""}：${safeTips.join("；")}。`
         : (s.free
           ? "這首歌沒有固定喊聲或拍手口號，現場可依節奏輕鬆揮動手燈、專心聆聽 Ado 的演唱。"
           : s.upcoming

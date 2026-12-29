@@ -2562,7 +2562,8 @@ html[lang="ja"] .hero #heroH {
 }
 
 .song .live-tag,
-.song .tier-tag {
+.song .tier-tag,
+.song .orig-tag {
   flex: none;
   display: inline-flex;
   align-items: center;
@@ -2608,6 +2609,16 @@ html[lang="ja"] .hero #heroH {
 .song .live-tag.is-audio {
   background: var(--fill);
   color: var(--faint);
+}
+
+.song .orig-tag {
+  background: rgba(255, 178, 64, .16);
+  color: #ffc56c;
+}
+
+:root[data-theme="light"] .song .orig-tag {
+  background: rgba(217, 119, 6, .12);
+  color: #b45309;
 }
 
 .song .acts {

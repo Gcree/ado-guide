@@ -166,7 +166,8 @@ export function renderHomeAndSongsPages({
     const glow = tileGlow(s);
     const cover = thumbSrc(s, true) ? `<img class="thumb" src="${thumbSrc(s, true)}" alt="" width="480" height="360" decoding="async" loading="lazy">` : thumbHtml(s, 480, 360, true);
     const live = s.liveVideo || (s.live && s.yt) ? `<span class="live-tag is-video">${T("Live 影片")}</span>` : "";
-    const tags = live;
+    const orig = s.orig ? `<span class="orig-tag">${T("參考原曲")}</span>` : "";
+    const tags = `${live}${orig}`;
     const acts = `${actIcons(s)}${s.free ? `<span class="free">${T("自由搖")}</span>` : ""}`;
     return `<li class="tile"${glow ? ` style="--glow:${glow}"` : ""}><a class="tile-a" href="song/${s.id}/" data-id="${s.id}"><span class="tile-text"><span class="ja" lang="ja">${esc(s.ja)}</span><span class="sub"><span class="zh">${esc(subOf(s))}</span>${penDots(s)}</span></span><span class="cover">${cover}${tags ? `<span class="cover-tags">${tags}</span>` : ""}${acts ? `<span class="acts">${acts}</span>` : ""}<span class="cover-play" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5.2v13.6L19 12z"/></svg></span></span></a>${pvBtn(s)}</li>`;
   };
@@ -737,6 +738,10 @@ export function renderSongPages({
     songHtml = mustReplace(songHtml, '<h1 id="sTitle" lang="ja"></h1>', `<h1 id="sTitle" lang="ja">${esc(s.ja)}${subTitleHtml}</h1>`, "song #sTitle");
     songHtml = mustReplace(songHtml, '<span class="pen" id="pen"></span>', `<span class="pen" id="pen">${T("螢光棒")}${penDots(s)}<b>${esc(pen.shortText)}</b></span>`, "song #pen");
     songHtml = mustReplace(songHtml, '<div class="how" id="cueHow"></div>', `<div class="how" id="cueHow">${esc(cueHowText)}</div>`, "song #cueHow");
+    if (s.orig) {
+      songHtml = mustReplace(songHtml, 'id="cueOrigBadge" hidden', 'id="cueOrigBadge"', "song #cueOrigBadge");
+      songHtml = mustReplace(songHtml, 'id="cueOrigNote" hidden', 'id="cueOrigNote"', "song #cueOrigNote");
+    }
     songHtml = mustReplace(songHtml, '<ul class="summary" id="cueSummary"></ul>', `<ul class="summary" id="cueSummary">${tips.map(t => `<li>${esc(t)}</li>`).join("")}</ul>`, "song #cueSummary");
     songHtml = mustReplace(songHtml, '<div id="lines"></div>', `<div id="lines">${prerenderedLines}</div>`, "song #lines");
     songHtml = mustReplace(songHtml, `<section class="song-guide-inline" id="songGuideInline" aria-label="${esc(T("歌曲應援詳情"))}"></section>`, `<section class="song-guide-inline" id="songGuideInline" data-song="${s.id}" aria-label="${esc(T("歌曲應援詳情"))}">${inlineHtml}</section>`, "song #songGuideInline");
@@ -791,7 +796,7 @@ export function generateLlmsTxt({ SITE, SONGS, GUIDE, TOURS, ACT_MAP, penOf }) {
   for (const s of SONGS) {
     const pen = penOf(s);
     const lives = s.lives;
-    const tips = s.tips.length ? s.tips.join("；") : (s.free ? "沒有固定應援，自由跟著節奏搖手燈。" : "應援資料整理中，先熟悉旋律。");
+    const tips = s.tips.length ? `${s.orig ? "【參考原曲】" : ""}${s.tips.join("；")}` : (s.free ? "沒有固定應援，自由跟著節奏搖手燈。" : "應援資料整理中，先熟悉旋律。");
     lines.push(
       `### [${s.ja}${s.zh !== s.ja ? `（${s.zh}）` : ""}](${SITE}song/${s.id}/)`,
       `- **發行日期**：${s.date}`,
@@ -821,7 +826,7 @@ export function generateLlmsFullTxt({ SITE, SONGS, LYRICS_BY_ID, ACT_MAP, fmt, p
     const pen = penOf(s);
     const b = LYRICS_BY_ID.get(s.id);
     const songLines = (b && b.lyrics) || [];
-    const tips = s.tips.length ? s.tips.join("；") : (s.free ? "沒有固定應援，自由跟隨現場節奏。" : "應援資料整理中，先熟悉旋律。");
+    const tips = s.tips.length ? `${s.orig ? "【參考原曲】" : ""}${s.tips.join("；")}` : (s.free ? "沒有固定應援，自由跟隨現場節奏。" : "應援資料整理中，先熟悉旋律。");
 
     lines.push(
       `---`,

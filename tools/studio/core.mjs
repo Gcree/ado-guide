@@ -40,7 +40,7 @@ export function withWriteLock(fn) {
 
 export const ACTS = LyricsStore.VALID_ACTS;
 export const PEN_KEYS = MetaStore.PEN_KEYS;
-const STATUS_ALIASES = { ok: "", official: "", 正式: "", sug: "sug", 暫定: "sug", free: "free", 自由: "free", hold: "hold", 整理中: "hold" };
+const STATUS_ALIASES = { ok: "", official: "", 正式: "", orig: "orig", ref: "orig", 參考原曲: "orig", sug: "sug", 暫定: "sug", free: "free", 自由: "free", hold: "hold", 整理中: "hold" };
 export const STATUS_NAME = MetaStore.STATUS_NAME;
 
 const FILES = ["songs.js", "i18n.js", "song-lyrics.js", "song-lyrics-live.js"];
@@ -59,7 +59,7 @@ export function loadFrom(src) {
   return { src, songs, lyrics, live };
 }
 
-export const statusOf = s => (s.hold ? "hold" : s.sug ? "sug" : s.free ? "free" : "");
+export const statusOf = s => (s.hold ? "hold" : s.sug ? "sug" : s.free ? "free" : s.orig ? "orig" : "");
 const lenToSec = len => (typeof len === "string" && /^\d+:\d+$/.test(len) ? len.split(":").reduce((a, b) => a * 60 + +b, 0) : 0);
 export const fmtTime = t => `${Math.floor(t / 60)}:${(t % 60).toFixed(2).padStart(5, "0")}`;
 
@@ -126,7 +126,7 @@ export function lyrics(id, { live = false, from = 1, to } = {}, db = load()) {
 
 function normStatus(v) {
   if (v == null) return v;
-  if (!Object.hasOwn(STATUS_ALIASES, v)) throw new Error(`狀態只能是 ok／sug／free／hold（收到 ${v}）`);
+  if (!Object.hasOwn(STATUS_ALIASES, v)) throw new Error(`狀態只能是 ok／orig／sug／free／hold（收到 ${v}）`);
   return STATUS_ALIASES[v];
 }
 

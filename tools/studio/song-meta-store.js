@@ -8,9 +8,9 @@
 })(typeof self !== "undefined" ? self : this, function () {
   const PEN_KEYS = [..."青水白赤桃紫橙黄緑彩"];
   const VALID_ACTS = ["sing", "call", "clap", "wave", "jump", "gesture", "listen"];
-  const STATUSES = ["", "sug", "free", "hold"];
+  const STATUSES = ["", "orig", "sug", "free", "hold"];
   const LANGS = ["en", "ja"];
-  const STATUS_NAME = { "": "正式", sug: "暫定建議", free: "自由應援", hold: "整理中" };
+  const STATUS_NAME = { "": "正式", orig: "參考原曲", sug: "暫定建議", free: "自由應援", hold: "整理中" };
 
   // 執行 UMD 檔（songs.js、i18n.js）拿到它輸出的資料
   function evalUmd(src) {
@@ -42,7 +42,7 @@
     const data = evalUmd(songsSrc), dict = i18nSrc ? evalUmd(i18nSrc) : {};
     const s = data.SONGS.find(x => x.id === id);
     if (!s) throw new Error(`songs.js 裡沒有 ${id}`);
-    const status = s.hold ? "hold" : s.sug ? "sug" : s.free ? "free" : "";
+    const status = s.hold ? "hold" : s.sug ? "sug" : s.free ? "free" : s.orig ? "orig" : "";
     const pen = data.PEN[id] || "";
     const lv = data.LIVE_VIDEOS[id];
     return {
@@ -66,7 +66,7 @@
     if (!Array.isArray(meta.acts)) errors.push("應援動作必須是陣列");
     else meta.acts.forEach(a => { if (!VALID_ACTS.includes(a)) errors.push(`不認得的應援動作「${a}」`); });
     const tips = (meta.tips || []).filter(t => (t.zh || "").trim());
-    if (!meta.status && !tips.length) errors.push("狀態是「正式」時至少要有一條應援重點（或把狀態改成自由、整理中）");
+    if ((!meta.status || meta.status === "orig") && !tips.length) errors.push(`狀態是「${STATUS_NAME[meta.status]}」時至少要有一條應援重點（或把狀態改成自由、整理中）`);
     [...(meta.pen || "")].forEach(c => { if (!PEN_KEYS.includes(c)) errors.push(`手燈色有不認得的顏色「${c}」`); });
     if (new Set(meta.pen || "").size !== (meta.pen || "").length) errors.push("手燈色有重複的顏色");
     if (meta.len && !/^\d+:[0-5]\d$/.test(meta.len)) errors.push(`歌曲長度格式錯誤（${meta.len}）`);
@@ -78,7 +78,7 @@
       if (!/^[\w-]{11}$/.test(meta.liveVideo.yt || "")) errors.push(`LIVE 映像的 YouTube ID 要是 11 碼（${meta.liveVideo.yt}）`);
       if (!(meta.liveVideo.concert || "").trim()) errors.push("LIVE 映像要填演唱會名稱");
     }
-    if (meta.status && meta.status !== "free") warnings.push(`狀態是「${STATUS_NAME[meta.status]}」，網站上不會顯示應援重點、動作和手燈色`);
+    if (meta.status && meta.status !== "free" && meta.status !== "orig") warnings.push(`狀態是「${STATUS_NAME[meta.status]}」，網站上不會顯示應援重點、動作和手燈色`);
     tips.forEach(t => { if (!(t.en || "").trim() || !(t.ja || "").trim()) warnings.push(`「${t.zh}」沒有${!(t.en || "").trim() && !(t.ja || "").trim() ? "英、日" : !(t.en || "").trim() ? "英文" : "日文"}翻譯，那個語言的網頁會顯示中文`); });
     return { errors, warnings };
   }
@@ -99,9 +99,9 @@
     if (`    ${objLine(song, close)}${trail}` !== lines[si]) throw new Error(`songs.js 裡 ${id} 那一行的排版跟預期不同，為了不改壞，沒有寫入`);
     const next = {};
     const tips = meta.tips.map(t => t.zh.trim()).filter(Boolean);
-    // acts、tips 固定接在 len 後面；sug/free/hold 拿掉，下面再依新狀態放回去
+    // acts、tips 固定接在 len 後面；orig/sug/free/hold 拿掉，下面再依新狀態放回去
     for (const [k, v] of Object.entries(song)) {
-      if (["acts", "tips", "sug", "free", "hold"].includes(k)) continue;
+      if (["acts", "tips", "orig", "sug", "free", "hold"].includes(k)) continue;
       next[k] = v;
       if (k === "len") {
         // 原本就有的欄位（即使是空陣列）照樣留著
@@ -120,7 +120,7 @@
     const newLine = `    ${objLine(ordered, close)}${trail}`;
     if (newLine !== lines[si]) {
       const old = data.SONGS.find(x => x.id === id);
-      const oldStatus = old.hold ? "hold" : old.sug ? "sug" : old.free ? "free" : "";
+      const oldStatus = old.hold ? "hold" : old.sug ? "sug" : old.free ? "free" : old.orig ? "orig" : "";
       if (oldStatus !== meta.status) changes.push(`狀態：${STATUS_NAME[oldStatus]} → ${STATUS_NAME[meta.status]}`);
       if (str(old.acts || []) !== str(meta.acts)) changes.push(`應援動作：${meta.acts.join(", ") || "（無）"}`);
       if (str(old.tips || []) !== str(tips)) changes.push(`應援重點：${tips.length} 條`);

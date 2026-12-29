@@ -11,7 +11,7 @@ const HELP = `新歌工作站命令列：node tools/studio/cli.mjs <指令> [參
   共通參數：--dry-run 只顯示會改什麼、不寫入；--json 輸出 JSON（給程式／Claude 讀）
 
 查看
-  list [--status ok|sug|free|hold]          歌單（id、歌名、狀態、句數、BPM、副歌高潮、手燈）
+  list [--status ok|orig|sug|free|hold]     歌單（id、歌名、狀態、句數、BPM、副歌高潮、手燈）
   show <id>                                 一首歌的完整資料、歌詞統計、情報包、分析快取
   lyrics <id> [--from N] [--to M] [--live]  逐句列出（編號、時間、日文、中文、應援）
 
@@ -40,7 +40,7 @@ const HELP = `新歌工作站命令列：node tools/studio/cli.mjs <指令> [參
   translate <id> [--apply] [--all]          沒有中文的句子交給 agy 翻（--all 全部重翻）；--apply 寫進 tr，標記待確認
 
 歌曲資料
-  meta <id> [--status ok|sug|free|hold] [--acts clap,wave|none] [--tips "重點1|重點2"] [--tips-en "…|…"] [--tips-ja "…|…"]
+  meta <id> [--status ok|orig|sug|free|hold] [--acts clap,wave|none] [--tips "重點1|重點2"] [--tips-en "…|…"] [--tips-ja "…|…"]
             [--pen 赤白|?赤白|none] [--climax 148.08|none] [--live-yt <ID|none>] [--live-concert "名稱"] [--beat 195,0.124,1|none]
                                             手燈色開頭加 ? ＝ 預測（網站不顯示）
 
@@ -127,7 +127,7 @@ function report(opt, r) {
   out(opt, data, lines.join("\n"));
 }
 
-const STATUS = { "": "正式", sug: "暫定", free: "自由", hold: "整理中" };
+const STATUS = { "": "正式", orig: "參考原曲", sug: "暫定", free: "自由", hold: "整理中" };
 const pad = (s, n) => { s = String(s); const w = [...s].reduce((a, c) => a + (/[ᄀ-￿]/.test(c) ? 2 : 1), 0); return s + " ".repeat(Math.max(0, n - w)); };
 
 async function main() {

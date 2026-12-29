@@ -296,7 +296,7 @@ for (const s of SONGS) {
     if (missing.length) {
       error(`[${s.id}] 逐句歌詞包含動作 [${missing.join(", ")}]，但 songs.js 的 acts 未同步收錄`);
     }
-    if (!s.sug) {
+    if (!s.sug && (b?.lyrics || []).length > 0) {
       const extra = [...songActs].filter(a => !lineActs.has(a));
       if (extra.length) {
         error(`[${s.id}] songs.js 的 acts 包含 [${extra.join(", ")}]，但 song-lyrics.js 沒有任何逐句標記該動作`);

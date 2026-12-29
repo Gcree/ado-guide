@@ -1047,7 +1047,8 @@ html[data-page="songs"] .list-bar .chips.is-stuck {
 }
 
 .tile-a .cover-tags .live-tag,
-.tile-a .cover-tags .tier-tag {
+.tile-a .cover-tags .tier-tag,
+.tile-a .cover-tags .orig-tag {
   display: inline-flex;
   align-items: center;
   height: 20px;
@@ -1091,6 +1092,13 @@ html[data-page="songs"] .list-bar .chips.is-stuck {
 
 .tile-a .cover-tags .tier-tag:not(.is-t1) {
   background: rgba(20, 22, 30, .78);
+}
+
+.tile-a .cover-tags .orig-tag {
+  background: rgba(180, 96, 12, .86);
+  color: #fff6e5;
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
 }
 
 /* 應援動作：歌名上面一排毛玻璃小膠囊 */

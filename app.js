@@ -509,7 +509,7 @@
     const setlistLbl = T(inList ? "移出待練清單" : "加入待練清單");
     const setlistBtn = `<button type="button" class="setlist-btn" data-setlist-id="${s.id}" aria-pressed="${inList}" aria-label="${esc(setlistLbl)}" title="${esc(setlistLbl)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v17l-6-4-6 4V4z"/></svg></button>`;
     const glow = tileGlow(s);
-    const tags = `${tierTagOf(s)}${liveTagOf(s)}`;
+    const tags = `${tierTagOf(s)}${liveTagOf(s)}${s.orig ? `<span class="orig-tag">${T("參考原曲")}</span>` : ""}`;
     const acts = `${actIcons(s)}${s.free ? `<span class="free">${T("自由搖")}</span>` : ""}${sort === "cheer" && s.cheer ? `<span class="cnt">${T("{0} 句", s.cheer)}</span>` : ""}`;
     return `<li class="tile${n ? " is-played" : ""}"${glow ? ` style="--glow:${glow}"` : ""}><a class="tile-a" href="song/${s.id}/" data-id="${s.id}"><span class="tile-text"><span class="ja" lang="ja">${esc(s.ja)}</span><span class="sub"><span class="zh">${esc(subOf(s))}</span>${penDots(s)}${playsBadge}</span></span><span class="cover">${coverHtml(s)}${tags ? `<span class="cover-tags">${tags}</span>` : ""}${acts ? `<span class="acts">${acts}</span>` : ""}${PLAY_ICO}</span></a>${pvBtn(s)}${setlistBtn}</li>`;
   };
@@ -3082,7 +3082,11 @@
     } else if (OPT.karaoke && curSrc === "mv" && LINES.length > 0 && (!karaokeTiming || karaokeTiming.songId !== s.id)) {
       loadKaraokeTiming(s);
     }
-    document.getElementById("cueSummary").innerHTML = TAGGED ? s.tips.map(t => `<li>${esc(t)}</li>`).join("") : "";
+    const cueOrigBadge = document.getElementById("cueOrigBadge");
+    const cueOrigNote = document.getElementById("cueOrigNote");
+    if (cueOrigBadge) { cueOrigBadge.textContent = T("參考原曲"); cueOrigBadge.hidden = !s.orig; }
+    if (cueOrigNote) { cueOrigNote.textContent = T("依原曲現場慣例整理，Ado 現場尚未確認，依當天氣氛調整。"); cueOrigNote.hidden = !s.orig; }
+    document.getElementById("cueSummary").innerHTML = (TAGGED || (!s.free && !s.hold && s.tips.length)) ? s.tips.map(t => `<li>${esc(t)}</li>`).join("") : "";
     document.getElementById("cueIcon").innerHTML = `<use href="#${ACT[s.acts[0] || "listen"].icon}"/>`;
     cueBox.className = "cue";
     document.getElementById("cueName").textContent = T("按播放開始");
@@ -3103,7 +3107,7 @@
         const dt = document.getElementById(k + "Dt"), dd = document.getElementById(k + "Dd");
         if (dt && dd) { dd.textContent = v; dt.hidden = dd.hidden = !v; }
       });
-      document.getElementById("cardTips").textContent = s.tips && s.tips.length ? s.tips.join(T("；")) : (s.free ? T("沒有固定應援，自由跟著節奏搖手燈。") : T("應援還在整理，先熟悉旋律。"));
+      document.getElementById("cardTips").textContent = s.tips && s.tips.length ? `${s.orig ? `[${T("參考原曲")}] ` : ""}${s.tips.join(T("；"))}` : (s.free ? T("沒有固定應援，自由跟著節奏搖手燈。") : T("應援還在整理，先熟悉旋律。"));
       syncCardYtEl(document.getElementById("cardYt"), activeVideoSpec(s));
       const cardStream = document.getElementById("cardStream");
       if (cardStream) cardStream.innerHTML = (s.stream || []).map(x => `<a href="${esc(x.url)}" class="live-chip" target="_blank" rel="noopener">${esc(x.name)} ↗</a>`).join(" ");

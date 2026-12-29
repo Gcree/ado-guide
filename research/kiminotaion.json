@@ -1,0 +1,30 @@
+{
+  "id": "kiminotaion",
+  "updated": "2026-12-29",
+  "sources": [
+    {
+      "url": "https://www.billboard-japan.com/d_news/detail/121266/2",
+      "who": "Billboard JAPAN（蜃気楼 千秋楽ライブレポート）",
+      "kind": "blog",
+      "date": "2023-01-25"
+    },
+    {
+      "url": "https://note.com/ikebop/n/n595bb4587fb8",
+      "who": "Ado LIVE TOUR 2022-2023「蜃気楼」Zepp Haneda 現地レポ",
+      "kind": "note",
+      "date": "2023-01-11"
+    }
+  ],
+  "pen": null,
+  "status": "",
+  "tips": [
+    "Ado 2017 年初次投稿原點曲，曾於巡演『蜃気楼』千秋樂安可含淚演唱，全場屏息靜聽零喊聲",
+    "沒有固定口號或拍點，請專注聆聽歌聲（副歌可極輕慢搖手燈，切勿出聲打斷情緒）"
+  ],
+  "lines": [
+    { "jp": "鮮やかに光るその色に", "acts": ["listen"], "src": [0, 1], "sure": true },
+    { "jp": "花が咲いて月が満ちて", "acts": ["listen"], "src": [0, 1], "sure": true },
+    { "jp": "いつまでも いつまでも", "acts": ["listen"], "src": [0, 1], "sure": true }
+  ],
+  "notes": "2017-01-10 Ado 初次投稿原點曲（原曲：クワガタP feat. 初音ミク）。2023-01-10 於『Ado LIVE TOUR 2022-2023「蜃気楼」』Zepp Haneda 千秋樂安可含淚現場演唱，Billboard JAPAN 與現地レポ均證實全場屏息靜聽、無固定 Call 或拍點。手燈色未見固定共識，留白維持預設。"
+}
