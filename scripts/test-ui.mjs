@@ -514,16 +514,19 @@ await test("練習工具列：速度、選單（電腦浮出）", async page => 
   await page.waitForFunction(() => !document.getElementById("moreDlg").open);
 });
 
-await test("練習工具列：手機是右下角的圓鈕直排，選單從下面拉出", async page => {
+await test("練習工具列：手機是右下角的 4 顆圓鈕直排（播放／重複／沉浸／設定），選單從下面拉出", async page => {
   await openSong(page, "#usseewa");
   const dock = await page.evaluate(() => { const r = document.getElementById("dock").getBoundingClientRect(); return { bottom: Math.round(r.bottom), right: Math.round(r.right), w: Math.round(r.width), h: Math.round(r.height), vw: innerWidth, vh: innerHeight, pos: getComputedStyle(document.getElementById("dock")).position }; });
   assert.equal(dock.pos, "fixed");
   assert.ok(dock.vh - dock.bottom <= 40 && dock.vw - dock.right <= 24, `工具列要靠在畫面右下角：${JSON.stringify(dock)}`);
   assert.ok(dock.h > dock.w * 3, `工具列要直排：${JSON.stringify(dock)}`);
   assert.equal(await page.isVisible("#toolLoop"), true, "手機的重複這句在右側圓鈕直排");
+  assert.equal(await page.isVisible("#tool-immersive"), true, "手機的沉浸導覽在右側圓鈕直排");
+  assert.equal(await page.isVisible("#toolPipBtn"), false, "手機右側圓鈕精簡：小窗收進設定工作表");
   await page.click("#dockMore");
   await page.waitForFunction(() => document.getElementById("moreDlg").open);
   assert.equal(await page.evaluate(() => document.getElementById("moreDlg").classList.contains("as-sheet")), true);
+  assert.equal(await page.isVisible("#toolPipMenuBtn"), true, "設定工作表應顯示歌詞小窗");
   await page.click('#moreDlg [data-rate="0.75"]');
   assert.equal((await page.textContent("#rateBtnVal")).trim(), "0.75×");
   await page.mouse.click(180, 40);

@@ -17,6 +17,10 @@
   --warn-ink: #ff8a5c;
   --guide-grip: #39404d;
   --rb: linear-gradient(to top, #ff4a5a, #ff9a3c, #ffd84a, #4ee08a, #5fd4ff, #5d9dfe, #a374ff);
+  --tour-bar: 64px;
+  --tour-nav: 60px;
+  --ta: var(--color-bahama-blue-500);
+  --tb: #a374ff;
 }
 
 :root[data-theme="light"] .on-guide {
@@ -38,7 +42,22 @@ main.col.tour-main.guide-main {
   flex-direction: column;
   gap: var(--head-gap);
   min-width: 0;
-  scroll-margin-top: 72px;
+  scroll-margin-top: calc(var(--tour-bar) + var(--tour-nav) + 20px);
+}
+
+/* 導覽列與第一段「現場規定」保持緊湊節奏 */
+.on-guide .tour-local + .guide-sec {
+  margin-top: calc(clamp(32px, 4vw, 52px) - var(--sec-gap));
+}
+
+@media (max-width: 760px) {
+  .on-guide .tour-local + .guide-sec {
+    margin-top: 0;
+  }
+
+  .on-guide .site-foot {
+    padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+  }
 }
 
 /* 常見問題：電腦上照首頁排成左標題（黏著）｜右對話，不吃上面的直排 */
@@ -258,7 +277,7 @@ main.col.tour-main.guide-main {
 }
 
 .gs-on .gs-track {
-  height: 460svh;
+  height: 250svh;
 }
 
 .gs-on .gs-stage {

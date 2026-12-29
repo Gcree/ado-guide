@@ -679,7 +679,6 @@ li:has(> .pv-btn-pill) {
 
 /* route-css:start songs */
 @media (max-width: 600px) {
-  #songsHero .sh-all,
   #songsHero .sh-why,
   #songsHero .sh-tip,
   #songsHero .sh-act-i {

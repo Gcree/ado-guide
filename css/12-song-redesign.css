@@ -949,8 +949,8 @@ body.on-song:not(.immersive-mode) .guide-cue-acts b {
   }
 
   body.on-song:not(.immersive-mode) #mobPlayBtn {
-    width: 58px;
-    height: 58px;
+    width: 54px;
+    height: 54px;
     background: var(--text);
     color: var(--ground);
     box-shadow: 0 8px 24px rgba(0, 0, 0, .3);

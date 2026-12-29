@@ -14,11 +14,11 @@
   position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: auto auto minmax(280px, 1fr) auto auto;
+  grid-template-rows: auto auto minmax(240px, 1fr) auto auto;
   grid-template-areas: "copy" "side" "stage" "now" "dock";
-  min-height: max(640px, 100svh);
+  min-height: clamp(560px, 76svh, 720px);
   margin-inline: calc(50% - (100vw - var(--sbw, 0px)) / 2);
-  padding: calc(var(--bar-h, 60px) + clamp(16px, 3vh, 32px)) calc((100vw - var(--sbw, 0px)) / 2 - 50%) clamp(20px, 3.5vh, 36px);
+  padding: calc(var(--bar-h, 60px) + clamp(16px, 2.5vh, 28px)) calc((100vw - var(--sbw, 0px)) / 2 - 50%) clamp(18px, 3vh, 30px);
   overflow: hidden;
   background: var(--band);
 }
@@ -78,22 +78,36 @@
   display: none;
 }
 
-/* 「看全部 N 首」：直接捲到下面的全部歌曲 */
+/* 「看全部 N 首」：輕量膠囊按鈕，電腦與手機都能一鍵直達搜尋與完整歌單 */
 .sh-all {
+  position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
   width: fit-content;
-  margin-top: 2px;
-  color: var(--tint);
-  font-size: 14px;
-  font-weight: 800;
+  min-height: var(--tap-compact);
+  margin-top: 4px;
+  padding: 0 14px;
+  border-radius: var(--radius-pill);
+  background: var(--fill);
+  color: var(--text);
+  font-size: 13.5px;
+  font-weight: 700;
   text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: var(--tr-color), var(--tr-press);
+}
+
+.sh-all::before {
+  content: "";
+  position: absolute;
+  inset: var(--tap-hit-sm);
 }
 
 .sh-all svg {
-  width: 16px;
-  height: 16px;
+  width: 15px;
+  height: 15px;
+  color: var(--tint);
   fill: none;
   stroke: currentColor;
   stroke-width: 2.4;
@@ -103,15 +117,22 @@
 }
 
 @media (hover: hover) {
+  .sh-all:hover {
+    background: var(--fill-hover);
+  }
+
   .sh-all:hover svg {
     transform: translateY(3px);
   }
 }
 
+.sh-all:active {
+  transform: scale(.96);
+}
+
 .sh-all:focus-visible {
-  outline: 3px solid var(--tint);
-  outline-offset: 3px;
-  border-radius: 4px;
+  outline: 2px solid var(--tint);
+  outline-offset: 2px;
 }
 
 /* 右上角：「推薦練習」、為什麼是這 9 首、練過幾首 */
@@ -595,7 +616,7 @@
 @media (min-width: 900px) {
   .sh-band {
     grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-rows: auto minmax(280px, 1fr) auto auto;
+    grid-template-rows: auto minmax(240px, 1fr) auto auto;
     grid-template-areas: "copy side" "stage stage" "now now" "dock dock";
     column-gap: 40px;
   }
@@ -618,8 +639,8 @@
 
 @media (max-width: 600px) {
   .sh-band {
-    grid-template-rows: auto auto minmax(240px, 1fr) auto auto;
-    min-height: max(600px, 100svh);
+    grid-template-rows: auto auto minmax(200px, 1fr) auto auto;
+    min-height: clamp(480px, 74svh, 620px);
   }
 
   .sh-copy h1 {
@@ -632,6 +653,7 @@
 
   .sh-big {
     -webkit-text-stroke-width: 1px;
+    opacity: .55;
   }
 
   .sh-tip {

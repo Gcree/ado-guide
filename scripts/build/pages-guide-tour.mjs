@@ -940,8 +940,28 @@ export function renderGuidePage({
           </div>
         </section>`;
 
+  // 本頁吸頂快速導覽（複用巡演頁 .tour-local：電腦黏在頂欄下方、手機捲過主視覺浮在底部）
+  const guideNavLabel = { zh: "本頁導覽", en: "On this page", ja: "ページ内ナビ" }[L.code] || "On this page";
+  const guideSecs = [
+    ["rules", GC.rulesTitle],
+    ["check", GC.checkTitle],
+    ["try", GC.tryTitle],
+    ["colors", GC.colorsTitle],
+    ["faq", GC.faqTitle],
+  ];
+  const guideLocalHtml = `<nav class="tour-local guide-local" id="tourLocal" aria-label="${esc(guideNavLabel)}">
+      <div class="tl-in">
+        <div class="tl-chips">
+          <span class="tl-ind" aria-hidden="true"></span>
+          ${guideSecs.map(([id, label]) => `<a class="tl-chip" href="${rest}#${id}" data-sec="${id}">${esc(label)}</a>`).join("\n          ")}
+        </div>
+      </div>
+      <span class="tl-progress" aria-hidden="true"><i></i></span>
+    </nav>`;
+
   const guideMainHtml = `<main class="col tour-main guide-main" id="main">
       ${heroHtml}
+      ${guideLocalHtml}
       ${rulesHtml}
       ${checkHtml}
       ${tryHtml}

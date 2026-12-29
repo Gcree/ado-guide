@@ -780,6 +780,8 @@ main.col.tour-main.tour-page {
   color: #ff7a93;
 }
 
+/* route-css:end */
+/* route-css:start tour,guide */
 /* ── 本頁導覽：電腦黏在頂欄下（黏住後整條變毛玻璃、底下一條細線是整頁讀到哪），手機浮在底部 ── */
 .tour-local {
   position: sticky;
@@ -939,6 +941,8 @@ main.col.tour-main.tour-page {
 .tour-local.is-stuck .tl-progress {
   opacity: 1;
 }
+/* route-css:end */
+/* route-css:start tour */
 
 /* 預熱練了幾首：標題右邊一圈進度環 */
 .tour-prog {
@@ -3728,7 +3732,10 @@ details[open] > summary .tour-day-reveal svg {
     width: 32px;
     height: 32px;
   }
-
+}
+/* route-css:end */
+/* route-css:start tour,guide */
+@media (max-width: 760px) {
   .tour-local {
     position: fixed;
     top: auto;
@@ -3798,7 +3805,10 @@ details[open] > summary .tour-day-reveal svg {
     border-radius: 1px;
     opacity: 1;
   }
-
+}
+/* route-css:end */
+/* route-css:start tour */
+@media (max-width: 760px) {
   .on-tour .site-foot {
     padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px));
   }

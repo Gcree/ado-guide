@@ -61,7 +61,7 @@
   // 本頁導覽：電腦黏在頂欄下、捲過主視覺後變毛玻璃；手機捲過主視覺才從底部浮上來。捲到哪一段，底下那塊膠囊就滑過去，細線是整頁讀到哪
   var local=document.getElementById("tourLocal");
   if(local){
-    var chipBox=local.querySelector(".tl-chips"),ind=local.querySelector(".tl-ind"),bar2=local.querySelector(".tl-progress i"),heroEl=document.querySelector(".tour-hero-band");
+    var chipBox=local.querySelector(".tl-chips"),ind=local.querySelector(".tl-ind"),bar2=local.querySelector(".tl-progress i"),heroEl=document.querySelector(".tour-hero-band, #guideTrack, .guide-hero");
     var chips=[].slice.call(local.querySelectorAll(".tl-chip")).map(function(a){return{a:a,el:document.getElementById(a.getAttribute("data-sec"))};}).filter(function(x){return x.el;});
     var curChip=null,tick3=0,indReady=false;
     // 頂欄實際多高，本頁導覽就黏在那下面（段落捲到的位置也跟著扣）
