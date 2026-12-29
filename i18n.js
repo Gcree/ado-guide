@@ -338,6 +338,7 @@
       "手燈 App": "Penlight app",
       "拍手": "Clap",
       "舉手揮動": "Hands up & wave",
+      "輕搖手燈": "Gentle sway",
       "跳躍": "Jump",
       "喊聲": "Call",
       "手勢": "Gesture",
@@ -468,6 +469,7 @@
       "跟著一起唱": "Sing along",
       "跟著節拍拍手": "Clap on the beat",
       "舉手前後揮": "Raise your hand and wave forward & back",
+      "胸前輕輕左右搖": "Sway penlight softly at chest level",
       "跟著節奏跳": "Jump to the rhythm",
       "跟著喊短句": "Shout the short phrase",
       "跟 Ado 做同樣的動作": "Do the same move as Ado",
@@ -823,7 +825,10 @@
       "依原曲現場慣例整理，Ado 現場尚未確認，依當天氣氛調整。": "Based on original live chants — not yet confirmed at Ado shows; follow the crowd.",
       "いいよ！": "Iiyo!",
       "Woh oh oh": "Woh oh oh",
-      "有罪（ギルティ）！": "Guilty!"
+      "有罪（ギルティ）！": "Guilty!",
+      "前奏、間奏與尾奏跟著快節拍拍手；副歌 4 處「YEAH YEAH」（最後一段為「YEAH YEAH YEAH YEAH」）跟著舉起手燈齊喊": "Clap to the fast beat in the intro, interludes, and outro; shout all 4 \"YEAH YEAH\" hooks (\"YEAH YEAH YEAH YEAH\" on the last one)",
+      "1 番、2 番與最終副歌全段隨快節奏大力揮手燈；快口念白主歌與中段落ちサビ靜落段（第 3 次「東京女子は…」起）先收斂聽歌": "Wave hard through Choruses 1, 2, and the final chorus; hold back during the rapid-fire spoken verses and the quiet drop before the finale",
+      "三次副歌全段隨搖滾重拍有力揮動手燈，1 番後間奏隨氣氛自然拍手即可": "Wave powerfully to the rock beat through all three choruses; clap naturally during the interlude after the first chorus"
     },
     ja: {
       "練這首": "練習する",
@@ -1157,6 +1162,7 @@
       "手燈 App": "ペンライトアプリ",
       "拍手": "手拍子",
       "舉手揮動": "手を振る",
+      "輕搖手燈": "軽く揺らす",
       "跳躍": "ジャンプ",
       "喊聲": "コール",
       "手勢": "振り",
@@ -1287,6 +1293,7 @@
       "跟著一起唱": "一緒に歌う",
       "跟著節拍拍手": "リズムに合わせて手拍子",
       "舉手前後揮": "手を挙げて前後に振る",
+      "胸前輕輕左右搖": "胸の前でゆったり左右に揺らす",
       "跟著節奏跳": "リズムに合わせてジャンプ",
       "跟著喊短句": "短いフレーズをコール",
       "跟 Ado 做同樣的動作": "Adoと同じ振りをする",
@@ -1643,7 +1650,10 @@
       "依原曲現場慣例整理，Ado 現場尚未確認，依當天氣氛調整。": "原曲ライブの応援を参考に整理。Ado公演では未確認のため当日の雰囲気に合わせて。",
       "いいよ！": "いいよ！",
       "Woh oh oh": "Woh oh oh",
-      "有罪（ギルティ）！": "有罪（ギルティ）！"
+      "有罪（ギルティ）！": "有罪（ギルティ）！",
+      "前奏、間奏與尾奏跟著快節拍拍手；副歌 4 處「YEAH YEAH」（最後一段為「YEAH YEAH YEAH YEAH」）跟著舉起手燈齊喊": "イントロ・間奏・アウトロは速めに手拍子、4か所の「YEAH YEAH」（最後は4回）でペンライトを掲げてコール",
+      "1 番、2 番與最終副歌全段隨快節奏大力揮手燈；快口念白主歌與中段落ちサビ靜落段（第 3 次「東京女子は…」起）先收斂聽歌": "1番・2番・ラスサビは全編力強く振り、早口Aメロとラスサビ前の落ちサビは静かに聴き入る",
+      "三次副歌全段隨搖滾重拍有力揮動手燈，1 番後間奏隨氣氛自然拍手即可": "3回のサビを通してロックの重拍に合わせ力強くペンライトを振り、1番後の間奏は雰囲気に合わせて手拍子"
     }
   };
 });

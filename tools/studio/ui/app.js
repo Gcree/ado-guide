@@ -184,8 +184,8 @@
   const GAP = /^[（(](間奏|尾奏|前奏)[^）)]*[）)]$/;
   const isGap = l => GAP.test(l.jp || "");
   const ACT_INFO = {
-    sing: ["大合唱", "blue"], call: ["喊聲", "pink"], clap: ["拍手", "orange"], wave: ["揮手", "yellow"],
-    jump: ["跳躍", "green"], gesture: ["手勢", "purple"], listen: ["安靜聽", "gray"]
+    sing: ["大合唱", "blue"], call: ["喊聲", "pink"], clap: ["拍手", "orange"], wave: ["舉手揮", "yellow"],
+    sway: ["輕搖", "teal"], jump: ["跳躍", "green"], gesture: ["手勢", "purple"], listen: ["安靜聽", "gray"]
   };
   const ACT_KEYS = Object.keys(ACT_INFO);
   const PEN_INFO = { 青: ["藍", "#5d9dfe"], 水: ["水藍", "#5fd4ff"], 白: ["白", "#f2efe8"], 赤: ["紅", "#ff4a5a"], 桃: ["粉紅", "#ff7ab8"], 紫: ["紫", "#a374ff"], 橙: ["橘", "#ff9a3c"], 黄: ["黃", "#ffd84a"], 緑: ["綠", "#4ee08a"], 彩: ["彩色", "conic-gradient(red,yellow,lime,cyan,blue,magenta,red)"] };
@@ -2478,7 +2478,7 @@
       ["歌詞表上下拖曳", "切換歌詞順序（保留時間槽，時間軸同步更新）"]
     ]],
     ["選取與應援", [
-      ["Shift+點／Ctrl+點", "選一段／加選"], ["Ctrl+A", "全選"], ["Shift+Home／End", "選到最前／最後"], ["1–7", "應援動作（大合唱…安靜聽）"],
+      ["Shift+點／Ctrl+點", "選一段／加選"], ["Ctrl+A", "全選"], ["Shift+Home／End", "選到最前／最後"], ["1–8", "應援動作（大合唱…安靜聽）"],
       ["0", "清除應援"], ["Ctrl+C／Ctrl+V", "複製／貼上應援到選取的句子"], ["E", "編輯日文（右邊檢查器）"]
     ]],
     ["畫面與檔案", [
@@ -2532,7 +2532,7 @@
     else if (k === "l" || k === "L") player.seek(player.time() + 2);
     else if (k === "[" || k === "{") nudge(e.shiftKey ? -0.2 : -0.05);
     else if (k === "]" || k === "}") nudge(e.shiftKey ? 0.2 : 0.05);
-    else if (/^[1-7]$/.test(k)) toggleAct(ACT_KEYS[+k - 1]);
+    else if (/^[1-8]$/.test(k)) toggleAct(ACT_KEYS[+k - 1]);
     else if (k === "0") clearActs();
     else if (k === "g") nextRed(1);
     else if (k === "G") nextRed(-1);

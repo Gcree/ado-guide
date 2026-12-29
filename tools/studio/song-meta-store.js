@@ -7,7 +7,7 @@
   else root.SongMetaStore = api;
 })(typeof self !== "undefined" ? self : this, function () {
   const PEN_KEYS = [..."青水白赤桃紫橙黄緑彩"];
-  const VALID_ACTS = ["sing", "call", "clap", "wave", "jump", "gesture", "listen"];
+  const VALID_ACTS = ["sing", "call", "clap", "wave", "sway", "jump", "gesture", "listen"];
   const STATUSES = ["", "orig", "sug", "free", "hold"];
   const LANGS = ["en", "ja"];
   const STATUS_NAME = { "": "正式", orig: "參考原曲", sug: "暫定建議", free: "自由應援", hold: "整理中" };

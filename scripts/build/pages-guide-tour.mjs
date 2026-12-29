@@ -870,7 +870,7 @@ export function renderGuidePage({
   //    節奏、聲音、動畫由頁面腳本跑（tourInlineScript 的 [data-try]）
   // 示範圖跟練習應援頁大字提醒的字卡同一套（shared/render.js 的 alertArt）：16-bit Ado 布偶骨架 SVG 動畫；
   // 照動作卡的 id 找圖（反拍拍手的 act 也是 clap，圖不一樣）
-  const artOf = { sing: alertArt.trio, call: alertArt.shout(GC.tryCall), clap: alertArt.clap, offbeat: alertArt.offbeat, wave: alertArt.wave, jump: alertArt.jump, gesture: alertArt.gesture(), listen: alertArt.listen };
+  const artOf = { sing: alertArt.trio, call: alertArt.shout(GC.tryCall), clap: alertArt.clap, offbeat: alertArt.offbeat, wave: alertArt.wave, sway: alertArt.sway, jump: alertArt.jump, gesture: alertArt.gesture(), listen: alertArt.listen };
   const tryFig = `<div class="try-al" aria-hidden="true">${GC.tryActs.filter(x => artOf[x.id]).map(x => `<div class="try-art" data-art="${esc(x.id)}">${artOf[x.id]}</div>`).join("")}</div>`;
   const beatMini = hits => `<span class="try-mini" aria-hidden="true">${[...String(hits)].map(h => `<i${h === "1" ? ' class="on"' : ""}></i>`).join("")}</span>`;
   const tryHtml = `<section class="guide-sec" id="try" aria-labelledby="tryH">

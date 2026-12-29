@@ -62,6 +62,7 @@
   --sing: var(--primary);
   --clap: var(--primary);
   --wave: #ffd84a;
+  --sway: #5eead4;
   --jump: #5fd68a;
   --call: #ff7aa8;
   --gesture: #bc9cff;
@@ -319,6 +320,10 @@ input {
 
 .a-wave {
   --act: var(--wave);
+}
+
+.a-sway {
+  --act: var(--sway);
 }
 
 .a-jump {

@@ -38,6 +38,7 @@
   --sing: var(--color-bahama-blue-800);
   --clap: var(--color-bahama-blue-800);
   --wave: #8a5d00;
+  --sway: #0f766e;
   --jump: #15803d;
   --call: #a3134f;
   --gesture: #6d28d9;
@@ -88,6 +89,7 @@
     --sing: var(--color-bahama-blue-800);
     --clap: var(--color-bahama-blue-800);
     --wave: #8a5d00;
+  --sway: #0f766e;
     --jump: #15803d;
     --call: #a3134f;
     --gesture: #6d28d9;

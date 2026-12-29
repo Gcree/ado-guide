@@ -8,7 +8,7 @@
   else root.ADO_SHOW = factory();
 })(typeof globalThis !== "undefined" ? globalThis : this, function () {
   "use strict";
-  var ACTS = ["sing", "call", "clap", "wave", "jump", "gesture", "listen"];
+  var ACTS = ["sing", "call", "clap", "wave", "sway", "jump", "gesture", "listen"];
   var mod = function (k, n) { return ((k % n) + n) % n; };
   var mainAct = function (acts) {
     for (var i = 0; i < acts.length; i++) if (acts[i] !== "listen") return acts[i];
@@ -76,7 +76,7 @@
       var roll = climax || (hype && bpm >= 125) || (bar === 3 && x - k >= 0.5 && bpm >= 115);
       idx = mod(roll ? Math.floor(x * 2) : (hype || bpm >= 135) ? k : Math.floor(k / 2), n);
     } else if (n > 1) idx = mod(Math.floor(t / 4), n);
-    return { idx: idx, bright: climax ? 1 : cue === "listen" ? 0.5 : 1, climax: climax };
+    return { idx: idx, bright: climax ? 1 : cue === "listen" ? 0.5 : cue === "sway" ? 0.85 : 1, climax: climax };
   }
 
   // 某一秒的目標狀態（還沒平滑）。playing false 時只有慢慢的擺動
@@ -93,8 +93,8 @@
     return {
       line: li, cue: cue, sing: sing, offbeat: offb, climax: look.climax,
       swing: b ? b.x : t * (playing ? 1.6 : 0.35),
-      amp: playing ? (cue === "listen" && !sing ? 0.14 : 0.42) : 0.08,
-      hit: hit, raise: sing ? 1 : 0.35, clap: clapOn ? 1 : 0, jump: jumpOn ? 0.16 : 0,
+      amp: playing ? (cue === "listen" && !sing ? 0.14 : cue === "sway" && !sing ? 0.28 : 0.42) : 0.08,
+      hit: hit, raise: sing ? 1 : cue === "sway" ? 0.42 : 0.35, clap: clapOn ? 1 : 0, jump: jumpOn ? 0.16 : 0,
       clapPulse: clapPulse, colIdx: look.idx, bright: look.bright
     };
   }

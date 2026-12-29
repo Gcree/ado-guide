@@ -10,7 +10,7 @@
     mv: { file: "song-lyrics.js", varName: "SONGS", sort: false },
     live: { file: "song-lyrics-live.js", varName: "LIVE_SONGS", sort: true }
   };
-  const VALID_ACTS = ["sing", "call", "clap", "wave", "jump", "gesture", "listen"];
+  const VALID_ACTS = ["sing", "call", "clap", "wave", "sway", "jump", "gesture", "listen"];
 
   const kindOf = entry => (entry.type === "live" || /-live$/.test(entry.id || "") ? "live" : "mv");
 

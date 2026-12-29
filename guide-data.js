@@ -44,6 +44,7 @@
           { id: "call", act: "call", name: "喊聲", how: "跟著拍子喊短句，常見是第 1、3 拍", hits: "1010" },
           { id: "clap", act: "clap", name: "拍手", how: "每一拍都拍：1・2・3・4", hits: "1111" },
           { id: "wave", act: "wave", name: "舉手揮動", how: "手舉高，兩拍往一邊揮", hits: "1010" },
+          { id: "sway", act: "sway", name: "輕搖手燈", how: "手燈放胸前，跟著節奏慢慢左右輕搖", hits: "1000" },
           { id: "jump", act: "jump", name: "跳躍", how: "每拍跳一下，落地踩在拍子上", hits: "1111" },
           { id: "offbeat", act: "clap", name: "反拍拍手", how: "空・拍・空・拍：只在第 2、4 拍拍", hits: "0101" },
           { id: "listen", act: "listen", name: "安靜聽", how: "不喊不拍，手燈放低，這段留給 Ado 唱", hits: "0000" }
@@ -167,6 +168,7 @@
           { id: "call", act: "call", name: "Call", how: "Shout short phrases on the beat, usually 1 and 3", hits: "1010" },
           { id: "clap", act: "clap", name: "Clap", how: "Clap on every beat: 1 · 2 · 3 · 4", hits: "1111" },
           { id: "wave", act: "wave", name: "Hands up & wave", how: "Arms up, sway to one side every two beats", hits: "1010" },
+          { id: "sway", act: "sway", name: "Gentle sway", how: "Hold penlight at chest level and sway gently with the beat", hits: "1000" },
           { id: "jump", act: "jump", name: "Jump", how: "Jump every beat and land on the beat", hits: "1111" },
           { id: "offbeat", act: "clap", name: "Off-beat clap", how: "Rest · clap · rest · clap — only on beats 2 and 4", hits: "0101" },
           { id: "listen", act: "listen", name: "Just listen", how: "No calls, no claps, penlight low: this part is Ado's", hits: "0000" }
@@ -287,6 +289,7 @@
           { id: "call", act: "call", name: "コール", how: "拍に合わせて短く叫ぶ。1拍目と3拍目が多い", hits: "1010" },
           { id: "clap", act: "clap", name: "手拍子", how: "毎拍たたく：1・2・3・4", hits: "1111" },
           { id: "wave", act: "wave", name: "手を振る", how: "腕を上げて2拍ごとに左右へ振る", hits: "1010" },
+          { id: "sway", act: "sway", name: "軽く揺らす", how: "ペンライトを胸の前でリズムに合わせてゆっくり揺らす", hits: "1000" },
           { id: "jump", act: "jump", name: "ジャンプ", how: "毎拍ジャンプ、着地を拍に合わせる", hits: "1111" },
           { id: "offbeat", act: "clap", name: "裏拍クラップ", how: "ウン・パン・ウン・パン：2拍目と4拍目だけ", hits: "0101" },
           { id: "listen", act: "listen", name: "静かに聴く", how: "コールも手拍子もなし。ペンライトを下げて Ado の歌を聴く", hits: "0000" }

@@ -13,6 +13,7 @@
     sing:    { name: "大合唱",   icon: "i-sing",    how: "跟著一起唱" },
     clap:    { name: "拍手",     icon: "i-clap",    how: "跟著節拍拍手" },
     wave:    { name: "舉手揮動", icon: "i-wave",    how: "舉手前後揮" },
+    sway:    { name: "輕搖手燈", icon: "i-sway",    how: "胸前輕輕左右搖" },
     jump:    { name: "跳躍",     icon: "i-jump",    how: "跟著節奏跳" },
     call:    { name: "喊聲",     icon: "i-call",    how: "跟著喊短句" },
     gesture: { name: "手勢",     icon: "i-gesture", how: "跟 Ado 做同樣的動作" },
@@ -518,6 +519,7 @@
       clap: `<g class="ap-fx ap-fx-clap"><rect x="24" y="8" width="1" height="3" fill="#facc15"/><rect x="20" y="10" width="1" height="2" fill="#facc15"/><rect x="19" y="9" width="1" height="1" fill="#fde047"/><rect x="28" y="10" width="1" height="2" fill="#facc15"/><rect x="29" y="9" width="1" height="1" fill="#fde047"/></g>`,
       call: `<g class="ap-fx ap-fx-call"><rect x="8" y="18" width="2" height="1" fill="#38bdf8"/><rect x="6" y="17" width="2" height="1" fill="#38bdf8"/><rect x="5" y="21" width="4" height="1" fill="#38bdf8"/><rect x="8" y="24" width="2" height="1" fill="#38bdf8"/><rect x="6" y="25" width="2" height="1" fill="#38bdf8"/></g>`,
       wave: `<g class="ap-fx ap-fx-wave"><rect x="36" y="7" width="3" height="1" fill="#7dd3fc"/><rect x="39" y="9" width="3" height="1" fill="#38bdf8"/><rect x="41" y="12" width="2" height="2" fill="#7dd3fc"/></g>`,
+      sway: `<g class="ap-fx ap-fx-sway"><rect x="38" y="18" width="2" height="1" fill="#5eead4"/><rect x="40" y="20" width="2" height="2" fill="#99f6e4"/><rect x="38" y="23" width="2" height="1" fill="#5eead4"/></g>`,
       sing: `<g class="ap-fx ap-fx-sing"><rect x="9" y="13" width="1" height="5" fill="#38bdf8"/><rect x="10" y="13" width="2" height="1" fill="#38bdf8"/><rect x="7" y="17" width="3" height="2" fill="#38bdf8"/><rect x="13" y="10" width="1" height="4" fill="#7dd3fc"/><rect x="14" y="10" width="2" height="1" fill="#7dd3fc"/><rect x="12" y="13" width="2" height="2" fill="#7dd3fc"/></g>`,
       gesture: `<g class="ap-fx ap-fx-gesture"><rect x="15" y="-2" width="18" height="1" fill="#38bdf8" opacity=".45"/><rect x="11" y="-1" width="4" height="1" fill="#38bdf8" opacity=".5"/><rect x="33" y="-1" width="4" height="1" fill="#38bdf8" opacity=".5"/><rect x="9" y="0" width="2" height="2" fill="#7dd3fc" opacity=".8"/><rect x="37" y="0" width="2" height="2" fill="#7dd3fc" opacity=".8"/><rect x="11" y="2" width="5" height="1" fill="#7dd3fc" opacity=".9"/><rect x="32" y="2" width="5" height="1" fill="#7dd3fc" opacity=".9"/><rect x="16" y="3" width="16" height="1" fill="#bae6fd" opacity=".95"/></g>`,
       jump: `<g class="ap-fx ap-fx-jump"><rect x="7" y="9" width="3" height="1" fill="#7dd3fc"/><rect x="8" y="8" width="1" height="3" fill="#7dd3fc"/><rect x="39" y="6" width="3" height="1" fill="#7dd3fc"/><rect x="40" y="5" width="1" height="3" fill="#7dd3fc"/><rect x="41" y="16" width="1" height="1" fill="#38bdf8"/></g>`
@@ -547,6 +549,7 @@
     const AL_CLAPS3 = plushSvg("claps3", "al-claps3", FX.clap, "-4 -8 56 56");
     const AL_OFFBEAT = plushSvg("offbeat", "", FX.clap, "-4 -8 56 62", beatRow(true));
     const AL_WAVE = plushSvg("wave", "al-wave", FX.wave);
+    const AL_SWAY = plushSvg("sway", "al-sway", FX.sway);
     const AL_JUMP = plushSvg("jump", "", FX.jump);
     const AL_LISTEN = plushSvg("listen", "al-listen");
     const AL_SHOUTER = plushSvg("call", "al-shouter", FX.call);
@@ -841,7 +844,7 @@
       const c = GUIDE_COSTUMES[key];
       return plushSvg("guide", `ap-guide ap-guide-${key}`, c.fx, "-6 -8 60 58", "", c.over);
     };
-    return { trio: AL_TRIO, clap: AL_CLAP, claps3: AL_CLAPS3, offbeat: AL_OFFBEAT, wave: AL_WAVE, jump: AL_JUMP, shout: alShout, gesture: alGesture, listen: AL_LISTEN, idle: AL_IDLE, cameo, guide };
+    return { trio: AL_TRIO, clap: AL_CLAP, claps3: AL_CLAPS3, offbeat: AL_OFFBEAT, wave: AL_WAVE, sway: AL_SWAY, jump: AL_JUMP, shout: alShout, gesture: alGesture, listen: AL_LISTEN, idle: AL_IDLE, cameo, guide };
   })();
 
   return {

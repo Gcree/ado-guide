@@ -75,7 +75,7 @@ test("UMD modules load cleanly in browser <script> context and concatenated bund
 // ── 2. shared/render.js (Contract A) ─────────────────────────────────────────
 
 test("shared/render: constants and exact penlight hex colors", () => {
-  assert.deepEqual(Object.keys(ADO_SHARED.ACT_MAP), ["sing", "clap", "wave", "jump", "call", "gesture", "listen"]);
+  assert.deepEqual(Object.keys(ADO_SHARED.ACT_MAP), ["sing", "clap", "wave", "sway", "jump", "call", "gesture", "listen"]);
   assert.deepEqual(ADO_SHARED.ACT_MAP.sing, { name: "大合唱", icon: "i-sing", how: "跟著一起唱" });
   assert.deepEqual(ADO_SHARED.PENC, {
     青: ["藍", "#5d9dfe"],

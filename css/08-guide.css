@@ -879,6 +879,7 @@ main.col.tour-main.guide-main {
 .on-guide .guide-try-stage.is-call .try-art[data-art="call"],
 .on-guide .guide-try-stage.is-clap .try-art[data-art="clap"],
 .on-guide .guide-try-stage.is-wave .try-art[data-art="wave"],
+.on-guide .guide-try-stage.is-sway .try-art[data-art="sway"],
 .on-guide .guide-try-stage.is-jump .try-art[data-art="jump"],
 .on-guide .guide-try-stage.is-gesture .try-art[data-art="gesture"],
 .on-guide .guide-try-stage.is-offbeat .try-art[data-art="offbeat"] {

@@ -492,6 +492,12 @@
     animation-name: act-wave;
   }
 
+  .song:hover .acts svg.a-sway,
+  .shelf .card:hover .acts svg.a-sway,
+  .home-legend span:hover svg.a-sway {
+    animation-name: act-sway;
+  }
+
   .song:hover .acts svg.a-jump,
   .shelf .card:hover .acts svg.a-jump,
   .home-legend span:hover svg.a-jump {
@@ -528,6 +534,13 @@
   25% { transform: rotate(-18deg); }
   60% { transform: rotate(16deg); }
   85% { transform: rotate(-5deg); }
+}
+
+/* 輕搖：柔和慢擺 */
+@keyframes act-sway {
+  25% { transform: rotate(-10deg); }
+  65% { transform: rotate(10deg); }
+  90% { transform: rotate(-2deg); }
 }
 
 /* 跳躍：蹲一下再跳起來 */

@@ -1032,7 +1032,7 @@ checkSync("攻略＆手燈小抄（guide/）：三語輸出、sitemap、hreflang
     // 區塊順序：現場規定 → 出發檢查清單 → 應援動作 → 手燈顏色 → 常見問題
     const [iRules, iCheck, iTry, iColors, iFaq] = ["rules", "check", "try", "colors", "faq"].map(id => h.indexOf(`id="${id}" aria-labelledby="${id}H"`));
     assert.ok(iRules > 0 && iRules < iCheck && iCheck < iTry && iTry < iColors && iColors < iFaq, `${p.rel} 區塊順序應為 #rules → #check → #try → #colors → #faq`);
-    assert.equal((h.match(/data-try-act="/g) || []).length, 7, `${p.rel} 應援動作應有 7 個動作`);
+    assert.equal((h.match(/data-try-act="/g) || []).length, 8, `${p.rel} 應援動作應有 8 個動作`);
     assert.equal((h.match(/<input type="checkbox" data-check="/g) || []).length, 9, `${p.rel} 出發檢查清單應有 9 項（含連到 3D 場館頁的「看過座位和入口」）`);
     // 整頁沿用首頁的元件：每段開頭是首頁那種區塊標題（英文小標＋粗標題，標題不帶計數）；
     // 不再有本頁導覽、浮動按鈕、圖示目錄、段落圖示、分組、手燈試色、摺疊式常見問題
@@ -1066,8 +1066,8 @@ checkSync("攻略＆手燈小抄（guide/）：三語輸出、sitemap、hreflang
     assert.match(h, /<div class="home-note is-prep guide-check" data-check-key="guide-check"/, `${p.rel} 出發檢查清單應是首頁那張門票`);
     assert.equal(h.includes('<span class="hn-stamp">READY!</span>'), true, `${p.rel} 門票應有 READY! 章`);
     assert.match(h, /data-check="seat"[\s\S]*?<\/label><a class="guide-check-link" href="venue\/ariake-arena\/">/, `${p.rel} 看座位那項應連到 3D 場館`);
-    // 應援動作：七張動作卡都有圖示，節奏圖（亮的格）跟 data-hits 一致
-    assert.equal((h.match(/<span class="gt-ico"><svg aria-hidden="true"><use href="#i-/g) || []).length, 7, `${p.rel} 每張動作卡都應有圖示`);
+    // 應援動作：八張動作卡都有圖示，節奏圖（亮的格）跟 data-hits 一致
+    assert.equal((h.match(/<span class="gt-ico"><svg aria-hidden="true"><use href="#i-/g) || []).length, 8, `${p.rel} 每張動作卡都應有圖示`);
     for (const m of h.matchAll(/data-hits="([01]{4})"[^>]*>[\s\S]*?<span class="try-mini" aria-hidden="true">([\s\S]*?)<\/span>/g)) {
       assert.equal([...m[2].matchAll(/<i( class="on")?><\/i>/g)].map(x => (x[1] ? "1" : "0")).join(""), m[1], `${p.rel} 節奏圖應跟 data-hits 一致`);
     }

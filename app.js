@@ -48,6 +48,7 @@
     sing:    { name: "大合唱",   icon: "i-sing",    how: "跟著一起唱" },
     clap:    { name: "拍手",     icon: "i-clap",    how: "跟著節拍拍手" },
     wave:    { name: "舉手揮動", icon: "i-wave",    how: "舉手前後揮" },
+    sway:    { name: "輕搖手燈", icon: "i-sway",    how: "胸前輕輕左右搖" },
     jump:    { name: "跳躍",     icon: "i-jump",    how: "跟著節奏跳" },
     call:    { name: "喊聲",     icon: "i-call",    how: "跟著喊短句" },
     gesture: { name: "手勢",     icon: "i-gesture", how: "跟 Ado 做同樣的動作" },
@@ -3197,7 +3198,7 @@
     const sp = boxEl && boxEl.querySelector(".spinner");
     if (sp) sp.outerHTML = ART.cameo("phones");
   });
-  const AL_TRIO = ART.trio, AL_CLAP = ART.clap, AL_OFFBEAT = ART.offbeat, AL_WAVE = ART.wave, AL_JUMP = ART.jump, AL_LISTEN = ART.listen;
+  const AL_TRIO = ART.trio, AL_CLAP = ART.clap, AL_OFFBEAT = ART.offbeat, AL_WAVE = ART.wave, AL_SWAY = ART.sway, AL_JUMP = ART.jump, AL_LISTEN = ART.listen;
   const alShout = text => ART.shout(text);
   const alGesture = text => ART.gesture(text);
   // 像素 Ado 手燈色：多色曲與有拍點的彩虹曲跟 lampLook(t) 即時跟拍換色；無拍點的彩虹曲用 CSS 平滑循環
@@ -3248,6 +3249,7 @@
     if (l.call) return { ...head, kind: "big", body: alShout(l.call), how: "" };
     if (act === "clap") return { ...head, kind: "clap", body: AL_CLAP, how: ACT.clap.how };
     if (act === "wave") return { ...head, kind: "wave", body: AL_WAVE, how: ACT.wave.how };
+    if (act === "sway") return { ...head, kind: "sway", body: AL_SWAY, how: ACT.sway.how };
     if (act === "jump") return { ...head, kind: "jump", body: AL_JUMP, how: ACT.jump.how };
     if (act === "listen") return { ...head, kind: "listen", body: AL_LISTEN, how: ACT.listen.how };
     return { ...head, kind: "big", body: alShout(ACT[act].how), how: "" };

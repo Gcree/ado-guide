@@ -20,7 +20,7 @@ const I18N = require(path.join(root, "i18n.js"));
 const { TOURS = [] } = fs.existsSync(path.join(root, "tours.js")) ? require(path.join(root, "tours.js")) : {};
 
 const parseLen = str => str.split(":").reduce((a, b) => a * 60 + +b, 0);
-const ALLOWED_ACTS = new Set(["sing", "clap", "wave", "jump", "call", "gesture", "listen"]);
+const ALLOWED_ACTS = new Set(["sing", "clap", "wave", "sway", "jump", "call", "gesture", "listen"]);
 const ALLOWED_PENS = new Set([..."青水白赤桃紫橙黄緑彩"]);
 const YT_RE = /^[\w-]{11}$/;
 // niconico 影片（YouTube 沒有官方版時才用，例如只投稿在 niconico 的歌ってみた）：nico 是影片 ID，nicoThumb 是縮圖網址（不含 .M／.L 尾碼）

@@ -15,6 +15,7 @@ const song = {
     { time: 20, jp: "反拍", acts: ["clap"], call: "反拍" },
     { time: 30, jp: "大合唱", acts: ["sing"] },
     { time: 35, jp: "跳", acts: ["jump"] },
+    { time: 38, jp: "輕搖", acts: ["sway"] },
     { time: 45, jp: "安靜聽", acts: ["listen"] },
     { time: 50, jp: "（間奏）", acts: ["call"], call: "Hey!", duration: 2 }
   ]
@@ -27,6 +28,7 @@ test("逐句應援：每一句對到對的動作，duration 過了就沒有句�
   assert.equal(cue(12), "clap");
   assert.equal(cue(31), "sing");
   assert.equal(cue(36), "jump");
+  assert.equal(cue(39), "sway");
   assert.equal(cue(46), "listen");
   assert.equal(cue(51), "call");
   assert.equal(SHOW.lineAt(sh, 53), -1, "間奏 2 秒後就沒有句子");
@@ -46,6 +48,9 @@ test("觀眾：拍手放到胸前、反拍拍手兩拍合一次、大合唱舉�
   assert.equal(g(31).raise, 1);
   assert.equal(g(5).raise, .35);
   assert.equal(g(36).jump, .16);
+  assert.equal(g(39).amp, .28, "輕搖幅度介於安靜聽與大揮之間");
+  assert.equal(g(39).raise, .42, "輕搖保持胸前高度");
+  assert.equal(g(39).bright, .85, "輕搖維持溫和亮度");
   assert.equal(g(46).bright, .5, "安靜聽亮度減半");
   assert.equal(SHOW.target(sh, 12, false).clap, 0, "沒在播就不拍手");
 });

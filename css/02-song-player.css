@@ -2140,6 +2140,11 @@
 :is(.alert, .try-al) .ap-sing .ap-char,
 :is(.alert, .try-al) .ap-sing .ap-arm-r,
 :is(.alert, .try-al) .ap-sing .ap-fx-sing,
+:is(.alert, .try-al) .ap-sway .ap-char,
+:is(.alert, .try-al) .ap-sway .ap-head,
+:is(.alert, .try-al) .ap-sway .ap-arm-r,
+:is(.alert, .try-al) .ap-sway .ap-pen,
+:is(.alert, .try-al) .ap-sway .ap-fx-sway,
 :is(.alert, .try-al) .ap-offbeat .ap-arm-l,
 :is(.alert, .try-al) .ap-offbeat .ap-arm-r,
 :is(.alert, .try-al) .ap-offbeat .ap-fx-clap,
@@ -2163,6 +2168,7 @@
 :is(.alert, .try-al) .ap-fx-clap    { transform-origin: 24px 12px; }
 :is(.alert, .try-al) .ap-fx-call    { transform-origin: 9px 21px; }
 :is(.alert, .try-al) .ap-fx-wave    { transform-origin: 35px 10px; }
+:is(.alert, .try-al) .ap-fx-sway    { transform-origin: 39px 21px; }
 :is(.alert, .try-al) .ap-fx-sing    { transform-origin: 12px 15px; }
 :is(.alert, .try-al) .ap-fx-gesture { transform-origin: 24px 2px; }
 :is(.alert, .try-al) .ap-fx-jump    { transform-origin: 24px 16px; }
@@ -2367,6 +2373,39 @@
 @keyframes ap-fx-wave {
   0%, 100% { opacity: 1; transform: translate(1px, 2px) scale(1.08); }
   45% { opacity: .25; transform: translate(0, -1px) scale(.92); }
+}
+
+/* 5b. 輕搖手燈：胸前溫柔左右慢搖（--ph2 兩拍一輪） */
+:is(.alert, .try-al) .ap-sway .ap-pen,
+:is(.alert, .try-al) .ap-sway .ap-mouth-happy { display: inline; }
+:is(.alert, .try-al) .ap-sway .ap-mouth-cool  { display: none; }
+:is(.alert, .try-al) .ap-sway .ap-char        { animation-name: ap-sway-body; }
+:is(.alert, .try-al) .ap-sway .ap-head        { animation-name: ap-sway-head; }
+:is(.alert, .try-al) .ap-sway .ap-arm-l       { transform: rotate(-4deg); }
+:is(.alert, .try-al) .ap-sway .ap-arm-r       { animation-name: ap-sway-arm; }
+:is(.alert, .try-al) .ap-sway .ap-pen         { animation-name: ap-sway-stick; }
+:is(.alert, .try-al) .ap-sway .ap-fx-sway     { animation-name: ap-fx-sway; }
+
+@keyframes ap-sway-body {
+  0%, 100% { transform: rotate(-4deg); }
+  25%, 75% { transform: rotate(0) translateY(-.5px); }
+  50% { transform: rotate(4deg); }
+}
+@keyframes ap-sway-head {
+  0%, 100% { transform: rotate(-3deg); }
+  50% { transform: rotate(3.5deg); }
+}
+@keyframes ap-sway-arm {
+  0%, 100% { transform: translate(0, 0) rotate(-24deg); }
+  50% { transform: translate(0, 1px) rotate(-6deg); }
+}
+@keyframes ap-sway-stick {
+  0%, 100% { transform: rotate(-10deg) translateY(1px); }
+  50% { transform: rotate(22deg) translateY(2px); }
+}
+@keyframes ap-fx-sway {
+  0%, 100% { opacity: .85; transform: translate(-1px, 0); }
+  50% { opacity: .35; transform: translate(2px, 1px); }
 }
 
 /* 6. 大合唱：開心笑眼、舉手燈慢晃＋飄音符 */
