@@ -384,23 +384,35 @@
     document.addEventListener("visibilitychange",function(){if(!document.hidden)lyKick();});
   }
   // 看歌單：通行證背面那顆按下去，整張卡從繩子上飛到畫面中間放大、變成曲目卡（FLIP：先縮到通行證的位置、下一格再放開）；
-  // 關掉（×、Esc、點外面）時飛回原本那條吊帶上。曲目點了在新分頁開，不打斷看卡片。減少動態時直接淡入淡出
+  // 關掉（×、Esc、點外面）時飛回原本那條吊帶上。已公開的實際歌單（kind==="real"）開啟時先模糊遮蔽並上暴雷提醒，按按鈕才解開。曲目點了在新分頁開，不打斷看卡片。減少動態時直接淡入淡出
   var sdDlg=document.getElementById("tourSetDlg");
   if(sdDlg&&sdDlg.showModal){
-    var sdCard=sdDlg.querySelector(".tsd-card"),sdBody=document.getElementById("tourSetBody"),sdItem=null,sdBtn=null,sdBusy=false,sdT=0;
+    var sdCard=sdDlg.querySelector(".tsd-card"),sdBody=document.getElementById("tourSetBody"),sdVeil=document.getElementById("tourSetVeil"),sdFoot=document.getElementById("tourSetFoot"),sdPlay=document.getElementById("tourSetPlay"),sdRevealBtn=document.getElementById("tourSetReveal"),sdKeepBtn=document.getElementById("tourSetKeep"),sdPlayHref="",sdItem=null,sdBtn=null,sdBusy=false,sdT=0;
     function sdRect(el){var r=el.getBoundingClientRect();return{x:r.left+r.width/2,y:r.top+r.height/2,w:r.width,h:r.height};}
     function sdFrom(r){var to=sdRect(sdCard);return"translate("+(r.x-to.x).toFixed(1)+"px,"+(r.y-to.y).toFixed(1)+"px) scale("+(r.w/to.w).toFixed(4)+","+(r.h/to.h).toFixed(4)+")";}
+    function sdLock(locked){
+      sdDlg.classList.toggle("is-spoiler",locked);
+      sdBody.inert=locked;
+      if(sdFoot)sdFoot.inert=locked;
+      if(sdVeil)sdVeil.inert=!locked;
+    }
     function sdOpen(btn){
       var tpl=document.getElementById(btn.getAttribute("data-set"));if(!tpl||sdBusy)return;
-      var kind=btn.getAttribute("data-kind"),play=btn.getAttribute("data-play")||"",pl=document.getElementById("tourSetPlay"),note=document.getElementById("tourSetNote");
-      put(document.getElementById("tourSetKind"),sdDlg.getAttribute(kind==="real"?"data-real":"data-pred"));
+      var kind=btn.getAttribute("data-kind"),isReal=kind==="real",play=btn.getAttribute("data-play")||"",note=document.getElementById("tourSetNote");
+      put(document.getElementById("tourSetKind"),sdDlg.getAttribute(isReal?"data-real":"data-pred"));
       put(document.getElementById("tourSetNo"),btn.getAttribute("data-no"));
       put(document.getElementById("tourSetH"),btn.getAttribute("data-title"));
       put(document.getElementById("tourSetMeta"),btn.getAttribute("data-meta"));
-      note.hidden=kind==="real";if(kind!=="real")put(note,sdDlg.getAttribute(kind==="pend"?"data-later-note":"data-pred-note"));
-      var m=/list=([^?]*)/.exec(play);pl.hidden=!m;
-      if(m){pl.href=play;put(document.getElementById("tourSetCount"),String(m[1].split(",").length));}
+      var noteTxt=sdDlg.getAttribute(isReal?"data-real-note":kind==="pend"?"data-later-note":"data-pred-note")||"";
+      note.hidden=!noteTxt;if(noteTxt)put(note,noteTxt);
+      var m=/list=([^?]*)/.exec(play);sdPlayHref=m?play:"";sdPlay.hidden=!m;
+      if(m){
+        put(document.getElementById("tourSetCount"),String(m[1].split(",").length));
+        if(isReal)sdPlay.removeAttribute("href");else sdPlay.href=sdPlayHref;
+      }else{sdPlay.removeAttribute("href");}
       sdBody.textContent="";sdBody.appendChild(tpl.content.cloneNode(true));sdBody.scrollTop=0;
+      if(sdVeil)sdVeil.hidden=!isReal;
+      sdLock(isReal);
       sdItem=btn.closest(".ly-item");sdBtn=btn;
       var pass=sdItem&&sdItem.querySelector(".tour-pass"),from=pass?sdRect(pass):null;
       sdDlg.classList.remove("is-closing","is-open");
@@ -412,9 +424,17 @@
       sdCard.style.transition="";sdCard.style.transform="";
       sdDlg.classList.remove("is-from");sdDlg.classList.add("is-open");
     }
+    function sdReveal(){
+      if(!sdDlg.classList.contains("is-spoiler"))return;
+      sdLock(false);
+      if(sdPlayHref)sdPlay.href=sdPlayHref;
+      var next=sdBody.querySelector("a,button")||document.getElementById("tourSetClose");
+      if(next)next.focus({preventScroll:true});
+    }
     function sdDone(){
       clearTimeout(sdT);sdBusy=false;
       if(sdDlg.open)sdDlg.close();
+      sdLock(false);if(sdVeil)sdVeil.hidden=true;sdPlayHref="";
       sdDlg.classList.remove("is-open","is-closing","is-from");sdCard.style.transform="";
       if(sdItem)sdItem.classList.remove("is-lifted");
       if(sdBtn&&document.activeElement!==sdBtn)sdBtn.focus({preventScroll:true});
@@ -431,6 +451,8 @@
     }
     document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest(".ps-setbtn");if(b){e.preventDefault();sdOpen(b);}});
     document.getElementById("tourSetClose").addEventListener("click",sdClose);
+    if(sdRevealBtn)sdRevealBtn.addEventListener("click",sdReveal);
+    if(sdKeepBtn)sdKeepBtn.addEventListener("click",sdClose);
     sdDlg.addEventListener("cancel",function(e){e.preventDefault();sdClose();});
     sdDlg.addEventListener("click",function(e){if(e.target===sdDlg)sdClose();});
   }

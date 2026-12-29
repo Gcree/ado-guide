@@ -1221,6 +1221,41 @@ await test("巡演專頁（tour/utattemita-2027/）：首頁橫幅導流、倒�
   assert.equal(await page.evaluate(() => document.querySelector("#show-osaka-1 .ps-front").inert), true, "翻面後正面不可操作");
   assert.equal(await page.evaluate(() => document.activeElement && document.activeElement.classList.contains("ps-unflip")), true, "用按鈕翻面後焦點應移到「翻回正面」");
   assert.equal(await page.getAttribute("#show-osaka-1 .tour-venue-3d", "href"), "venue/asue-arena-osaka/", "大阪場次背面應連到 3D 場館頁");
+  // 看歌單（預估歌單）：直接顯示不模糊、不跳暴雷遮罩
+  await page.click("#show-osaka-1 .ps-setbtn");
+  await page.waitForFunction(() => document.getElementById("tourSetDlg").open && document.getElementById("tourSetDlg").classList.contains("is-open"));
+  assert.equal(await page.evaluate(() => document.getElementById("tourSetDlg").classList.contains("is-spoiler")), false, "預估歌單不應觸發暴雷模糊");
+  assert.equal(await page.evaluate(() => document.getElementById("tourSetVeil").hidden), true, "預估歌單不應顯示暴雷提醒遮罩");
+  assert.equal(await page.evaluate(() => document.getElementById("tourSetBody").inert), false, "預估歌單曲目應可直接互動");
+  assert.match(await page.getAttribute("#tourSetPlay", "href") || "", /songs\/#list=/, "預估歌單連播連結應直接可用");
+  await page.click("#tourSetClose");
+  await page.waitForFunction(() => !document.getElementById("tourSetDlg").open);
+  // 看實際歌單（kind="real"）：開啟時必須先模糊並鎖住曲目與連播連結，按「先不要看」關閉，按「解除模糊」才解鎖；重開後再度模糊
+  await page.evaluate(() => document.querySelector("#show-osaka-1 .ps-setbtn").setAttribute("data-kind", "real"));
+  await page.click("#show-osaka-1 .ps-setbtn");
+  await page.waitForFunction(() => document.getElementById("tourSetDlg").open && document.getElementById("tourSetDlg").classList.contains("is-spoiler"));
+  assert.equal(await page.evaluate(() => document.getElementById("tourSetVeil").hidden), false, "實際歌單開啟時應顯示暴雷提醒遮罩");
+  assert.equal(await page.evaluate(() => document.getElementById("tourSetBody").inert), true, "未解鎖前曲目區應為 inert（不可互動與聚焦）");
+  assert.equal(await page.evaluate(() => document.getElementById("tourSetFoot").inert), true, "未解鎖前底欄應為 inert");
+  assert.equal(await page.getAttribute("#tourSetPlay", "href"), null, "未解鎖前不應在連播按鈕露出曲目 ID 連結");
+  assert.match(await page.textContent("#tourSetNote"), /暴雷/, "實際歌單標題列應顯示含暴雷提示");
+  await page.click("#tourSetKeep");
+  await page.waitForFunction(() => !document.getElementById("tourSetDlg").open);
+  await page.click("#show-osaka-1 .ps-setbtn");
+  await page.waitForFunction(() => document.getElementById("tourSetDlg").open && document.getElementById("tourSetDlg").classList.contains("is-spoiler"));
+  await page.click("#tourSetReveal");
+  await page.waitForFunction(() => !document.getElementById("tourSetDlg").classList.contains("is-spoiler"));
+  assert.equal(await page.evaluate(() => document.getElementById("tourSetBody").inert), false, "點擊解鎖後曲目區應恢復可互動");
+  assert.equal(await page.evaluate(() => document.getElementById("tourSetFoot").inert), false, "點擊解鎖後底欄應恢復可互動");
+  assert.match(await page.getAttribute("#tourSetPlay", "href") || "", /songs\/#list=/, "解鎖後應恢復連播練習連結");
+  await page.click("#tourSetClose");
+  await page.waitForFunction(() => !document.getElementById("tourSetDlg").open);
+  // 重開一次確認會重新上模糊鎖，再還原按鈕狀態
+  await page.click("#show-osaka-1 .ps-setbtn");
+  await page.waitForFunction(() => document.getElementById("tourSetDlg").open && document.getElementById("tourSetDlg").classList.contains("is-spoiler"));
+  await page.click("#tourSetClose");
+  await page.waitForFunction(() => !document.getElementById("tourSetDlg").open);
+  await page.evaluate(() => document.querySelector("#show-osaka-1 .ps-setbtn").setAttribute("data-kind", "pred"));
   await page.keyboard.press("Escape");
   await page.waitForFunction(() => !document.querySelector("#show-osaka-1 .tour-pass").classList.contains("is-flipped"));
   await page.click("#tourLanyard .ly-next");

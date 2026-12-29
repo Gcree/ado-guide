@@ -2711,28 +2711,224 @@ main.col.tour-main.tour-page {
   outline-offset: 2px;
 }
 
+.tsd-stage {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
 .tsd-body {
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: 4px 10px 14px;
+  transition: filter .36s var(--ease-out), opacity .36s var(--ease-out), transform .36s var(--ease-out);
 }
 
 .tsd-head,
-.tsd-body,
+.tsd-stage,
 .tsd-foot {
   transition: opacity .3s var(--ease) .3s;
 }
 
 .tour-setdlg.is-from .tsd-head,
-.tour-setdlg.is-from .tsd-body,
+.tour-setdlg.is-from .tsd-stage,
 .tour-setdlg.is-from .tsd-foot,
 .tour-setdlg.is-closing .tsd-head,
-.tour-setdlg.is-closing .tsd-body,
+.tour-setdlg.is-closing .tsd-stage,
 .tour-setdlg.is-closing .tsd-foot {
   opacity: 0;
   transition: none;
+}
+
+/* 實際歌單防暴雷：開啟時先模糊曲目並遮蔽底欄連播連結，按按鈕才解除 */
+.tour-setdlg.is-spoiler .tsd-body {
+  filter: blur(14px);
+  transform: scale(1.02);
+  opacity: .52;
+  overflow: hidden;
+  pointer-events: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.tsd-foot > * {
+  transition: filter .36s var(--ease-out), opacity .36s var(--ease-out);
+}
+
+.tour-setdlg.is-spoiler .tsd-foot > * {
+  opacity: .32;
+  filter: blur(4px);
+  pointer-events: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.tsd-veil {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: radial-gradient(85% 75% at 50% 45%, color-mix(in srgb, var(--ground) 78%, transparent), color-mix(in srgb, var(--ground) 42%, transparent));
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity .3s var(--ease-out), visibility 0s linear .3s;
+}
+
+.tsd-veil[hidden] {
+  display: none;
+}
+
+.tour-setdlg.is-spoiler .tsd-veil {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transition: opacity .24s var(--ease-out), visibility 0s;
+}
+
+.tsd-veil-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: min(360px, 100%);
+  padding: 26px 24px 22px;
+  box-sizing: border-box;
+  border-radius: 22px;
+  background: color-mix(in srgb, var(--ground) 90%, transparent);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+  backdrop-filter: blur(16px) saturate(140%);
+  box-shadow: 0 24px 60px -24px rgba(2, 6, 23, .45), inset 0 0 0 1px color-mix(in srgb, var(--line) 75%, transparent);
+  text-align: center;
+  transform: translateY(8px) scale(.97);
+  transition: transform .32s var(--ease-out);
+}
+
+.tour-setdlg.is-spoiler .tsd-veil-card {
+  transform: none;
+}
+
+.tsd-veil-ico {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  margin-bottom: 4px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--tb) 14%, transparent);
+  color: color-mix(in srgb, var(--tb) 62%, var(--text));
+}
+
+.tsd-veil-ico svg {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.tsd-veil-title {
+  margin: 0;
+  color: var(--text);
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1.3;
+  letter-spacing: -.01em;
+}
+
+.tsd-veil-desc {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.55;
+  text-wrap: balance;
+}
+
+.tsd-veil-acts {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  margin-top: 10px;
+}
+
+.tsd-reveal {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 46px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 800;
+  cursor: var(--cur-pointer);
+  transition: var(--tr-color), var(--tr-press);
+}
+
+.tsd-reveal:active {
+  transform: scale(.98);
+}
+
+.tsd-reveal:focus-visible {
+  outline: 2px solid var(--tint);
+  outline-offset: 2px;
+}
+
+.tsd-reveal-ico {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.tsd-keep {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 40px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--fill);
+  color: var(--muted);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: var(--cur-pointer);
+  transition: var(--tr-color), var(--tr-press);
+}
+
+@media (hover: hover) {
+  .tsd-keep:hover {
+    background: var(--fill-hover);
+    color: var(--text);
+  }
+}
+
+.tsd-keep:active {
+  transform: scale(.98);
+}
+
+.tsd-keep:focus-visible {
+  outline: 2px solid var(--tint);
+  outline-offset: 2px;
 }
 
 .tsd-list {
@@ -2915,8 +3111,12 @@ a.tsd-row:focus-visible {
   .tsd-card,
   .tsd-skin,
   .tsd-head,
+  .tsd-stage,
   .tsd-body,
+  .tsd-veil,
+  .tsd-veil-card,
   .tsd-foot,
+  .tsd-foot > *,
   .tour-setdlg::backdrop {
     transition: none;
   }
