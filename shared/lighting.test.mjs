@@ -238,4 +238,40 @@ test("單曲時間碼腳本（That Band / anobando）：還原 K-Arena 剃刀主
   }
   assert.ok(hits.length >= 2, "拍手段有觸發冷白頻閃");
   for (const h of hits) assert.ok(hits.filter(x => x >= h && x < h + 1).length <= 3, "WCAG 2.3.1：每秒不超過三次");
+  // 吉他獨奏（2:07 = 127s）：8 面稜鏡分光開啟、追蹤燈聚焦左側吉他手（solo = -1）
+  const solo = sampleAt(127);
+  assert.ok(solo.prism > 0.75, `獨奏稜鏡 ${solo.prism}`);
+  assert.equal(solo.solo, -1);
+  // 黑場前緣細紅線模式（0:42.2 -> barMode === 4），末拍全黑收掉（3:29 -> barMode === 0）
+  assert.equal(blk.barMode, 4);
+  assert.equal(endBlk.barMode, 0);
+});
+
+test("全站通用 video-colors 自動推理：無手寫腳本的歌可自動偵測原片黑場、爆閃與翻色，且不干擾抒情歌與無動態模式", () => {
+  const ld = LD.createLighting();
+  // 1. 正常高飽和翠綠原片 -> 自動帶入舞台主色與雷射色
+  const green = ld.step(st({ songId: "show", t: 10 }), { type: "gap", key: "g1" }, 0, DT, { active: true, c1: "#1ee848", c2: "#80ff9a", luma: 0.45, vivid: true });
+  assert.equal(green.c1, "#1ee848");
+  assert.equal(green.laserCol, "#80ff9a");
+  assert.equal(green.blackout, 0);
+  // 2. 原片驟暗（luma < 0.048）-> 自動進硬黑場＋前緣細紅餘光條（barMode 4）
+  const dark = ld.step(st({ songId: "show", t: 11 }), { type: "lyric", key: "l1" }, 0, DT, { active: true, c1: "#050406", c2: "#050406", luma: 0.03, vivid: false });
+  assert.equal(dark.blackout, 1);
+  assert.equal(dark.barMode, 4);
+  assert.equal(dark.truss + dark.mh, 0);
+  // 3. 原片明度爆升（0.03 -> 0.78）-> 自動觸發爆閃與盲閃升溫（遵守 FLASH_GAP）
+  const drop = ld.step(st({ songId: "show", t: 11.6 }), { type: "sing", key: "s1" }, 0, DT, { active: true, c1: "#ff2244", c2: "#ffffff", luma: 0.78, vivid: true });
+  assert.equal(drop.blackout, 0);
+  assert.equal(drop.strobe, 1);
+  assert.ok(drop.blinderThermal > 0.1);
+  // 4. 抒情歌（ballad）與 reduce 模式不觸發自動黑場或自動爆閃
+  const bld = LD.createLighting().step(st({ songId: "dryflower", t: 11, ballad: true }), { type: "calm", key: "c1" }, 0, DT, { active: true, c1: "#050406", c2: "#050406", luma: 0.02, vivid: false });
+  assert.equal(bld.blackout, 0);
+  assert.equal(bld.strobe, 0);
+  const red = LD.createLighting({ reduce: true });
+  red.step(st({ songId: "show", t: 11 }), { type: "lyric", key: "r1" }, 0, DT, { active: true, c1: "#050406", c2: "#050406", luma: 0.03, vivid: false });
+  const redDrop = red.step(st({ songId: "show", t: 11.6 }), { type: "sing", key: "r2" }, 0, DT, { active: true, c1: "#ff2244", c2: "#ffffff", luma: 0.85, vivid: true });
+  assert.equal(redDrop.strobe, 0);
+  assert.equal(redDrop.phaser, 0);
+  assert.equal(redDrop.prism, 0);
 });

@@ -291,24 +291,30 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
   stage.add(deck);
   // 演出效果共用的數值（fx/common.js）
   const U = createUniforms();
-  // 濕面高光黑地板鏡面倒影層（反映主螢幕、籠子背光、暖盲閃與火柱在舞台地板上的拉長水光倒影）
+  // 濕面高光黑地板鏡面倒影層（解析矩形主螢幕面積光反射＋籠子背光倒影＋兩側副螢幕光帶＋暖盲閃／火柱水光）
+  const deckReflU = { uVidCol: { value: new Color("#02b4f5") }, uVidMix: { value: 0 }, uVidLuma: { value: 0.6 } };
   const deckReflMat = new ShaderMaterial({
-    uniforms: U, ...HDR_ADD,
+    uniforms: { ...U, ...deckReflU }, ...HDR_ADD,
     vertexShader: /* glsl */`varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
     fragmentShader: /* glsl */`
       varying vec2 vUv;
-      uniform vec3 uStageCol, uC2; uniform float uTime, uHit, uRaise, uFireK, uWarmHeat, uHouse, uBlackout, uHdr;
+      uniform vec3 uStageCol, uC2, uVidCol; uniform float uTime, uHit, uRaise, uFireK, uWarmHeat, uStrobeK, uHouse, uBlackout, uHdr, uVidMix, uVidLuma;
       void main() {
         float x = (vUv.x - 0.5) * 2.0, z = vUv.y;
-        // 中央籠子與主螢幕的拉長鏡面反射帶＋兩側副螢幕光帶＋細微舞台接縫紋理
+        // 矩形主螢幕面光源（RectArea）在濕黑地板上拉出的寬平鏡面反射帶（靠後緣最亮、往前平滑衰減）
+        float screenRect = (1.0 - smoothstep(0.28, 0.54, abs(x))) * smoothstep(0.0, 0.14, z) * pow(1.0 - z, 1.15);
+        // 中央籠子與主螢幕的拉長核心倒影＋兩側副螢幕光帶＋細微舞台接縫紋理
         float center = exp(-x * x * 5.2) * smoothstep(0.0, 0.15, z) * (1.0 - smoothstep(0.55, 1.0, z));
-        float wings = (exp(-pow((abs(x) - 0.62) * 3.4, 2.0)) * 0.55) * smoothstep(0.05, 0.25, z) * (1.0 - smoothstep(0.65, 1.0, z));
-        float micro = 0.82 + 0.18 * sin(vUv.x * 160.0) * sin(vUv.y * 55.0 + uTime * 0.2);
-        vec3 col = mix(uStageCol * 1.2, uC2, wings * 0.5);
+        float wings = (exp(-pow((abs(x) - 0.64) * 3.4, 2.0)) * 0.55) * smoothstep(0.05, 0.25, z) * (1.0 - smoothstep(0.65, 1.0, z));
+        float micro = 0.84 + 0.16 * sin(vUv.x * 160.0) * sin(vUv.y * 55.0 + uTime * 0.2);
+        vec3 screenCol = mix(uStageCol * 1.18, uVidCol * 1.25, uVidMix * 0.65);
+        vec3 col = mix(screenCol, uC2, wings * 0.42);
         col = mix(col, vec3(1.0, 0.72, 0.34), uWarmHeat * 0.55);
         col = mix(col, vec3(1.0, 0.48, 0.16), uFireK * 0.78);
-        float a = (center * 0.52 + wings * 0.34) * micro * (0.35 + uHit * 0.25 + uRaise * 0.18 + uWarmHeat * 0.28 + uFireK * 0.45) * (1.0 - uHouse) * (1.0 - uBlackout * 0.9);
-        float gain = mix(min(0.6, a), min(1.25, a * 1.15), uHdr);
+        col = mix(col, vec3(1.15, 1.18, 1.25), uStrobeK * 0.45);
+        float screenPow = mix(0.42, 0.22 + uVidLuma * 0.85, uVidMix);
+        float a = (screenRect * screenPow + center * 0.46 + wings * 0.32) * micro * (0.36 + uHit * 0.24 + uRaise * 0.18 + uWarmHeat * 0.28 + uFireK * 0.45 + uStrobeK * 0.35) * (1.0 - uHouse) * (1.0 - uBlackout * 0.92);
+        float gain = mix(min(0.65, a), min(1.38, a * 1.18), uHdr);
         gl_FragColor = vec4(col * gain, min(1.0, gain));
         #include <colorspace_fragment>
       }`
@@ -369,7 +375,8 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
     m.frustumCulled = false;
     return m;
   }
-  // 舞台前緣監聽喇叭（wedge）與下層樂團剪影（鼓、吉他、貝斯、鍵盤），讓下層舞台有真實現場層次
+  // 舞台前緣監聽喇叭（wedge）與下層樂團剪影（鼓、吉他、貝斯、鍵盤），讓下層舞台有真實現場層次並支援獨奏追蹤燈聚焦
+  const bandInfo = { guitar: null, bass: null, list: [] };
   {
     const wedgeMat = new MeshStandardMaterial({ color: "#10141f", roughness: 0.65, metalness: 0.25 });
     const wedgeGeo = new BoxGeometry(0.95, 0.36, 0.55);
@@ -387,15 +394,19 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
       sp.scale.set(role === "drums" ? 2.1 : 1.4, 1.95, 1);
       sp.position.set(bx, st.h + 0.98, bandZ);
       stage.add(sp);
+      const entry = { role, mesh: sp, x: bx, z: bandZ, baseRim: 0.55 };
+      bandInfo.list.push(entry);
+      if (role === "guitar" || role === "bass") bandInfo[role] = entry;
     }
   }
   // 看台區號牌（signs.js）：跟著 U.uHouse 變暗；俯瞰時隱藏，改看浮在上方的區名
   const sectionSigns = buildSectionSigns({ scene, venue, seats, behind, big, U });
   U.uFog.value = 0.011;                                         // 場館大：80 公尺外的燈剩四成
   U.uCen.value = [0, 7];
-  // 舞台前緣的 LED 燈條：顏色沿著燈條流動（fx/led.js）
+  // 舞台前緣像素燈條矩陣（GLP X4 Bar 20 / JDC1 風格，fx/led.js）
   const lipMat = lipMaterial(U);
-  const lip = new Mesh(new BoxGeometry(st.w, 0.12, 0.05), lipMat);
+  lipMat.uniforms.uBarHalfW.value = st.w * 0.5;
+  const lip = new Mesh(new BoxGeometry(st.w, 0.14, 0.06), lipMat);
   lip.position.set(0, st.h - 0.08, zStage(st.setback + st.d) + 0.03);
   stage.add(lip);
   // 所有 LED（側螢幕、外側大螢幕、燈柱、主螢幕兩旁的板子、平台正面、方塊）：登記角色，畫面由導播排（ledwall.js、shared/director.js）
@@ -873,18 +884,30 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
   const STRIP_HOUSE = new Color("#c8b078"), STRIP_SHOW = new Color("#f5c86b");
   const EXIT_HOUSE = new Color("#247a58"), EXIT_SHOW = new Color("#34e09e");
   const FIRE_COL = new Color("#ff6b2b"), CAGE_BASE = new Color("#101c32"), dynCol = new Color(), scriptCol1 = new Color(), scriptCol2 = new Color();
-  // 影片離線色彩時間軸狀態（分層混色：螢幕光暈／舞台反光／籠子背光 85% 跟隨影片主色與亮度；觀眾手燈海維持歌曲官方色）
-  const vidCol = { active: false, c1: new Color("#02b4f5"), c2: new Color("#5fd4ff"), luma: 0.6 };
+  // 影片離線色彩時間軸狀態（分層混色：螢幕光暈／舞台面光反射／籠子背光與自動黑場／翻色引擎跟隨影片主色與明度；觀眾手燈海維持歌曲官方色）
+  const vidCol = { active: false, c1: new Color("#02b4f5"), c2: new Color("#5fd4ff"), hex1: null, hex2: null, luma: 0.6, vivid: false };
+  const vidHsl = {};
   function setVideoColor(c1, c2, luma) {
-    if (!c1) { vidCol.active = false; spillU.uVidMix.value = 0; return; }
+    if (!c1) {
+      vidCol.active = false; vidCol.vivid = false; vidCol.hex1 = vidCol.hex2 = null;
+      spillU.uVidMix.value = 0; deckReflU.uVidMix.value = 0;
+      return;
+    }
     vidCol.active = true;
     vidCol.c1.setRGB(c1[0], c1[1], c1[2]);
     if (c2) vidCol.c2.setRGB(c2[0], c2[1], c2[2]);
     else vidCol.c2.copy(vidCol.c1);
     vidCol.luma = MathUtils.clamp(luma == null ? 0.6 : luma, 0, 1);
+    vidCol.c1.getHSL(vidHsl);
+    vidCol.vivid = vidHsl.s > 0.34 && vidCol.luma > 0.08;
+    vidCol.hex1 = "#" + vidCol.c1.getHexString();
+    vidCol.hex2 = "#" + vidCol.c2.getHexString();
     spillU.uVidCol.value.copy(vidCol.c1);
     spillU.uVidMix.value = 1;
     spillU.uVidLuma.value = vidCol.luma;
+    deckReflU.uVidCol.value.copy(vidCol.c1);
+    deckReflU.uVidMix.value = 1;
+    deckReflU.uVidLuma.value = vidCol.luma;
   }
   function updateShow(now, dt) {
     house += (houseTo - house) * Math.min(1, dt * (reduce ? 60 : 2.5));
@@ -949,9 +972,17 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
     shock = Math.max(0, shock - dt * 1.9);
     lastT = s.t;
     flames.visible = applyFire(U, fireAge);
-    const L = lighting.step(s, led.currentSeg(), U.uFireK.value, dt);
+    const vidFeed = vidCol.active ? { active: true, c1: vidCol.hex1, c2: vidCol.hex2, luma: vidCol.luma, vivid: vidCol.vivid } : null;
+    const L = lighting.step(s, led.currentSeg(), U.uFireK.value, dt, vidFeed);
     venueFx.update(dt, showOn, s, house, L.laserGain, L);
     immersion.update(dt, showOn, s, { house, mode, cmp, pr: pixelRatio, light: L });
+    // 舞台前緣像素燈條模式（GLP X4 Bar / JDC1）與獨奏樂手勾邊強化
+    lipMat.uniforms.uBarMode.value = L.barMode || 0;
+    lipMat.uniforms.uBarAccent.value.set(L.c2 || "#eef6ff");
+    for (const bm of bandInfo.list) {
+      const focused = (L.solo < 0 && bm.role === "guitar") || (L.solo > 0 && bm.role === "bass");
+      bm.mesh.material.uniforms.uRim.value = focused ? 1.45 : bm.baseRim;
+    }
     // 繞場中 Ado 走出籠子（在氣球／台車上），籠子裡暫時不重複顯示剪影
     if (mode !== "ado") {
       const inCage = !venueFx.isRoam();
@@ -1014,7 +1045,12 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
       light: L, dt, floorY: 0, decks, apex,
       roofY: roof.open ? null : roofY,
       roofBounds: { x: wx, z: wz },
-      follow: (b, st2, out) => out.set((b.userData.i ? 1 : -1) * followX + Math.sin(st2.t * 0.21 + b.userData.ph) * 1.2, st.h + 0.9, followZ + Math.sin(st2.t * 0.17 + b.userData.ph) * 0.6)
+      follow: (b, st2, out) => {
+        // 吉他／貝斯獨奏時，追蹤燈主動聚焦到該位樂手剪影位置，平常照兩側樂團（Ado 正面永遠不打正面光）
+        if (L.solo < 0 && bandInfo.guitar) return out.set(bandInfo.guitar.x + Math.sin(st2.t * 0.4 + b.userData.ph) * 0.5, st.h + 1.0, bandInfo.guitar.z);
+        if (L.solo > 0 && bandInfo.bass) return out.set(bandInfo.bass.x + Math.sin(st2.t * 0.4 + b.userData.ph) * 0.5, st.h + 1.0, bandInfo.bass.z);
+        return out.set((b.userData.i ? 1 : -1) * followX + Math.sin(st2.t * 0.21 + b.userData.ph) * 1.2, st.h + 0.9, followZ + Math.sin(st2.t * 0.17 + b.userData.ph) * 0.6);
+      }
     });
   }
 

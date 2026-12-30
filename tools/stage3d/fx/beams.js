@@ -38,7 +38,7 @@ export function createBeams(parent, U, counts, { scale = 1, tier = 2, reduce = f
     }
   }
   const N = beams.length, NL = lensIndices.length;
-  const B = { uTier: { value: tier }, uSpread: { value: 1 }, uGobo: { value: 0 }, uSpin: { value: 0 }, uFloorY: { value: 0 } };
+  const B = { uTier: { value: tier }, uSpread: { value: 1 }, uGobo: { value: 0 }, uSpin: { value: 0 }, uPrism: { value: 0 }, uFloorY: { value: 0 } };
 
   // ── 1. 體積光束圓錐（HDR 雙層核心＋外暈＋飄霧＋Gobo）──
   const unitCyl = new CylinderGeometry(1, 1, 1, 24, 1, true);
@@ -82,7 +82,7 @@ export function createBeams(parent, U, counts, { scale = 1, tier = 2, reduce = f
     fragmentShader: /* glsl */`
       varying float vT; varying vec3 vN; varying vec3 vV; varying float vD; varying vec3 vAxis;
       varying vec3 vCol; varying float vI; varying float vAng; varying vec3 vW; varying vec3 vGobo;
-      uniform float uTime, uTier, uSpread, uGobo, uSpin, uFloorY, uHdr;
+      uniform float uTime, uTier, uSpread, uGobo, uSpin, uPrism, uFloorY, uHdr;
       ${FOG}
       ${BEAM_GLSL}
       float h21(vec2 p) { p = fract(p * vec2(0.1031, 0.1137)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x * 91.7); }
@@ -109,6 +109,13 @@ export function createBeams(parent, U, counts, { scale = 1, tier = 2, reduce = f
           float dir = vGobo.z < 0.0 ? -1.0 : 1.0;
           float bars = smoothstep(0.16, 0.82, 0.5 + 0.5 * cos(vAng * vGobo.x + vGobo.z + uSpin * dir));
           a *= mix(1.0, 0.22 + 1.12 * bars, uGobo * vGobo.y * smoothstep(0.03, 0.18, vT));
+          // Claypaky Sharpy / MegaPointe 6-8 面旋轉稜鏡分光：高潮與獨奏時將單束光分裂成旋轉星芒多道細束
+          if (uPrism > 0.01 && vGobo.y > 0.1) {
+            float facets = vGobo.x < 4.5 ? 6.0 : 8.0;
+            float pWave = 0.5 + 0.5 * cos(vAng * facets + vGobo.z * 1.3 + uSpin * 1.65 * dir + vT * 2.2);
+            float pRay = pWave * pWave * pWave * pWave;
+            a *= mix(1.0, 0.24 + 1.62 * pRay, uPrism * vGobo.y * smoothstep(0.05, 0.24, vT));
+          }
         }
         if (uTier > 1.5) {
           // 雙層捲動煙霧波紋：讓空氣中的薄霧流動真實在光束裡浮現
@@ -216,7 +223,7 @@ export function createBeams(parent, U, counts, { scale = 1, tier = 2, reduce = f
       }`,
     fragmentShader: /* glsl */`
       varying vec2 vP; varying vec4 vCol; varying vec3 vGobo; varying float vD;
-      uniform float uTier, uGobo, uSpin, uHdr;
+      uniform float uTier, uGobo, uSpin, uPrism, uHdr;
       ${FOG}
       ${BEAM_GLSL}
       void main() {
@@ -226,8 +233,14 @@ export function createBeams(parent, U, counts, { scale = 1, tier = 2, reduce = f
         float a = vCol.a * (body * 0.72 + core * 0.65);
         if (uTier > 1.5) {
           float dir = vGobo.z < 0.0 ? -1.0 : 1.0;
-          float bars = smoothstep(0.16, 0.82, 0.5 + 0.5 * cos(atan(vP.y, vP.x) * vGobo.x + vGobo.z + uSpin * dir));
+          float ang = atan(vP.y, vP.x);
+          float bars = smoothstep(0.16, 0.82, 0.5 + 0.5 * cos(ang * vGobo.x + vGobo.z + uSpin * dir));
           a *= mix(1.0, 0.22 + 1.12 * bars, uGobo * vGobo.y * smoothstep(0.06, 0.32, r));
+          if (uPrism > 0.01 && vGobo.y > 0.1) {
+            float facets = vGobo.x < 4.5 ? 6.0 : 8.0;
+            float pw = 0.5 + 0.5 * cos(ang * facets + vGobo.z * 1.3 + uSpin * 1.65 * dir);
+            a *= mix(1.0, 0.28 + 1.55 * pw * pw * pw * pw, uPrism * vGobo.y * smoothstep(0.12, 0.42, r));
+          }
         }
         a *= mix(0.45, 1.0, fogK(vD));
         float gain = mix(min(0.85, a), min(1.8, a * 1.15), uHdr);
@@ -402,24 +415,41 @@ export function createBeams(parent, U, counts, { scale = 1, tier = 2, reduce = f
 
   // roofY：室內場館屋頂高度函式 (x, z) => y；露天場館傳 null
   function update(s, { light, dt = .016, floorY = 0, decks = [], apex, follow, roofY = null, roofBounds = null }) {
-    B.uSpread.value = light.beamSpread; B.uGobo.value = light.goboDepth; B.uSpin.value = light.spinPhase; B.uFloorY.value = floorY;
+    B.uSpread.value = light.beamSpread; B.uGobo.value = light.goboDepth; B.uSpin.value = light.spinPhase; B.uPrism.value = light.prism || 0; B.uFloorY.value = floorY;
     setOverrideColors(light.c1 || null, light.c2 || null);
     paint(light.colorMode);
     const snap = light.preset === "ballyhoo" || light.preset === "razor" || light.preset === "lattice";
     const slew = reduce ? 1 : 1 - Math.exp(-dt / (snap ? .10 : .26));
     const hit = s.hit || 0, beat = Math.floor(s.swing * (light.preset === "ballyhoo" ? 2 : 1));
+    const phaser = light.phaser || 0, phSpd = light.preset === "ballyhoo" ? 0.85 : 0.5;
+    const phWidth = light.sparse > 0 ? 0.3 : 0.44;
     const floorCap = tier >= 2 ? 18 : tier >= 1 ? 8 : 0;
     const roofCap = roofY && tier >= 1 ? (tier >= 2 ? 14 : 6) : 0;
     let pools = 0, floorPools = 0, roofPools = 0;
 
     for (let k = 0; k < N; k++) {
-      const b = beams[k], { kind, i, lensIdx } = b.userData, base = LEN[kind] * scale;
+      const b = beams[k], { kind, i, x, lensIdx } = b.userData, base = LEN[kind] * scale;
       const grpLvl = light[kind] != null ? light[kind] : light.truss;
       let len = base, I = grpLvl * (kind === "follow" || kind === "back" ? .88 + hit * .18 : .78 + hit * .55);
       if (light.sparse > 0 && (kind === "mh" || kind === "up" || kind === "truss" || kind === "pod")) {
-        // K-Arena 實演留白點射：主歌只讓少數幾支剃刀光束輪流刺出，其餘壓暗創造高反差戲劇感
+        // K-Arena 實演留白點射＋grandMA3 對稱 Wings=2 頓點波浪：主歌只讓少數幾支剃刀光束輪流刺出
         const slot = ((beat >> 1) + i) % 3;
-        I *= slot === 0 ? 1.38 : (1.0 - light.sparse * 0.94);
+        const distX = Math.abs(x);
+        const ph = (((s.swing * phSpd - distX * 1.1) % 1) + 1) % 1;
+        const stab = ph < phWidth ? Math.sin((ph / phWidth) * Math.PI) : 0;
+        const gate = slot === 0 ? (1.15 + 0.35 * stab * phaser) : (1.0 - light.sparse * (0.94 - 0.38 * stab * phaser));
+        I *= gate;
+      } else if (phaser > 0.05 && (kind === "mh" || kind === "up" || kind === "truss" || kind === "pod" || kind === "boom")) {
+        // grandMA3 Wings=2 對稱中心外擴 Phaser 波浪（Width 短促頓點）
+        const distX = Math.abs(x);
+        const ph = (((s.swing * phSpd - distX * 1.15) % 1) + 1) % 1;
+        const wave = ph < phWidth ? Math.sin((ph / phWidth) * Math.PI) : 0;
+        let modK = (1.0 - phaser * 0.56) + phaser * 0.96 * wave;
+        if (light.chase) {
+          const mine = ((beat + (kind === "boom" ? i >> 1 : i)) & 1) === 0;
+          modK *= light.preset === "chase" ? (mine ? 1.2 : 0.14) : (mine ? 1.1 : 0.62);
+        }
+        I *= modK;
       } else if (light.chase && (kind === "mh" || kind === "up" || kind === "truss" || kind === "pod" || kind === "boom")) {
         const mine = ((beat + (kind === "boom" ? i >> 1 : i)) & 1) === 0;
         I *= light.preset === "chase" ? (mine ? 1.25 : .08) : (mine ? 1.12 : .52);
