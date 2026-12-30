@@ -1,0 +1,153 @@
+// 燈光師（shared/lighting.js）的單元測試：主歌留白、抒情不開高能量燈、大合唱暖盲閃、高潮全開、黑場、頻閃安全間隔
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+const require = createRequire(import.meta.url);
+const LD = require("./lighting.js");
+const SHOW = require("./show.js");
+const DIR = require("./director.js");
+
+const DT = 1 / 60;
+const st = (o = {}) => ({ t: 0, playing: true, swing: 0, hit: 0, beatP: 0.5, bar: 0, down: false, beatF: 0, cue: "", climax: false, ballad: false, ...o });
+// 同一種段落跑 sec 秒，回傳最後的狀態；each(L, t) 每一幀看一次
+function run(ld, type, sec, o = {}, each) {
+  let L;
+  const { t0 = 0, seg = {}, fk = 0, ...rest } = o;
+  for (let i = 0; i < sec / DT; i++) {
+    const t = t0 + i * DT, x = t / 0.5;
+    L = ld.step(st({ t, swing: x, beatF: x % 1, bar: Math.floor(x) % 4, down: Math.floor(x) % 4 === 0, hit: Math.exp(-(x % 1) * 3), climax: type === "climax", ...rest }), { type, key: type, t0, ...seg }, typeof fk === "function" ? fk(t - t0) : fk, DT);
+    if (each) each(L, t);
+  }
+  return L;
+}
+const settle = (type, o) => ({ ...run(LD.createLighting(), type, 3, o) });
+
+test("抒情（calm）和安靜聽的歌（ballad）：盲閃、頻閃、雷射全程是 0，搖頭燈和側燈塔 ≤ 0.1", () => {
+  const check = L => {
+    assert.equal(L.blinderThermal, 0);
+    assert.equal(L.strobe, 0);
+    assert.equal(L.laserGain, 0);
+    assert.ok(L.mh <= 0.1 && L.boom <= 0.1, `mh ${L.mh}、boom ${L.boom}`);
+  };
+  run(LD.createLighting(), "calm", 4, {}, check);
+  for (const type of ["intro", "lyric", "chart", "gap", "sing", "climax", "outro"]) run(LD.createLighting(), type, 4, { ballad: true, fk: 1 }, check);
+});
+
+test("主歌留白：平均開啟度明顯低於大合唱和高潮，雷射、盲閃都沒開", () => {
+  const lyric = settle("lyric"), sing = settle("sing"), climax = settle("climax");
+  assert.ok(lyric.energy < sing.energy * 0.6, `${lyric.energy} / ${sing.energy}`);
+  assert.ok(sing.energy < climax.energy * 0.8, `${sing.energy} / ${climax.energy}`);
+  assert.equal(lyric.laserGain, 0);
+  assert.equal(lyric.blinderThermal, 0);
+  assert.ok(LD.GROUPS.filter(g => lyric[g] > 0.25).length <= 3, "主歌最多三組燈（含籠頂光）看得出來有開");
+});
+
+test("每一段都有籠後背光，而且比追蹤燈亮：Ado 靠逆光勾剪影", () => {
+  for (const type of ["intro", "calm", "lyric", "chart", "gap", "sing", "climax", "outro", "idle"]) {
+    const L = settle(type);
+    assert.ok(L.back >= 0.5 && L.back > L.follow, `${type}：back ${L.back}、follow ${L.follow}`);
+  }
+});
+
+test("大合唱：鎢絲盲閃升到 0.45–0.65 並維持；離開後慢慢冷卻（不是瞬間關）", () => {
+  const ld = LD.createLighting();
+  run(ld, "lyric", 1);
+  run(ld, "sing", 1);
+  run(ld, "sing", 2, { t0: 1 }, L => assert.ok(L.blinderThermal >= 0.44 && L.blinderThermal <= 0.66, String(L.blinderThermal)));
+  const hot = ld.state.blinderThermal;
+  run(ld, "lyric", 0.25, { t0: 3 });
+  assert.ok(ld.state.blinderThermal > hot * 0.5, "0.25 秒後還有餘暉");
+  run(ld, "lyric", 4, { t0: 3.25 });
+  assert.equal(ld.state.blinderThermal, 0, "最後會真的熄掉");
+});
+
+test("鎢絲慣性不對稱：0.2 秒內亮到九成，冷卻到一半要 0.3 秒以上", () => {
+  const ld = LD.createLighting();
+  run(ld, "climax", 0.2);
+  assert.ok(ld.state.blinderThermal > 0.9, String(ld.state.blinderThermal));
+  let half = null;
+  run(ld, "chart", 3, { t0: 1 }, (L, t) => { if (half == null && L.blinderThermal < 0.5) half = t - 1; });
+  assert.ok(half > 0.3 && half < 0.8, `半衰 ${half} 秒`);
+});
+
+test("高潮：全部燈組 ≥ 0.6、雷射全開、盲閃到頂；噴火也會把盲閃推到頂", () => {
+  let peak = 0;
+  const ld = LD.createLighting(), L = run(ld, "climax", 2, {}, x => { peak = Math.max(peak, x.blinderThermal); });
+  for (const g of LD.GROUPS) assert.ok(L[g] >= 0.6, `${g} ${L[g]}`);
+  assert.ok(L.laserGain > 0.95);
+  assert.ok(peak > 0.95);
+  assert.equal(L.preset, "ballyhoo");
+  let firePeak = 0;
+  run(LD.createLighting(), "gap", 1.5, { fk: 1 }, x => { firePeak = Math.max(firePeak, x.blinderThermal); });
+  assert.ok(firePeak > 0.95, `噴火 ${firePeak}`);
+});
+
+test("黑場：閃白轉場前一拍全暗，切過去瞬間爆開；安靜聽的歌不做", () => {
+  const ld = LD.createLighting(), seg = { next: { type: "climax", tr: "flash", t0: 10 } };
+  run(ld, "lyric", 1.4, { t0: 8, seg });
+  assert.ok(ld.state.back > 0.3, "一拍以前還亮著");
+  assert.equal(ld.state.preset, "apex", "進高潮前兩小節光束往籠頂收");
+  const dark = run(ld, "lyric", 0.4, { t0: 9.55, seg });
+  assert.equal(dark.blackout, 1);
+  for (const g of LD.GROUPS) assert.equal(dark[g], 0, g);
+  const burst = run(ld, "climax", 0.15, { t0: 10, seg: { tr: "flash", next: null } });
+  assert.equal(burst.blackout, 0);
+  assert.ok(burst.mh > 0.85 && burst.blinderThermal > 0.8, `mh ${burst.mh}、盲閃 ${burst.blinderThermal}`);
+  assert.equal(run(LD.createLighting(), "lyric", 0.4, { t0: 9.55, seg, ballad: true }).blackout, 0);
+});
+
+test("頻閃：只在應援段和高潮，短促，任何速度一秒最多三次；減少動態時完全不閃、也不掃動", () => {
+  for (const type of ["intro", "calm", "lyric", "gap", "sing", "outro", "idle"]) run(LD.createLighting(), type, 3, {}, L => assert.equal(L.strobe, 0, type));
+  for (const [type, bpm, cue] of [["climax", 120, ""], ["climax", 190, ""], ["chart", 190, "jump"], ["chart", 128, "clap"]]) {
+    const ld = LD.createLighting(), hits = [];
+    let prev = 0, lit = 0, n = 0;
+    for (let i = 0; i < 6 / DT; i++) {
+      const t = i * DT, x = t * bpm / 60, L = ld.step(st({ t, swing: x, beatP: 60 / bpm, cue, climax: type === "climax" }), { type, key: type }, 0, DT);
+      if (L.strobe > prev + 0.3) hits.push(t);
+      prev = L.strobe; n++; if (L.strobe > 0.3) lit++;
+    }
+    assert.ok(hits.length >= 2, `${type} ${bpm} 有閃`);
+    for (const h of hits) assert.ok(hits.filter(x => x >= h && x < h + 1).length <= 3, `${type} ${bpm}：一秒內超過三次`);
+    assert.ok(lit / n < 0.35, "大部分時間是暗的");
+  }
+  const still = LD.createLighting({ reduce: true });
+  run(still, "climax", 3, {}, L => { assert.equal(L.strobe, 0); assert.equal(L.sweep, 0); assert.equal(L.spinPhase, 0); assert.equal(L.chase, 0); });
+});
+
+test("暫停：不閃、不追逐、盲閃降下來", () => {
+  const ld = LD.createLighting();
+  run(ld, "climax", 2);
+  const L = run(ld, "climax", 3, { playing: false, hit: 0 });
+  assert.equal(L.strobe, 0);
+  assert.equal(L.chase, 0);
+  assert.ok(L.blinderThermal < 0.45);
+});
+
+test("沒選歌（idle）每格換陣型；開演前（standby）只留籠頂光；空的輸入不會壞", () => {
+  const ld = LD.createLighting(), seen = new Set();
+  for (let k = 0; k < 4; k++) seen.add(ld.step(st(), { type: "idle", key: k }, 0, DT).preset);
+  assert.equal(seen.size, 4);
+  const s = settle("standby");
+  assert.equal(s.mh + s.truss + s.up + s.boom + s.follow, 0);
+  const L = LD.createLighting().step(null, null, undefined, undefined);
+  for (const [k, v] of Object.entries(L)) if (typeof v === "number") assert.ok(Number.isFinite(v), k);
+});
+
+test("整首歌走一遍（show＋director＋lighting）：數值都在範圍內，換段落有層次", () => {
+  const lines = [];
+  for (let i = 0; i < 30; i++) lines.push({ time: 8 + i * 4, jp: "歌詞" + i, duration: 3.6, ...(i === 6 ? { acts: ["clap"] } : i >= 16 && i <= 18 ? { acts: ["sing"] } : {}) });
+  const song = { pen: ["#5d9dfe"], beat: [120, 0, 1], climax: 100, lines };
+  const show = SHOW.createShow(song), board = DIR.plan(show.song, { dur: 140 }), ld = LD.createLighting(), avg = {};
+  let dark = 0;
+  for (let t = 0; t < 140; t += DT) {
+    const s = show.step(t, true, DT), i = DIR.at(board, t), g = board.segs[i];
+    const L = ld.step(s, { type: g.type, tr: g.tr, key: i, t0: g.t0, next: board.segs[i + 1] }, 0, DT);
+    for (const [k, v] of Object.entries(L)) if (typeof v === "number") assert.ok(Number.isFinite(v) && v >= 0, `${k} ${v}`);
+    for (const k of [...LD.GROUPS, "blinderThermal", "strobe", "laserGain"]) assert.ok(L[k] <= 1, `${k} ${L[k]}`);
+    (avg[L.cue] = avg[L.cue] || []).push(L.energy);
+    dark += L.blackout;
+  }
+  const m = k => avg[k].reduce((a, b) => a + b, 0) / avg[k].length;
+  assert.ok(m("lyric") < m("sing") && m("sing") < m("climax"));
+  assert.ok(dark > 10 && dark < 40, `高潮前黑場約一拍（${dark} 幀）`);
+});

@@ -95,7 +95,9 @@
       swing: b ? b.x : t * (playing ? 1.6 : 0.35),
       amp: playing ? (cue === "listen" && !sing ? 0.14 : cue === "sway" && !sing ? 0.28 : 0.42) : 0.08,
       hit: hit, raise: sing ? 1 : cue === "sway" ? 0.42 : 0.35, clap: clapOn ? 1 : 0, jump: jumpOn ? 0.16 : 0,
-      clapPulse: clapPulse, colIdx: look.idx, bright: look.bright
+      clapPulse: clapPulse, colIdx: look.idx, bright: look.bright,
+      // 給燈光（shared/lighting.js）：整首安靜聽、小節第幾拍、小節第一拍、這拍過了多少、一拍幾秒（沒拍點是 0）
+      ballad: sh.ballad, bar: b ? b.bar : 0, down: !!(b && b.down), beatF: b ? b.f : 0, beatP: b ? b.P : 0
     };
   }
 
@@ -122,7 +124,8 @@
         return {
           t: t, swing: still ? 0 : g.swing, amp: still ? 0 : g.amp, hit: still ? 0 : g.hit, raise: raise,
           colIdx: g.colIdx, bright: g.bright, clap: clap, clapPulse: g.clapPulse, jump: still ? 0 : jump,
-          line: g.line, cue: g.cue, climax: g.climax, fire: fire
+          line: g.line, cue: g.cue, climax: g.climax, fire: fire, playing: !!playing,
+          ballad: g.ballad, bar: g.bar, down: g.down, beatF: g.beatF, beatP: g.beatP
         };
       }
     };

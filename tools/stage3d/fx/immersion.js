@@ -1,16 +1,17 @@
-// 演唱會現場沉浸感特效（全部 GPU 著色器驅動、合計僅 ~5 個 draw call，並內建 3 階效能守門員）：
+// 演唱會現場沉浸感特效（全部 GPU 著色器驅動、合計僅 ~6 個 draw call，並內建 3 階效能守門員）：
 //   1. 空氣漂浮微塵光點（Dust Motes）：燈光束裡緩緩飄浮的煙霧微粒（1 draw call）
 //   2. 舞台低空乾冰／冷藍薄霧（Stage Haze）：舞台與前排地板的低空流霧（1–2 draw calls）
 //   3. 副歌／開火「銀テープ」金屬彩帶噴發（Confetti Streamers）：100% GPU 物理拋物線＋翻滾反光（1 draw call）
-//   4. 桁架觀眾席盲閃燈（Audience Blinders＋水平變形鏡頭炫光）：拍點與副歌刺眼閃白／冷藍炫光（1 draw call）
-//   5. 第一人稱手中手燈（First-Person Penlight）：座位開演時右下角自己手裡揮舞的發光手燈（掛在鏡頭空間、第 2 層不入轉播鏡頭）
+//   4. 觀眾盲閃（暖鎢絲，大合唱和高潮才亮、熄滅時轉紅）＋冷白頻閃條：亮度由燈光師給（shared/lighting.js）（1 draw call）
+//   5. 籠子後面直立的背光薄霧：把剪影從主螢幕前面推出來（1 draw call，效能階級 0 不畫）
+//   6. 第一人稱手中手燈（First-Person Penlight）：座位開演時右下角自己手裡揮舞的發光手燈（掛在鏡頭空間、第 2 層不入轉播鏡頭）
 import {
   Group, Mesh, Points, BufferGeometry, InstancedBufferGeometry,
   BufferAttribute, InstancedBufferAttribute, PlaneGeometry, CylinderGeometry,
   ShaderMaterial, MeshBasicMaterial, MeshStandardMaterial,
   AdditiveBlending, DoubleSide, Color
 } from "three";
-import { FOG } from "./common.js";
+import { FOG, GLOW } from "./common.js";
 
 // ── 1. 空氣漂浮微塵光點 ──
 const DUST_VERT = /* glsl */`
@@ -129,49 +130,85 @@ const CONF_FRAG = /* glsl */`
     gl_FragColor = vec4(col, vAlpha * (0.65 + vGlint * 0.35));
   }`;
 
-// ── 4. 桁架觀眾席盲閃燈（Billboarded Anamorphic Blinders）──
+// ── 4. 觀眾盲閃（暖鎢絲 Molefay）＋冷白頻閃點：同一批四邊形，aMode 0 是盲閃、1 是頻閃 ──
 const BLIND_VERT = /* glsl */`
   attribute vec3 aPos;
-  attribute float aPhase;
-  uniform float uSize;
-  varying vec2 vUv; varying float vPhase; varying float vD;
+  attribute float aMode;
+  uniform float uSize, uThermal, uStrobe;
+  varying vec2 vP; varying float vMode; varying float vD; varying float vDir;
   void main() {
-    vUv = uv;
-    vPhase = aPhase;
-    vec4 mv = modelViewMatrix * vec4(aPos, 1.0);
+    vP = position.xy;
+    vMode = aMode;
+    if ((aMode < 0.5 ? uThermal : uStrobe) < 0.01) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+    vec4 w = modelMatrix * vec4(aPos, 1.0);
+    vec4 mv = viewMatrix * w;
     vD = -mv.z;
-    // 永遠面向鏡頭（Billboard），橫向拉寬做變形鏡頭炫光
-    mv.xy += position.xy * vec2(uSize * 3.8, uSize * 1.15);
+    // 燈朝觀眾席微微往下照：正對著的最刺眼，側面、背後看不到什麼
+    vDir = pow(max(0.0, dot(vec3(0.0, -0.25, 0.97), normalize(cameraPosition - w.xyz))), 1.5);
+    mv.xy += position.xy * (aMode < 0.5 ? vec2(uSize * 3.0, uSize * 2.2) : vec2(uSize * 1.9, uSize * 0.8));
     gl_Position = projectionMatrix * mv;
   }`;
 
 const BLIND_FRAG = /* glsl */`
-  varying vec2 vUv; varying float vPhase; varying float vD;
-  uniform vec3 uC1; uniform float uTime, uHit, uRaise, uFireK, uHouse;
+  varying vec2 vP; varying float vMode; varying float vD; varying float vDir;
+  uniform vec3 uC1; uniform float uHouse, uThermal, uStrobe;
   ${FOG}
+  // 鎢絲色溫（顯示色）：快熄滅時深琥珀紅 1800K → 暖金 2400K → 全亮暖白 3200K
+  vec3 tungsten(float k) {
+    return k < 0.5 ? mix(vec3(1.0, 0.278, 0.031), vec3(1.0, 0.678, 0.278), k * 2.0) : mix(vec3(1.0, 0.678, 0.278), vec3(1.0, 0.922, 0.78), k * 2.0 - 1.0);
+  }
   void main() {
-    vec2 p = vUv * 2.0 - 1.0;
-    // 中心熾白核心＋水平冷藍／暖白光斑條紋
-    float core = exp(-dot(p * vec2(3.6, 1.6), p * vec2(3.6, 1.6)) * 3.2);
-    float streak = exp(-abs(p.y) * 11.0) * exp(-p.x * p.x * 2.2);
-    float halo = exp(-dot(p * vec2(1.4, 1.1), p * vec2(1.4, 1.1)) * 2.4);
-    float pulse = 0.72 + 0.28 * sin(uTime * 5.0 + vPhase);
-    float power = (uHit * 0.75 + uRaise * 0.45 + uFireK * 0.85) * pulse * (1.0 - uHouse);
-    if (power <= 0.04) discard;
-    vec3 tint = mix(mix(uC1, vec3(0.76, 0.92, 1.0), 0.55), vec3(1.0, 0.82, 0.55), uFireK * 0.55);
-    vec3 col = mix(tint, vec3(1.0), core * 0.85);
-    float a = (core * 0.85 + streak * 0.48 + halo * 0.16) * min(1.0, power * 0.82) * mix(0.4, 1.0, fogK(vD));
-    gl_FragColor = vec4(col, a);
+    float a; vec3 col;
+    float rr = dot(vP, vP), edge = 1.0 - smoothstep(0.75, 1.0, max(abs(vP.x), abs(vP.y)));
+    if (vMode < 0.5) {
+      // 一座 4×2 顆燈泡：看得到一顆顆燈絲，外面一圈暖光暈
+      vec2 q = vP / vec2(0.26, 0.17);
+      vec2 cell = (fract((q * 0.5 + 0.5) * vec2(4.0, 2.0)) - 0.5) * 2.0;
+      float bulb = max(abs(q.x), abs(q.y)) < 1.0 ? exp(-dot(cell, cell) * 2.6) : 0.0;
+      float halo = exp(-dot(vP * vec2(2.0, 2.4), vP * vec2(2.0, 2.4)));
+      float streak = exp(-abs(vP.y) * 16.0) * exp(-vP.x * vP.x * 3.5);
+      float power = pow(uThermal, 1.5) * (0.12 + 0.88 * vDir);
+      col = mix(tungsten(uThermal), vec3(1.0, 0.95, 0.86), bulb * uThermal * 0.7);
+      a = bulb * min(1.0, power * 1.7 + uThermal * 0.25) + (halo * 0.72 + streak * 0.3) * power;
+    } else {
+      // 頻閃燈條：一條冷白橫條，光暈帶一點主色
+      float bar = exp(-pow(abs(vP.y) * 9.0, 2.0)) * (1.0 - smoothstep(0.42, 0.55, abs(vP.x)));
+      float halo = exp(-rr * 5.0);
+      col = mix(mix(uC1, vec3(0.86, 0.93, 1.0), 0.6), vec3(1.0), bar);
+      a = (bar + halo * 0.4) * uStrobe * (0.3 + 0.7 * vDir);
+    }
+    a = min(1.0, a * edge) * (1.0 - uHouse) * mix(0.45, 1.0, fogK(vD));
+    gl_FragColor = vec4(col * a, a);
   }`;
 
-export function createImmersion({ scene, camera, U, st, front, trussY, zBack, venue, mobile = false, reduce = false, glowTex }) {
+// ── 5. 籠子後面一片直立的薄霧：接住背光和主螢幕的光，把 Ado 的剪影從背景推出來 ──
+const BACK_FRAG = /* glsl */`
+  varying vec2 vUv; varying float vD;
+  uniform vec3 uC1; uniform float uTime, uHit, uFireK, uHouse, uBack;
+  ${FOG}
+  float h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+  float vn(vec2 p) {
+    vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y);
+  }
+  void main() {
+    vec2 p = vec2(vUv.x * 2.0 - 1.0, vUv.y);
+    float shape = exp(-p.x * p.x * 3.5) * smoothstep(0.0, 0.06, p.y) * pow(1.0 - p.y, 1.4) * (1.0 - smoothstep(0.8, 1.0, abs(p.x)));
+    if (shape < 0.004) discard;
+    float m = vn(vec2(vUv.x * 5.0 + uTime * 0.05, vUv.y * 3.0 - uTime * 0.14)) * 0.65 + vn(vUv * vec2(11.0, 6.0) - uTime * vec2(0.07, 0.2)) * 0.35;
+    vec3 col = mix(mix(uC1, vec3(0.8, 0.9, 1.0), 0.3), vec3(1.0, 0.5, 0.2), uFireK * 0.6);
+    float a = shape * (0.45 + 0.75 * m) * uBack * (0.34 + uHit * 0.06) * (1.0 - uHouse) * mix(0.5, 1.0, fogK(vD));
+    gl_FragColor = vec4(col * a, a);
+  }`;
+
+export function createImmersion({ scene, camera, U, st, front, trussY, zBack, venue, towers = [], backHaze = null, mobile = false, reduce = false, glowTex }) {
   // 延遲建立：開演前這些沉浸層全都不顯示，等第一次開演／發射彩帶時才建立幾何與著色器，避免拖慢首幀
   const dustMax = mobile ? 180 : 380;
   const confMax = mobile ? 140 : 280;
   let built = false;
   let dust = null, dustGeo = null, dustU = null;
   let hazePlanes = [], confGeo = null, confU = null, confetti = null;
-  let blinders = null, myStick = null, tubeMat = null, stickGlowMat = null;
+  let blinders = null, blindU = null, backMesh = null, backU = null, myStick = null, tubeMat = null, stickGlowMat = null;
 
   let tier = mobile ? 1 : 2;
   let confAge = 99;
@@ -186,6 +223,7 @@ export function createImmersion({ scene, camera, U, st, front, trussY, zBack, ve
     dustGeo.setDrawRange(0, tier >= 2 ? dustMax : Math.round(dustMax * 0.55));
     hazePlanes[0].visible = tier >= 1;
     hazePlanes[1].visible = tier >= 2;
+    if (tier < 1 && backMesh) backMesh.visible = false;
     confGeo.instanceCount = tier >= 2 ? confMax : Math.round(confMax * 0.6);
   }
 
@@ -280,28 +318,25 @@ export function createImmersion({ scene, camera, U, st, front, trussY, zBack, ve
     confetti.visible = false;
     root.add(confetti);
 
-    // ── 4. 桁架觀眾席盲閃燈（Audience Blinders）──
-    const blindN = mobile ? 6 : 8;
+    // ── 4. 桁架上的觀眾盲閃＋頻閃條（頻閃在盲閃之間和兩翼側燈塔上）──
+    const bn = mobile ? 6 : 8, sn = mobile ? 3 : 5, blindN = bn + sn + towers.length;
     const blindBase = new PlaneGeometry(2, 2);
     const blindGeo = new InstancedBufferGeometry();
     blindGeo.index = blindBase.index;
     blindGeo.attributes.position = blindBase.attributes.position;
     blindGeo.attributes.uv = blindBase.attributes.uv;
     const bPos = new Float32Array(blindN * 3);
-    const bPh = new Float32Array(blindN);
-    for (let i = 0; i < blindN; i++) {
-      const k = (i + 0.5) / blindN - 0.5;
-      bPos[i * 3] = k * (st.w * 0.88);
-      bPos[i * 3 + 1] = trussY - 0.45;
-      bPos[i * 3 + 2] = front - 1.2;
-      bPh[i] = i * 1.15;
-    }
+    const bMode = new Float32Array(blindN);
+    for (let i = 0; i < bn; i++) bPos.set([((i + 0.5) / bn - 0.5) * st.w * 0.88, trussY - 0.45, front - 1.2], i * 3);
+    for (let i = 0; i < sn; i++) bPos.set([((i + 0.5) / sn - 0.5) * st.w * 0.7, trussY - 0.1, front - 1.6], (bn + i) * 3);
+    towers.forEach((p, i) => bPos.set(p, (bn + sn + i) * 3));
+    bMode.fill(1, bn);
     blindGeo.setAttribute("aPos", new InstancedBufferAttribute(bPos, 3));
-    blindGeo.setAttribute("aPhase", new InstancedBufferAttribute(bPh, 1));
+    blindGeo.setAttribute("aMode", new InstancedBufferAttribute(bMode, 1));
     blindGeo.instanceCount = blindN;
+    blindU = { uSize: { value: Math.max(1.8, Math.min(3.0, st.w * 0.06)) }, uThermal: { value: 0 }, uStrobe: { value: 0 } };
     const blindMat = new ShaderMaterial({
-      uniforms: { ...U, uSize: { value: Math.max(2.0, Math.min(3.6, st.w * 0.075)) } },
-      transparent: true, depthWrite: false, blending: AdditiveBlending,
+      uniforms: { ...U, ...blindU }, ...GLOW,
       vertexShader: BLIND_VERT, fragmentShader: BLIND_FRAG
     });
     blinders = new Mesh(blindGeo, blindMat);
@@ -310,7 +345,19 @@ export function createImmersion({ scene, camera, U, st, front, trussY, zBack, ve
     blinders.layers.set(2);
     root.add(blinders);
 
-    // ── 5. 第一人稱手中手燈（My Penlight，掛在鏡頭右下角，只於座位開演時顯示）──
+    // ── 5. 籠後直立薄霧：backHaze = { x, y 底, z, w, h } ──
+    if (backHaze) {
+      backU = { uBack: { value: 0 } };
+      backMesh = new Mesh(new PlaneGeometry(backHaze.w, backHaze.h), new ShaderMaterial({
+        uniforms: { ...U, ...backU }, ...GLOW, vertexShader: HAZE_VERT, fragmentShader: BACK_FRAG
+      }));
+      backMesh.position.set(backHaze.x, backHaze.y + backHaze.h / 2, backHaze.z);
+      backMesh.visible = false;
+      backMesh.raycast = () => {};
+      root.add(backMesh);
+    }
+
+    // ── 6. 第一人稱手中手燈（My Penlight，掛在鏡頭右下角，只於座位開演時顯示）──
     myStick = new Group();
     myStick.visible = false;
     myStick.layers.set(2);
@@ -353,7 +400,7 @@ export function createImmersion({ scene, camera, U, st, front, trussY, zBack, ve
     pumpBoost = Math.min(1.0, pumpBoost + 0.85);
   }
 
-  function update(dt, showOn, s, { house, mode, cmp, pr }) {
+  function update(dt, showOn, s, { house, mode, cmp, pr, light }) {
     const active = showOn && house < 0.92;
     if (!built) {
       if (!active && confAge >= 11) return;
@@ -370,7 +417,13 @@ export function createImmersion({ scene, camera, U, st, front, trussY, zBack, ve
       confetti.visible = false;
     }
 
-    blinders.visible = active && !reduce;
+    blindU.uThermal.value = active && light ? light.blinderThermal : 0;
+    blindU.uStrobe.value = active && light && !reduce ? light.strobe : 0;
+    blinders.visible = blindU.uThermal.value > 0 || blindU.uStrobe.value > 0;
+    if (backMesh) {
+      backU.uBack.value = light ? light.back : 0;
+      backMesh.visible = active && tier >= 1 && backU.uBack.value > 0.02;
+    }
     if (tier >= 1) {
       hazePlanes[0].visible = active;
       hazePlanes[1].visible = active && tier >= 2;
@@ -412,6 +465,7 @@ export function createImmersion({ scene, camera, U, st, front, trussY, zBack, ve
         tier,
         confetti: built ? confetti.visible : false,
         blinders: built ? blinders.visible : false,
+        thermal: built ? +blindU.uThermal.value.toFixed(2) : 0,
         penlight: built ? myStick.visible : false,
         haze: built ? hazePlanes.filter(m => m.visible).length : 0
       };

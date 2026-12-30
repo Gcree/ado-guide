@@ -52,7 +52,7 @@ jobs:
           else
             echo "ui=false" >> "$GITHUB_OUTPUT"
           fi
-          if echo "$CHANGED" | grep -Eq '^(tools/stage3d/|assets/venue3d\.js|shared/venue\.js|shared/director\.js|venues/|productions/|scripts/check-stage3d\.mjs)'; then
+          if echo "$CHANGED" | grep -Eq '^(tools/stage3d/|assets/venue3d\.js|shared/venue\.js|shared/director\.js|shared/lighting\.js|venues/|productions/|scripts/check-stage3d\.mjs)'; then
             echo "stage3d=true" >> "$GITHUB_OUTPUT"
           else
             echo "stage3d=false" >> "$GITHUB_OUTPUT"

@@ -322,7 +322,8 @@ export function createVenueFx({ scene, stage, U, st, mainScreen, cagePos, front,
     return roamOn;
   }
 
-  function update(dt, showOn, s, house) {
+  // laserGain：燈光師給的雷射強度（主歌、抒情是 0）
+  function update(dt, showOn, s, house, laserGain = 1) {
     // 1. 對開門：開演打開、散場關回
     if (doors) {
       const target = showOn ? 1 : 0;
@@ -353,7 +354,7 @@ export function createVenueFx({ scene, stage, U, st, mainScreen, cagePos, front,
       if (active) ensureLasers();
       const on = active && s;
       const t = (s && s.t) || 0, hit = (s && s.hit) || 0, raise = (s && s.raise) || 0, fk = U.uFireK.value;
-      const intensity = on ? MathUtils.clamp(0.16 + hit * 0.34 + raise * 0.36 + fk * 0.45, 0, 0.95) : 0;
+      const intensity = on ? MathUtils.clamp(0.16 + hit * 0.34 + raise * 0.36 + fk * 0.45, 0, 0.95) * laserGain : 0;
       if (laserMesh) {
         laserMesh.visible = intensity > 0.04;
         laserU.uI.value = intensity;

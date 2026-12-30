@@ -138,3 +138,12 @@ test("邊界條件：空歌詞、重疊應援句、無拍點／即時模式、�
   assert.equal(stLive.fire, false);
   assert.equal(stLive.colIdx, 1, "沒拍點時每 4 秒換色");
 });
+
+test("給燈光的訊號：小節第幾拍、第一拍、拍內進度、一拍幾秒、安靜聽；沒拍點時都是 0", () => {
+  const show = SHOW.createShow(song);
+  const a = show.step(12, true, .016), b = show.step(12.75, true, .016);
+  assert.deepEqual([a.bar, a.down, a.beatF, a.beatP, a.ballad, a.playing], [0, true, 0, .5, false, true]);
+  assert.deepEqual([b.bar, b.down, b.beatF], [1, false, .5]);
+  const free = SHOW.createShow({ ballad: true, lines: [{ time: 0, jp: "a" }] }).step(1, false, .016);
+  assert.deepEqual([free.bar, free.down, free.beatF, free.beatP, free.ballad, free.playing], [0, false, 0, 0, true, false]);
+});

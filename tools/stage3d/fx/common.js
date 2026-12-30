@@ -1,11 +1,30 @@
 // 3D 演出效果共用的東西：所有材質共用的 uniforms、霧、手燈色設定
 // 沉浸模式（venue.js）和 3D 場館頁（venue3d.js）都用這裡，改一次兩邊一起變
-import { Color } from "three";
+import { Color, CustomBlending, AddEquation, OneMinusDstColorFactor, OneFactor } from "three";
 
 // 霧（指數平方），讓遠處的燈慢慢沉進黑暗
 export const FOG = /* glsl */`
   uniform float uFog;
   float fogK(float d) { return exp(-uFog * uFog * d * d); }
+`;
+
+// 柔和疊加（濾色，1−(1−a)(1−b)）：很多道光疊在一起時慢慢逼近全亮，不會像直接相加那樣一下子切成白塊、丟掉顏色
+// 用法：材質展開這組設定，著色器輸出「已經乘好亮度」的顏色 vec4(rgb * a, a)。alpha 維持相加，主螢幕挖洞（YouTube）照舊
+export const GLOW = {
+  transparent: true, depthWrite: false, blending: CustomBlending, blendEquation: AddEquation,
+  blendSrc: OneMinusDstColorFactor, blendDst: OneFactor, blendSrcAlpha: OneFactor, blendDstAlpha: OneFactor
+};
+// 光束共用的算法（beams.js 的光束、venue3d.js 的籠頂光錐）
+export const BEAM_GLSL = /* glsl */`
+  // 薄霧的 Mie 前向散射（Henyey-Greenstein，g = 0.58）：c 是光走的方向和「往鏡頭」方向的夾角餘弦，光朝你來最亮、背著你最暗
+  float hazePhase(float c) { return clamp(0.55 + 0.42 * 0.6636 / pow(1.3364 - 1.16 * c, 1.5), 0.65, 2.3); }
+  // 直視光束的軸時圓錐側面會塌成空心環：淡掉，交給燈口眩光
+  float axialFade(float c) { return 1.0 - smoothstep(0.82, 0.985, abs(c)); }
+  // 顏色保護：外緣保持原色、只有核心微微提亮，再把亮部柔和壓下來
+  vec3 beamColor(vec3 col, float core) {
+    vec3 c = mix(col, vec3(1.0), 0.22 * core * core * core);
+    return c / (1.0 + 0.35 * max(c.r, max(c.g, c.b))) * 1.35;
+  }
 `;
 
 // 所有材質共用的數值，每一幀改這裡就好

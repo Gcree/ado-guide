@@ -199,7 +199,8 @@ export function createLedWall({ renderer, scene, U, reduce = false, mobile = fal
     if (type === "cageLow") {
       // Ado 招牌低角度仰拍籠子背光剪影＋後方燈柱穿透（IMAG 主力鏡頭）
       const sx = camSeed > 0.5 ? 1 : -1, k = ease(u / Math.max(3.5, len));
-      camPos.set(cageAt.x + sx * (3.2 - k * 1.4), cageAt.y - 0.6 + k * 0.4, cageAt.z + 6.5 - k * 1.2);
+      // 圓柱底座（東京巨蛋、大巨蛋）很寬：鏡頭要高過底座頂面，不然整個畫面都是底座、拍不到 Ado
+      camPos.set(cageAt.x + sx * (3.2 - k * 1.4), cageAt.y + (stage.drum ? 0.5 : -0.6) + k * 0.4, cageAt.z + 6.5 - k * 1.2);
       camLook.set(cageAt.x, cageAt.y + 1.65, cageAt.z);
       fov = 40 - 6 * k;
     } else if (type === "cageOrbit") {
@@ -322,7 +323,7 @@ export function createLedWall({ renderer, scene, U, reduce = false, mobile = fal
   function update(now, dt, s, show) {
     const t = s && s.t != null ? s.t : now / 1000;
     let sg, key;
-    if (!show) { sg = DIR.standby(); key = "standby"; }
+    if (!show) { sg = DIR.standby(); key = "standby"; segIdx = -1; }
     else if (board && s) { segIdx = DIR.at(board, t); sg = board.segs[segIdx]; key = "b" + segIdx; }
     else { sg = DIR.idle(now / 1000); key = "i" + sg.key; segIdx = -1; }
     if (key !== segKey) { segKey = key; apply(sg, now, t); }
@@ -402,6 +403,13 @@ export function createLedWall({ renderer, scene, U, reduce = false, mobile = fal
     renders++;
   }
 
+  // 現在在哪一格分鏡，給燈光師（shared/lighting.js）用；next 是下一格（沒選歌、還沒開演時沒有）
+  const segNow = { type: "standby", tr: "fade", key: "standby", t0: 0, next: null };
+  function currentSeg() {
+    if (seg) { segNow.type = seg.type; segNow.tr = seg.tr; segNow.t0 = seg.t0; segNow.key = segIdx >= 0 ? segKey : seg.key; }
+    segNow.next = (board && segIdx >= 0 && board.segs[segIdx + 1]) || null;
+    return segNow;
+  }
   function setLevel(v) { S.uLvl.value = v; }
   const level = () => S.uLvl.value;
   function state() {
@@ -437,7 +445,7 @@ export function createLedWall({ renderer, scene, U, reduce = false, mobile = fal
     }
     for (const sf of surfaces) sf.mat.dispose();
   }
-  return { add, finalize, setSong, setInfo, setLine, setSeat, setLevel, level, setChartMode, update, render, state, dispose, MODE_NAME };
+  return { add, finalize, setSong, setInfo, setLine, setSeat, setLevel, level, setChartMode, currentSeg, update, render, state, dispose, MODE_NAME };
 }
 
 // ── 畫布貼圖 ──
