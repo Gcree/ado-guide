@@ -719,6 +719,18 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
         const ch = roofY(cx, cz) - (py + 0.4);
         if (ch > 0.5) podCables.push(partMatrix(cx, py + 0.4 + ch / 2, cz, 1, ch, 1));
       }
+    } else {
+      // 露天體育場沒有屋頂可吊鋼索：用懸臂鋼樑把每座前吊艙往後拉接回前緣桁架，不讓燈座浮在夜空
+      const armLen = Math.max(1.2, pz - (front - 0.3));
+      podRigs.push(partMatrix(px, py + 0.35, (pz + front - 0.3) / 2, 0.22, 0.24, armLen));
+    }
+  }
+  // 露天體育場的前緣桁架兩端加落地立柱支撐到舞台兩角
+  if (roof.open) {
+    const legH = TRUSS_Y + 0.35 - st.h;
+    for (const sgn of [-1, 1]) {
+      podRigs.push(partMatrix(sgn * (st.w / 2 + 0.4), st.h + legH / 2, front - 0.3, 0.38, legH, 0.38));
+      podRigs.push(partMatrix(sgn * (st.w / 2 + 0.4), TRUSS_Y + 0.35, (zStage(st.setback + 3) + front - 0.3) / 2, 0.32, 0.34, Math.abs(front - 0.3 - zStage(st.setback + 3))));
     }
   }
   addBatch(stage, new BoxGeometry(1, 1, 1), rigMat, podRigs);

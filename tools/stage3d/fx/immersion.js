@@ -111,29 +111,35 @@ const CONF_VERT = /* glsl */`
     float ang = age * aMisc.y + aMisc.x;
     float c1 = cos(ang), s1 = sin(ang);
     float c2 = cos(ang * 0.67 + aMisc.x), s2 = sin(ang * 0.67 + aMisc.x);
-    vec3 lp = position;
-    // 細長金屬彩帶尺寸
-    lp *= vec3(0.16, 1.15, 1.0);
+    // 修長金屬彩帶（寬約 9.5cm 兼顧中遠景平滑不碎裂、長 1.25m）＋沿帶身 S 型飄動波浪
+    float wave = sin(position.y * 5.0 + age * 8.2 + aMisc.x);
+    vec3 lp = position * vec3(0.095, 1.25, 1.0);
+    lp.x += wave * 0.11;
+    lp.z += cos(position.y * 4.2 + age * 6.5 + aMisc.x) * 0.09;
     lp = vec3(lp.x * c1 - lp.z * s1, lp.y, lp.x * s1 + lp.z * c1);
     lp = vec3(lp.x, lp.y * c2 - lp.z * s2, lp.y * s2 + lp.z * c2);
 
     vec4 mv = modelViewMatrix * vec4(pos + lp, 1.0);
-    vGlint = pow(abs(c1 * c2), 2.2);
+    // 用純乘法計算鏡面閃光，完全避免 GLSL pow(0.0, y) 在 Apple Metal 產生 NaN 黑條
+    float gBase = clamp(abs(c1 * c2 + wave * 0.22), 0.0, 1.0);
+    vGlint = gBase * gBase * gBase;
     vHue = aMisc.z;
     vAlpha = smoothstep(0.0, 0.12, age) * (1.0 - smoothstep(7.8, 10.4, age)) * smoothstep(0.18, 0.65, pos.y);
     gl_Position = projectionMatrix * mv;
   }`;
 
 const CONF_FRAG = /* glsl */`
-  uniform vec3 uC1;
+  uniform vec3 uC1; uniform float uHdr;
   varying float vGlint; varying float vAlpha; varying float vHue;
   void main() {
     if (vAlpha <= 0.01) discard;
-    // 銀色金屬基底＋部分 Ado 冷藍彩帶，翻轉到受光角時閃白光
-    vec3 silver = vec3(0.82, 0.90, 1.0);
-    vec3 tint = mix(silver, mix(uC1, vec3(0.45, 0.88, 1.0), 0.45), step(0.55, vHue));
-    vec3 col = mix(tint * 0.65, vec3(1.0, 1.0, 1.0), 0.35 + vGlint * 0.65);
-    gl_FragColor = vec4(col, vAlpha * (0.65 + vGlint * 0.35));
+    // 銀色金屬箔基底＋部分 Ado 冷藍彩帶，翻轉受光時爆出銳利銀白閃光；alpha 嚴格夾在 [0, 1] 防止 HalfFloat 混合反轉
+    vec3 silver = vec3(0.84, 0.91, 1.0);
+    vec3 tint = mix(silver, mix(uC1, vec3(0.35, 0.86, 1.0), 0.45), step(0.55, vHue));
+    vec3 col = mix(tint * 0.62, vec3(1.12, 1.16, 1.24), clamp(0.28 + vGlint * 0.72, 0.0, 1.0));
+    float hdr = mix(1.0, 1.38 + vGlint * 0.95, uHdr);
+    gl_FragColor = vec4(col * hdr, clamp(vAlpha * (0.72 + vGlint * 0.28), 0.0, 1.0));
+    #include <colorspace_fragment>
   }`;
 
 // ── 4. 觀眾盲閃（暖鎢絲 Molefay）＋冷白頻閃點：同一批四邊形，aMode 0 是盲閃、1 是頻閃 ──
@@ -307,8 +313,8 @@ export function createImmersion({ scene, camera, U, st, front, trussY, zBack, ve
       hazePlanes.push(m);
     }
 
-    // ── 3. 銀テープ金屬彩帶噴發 ──
-    const confBase = new PlaneGeometry(1, 1);
+    // ── 3. 銀テープ金屬彩帶噴發（6 段細分讓絲帶在空中自然波浪翻飛）──
+    const confBase = new PlaneGeometry(1, 1, 1, 6);
     confGeo = new InstancedBufferGeometry();
     confGeo.index = confBase.index;
     confGeo.attributes.position = confBase.attributes.position;
@@ -382,30 +388,59 @@ export function createImmersion({ scene, camera, U, st, front, trussY, zBack, ve
       root.add(backMesh);
     }
 
-    // ── 6. 第一人稱手中手燈（My Penlight，掛在鏡頭右下角，只於座位開演時顯示）──
+    // ── 6. 第一人稱手中手燈（官方磨砂壓克力導光管＋內芯 LED＋頂部水晶蓋，掛在鏡頭右下角）──
     myStick = new Group();
     myStick.visible = false;
     myStick.layers.set(2);
     const handle = new Mesh(
-      new CylinderGeometry(0.017, 0.015, 0.13, 10),
-      new MeshStandardMaterial({ color: "#151926", roughness: 0.55, metalness: 0.35 })
+      new CylinderGeometry(0.0165, 0.0145, 0.13, 14),
+      new MeshStandardMaterial({ color: "#121622", roughness: 0.48, metalness: 0.4 })
     );
     handle.position.y = 0.065;
     const collar = new Mesh(
-      new CylinderGeometry(0.021, 0.018, 0.024, 10),
-      new MeshStandardMaterial({ color: "#94a3b8", roughness: 0.3, metalness: 0.8 })
+      new CylinderGeometry(0.0205, 0.0175, 0.022, 14),
+      new MeshStandardMaterial({ color: "#cbd5e1", roughness: 0.22, metalness: 0.88 })
     );
-    collar.position.y = 0.135;
-    tubeMat = new MeshBasicMaterial({ color: "#02b4f5", toneMapped: false });
-    const tube = new Mesh(new CylinderGeometry(0.019, 0.018, 0.22, 12), tubeMat);
-    tube.position.y = 0.255;
+    collar.position.y = 0.134;
+    const tubeU = { uStickCol: { value: new Color("#02b4f5") }, uBoost: { value: 0 }, uHdr: U.uHdr };
+    tubeMat = new ShaderMaterial({
+      uniforms: tubeU,
+      vertexShader: /* glsl */`
+        varying vec2 vUv; varying vec3 vN; varying vec3 vV;
+        void main() {
+          vUv = uv;
+          vec4 mv = modelViewMatrix * vec4(position, 1.0);
+          vN = normalize(normalMatrix * normal);
+          vV = normalize(-mv.xyz);
+          gl_Position = projectionMatrix * mv;
+        }`,
+      fragmentShader: /* glsl */`
+        varying vec2 vUv; varying vec3 vN; varying vec3 vV;
+        uniform vec3 uStickCol; uniform float uBoost, uHdr;
+        void main() {
+          float ndv = abs(dot(normalize(vN), normalize(vV)));
+          // 中心高亮 LED 導光芯＋外層磨砂壓克力飽和色＋菲涅爾玻璃反光邊
+          float core = pow(ndv, 2.8);
+          float rim = pow(1.0 - ndv, 2.6);
+          float grad = mix(1.15, 0.82, smoothstep(0.0, 1.0, vUv.y));
+          vec3 col = mix(uStickCol * 1.15, vec3(1.0), core * (0.42 + uBoost * 0.28)) * grad + mix(uStickCol, vec3(1.0), 0.5) * rim * 0.35;
+          float gain = mix(1.0, 1.38 + uBoost * 0.45, uHdr);
+          gl_FragColor = vec4(col * gain, 1.0);
+          #include <colorspace_fragment>
+        }`
+    });
+    tubeMat.userData = { u: tubeU };
+    const tube = new Mesh(new CylinderGeometry(0.0185, 0.0175, 0.215, 16), tubeMat);
+    tube.position.y = 0.252;
+    const cap = new Mesh(new CylinderGeometry(0.013, 0.0185, 0.022, 16), tubeMat);
+    cap.position.y = 0.37;
     stickGlowMat = new MeshBasicMaterial({
-      map: glowTex, color: "#02b4f5", transparent: true, opacity: 0.52,
+      map: glowTex, color: "#02b4f5", transparent: true, opacity: 0.42,
       blending: AdditiveBlending, depthWrite: false, side: DoubleSide
     });
-    const stickGlow = new Mesh(new PlaneGeometry(0.32, 0.44), stickGlowMat);
-    stickGlow.position.set(0, 0.255, -0.01);
-    myStick.add(handle, collar, tube, stickGlow);
+    const stickGlow = new Mesh(new PlaneGeometry(0.28, 0.40), stickGlowMat);
+    stickGlow.position.set(0, 0.255, -0.012);
+    myStick.add(handle, collar, tube, cap, stickGlow);
     myStick.traverse(o => { o.layers.set(2); o.renderOrder = 8; });
     camera.add(myStick);
     if (!camera.parent) scene.add(camera);
@@ -474,9 +509,10 @@ export function createImmersion({ scene, camera, U, st, front, trussY, zBack, ve
       myStick.position.set(0.24 - sw * 0.018, -0.34 + Math.abs(sw) * 0.038 + hit * 0.016 + thrust, -0.52);
       myStick.rotation.set(0.18 - sw * 0.34 - pumpBoost * 0.45 - raise * 0.14, -0.14, 0.24 - sw * 0.18);
       tmpCol.copy(U.uC1.value);
-      tubeMat.color.copy(tmpCol).lerp(WHITE, 0.22 + hit * 0.25 + pumpBoost * 0.3);
+      tubeMat.userData.u.uStickCol.value.copy(tmpCol);
+      tubeMat.userData.u.uBoost.value = Math.min(1, hit * 0.45 + pumpBoost * 0.75);
       stickGlowMat.color.copy(tmpCol);
-      stickGlowMat.opacity = 0.42 + hit * 0.24 + raise * 0.16 + pumpBoost * 0.28;
+      stickGlowMat.opacity = 0.34 + hit * 0.2 + raise * 0.14 + pumpBoost * 0.24;
     }
   }
 

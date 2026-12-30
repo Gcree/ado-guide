@@ -30,7 +30,7 @@ const WATER_VERT = /* glsl */`
 
 const WATER_FRAG = /* glsl */`
   varying vec2 vUv; varying float vD;
-  uniform vec3 uC1, uC2; uniform float uTime, uWater, uHit;
+  uniform vec3 uC1, uC2; uniform float uTime, uWater, uHit, uHdr;
   ${FOG}
   float h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
   float noise(vec2 p) {
@@ -47,9 +47,11 @@ const WATER_FRAG = /* glsl */`
     float topFade = smoothstep(maxH, maxH * 0.55, h);
     float botFade = smoothstep(0.0, 0.08, h);
     float spray = noise(vec2(vUv.x * 10.0, h * 9.0 - uTime * 7.5)) * 0.65 + noise(vec2(vUv.x * 22.0, h * 18.0 - uTime * 12.0)) * 0.35;
-    float a = core * topFade * botFade * (0.35 + 0.65 * spray) * uWater * 0.82 * mix(0.45, 1.0, fogK(vD));
-    vec3 col = mix(mix(uC1, vec3(0.72, 0.92, 1.0), 0.55), vec3(1.0), smoothstep(0.45, 0.95, spray) * 0.7 + uHit * 0.2);
-    gl_FragColor = vec4(col, a);
+    float a = core * topFade * botFade * (0.35 + 0.65 * spray) * uWater * 0.85 * mix(0.45, 1.0, fogK(vD));
+    vec3 col = mix(mix(uC1, vec3(0.72, 0.92, 1.0), 0.55), vec3(1.15), smoothstep(0.45, 0.95, spray) * 0.72 + uHit * 0.22);
+    float hdr = mix(1.0, 1.65, uHdr);
+    gl_FragColor = vec4(col * hdr, a);
+    #include <colorspace_fragment>
   }`;
 
 const LASER_VERT = /* glsl */`
