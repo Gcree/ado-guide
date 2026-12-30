@@ -1076,7 +1076,7 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
   stickGeoC.setAttribute("aBase", headGeoC.attributes.aBase);
   stickGeoC.setAttribute("aMeta", headGeoC.attributes.aMeta);
   const heads = new Mesh(headGeoC, headMaterial(U, { billboard: true, base: [0.03, 0.035, 0.05], lit: [0.2, 0.22, 0.3] }));
-  const sticks = new Mesh(stickGeoC, stickMaterial(U, { billboard: true, near: [1.2, 3.5] }));
+  const sticks = new Mesh(stickGeoC, stickMaterial(U, { billboard: true, near: [0.45, 0.95] }));
   heads.frustumCulled = sticks.frustumCulled = false;
   sticks.renderOrder = 2;
   sticks.visible = false;
