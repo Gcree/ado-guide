@@ -147,8 +147,8 @@ const COMPOSITE_FRAG = /* glsl */`
     float vig = 1.0 - dot(q * vec2(0.85, 0.95), q * vec2(0.85, 0.95)) * uVignette * uShow;
 
     if (sc.a < 0.02) {
-      // YouTube 挖洞區：保留 alpha = 0 讓底層影片完整顯示，同時以 premultiplied additive 讓邊緣光暈柔和溢過螢幕邊框
-      vec3 spill = filmic(glow * 0.42);
+      // YouTube 挖洞區：保留 alpha = 0 讓底層影片完整顯示，同時把前景光束／薄霧與泛光以 premultiplied additive 疊在影片上
+      vec3 spill = filmic(sc.rgb + glow * 0.42);
       gl_FragColor = vec4(spill, 1.0);
       #include <colorspace_fragment>
       gl_FragColor = vec4(gl_FragColor.rgb * 0.55, 0.0);
@@ -175,6 +175,14 @@ export function createConcertBloom(renderer, { mobile = false } = {}) {
   const canHalfFloat = isWebGL2 && !!(gl.getExtension("EXT_color_buffer_half_float") || gl.getExtension("EXT_color_buffer_float"));
   const supported = !software && canHalfFloat;
   const rtType = canHalfFloat ? HalfFloatType : UnsignedByteType;
+  let msaaSamples = 0;
+  if (supported && !mobile && typeof gl.getInternalformatParameter === "function" && gl.RGBA16F) {
+    try {
+      const sArr = gl.getInternalformatParameter(gl.RENDERBUFFER, gl.RGBA16F, gl.SAMPLES);
+      if (sArr && sArr.length && sArr[0] >= 2) msaaSamples = 2;
+    } catch {}
+  }
+  const _sz = new Vector2();
 
   const cam = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
   const quadScene = new Scene();
@@ -227,8 +235,8 @@ export function createConcertBloom(renderer, { mobile = false } = {}) {
     if (w === curW && h === curH && sceneRT) return;
     disposeRTs();
     curW = w; curH = h;
-    // 桌機 Retina/高解析開 2x MSAA 讓欄杆、桁架與遠景滑順，手機設 0 省記憶體
-    sceneRT = makeRT(w, h, { depth: true, samples: mobile ? 0 : 2 });
+    // 桌機支援 RGBA16F MSAA 時開 2x 讓欄杆、桁架與遠景滑順，不支援或手機設 0 避免黑屏並省記憶體
+    sceneRT = makeRT(w, h, { depth: true, samples: msaaSamples });
     downRTs = [];
     upRTs = [];
     let mw = Math.max(2, w >> 1), mh = Math.max(2, h >> 1);
@@ -256,84 +264,87 @@ export function createConcertBloom(renderer, { mobile = false } = {}) {
       renderer.render(scene, camera);
       return false;
     }
-    const sz = renderer.getDrawingBufferSize(new Vector2());
+    const sz = renderer.getDrawingBufferSize(_sz);
     ensureSize(sz.x, sz.y);
     if (!sceneRT) { renderer.render(scene, camera); return false; }
 
     const prevTM = renderer.toneMapping;
     const prevAutoClear = renderer.autoClear;
-    renderer.toneMapping = NoToneMapping;
-    renderer.autoClear = true;
+    try {
+      renderer.toneMapping = NoToneMapping;
+      renderer.autoClear = true;
 
-    // 1. 主場景渲染到 HDR HalfFloat RenderTarget
-    renderer.setRenderTarget(sceneRT);
-    renderer.render(scene, camera);
+      // 1. 主場景渲染到 HDR HalfFloat RenderTarget
+      renderer.setRenderTarget(sceneRT);
+      renderer.render(scene, camera);
 
-    // 2. 高亮擷取（1/2 解析度）
-    quad.material = preMat;
-    preMat.uniforms.tSrc.value = sceneRT.texture;
-    preMat.uniforms.uTexel.value.set(1 / curW, 1 / curH);
-    preMat.uniforms.uThreshold.value = 0.88 - 0.08 * Math.min(1, thermal + strobe * 0.5);
-    renderer.setRenderTarget(downRTs[0]);
-    renderer.render(quadScene, cam);
-
-    // 3. Dual-Kawase 降採樣金字塔
-    const levels = tier >= 2 ? 4 : 3;
-    quad.material = downMat;
-    for (let i = 1; i < levels; i++) {
-      const prev = downRTs[i - 1];
-      downMat.uniforms.tSrc.value = prev.texture;
-      downMat.uniforms.uTexel.value.set(1 / prev.width, 1 / prev.height);
-      renderer.setRenderTarget(downRTs[i]);
+      // 2. 高亮擷取（1/2 解析度）
+      quad.material = preMat;
+      preMat.uniforms.tSrc.value = sceneRT.texture;
+      preMat.uniforms.uTexel.value.set(1 / curW, 1 / curH);
+      preMat.uniforms.uThreshold.value = 0.88 - 0.08 * Math.min(1, thermal + strobe * 0.5);
+      renderer.setRenderTarget(downRTs[0]);
       renderer.render(quadScene, cam);
+
+      // 3. Dual-Kawase 降採樣金字塔
+      const levels = tier >= 2 ? 4 : 3;
+      quad.material = downMat;
+      for (let i = 1; i < levels; i++) {
+        const prev = downRTs[i - 1];
+        downMat.uniforms.tSrc.value = prev.texture;
+        downMat.uniforms.uTexel.value.set(1 / prev.width, 1 / prev.height);
+        renderer.setRenderTarget(downRTs[i]);
+        renderer.render(quadScene, cam);
+      }
+
+      // 4. Dual-Kawase 升採樣疊加
+      quad.material = upMat;
+      let src = downRTs[levels - 1];
+      for (let i = levels - 2; i >= 0; i--) {
+        upMat.uniforms.tSrc.value = src.texture;
+        upMat.uniforms.tPrev.value = downRTs[i].texture;
+        upMat.uniforms.uTexel.value.set(1 / src.width, 1 / src.height);
+        upMat.uniforms.uWeight.value = i === 0 ? 0.92 : 0.82;
+        renderer.setRenderTarget(upRTs[i]);
+        renderer.render(quadScene, cam);
+        src = upRTs[i];
+      }
+
+      // 5. 橫向變形鏡頭炫光（Anamorphic Streak，tier 2 開啟）
+      let streakTex = upRTs[0].texture;
+      let streakAmt = 0;
+      if (tier >= 2) {
+        quad.material = streakMat;
+        streakMat.uniforms.tSrc.value = downRTs[1].texture;
+        streakMat.uniforms.uTexel.value.set(1 / downRTs[1].width, 1 / downRTs[1].height);
+        streakMat.uniforms.uPass.value = 0;
+        renderer.setRenderTarget(streakA);
+        renderer.render(quadScene, cam);
+
+        streakMat.uniforms.tSrc.value = streakA.texture;
+        streakMat.uniforms.uTexel.value.set(1 / streakA.width, 1 / streakA.height);
+        streakMat.uniforms.uPass.value = 1;
+        renderer.setRenderTarget(streakB);
+        renderer.render(quadScene, cam);
+        streakTex = streakB.texture;
+        streakAmt = (0.14 + energy * 0.09 + thermal * 0.14 + strobe * 0.16) * showK;
+      }
+
+      // 6. 最終電影色調合成輸出到螢幕（保留透明挖洞）
+      quad.material = compMat;
+      compMat.uniforms.tScene.value = sceneRT.texture;
+      compMat.uniforms.tBloom.value = upRTs[0].texture;
+      compMat.uniforms.tStreak.value = streakTex;
+      compMat.uniforms.uBloomStrength.value = (0.26 + energy * 0.12 + thermal * 0.1 + strobe * 0.1) * showK;
+      compMat.uniforms.uStreakStrength.value = streakAmt;
+      compMat.uniforms.uShow.value = showK;
+      renderer.setRenderTarget(null);
+      renderer.render(quadScene, cam);
+    } finally {
+      renderer.setRenderTarget(null);
+      renderer.toneMapping = prevTM;
+      renderer.autoClear = prevAutoClear;
     }
-
-    // 4. Dual-Kawase 升採樣疊加
-    quad.material = upMat;
-    let src = downRTs[levels - 1];
-    for (let i = levels - 2; i >= 0; i--) {
-      upMat.uniforms.tSrc.value = src.texture;
-      upMat.uniforms.tPrev.value = downRTs[i].texture;
-      upMat.uniforms.uTexel.value.set(1 / src.width, 1 / src.height);
-      upMat.uniforms.uWeight.value = i === 0 ? 0.92 : 0.82;
-      renderer.setRenderTarget(upRTs[i]);
-      renderer.render(quadScene, cam);
-      src = upRTs[i];
-    }
-
-    // 5. 橫向變形鏡頭炫光（Anamorphic Streak，tier 2 開啟）
-    let streakTex = upRTs[0].texture;
-    let streakAmt = 0;
-    if (tier >= 2) {
-      quad.material = streakMat;
-      streakMat.uniforms.tSrc.value = downRTs[1].texture;
-      streakMat.uniforms.uTexel.value.set(1 / downRTs[1].width, 1 / downRTs[1].height);
-      streakMat.uniforms.uPass.value = 0;
-      renderer.setRenderTarget(streakA);
-      renderer.render(quadScene, cam);
-
-      streakMat.uniforms.tSrc.value = streakA.texture;
-      streakMat.uniforms.uTexel.value.set(1 / streakA.width, 1 / streakA.height);
-      streakMat.uniforms.uPass.value = 1;
-      renderer.setRenderTarget(streakB);
-      renderer.render(quadScene, cam);
-      streakTex = streakB.texture;
-      streakAmt = (0.14 + energy * 0.09 + thermal * 0.14 + strobe * 0.16) * showK;
-    }
-
-    // 6. 最終電影色調合成輸出到螢幕（保留透明挖洞）
-    quad.material = compMat;
-    compMat.uniforms.tScene.value = sceneRT.texture;
-    compMat.uniforms.tBloom.value = upRTs[0].texture;
-    compMat.uniforms.tStreak.value = streakTex;
-    compMat.uniforms.uBloomStrength.value = (0.26 + energy * 0.12 + thermal * 0.1 + strobe * 0.1) * showK;
-    compMat.uniforms.uStreakStrength.value = streakAmt;
-    compMat.uniforms.uShow.value = showK;
-    renderer.setRenderTarget(null);
-    renderer.render(quadScene, cam);
-
-    renderer.toneMapping = prevTM;
-    renderer.autoClear = prevAutoClear;
     return true;
   }
 

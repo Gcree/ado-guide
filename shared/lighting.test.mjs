@@ -276,4 +276,12 @@ test("全站通用 video-colors 自動推理：無手寫腳本的歌可自動偵
   assert.equal(redDrop.strobe, 0);
   assert.equal(redDrop.phaser, 0);
   assert.equal(redDrop.prism, 0);
+  // 5. 暫停保留影片主色（不跳回預設藍）；缺漏／NaN luma 不誤切黑場；快轉跳秒不誤觸爆閃
+  const paused = ld.step(st({ songId: "show", t: 11.6, playing: false }), { type: "sing", key: "s1" }, 0, DT, { active: true, c1: "#1ee848", c2: "#80ff9a", luma: 0.45, vivid: true });
+  assert.equal(paused.c1, "#1ee848", "暫停應維持當前影片主色");
+  const nanLuma = ld.step(st({ songId: "show", t: 12.0 }), { type: "lyric", key: "l2" }, 0, DT, { active: true, c1: "#1ee848", c2: "#80ff9a", luma: NaN, vivid: true });
+  assert.equal(nanLuma.blackout, 0, "NaN luma 不應誤觸黑場");
+  ld.step(st({ songId: "show", t: 12.2 }), { type: "lyric", key: "l2" }, 0, DT, { active: true, c1: "#050406", c2: "#050406", luma: 0.015, vivid: false });
+  const seekFwd = ld.step(st({ songId: "show", t: 45.0 }), { type: "sing", key: "s9" }, 0, DT, { active: true, c1: "#ff2244", c2: "#ffffff", luma: 0.85, vivid: true });
+  assert.equal(seekFwd.strobe, 0, "大幅快轉跳秒不應誤觸自動爆閃");
 });

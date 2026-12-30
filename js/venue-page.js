@@ -1367,8 +1367,8 @@
   // 整首歌給 LED 的導播排分鏡（拍點、副歌高潮跟演出時鐘用同一份）；動作名稱、「你在這裡」的座位給 LED 上的字
   function sideSong() {
     if (!v3d || !v3d.setSideSong) return;
-    var x = song.data, live = song.src === "live";
-    v3d.setSideSong(song.show && x ? { lines: song.show.song.lines, beat: live ? null : x.beat, climax: live ? null : x.climax, ballad: x.ballad, dur: song.dur || 0 } : null);
+    var x = song.data;
+    v3d.setSideSong(song.show && x ? { lines: song.show.song.lines, beat: song.show.song.beat, climax: song.show.song.climax, ballad: x.ballad, dur: song.dur || 0 } : null);
   }
   function sideInfo() {
     if (v3d && v3d.setSideInfo) v3d.setSideInfo({ cues: T.cues, youTitle: (T.ui && T.ui.youHere) || "", you: state.seat ? label(state.seat) : "" });
@@ -1698,7 +1698,8 @@
         song.show = SHOW.createShow({ id: x.id, pen: x.pen, beat: liveBeat, climax: liveClimax, ballad: x.ballad, hold: x.hold, lines: lines }, { still: reduce });
         sideSong();
         playBtn.disabled = false;
-        climaxBtn.disabled = liveClimax == null;
+        // 現場版的高潮點為推算供舞台燈光與導播演出使用；「跳到副歌高潮」鈕仍只在有校正秒數的 MV 版啟用
+        climaxBtn.disabled = live || x.climax == null;
         paintDur(); paintTools();
         // 從練習頁按「沉浸」過來：接著練習頁的秒數，打開歌曲設定（按播放才有聲音：瀏覽器不讓剛打開的頁面自己出聲）
         if (startAt != null) {

@@ -165,7 +165,10 @@
       var name = scCue ? scCue.cue : cueName(s, seg);
       var idleIdx = !scCue && name === "idle" && typeof seg.key === "number" ? ((seg.key % IDLE_ACTS.length) + IDLE_ACTS.length) % IDLE_ACTS.length : -1;
       var cue = scCue || (idleIdx >= 0 ? IDLE_ACTS[idleIdx] : CUES[name]);
-      if (lastT != null && t < lastT - 0.05) { lastFlash = -99; lastTick = null; scriptKey = null; prevVidLuma = null; }      // 倒帶
+      if (lastT != null && (t < lastT - 0.05 || t > lastT + 1.5)) {
+        if (t < lastT - 0.05) { lastFlash = -99; scriptKey = null; }
+        lastTick = null; prevVidLuma = null;
+      }      // 倒帶或大幅快轉跳秒時重設拍點與爆閃基準，避免拖曳進度條誤觸頻閃
       lastT = t;
       var key = scCue ? (s.songId + "@" + scCue.t0) : (seg.key != null ? seg.key : seg.type + "@" + (seg.t0 || 0));
       if (key !== segKey) {
@@ -178,11 +181,13 @@
       segT += dt;
       flashHold = Math.max(0, flashHold - dt);
 
-      // 自動從 video-colors 偵測真正的全黑過場（luma < 0.024，不誤殺正常暗場演出）與爆閃（Δluma > 0.24）
-      var vidAuto = !scCue && !paused && !s.ballad && name !== "standby" && vid && vid.active;
+      // 自動從 video-colors 偵測真正的全黑過場（luma < 0.024，不誤殺正常暗場演出）與爆閃（Δluma > 0.24）；
+      // 暫停時保留影片翻色不跳回預設藍，只停用自動黑場與爆閃
+      var vidOn = !scCue && !s.ballad && name !== "standby" && !!(vid && vid.active);
+      var vidAuto = vidOn && !paused;
       var autoBlackout = 0, autoFlash = 0;
-      if (vidAuto) {
-        var vl = clamp(+vid.luma || 0, 0, 1);
+      if (vidAuto && vid.luma != null && Number.isFinite(+vid.luma)) {
+        var vl = clamp(+vid.luma, 0, 1);
         if (vl < 0.024 && !s.climax && name !== "climax") autoBlackout = 1;
         if (prevVidLuma != null && vl - prevVidLuma > 0.24 && !reduce && t - lastFlash >= FLASH_GAP) {
           autoFlash = 1;
@@ -224,7 +229,7 @@
         out.c1 = scCue.c1;
         out.c2 = scCue.c2 || null;
         out.laserCol = scCue.laserCol || null;
-      } else if (vidAuto && vid.vivid && (+vid.luma || 0) > 0.24 && vid.c1) {
+      } else if (vidOn && vid.vivid && vid.luma != null && Number.isFinite(+vid.luma) && +vid.luma > 0.24 && vid.c1) {
         out.c1 = vid.c1;
         out.c2 = vid.c2 || null;
         out.laserCol = (cue.laser > 0.2 ? (vid.c2 || vid.c1) : null);

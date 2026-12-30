@@ -156,7 +156,7 @@ const BLIND_VERT = /* glsl */`
     vec4 mv = viewMatrix * w;
     vD = -mv.z;
     // 燈朝觀眾席微微往下照：正對著的最刺眼，側面、背後看不到什麼
-    vDir = pow(max(0.0, dot(vec3(0.0, -0.25, 0.97), normalize(cameraPosition - w.xyz))), 1.5);
+    vDir = pow(max(1e-4, dot(vec3(0.0, -0.25, 0.97), normalize(cameraPosition - w.xyz))), 1.5);
     mv.xy += position.xy * (aMode < 0.5 ? vec2(uSize * 2.15, uSize * 1.65) : vec2(uSize * 1.75, uSize * 0.72));
     gl_Position = projectionMatrix * mv;
   }`;
@@ -183,7 +183,7 @@ const BLIND_FRAG = /* glsl */`
       float halo = exp(-dot(vP * vec2(2.3, 2.6), vP * vec2(2.3, 2.6)));
       float streak = exp(-abs(vP.y) * 18.0) * exp(-vP.x * vP.x * 3.2);
       float wash = smoothstep(0.05, -0.78, vP.y) * exp(-vP.x * vP.x * 2.8) * (1.0 - smoothstep(-0.45, -1.0, vP.y));
-      float power = pow(uThermal, 1.5) * (0.14 + 0.86 * vDir);
+      float power = pow(max(uThermal, 1e-4), 1.5) * (0.14 + 0.86 * vDir);
       vec3 baseT = tungsten(uThermal);
       col = mix(baseT, vec3(1.0, 0.86, 0.56), bulb * uThermal * 0.65);
       a = bulb * min(1.15, power * 1.65 + uThermal * 0.22) + (halo * 0.48 + streak * 0.28 + wash * 0.24) * power;
@@ -193,7 +193,8 @@ const BLIND_FRAG = /* glsl */`
       gl_FragColor = vec4(col * gain, min(1.0, gain));
     } else {
       // JDC1 混合冷白頻閃條：超高能橫向閃光管＋電光色邊暈
-      float bar = exp(-pow(abs(vP.y) * 8.5, 2.0)) * (1.0 - smoothstep(0.44, 0.58, abs(vP.x)));
+      float by = vP.y * 8.5;
+      float bar = exp(-by * by) * (1.0 - smoothstep(0.44, 0.58, abs(vP.x)));
       float halo = exp(-rr * 4.5);
       col = mix(mix(uStageCol, vec3(0.86, 0.94, 1.0), 0.55), vec3(1.15), bar);
       a = (bar * 1.35 + halo * 0.5) * uStrobe * (0.3 + 0.7 * vDir) * edge * (1.0 - uHouse) * mix(0.45, 1.0, fogK(vD));
@@ -215,12 +216,13 @@ const BACK_FRAG = /* glsl */`
   }
   void main() {
     vec2 p = vec2(vUv.x * 2.0 - 1.0, vUv.y);
-    float shape = exp(-p.x * p.x * 2.8) * smoothstep(0.0, 0.05, p.y) * pow(1.0 - p.y, 1.15) * (1.0 - smoothstep(0.82, 1.0, abs(p.x)));
+    float shape = exp(-p.x * p.x * 2.8) * smoothstep(0.0, 0.05, p.y) * pow(max(1e-4, 1.0 - p.y), 1.15) * (1.0 - smoothstep(0.82, 1.0, abs(p.x)));
     if (shape < 0.004) discard;
     // 從籠子後方中心（Ado 背後）向外發散的丁達爾光柱（God Rays）
     vec2 fromAdo = vec2(p.x * 1.4, p.y - 0.16);
     float ang = atan(fromAdo.x, max(0.04, fromAdo.y));
-    float rays = 0.65 + 0.35 * pow(0.5 + 0.5 * sin(ang * 14.0 + sin(uTime * 0.45) * 0.8), 2.0);
+    float rs = 0.5 + 0.5 * sin(ang * 14.0 + sin(uTime * 0.45) * 0.8);
+    float rays = 0.65 + 0.35 * rs * rs;
     float coreBack = exp(-dot(fromAdo * vec2(2.2, 2.6), fromAdo * vec2(2.2, 2.6)));
     float m = vn(vec2(vUv.x * 5.0 + uTime * 0.06, vUv.y * 3.0 - uTime * 0.16)) * 0.62 + vn(vUv * vec2(11.0, 6.0) - uTime * vec2(0.08, 0.22)) * 0.38;
     vec3 col = mix(uStageCol * 1.25, vec3(1.05, 0.98, 0.94), coreBack * 0.55);
@@ -418,7 +420,7 @@ export function createImmersion({ scene, camera, U, st, front, trussY, zBack, ve
         varying vec2 vUv; varying vec3 vN; varying vec3 vV;
         uniform vec3 uStickCol; uniform float uBoost, uHdr;
         void main() {
-          float ndv = abs(dot(normalize(vN), normalize(vV)));
+          float ndv = clamp(abs(dot(normalize(vN), normalize(vV))), 1e-4, 0.9999);
           // 中心高亮 LED 導光芯＋外層磨砂壓克力飽和色＋菲涅爾玻璃反光邊
           float core = pow(ndv, 2.8);
           float rim = pow(1.0 - ndv, 2.6);
@@ -490,9 +492,10 @@ export function createImmersion({ scene, camera, U, st, front, trussY, zBack, ve
     }
     dust.visible = active && !reduce && tier >= 1;
 
-    // 副歌高潮或噴火自動射出銀テープ（15 秒冷卻，避免連噴）
+    // 副歌高潮或噴火自動射出銀テープ（15 秒冷卻，避免連噴；倒帶重設冷卻）
+    if (s && s.t < lastClimaxFire - 1) lastClimaxFire = -99;
     if (active && s && (s.fire || (s.raise > 0.88 && s.hit > 0.72))) {
-      if (s.t - lastClimaxFire > 15 || confAge > 10.5) {
+      if (s.t - lastClimaxFire > 15 && confAge > 10.5) {
         lastClimaxFire = s.t;
         launchConfetti();
       }

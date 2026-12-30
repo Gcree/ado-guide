@@ -93,7 +93,7 @@ export function createBeams(parent, U, counts, { scale = 1, tier = 2, reduce = f
       void main() {
         vec3 V = normalize(vV), A = normalize(vAxis);
         float c = dot(A, V);
-        float ndv = max(dot(normalize(vN), V), 0.0);
+        float ndv = max(dot(normalize(vN), V), 1e-4);
         // 雙層輪廓：窄光束（uSpread < 0.65，如 Sharpy 剃刀光）收緊外暈並拉高白熱核心銳利度
         float razorK = smoothstep(0.68, 0.36, uSpread);
         float sheath = pow(ndv, mix(1.45, 1.85, razorK));
@@ -160,13 +160,14 @@ export function createBeams(parent, U, counts, { scale = 1, tier = 2, reduce = f
       attribute vec3 aCol; attribute vec4 aDir;
       varying vec2 vP; varying vec3 vCol; varying float vI; varying float vFlare; varying float vD;
       void main() {
+        float I = min(1.6, aDir.w);
+        if (I < 0.01) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
         vec4 c = modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
         float size = length(instanceMatrix[0].xyz);
-        float align = max(0.0, dot(normalize(aDir.xyz), normalize(cameraPosition - c.xyz)));
-        float I = min(1.6, aDir.w);
-        vFlare = pow(align, 8.0) * I;
+        float align = max(0.0, dot(normalize(aDir.xyz + vec3(0.0, -1e-5, 0.0)), normalize(cameraPosition - c.xyz)));
+        float a2 = align * align, a4 = a2 * a2;
+        vFlare = a4 * a4 * I;
         vI = I * (0.38 + 0.62 * align);
-        if (I < 0.01) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
         float grow = 1.0 + 5.2 * vFlare;
         vP = position.xy * 2.0 * grow;
         vCol = aCol;
@@ -185,8 +186,8 @@ export function createBeams(parent, U, counts, { scale = 1, tier = 2, reduce = f
         float edge = 1.0 - smoothstep(0.72, 1.0, r / (1.0 + 5.2 * vFlare));
         float a = (core * 1.15 + halo * 0.55) * vI + exp(-r * 1.35) * vFlare * 0.95;
         if (uTier > 0.5 && vFlare > 0.01) {
-          float ang = atan(vP.y, vP.x);
-          float ray = pow(abs(cos(ang * 3.0)), 44.0) * exp(-r * 0.95);
+          float ang = atan(vP.y, vP.x + 1e-6);
+          float ray = pow(max(abs(cos(ang * 3.0)), 1e-4), 44.0) * exp(-r * 0.95);
           float streak = exp(-abs(vP.y) * 8.5) * exp(-abs(vP.x) * 0.62);
           a += (ray * 0.72 + streak * 0.75) * vFlare;
         }
@@ -233,7 +234,7 @@ export function createBeams(parent, U, counts, { scale = 1, tier = 2, reduce = f
         float a = vCol.a * (body * 0.72 + core * 0.65);
         if (uTier > 1.5) {
           float dir = vGobo.z < 0.0 ? -1.0 : 1.0;
-          float ang = atan(vP.y, vP.x);
+          float ang = atan(vP.y, vP.x + 1e-6);
           float bars = smoothstep(0.16, 0.82, 0.5 + 0.5 * cos(ang * vGobo.x + vGobo.z + uSpin * dir));
           a *= mix(1.0, 0.22 + 1.12 * bars, uGobo * vGobo.y * smoothstep(0.06, 0.32, r));
           if (uPrism > 0.01 && vGobo.y > 0.1) {
@@ -460,7 +461,9 @@ export function createBeams(parent, U, counts, { scale = 1, tier = 2, reduce = f
         len = b.dir.length() * 1.12; b.dir.normalize();
       } else {
         aim(want, b, light.preset, light.sweep, s, apex);
-        b.dir.lerp(want, slew).normalize();
+        b.dir.lerp(want, slew);
+        if (b.dir.lengthSq() < 1e-6) b.dir.copy(want);
+        b.dir.normalize();
       }
       const d = b.dir;
       if (d.y < -.08 && I > .004) {
@@ -481,7 +484,9 @@ export function createBeams(parent, U, counts, { scale = 1, tier = 2, reduce = f
           ry = roofY(hx, hz);
           l = (ry - b.position.y) / d.y;
           hx = b.position.x + d.x * l; hz = b.position.z + d.z * l;
-          const inBounds = !roofBounds || (Math.abs(hx) < roofBounds.x && Math.abs(hz) < roofBounds.z);
+          const inBounds = !roofBounds || (roofBounds.r
+            ? Math.hypot(hx - (roofBounds.cx || 0), hz - (roofBounds.cz || 0)) < roofBounds.r
+            : (Math.abs(hx) < roofBounds.x && Math.abs(hz) < roofBounds.z));
           if (inBounds && l > 4 && l < base * 2.4) {
             len = Math.min(len, l * 1.06);
             if (roofPools < roofCap && pools < POOL_MAX && (i % 2 === 0 || tier >= 2)) {

@@ -40,17 +40,18 @@ export function createFlames(U, specs) {
     fragmentShader: /* glsl */`
       varying vec2 vUv;
       varying float vS;
-      uniform float uFireT, uTime, uHdr;
+      uniform float uFireT, uTime, uHdr, uReduce;
       void main() {
         float life = uFireT - mod(vS, 3.0) * .07;               // 每支錯開一點點噴
         if (life < 0.0 || life > 2.2) discard;
         float h = smoothstep(0.0, .15, life) * (1.0 - smoothstep(1.0, 1.9, life));
         float y = vUv.y / max(h, .01);
         if (y > 1.0) discard;
-        float n = sin(y * 11.0 - uTime * 18.0 + vS * 3.0) * .06 + sin(y * 27.0 - uTime * 29.0 + vS) * .03;
+        float t = uReduce > 0.5 ? 0.0 : uTime;
+        float n = sin(y * 11.0 - t * 18.0 + vS * 3.0) * .06 + sin(y * 27.0 - t * 29.0 + vS) * .03;
         float x = abs(vUv.x - .5 + n * y);
-        float w = mix(.3, .03, pow(y, .8));
-        float a = smoothstep(w, w * .25, x) * pow(1.0 - y, .5) * smoothstep(1.9, 1.2, life + y * .3);
+        float w = mix(.3, .03, pow(max(y, 1e-4), .8));
+        float a = smoothstep(w, w * .25, x) * pow(max(1.0 - y, 1e-4), .5) * smoothstep(1.9, 1.2, life + y * .3);
         vec3 c = mix(vec3(1.0, .93, .72), vec3(1.0, .42, .08), smoothstep(.05, .55, y));
         c = mix(c, vec3(.75, .12, .02), smoothstep(.6, 1.0, y));
         float hdr = mix(1.0, 2.75, uHdr);

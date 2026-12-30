@@ -30,7 +30,7 @@ const WATER_VERT = /* glsl */`
 
 const WATER_FRAG = /* glsl */`
   varying vec2 vUv; varying float vD;
-  uniform vec3 uC1, uC2; uniform float uTime, uWater, uHit, uHdr;
+  uniform vec3 uC1, uC2; uniform float uTime, uWater, uHit, uHdr, uReduce;
   ${FOG}
   float h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
   float noise(vec2 p) {
@@ -39,6 +39,7 @@ const WATER_FRAG = /* glsl */`
   }
   void main() {
     if (uWater <= 0.01) discard;
+    float t = uReduce > 0.5 ? 0.0 : uTime;
     float x = abs(vUv.x - 0.5) * 2.0;
     float h = vUv.y;
     float maxH = 0.25 + 0.75 * uWater;
@@ -46,7 +47,7 @@ const WATER_FRAG = /* glsl */`
     float core = smoothstep(width, width * 0.18, x);
     float topFade = smoothstep(maxH, maxH * 0.55, h);
     float botFade = smoothstep(0.0, 0.08, h);
-    float spray = noise(vec2(vUv.x * 10.0, h * 9.0 - uTime * 7.5)) * 0.65 + noise(vec2(vUv.x * 22.0, h * 18.0 - uTime * 12.0)) * 0.35;
+    float spray = noise(vec2(vUv.x * 10.0, h * 9.0 - t * 7.5)) * 0.65 + noise(vec2(vUv.x * 22.0, h * 18.0 - t * 12.0)) * 0.35;
     float a = core * topFade * botFade * (0.35 + 0.65 * spray) * uWater * 0.85 * mix(0.45, 1.0, fogK(vD));
     vec3 col = mix(mix(uC1, vec3(0.72, 0.92, 1.0), 0.55), vec3(1.15), smoothstep(0.45, 0.95, spray) * 0.72 + uHit * 0.22);
     float hdr = mix(1.0, 1.65, uHdr);
@@ -69,17 +70,17 @@ const LASER_VERT = /* glsl */`
 
 const LASER_FRAG = /* glsl */`
   varying float vT; varying float vD; varying float vAlt; varying float vCore;
-  uniform vec3 uC1, uC2, uLaserCol; uniform float uI, uTime, uHdr, uLaserMix;
+  uniform vec3 uC1, uC2, uLaserCol; uniform float uI, uTime, uHdr, uLaserMix, uReduce;
   ${FOG}
   void main() {
     // 真實同調雷射：極銳利白熱芯＋高飽和電光色邊緣；支援單曲腳本獨立指定雷射色（如猩紅舞台上的冰白幾何雷射網）
     vec3 defCol = mix(uC1 * 1.35, mix(uC2 * 1.35, vec3(0.3, 0.92, 1.0), 0.35), vAlt);
     vec3 scriptCol = mix(uLaserCol * 1.35, vec3(1.12, 1.16, 1.22), vAlt * 0.38);
     vec3 base = mix(defCol, scriptCol, uLaserMix);
-    float core = pow(clamp(vCore, 0.0, 1.0), 2.2);
+    float core = pow(max(clamp(vCore, 0.0, 1.0), 1e-4), 2.2);
     vec3 col = mix(base, vec3(1.15, 1.18, 1.25), core * 0.65);
-    float shimmer = 0.86 + 0.14 * sin(vT * 38.0 - uTime * 14.0 + vAlt * 6.28);
-    float a = uI * (0.45 + 0.85 * core) * shimmer * pow(1.0 - vT, 1.05) * smoothstep(0.0, 0.015, vT) * mix(0.45, 1.0, fogK(vD));
+    float shimmer = uReduce > 0.5 ? 0.93 : (0.86 + 0.14 * sin(vT * 38.0 - uTime * 14.0 + vAlt * 6.28));
+    float a = uI * (0.45 + 0.85 * core) * shimmer * pow(max(1e-4, 1.0 - vT), 1.05) * smoothstep(0.0, 0.015, vT) * mix(0.45, 1.0, fogK(vD));
     float gain = mix(min(0.95, a), min(3.2, a * 2.35), uHdr);
     gl_FragColor = vec4(col * gain, min(1.0, gain));
     #include <colorspace_fragment>
@@ -99,19 +100,22 @@ const SHEET_VERT = /* glsl */`
 
 const SHEET_FRAG = /* glsl */`
   varying vec2 vUv; varying float vD; varying float vAlt;
-  uniform vec3 uC1, uC2, uLaserCol; uniform float uI, uTime, uHdr, uLaserMix;
+  uniform vec3 uC1, uC2, uLaserCol; uniform float uI, uTime, uHdr, uLaserMix, uReduce;
   ${FOG}
   void main() {
     // 扇形幾何（底邊窄、上邊展開）：vUv.y = 0 在發射端，1 在遠端
+    float t = uReduce > 0.5 ? 0.0 : uTime;
     float spread = mix(0.06, 1.0, vUv.y);
     float x = (vUv.x - 0.5) * 2.0;
     if (abs(x) > spread) discard;
     float nx = x / max(spread, 0.01);
     float edge = 1.0 - smoothstep(0.75, 1.0, abs(nx));
     // 高頻掃描雷射光線紋（多道細射線在薄霧扇面中閃動）
-    float rays = pow(0.5 + 0.5 * sin(nx * 28.0 + uTime * (1.8 + vAlt) + vAlt * 4.0), 4.0);
-    float fine = pow(0.5 + 0.5 * sin(nx * 74.0 - uTime * 3.6), 6.0);
-    float fall = smoothstep(0.0, 0.04, vUv.y) * pow(1.0 - vUv.y, 1.25);
+    float r1 = 0.5 + 0.5 * sin(nx * 28.0 + t * (1.8 + vAlt) + vAlt * 4.0), r1_2 = r1 * r1;
+    float rays = r1_2 * r1_2;
+    float f1 = 0.5 + 0.5 * sin(nx * 74.0 - t * 3.6), f1_2 = f1 * f1;
+    float fine = f1_2 * f1_2 * f1_2;
+    float fall = smoothstep(0.0, 0.04, vUv.y) * pow(max(1e-4, 1.0 - vUv.y), 1.25);
     vec3 defCol = mix(uC1 * 1.3, mix(uC2, vec3(0.25, 0.95, 1.0), 0.4), vAlt * 0.5);
     vec3 base = mix(defCol, uLaserCol * 1.28, uLaserMix);
     vec3 col = mix(base, vec3(1.15), fine * 0.55);
@@ -223,7 +227,7 @@ export function buildBalloonTrack({ venue, front, zBack }) {
   };
 }
 
-export function createVenueFx({ scene, stage, U, st, mainScreen, cagePos, front, trussY, zBack, venue, seats = [], fxCfg = {}, roofY = null, mobile = false, reduce = false, silhouetteTex, glowTex }) {
+export function createVenueFx({ scene, stage, U, st, mainScreen, cagePos, front, trussY, zBack, venue, seats = [], fxCfg = {}, roofY = null, roofBounds = null, mobile = false, reduce = false, silhouetteTex, glowTex }) {
   const cfg = fxCfg || {};
   const root = new Group();
   scene.add(root);
@@ -480,20 +484,35 @@ export function createVenueFx({ scene, stage, U, st, mainScreen, cagePos, front,
             dummy.updateMatrix();
             laserMesh.setMatrixAt(i, dummy.matrix);
             if (dotMesh && roofY) {
-              // 算雷射軸線（區域 -Y 經旋轉後）打到巨蛋屋頂的落點
+              // 算雷射軸線（區域 -Y 經旋轉後）打到巨蛋屋頂的落點（二次迭代＋邊界檢查，超界時歸零避免留在 (0,0,0)）
               const dx = -dummy.matrix.elements[4], dy = -dummy.matrix.elements[5], dz = -dummy.matrix.elements[6];
+              let placed = false;
               if (dy > 0.08) {
                 let ry = roofY(ld.x, ld.z + 35);
                 let l = Math.min(130, Math.max(10, (ry - ld.y) / dy));
-                const hx = ld.x + dx * l, hz = ld.z + dz * l;
+                let hx = ld.x + dx * l, hz = ld.z + dz * l;
                 ry = roofY(hx, hz);
-                dummy.position.set(hx, ry - 0.25, hz);
-                dummy.rotation.set(0, 0, 0);
-                dummy.scale.setScalar(1.0 + hit * 0.5);
+                l = Math.min(130, Math.max(10, (ry - ld.y) / dy));
+                hx = ld.x + dx * l; hz = ld.z + dz * l;
+                const inBounds = !roofBounds || (roofBounds.r
+                  ? Math.hypot(hx - (roofBounds.cx || 0), hz - (roofBounds.cz || 0)) < roofBounds.r
+                  : (Math.abs(hx) < roofBounds.x && Math.abs(hz) < roofBounds.z));
+                if (inBounds) {
+                  dummy.position.set(hx, roofY(hx, hz) - 0.25, hz);
+                  dummy.rotation.set(0, 0, 0);
+                  dummy.scale.setScalar(1.0 + hit * 0.5);
+                  dummy.updateMatrix();
+                  dotMesh.setMatrixAt(i, dummy.matrix);
+                  placed = true;
+                }
+              }
+              if (!placed) {
+                dummy.position.set(0, -999, 0);
+                dummy.scale.setScalar(0);
                 dummy.updateMatrix();
                 dotMesh.setMatrixAt(i, dummy.matrix);
-                dummy.scale.set(1, 1, 1);
               }
+              dummy.scale.set(1, 1, 1);
             }
           }
           laserMesh.instanceMatrix.needsUpdate = true;

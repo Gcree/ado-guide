@@ -652,25 +652,27 @@ const FRAG = /* glsl */`
   float inside(vec2 q) { return step(0.0, q.x) * step(q.x, 1.0) * step(0.0, q.y) * step(q.y, 1.0); }
   // 貼圖照比例放進這塊（contain）、填滿（cover）；unCover 是反過來
   vec2 fitIn(vec2 uv, float a, float ta) { vec2 p = uv - .5; if (a > ta) p.x *= a / ta; else p.y *= ta / a; return p + .5; }
+  float sq(float x) { return x * x; }
   vec2 fitCover(vec2 uv, float a, float ta) { vec2 p = uv - .5; if (a > ta) p.y *= ta / a; else p.x *= a / ta; return p + .5; }
   vec2 unCover(vec2 q, float a, float ta) { vec2 p = q - .5; if (a > ta) p.y /= ta / a; else p.x /= a / ta; return p + .5; }
 
   // 平常的 LED 畫面：深邃黑曜石舞台基底＋建築感斜向流動光幕＋呼吸地平線＋控台刻度線（世界座標，相鄰板子連成一整面）
   vec3 flow() {
     vec2 p = vW.xy - uCen;
-    float t = uTime * (uReduce > 0.5 ? 0.25 : 1.0);
+    float t = uReduce > 0.5 ? 0.0 : uTime;
     vec3 pri = stagePrimary();
     vec3 acc = mix(uC2, vec3(0.88, 0.96, 1.0), 0.45);
     float n1 = noise(p * 0.13 + vec2(t * 0.16, -t * 0.09));
     float n2 = noise(p * 0.28 + vec2(n1 * 1.1 - t * 0.12, n1 * 0.9 + t * 0.15));
     float silk = smoothstep(0.3, 0.86, n1 * 0.52 + n2 * 0.48);
     float contour = smoothstep(0.56, 0.62, n2) * smoothstep(0.71, 0.63, n2);
-    float horizon = exp(-pow((p.y * 0.13 + sin(p.x * 0.11 - t * 0.52) * 0.65), 2.0) * 4.2);
+    float horizon = exp(-sq(p.y * 0.13 + sin(p.x * 0.11 - t * 0.52) * 0.65) * 4.2);
+    float h2 = horizon * horizon;
     // 極細建築格線（世界座標 2m 間隔）增加巨型舞台工程感
     vec2 gLine = abs(fract(p * 0.5) - 0.5);
     float grid = smoothstep(0.492, 0.475, max(gLine.x, gLine.y));
     vec3 c = vec3(0.005, 0.009, 0.018) + pri * (silk * 0.18 + horizon * 0.34 + (1.0 - grid) * 0.045);
-    c += acc * (contour * 0.42 + pow(horizon, 4.0) * (0.35 + uHit * 0.55 + uRaise * 0.35));
+    c += acc * (contour * 0.42 + h2 * h2 * (0.35 + uHit * 0.55 + uRaise * 0.35));
     c = mix(c, vec3(1.0, 0.38, 0.1), uFireK * 0.65);
     return c * (0.68 + uHit * 0.42 + uRaise * 0.32 + uFireK * 0.48);
   }
@@ -681,13 +683,13 @@ const FRAG = /* glsl */`
   //   4 對稱立體聲波頻譜＋峰值白點（Spectrum Telemetry）
   vec3 vj(float k, vec2 g) {
     vec2 p = (g - .5) * vec2(uGAsp, 1.0);
-    float t = uTime * (uReduce > .5 ? .2 : 1.0), hit = uReduce > .5 ? 0.0 : uHit;
+    float t = uReduce > .5 ? 0.0 : uTime, hit = uReduce > .5 ? 0.0 : uHit;
     float sw = uReduce > .5 ? 0.0 : uSwing;
     vec3 pri = stagePrimary();
     vec3 c1 = mix(palAt(uColIdx), pri, 0.68);
     vec3 c2 = mix(palAt(uColIdx + 1.0), vec3(0.92, 0.97, 1.0), 0.48);
     vec3 bg = vec3(0.004, 0.007, 0.016), c = bg;
-    float r = length(p) + 1e-3, a = atan(p.y, p.x);
+    float r = length(p) + 1e-3, a = atan(p.y, p.x + 1e-6);
     if (k < .5) {
       // 0: Kinetic Strobe Monoliths — grandMA3 Wings=2 中心對稱頻閃建築光柱＋白熱頂緣
       float cols = max(6.0, floor(8.0 * uGAsp + 4.0));
@@ -699,7 +701,7 @@ const FRAG = /* glsl */`
       float hCol = 0.28 + 0.62 * (0.4 + 0.6 * wingWave + 0.22 * sin(cx * 1.7 + t * 2.4));
       float yDist = abs(g.y - 0.5) * 2.0;
       float body = smoothstep(hCol, hCol - 0.14, yDist);
-      float cap = exp(-pow((yDist - hCol) * 36.0, 2.0));
+      float cap = exp(-sq((yDist - hCol) * 36.0));
       float strobe = step(0.68, h11(cx * 4.3 + floor(sw * 2.0))) * hit;
       float scan = 0.82 + 0.18 * step(0.4, fract(g.y * 36.0 - t * 2.5));
       c += c1 * bar * body * scan * (0.28 + wingWave * 0.82);
@@ -721,8 +723,8 @@ const FRAG = /* glsl */`
       vec2 zUv = p / max(0.14, r);
       float depth = fract(0.65 / max(0.08, r) - sw * 0.28 - t * 0.35);
       float boxR = max(abs(p.x / max(uGAsp * 0.5, 0.35)), abs(p.y * 2.0));
-      float frames = exp(-pow((fract(log(max(0.05, boxR)) * 1.9 - sw * 0.35 - t * 0.3) - 0.5) * 18.0, 2.0));
-      float spokes = exp(-pow(sin(a * 6.0 + sin(t * 0.4) * 0.4) * 14.0, 2.0)) * smoothstep(0.06, 0.28, r);
+      float frames = exp(-sq((fract(log(max(0.05, boxR)) * 1.9 - sw * 0.35 - t * 0.3) - 0.5) * 18.0));
+      float spokes = exp(-sq(sin(a * 6.0 + sin(t * 0.4) * 0.4) * 14.0)) * smoothstep(0.06, 0.28, r);
       c += c1 * (frames * 0.65 + spokes * 0.42) * smoothstep(0.05, 0.35, r) * (0.7 + hit * 0.65);
       c += c2 * frames * depth * 0.55 * smoothstep(0.12, 0.55, r);
       for (int i = 0; i < 4; i++) {
@@ -737,12 +739,14 @@ const FRAG = /* glsl */`
       c += c1 * exp(-abs(g.y - 0.16) * 20.0) * (0.28 + hit * 0.52);
     } else if (k < 3.5) {
       // 3: Climax Eclipse Nova — 暗黑日蝕核心＋雙層反向旋轉放射光束＋節拍擴散衝擊波環
-      float rays1 = pow(0.5 + 0.5 * cos(a * 14.0 - t * 2.1), 10.0) * exp(-r * 0.88);
-      float rays2 = pow(0.5 + 0.5 * cos(a * 7.0 + t * 1.3), 16.0) * exp(-r * 0.58);
+      float rc1 = 0.5 + 0.5 * cos(a * 14.0 - t * 2.1), rc1_2 = rc1 * rc1, rc1_4 = rc1_2 * rc1_2;
+      float rays1 = rc1_4 * rc1_4 * rc1_2 * exp(-r * 0.88);
+      float rc2 = 0.5 + 0.5 * cos(a * 7.0 + t * 1.3), rc2_2 = rc2 * rc2, rc2_4 = rc2_2 * rc2_2, rc2_8 = rc2_4 * rc2_4;
+      float rays2 = rc2_8 * rc2_8 * exp(-r * 0.58);
       float ringPh = fract(sw * 0.5);
-      float shock = exp(-pow((r - ringPh * 1.15) * 26.0, 2.0)) * (1.0 - ringPh);
+      float shock = exp(-sq((r - ringPh * 1.15) * 26.0)) * (1.0 - ringPh);
       float eclipse = smoothstep(0.075, 0.11, r);
-      float corona = exp(-pow((r - 0.11) * 22.0, 2.0));
+      float corona = exp(-sq((r - 0.11) * 22.0));
       c += (c1 * rays1 * (0.95 + hit * 1.15) + c2 * rays2 * 0.9) * eclipse;
       c += c2 * (corona * (1.1 + hit * 1.25) + shock * 1.25);
       c += vec3(1.0, 0.44, 0.14) * uFireK * (0.38 + rays1 * 0.9 + corona * 0.8);
@@ -752,13 +756,14 @@ const FRAG = /* glsl */`
       float bi = floor(g.x * bands), bf = fract(g.x * bands);
       float bMask = smoothstep(0.12, 0.24, bf) * smoothstep(0.88, 0.76, bf);
       float sym = abs((bi + 0.5) / bands - 0.5) * 2.0;
-      float env = 0.16 + 0.62 * pow(0.5 + 0.5 * sin(sym * 9.0 - sw * 1.5 - t * 2.2), 2.0) * (1.0 - sym * 0.45);
+      float envS = 0.5 + 0.5 * sin(sym * 9.0 - sw * 1.5 - t * 2.2);
+      float env = 0.16 + 0.62 * envS * envS * (1.0 - sym * 0.45);
       env += 0.24 * h11(bi * 2.7 + floor(sw * 2.0)) * (0.45 + 0.55 * hit);
       env = clamp(env * (0.72 + hit * 0.45 + uRaise * 0.25), 0.08, 0.92);
       float ySym = abs(g.y - 0.5) * 2.0;
       float segs = smoothstep(0.14, 0.34, fract(ySym * 14.0));
       float fill = step(ySym, env) * segs;
-      float peak = exp(-pow((ySym - min(0.95, env + 0.055)) * 42.0, 2.0));
+      float peak = exp(-sq((ySym - min(0.95, env + 0.055)) * 42.0));
       c += mix(c1, c2, ySym) * bMask * fill * (0.85 + hit * 0.65);
       c += c2 * bMask * peak * 1.35;
       // 上下極細刻度線（導播時間碼視覺感）
@@ -794,7 +799,8 @@ const FRAG = /* glsl */`
     float cornerBox = (1.0 - step(0.031, min(bDist.x, bDist.y))) * step(max(bDist.x, bDist.y), 0.095) * inM;
     c = mix(c, vec3(0.9, 0.95, 1.0), cornerBox * 0.32);
     vec2 recP = (uv - vec2(0.065, 0.945)) * vec2(uAsp, 1.0);
-    float recDot = smoothstep(0.013, 0.008, length(recP)) * (0.55 + 0.45 * sin(uTime * 4.5));
+    float recBlink = uReduce > 0.5 ? 0.85 : (0.55 + 0.45 * sin(uTime * 4.5));
+    float recDot = smoothstep(0.013, 0.008, length(recP)) * recBlink;
     c = mix(c, vec3(1.0, 0.16, 0.18), recDot * 0.85);
     if (uYou.w > .5) {
       vec2 f = unCover(uYou.xy, uAsp, uCrowdAsp);
@@ -804,7 +810,7 @@ const FRAG = /* glsl */`
       c *= mix(1.0, .45, (1.0 - inBox) * k);
       float edge = step(.86, max(d.x, d.y)) * inBox * step(.55, min(d.x, d.y));
       vec3 amber = vec3(1.0, .78, .25);
-      c = mix(c, amber * (1.1 + .4 * sin(uTime * 8.0)), edge * smoothstep(.2, .6, k));
+      c = mix(c, amber * (uReduce > 0.5 ? 1.15 : (1.1 + .4 * sin(uTime * 8.0))), edge * smoothstep(.2, .6, k));
       // 標籤：框的正上方（太上面就放下面）
       float th = .065, tw = th * uYouAsp / uAsp;
       vec2 tc = vec2(clamp(f.x, tw * .5 + .02, 1.0 - tw * .5 - .02), f.y + h0 + th * .75);
@@ -836,7 +842,7 @@ const FRAG = /* glsl */`
         float kk = kb + float(i), Ak = Aj + (kk - uBeatX) * uBeatP / uSpan * (As - Aj);
         if (Ak > As) break;
         float bar = mod(kk, 4.0) < .5 ? 1.0 : .35;
-        col += c2 * bar * .25 * exp(-pow((A - Ak) * 180.0, 2.0));
+        col += c2 * bar * .25 * exp(-sq((A - Ak) * 180.0));
       }
     }
     float R = min(Bl / 3.0 * .34, (As - Aj) * .1), hitK = 0.0;
@@ -866,10 +872,10 @@ const FRAG = /* glsl */`
       vec3 nb = mix(vec3(.02, .025, .05), nc * .35, .7) * (kind > 1.5 && kind < 2.5 ? .4 : 1.0);
       col = mix(col, nb, disc * fade);
       col = mix(col, ic.rgb, ic.a * disc * fade);
-      col += nc * ring * fade * 1.3 + nc * exp(-pow(d / R - 1.0, 2.0) * 6.0) * .25 * fade;
+      col += nc * ring * fade * 1.3 + nc * exp(-sq(d / R - 1.0) * 6.0) * .25 * fade;
     }
     // 判定線
-    float jl = exp(-pow((A - Aj) * 120.0, 2.0));
+    float jl = exp(-sq((A - Aj) * 120.0));
     col += mix(c1, vec3(1.0), .35 + hitK * .5) * jl * (.8 + hitK * 2.0);
     col += c1 * hitK * .25 * exp(-abs(A - Aj) * 12.0);
     // 直的螢幕：最上面一條放提示大字
@@ -894,7 +900,7 @@ const FRAG = /* glsl */`
     // 換句瞬間一道斜切電光掃過背景
     float el0 = uLyT.x;
     if (el0 < 0.65 && uReduce < 0.5) {
-      float slash = exp(-pow((uv.x * 0.8 + uv.y * 0.5 - el0 * 2.1 + 0.2) * 18.0, 2.0)) * (1.0 - el0 / 0.65);
+      float slash = exp(-sq((uv.x * 0.8 + uv.y * 0.5 - el0 * 2.1 + 0.2) * 18.0)) * (1.0 - el0 / 0.65);
       bg += c2 * slash * 0.55;
     }
     bg *= .88 + uHit * .28;
@@ -931,9 +937,10 @@ const FRAG = /* glsl */`
     float fill = clamp(el / (du * .92) * N - k, 0.0, 1.0);
     float e = clamp((el - du + .25) / .35, 0.0, 1.0) * step(el, 98.0);
     float a = r, s = 1.0;
+    float ir = max(0.0, 1.0 - r), ir3 = ir * ir * ir;
     if (uReduce > .5 || style > 2.5) { a = r; }
-    else if (style < .5) { s = r < 1.0 ? mix(.15, 1.0, 1.0 - pow(1.0 - r, 3.0)) * (1.0 + .12 * sin(r * 3.1416)) : 1.0; }
-    else if (style < 1.5) { L.y += (1.0 - (1.0 - pow(1.0 - r, 3.0))) * 1.0; a = step(.01, r); }
+    else if (style < .5) { s = r < 1.0 ? mix(.15, 1.0, 1.0 - ir3) * (1.0 + .12 * sin(r * 3.1416)) : 1.0; }
+    else if (style < 1.5) { L.y += ir3; a = step(.01, r); }
     else { L.x += (h21(vec2(k, floor(uTime * 24.0))) - .5) * .45 * (1.0 - r); a = step(h21(vec2(k * 3.1, floor(uTime * 30.0))), r * 1.4); }
     if (uReduce < .5) { L += vec2(h11(k) - .5, h11(k + 7.0) - .9) * e * .9; s *= 1.0 - e * .4; }
     a *= 1.0 - e;
@@ -979,7 +986,7 @@ const FRAG = /* glsl */`
         float e = vUv.x * .7 + vUv.y * .3, x = t * 1.25 - .1;
         vec3 a = content(uModeA, uVjA, vUv, g);
         c = e < x ? c : a;
-        c += mix(stagePrimary(), vec3(1.0), 0.45) * exp(-pow((e - x) * 64.0, 2.0)) * 1.45 * (uScreen > .5 ? uLvl : .68);
+        c += mix(stagePrimary(), vec3(1.0), 0.45) * exp(-sq((e - x) * 64.0)) * 1.45 * (uScreen > .5 ? uLvl : .68);
       } else c = mix(content(uModeA, uVjA, vUv, g), c, t);
     }
 
@@ -1013,7 +1020,7 @@ const FRAG = /* glsl */`
     }
 
     // 斜角觀看的 LED 百葉壓暗（真實百葉在極斜視角會稍微吃掉亮度）
-    float ndv = abs(dot(normalize(vN), normalize(vV)));
+    float ndv = clamp(abs(dot(normalize(vN), normalize(vV))), 1e-4, 0.9999);
     float viewK = 0.68 + 0.32 * pow(ndv, 0.48);
     c *= viewK;
 
@@ -1026,10 +1033,8 @@ const FRAG = /* glsl */`
     // 螢幕最外緣 1.2% 壓暗嵌入暗黑鋁框內凹槽（bezel shadow reveal）
     c *= smoothstep(0.0, .014, borderEdge);
 
-    // 關鍵 HDR 線性轉換：把 sRGB 設計的 LED 畫面轉進線性 HDR 空間，黑底更沉、亮字與高潮光爆觸發真泛光！
-    if (uHdr > 0.5) {
-      c = pow(max(c, vec3(0.0)), vec3(2.15)) * (1.18 + uStrobeK * 0.35);
-    }
+    // 統一線性色域轉換（HDR 與 SDR 皆經 colorspace_fragment 輸出 sRGB，確保待機／並排／無 Bloom 裝置與 HDR 模式同樣深黑銳利）
+    c = pow(max(c, vec3(1e-5)), vec3(2.15)) * (uHdr > 0.5 ? (1.18 + uStrobeK * 0.35) : 1.0);
     gl_FragColor = vec4(c, 1.0);
     #include <colorspace_fragment>
   }`;

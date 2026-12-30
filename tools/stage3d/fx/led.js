@@ -16,42 +16,46 @@ export function lipMaterial(U) {
     fragmentShader: /* glsl */`
       varying float vX;
       uniform vec3 uC1, uC2, uC3, uStageCol, uBarAccent;
-      uniform float uTime, uSwing, uHit, uRaise, uMono, uBarMode, uBarHalfW, uStrobeK, uWarmHeat, uHouse, uBlackout, uHdr;
+      uniform float uTime, uSwing, uHit, uRaise, uMono, uBarMode, uBarHalfW, uStrobeK, uWarmHeat, uHouse, uBlackout, uHdr, uReduce;
       vec3 hue(float h) { return clamp(abs(mod(h * 6.0 + vec3(0.0, 4.0, 2.0), 6.0) - 3.0) - 1.0, 0.0, 1.0); }
       void main() {
+        float t = uReduce > 0.5 ? 0.0 : uTime;
+        float sw = uReduce > 0.5 ? 0.0 : uSwing;
         float seg = floor(vX / .5), f = fract(vX / .5);
         float gap = smoothstep(.0, .09, f) * smoothstep(1.0, .91, f);
         float nx = clamp(abs(vX) / max(uBarHalfW, 1.0), 0.0, 1.0);
         vec3 c; float lvl;
         if (uHouse > 0.85 || uBarMode < 0.5) {
           // 0. 經典流動手燈色帶（待機／抒情）
-          float ph = fract(seg * .035 - uTime * .22);
+          float ph = fract(seg * .035 - t * .22);
           vec3 pen = ph < .3333 ? mix(uC1, uC2, ph * 3.0) : ph < .6667 ? mix(uC2, uC3, ph * 3.0 - 1.0) : mix(uC3, uC1, ph * 3.0 - 2.0);
-          c = mix(pen, hue(fract(seg * .025 - uTime * .1)), uMono);
-          float chase = .55 + .45 * pow(.5 + .5 * sin(seg * .55 - uTime * 3.2), 6.0);
+          c = mix(pen, hue(fract(seg * .025 - t * .1)), uMono);
+          float cs = .5 + .5 * sin(seg * .55 - t * 3.2);
+          float cs2 = cs * cs;
+          float chase = .55 + .45 * cs2 * cs2 * cs2;
           lvl = chase * (.45 + uHit * .55 + uRaise * .3) * (1.0 - uBlackout * .96);
         } else if (uBarMode > 3.5) {
           // 4. 硬黑場招牌細紅水平像素線（That Band 0:42）：全場漆黑只留幾段低調赤紅餘火
           float sparseSeg = step(0.55, fract(sin(seg * 12.9898) * 43758.5453));
-          float pulse = 0.72 + 0.28 * sin(uTime * 2.4 + seg * 0.7);
+          float pulse = 0.72 + 0.28 * sin(t * 2.4 + seg * 0.7);
           c = mix(uStageCol, vec3(1.0, 0.08, 0.12), 0.65);
           lvl = sparseSeg * pulse * 0.68;
         } else if (uBarMode < 1.5) {
           // 1. 紅白／主副色交錯像素追逐（That Band 0:22 舞台前緣條燈）
-          float beatStep = floor(uSwing * 2.0);
+          float beatStep = floor(sw * 2.0);
           float alt = mod(seg + beatStep, 2.0);
-          float activeCell = step(0.35, fract((seg * 0.22 - uSwing * 0.55)));
+          float activeCell = step(0.35, fract((seg * 0.22 - sw * 0.55)));
           c = mix(uStageCol * 1.2, uBarAccent * 1.15, alt);
           lvl = (0.28 + 0.95 * activeCell) * (0.65 + uHit * 0.55);
         } else if (uBarMode < 2.5) {
           // 2. grandMA3 Wings=2 中心對稱外擴像素波（從 Ado 籠子正前方往兩翼奔流）
-          float ph = fract(uSwing * 0.5 - nx * 2.4);
+          float ph = fract(sw * 0.5 - nx * 2.4);
           float wave = ph < 0.34 ? sin((ph / 0.34) * 3.14159265) : 0.0;
           c = mix(uStageCol * 1.25, uBarAccent * 1.25, wave * 0.72);
           lvl = 0.26 + wave * 1.15 + uHit * 0.38;
         } else {
           // 3. GLP JDC1 混合白熱頻閃條＋高飽和 RGB 底板
-          float ph = fract(uSwing * 1.0 - nx * 3.0);
+          float ph = fract(sw * 1.0 - nx * 3.0);
           float pulse = ph < 0.4 ? 1.0 : 0.28;
           c = mix(uStageCol * 1.25, vec3(1.18, 1.2, 1.25), clamp(uStrobeK * 0.92 + uWarmHeat * 0.25 + pulse * 0.35, 0.0, 1.0));
           lvl = (0.55 + pulse * 0.75 + uStrobeK * 1.35 + uHit * 0.45);
@@ -84,6 +88,7 @@ export function parMaterial(U, n, size) {
         vec3 c = mix(mod(seg, 2.0) < 1.0 ? uC1 : uC2, vec3(1.0), .25);
         float a = (disc * (.35 + .65 * dots) + exp(-r * r * 30.0) * .35) * k;
         gl_FragColor = vec4(c, a);
+        #include <colorspace_fragment>
       }`
   });
 }

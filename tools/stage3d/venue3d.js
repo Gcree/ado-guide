@@ -302,10 +302,11 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
       void main() {
         float x = (vUv.x - 0.5) * 2.0, z = vUv.y;
         // 矩形主螢幕面光源（RectArea）在濕黑地板上拉出的寬平鏡面反射帶（靠後緣最亮、往前平滑衰減）
-        float screenRect = (1.0 - smoothstep(0.28, 0.54, abs(x))) * smoothstep(0.0, 0.14, z) * pow(1.0 - z, 1.15);
+        float screenRect = (1.0 - smoothstep(0.28, 0.54, abs(x))) * smoothstep(0.0, 0.14, z) * pow(max(1e-4, 1.0 - z), 1.15);
         // 中央籠子與主螢幕的拉長核心倒影＋兩側副螢幕光帶＋細微舞台接縫紋理
         float center = exp(-x * x * 5.2) * smoothstep(0.0, 0.15, z) * (1.0 - smoothstep(0.55, 1.0, z));
-        float wings = (exp(-pow((abs(x) - 0.64) * 3.4, 2.0)) * 0.55) * smoothstep(0.05, 0.25, z) * (1.0 - smoothstep(0.65, 1.0, z));
+        float wx2 = (abs(x) - 0.64) * 3.4;
+        float wings = (exp(-wx2 * wx2) * 0.55) * smoothstep(0.05, 0.25, z) * (1.0 - smoothstep(0.65, 1.0, z));
         float micro = 0.84 + 0.16 * sin(vUv.x * 160.0) * sin(vUv.y * 55.0 + uTime * 0.2);
         vec3 screenCol = mix(uStageCol * 1.18, uVidCol * 1.25, uVidMix * 0.65);
         vec3 col = mix(screenCol, uC2, wings * 0.42);
@@ -403,6 +404,7 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
   const sectionSigns = buildSectionSigns({ scene, venue, seats, behind, big, U });
   U.uFog.value = 0.011;                                         // 場館大：80 公尺外的燈剩四成
   U.uCen.value = [0, 7];
+  U.uReduce.value = reduce ? 1 : 0;
   // 舞台前緣像素燈條矩陣（GLP X4 Bar 20 / JDC1 風格，fx/led.js）
   const lipMat = lipMaterial(U);
   lipMat.uniforms.uBarHalfW.value = st.w * 0.5;
@@ -464,7 +466,7 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
       uniform vec3 uC1, uC2, uVidCol; uniform float uHit, uRaise, uFireK, uHouse, uVidMix, uVidLuma;
       void main() {
         vec2 p = vec2((vUv.x - 0.5) * 2.0, vUv.y);
-        float glow = exp(-p.x * p.x * 2.2) * pow(1.0 - p.y, 1.85) * smoothstep(0.0, 0.08, p.y);
+        float glow = exp(-p.x * p.x * 2.2) * pow(max(1e-4, 1.0 - p.y), 1.85) * smoothstep(0.0, 0.08, p.y);
         vec3 baseCol = mix(uC1, uC2, smoothstep(0.15, 0.85, vUv.x));
         vec3 col = mix(baseCol, uVidCol, uVidMix * 0.85);
         col = mix(col, vec3(1.0, 0.44, 0.12), uFireK * 0.72);
@@ -534,7 +536,7 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
               float gx = smoothstep(0.76, 0.96, abs(cos(vUv.x * 3.14159 * 72.0)));
               float gy = smoothstep(0.78, 0.96, abs(cos(vUv.y * 3.14159 * 28.0)));
               float grid = max(gx, gy);
-              float rim = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 1.35);
+              float rim = pow(max(1e-4, 1.0 - abs(dot(normalize(vN), normalize(vV)))), 1.35);
               float topGlow = smoothstep(0.18, 0.88, vUv.y);
               vec3 showCol = mix(uC1, uC2, smoothstep(0.15, 0.85, vUv.y) + 0.15 * sin(vUv.x * 6.283 + uTime * 0.7));
               showCol = mix(showCol, vec3(1.0, 0.45, 0.18), uFireK * 0.65);
@@ -603,7 +605,7 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
         ${BEAM_GLSL}
         void main() {
           vec3 V = normalize(vV);
-          float c = dot(normalize(vAxis), V), ndv = max(dot(normalize(vN), V), 0.0);
+          float c = dot(normalize(vAxis), V), ndv = max(dot(normalize(vN), V), 1e-4);
           float profile = pow(ndv, 1.5) * 0.6 + pow(ndv, 4.4) * 0.9;
           float fall = (1.0 - smoothstep(0.74, 1.0, vT)) * smoothstep(0.0, 0.06, vT) / (1.0 + vT * vT * 2.2);
           float a = uI * 1.35 * profile * fall * hazePhase(c) * axialFade(c);
@@ -761,11 +763,11 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
       podRigs.push(partMatrix(px, py + 0.35, (pz + front - 0.3) / 2, 0.22, 0.24, armLen));
     }
   }
-  // 露天體育場的前緣桁架兩端加落地立柱支撐到舞台兩角
+  // 露天體育場的前緣桁架兩端加落地立柱支撐到場地地面（位於舞台寬度外側 st.w/2 + 0.4，需落地到 y = 0）
   if (roof.open) {
-    const legH = TRUSS_Y + 0.35 - st.h;
+    const legH = TRUSS_Y + 0.35;
     for (const sgn of [-1, 1]) {
-      podRigs.push(partMatrix(sgn * (st.w / 2 + 0.4), st.h + legH / 2, front - 0.3, 0.38, legH, 0.38));
+      podRigs.push(partMatrix(sgn * (st.w / 2 + 0.4), legH / 2, front - 0.3, 0.38, legH, 0.38));
       podRigs.push(partMatrix(sgn * (st.w / 2 + 0.4), TRUSS_Y + 0.35, (zStage(st.setback + 3) + front - 0.3) / 2, 0.32, 0.34, Math.abs(front - 0.3 - zStage(st.setback + 3))));
     }
   }
@@ -867,9 +869,10 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
   });
   BEAMS.placeLenses();
   // 大場館專屬特效（世運對開門／噴水柱／台車繞場；大巨蛋交叉雷射扇＋液態天幕＋屋頂落點／大氣球繞場）
+  const roofBounds = plan.shape === "circle" && plan.r ? { x: wx, z: wz, r: plan.r - 2, cx: pcx, cz: pcz } : { x: wx, z: wz };
   const venueFx = createVenueFx({
     scene, stage, U, st, mainScreen, cagePos, front, trussY: TRUSS_Y, zBack, venue, seats,
-    fxCfg: lay.fx, roofY: roof.open ? null : roofY, mobile, reduce, silhouetteTex: adoSilTex, glowTex: adoGlowTex
+    fxCfg: lay.fx, roofY: roof.open ? null : roofY, roofBounds, mobile, reduce, silhouetteTex: adoSilTex, glowTex: adoGlowTex
   });
   // 全場館演唱會沉浸層（微塵光點、低空乾冰薄霧、銀テープ彩帶、桁架與吊艙盲閃／頻閃、籠後背光薄霧、第一人稱手中手燈）
   const immersion = createImmersion({
@@ -1040,7 +1043,6 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
     U.uBeamSweep.value = L.sweep;
     U.uStrobeK.value = L.strobe;
     U.uBlackout.value = L.blackout;
-    U.uHdr.value = bloom.supported && perfTier > 0 && !cmp && showK >= 0.04 ? 1 : 0;
     warmCol.copy(dynCol).lerp(TUNGSTEN, Math.min(0.82, heat * 1.15));
     hemi.groundColor.lerp(warmCol, showK * (0.24 + hit * 0.14 + fk * 0.32) * Math.min(1, amb));
     hemi.color.lerp(warmCol, showK * (0.16 + hit * 0.1 + fk * 0.22 + heat * 0.2) * Math.min(1.2, amb));
@@ -1074,7 +1076,7 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
     BEAMS.update(s, {
       light: L, dt, floorY: 0, decks, apex,
       roofY: roof.open ? null : roofY,
-      roofBounds: { x: wx, z: wz },
+      roofBounds,
       follow: (b, st2, out) => {
         // 吉他／貝斯獨奏時，追蹤燈主動聚焦到該位樂手剪影位置，平常照兩側樂團（Ado 正面永遠不打正面光）
         if (L.solo < 0 && bandInfo.guitar) return out.set(bandInfo.guitar.x + Math.sin(st2.t * 0.4 + b.userData.ph) * 0.5, st.h + 1.0, bandInfo.guitar.z);
@@ -1601,6 +1603,7 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
     const w = container.clientWidth, h = container.clientHeight;
     if (!w || !h) return;
     renderer.setSize(w, h, false);
+    bloom.resize(Math.round(w * pixelRatio), Math.round(h * pixelRatio));
     camera.aspect = w / h;
     setFov();
   }
@@ -1638,6 +1641,7 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
       handheldWasOn = false;
       applySeatCam();
     }
+    U.uHdr.value = 0;                                             // 觀眾轉播（IMAG）畫在 8-bit SDR target，避免 HDR 裁切與重複壓暗
     led.render(camera, container.clientHeight * pixelRatio, Math.min(100, Math.max(0, rawDt)), now);   // 觀眾鏡頭（有需要才畫）
     if (cmp) {
       // 並排時不放影片（只對得上一個鏡頭），主螢幕換回手燈色畫面
@@ -1823,25 +1827,30 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
     },
     // 現在畫面的截圖（分享卡用）：放影片時主螢幕是挖空的，截圖時先換回手燈色畫面
     snapshot(maxW = 1200) {
+      const src = renderer.domElement;
+      if (!src.width || !src.height) return null;
       const swap = screenMode === "video" && mainScreen;
       if (swap) mainScreen.mesh.material = mainScreen.art;
-      if (cmp) { camera.aspect = container.clientWidth / container.clientHeight; setFov(); }   // 並排時截自己那個鏡頭的全畫面
-      const showK = 1 - house;
-      if (bloom.supported && perfTier > 0 && showK >= 0.04) {
-        U.uHdr.value = 1;
-        bloom.render(scene, camera, { tier: perfTier, showK, energy: lighting.state.energy, thermal: lighting.state.blinderThermal, strobe: lighting.state.strobe });
-      } else {
-        U.uHdr.value = 0;
-        renderer.render(scene, camera);
+      try {
+        if (cmp) { camera.aspect = container.clientWidth / container.clientHeight; setFov(); }   // 並排時截自己那個鏡頭的全畫面
+        const showK = 1 - house;
+        if (bloom.supported && perfTier > 0 && showK >= 0.04) {
+          U.uHdr.value = 1;
+          bloom.render(scene, camera, { tier: perfTier, showK, energy: lighting.state.energy, thermal: lighting.state.blinderThermal, strobe: lighting.state.strobe });
+        } else {
+          U.uHdr.value = 0;
+          renderer.render(scene, camera);
+        }
+        const k = Math.min(1, maxW / src.width);
+        const out = document.createElement("canvas");
+        out.width = Math.round(src.width * k); out.height = Math.round(src.height * k);
+        const c2 = out.getContext("2d");
+        c2.fillStyle = "#020308"; c2.fillRect(0, 0, out.width, out.height);
+        c2.drawImage(src, 0, 0, out.width, out.height);
+        return out;
+      } finally {
+        if (swap) mainScreen.mesh.material = holeMat;
       }
-      const src = renderer.domElement, k = Math.min(1, maxW / src.width);
-      const out = document.createElement("canvas");
-      out.width = Math.round(src.width * k); out.height = Math.round(src.height * k);
-      const c2 = out.getContext("2d");
-      c2.fillStyle = "#020308"; c2.fillRect(0, 0, out.width, out.height);
-      c2.drawImage(src, 0, 0, out.width, out.height);
-      if (swap) mainScreen.mesh.material = holeMat;
-      return out;
     },
     // 從入口走到座位：pts 是 walkPath 的結果（腳底座標），eye 視線高度，done 走到時呼叫
     // 倍數（1 = 肉眼）：只在座位、Ado 視角有用，最多放大到 HFOV_MIN（不做望遠鏡）；回傳實際的倍數
@@ -2072,13 +2081,14 @@ function mainScreenMaterial(U, labelTex, aspect, reduce) {
       uniform sampler2D uLabel;
       uniform vec3 uC1, uC2, uStageCol;
       uniform float uTime, uSwing, uHit, uRaise, uFireK, uWarmHeat, uStrobeK, uBlackout, uHouse, uHdr, uAsp, uLvl, uReduce;
+      float sq(float x) { return x * x; }
       float h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float noise(vec2 p) {
         vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
         return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y);
       }
       void main() {
-        float t = uTime * (uReduce > 0.5 ? 0.15 : 1.0);
+        float t = uReduce > 0.5 ? 0.0 : uTime;
         float sw = uReduce > 0.5 ? 0.0 : uSwing;
         float showK = 1.0 - uHouse;
         vec3 pri = dot(uStageCol, uStageCol) > 0.01 ? mix(uC1, uStageCol, 0.72) : uC1;
@@ -2086,7 +2096,7 @@ function mainScreenMaterial(U, labelTex, aspect, reduce) {
 
         // 1. 深黑曜石底＋極細多層暗墨冷煙（低調襯托中央蝕日與排版，不搶戲）
         vec2 p = (vUv - vec2(0.5, 0.46)) * vec2(uAsp, 1.0);
-        float r = length(p) + 1e-4, ang = atan(p.y, p.x);
+        float r = length(p) + 1e-4, ang = atan(p.y, p.x + 1e-6);
         float n1 = noise(p * 2.4 + vec2(t * 0.11, -t * 0.08));
         float n2 = noise(p * 5.2 + vec2(n1 * 1.4 - t * 0.09, n1 * 1.1 + t * 0.07));
         float n3 = noise(p * 10.5 - vec2(t * 0.14, n2 * 0.8));
@@ -2100,12 +2110,12 @@ function mainScreenMaterial(U, labelTex, aspect, reduce) {
 
         // 2. Ado 籠後巨型蝕日光環（Eclipse Corona）：外環銳利發光、中央保留深邃暗心讓 Ado 標題與籠子剪影極致清晰
         float ringR = 0.285 + uHit * 0.012 + uRaise * 0.018;
-        float corona = exp(-pow((r - ringR) * 18.0, 2.0)) * (0.38 + 0.62 * showK);
-        float outerHalo = exp(-pow((r - ringR) * 5.2, 2.0)) * (0.16 + 0.22 * showK + uHit * 0.14);
+        float corona = exp(-sq((r - ringR) * 18.0)) * (0.38 + 0.62 * showK);
+        float outerHalo = exp(-sq((r - ringR) * 5.2)) * (0.16 + 0.22 * showK + uHit * 0.14);
         float innerMask = smoothstep(0.04, ringR * 0.92, r);
-        float ticks = step(0.66, fract((ang / 6.283185 + t * 0.016) * 60.0)) * exp(-pow((r - (ringR + 0.048)) * 68.0, 2.0));
+        float ticks = step(0.66, fract((ang / 6.283185 + t * 0.016) * 60.0)) * exp(-sq((r - (ringR + 0.048)) * 68.0));
         float shockPh = fract(sw * 0.25);
-        float shock = exp(-pow((r - (ringR + shockPh * 0.72)) * 30.0, 2.0)) * (1.0 - shockPh) * showK * (0.28 + uHit * 0.55);
+        float shock = exp(-sq((r - (ringR + shockPh * 0.72)) * 30.0)) * (1.0 - shockPh) * showK * (0.28 + uHit * 0.55);
         c *= 0.45 + 0.55 * innerMask;
         c += pri * (outerHalo * 0.92 + corona * 0.85) + acc * (corona * 0.58 + ticks * 0.48 * showK + shock * 0.58);
 
@@ -2115,26 +2125,28 @@ function mainScreenMaterial(U, labelTex, aspect, reduce) {
           float bi = floor(vUv.x * bands), bf = fract(vUv.x * bands);
           float bm = smoothstep(0.14, 0.28, bf) * smoothstep(0.86, 0.72, bf);
           float sym = abs((bi + 0.5) / bands - 0.5) * 2.0;
-          float barH = (0.04 + 0.16 * pow(0.5 + 0.5 * sin(sym * 11.0 - sw * 1.4 - t * 2.0), 2.0) * (1.0 - sym * 0.35)) * (0.65 + uHit * 0.65 + uRaise * 0.25);
+          float bs = 0.5 + 0.5 * sin(sym * 11.0 - sw * 1.4 - t * 2.0);
+          float barH = (0.04 + 0.16 * bs * bs * (1.0 - sym * 0.35)) * (0.65 + uHit * 0.65 + uRaise * 0.25);
           float fill = step(vUv.y, barH) * smoothstep(0.12, 0.35, fract(vUv.y * 55.0));
-          float cap = exp(-pow((vUv.y - (barH + 0.012)) * 110.0, 2.0));
+          float cap = exp(-sq((vUv.y - (barH + 0.012)) * 110.0));
           c += (mix(pri, acc, vUv.y / 0.25) * fill * 0.62 + acc * cap * 0.95) * bm * showK;
         }
 
-        // 4. 疊合高解析 Ado / 巡演主視覺排版＋淡淡掃描流光
+        // 4. 統一將程序化背景轉入線性空間，再疊合已由 WebGL 解碼為線性的 uLabel（避免文字二次 gamma 壓暗）
+        c = pow(max(c, vec3(1e-5)), vec3(2.15));
         vec4 lbl = texture2D(uLabel, vUv);
-        float sheen = exp(-pow((vUv.x * 1.1 + vUv.y * 0.4 - fract(t * 0.16) * 2.4 + 0.4) * 14.0, 2.0)) * 0.35;
+        float sheen = uReduce > 0.5 ? 0.0 : exp(-sq((vUv.x * 1.1 + vUv.y * 0.4 - fract(t * 0.16) * 2.4 + 0.4) * 14.0)) * 0.35;
         vec3 lblCol = lbl.rgb * (0.95 + sheen + uHit * 0.18);
         c = mix(c, lblCol, lbl.a * (0.72 + 0.28 * showK));
 
         // 5. 同步硬黑場、火柱與冷白頻閃
-        c = mix(c, vec3(1.0, 0.42, 0.14), uFireK * 0.55);
-        c *= uLvl;
+        c = mix(c, vec3(1.0, 0.22, 0.03), uFireK * 0.55);
+        c *= uLvl * uLvl;
         float border = min(min(vUv.x, 1.0 - vUv.x), min(vUv.y, 1.0 - vUv.y));
         if (uBlackout > 0.5 && showK > 0.5) {
-          c = c * 0.04 + pri * (1.0 - smoothstep(0.006, 0.02, border)) * 0.25;
+          c = c * 0.04 + pri * (1.0 - smoothstep(0.006, 0.02, border)) * 0.12;
         } else if (showK > 0.5) {
-          c += vec3(0.95, 0.98, 1.05) * uStrobeK * 0.35 + vec3(1.0, 0.68, 0.28) * uWarmHeat * 0.07;
+          c += vec3(0.95, 0.98, 1.05) * uStrobeK * 0.32 + vec3(1.0, 0.52, 0.12) * uWarmHeat * 0.06;
         }
 
         // 6. 實體 ROE 1.0m×0.5m LED 箱體黑縫＋每箱微校色差＋距離自適應抗反光百葉
@@ -2142,21 +2154,21 @@ function mainScreenMaterial(U, labelTex, aspect, reduce) {
         vec2 cabUV = abs(fract(vec2(vW.x, vW.y * 2.0)) - 0.5);
         float seam = smoothstep(0.496, 0.472, max(cabUV.x, cabUV.y));
         float binJ = 0.978 + 0.044 * h21(cabIdx + vec2(5.3, 9.1));
-        c *= binJ * (0.80 + 0.20 * seam);
+        c *= binJ * (0.72 + 0.28 * seam);
         float nearPx = smoothstep(54.0, 14.0, vD);
         if (nearPx > 0.02) {
-          float louver = 0.88 + 0.12 * smoothstep(0.18, 0.52, fract(vW.y * 22.0));
-          float pitch = 0.92 + 0.08 * smoothstep(0.46, 0.24, length(fract(vW.xy * 18.0) - 0.5));
-          c *= mix(1.0, louver * pitch, nearPx * 0.7);
+          float louver = 0.84 + 0.16 * smoothstep(0.18, 0.52, fract(vW.y * 22.0));
+          float pitch = 0.88 + 0.12 * smoothstep(0.46, 0.24, length(fract(vW.xy * 18.0) - 0.5));
+          c *= mix(1.0, louver * pitch, nearPx * 0.72);
         }
-        float ndv = abs(dot(normalize(vN), normalize(vV)));
-        c *= 0.72 + 0.28 * pow(ndv, 0.45);
+        float ndv = clamp(abs(dot(normalize(vN), normalize(vV))), 1e-4, 0.9999);
+        c *= 0.65 + 0.35 * pow(ndv, 0.65);
         if (uHouse > 0.01) {
           float carbonSpec = pow(1.0 - ndv, 2.2) * 0.65 + (0.35 + 0.65 * vUv.y) * 0.35;
-          c += vec3(0.032, 0.038, 0.052) * uHouse * (0.55 + 0.45 * seam) * (0.45 + 0.75 * carbonSpec);
+          c += vec3(0.004, 0.006, 0.011) * uHouse * (0.55 + 0.45 * seam) * (0.45 + 0.75 * carbonSpec);
         }
         c *= smoothstep(0.0, 0.012, border);
-        if (uHdr > 0.5) c = pow(max(c, vec3(0.0)), vec3(2.15)) * (1.18 + uStrobeK * 0.32);
+        if (uHdr > 0.5) c *= 1.18 + uStrobeK * 0.32;
         gl_FragColor = vec4(c, 1.0);
         #include <colorspace_fragment>
       }`

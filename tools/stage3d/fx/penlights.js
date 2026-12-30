@@ -226,7 +226,8 @@ export function headMaterial(U, { billboard = false, base = [.012, .014, .022], 
         // 2. 舞台光與暖鎢絲盲閃掃過全場觀眾席頭頂、肩膀與手臂最外緣輪廓線
         float live = (1.0 - uBlackout)${lit ? " * (1.0 - uHouse)" : ""};
         float closeGuard = smoothstep(0.6, 2.2, vD);
-        float wave = pow(0.5 + 0.5 * sin(vW.x * 0.085 + vW.z * 0.04 - uBeamSweep * 1.6), 4.0);
+        float wv = 0.5 + 0.5 * sin(vW.x * 0.085 + vW.z * 0.04 - uBeamSweep * 1.6);
+        float wave = wv * wv * wv * wv;
         float stageFade = exp(-max(0.0, vW.z + 40.0) * 0.0085);
         float armRim = smoothstep(-.014, 0.0, arm) * step(arm, body + .01) * .32 * (0.35 + 0.65 * closeGuard);
         vec3 stageWash = uStageCol * (topEdge + armRim) * (0.12 + 0.32 * wave + uHit * 0.12) * stageFade;
@@ -234,7 +235,7 @@ export function headMaterial(U, { billboard = false, base = [.012, .014, .022], 
         vec3 strobeRim = vec3(0.92, 0.96, 1.0) * (topEdge + armRim) * uStrobeK * 0.52;
         vec3 col = ${v3(base)} + glow + (stageWash + warmWash + strobeRim) * live;
         ${lit ? `if (uHouse > 0.0) { vec3 dr = body < arm ? dressed(vP, kind, hair, skin, torso, vSeed, vLit, vD, ${v3(lit)}) : vec3(.10, .11, .14); col = mix(col, dr, uHouse); }` : ""}
-        if (uHdr > 0.5) col = pow(max(col, vec3(0.0)), vec3(2.2));
+        if (uHdr > 0.5) col = pow(max(col, vec3(1e-5)), vec3(2.2));
         gl_FragColor = vec4(col, 1.0);
       }`
   });
@@ -313,7 +314,7 @@ export function stickMaterial(U, { billboard = false, near = [9, 16] } = {}) {
         float a = (core * .92 + halo) * vA * whiteDamp * (.42 + uRaise * .24 + uHit * .2);
         if (a < .004) discard;
         vec3 col = mix(vCol, vec3(1.0), core * ${billboard ? ".34" : ".42"});
-        if (uHdr > 0.5) { col = pow(max(col, vec3(0.0)), vec3(1.75)) * (0.95 + core * 0.34 * ${billboard ? "smoothstep(0.0, 0.25, vFar)" : "1.0"}); a *= 0.84; }
+        if (uHdr > 0.5) { col = pow(max(col, vec3(1e-5)), vec3(1.75)) * (0.95 + core * 0.34 * ${billboard ? "smoothstep(0.0, 0.25, vFar)" : "1.0"}); a *= 0.84; }
         gl_FragColor = vec4(col, a);
       }`
   });
