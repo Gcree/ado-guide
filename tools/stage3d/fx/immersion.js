@@ -352,8 +352,8 @@ export function createImmersion({ scene, camera, U, st, front, trussY, zBack, ve
     blindGeo.attributes.uv = blindBase.attributes.uv;
     const bPos = new Float32Array(blindN * 3);
     const bMode = new Float32Array(blindN);
-    for (let i = 0; i < bn; i++) bPos.set([((i + 0.5) / bn - 0.5) * st.w * 0.88, trussY - 0.45, front - 1.2], i * 3);
-    for (let i = 0; i < sn; i++) bPos.set([((i + 0.5) / sn - 0.5) * st.w * 0.7, trussY - 0.1, front - 1.6], (bn + i) * 3);
+    for (let i = 0; i < bn; i++) bPos.set([((i + 0.5) / bn - 0.5) * st.w * 0.88, trussY + 0.12, front + 0.2], i * 3);
+    for (let i = 0; i < sn; i++) bPos.set([((i + 0.5) / sn - 0.5) * st.w * 0.7, trussY + 0.28, front - 0.15], (bn + i) * 3);
     towers.forEach((p, i) => bPos.set(p, (bn + sn + i) * 3));
     bMode.fill(1, bn);
     blindGeo.setAttribute("aPos", new InstancedBufferAttribute(bPos, 3));

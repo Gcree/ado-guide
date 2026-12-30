@@ -662,9 +662,10 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
     }
   }
   addBatch(scene, new BoxGeometry(1, 1, 1), bezelMat, screenFrames);
-  // 兩翼側燈塔（boom）：舞台左右各一座細梯架，燈一層層掛在上面（光束在 fx/beams.js）。旁邊就是看台的小場館往舞台裡收
+  // 兩翼側燈塔（boom）：移到舞台正面兩翼前緣，不擋主螢幕；旁邊就是看台的小場館往舞台裡收
   const hitsStand = (x0, x1, z0, z1, y1) => seats.some(s => s.kind !== "floor" && s.y < y1 && s.x > x0 - 0.4 && s.x < x1 + 0.4 && s.z > z0 - 0.4 && s.z < z1 + 0.4);
-  const BOOM_Y = [2.5, 5.5, 8.5], boomZ = zStage(st.setback + st.d * 0.35);
+  const front = zStage(st.setback + st.d);
+  const BOOM_Y = [2.5, 5.5, 8.5], boomZ = front - 1.2;
   const boomX = [-1, 1].map(sg => { const x = sg * (st.w / 2 + 1.2); return hitsStand(x - 0.5, x + 0.5, boomZ - 0.5, boomZ + 0.5, st.h + 10) ? sg * (st.w / 2 - 0.8) : x; });
   for (const x of boomX) {
     const y0 = Math.abs(x) > st.w / 2 ? 0 : st.h, y1 = st.h + 9.1;
@@ -675,12 +676,11 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
   addBatch(scene, new CylinderGeometry(0.04, 0.04, 1, 5), cableMat, cables);
 
   // ── 演出：場燈熄掉後才開的燈光——光束、LED 板、圓形燈、火柱（fx/，跟沉浸模式共用） ──
-  // 位置是推測的典型 end stage 配置：燈架在舞台上方、移動燈頭在籠子後面、射燈在舞台前緣、追蹤燈在場館後方兩側
+  // 所有舞台光束與前橋吊艙集中在舞台正面與前緣上方（高於主螢幕上緣），完全不擋播放 YouTube 的主螢幕畫面
   const fx = new Group();
   fx.visible = false;
   scene.add(fx);
-  const front = zStage(st.setback + st.d);
-  // 主桁架：方管外形貼鏤空遮罩，看得穿；雙面畫才看得到對面那側的桿件
+  // 主桁架：後方保留主支撐，並在舞台正面上緣（front - 0.3）加一座前緣燈桁架供往下打的燈群掛載
   const trussW = st.w + 4;
   const trussAlpha = trussLatticeTexture(trussW);
   const darkMat = new MeshMatcapMaterial({ matcap: steelMatcap, color: TRUSS_TINT, alphaMap: trussAlpha, alphaTest: 0.45, side: DoubleSide });
@@ -691,16 +691,19 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
   const truss = new Mesh(new BoxGeometry(trussW, 0.65, 0.65), darkMat);
   truss.position.set(0, TRUSS_Y + 0.3, zStage(st.setback + 3));
   stage.add(truss);
-  // 中場懸吊幾何燈具組（Overhead Lighting Pods，3 座 Arena／5 座 Dome）：像大型巡演在舞台前上方斜掛的燈具吊艙，帶 LED 霓虹邊條與鋼索
+  const frontTruss = new Mesh(new BoxGeometry(trussW, 0.52, 0.52), darkMat);
+  frontTruss.position.set(0, TRUSS_Y + 0.35, front - 0.3);
+  stage.add(frontTruss);
+  // 舞台前緣上方懸吊幾何燈具組（Advance Pods，3 座 Arena／5 座 Dome）：全部移到舞台正面更前方（front + 2.2）且嚴格高於 TRUSS_Y，絕不切過 YouTube 主螢幕
   const podN = st.w >= 50 ? 5 : 3;
-  const podY = TRUSS_Y - 1.15, podZ = zStage(st.setback + st.d * 0.62), podW = Math.min(8.5, st.w * 0.16);
+  const podY = TRUSS_Y + 0.45, podZ = front + 2.2, podW = Math.min(8.5, st.w * 0.16);
   const podSpecs = [];
   const podRigs = [], podCables = [];
   for (let p = 0; p < podN; p++) {
     const k = podN > 1 ? (p / (podN - 1)) * 2 - 1 : 0;
     const px = k * (st.w * 0.38);
-    const py = podY - Math.abs(k) * 1.15;
-    const pz = podZ + (1 - Math.abs(k)) * 1.6;
+    const py = Math.min(roof.open ? podY + 1.2 : roofY(px, podZ) - 1.2, podY + Math.abs(k) * 0.35);
+    const pz = podZ + (1 - Math.abs(k)) * 1.1;
     const yaw = -k * 0.22;
     podSpecs.push({ x: px, y: py, z: pz, yaw, w: podW });
     podRigs.push(partMatrix(px, py + 0.24, pz, podW, 0.34, 0.42, yaw));
@@ -790,15 +793,24 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
   const perPod = Math.max(1, Math.round(podBeams / podN));
   BEAMS.beams.forEach(b => {
     const { kind, i, n } = b.userData, x = (i - (n - 1) / 2) / Math.max(1, (n - 1) / 2);
-    if (kind === "truss") b.position.set(x * (st.w / 2), TRUSS_Y, zStage(st.setback + 3));
+    // 所有舞台燈群集中在「舞台正面的前面／前緣上方」：絕不插在播放 YouTube 的主螢幕前面
+    if (kind === "truss") b.position.set(x * (st.w / 2), TRUSS_Y, front - 0.3);
     else if (kind === "pod") {
       const pi = Math.min(podN - 1, Math.floor(i / perPod)), sub = perPod > 1 ? ((i % perPod) / (perPod - 1)) * 2 - 1 : 0;
       const pd = podSpecs[pi];
       b.position.set(pd.x + Math.cos(pd.yaw) * sub * (pd.w * 0.38), pd.y, pd.z - Math.sin(pd.yaw) * sub * (pd.w * 0.38));
     }
-    else if (kind === "mh") b.position.set(x * (st.w / 2 - 2), st.h + 0.3, zStage(st.setback + st.d * 0.35));
-    else if (kind === "up") b.position.set(x * (st.w / 2 - 1), st.h + 0.1, front - 0.3);
-    else if (kind === "back") b.position.set(cagePos.x + x * backHalf, cagePos.y + 0.2, backZ);
+    else if (kind === "mh") b.position.set(x * (st.w / 2 - 1.4), st.h + 0.14, front + 0.08);
+    else if (kind === "up") b.position.set(x * (st.w / 2 - 0.8), 0.16, front + 0.55);
+    else if (kind === "back") {
+      // 舞台正前方兩側分列（避開中央主螢幕視線區），往上／往觀眾展開形成包圍式光牆
+      const halfN = Math.max(1, n / 2), isR = i >= halfN;
+      const local = halfN > 1 ? (i % halfN) / (halfN - 1) : 0.5;
+      const inner = Math.min(st.w * 0.42, Math.max(mainW * 0.46, cg.w * 0.7));
+      const outer = st.w / 2 - 0.6;
+      const bx = (isR ? 1 : -1) * (inner + local * Math.max(1.5, outer - inner));
+      b.position.set(bx, 0.16, front + 0.95);
+    }
     else if (kind === "boom") b.position.set(boomX[i % 2], st.h + BOOM_Y[Math.floor(i / 2)], boomZ);
     else {
       const fz = Math.min(zBack - 6, wz - 4), fx = (i ? 1 : -1) * Math.min(30, wx - 8);
@@ -811,14 +823,14 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
     scene, stage, U, st, mainScreen, cagePos, front, trussY: TRUSS_Y, zBack, venue, seats,
     fxCfg: lay.fx, roofY: roof.open ? null : roofY, mobile, reduce, silhouetteTex: adoSilTex, glowTex: adoGlowTex
   });
-  // 全場館演唱會沉浸層（微塵光點、低空乾冰薄霧、銀テープ彩帶、桁架與吊艙盲閃／頻閃、籠後丁達爾背光薄霧、第一人稱手中手燈）
+  // 全場館演唱會沉浸層（微塵光點、低空乾冰薄霧、銀テープ彩帶、桁架與吊艙盲閃／頻閃、籠後背光薄霧、第一人稱手中手燈）
   const immersion = createImmersion({
     scene, camera, U, st, front, trussY: TRUSS_Y, zBack, venue,
     towers: [
       ...boomX.flatMap(x => [4, 7].map(y => [x, st.h + y, boomZ + 0.3])),
-      ...podSpecs.map(p => [p.x, p.y - 0.1, p.z + 0.2])
+      ...podSpecs.map(p => [p.x, p.y - 0.05, p.z + 0.25])
     ],
-    backHaze: { x: cagePos.x, y: cagePos.y, z: backZ + 0.12, w: Math.max(15, cg.w * 3.1), h: Math.max(8.5, cg.h * 1.55) },
+    backHaze: { x: cagePos.x, y: cagePos.y, z: backZ + 0.12, w: Math.max(7, cg.w * 1.45), h: Math.max(5.5, cg.h * 1.15) },
     mobile, reduce, glowTex: adoGlowTex
   });
   // 電影級多階 HDR Dual-Kawase 泛光＋變形鏡頭橫向光絲（場燈全亮、並排或低效能自動旁路）

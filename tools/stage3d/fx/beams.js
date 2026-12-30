@@ -301,7 +301,11 @@ export function createBeams(parent, U, counts, { scale = 1, tier = 2, reduce = f
     if (kind === "truss" || kind === "pod") {
       const isPod = kind === "pod";
       let yaw = 0, pitch = isPod ? .28 : .16;
-      if (preset === "apex") { out.subVectors(apex, b.position).normalize(); return; }
+      if (preset === "apex") {
+        // 前橋頂燈收束在舞台正前方觀眾席上空，不往回照進主螢幕
+        out.set(-x * 0.35, -0.78, 0.52).normalize();
+        return;
+      }
       if (preset === "curtain" || preset === "standby") { yaw = isPod ? x * .12 : 0; pitch = isPod ? .24 : .16; }
       else if (preset === "xcross") { yaw = side * (isPod ? .92 : 1.18); pitch = isPod ? .56 : .52; }
       else if (preset === "chase") { yaw = side * .55; pitch = i % 2 ? .66 : .24; }
@@ -325,15 +329,20 @@ export function createBeams(parent, U, counts, { scale = 1, tier = 2, reduce = f
       return;
     }
     const back = kind === "back", upCurtain = kind === "up";
-    let fan = 0, lean = back ? .44 : upCurtain ? .08 : .12;
-    if (preset === "apex" && !back) { out.subVectors(target.copy(apex).setY(apex.y + (kind === "mh" ? 7 : 3.5)), b.position).normalize(); return; }
-    if (preset === "apex") fan = -x * .16;
-    else if (preset === "curtain" || preset === "standby") fan = back ? x * .18 : upCurtain ? x * .04 : 0;
-    else if (preset === "xcross") { fan = side * (back ? .34 : .54); lean += .08; }
-    else if (preset === "chase") { fan = side * (back ? .18 : .34) + x * .12; lean += .12; }
-    else if (preset === "fanout") { fan = x * (back ? .62 : .84); lean += (back ? .2 : .46) + .08 * Math.sin(w * 1.3 + ph); }
-    else if (preset === "wave") { fan = .28 * Math.sin(w + x * 2.8); lean += .14 + .16 * Math.sin(w * .75 + x); }
-    else { fan = side * (.22 + .46 * (.5 + .5 * Math.sin(w * 1.65 + Math.floor(i / 2) * .7))) + x * .18; lean += .28 + .32 * Math.sin(w * 1.15 + ph); }
+    // 舞台前緣與前方的燈群一律帶「往觀眾席前傾（+z）」基礎傾角，讓光束在舞台正前方展開而不覆蓋 YouTube 主螢幕
+    let fan = 0, lean = back ? .48 : upCurtain ? .28 : .26;
+    if (preset === "apex") {
+      // 聚光收束改對準「舞台正前方上空」而非往後穿過主螢幕
+      const frontApex = target.set(apex.x, apex.y + (kind === "mh" ? 9 : 6), Math.max(apex.z + 8, b.position.z + 4));
+      out.subVectors(frontApex, b.position).normalize();
+      return;
+    }
+    if (preset === "curtain" || preset === "standby") fan = back ? x * .22 : upCurtain ? x * .08 : x * .12;
+    else if (preset === "xcross") { fan = side * (back ? .38 : .54); lean += .1; }
+    else if (preset === "chase") { fan = side * (back ? .22 : .34) + x * .14; lean += .14; }
+    else if (preset === "fanout") { fan = x * (back ? .68 : .86); lean += (back ? .24 : .44) + .08 * Math.sin(w * 1.3 + ph); }
+    else if (preset === "wave") { fan = .3 * Math.sin(w + x * 2.8); lean += .16 + .16 * Math.sin(w * .75 + x); }
+    else { fan = side * (.24 + .46 * (.5 + .5 * Math.sin(w * 1.65 + Math.floor(i / 2) * .7))) + x * .2; lean += .28 + .32 * Math.sin(w * 1.15 + ph); }
     fan += swing;
     out.set(Math.sin(fan), Math.cos(fan) * Math.cos(lean), Math.sin(lean)).normalize();
   }
