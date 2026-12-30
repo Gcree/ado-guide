@@ -34,14 +34,14 @@ const DUST_VERT = /* glsl */`
   }`;
 
 const DUST_FRAG = /* glsl */`
-  uniform vec3 uC1; uniform float uFireK, uWarmHeat, uHdr;
+  uniform vec3 uStageCol; uniform float uFireK, uWarmHeat, uHdr;
   varying float vAlpha; varying float vD;
   ${FOG}
   void main() {
     float r = length(gl_PointCoord - 0.5) * 2.0;
     if (r > 1.0) discard;
     float g = exp(-r * r * 3.8);
-    vec3 col = mix(mix(uC1, vec3(0.84, 0.95, 1.0), 0.5), vec3(1.0, 0.72, 0.35), uWarmHeat * 0.65);
+    vec3 col = mix(mix(uStageCol, vec3(0.84, 0.95, 1.0), 0.45), vec3(1.0, 0.72, 0.35), uWarmHeat * 0.65);
     col = mix(col, vec3(1.0, 0.55, 0.22), uFireK * 0.65);
     float gain = mix(1.0, 1.6, uHdr);
     gl_FragColor = vec4(col * gain, g * vAlpha * fogK(vD));
@@ -60,7 +60,7 @@ const HAZE_VERT = /* glsl */`
 
 const HAZE_FRAG = /* glsl */`
   varying vec2 vUv; varying float vD;
-  uniform vec3 uC1, uC2; uniform float uTime, uHit, uRaise, uFireK, uHouse, uLayer, uWarmHeat, uBlackout, uHdr;
+  uniform vec3 uStageCol, uC2; uniform float uTime, uHit, uRaise, uFireK, uHouse, uLayer, uWarmHeat, uBlackout, uHdr;
   ${FOG}
   float h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
   float vn(vec2 p) {
@@ -73,7 +73,7 @@ const HAZE_FRAG = /* glsl */`
     vec2 q = vUv * vec2(4.2, 3.0) + vec2(uTime * (0.045 + uLayer * 0.028), -uTime * 0.032);
     float m = vn(q) * 0.6 + vn(q * 2.2 - vec2(uTime * 0.065, uTime * 0.025)) * 0.4;
     float wisps = smoothstep(0.28, 0.86, m);
-    vec3 col = mix(mix(uC1, vec3(0.24, 0.58, 0.98), 0.34), uC2, smoothstep(0.2, 0.8, vUv.x));
+    vec3 col = mix(uStageCol, mix(uStageCol, uC2, 0.38), smoothstep(0.2, 0.8, vUv.x));
     col = mix(col, vec3(1.0, 0.68, 0.3), uWarmHeat * 0.55);
     col = mix(col, vec3(1.0, 0.46, 0.16), uFireK * 0.72);
     float a = edge * wisps * (0.16 + uHit * 0.09 + uRaise * 0.09 + uWarmHeat * 0.1 + uFireK * 0.16) * (1.0 - uHouse * 0.88) * (1.0 - uBlackout * 0.85);
@@ -163,7 +163,7 @@ const BLIND_VERT = /* glsl */`
 
 const BLIND_FRAG = /* glsl */`
   varying vec2 vP; varying float vMode; varying float vD; varying float vDir;
-  uniform vec3 uC1; uniform float uHouse, uThermal, uStrobe, uHdr;
+  uniform vec3 uStageCol; uniform float uHouse, uThermal, uStrobe, uHdr;
   ${FOG}
   // 鎢絲色溫（線性 HDR 表現）：快熄滅時深琥珀紅 1800K → 暖金 2400K → 全亮炙白暖鎢絲 3200K
   vec3 tungsten(float k) {
@@ -195,7 +195,7 @@ const BLIND_FRAG = /* glsl */`
       // JDC1 混合冷白頻閃條：超高能橫向閃光管＋電光色邊暈
       float bar = exp(-pow(abs(vP.y) * 8.5, 2.0)) * (1.0 - smoothstep(0.44, 0.58, abs(vP.x)));
       float halo = exp(-rr * 4.5);
-      col = mix(mix(uC1, vec3(0.86, 0.94, 1.0), 0.55), vec3(1.15), bar);
+      col = mix(mix(uStageCol, vec3(0.86, 0.94, 1.0), 0.55), vec3(1.15), bar);
       a = (bar * 1.35 + halo * 0.5) * uStrobe * (0.3 + 0.7 * vDir) * edge * (1.0 - uHouse) * mix(0.45, 1.0, fogK(vD));
       float gain = mix(min(1.0, a), min(3.6, a * 2.5), uHdr);
       gl_FragColor = vec4(col * gain, min(1.0, gain));
@@ -206,7 +206,7 @@ const BLIND_FRAG = /* glsl */`
 // ── 5. 籠子後面直立的背光薄霧＋穿透籠柱的丁達爾輻射光紋（Crepuscular Rays）──
 const BACK_FRAG = /* glsl */`
   varying vec2 vUv; varying float vD;
-  uniform vec3 uC1, uC2; uniform float uTime, uHit, uFireK, uHouse, uBack, uWarmHeat, uHdr;
+  uniform vec3 uStageCol, uC2; uniform float uTime, uHit, uFireK, uHouse, uBack, uWarmHeat, uHdr;
   ${FOG}
   float h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
   float vn(vec2 p) {
@@ -223,7 +223,7 @@ const BACK_FRAG = /* glsl */`
     float rays = 0.65 + 0.35 * pow(0.5 + 0.5 * sin(ang * 14.0 + sin(uTime * 0.45) * 0.8), 2.0);
     float coreBack = exp(-dot(fromAdo * vec2(2.2, 2.6), fromAdo * vec2(2.2, 2.6)));
     float m = vn(vec2(vUv.x * 5.0 + uTime * 0.06, vUv.y * 3.0 - uTime * 0.16)) * 0.62 + vn(vUv * vec2(11.0, 6.0) - uTime * vec2(0.08, 0.22)) * 0.38;
-    vec3 col = mix(mix(uC1 * 1.25, uC2, smoothstep(0.15, 0.85, p.y) * 0.4), vec3(1.05, 0.98, 0.94), coreBack * 0.55);
+    vec3 col = mix(uStageCol * 1.25, vec3(1.05, 0.98, 0.94), coreBack * 0.55);
     col = mix(col, vec3(1.0, 0.72, 0.34), uWarmHeat * 0.25);
     col = mix(col, vec3(1.0, 0.5, 0.2), uFireK * 0.62);
     float a = (shape * (0.36 + 0.62 * m) * rays + coreBack * 0.34) * uBack * (0.36 + uHit * 0.1) * (1.0 - uHouse) * mix(0.5, 1.0, fogK(vD));

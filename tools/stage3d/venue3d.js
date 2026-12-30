@@ -872,7 +872,7 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
   // 走道階梯燈條、出口燈：場燈亮時低調，開演後變亮
   const STRIP_HOUSE = new Color("#c8b078"), STRIP_SHOW = new Color("#f5c86b");
   const EXIT_HOUSE = new Color("#247a58"), EXIT_SHOW = new Color("#34e09e");
-  const FIRE_COL = new Color("#ff6b2b"), CAGE_BASE = new Color("#101c32"), dynCol = new Color();
+  const FIRE_COL = new Color("#ff6b2b"), CAGE_BASE = new Color("#101c32"), dynCol = new Color(), scriptCol1 = new Color(), scriptCol2 = new Color();
   // 影片離線色彩時間軸狀態（分層混色：螢幕光暈／舞台反光／籠子背光 85% 跟隨影片主色與亮度；觀眾手燈海維持歌曲官方色）
   const vidCol = { active: false, c1: new Color("#02b4f5"), c2: new Color("#5fd4ff"), luma: 0.6 };
   function setVideoColor(c1, c2, luma) {
@@ -950,7 +950,7 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
     lastT = s.t;
     flames.visible = applyFire(U, fireAge);
     const L = lighting.step(s, led.currentSeg(), U.uFireK.value, dt);
-    venueFx.update(dt, showOn, s, house, L.laserGain);
+    venueFx.update(dt, showOn, s, house, L.laserGain, L);
     immersion.update(dt, showOn, s, { house, mode, cmp, pr: pixelRatio, light: L });
     // 繞場中 Ado 走出籠子（在氣球／台車上），籠子裡暫時不重複顯示剪影
     if (mode !== "ado") {
@@ -958,11 +958,17 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
       ado.visible = inCage;
       adoGlow.visible = inCage;
     }
-    // 動態舞台反光：籠子金屬自發光、舞台主光、低層看台與屋頂桁架溢光、頂部光錐與 Ado 背光（若有影片色彩時間軸則 85% 跟隨影片即時主色與明暗，觀眾手燈海維持官方應援色）
+    // 動態舞台反光：若有單曲時間碼燈光腳本（L.c1），舞台光色與籠子背光精準走腳本主色（例如 That Band 副歌二翠綠、C 段冰白）；觀眾手燈海仍維持官方應援色
     const fk = U.uFireK.value, hit = s.hit || 0, raise = s.raise || 0;
     const vLuma = vidCol.active ? (0.45 + vidCol.luma * 0.95) : 1.0;
     dynCol.copy(U.uC1.value);
-    if (vidCol.active) dynCol.lerp(vidCol.c1, 0.85);
+    if (L.c1) {
+      scriptCol1.set(L.c1);
+      dynCol.copy(scriptCol1);
+      if (vidCol.active) dynCol.lerp(vidCol.c1, 0.25);
+    } else if (vidCol.active) {
+      dynCol.lerp(vidCol.c1, 0.85);
+    }
     dynCol.lerp(FIRE_COL, fk * 0.78);
     rimColU.value.copy(dynCol);
     const showK = 1 - house;
@@ -986,7 +992,8 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
     bounceLight.intensity = showK * ((11 + hit * 12 + raise * 7 + fk * 22) * vLuma * amb + heat * 34 + L.strobe * 14);
     metal.emissive.copy(CAGE_BASE).lerp(dynCol, 0.55 + hit * 0.35 + fk * 0.4);
     metal.emissiveIntensity = (0.42 + hit * 0.45 + raise * 0.22 + fk * 0.75) * vLuma * amb;
-    coneMat.uniforms.uCol.value.copy(vidCol.active ? vidCol.c2 : dynCol);
+    if (L.c2 || L.c1) coneMat.uniforms.uCol.value.copy(scriptCol2.set(L.c2 || L.c1));
+    else coneMat.uniforms.uCol.value.copy(vidCol.active ? vidCol.c2 : dynCol);
     coneMat.uniforms.uI.value = L.cageCone * (0.85 + hit * 0.35 + fk * 0.4) * vLuma;
     // 剪影的背光：跟著籠後背光走，黑場時一起暗
     adoGlow.material.color.copy(dynCol);

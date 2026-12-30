@@ -30,6 +30,7 @@
       };
     }).sort(function (a, b) { return a.t - b.t; });
     return {
+      id: song.id || null,
       pen: song.pen && song.pen.length ? song.pen : ["#5d9dfe"],
       beat: song.beat && song.beat[0] > 0 ? song.beat : null,
       climax: song.climax != null ? +song.climax : null,
@@ -122,6 +123,7 @@
         }
         prevT = t;
         return {
+          songId: sh.id,
           t: t, swing: still ? 0 : g.swing, amp: still ? 0 : g.amp, hit: still ? 0 : g.hit, raise: raise,
           colIdx: g.colIdx, bright: g.bright, clap: clap, clapPulse: g.clapPulse, jump: still ? 0 : jump,
           line: g.line, cue: g.cue, climax: g.climax, toClimax: cx != null ? cx - t : null, fire: fire, playing: !!playing,

@@ -4,7 +4,7 @@
 //   lasers：高空交叉雷射扇掃過巨蛋天花板（單一 InstancedMesh，大巨蛋／東京巨蛋 よだか）
 //   roam："balloon"（大巨蛋高空大氣球繞場）或 "cart"（世運／日產外圈跑道台車繞場，完整避開所有地板席）
 import {
-  Group, Mesh, InstancedMesh, InstancedBufferAttribute, Object3D,
+  Group, Mesh, InstancedMesh, InstancedBufferAttribute, Object3D, Color,
   PlaneGeometry, BoxGeometry, CylinderGeometry, SphereGeometry, Sprite, SpriteMaterial,
   MeshStandardMaterial, MeshBasicMaterial, ShaderMaterial, AdditiveBlending, DoubleSide, MathUtils
 } from "three";
@@ -69,11 +69,13 @@ const LASER_VERT = /* glsl */`
 
 const LASER_FRAG = /* glsl */`
   varying float vT; varying float vD; varying float vAlt; varying float vCore;
-  uniform vec3 uC1, uC2; uniform float uI, uTime, uHdr;
+  uniform vec3 uC1, uC2, uLaserCol; uniform float uI, uTime, uHdr, uLaserMix;
   ${FOG}
   void main() {
-    // 真實同調雷射：極銳利白熱芯＋高飽和電光青／主色／紫紅邊緣，進 HDR Bloom 會綻放強烈雷射光暈
-    vec3 base = mix(uC1 * 1.35, mix(uC2 * 1.35, vec3(0.3, 0.92, 1.0), 0.35), vAlt);
+    // 真實同調雷射：極銳利白熱芯＋高飽和電光色邊緣；支援單曲腳本獨立指定雷射色（如猩紅舞台上的冰白幾何雷射網）
+    vec3 defCol = mix(uC1 * 1.35, mix(uC2 * 1.35, vec3(0.3, 0.92, 1.0), 0.35), vAlt);
+    vec3 scriptCol = mix(uLaserCol * 1.35, vec3(1.12, 1.16, 1.22), vAlt * 0.38);
+    vec3 base = mix(defCol, scriptCol, uLaserMix);
     float core = pow(clamp(vCore, 0.0, 1.0), 2.2);
     vec3 col = mix(base, vec3(1.15, 1.18, 1.25), core * 0.65);
     float shimmer = 0.86 + 0.14 * sin(vT * 38.0 - uTime * 14.0 + vAlt * 6.28);
@@ -97,7 +99,7 @@ const SHEET_VERT = /* glsl */`
 
 const SHEET_FRAG = /* glsl */`
   varying vec2 vUv; varying float vD; varying float vAlt;
-  uniform vec3 uC1, uC2; uniform float uI, uTime, uHdr;
+  uniform vec3 uC1, uC2, uLaserCol; uniform float uI, uTime, uHdr, uLaserMix;
   ${FOG}
   void main() {
     // 扇形幾何（底邊窄、上邊展開）：vUv.y = 0 在發射端，1 在遠端
@@ -110,7 +112,8 @@ const SHEET_FRAG = /* glsl */`
     float rays = pow(0.5 + 0.5 * sin(nx * 28.0 + uTime * (1.8 + vAlt) + vAlt * 4.0), 4.0);
     float fine = pow(0.5 + 0.5 * sin(nx * 74.0 - uTime * 3.6), 6.0);
     float fall = smoothstep(0.0, 0.04, vUv.y) * pow(1.0 - vUv.y, 1.25);
-    vec3 base = mix(uC1 * 1.3, mix(uC2, vec3(0.25, 0.95, 1.0), 0.4), vAlt * 0.5);
+    vec3 defCol = mix(uC1 * 1.3, mix(uC2, vec3(0.25, 0.95, 1.0), 0.4), vAlt * 0.5);
+    vec3 base = mix(defCol, uLaserCol * 1.28, uLaserMix);
     vec3 col = mix(base, vec3(1.15), fine * 0.55);
     float a = uI * edge * fall * (0.09 + 0.28 * rays + 0.32 * fine) * mix(0.45, 1.0, fogK(vD));
     float gain = mix(min(0.65, a), min(1.9, a * 1.45), uHdr);
@@ -121,13 +124,13 @@ const SHEET_FRAG = /* glsl */`
 // 屋頂雷射落點火花點（Laser Terminator Dots）：雷射打到巨蛋天頂鋼構時的灼亮光點
 const LDOT_FRAG = /* glsl */`
   varying vec2 vUv; varying float vD; varying float vAlt;
-  uniform vec3 uC1, uC2; uniform float uI, uHdr;
+  uniform vec3 uC1, uC2, uLaserCol; uniform float uI, uHdr, uLaserMix;
   ${FOG}
   void main() {
     float r = length(vUv * 2.0 - 1.0);
     if (r > 1.0) discard;
     float core = exp(-r * r * 14.0), halo = exp(-r * r * 3.2);
-    vec3 base = mix(uC1 * 1.35, vec3(0.4, 0.95, 1.0), vAlt);
+    vec3 base = mix(mix(uC1 * 1.35, vec3(0.4, 0.95, 1.0), vAlt), uLaserCol * 1.35, uLaserMix);
     vec3 col = mix(base, vec3(1.3), core * 0.85);
     float a = uI * (core * 1.25 + halo * 0.45) * mix(0.5, 1.0, fogK(vD));
     float gain = mix(min(1.0, a), min(3.4, a * 2.4), uHdr);
@@ -278,7 +281,7 @@ export function createVenueFx({ scene, stage, U, st, mainScreen, cagePos, front,
   }
 
   // ── 3. 高空交叉雷射扇＋液態天幕薄片＋屋頂雷射落點光斑（大巨蛋／東京巨蛋 よだか）──
-  const laserU = { uI: { value: 0 } };
+  const laserU = { uI: { value: 0 }, uLaserCol: { value: new Color("#dceeff") }, uLaserMix: { value: 0 } };
   let laserMesh = null, sheetMesh = null, dotMesh = null, laserData = [], lasersBuilt = false;
   function ensureLasers() {
     if (lasersBuilt || !cfg.lasers) return;
@@ -413,8 +416,8 @@ export function createVenueFx({ scene, stage, U, st, mainScreen, cagePos, front,
     return roamOn;
   }
 
-  // laserGain：燈光師給的雷射強度（主歌、抒情是 0）
-  function update(dt, showOn, s, house, laserGain = 1) {
+  // laserGain：燈光師給的雷射強度（主歌、抒情是 0）；light：完整燈光師狀態（支援單曲獨立雷射色與 lattice 幾何交叉網）
+  function update(dt, showOn, s, house, laserGain = 1, light = null) {
     // 1. 對開門：開演打開、散場關回
     if (doors) {
       const target = showOn ? 1 : 0;
@@ -452,14 +455,28 @@ export function createVenueFx({ scene, stage, U, st, mainScreen, cagePos, front,
         if (sheetMesh) sheetMesh.visible = showL;
         if (dotMesh) dotMesh.visible = showL;
         laserU.uI.value = intensity;
+        if (light && light.laserCol) {
+          laserU.uLaserCol.value.set(light.laserCol);
+          laserU.uLaserMix.value = 1;
+        } else {
+          laserU.uLaserMix.value = 0;
+        }
         if (showL) {
+          const isLattice = !!(light && light.preset === "lattice");
           dummy.scale.set(1, 1, 1);
           for (let i = 0; i < laserData.length; i++) {
             const ld = laserData[i];
-            const sweep = reduce ? 0 : Math.sin(t * 0.95 + ld.k * 2.2) * 0.32;
-            const pitch = -Math.PI * 0.68 - Math.cos((reduce ? 0 : t * 0.58) + Math.abs(ld.k) * 1.6) * 0.16;
+            const sweep = reduce ? 0 : Math.sin(t * (isLattice ? 1.15 : 0.95) + ld.k * 2.2) * (isLattice ? 0.16 : 0.32);
+            const side = i % 2 ? 1 : -1;
+            const pitch = isLattice
+              ? -Math.PI * 0.61 - (i % 3) * 0.085 - Math.cos((reduce ? 0 : t * 0.7) + i) * 0.06
+              : -Math.PI * 0.68 - Math.cos((reduce ? 0 : t * 0.58) + Math.abs(ld.k) * 1.6) * 0.16;
+            const yaw = isLattice
+              ? side * (0.72 + Math.abs(ld.k) * 0.34) + sweep
+              : ld.k * 0.58 + sweep;
+            const roll = isLattice ? side * 0.52 + ld.k * 0.18 : ld.k * 0.4;
             dummy.position.set(ld.x, ld.y, ld.z);
-            dummy.rotation.set(pitch, ld.k * 0.58 + sweep, ld.k * 0.4);
+            dummy.rotation.set(pitch, yaw, roll);
             dummy.updateMatrix();
             laserMesh.setMatrixAt(i, dummy.matrix);
             if (dotMesh && roofY) {

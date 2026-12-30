@@ -37,6 +37,72 @@
     { lv: [0.46, 0.38, 0.68, 0.95, 0.34, 0.2, 0.6], preset: "curtain", spread: 0.64, gobo: 0.45, spin: 0.28, speed: 0.42, color: "primary", laser: 0.4, blind: 0 },
     { lv: [0.64, 0.82, 0.48, 0.84, 0.62, 0.32, 0.54], preset: "wave", spread: 0.92, gobo: 0.52, spin: 0.62, speed: 0.68, color: "splitLR", laser: 0.86, blind: 0.24 }
   ];
+  // 單曲實演燈光腳本（對齊真實現場時間碼與色彩反差；找不到時走通用 CUES）
+  // anobando（那個樂團／That Band）：參考 K-Arena Yokohama 2024 實演錄影（rzVKfAQp2No）
+  //   特徵：1. 主歌極窄剃刀光束（razor）留白點射＋紅白雙色反差  2. 副歌前硬黑場瞬間爆開
+  //         3. 副歌一猩紅掃射＋冰白幾何交叉雷射網（lattice）     4. 副歌二劇烈翻轉為螢光翠綠＋白刀光與綠雷射網
+  //         5. 尾段暖金→電光青漸變→吉他獨奏深紅轉洋紅              6. C 段抽乾成冷銀白鋼藍單色＋拍手頻閃
+  //         7. 終段副歌猩紅＋電光洋紅＋白光＋雷射全開→尾奏赤紅→末拍硬切全黑
+  var SONG_SCRIPTS = {
+    anobando: [
+      // 0:00 Intro：猩紅頂光＋舞台前緣雙白刀光 V 扇＋炙白圓弧背光
+      { t0: 0, cue: "intro", lv: [0.68, 0.56, 0.48, 0.94, 0.22, 0.12, 0.58], preset: "apex", spread: 0.48, gobo: 0.12, spin: 0.2, speed: 0.45, color: "whiteAccent", c1: "#ff1624", c2: "#f0f7ff", laser: 0.45, laserCol: "#eef6ff", blind: 0.18 },
+      // 0:09.5 開場停頓硬黑場（只留極微弱剪影）
+      { t0: 9.5, cue: "blackout", lv: [0, 0, 0, 0.08, 0, 0, 0.12], preset: "standby", spread: 0.4, gobo: 0, spin: 0, speed: 0.1, color: "primary", c1: "#c8101c", c2: "#f0f7ff", laser: 0, blind: 0, blackout: 1 },
+      // 0:13.8 Verse 1（あのバンドの歌が…）：極窄剃刀光束稀疏點射，冰白／電光藍刀光劃過猩紅舞台
+      { t0: 13.8, cue: "lyric", lv: [0.22, 0.62, 0.46, 0.72, 0.14, 0.16, 0.42], preset: "razor", spread: 0.36, gobo: 0.08, spin: 0.18, speed: 0.58, color: "dual", c1: "#ff1624", c2: "#cbe8ff", laser: 0, blind: 0, sparse: 0.78 },
+      // 0:35.2 Pre-Chorus 1（背中を押すなよ / もうそこに列車が来る）：赤紅壓迫＋暖橘前緣地板光收束
+      { t0: 35.2, cue: "build", lv: [0.5, 0.58, 0.76, 0.92, 0.26, 0.14, 0.62], preset: "apex", spread: 0.46, gobo: 0.15, spin: 0.45, speed: 0.72, color: "dual", c1: "#ff1810", c2: "#ff8c2e", laser: 0, blind: 0.28 },
+      // 0:41.5 進副歌一前招牌硬黑場（約 1.7 秒全場驟暗）
+      { t0: 41.5, cue: "blackout", lv: [0, 0, 0, 0.06, 0, 0, 0.08], preset: "standby", spread: 0.38, gobo: 0, spin: 0, speed: 0.1, color: "primary", c1: "#ff1420", c2: "#f0f7ff", laser: 0, blind: 0, blackout: 1 },
+      // 0:43.2 Chorus 1（目を閉じる 暗闇に差す後光）：猩紅寬掃＋純白幾何交叉雷射網（K-Arena 經典畫面）
+      { t0: 43.2, cue: "climax", lv: [0.84, 0.92, 0.74, 0.98, 0.82, 0.32, 0.66], preset: "lattice", spread: 0.42, gobo: 0.18, spin: 0.65, speed: 0.92, color: "whiteAccent", c1: "#ff1224", c2: "#f2f8ff", laser: 0.96, laserCol: "#dceeff", blind: 0.36, flash: 1, strobe: "bar" },
+      // 0:57.5 Chorus 1 後半（胸の奥 / わたしが放つ音以外）：加入電光洋紅斜切交錯
+      { t0: 57.5, cue: "climax", lv: [0.92, 0.96, 0.82, 1.0, 0.88, 0.36, 0.72], preset: "lattice", spread: 0.46, gobo: 0.22, spin: 0.85, speed: 1.05, color: "dual", c1: "#ff1428", c2: "#ff3ca6", laser: 1.0, laserCol: "#e8f2ff", blind: 0.56, flash: 1, strobe: "bar" },
+      // 1:04.8 間奏 1：火紅中心光環＋暖琥珀盲閃餘溫與高速交叉光
+      { t0: 64.8, cue: "gap", lv: [0.68, 0.82, 0.64, 0.96, 0.58, 0.26, 0.64], preset: "xcross", spread: 0.56, gobo: 0.24, spin: 0.6, speed: 0.82, color: "dual", c1: "#ff2414", c2: "#ffbe6b", laser: 0.62, laserCol: "#ff3b2e", blind: 0.52 },
+      // 1:14.6 Verse 2（不協和音に…）：深猩紅對比冰藍頂棚斜光交會＋稀疏剃刀光柱
+      { t0: 74.6, cue: "lyric", lv: [0.46, 0.58, 0.38, 0.78, 0.28, 0.24, 0.48], preset: "razor", spread: 0.42, gobo: 0.14, spin: 0.28, speed: 0.62, color: "splitLR", c1: "#ff1428", c2: "#7ec8ff", laser: 0.18, laserCol: "#b8e2ff", blind: 0, sparse: 0.62 },
+      // 1:29.5 Pre-Chorus 2 鋪陳收束＋閃白過門
+      { t0: 89.5, cue: "build", lv: [0.62, 0.72, 0.58, 0.92, 0.42, 0.2, 0.6], preset: "apex", spread: 0.44, gobo: 0.15, spin: 0.5, speed: 0.78, color: "whiteAccent", c1: "#ff1630", c2: "#ffffff", laser: 0.35, laserCol: "#ffffff", blind: 0.32 },
+      // 1:34.1 Chorus 2（目を閉じる…）：標誌性螢光翠綠全面翻轉＋純白刀光與綠色幾何雷射網！
+      { t0: 94.1, cue: "climax", lv: [0.88, 0.94, 0.78, 0.98, 0.8, 0.32, 0.68], preset: "lattice", spread: 0.44, gobo: 0.2, spin: 0.72, speed: 0.95, color: "whiteAccent", c1: "#1ee848", c2: "#ecfff2", laser: 1.0, laserCol: "#2eff5c", blind: 0.24, flash: 1, strobe: "bar" },
+      // 1:53.5 色彩三段瀑布（わたしが放つ音以外）：翠綠突轉暖金琥珀斜光
+      { t0: 113.5, cue: "sing", lv: [0.76, 0.8, 0.58, 0.92, 0.54, 0.3, 0.62], preset: "fanout", spread: 0.62, gobo: 0.25, spin: 0.42, speed: 0.68, color: "whiteAccent", c1: "#f59d2a", c2: "#fff0c8", laser: 0.58, laserCol: "#ffcf66", blind: 0.48 },
+      // 1:58.5 「いらない」冷電光青／冰青突轉
+      { t0: 118.5, cue: "gap", lv: [0.64, 0.72, 0.52, 0.86, 0.46, 0.28, 0.58], preset: "xcross", spread: 0.52, gobo: 0.22, spin: 0.48, speed: 0.62, color: "whiteAccent", c1: "#18d4e8", c2: "#cff8ff", laser: 0.52, laserCol: "#48f0ff", blind: 0.14 },
+      // 2:04.2 吉他獨奏前半：壓暗深紅聚焦樂手追蹤燈＋玫瑰洋紅刀光
+      { t0: 124.2, cue: "gap", lv: [0.26, 0.64, 0.42, 0.7, 0.32, 0.62, 0.45], preset: "razor", spread: 0.38, gobo: 0.12, spin: 0.35, speed: 0.66, color: "dual", c1: "#d81228", c2: "#ff48a0", laser: 0.28, laserCol: "#ff5cb0", blind: 0, sparse: 0.55 },
+      // 2:10.5 吉他獨奏後半：熱洋紅＋純白弧扇爆開
+      { t0: 130.5, cue: "chart", lv: [0.72, 0.86, 0.66, 0.94, 0.64, 0.56, 0.62], preset: "fanout", spread: 0.5, gobo: 0.2, spin: 0.68, speed: 0.88, color: "whiteAccent", c1: "#ff2e84", c2: "#fff2f8", laser: 0.68, laserCol: "#ff74b8", blind: 0.34, flash: 1 },
+      // 2:16.5 C 段（背中を押すなよ / 出発のベルが鳴る）：徹底抽乾色彩，純冷銀白＋鋼藍高反差逆光牆
+      { t0: 136.5, cue: "calm", lv: [0.46, 0.34, 0.22, 0.96, 0.16, 0.2, 0.66], preset: "curtain", spread: 0.66, gobo: 0.18, spin: 0.12, speed: 0.3, color: "whiteAccent", c1: "#7d9fe0", c2: "#eef4ff", laser: 0, blind: 0, flash: 1 },
+      // 2:30.5 「乗客は私一人だけ」低光懸停張力（暗場只留銀白背光環）
+      { t0: 150.5, cue: "build", lv: [0.14, 0.2, 0.16, 0.82, 0.06, 0.12, 0.52], preset: "apex", spread: 0.42, gobo: 0.08, spin: 0.1, speed: 0.22, color: "whiteAccent", c1: "#a8c0f0", c2: "#ffffff", laser: 0, blind: 0 },
+      // 2:34.8 拍手段（手を叩く わたしだけの音）：銀白逆光＋對齊拍點的冷白頻閃
+      { t0: 154.8, cue: "chart", lv: [0.48, 0.68, 0.52, 0.94, 0.38, 0.22, 0.58], preset: "razor", spread: 0.4, gobo: 0.1, spin: 0.45, speed: 0.72, color: "whiteAccent", c1: "#c8dcff", c2: "#ffffff", laser: 0.32, laserCol: "#e6f2ff", blind: 0.2, flash: 1, strobe: "beat", sparse: 0.45 },
+      // 2:40.2 「足鳴らす 足跡残すまで」全團轟入！重新點燃猩紅火光
+      { t0: 160.2, cue: "build", lv: [0.76, 0.84, 0.74, 0.96, 0.62, 0.28, 0.66], preset: "apex", spread: 0.46, gobo: 0.18, spin: 0.65, speed: 0.9, color: "whiteAccent", c1: "#ff1424", c2: "#ffffff", laser: 0.58, laserCol: "#ffd8e0", blind: 0.48, flash: 1 },
+      // 2:44.7 終段副歌（目を開ける 孤独の称号）：猩紅＋洋紅＋純白剃刀光＋全場交叉雷射網全開！
+      { t0: 164.7, cue: "climax", lv: [0.96, 1.0, 0.88, 1.0, 0.94, 0.44, 0.76], preset: "lattice", spread: 0.44, gobo: 0.22, spin: 0.95, speed: 1.15, color: "dual", c1: "#ff1224", c2: "#ff3098", laser: 1.0, laserCol: "#dceeff", blind: 0.68, flash: 1, strobe: "bar" },
+      // 2:58.0 終段高潮頂點（ほかに何も聴きたくない / わたしが放つ音以外）：白熱洋紅全陣狂掃＋盲閃衝頂
+      { t0: 178.0, cue: "climax", lv: [1.0, 1.0, 0.96, 1.0, 1.0, 0.55, 0.84], preset: "ballyhoo", spread: 0.54, gobo: 0.28, spin: 1.25, speed: 1.32, color: "whiteAccent", c1: "#ff1c68", c2: "#ffffff", laser: 1.0, laserCol: "#f2f8ff", blind: 0.92, flash: 1, strobe: "half" },
+      // 3:05.5 進尾奏前瞬間停頓暗切
+      { t0: 185.5, cue: "blackout", lv: [0.1, 0.14, 0.12, 0.22, 0.08, 0, 0.2], preset: "standby", spread: 0.4, gobo: 0, spin: 0.1, speed: 0.2, color: "primary", c1: "#d0101c", c2: "#ff7040", laser: 0, blind: 0, blackout: 1 },
+      // 3:07.2 尾奏（疾走搖滾赤紅收尾）：炙熱猩紅＋琥珀暖光＋前緣赤紅光柱連射
+      { t0: 187.2, cue: "outro", lv: [0.84, 0.9, 0.82, 0.98, 0.74, 0.34, 0.68], preset: "xcross", spread: 0.48, gobo: 0.2, spin: 0.75, speed: 0.96, color: "dual", c1: "#ff1418", c2: "#ff8c38", laser: 0.72, laserCol: "#ff3828", blind: 0.62, flash: 1, strobe: "bar" },
+      // 3:26.2 末拍和弦硬切全黑（全場只留觀眾手燈海）
+      { t0: 206.2, cue: "blackout", lv: [0, 0, 0, 0, 0, 0, 0], preset: "standby", spread: 0.4, gobo: 0, spin: 0, speed: 0, color: "primary", c1: "#ff1418", c2: "#ffffff", laser: 0, blind: 0, blackout: 1 }
+    ]
+  };
+  function scriptCueAt(script, t) {
+    var cur = script[0];
+    for (var i = 1; i < script.length; i++) {
+      if (t >= script[i].t0) cur = script[i];
+      else break;
+    }
+    return cur;
+  }
   var UP = 0.06, DOWN = 0.55;        // 鎢絲燈：點亮快、冷卻慢（秒）
   var FLASH_GAP = 0.34;              // 頻閃兩次至少隔這麼久：一秒最多閃三次（WCAG 2.3.1 光敏安全）
   var clamp = function (v, a, b) { return v < a ? a : v > b ? b : v; };
@@ -65,41 +131,56 @@
     var out = {
       cue: "standby", preset: "standby", colorMode: "primary",
       truss: 0, mh: 0, up: 0, back: 0, boom: 0, follow: 0, cageCone: 0, pod: 0,
-      beamSpread: 1, goboDepth: 0, goboSpin: 0, spinPhase: 0, sweep: 0, chase: 0,
-      blinderThermal: 0, strobe: 0, laserGain: 0, blackout: 0, energy: 0
+      beamSpread: 1, goboDepth: 0, goboSpin: 0, spinPhase: 0, sweep: 0, chase: 0, sparse: 0,
+      blinderThermal: 0, strobe: 0, laserGain: 0, blackout: 0, energy: 0,
+      c1: null, c2: null, laserCol: null
     };
     var raw = GROUPS.map(function () { return 0; });
-    var spin = 0, sweep = 0, lastTick = null, lastFlash = -99, lastT = null, segKey = null, segT = 0, flashHold = 0;
+    var spin = 0, sweep = 0, lastTick = null, lastFlash = -99, lastT = null, segKey = null, segT = 0, flashHold = 0, scriptKey = null;
 
     function reset() {
       for (var i = 0; i < raw.length; i++) { raw[i] = 0; out[GROUPS[i]] = 0; }
       out.cue = "standby"; out.preset = "standby"; out.colorMode = "primary";
-      out.pod = out.blinderThermal = out.strobe = out.laserGain = out.blackout = out.energy = out.chase = 0;
-      lastTick = null; lastFlash = -99; lastT = null; segKey = null; segT = 0; flashHold = 0;
+      out.pod = out.blinderThermal = out.strobe = out.laserGain = out.blackout = out.energy = out.chase = out.sparse = 0;
+      out.c1 = out.c2 = out.laserCol = null;
+      lastTick = null; lastFlash = -99; lastT = null; segKey = null; segT = 0; flashHold = 0; scriptKey = null;
     }
 
     function step(s, seg, fk, dt) {
       s = s || {}; seg = seg || { type: "idle" }; fk = fk || 0; dt = clamp(dt || 0, 0, 0.1);
-      var t = s.t || 0, name = cueName(s, seg), paused = s.playing === false;
-      var idleIdx = name === "idle" && typeof seg.key === "number" ? ((seg.key % IDLE_ACTS.length) + IDLE_ACTS.length) % IDLE_ACTS.length : -1;
-      var cue = idleIdx >= 0 ? IDLE_ACTS[idleIdx] : CUES[name];
-      if (lastT != null && t < lastT - 0.05) { lastFlash = -99; lastTick = null; }      // 倒帶
+      var t = s.t || 0, paused = s.playing === false;
+      var script = seg.type !== "standby" && s.songId && SONG_SCRIPTS[s.songId] ? SONG_SCRIPTS[s.songId] : null;
+      var scCue = script ? scriptCueAt(script, t) : null;
+      var name = scCue ? scCue.cue : cueName(s, seg);
+      var idleIdx = !scCue && name === "idle" && typeof seg.key === "number" ? ((seg.key % IDLE_ACTS.length) + IDLE_ACTS.length) % IDLE_ACTS.length : -1;
+      var cue = scCue || (idleIdx >= 0 ? IDLE_ACTS[idleIdx] : CUES[name]);
+      if (lastT != null && t < lastT - 0.05) { lastFlash = -99; lastTick = null; scriptKey = null; }      // 倒帶
       lastT = t;
-      var key = seg.key != null ? seg.key : seg.type + "@" + (seg.t0 || 0);
-      if (key !== segKey) { if (segKey != null && seg.tr === "flash" && !s.ballad) flashHold = 0.9; segKey = key; segT = 0; }
+      var key = scCue ? (s.songId + "@" + scCue.t0) : (seg.key != null ? seg.key : seg.type + "@" + (seg.t0 || 0));
+      if (key !== segKey) {
+        if (segKey != null && !s.ballad) {
+          if (scCue && scCue.flash) flashHold = 0.42;
+          else if (!scCue && seg.tr === "flash") flashHold = 0.9;
+        }
+        segKey = key; segT = 0;
+      }
       segT += dt;
       flashHold = Math.max(0, flashHold - dt);
 
-      // 黑場：副歌高潮前一拍全暗，下一拍一次爆開。LED 換格會對齊拍子，跟標的高潮秒數（噴火照這個）差一點，先到的那個就結束黑場
-      var lead = seg.next && seg.next.tr === "flash" ? seg.next.t0 - t : -1;
-      if (lead > 0 && s.toClimax > 0) lead = Math.min(lead, s.toClimax);
-      out.blackout = !paused && !s.ballad && !s.climax && lead > 0 && lead <= clamp(s.beatP || 0.35, 0.25, 0.6) ? 1 : 0;
+      // 黑場：單曲腳本可精準指定硬黑場（如 That Band 0:10、0:42、3:26）；通用模式則在副歌高潮前一拍全暗
+      if (scCue) {
+        out.blackout = !paused && scCue.blackout ? 1 : 0;
+      } else {
+        var lead = seg.next && seg.next.tr === "flash" ? seg.next.t0 - t : -1;
+        if (lead > 0 && s.toClimax > 0) lead = Math.min(lead, s.toClimax);
+        out.blackout = !paused && !s.ballad && !s.climax && lead > 0 && lead <= clamp(s.beatP || 0.35, 0.25, 0.6) ? 1 : 0;
+      }
 
       // 各組亮度：開得快、收得慢一點；黑場瞬間切、爆開也瞬間到
-      var sum = 0, hot = name === "climax" || flashHold > 0;
+      var sum = 0, hot = name === "climax" || flashHold > 0 || (scCue && scCue.flash);
       for (var i = 0; i < GROUPS.length; i++) {
         var want = cue.lv[i];
-        raw[i] += (want - raw[i]) * damp(want > raw[i] ? (hot ? 0.05 : 0.22) : 0.45, dt);
+        raw[i] += (want - raw[i]) * damp(want > raw[i] ? (hot ? 0.05 : 0.22) : (scCue ? 0.26 : 0.45), dt);
         if (Math.abs(raw[i] - want) < 0.002) raw[i] = want;
         out[GROUPS[i]] = out.blackout ? 0 : raw[i];
         sum += out[GROUPS[i]];
@@ -110,48 +191,64 @@
 
       out.cue = name; out.colorMode = cue.color;
       out.preset = cue.preset;
-      out.beamSpread += (cue.spread - out.beamSpread) * damp(0.35, dt);
+      out.c1 = scCue && scCue.c1 ? scCue.c1 : null;
+      out.c2 = scCue && scCue.c2 ? scCue.c2 : null;
+      out.laserCol = scCue && scCue.laserCol ? scCue.laserCol : null;
+      out.sparse = scCue && scCue.sparse ? scCue.sparse : 0;
+      out.beamSpread += (cue.spread - out.beamSpread) * damp(scCue ? 0.18 : 0.35, dt);
       out.goboDepth += (cue.gobo - out.goboDepth) * damp(0.4, dt);
       out.goboSpin = reduce ? 0 : cue.spin;
       // 掃動、條紋轉動用累加的，換段落改速度時不會跳
       if (!reduce) { sweep += dt * cue.speed * (paused ? 0.4 : 1); spin += dt * cue.spin; }
       out.sweep = sweep; out.spinPhase = spin;
-      out.chase = !reduce && !paused && (out.preset === "chase" || out.preset === "ballyhoo") ? 1 : 0;
+      out.chase = !reduce && !paused && (out.preset === "chase" || out.preset === "ballyhoo" || out.preset === "razor") ? 1 : 0;
 
       // 鎢絲盲閃：大合唱維持暖光、高潮和噴火衝到頂、尾奏慢慢收
-      var allow = !s.ballad && name !== "calm" && name !== "standby", heat = 0;
+      var allow = !s.ballad && name !== "calm" && name !== "standby" && name !== "blackout", heat = 0;
       if (allow) {
         heat = cue.blind;
-        if (name === "sing") heat = clamp(0.5 + (s.hit || 0) * 0.13, 0.45, 0.65);
-        else if (name === "climax") heat = segT < 1.2 || (s.down && !reduce) ? 1 : cue.blind;
-        else if (name === "outro") heat = cue.blind * Math.exp(-segT / 5);
+        if (!scCue && name === "sing") heat = clamp(0.5 + (s.hit || 0) * 0.13, 0.45, 0.65);
+        else if (!scCue && name === "climax") heat = segT < 1.2 || (s.down && !reduce) ? 1 : cue.blind;
+        else if (!scCue && name === "outro") heat = cue.blind * Math.exp(-segT / 5);
         if (paused) heat *= 0.4;
-        heat = Math.max(heat, flashHold > 0 ? 1 : 0, clamp(fk * 1.2, 0, 1));
+        heat = Math.max(heat, flashHold > 0 ? (scCue ? 0.72 : 1) : 0, clamp(fk * 1.2, 0, 1));
         if (out.blackout) heat = 0;
       }
       out.blinderThermal += (heat - out.blinderThermal) * damp(heat > out.blinderThermal ? UP : DOWN, dt);
       if (heat === 0 && out.blinderThermal < 0.004) out.blinderThermal = 0;
 
-      // 冷白頻閃：應援段小節第一拍（跳躍每拍）、高潮每半拍，兩次之間至少隔 FLASH_GAP
+      // 冷白頻閃：應援段小節第一拍（跳躍每拍）、高潮每半拍，兩次之間至少隔 FLASH_GAP（WCAG 2.3.1）
       out.strobe *= Math.exp(-dt / 0.055);
       if (out.strobe < 0.02) out.strobe = 0;
       var beatOn = s.beatP > 0, tick = null;
-      if (!reduce && !paused && beatOn && !out.blackout && allow) {
-        if (name === "climax") tick = Math.floor(s.swing * 2);
-        else if (name === "chart") tick = s.cue === "jump" ? Math.floor(s.swing) : Math.floor(s.swing / 4);
+      if (!reduce && !paused && !out.blackout && allow) {
+        if (scCue && scCue.flash && key !== scriptKey && t - lastFlash >= FLASH_GAP) {
+          out.strobe = 1; lastFlash = t;
+        }
+        if (beatOn) {
+          if (scCue && scCue.strobe) {
+            if (scCue.strobe === "half") tick = Math.floor(s.swing * 2);
+            else if (scCue.strobe === "beat") tick = Math.floor(s.swing);
+            else if (scCue.strobe === "bar") tick = Math.floor(s.swing / 4);
+          } else if (!scCue) {
+            if (name === "climax") tick = Math.floor(s.swing * 2);
+            else if (name === "chart") tick = s.cue === "jump" ? Math.floor(s.swing) : Math.floor(s.swing / 4);
+          }
+        }
       }
+      scriptKey = key;
       if (tick !== null && lastTick !== null && tick !== lastTick && t - lastFlash >= FLASH_GAP) { out.strobe = 1; lastFlash = t; }
       lastTick = tick;
       if (reduce || !allow || out.blackout) out.strobe = 0;      // 黑場要全黑，頻閃的尾光也收掉
 
       // 雷射：抒情、主歌不開
       var laser = !allow || out.blackout ? 0 : cue.laser;
-      out.laserGain += (laser - out.laserGain) * damp(laser > out.laserGain ? 0.15 : 0.3, dt);
+      out.laserGain += (laser - out.laserGain) * damp(laser > out.laserGain ? 0.12 : 0.25, dt);
       if (laser === 0 && (out.laserGain < 0.01 || out.blackout)) out.laserGain = 0;
       return out;
     }
     return { step: step, reset: reset, state: out };
   }
 
-  return { GROUPS: GROUPS, CUES: CUES, FLASH_GAP: FLASH_GAP, cueName: cueName, createLighting: createLighting };
+  return { GROUPS: GROUPS, CUES: CUES, SONG_SCRIPTS: SONG_SCRIPTS, FLASH_GAP: FLASH_GAP, cueName: cueName, createLighting: createLighting };
 });

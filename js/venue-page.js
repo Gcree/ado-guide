@@ -1684,7 +1684,7 @@
       .then(function (ly) {
         if (song.data !== x || song.src !== (live ? "live" : "mv")) return;
         song.dur = +ly.duration || 0;
-        song.show = SHOW.createShow({ pen: x.pen, beat: live ? null : x.beat, climax: live ? null : x.climax, ballad: x.ballad, hold: x.hold, lines: ly.lyrics || [] }, { still: reduce });
+        song.show = SHOW.createShow({ id: x.id, pen: x.pen, beat: live ? null : x.beat, climax: live ? null : x.climax, ballad: x.ballad, hold: x.hold, lines: ly.lyrics || [] }, { still: reduce });
         sideSong();
         playBtn.disabled = false;
         climaxBtn.disabled = live || x.climax == null;

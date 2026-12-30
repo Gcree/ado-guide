@@ -82,7 +82,7 @@ export function createBeams(parent, U, counts, { scale = 1, tier = 2, reduce = f
     fragmentShader: /* glsl */`
       varying float vT; varying vec3 vN; varying vec3 vV; varying float vD; varying vec3 vAxis;
       varying vec3 vCol; varying float vI; varying float vAng; varying vec3 vW; varying vec3 vGobo;
-      uniform float uTime, uTier, uGobo, uSpin, uFloorY, uHdr;
+      uniform float uTime, uTier, uSpread, uGobo, uSpin, uFloorY, uHdr;
       ${FOG}
       ${BEAM_GLSL}
       float h21(vec2 p) { p = fract(p * vec2(0.1031, 0.1137)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x * 91.7); }
@@ -94,10 +94,11 @@ export function createBeams(parent, U, counts, { scale = 1, tier = 2, reduce = f
         vec3 V = normalize(vV), A = normalize(vAxis);
         float c = dot(A, V);
         float ndv = max(dot(normalize(vN), V), 0.0);
-        // 雙層輪廓：外層柔和煙霧暈（pow 1.45）＋內層高能雷射感實心核心（pow 4.6）
-        float sheath = pow(ndv, 1.45);
-        float core = pow(ndv, 4.6);
-        float profile = sheath * 0.56 + core * 0.92;
+        // 雙層輪廓：窄光束（uSpread < 0.65，如 Sharpy 剃刀光）收緊外暈並拉高白熱核心銳利度
+        float razorK = smoothstep(0.68, 0.36, uSpread);
+        float sheath = pow(ndv, mix(1.45, 1.85, razorK));
+        float core = pow(ndv, mix(4.6, 5.8, razorK));
+        float profile = sheath * mix(0.56, 0.34, razorK) + core * mix(0.92, 1.38, razorK);
         // 燈口出光熱點（throat）＋距離反平方衰減＋柔切地板
         float throat = 1.0 + 1.35 * exp(-vT * 14.0);
         float fall = (1.0 - smoothstep(0.76, 1.0, vT)) * smoothstep(0.0, 0.014, vT) * throat / (1.0 + vT * vT * 2.2);
@@ -257,24 +258,47 @@ export function createBeams(parent, U, counts, { scale = 1, tier = 2, reduce = f
     lensMesh.instanceMatrix.needsUpdate = true;
   }
 
-  // ── 顏色：保留高飽和電光色（主色＋高反差副色或純白），避免洗灰 ──
-  let main = new Color("#02b4f5"), second = new Color("#ff2e7e"), accent = WHITE.clone(), painted = "", colorsDirty = true;
+  // ── 顏色：保留高飽和電光色（主色＋高反差副色或純白），並支援單曲時間碼指定舞台主／副色 ──
+  let baseMain = new Color("#02b4f5"), baseSecond = new Color("#ff2e7e");
+  let main = baseMain.clone(), second = baseSecond.clone(), accent = WHITE.clone();
+  let painted = "", colorsDirty = true, overrideKey = "";
   const hsl = {};
+  function tuneStageCol(v) {
+    const c = new Color(v);
+    c.getHSL(hsl);
+    return hsl.s > .3 && hsl.l < .93 ? c.setHSL(hsl.h, Math.min(1, hsl.s * 1.25), clamp(hsl.l, .42, .54)) : c;
+  }
   function setColors(list) {
-    const cols = (list && list.length ? list : ["#02b4f5"]).map(v => {
-      const c = new Color(v);
-      c.getHSL(hsl);
-      return hsl.s > .3 && hsl.l < .93 ? c.setHSL(hsl.h, Math.min(1, hsl.s * 1.25), clamp(hsl.l, .42, .52)) : c;
-    });
+    const cols = (list && list.length ? list : ["#02b4f5"]).map(tuneStageCol);
     const vivid = c => c.getHSL(hsl).s > 0.3 && hsl.l > 0.12 && hsl.l < 0.93;
-    main = cols.find(vivid) || cols[0];
-    const alt = cols.find(c => vivid(c) && Math.abs(c.r - main.r) + Math.abs(c.g - main.g) + Math.abs(c.b - main.b) > 0.24);
+    baseMain = cols.find(vivid) || cols[0];
+    const alt = cols.find(c => vivid(c) && Math.abs(c.r - baseMain.r) + Math.abs(c.g - baseMain.g) + Math.abs(c.b - baseMain.b) > 0.24);
     if (alt) {
-      second = alt;
+      baseSecond = alt;
     } else {
       // 單色手燈的歌：自動配一組高級冷暖／鄰近高彩對比色（如深藍配冰青或紫紅點綴）讓 dual / splitLR 依然立體
-      main.getHSL(hsl);
-      second = new Color().setHSL((hsl.h + 0.09) % 1, 0.95, 0.56);
+      baseMain.getHSL(hsl);
+      baseSecond = new Color().setHSL((hsl.h + 0.09) % 1, 0.95, 0.56);
+    }
+    if (!overrideKey) {
+      main.copy(baseMain);
+      second.copy(baseSecond);
+      accent.copy(WHITE);
+      colorsDirty = true;
+    }
+  }
+  function setOverrideColors(c1, c2) {
+    const key = c1 ? `${c1}|${c2 || ""}` : "";
+    if (key === overrideKey) return;
+    overrideKey = key;
+    if (c1) {
+      main.copy(tuneStageCol(c1));
+      second.copy(c2 ? tuneStageCol(c2) : WHITE);
+      accent.copy(c2 ? new Color(c2) : WHITE);
+    } else {
+      main.copy(baseMain);
+      second.copy(baseSecond);
+      accent.copy(WHITE);
     }
     colorsDirty = true;
   }
@@ -307,6 +331,8 @@ export function createBeams(parent, U, counts, { scale = 1, tier = 2, reduce = f
         return;
       }
       if (preset === "curtain" || preset === "standby") { yaw = isPod ? x * .12 : 0; pitch = isPod ? .24 : .16; }
+      else if (preset === "razor") { yaw = side * (i % 3 === 0 ? .76 : .34); pitch = isPod ? .42 : (i % 2 ? .52 : .24); }
+      else if (preset === "lattice") { yaw = side * (isPod ? 1.08 : 1.26) + x * .12; pitch = (isPod ? .62 : .56) + .08 * Math.sin(w * 1.1 + ph); }
       else if (preset === "xcross") { yaw = side * (isPod ? .92 : 1.18); pitch = isPod ? .56 : .52; }
       else if (preset === "chase") { yaw = side * .55; pitch = i % 2 ? .66 : .24; }
       else if (preset === "fanout") { yaw = x * (isPod ? 1.05 : .88); pitch = (isPod ? .88 : .8) + .12 * Math.sin(w * 1.3 + ph); }
@@ -319,7 +345,9 @@ export function createBeams(parent, U, counts, { scale = 1, tier = 2, reduce = f
     if (kind === "boom") {
       const row = Math.floor(i / 2);
       let up = .04 - row * .1, front = .12;
-      if (preset === "xcross") up = row % 2 ? .32 : -.18;
+      if (preset === "razor") { up = row % 2 ? .14 : -.18; front = .28; }
+      else if (preset === "lattice") { up = -.22 + row * .18; front = .68 + .22 * Math.sin(w * 1.15 + row); }
+      else if (preset === "xcross") up = row % 2 ? .32 : -.18;
       else if (preset === "chase") up = -.22 + row * .24;
       else if (preset === "fanout") { up = .18 + row * .11; front = .95; }
       else if (preset === "wave") up = .16 * Math.sin(w + row * 1.1);
@@ -338,6 +366,8 @@ export function createBeams(parent, U, counts, { scale = 1, tier = 2, reduce = f
       return;
     }
     if (preset === "curtain" || preset === "standby") fan = back ? x * .22 : upCurtain ? x * .08 : x * .12;
+    else if (preset === "razor") { fan = (i % 3 === 0 ? 0.0 : side * (back ? .34 : .46)) + x * .08; lean += (i % 2 ? .14 : .05); }
+    else if (preset === "lattice") { fan = side * (back ? .52 : .66) + x * .14; lean += .18 + .08 * Math.sin(w * 1.2 + ph); }
     else if (preset === "xcross") { fan = side * (back ? .38 : .54); lean += .1; }
     else if (preset === "chase") { fan = side * (back ? .22 : .34) + x * .14; lean += .14; }
     else if (preset === "fanout") { fan = x * (back ? .68 : .86); lean += (back ? .24 : .44) + .08 * Math.sin(w * 1.3 + ph); }
@@ -373,8 +403,10 @@ export function createBeams(parent, U, counts, { scale = 1, tier = 2, reduce = f
   // roofY：室內場館屋頂高度函式 (x, z) => y；露天場館傳 null
   function update(s, { light, dt = .016, floorY = 0, decks = [], apex, follow, roofY = null, roofBounds = null }) {
     B.uSpread.value = light.beamSpread; B.uGobo.value = light.goboDepth; B.uSpin.value = light.spinPhase; B.uFloorY.value = floorY;
+    setOverrideColors(light.c1 || null, light.c2 || null);
     paint(light.colorMode);
-    const slew = reduce ? 1 : 1 - Math.exp(-dt / (light.preset === "ballyhoo" ? .11 : .26));
+    const snap = light.preset === "ballyhoo" || light.preset === "razor" || light.preset === "lattice";
+    const slew = reduce ? 1 : 1 - Math.exp(-dt / (snap ? .10 : .26));
     const hit = s.hit || 0, beat = Math.floor(s.swing * (light.preset === "ballyhoo" ? 2 : 1));
     const floorCap = tier >= 2 ? 18 : tier >= 1 ? 8 : 0;
     const roofCap = roofY && tier >= 1 ? (tier >= 2 ? 14 : 6) : 0;
@@ -384,7 +416,11 @@ export function createBeams(parent, U, counts, { scale = 1, tier = 2, reduce = f
       const b = beams[k], { kind, i, lensIdx } = b.userData, base = LEN[kind] * scale;
       const grpLvl = light[kind] != null ? light[kind] : light.truss;
       let len = base, I = grpLvl * (kind === "follow" || kind === "back" ? .88 + hit * .18 : .78 + hit * .55);
-      if (light.chase && (kind === "mh" || kind === "up" || kind === "truss" || kind === "pod" || kind === "boom")) {
+      if (light.sparse > 0 && (kind === "mh" || kind === "up" || kind === "truss" || kind === "pod")) {
+        // K-Arena 實演留白點射：主歌只讓少數幾支剃刀光束輪流刺出，其餘壓暗創造高反差戲劇感
+        const slot = ((beat >> 1) + i) % 3;
+        I *= slot === 0 ? 1.38 : (1.0 - light.sparse * 0.94);
+      } else if (light.chase && (kind === "mh" || kind === "up" || kind === "truss" || kind === "pod" || kind === "boom")) {
         const mine = ((beat + (kind === "boom" ? i >> 1 : i)) & 1) === 0;
         I *= light.preset === "chase" ? (mine ? 1.25 : .08) : (mine ? 1.12 : .52);
       }

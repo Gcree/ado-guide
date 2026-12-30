@@ -173,3 +173,69 @@ test("整首歌走一遍（show＋director＋lighting）：數值都在範圍內
   assert.ok(m("lyric") < m("sing") && m("sing") < m("climax"));
   assert.ok(dark > 10 && dark < 40, `高潮前黑場約一拍（${dark} 幀）`);
 });
+
+test("單曲時間碼腳本（That Band / anobando）：還原 K-Arena 剃刀主歌、硬黑場、紅白雷射網、翠綠副歌二、冷白 C 段與末拍全黑", () => {
+  assert.ok(Array.isArray(LD.SONG_SCRIPTS.anobando) && LD.SONG_SCRIPTS.anobando.length >= 18);
+  const ld = LD.createLighting();
+  const sampleAt = sec => {
+    ld.reset();
+    let L;
+    const bpm = 190, beatP = 60 / bpm;
+    for (let i = 0; i < 90; i++) {
+      const t = Math.max(0, sec - 1.2) + i * DT, x = (t - 0.45) / beatP;
+      L = ld.step(st({ songId: "anobando", t, swing: x, beatP, bar: Math.floor(x) % 4, down: Math.floor(x) % 4 === 0, hit: Math.exp(-(((x % 1) + 1) % 1) * 3) }), { type: "lyric", key: "anobando" }, 0, DT);
+    }
+    return { ...L };
+  };
+  // 主歌 1（0:20）：極窄剃刀光束＋留白點射＋紅白雙色
+  const v1 = sampleAt(20);
+  assert.equal(v1.preset, "razor");
+  assert.ok(v1.beamSpread < 0.45 && v1.sparse > 0.5, `spread ${v1.beamSpread} sparse ${v1.sparse}`);
+  assert.equal(v1.c1, "#ff1624");
+  // 進副歌前硬黑場（0:42.2）
+  const blk = sampleAt(42.2);
+  assert.equal(blk.blackout, 1);
+  assert.equal(blk.truss + blk.mh + blk.laserGain, 0);
+  // 副歌 1（0:50）：猩紅舞台＋冰白幾何交叉雷射網
+  const ch1 = sampleAt(50);
+  assert.equal(ch1.preset, "lattice");
+  assert.equal(ch1.c1, "#ff1224");
+  assert.equal(ch1.laserCol, "#dceeff");
+  assert.ok(ch1.laserGain > 0.85);
+  // 副歌 2（1:40 = 100s）：標誌性螢光翠綠翻轉＋綠雷射網
+  const ch2 = sampleAt(100);
+  assert.equal(ch2.preset, "lattice");
+  assert.equal(ch2.c1, "#1ee848");
+  assert.equal(ch2.laserCol, "#2eff5c");
+  // C 段（2:22 = 142s）：冷銀白＋鋼藍單色逆光牆（雷射與盲閃歸零）
+  const br = sampleAt(142);
+  assert.equal(br.preset, "curtain");
+  assert.equal(br.c1, "#7d9fe0");
+  assert.equal(br.laserGain, 0);
+  assert.equal(br.blinderThermal, 0);
+  // 終段副歌（2:50 = 170s）：猩紅＋洋紅＋幾何雷射網全開
+  const fin = sampleAt(170);
+  assert.equal(fin.preset, "lattice");
+  assert.equal(fin.c1, "#ff1224");
+  assert.equal(fin.c2, "#ff3098");
+  assert.ok(fin.laserGain > 0.9);
+  // 末拍和弦硬切全黑（3:29 = 209s）
+  const endBlk = sampleAt(209);
+  assert.equal(endBlk.blackout, 1);
+  assert.equal(endBlk.energy, 0);
+  // 切回其他無腳本歌曲時，色彩覆寫清空回 null
+  const generic = ld.step(st({ songId: "usseewa", t: 50 }), { type: "lyric", key: "g" }, 0, DT);
+  assert.equal(generic.c1, null);
+  assert.equal(generic.laserCol, null);
+  // 拍手段（155–160s）頻閃仍嚴守 WCAG 2.3.1 每秒不超過 3 次
+  const ldStrobe = LD.createLighting(), hits = [];
+  let prev = 0;
+  for (let t = 154.5; t < 160; t += DT) {
+    const beatP = 60 / 190, x = (t - 0.45) / beatP;
+    const L = ldStrobe.step(st({ songId: "anobando", t, swing: x, beatP, cue: "clap" }), { type: "chart", key: "c" }, 0, DT);
+    if (L.strobe > prev + 0.3) hits.push(t);
+    prev = L.strobe;
+  }
+  assert.ok(hits.length >= 2, "拍手段有觸發冷白頻閃");
+  for (const h of hits) assert.ok(hits.filter(x => x >= h && x < h + 1).length <= 3, "WCAG 2.3.1：每秒不超過三次");
+});
