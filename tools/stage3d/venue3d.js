@@ -14,7 +14,8 @@ import {
 } from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import LIGHTING from "../../shared/lighting.js";
-import { createUniforms, setPenUniforms, applyShowState, GLOW, BEAM_GLSL } from "./fx/common.js";
+import { createUniforms, setPenUniforms, applyShowState, GLOW, HDR_ADD, BEAM_GLSL } from "./fx/common.js";
+import { createConcertBloom } from "./fx/bloom.js";
 import { lipMaterial, parMaterial } from "./fx/led.js";
 import { createLedWall } from "./ledwall.js";
 import { createFlames, applyFire } from "./fx/fire.js";
@@ -284,12 +285,39 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
   scene.add(stage);
   const deckTex = stageDeckTexture();
   deckTex.repeat.set(Math.max(4, Math.round(st.w / 4)), Math.max(2, Math.round(st.d / 4)));
-  const deckMat = new MeshStandardMaterial({ color: "#232a3e", map: deckTex, roughness: 0.34, metalness: 0.45 });
+  const deckMat = new MeshStandardMaterial({ color: "#1a2030", map: deckTex, roughness: 0.16, metalness: 0.62 });
   const deck = new Mesh(new BoxGeometry(st.w, st.h, st.d), deckMat);
   deck.position.set(0, st.h / 2, zStage(st.setback + st.d / 2));
   stage.add(deck);
   // 演出效果共用的數值（fx/common.js）
   const U = createUniforms();
+  // 濕面高光黑地板鏡面倒影層（反映主螢幕、籠子背光、暖盲閃與火柱在舞台地板上的拉長水光倒影）
+  const deckReflMat = new ShaderMaterial({
+    uniforms: U, ...HDR_ADD,
+    vertexShader: /* glsl */`varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: /* glsl */`
+      varying vec2 vUv;
+      uniform vec3 uStageCol, uC2; uniform float uTime, uHit, uRaise, uFireK, uWarmHeat, uHouse, uBlackout, uHdr;
+      void main() {
+        float x = (vUv.x - 0.5) * 2.0, z = vUv.y;
+        // 中央籠子與主螢幕的拉長鏡面反射帶＋兩側副螢幕光帶＋細微舞台接縫紋理
+        float center = exp(-x * x * 5.2) * smoothstep(0.0, 0.15, z) * (1.0 - smoothstep(0.55, 1.0, z));
+        float wings = (exp(-pow((abs(x) - 0.62) * 3.4, 2.0)) * 0.55) * smoothstep(0.05, 0.25, z) * (1.0 - smoothstep(0.65, 1.0, z));
+        float micro = 0.82 + 0.18 * sin(vUv.x * 160.0) * sin(vUv.y * 55.0 + uTime * 0.2);
+        vec3 col = mix(uStageCol * 1.2, uC2, wings * 0.5);
+        col = mix(col, vec3(1.0, 0.72, 0.34), uWarmHeat * 0.55);
+        col = mix(col, vec3(1.0, 0.48, 0.16), uFireK * 0.78);
+        float a = (center * 0.52 + wings * 0.34) * micro * (0.35 + uHit * 0.25 + uRaise * 0.18 + uWarmHeat * 0.28 + uFireK * 0.45) * (1.0 - uHouse) * (1.0 - uBlackout * 0.9);
+        float gain = mix(min(0.6, a), min(1.25, a * 1.15), uHdr);
+        gl_FragColor = vec4(col * gain, min(1.0, gain));
+        #include <colorspace_fragment>
+      }`
+  });
+  const deckRefl = new Mesh(new PlaneGeometry(st.w * 0.98, st.d * 0.96), deckReflMat);
+  deckRefl.rotation.x = -Math.PI / 2;
+  deckRefl.position.set(0, st.h + 0.016, zStage(st.setback + st.d / 2));
+  deckRefl.raycast = noRay;
+  stage.add(deckRefl);
   // 圓柱 Y 軸公告板剪影（樂團與 Ado 共用）：永遠水平面對鏡頭、高處看台俯視也不會仰躺，並帶動態舞台背光勾邊
   const silGeo = new PlaneGeometry(1, 1);
   const rimColU = { value: new Color("#5fd4ff") };
@@ -544,10 +572,10 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
     ado.position.set(0, 1.05, 0);
     ado.renderOrder = 1;
     cage.add(ado);
-    // 頭頂打下來的光錐：邊緣淡出＋往下漸弱的體積光（跟 fx/beams.js 同一種算法），vT 0 是錐頂、1 是籠子地板
+    // 頭頂打下來的籠頂光錐（HDR 雙層核心＋外暈）：vT 0 是錐頂、1 是籠子地板
     var coneMat = new ShaderMaterial({
-      uniforms: { uCol: { value: new Color("#7cc8ff") }, uI: { value: 0.22 } },
-      ...GLOW,
+      uniforms: { ...U, uCol: { value: new Color("#7cc8ff") }, uI: { value: 0.22 } },
+      ...HDR_ADD,
       vertexShader: /* glsl */`
         varying float vT; varying vec3 vN; varying vec3 vV; varying vec3 vAxis;
         void main() {
@@ -560,16 +588,17 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
         }`,
       fragmentShader: /* glsl */`
         varying float vT; varying vec3 vN; varying vec3 vV; varying vec3 vAxis;
-        uniform vec3 uCol; uniform float uI;
+        uniform vec3 uCol; uniform float uI, uHdr;
         ${BEAM_GLSL}
         void main() {
           vec3 V = normalize(vV);
-          float c = dot(normalize(vAxis), V), f = pow(max(dot(normalize(vN), V), 0.0), 1.9);
-          float fall = (1.0 - smoothstep(0.7, 1.0, vT)) * smoothstep(0.0, 0.08, vT) / (1.0 + vT * vT * 2.6);
-          float a = min(0.8, uI * f * fall * hazePhase(c) * axialFade(c));
-          gl_FragColor = vec4(beamColor(uCol, f), 1.0);
+          float c = dot(normalize(vAxis), V), ndv = max(dot(normalize(vN), V), 0.0);
+          float profile = pow(ndv, 1.5) * 0.6 + pow(ndv, 4.4) * 0.9;
+          float fall = (1.0 - smoothstep(0.74, 1.0, vT)) * smoothstep(0.0, 0.06, vT) / (1.0 + vT * vT * 2.2);
+          float a = uI * 1.35 * profile * fall * hazePhase(c) * axialFade(c);
+          float gain = mix(min(0.8, a), min(1.85, a * 1.15), uHdr);
+          gl_FragColor = vec4(beamColor(uCol, ndv, uHdr) * gain, min(1.0, gain));
           #include <colorspace_fragment>
-          gl_FragColor = vec4(gl_FragColor.rgb * a, a);
         }`
     });
     var cone = new Mesh(new ConeGeometry(cg.w * 0.75, 12, 24, 1, true), coneMat);
@@ -662,6 +691,35 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
   const truss = new Mesh(new BoxGeometry(trussW, 0.65, 0.65), darkMat);
   truss.position.set(0, TRUSS_Y + 0.3, zStage(st.setback + 3));
   stage.add(truss);
+  // 中場懸吊幾何燈具組（Overhead Lighting Pods，3 座 Arena／5 座 Dome）：像大型巡演在舞台前上方斜掛的燈具吊艙，帶 LED 霓虹邊條與鋼索
+  const podN = st.w >= 50 ? 5 : 3;
+  const podY = TRUSS_Y - 1.15, podZ = zStage(st.setback + st.d * 0.62), podW = Math.min(8.5, st.w * 0.16);
+  const podSpecs = [];
+  const podRigs = [], podCables = [];
+  for (let p = 0; p < podN; p++) {
+    const k = podN > 1 ? (p / (podN - 1)) * 2 - 1 : 0;
+    const px = k * (st.w * 0.38);
+    const py = podY - Math.abs(k) * 1.15;
+    const pz = podZ + (1 - Math.abs(k)) * 1.6;
+    const yaw = -k * 0.22;
+    podSpecs.push({ x: px, y: py, z: pz, yaw, w: podW });
+    podRigs.push(partMatrix(px, py + 0.24, pz, podW, 0.34, 0.42, yaw));
+    const pStrip = new Mesh(new BoxGeometry(podW * 0.94, 0.1, 0.06), lipMat);
+    pStrip.position.set(px, py + 0.04, pz + 0.22);
+    pStrip.rotation.y = yaw;
+    pStrip.raycast = noRay;
+    stage.add(pStrip);
+    if (!roof.open) {
+      for (const sgn of [-1, 1]) {
+        const cx = px + Math.cos(yaw) * sgn * (podW * 0.36);
+        const cz = pz - Math.sin(yaw) * sgn * (podW * 0.36);
+        const ch = roofY(cx, cz) - (py + 0.4);
+        if (ch > 0.5) podCables.push(partMatrix(cx, py + 0.4 + ch / 2, cz, 1, ch, 1));
+      }
+    }
+  }
+  addBatch(stage, new BoxGeometry(1, 1, 1), rigMat, podRigs);
+  addBatch(stage, new CylinderGeometry(0.035, 0.035, 1, 5), cableMat, podCables);
   // 頂部通長橫樑發光燈條（stage.header，東京巨蛋「よだか」廣角照上方超出兩側螢幕的整條橫向光帶）
   if (st.header) {
     const hz = zStage(st.setback + (st.header.z || 1.8)), hy = st.header.y || (TRUSS_Y - 0.2);
@@ -716,19 +774,28 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
   })));
   flames.visible = false;
   fx.add(flames);
-  // 光束：場館比沉浸模式大，光束拉長 1.6 倍
-  const BEAMS = createBeams(fx, U, mobile ? { truss: 6, mh: 8, up: 6, back: 4, boom: 4, follow: 2 } : { truss: 12, mh: 14, up: 10, back: 8, boom: 6, follow: 2 }, { scale: 1.6, tier: mobile ? 1 : 2, reduce });
+  // 光束（7 大燈群）：truss 主頂棚、pod 中場懸吊燈組、mh 平台搖頭燈、up 舞台前緣光幕（X4 Bar）、back 籠後背光幕、boom 兩翼側燈塔、follow 追蹤燈
+  const podBeams = mobile ? podN * 2 : podN * 3;
+  const BEAMS = createBeams(fx, U, mobile
+    ? { truss: 8, pod: podBeams, mh: 8, up: 8, back: 6, boom: 4, follow: 2 }
+    : { truss: 14, pod: podBeams, mh: 14, up: 14, back: 10, boom: 6, follow: 2 }, { scale: 1.65, tier: mobile ? 1 : 2, reduce });
   // 籠後背光：籠子後緣和主螢幕之間、跟籠子地板同高；旁邊有方塊的（日產、世運）不要插進去
   const cageBack = cg.at[2] - cg.d / 2, boxIn = Math.min(Infinity, ...((riser && riser.boxes) || []).map(b => Math.abs(b.x) - b.w / 2 - 0.2));
-  const backZ = zStage(Math.min(st.setback + 1.2, cageBack - 0.35)), backHalf = Math.min(cg.w / 2 + 1.6, boxIn, riser ? riser.w / 2 - 0.5 : Infinity);
+  const backZ = zStage(Math.min(st.setback + 1.2, cageBack - 0.35)), backHalf = Math.min(cg.w / 2 + 2.2, boxIn, riser ? riser.w / 2 - 0.4 : Infinity);
   // 光斑會落在哪些平面（高的在前）
   const decks = [];
   if (riser) { const rz = st.setback + (riser.z || 0); decks.push({ x0: -riser.w / 2, x1: riser.w / 2, z0: zStage(rz), z1: zStage(rz + riser.d), y: st.h + riser.h }); }
   decks.push({ x0: -st.w / 2, x1: st.w / 2, z0: zStage(st.setback), z1: front, y: st.h });
   const apex = new Vector3(cagePos.x, cagePos.y + cg.h + 1.2, cagePos.z);
+  const perPod = Math.max(1, Math.round(podBeams / podN));
   BEAMS.beams.forEach(b => {
-    const { kind, i, n } = b.userData, x = (i - (n - 1) / 2) / Math.max(1, (n - 1) / 2);   // -1（左）到 1（右）
+    const { kind, i, n } = b.userData, x = (i - (n - 1) / 2) / Math.max(1, (n - 1) / 2);
     if (kind === "truss") b.position.set(x * (st.w / 2), TRUSS_Y, zStage(st.setback + 3));
+    else if (kind === "pod") {
+      const pi = Math.min(podN - 1, Math.floor(i / perPod)), sub = perPod > 1 ? ((i % perPod) / (perPod - 1)) * 2 - 1 : 0;
+      const pd = podSpecs[pi];
+      b.position.set(pd.x + Math.cos(pd.yaw) * sub * (pd.w * 0.38), pd.y, pd.z - Math.sin(pd.yaw) * sub * (pd.w * 0.38));
+    }
     else if (kind === "mh") b.position.set(x * (st.w / 2 - 2), st.h + 0.3, zStage(st.setback + st.d * 0.35));
     else if (kind === "up") b.position.set(x * (st.w / 2 - 1), st.h + 0.1, front - 0.3);
     else if (kind === "back") b.position.set(cagePos.x + x * backHalf, cagePos.y + 0.2, backZ);
@@ -739,18 +806,23 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
     }
   });
   BEAMS.placeLenses();
-  // 大場館專屬特效（世運對開門／噴水柱／台車繞場；大巨蛋交叉雷射扇／大氣球繞場）
+  // 大場館專屬特效（世運對開門／噴水柱／台車繞場；大巨蛋交叉雷射扇＋液態天幕＋屋頂落點／大氣球繞場）
   const venueFx = createVenueFx({
     scene, stage, U, st, mainScreen, cagePos, front, trussY: TRUSS_Y, zBack, venue, seats,
-    fxCfg: lay.fx, mobile, reduce, silhouetteTex: adoSilTex, glowTex: adoGlowTex
+    fxCfg: lay.fx, roofY: roof.open ? null : roofY, mobile, reduce, silhouetteTex: adoSilTex, glowTex: adoGlowTex
   });
-  // 全場館演唱會沉浸層（微塵光點、低空乾冰薄霧、銀テープ彩帶、桁架盲閃炫光、第一人稱手中手燈）
+  // 全場館演唱會沉浸層（微塵光點、低空乾冰薄霧、銀テープ彩帶、桁架與吊艙盲閃／頻閃、籠後丁達爾背光薄霧、第一人稱手中手燈）
   const immersion = createImmersion({
     scene, camera, U, st, front, trussY: TRUSS_Y, zBack, venue,
-    towers: boomX.flatMap(x => [4, 7].map(y => [x, st.h + y, boomZ + 0.3])),
-    backHaze: { x: cagePos.x, y: cagePos.y, z: backZ + 0.12, w: Math.max(12, cg.w * 2.6), h: Math.max(7, cg.h * 1.35) },
+    towers: [
+      ...boomX.flatMap(x => [4, 7].map(y => [x, st.h + y, boomZ + 0.3])),
+      ...podSpecs.map(p => [p.x, p.y - 0.1, p.z + 0.2])
+    ],
+    backHaze: { x: cagePos.x, y: cagePos.y, z: backZ + 0.12, w: Math.max(15, cg.w * 3.1), h: Math.max(8.5, cg.h * 1.55) },
     mobile, reduce, glowTex: adoGlowTex
   });
+  // 電影級多階 HDR Dual-Kawase 泛光＋變形鏡頭橫向光絲（場燈全亮、並排或低效能自動旁路）
+  const bloom = createConcertBloom(renderer, { mobile });
   // 燈光師：每一幀照演出狀態和分鏡決定每組燈多亮、什麼陣型
   const lighting = LIGHTING.createLighting({ reduce }), TUNGSTEN = new Color("#ffb45e"), warmCol = new Color();
   // 追蹤燈照兩旁的樂手，不照籠子：Ado 正面不打光，只留剪影
@@ -837,6 +909,7 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
       venueFx.update(dt, showOn, null, house);
       immersion.update(dt, false, null, { house, mode, cmp, pr: pixelRatio });
       lastShowS = null; shock = 0; lighting.reset();
+      U.uWarmHeat.value = 0; U.uStrobeK.value = 0; U.uBlackout.value = 0; U.uHdr.value = 0;
       if (handheldWasOn && mode === "seat" && seat && !fly && !walk) { handheldWasOn = false; applySeatCam(); }
       if (mode !== "ado") { ado.visible = true; adoGlow.visible = true; }
       led.update(now, dt, null, false);
@@ -871,7 +944,13 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
     const showK = 1 - house;
     // 燈光師的層次：amb 是整體能量（主歌約 0.6、高潮約 1.35 倍），盲閃亮時暖光灑到看台前緣，跟舞台的冷色對比
     const amb = L.blackout ? 0.12 : 0.42 + L.energy, heat = L.blinderThermal;
-    warmCol.copy(dynCol).lerp(TUNGSTEN, Math.min(0.8, heat * 1.1));
+    U.uStageCol.value.copy(dynCol);
+    U.uWarmHeat.value = heat;
+    U.uBeamSweep.value = L.sweep;
+    U.uStrobeK.value = L.strobe;
+    U.uBlackout.value = L.blackout;
+    U.uHdr.value = bloom.supported && perfTier > 0 && !cmp && showK >= 0.04 ? 1 : 0;
+    warmCol.copy(dynCol).lerp(TUNGSTEN, Math.min(0.82, heat * 1.15));
     hemi.groundColor.lerp(warmCol, showK * (0.24 + hit * 0.14 + fk * 0.32) * Math.min(1, amb));
     hemi.color.lerp(warmCol, showK * (0.16 + hit * 0.1 + fk * 0.22 + heat * 0.2) * Math.min(1.2, amb));
     hemi.intensity += showK * ((hit * 0.08 + raise * 0.05 + fk * 0.14) * vLuma * amb + heat * 0.12);
@@ -902,6 +981,8 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
     }
     BEAMS.update(s, {
       light: L, dt, floorY: 0, decks, apex,
+      roofY: roof.open ? null : roofY,
+      roofBounds: { x: wx, z: wz },
       follow: (b, st2, out) => out.set((b.userData.i ? 1 : -1) * followX + Math.sin(st2.t * 0.21 + b.userData.ph) * 1.2, st.h + 0.9, followZ + Math.sin(st2.t * 0.17 + b.userData.ph) * 0.6)
     });
   }
@@ -1432,7 +1513,7 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
 
   // ready：著色器編好、可以畫了（見下面 whenReady）；在那之前捲進畫面、切回分頁都不畫，不然會卡住等編譯
   let ready = false, disposed = false, contextLost = false;
-  let visible = true, raf = 0, frames = 0, tAcc = 0, goodWindows = 0, last = performance.now();
+  let visible = true, raf = 0, frames = 0, tAcc = 0, goodWindows = 0, warmup = 90, last = performance.now();
   const io = new IntersectionObserver(es => { visible = es[0].isIntersecting; if (visible && !raf) loop(); });
   io.observe(container);
   function loop() {
@@ -1466,34 +1547,48 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
       const swap = screenMode === "video" && mainScreen;
       if (swap) mainScreen.mesh.material = mainScreen.art;
       if (vLayer) vLayer.style.visibility = "hidden";
+      U.uHdr.value = 0;
       renderSplit();
       if (swap) mainScreen.mesh.material = holeMat;
     } else {
       if (vLayer) vLayer.style.visibility = "";
       if (vEl) placeVideo();
-      renderer.render(scene, camera);
+      const showK = 1 - house;
+      const useBloom = bloom.supported && perfTier > 0 && showK >= 0.04;
+      U.uHdr.value = useBloom ? 1 : 0;
+      if (useBloom) {
+        bloom.render(scene, camera, {
+          tier: perfTier, showK,
+          energy: lighting.state.energy,
+          thermal: lighting.state.blinderThermal,
+          strobe: lighting.state.strobe
+        });
+      } else {
+        renderer.render(scene, camera);
+      }
     }
-    // 自適應效能守門員（每 60 幀評估）：過濾分頁切換／GC 長暫停（>250ms 不計入、其餘上限 100ms），
-    // 幀耗時過高時依序降解析度 → 降沉浸層級；連續 3 輪穩定 <18ms 時逐步恢復
-    if (rawDt > 0 && rawDt <= 250) {
+    // 自適應效能守門員（每 60 幀評估）：先跳過剛載入與剛開演著色器編譯的暖機幀，避免大場館誤降到 tier 0
+    if (warmup > 0) {
+      warmup--;
+    } else if (rawDt > 0 && rawDt <= 250) {
       tAcc += Math.min(100, rawDt);
       if (++frames === 60) {
         const avgMs = tAcc / frames;
-        if (avgMs > 22) {
+        if (avgMs > 28) {
           goodWindows = 0;
-          if (pixelRatio > 1) {
+          if (pixelRatio > 1.25) {
             pixelRatio = Math.max(1, pixelRatio - 0.25);
             renderer.setPixelRatio(pixelRatio);
             resize();
-          } else if (avgMs > 24 && perfTier > 1) {
+          } else if (avgMs > 34 && perfTier > 1) {
             perfTier = 1;
             immersion.setTier(perfTier); BEAMS.setTier(perfTier);
-          } else if (avgMs > 30 && perfTier > 0) {
+          } else if (avgMs > 48 && perfTier > 0) {
             perfTier = 0;
             immersion.setTier(perfTier); BEAMS.setTier(perfTier);
           }
-        } else if (avgMs < 18 && (perfTier < maxPerfTier || pixelRatio < maxPixelRatio)) {
-          if (++goodWindows >= 3) {
+        } else if (avgMs < 24 && (perfTier < maxPerfTier || pixelRatio < maxPixelRatio)) {
+          if (++goodWindows >= 2) {
             goodWindows = 0;
             if (perfTier < maxPerfTier) {
               perfTier++;
@@ -1607,7 +1702,7 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
         show: showOn, house: +house.toFixed(2), fire: U.uFireK.value > 0, screen: screenMode, heat: heatMode,
         venueFx: venueFx.state(),
         immersion: immersion.state(),
-        lighting: { cue: lighting.state.cue, preset: lighting.state.preset, thermal: +lighting.state.blinderThermal.toFixed(2), laser: +lighting.state.laserGain.toFixed(2), energy: +lighting.state.energy.toFixed(2), blackout: lighting.state.blackout, ...BEAMS.state() },
+        lighting: { cue: lighting.state.cue, preset: lighting.state.preset, thermal: +lighting.state.blinderThermal.toFixed(2), laser: +lighting.state.laserGain.toFixed(2), energy: +lighting.state.energy.toFixed(2), blackout: lighting.state.blackout, bloom: bloom.supported && perfTier > 0 && (1 - house) >= 0.04, ...BEAMS.state() },
         draw: renderer.info.render.calls,
         perf: { tier: perfTier, pixelRatio },
         videoColor: vidCol.active,
@@ -1617,7 +1712,7 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
     },
     // 演出：on 開演（場燈熄、燈光開）／散場；src(t 秒) 回傳這一幀的演出狀態（同沉浸模式 render() 的參數），沒有就空轉
     setShow(on, src) {
-      if (on && !showOn) { bootAt = performance.now(); arriveMs = -1; crowdCount(0); }   // 開演：人一定都到了
+      if (on && !showOn) { bootAt = performance.now(); arriveMs = -1; crowdCount(0); warmup = Math.max(warmup, 45); }   // 開演：人一定都到了，並給懶載入著色器 45 幀暖機
       showOn = !!on; houseTo = on ? 0 : 1;
       if (src !== undefined) showSrc = src;
     },
@@ -1634,7 +1729,14 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
       const swap = screenMode === "video" && mainScreen;
       if (swap) mainScreen.mesh.material = mainScreen.art;
       if (cmp) { camera.aspect = container.clientWidth / container.clientHeight; setFov(); }   // 並排時截自己那個鏡頭的全畫面
-      renderer.render(scene, camera);
+      const showK = 1 - house;
+      if (bloom.supported && perfTier > 0 && showK >= 0.04) {
+        U.uHdr.value = 1;
+        bloom.render(scene, camera, { tier: perfTier, showK, energy: lighting.state.energy, thermal: lighting.state.blinderThermal, strobe: lighting.state.strobe });
+      } else {
+        U.uHdr.value = 0;
+        renderer.render(scene, camera);
+      }
       const src = renderer.domElement, k = Math.min(1, maxW / src.width);
       const out = document.createElement("canvas");
       out.width = Math.round(src.width * k); out.height = Math.round(src.height * k);
@@ -1698,6 +1800,7 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
       io.disconnect();
       orbit.dispose();
       led.dispose();
+      bloom.dispose();
       const seenGeo = new Set(), seenMat = new Set(), seenTex = new Set();
       const freeTex = t => { if (t && t instanceof Texture && !seenTex.has(t)) { seenTex.add(t); t.dispose(); } };
       const freeMat = m => {

@@ -8,7 +8,7 @@ import {
   PlaneGeometry, BoxGeometry, CylinderGeometry, SphereGeometry, Sprite, SpriteMaterial,
   MeshStandardMaterial, MeshBasicMaterial, ShaderMaterial, AdditiveBlending, DoubleSide, MathUtils
 } from "three";
-import { FOG } from "./common.js";
+import { FOG, HDR_ADD } from "./common.js";
 
 const noRay = () => {};
 
@@ -54,23 +54,83 @@ const WATER_FRAG = /* glsl */`
 
 const LASER_VERT = /* glsl */`
   attribute float aAlt;
-  varying float vT; varying float vD; varying float vAlt;
+  varying float vT; varying float vD; varying float vAlt; varying float vCore;
   void main() {
     vT = clamp(-position.y / 140.0, 0.0, 1.0);
+    vAlt = aAlt;
+    vec4 mv = modelViewMatrix * instanceMatrix * vec4(position, 1.0);
+    vec3 n = normalize(normalMatrix * (mat3(instanceMatrix) * normal));
+    vCore = abs(dot(n, normalize(-mv.xyz)));
+    vD = -mv.z;
+    gl_Position = projectionMatrix * mv;
+  }`;
+
+const LASER_FRAG = /* glsl */`
+  varying float vT; varying float vD; varying float vAlt; varying float vCore;
+  uniform vec3 uC1, uC2; uniform float uI, uTime, uHdr;
+  ${FOG}
+  void main() {
+    // 真實同調雷射：極銳利白熱芯＋高飽和電光青／主色／紫紅邊緣，進 HDR Bloom 會綻放強烈雷射光暈
+    vec3 base = mix(uC1 * 1.35, mix(uC2 * 1.35, vec3(0.3, 0.92, 1.0), 0.35), vAlt);
+    float core = pow(clamp(vCore, 0.0, 1.0), 2.2);
+    vec3 col = mix(base, vec3(1.15, 1.18, 1.25), core * 0.65);
+    float shimmer = 0.86 + 0.14 * sin(vT * 38.0 - uTime * 14.0 + vAlt * 6.28);
+    float a = uI * (0.45 + 0.85 * core) * shimmer * pow(1.0 - vT, 1.05) * smoothstep(0.0, 0.015, vT) * mix(0.45, 1.0, fogK(vD));
+    float gain = mix(min(0.95, a), min(3.2, a * 2.35), uHdr);
+    gl_FragColor = vec4(col * gain, min(1.0, gain));
+    #include <colorspace_fragment>
+  }`;
+
+// 液態天幕（Liquid Sky）寬扇面雷射薄片：橫切巨蛋高空，帶細密掃描衍射光束紋
+const SHEET_VERT = /* glsl */`
+  attribute float aAlt;
+  varying vec2 vUv; varying float vD; varying float vAlt;
+  void main() {
+    vUv = uv;
     vAlt = aAlt;
     vec4 mv = modelViewMatrix * instanceMatrix * vec4(position, 1.0);
     vD = -mv.z;
     gl_Position = projectionMatrix * mv;
   }`;
 
-const LASER_FRAG = /* glsl */`
-  varying float vT; varying float vD; varying float vAlt;
-  uniform vec3 uC1, uC2; uniform float uI;
+const SHEET_FRAG = /* glsl */`
+  varying vec2 vUv; varying float vD; varying float vAlt;
+  uniform vec3 uC1, uC2; uniform float uI, uTime, uHdr;
   ${FOG}
   void main() {
-    vec3 col = mix(uC1, uC2, vAlt);
-    float a = uI * pow(1.0 - vT, 1.15) * smoothstep(0.0, 0.02, vT) * mix(0.4, 1.0, fogK(vD));
-    gl_FragColor = vec4(col, a);
+    // 扇形幾何（底邊窄、上邊展開）：vUv.y = 0 在發射端，1 在遠端
+    float spread = mix(0.06, 1.0, vUv.y);
+    float x = (vUv.x - 0.5) * 2.0;
+    if (abs(x) > spread) discard;
+    float nx = x / max(spread, 0.01);
+    float edge = 1.0 - smoothstep(0.75, 1.0, abs(nx));
+    // 高頻掃描雷射光線紋（多道細射線在薄霧扇面中閃動）
+    float rays = pow(0.5 + 0.5 * sin(nx * 28.0 + uTime * (1.8 + vAlt) + vAlt * 4.0), 4.0);
+    float fine = pow(0.5 + 0.5 * sin(nx * 74.0 - uTime * 3.6), 6.0);
+    float fall = smoothstep(0.0, 0.04, vUv.y) * pow(1.0 - vUv.y, 1.25);
+    vec3 base = mix(uC1 * 1.3, mix(uC2, vec3(0.25, 0.95, 1.0), 0.4), vAlt * 0.5);
+    vec3 col = mix(base, vec3(1.15), fine * 0.55);
+    float a = uI * edge * fall * (0.09 + 0.28 * rays + 0.32 * fine) * mix(0.45, 1.0, fogK(vD));
+    float gain = mix(min(0.65, a), min(1.9, a * 1.45), uHdr);
+    gl_FragColor = vec4(col * gain, min(1.0, gain));
+    #include <colorspace_fragment>
+  }`;
+
+// 屋頂雷射落點火花點（Laser Terminator Dots）：雷射打到巨蛋天頂鋼構時的灼亮光點
+const LDOT_FRAG = /* glsl */`
+  varying vec2 vUv; varying float vD; varying float vAlt;
+  uniform vec3 uC1, uC2; uniform float uI, uHdr;
+  ${FOG}
+  void main() {
+    float r = length(vUv * 2.0 - 1.0);
+    if (r > 1.0) discard;
+    float core = exp(-r * r * 14.0), halo = exp(-r * r * 3.2);
+    vec3 base = mix(uC1 * 1.35, vec3(0.4, 0.95, 1.0), vAlt);
+    vec3 col = mix(base, vec3(1.3), core * 0.85);
+    float a = uI * (core * 1.25 + halo * 0.45) * mix(0.5, 1.0, fogK(vD));
+    float gain = mix(min(1.0, a), min(3.4, a * 2.4), uHdr);
+    gl_FragColor = vec4(col * gain, min(1.0, gain));
+    #include <colorspace_fragment>
   }`;
 
 // 體育場跑道台車（roam: "cart"）外圈軌道：依實際地板座位外包與田徑場半圓直道計算封閉跑道曲線，
@@ -158,7 +218,7 @@ export function buildBalloonTrack({ venue, front, zBack }) {
   };
 }
 
-export function createVenueFx({ scene, stage, U, st, mainScreen, cagePos, front, trussY, zBack, venue, seats = [], fxCfg = {}, mobile = false, reduce = false, silhouetteTex, glowTex }) {
+export function createVenueFx({ scene, stage, U, st, mainScreen, cagePos, front, trussY, zBack, venue, seats = [], fxCfg = {}, roofY = null, mobile = false, reduce = false, silhouetteTex, glowTex }) {
   const cfg = fxCfg || {};
   const root = new Group();
   scene.add(root);
@@ -215,25 +275,24 @@ export function createVenueFx({ scene, stage, U, st, mainScreen, cagePos, front,
     root.add(waterMesh);
   }
 
-  // ── 3. 高空交叉雷射扇（lasers：單一 InstancedMesh，大巨蛋／東京巨蛋 よだか，開演才建立）──
+  // ── 3. 高空交叉雷射扇＋液態天幕薄片＋屋頂雷射落點光斑（大巨蛋／東京巨蛋 よだか）──
   const laserU = { uI: { value: 0 } };
-  let laserMesh = null, laserData = [], lasersBuilt = false;
+  let laserMesh = null, sheetMesh = null, dotMesh = null, laserData = [], lasersBuilt = false;
   function ensureLasers() {
     if (lasersBuilt || !cfg.lasers) return;
     lasersBuilt = true;
-    const n = mobile ? 12 : 20;
-    const lGeo = new CylinderGeometry(0.035, 0.18, 140, 6, 1, true);
+    const n = mobile ? 16 : 24;
+    const lGeo = new CylinderGeometry(0.04, 0.22, 140, 6, 1, true);
     lGeo.translate(0, -70, 0);
     const altArr = new Float32Array(n);
     for (let i = 0; i < n; i++) {
       const k = (i / (n - 1)) * 2 - 1;
       altArr[i] = i % 2 ? 1 : 0;
-      laserData.push({ k, x: k * (st.w * 0.44), y: trussY - 0.2, z: cagePos.z + 1.5 });
+      laserData.push({ k, x: k * (st.w * 0.48), y: trussY - 0.15, z: cagePos.z + 1.5 });
     }
     lGeo.setAttribute("aAlt", new InstancedBufferAttribute(altArr, 1));
     const lMat = new ShaderMaterial({
-      uniforms: { ...U, ...laserU },
-      transparent: true, depthWrite: false, blending: AdditiveBlending, side: DoubleSide,
+      uniforms: { ...U, ...laserU }, ...HDR_ADD, side: DoubleSide,
       vertexShader: LASER_VERT, fragmentShader: LASER_FRAG
     });
     laserMesh = new InstancedMesh(lGeo, lMat, n);
@@ -241,6 +300,36 @@ export function createVenueFx({ scene, stage, U, st, mainScreen, cagePos, front,
     laserMesh.frustumCulled = false;
     laserMesh.raycast = noRay;
     root.add(laserMesh);
+
+    // 3 片寬幅「液態天幕」雷射扇面（Liquid Sky）橫貫巨蛋高空
+    const sGeo = new PlaneGeometry(110, 125);
+    sGeo.translate(0, 62.5, 0);
+    sGeo.setAttribute("aAlt", new InstancedBufferAttribute(new Float32Array([0, 0.5, 1]), 1));
+    const sMat = new ShaderMaterial({
+      uniforms: { ...U, ...laserU }, ...HDR_ADD, side: DoubleSide,
+      vertexShader: SHEET_VERT, fragmentShader: SHEET_FRAG
+    });
+    sheetMesh = new InstancedMesh(sGeo, sMat, 3);
+    sheetMesh.visible = false;
+    sheetMesh.frustumCulled = false;
+    sheetMesh.raycast = noRay;
+    root.add(sheetMesh);
+
+    // 屋頂雷射落點光點（若為室內巨蛋有 roofY）
+    if (roofY) {
+      const dGeo = new PlaneGeometry(2.6, 2.6);
+      dGeo.rotateX(Math.PI / 2);
+      dGeo.setAttribute("aAlt", new InstancedBufferAttribute(altArr.slice(), 1));
+      const dMat = new ShaderMaterial({
+        uniforms: { ...U, ...laserU }, ...HDR_ADD, side: DoubleSide,
+        vertexShader: SHEET_VERT, fragmentShader: LDOT_FRAG
+      });
+      dotMesh = new InstancedMesh(dGeo, dMat, n);
+      dotMesh.visible = false;
+      dotMesh.frustumCulled = false;
+      dotMesh.raycast = noRay;
+      root.add(dotMesh);
+    }
   }
 
   // ── 4. 安可繞場（roam: "balloon" 大氣球 / "cart" 台車，啟動繞場才建立）──
@@ -349,27 +438,59 @@ export function createVenueFx({ scene, stage, U, st, mainScreen, cagePos, front,
       if (waterMesh) waterMesh.visible = waterLevel > 0.02;
     }
 
-    // 3. 高空交叉雷射扇（單一 InstancedMesh）
+    // 3. 高空交叉雷射扇＋液態天幕＋屋頂落點光點
     if (cfg.lasers && (active || lasersBuilt)) {
       if (active) ensureLasers();
       const on = active && s;
       const t = (s && s.t) || 0, hit = (s && s.hit) || 0, raise = (s && s.raise) || 0, fk = U.uFireK.value;
-      const intensity = on ? MathUtils.clamp(0.16 + hit * 0.34 + raise * 0.36 + fk * 0.45, 0, 0.95) * laserGain : 0;
+      const intensity = on ? MathUtils.clamp(0.24 + hit * 0.36 + raise * 0.36 + fk * 0.45, 0, 1.0) * laserGain : 0;
       if (laserMesh) {
-        laserMesh.visible = intensity > 0.04;
+        const showL = intensity > 0.04;
+        laserMesh.visible = showL;
+        if (sheetMesh) sheetMesh.visible = showL;
+        if (dotMesh) dotMesh.visible = showL;
         laserU.uI.value = intensity;
-        if (laserMesh.visible) {
+        if (showL) {
           dummy.scale.set(1, 1, 1);
           for (let i = 0; i < laserData.length; i++) {
             const ld = laserData[i];
-            const sweep = reduce ? 0 : Math.sin(t * 0.9 + ld.k * 2.2) * 0.28;
-            const pitch = -Math.PI * 0.68 - Math.cos((reduce ? 0 : t * 0.55) + Math.abs(ld.k) * 1.6) * 0.16;
+            const sweep = reduce ? 0 : Math.sin(t * 0.95 + ld.k * 2.2) * 0.32;
+            const pitch = -Math.PI * 0.68 - Math.cos((reduce ? 0 : t * 0.58) + Math.abs(ld.k) * 1.6) * 0.16;
             dummy.position.set(ld.x, ld.y, ld.z);
-            dummy.rotation.set(pitch, ld.k * 0.55 + sweep, ld.k * 0.38);
+            dummy.rotation.set(pitch, ld.k * 0.58 + sweep, ld.k * 0.4);
             dummy.updateMatrix();
             laserMesh.setMatrixAt(i, dummy.matrix);
+            if (dotMesh && roofY) {
+              // 算雷射軸線（區域 -Y 經旋轉後）打到巨蛋屋頂的落點
+              const dx = -dummy.matrix.elements[4], dy = -dummy.matrix.elements[5], dz = -dummy.matrix.elements[6];
+              if (dy > 0.08) {
+                let ry = roofY(ld.x, ld.z + 35);
+                let l = Math.min(130, Math.max(10, (ry - ld.y) / dy));
+                const hx = ld.x + dx * l, hz = ld.z + dz * l;
+                ry = roofY(hx, hz);
+                dummy.position.set(hx, ry - 0.25, hz);
+                dummy.rotation.set(0, 0, 0);
+                dummy.scale.setScalar(1.0 + hit * 0.5);
+                dummy.updateMatrix();
+                dotMesh.setMatrixAt(i, dummy.matrix);
+                dummy.scale.set(1, 1, 1);
+              }
+            }
           }
           laserMesh.instanceMatrix.needsUpdate = true;
+          if (dotMesh) dotMesh.instanceMatrix.needsUpdate = true;
+          if (sheetMesh) {
+            const ts = reduce ? 0 : t;
+            for (let i = 0; i < 3; i++) {
+              const sgn = i - 1;
+              dummy.position.set(sgn * (st.w * 0.22), trussY - 0.3, cagePos.z + 1.8);
+              dummy.rotation.set(Math.PI * 0.41 + Math.sin(ts * 0.52 + i * 2.1) * 0.09, sgn * 0.24 + Math.cos(ts * 0.38 + i) * 0.14, Math.sin(ts * 0.45 + i * 1.7) * 0.18);
+              dummy.scale.set(1, 1, 1);
+              dummy.updateMatrix();
+              sheetMesh.setMatrixAt(i, dummy.matrix);
+            }
+            sheetMesh.instanceMatrix.needsUpdate = true;
+          }
         }
       }
     }

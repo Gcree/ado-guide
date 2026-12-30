@@ -129,7 +129,7 @@ export function headMaterial(U, { billboard = false, base = [.012, .014, .022], 
     uniforms: U,
     vertexShader: /* glsl */`
       attribute vec3 aBase; attribute vec4 aSeed;
-      varying vec2 vP; varying float vD; varying vec3 vCol; varying float vSeed; varying float vLit;
+      varying vec2 vP; varying float vD; varying vec3 vCol; varying float vSeed; varying float vLit; varying vec3 vW;
       ${CROWD}
       ${billboard ? BILL : ""}
       void main() {
@@ -138,13 +138,14 @@ export function headMaterial(U, { billboard = false, base = [.012, .014, .022], 
         w.y += bounce(aSeed.x);
         vP = vec2(position.x * .62, position.y * .78 + .39);
         vCol = palAt(uColIdx + aSeed.y);
-        vSeed = aSeed.x; vLit = aSeed.z;
+        vSeed = aSeed.x; vLit = aSeed.z; vW = w;
         vec4 mv = modelViewMatrix * vec4(w, 1.0); vD = -mv.z;
         gl_Position = projectionMatrix * mv;
       }`,
     fragmentShader: /* glsl */`
-      varying vec2 vP; varying float vD; varying vec3 vCol; varying float vSeed; varying float vLit;
-      uniform float uRaise, uHit, uBright${lit ? ", uHouse" : ""};
+      varying vec2 vP; varying float vD; varying vec3 vCol; varying float vSeed; varying float vLit; varying vec3 vW;
+      uniform float uRaise, uHit, uBright, uWarmHeat, uBeamSweep, uStrobeK, uBlackout, uHdr${lit ? ", uHouse" : ""};
+      uniform vec3 uStageCol;
       ${FOG}
       ${BODY}
       ${lit ? DRESSED : ""}
@@ -156,9 +157,20 @@ export function headMaterial(U, { billboard = false, base = [.012, .014, .022], 
         // 勾邊：頭頂最亮，肩線淡一點，脖子和手臂不勾
         float edge = smoothstep(.5, .7, vP.y) + .5 * smoothstep(.18, .3, vP.y) * smoothstep(.4, .33, vP.y);
         float rim = smoothstep(-.03, 0.0, d) * edge;
+        float topEdge = smoothstep(-.045, 0.0, d) * smoothstep(.35, .69, vP.y);
+        // 1. 自己手燈的反光勾邊
         vec3 glow = vCol * rim * (.16 + uRaise * .3 + uHit * .1) * uBright * fogK(vD);
-        vec3 col = ${v3(base)} + glow;
+        // 2. 舞台光與暖鎢絲盲閃掃過全場觀眾席頭頂與肩膀輪廓（保持剪影深邃黑底，只在髮緣與肩線勾出銳利暖金／冷藍光邊）
+        float live = (1.0 - uBlackout)${lit ? " * (1.0 - uHouse)" : ""};
+        float closeGuard = smoothstep(0.6, 2.2, vD);
+        float wave = pow(0.5 + 0.5 * sin(vW.x * 0.085 + vW.z * 0.04 - uBeamSweep * 1.6), 4.0);
+        float stageFade = exp(-max(0.0, vW.z + 40.0) * 0.0085);
+        vec3 stageWash = uStageCol * topEdge * (0.12 + 0.32 * wave + uHit * 0.12) * stageFade;
+        vec3 warmWash = vec3(1.0, 0.64, 0.24) * (topEdge * 0.44 + rim * 0.18) * uWarmHeat * (0.45 + 0.55 * stageFade) * (0.35 + 0.65 * closeGuard);
+        vec3 strobeRim = vec3(0.92, 0.96, 1.0) * topEdge * uStrobeK * 0.55;
+        vec3 col = ${v3(base)} + glow + (stageWash + warmWash + strobeRim) * live;
         ${lit ? `if (uHouse > 0.0) col = mix(col, dressed(vP, kind, hair, skin, torso, vSeed, vLit, vD, ${v3(lit)}), uHouse);` : ""}
+        if (uHdr > 0.5) col = pow(max(col, vec3(0.0)), vec3(2.2));
         gl_FragColor = vec4(col, 1.0);
       }`
   });
@@ -212,7 +224,7 @@ export function stickMaterial(U, { billboard = false, near = [9, 16] } = {}) {
       }`,
     fragmentShader: /* glsl */`
       varying vec2 vM; varying vec3 vCol; varying float vA;${far}
-      uniform float uRaise, uHit;
+      uniform float uRaise, uHit, uHdr;
       void main() {
         // 棒子：從看台看過去只剩一小截發光的棒子＋一團圓圓的光
         vec2 q = vec2(abs(vM.x), max(0.0, max(.07 - vM.y, vM.y - .23)));
@@ -222,7 +234,10 @@ export function stickMaterial(U, { billboard = false, near = [9, 16] } = {}) {
         float halo = exp(-r * r * ${billboard ? "mix(110.0, 170.0, vFar)" : "110.0"}) * ${billboard ? "mix(.5, .36, vFar)" : ".5"} + exp(-d * d * 500.0) * .35;
         float a = (core * .9 + halo) * vA * (.4 + uRaise * .25 + uHit * .2);
         if (a < .004) discard;
-        gl_FragColor = vec4(mix(vCol, vec3(1.0), core * ${billboard ? ".35" : ".45"}), a);
+        vec3 col = mix(vCol, vec3(1.0), core * ${billboard ? ".35" : ".45"});
+        // HDR 模式下讓遠方手燈海微泛星芒，同時抑制貼近鏡頭的失焦大手燈過曝
+        if (uHdr > 0.5) { col = pow(max(col, vec3(0.0)), vec3(1.72)) * (0.95 + core * 0.32 * ${billboard ? "smoothstep(0.0, 0.25, vFar)" : "1.0"}); a *= 0.82; }
+        gl_FragColor = vec4(col, a);
       }`
   });
 }

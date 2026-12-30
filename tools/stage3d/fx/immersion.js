@@ -11,7 +11,7 @@ import {
   ShaderMaterial, MeshBasicMaterial, MeshStandardMaterial,
   AdditiveBlending, DoubleSide, Color
 } from "three";
-import { FOG, GLOW } from "./common.js";
+import { FOG, GLOW, HDR_ADD } from "./common.js";
 
 // ── 1. 空氣漂浮微塵光點 ──
 const DUST_VERT = /* glsl */`
@@ -34,15 +34,18 @@ const DUST_VERT = /* glsl */`
   }`;
 
 const DUST_FRAG = /* glsl */`
-  uniform vec3 uC1; uniform float uFireK;
+  uniform vec3 uC1; uniform float uFireK, uWarmHeat, uHdr;
   varying float vAlpha; varying float vD;
   ${FOG}
   void main() {
     float r = length(gl_PointCoord - 0.5) * 2.0;
     if (r > 1.0) discard;
     float g = exp(-r * r * 3.8);
-    vec3 col = mix(mix(uC1, vec3(0.82, 0.94, 1.0), 0.55), vec3(1.0, 0.55, 0.22), uFireK * 0.65);
-    gl_FragColor = vec4(col, g * vAlpha * fogK(vD));
+    vec3 col = mix(mix(uC1, vec3(0.84, 0.95, 1.0), 0.5), vec3(1.0, 0.72, 0.35), uWarmHeat * 0.65);
+    col = mix(col, vec3(1.0, 0.55, 0.22), uFireK * 0.65);
+    float gain = mix(1.0, 1.6, uHdr);
+    gl_FragColor = vec4(col * gain, g * vAlpha * fogK(vD));
+    #include <colorspace_fragment>
   }`;
 
 // ── 2. 舞台低空乾冰薄霧 ──
@@ -57,7 +60,7 @@ const HAZE_VERT = /* glsl */`
 
 const HAZE_FRAG = /* glsl */`
   varying vec2 vUv; varying float vD;
-  uniform vec3 uC1, uC2; uniform float uTime, uHit, uRaise, uFireK, uHouse, uLayer;
+  uniform vec3 uC1, uC2; uniform float uTime, uHit, uRaise, uFireK, uHouse, uLayer, uWarmHeat, uBlackout, uHdr;
   ${FOG}
   float h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
   float vn(vec2 p) {
@@ -66,14 +69,17 @@ const HAZE_FRAG = /* glsl */`
   }
   void main() {
     vec2 p = vUv * 2.0 - 1.0;
-    float edge = smoothstep(1.0, 0.22, length(p * vec2(0.95, 1.05)));
-    vec2 q = vUv * vec2(4.2, 3.0) + vec2(uTime * (0.04 + uLayer * 0.025), -uTime * 0.03);
-    float m = vn(q) * 0.62 + vn(q * 2.15 - vec2(uTime * 0.06, uTime * 0.02)) * 0.38;
-    float wisps = smoothstep(0.32, 0.86, m);
-    vec3 col = mix(mix(uC1, vec3(0.28, 0.62, 0.96), 0.38), uC2, smoothstep(0.2, 0.8, vUv.x));
+    float edge = smoothstep(1.0, 0.2, length(p * vec2(0.95, 1.05)));
+    vec2 q = vUv * vec2(4.2, 3.0) + vec2(uTime * (0.045 + uLayer * 0.028), -uTime * 0.032);
+    float m = vn(q) * 0.6 + vn(q * 2.2 - vec2(uTime * 0.065, uTime * 0.025)) * 0.4;
+    float wisps = smoothstep(0.28, 0.86, m);
+    vec3 col = mix(mix(uC1, vec3(0.24, 0.58, 0.98), 0.34), uC2, smoothstep(0.2, 0.8, vUv.x));
+    col = mix(col, vec3(1.0, 0.68, 0.3), uWarmHeat * 0.55);
     col = mix(col, vec3(1.0, 0.46, 0.16), uFireK * 0.72);
-    float a = edge * wisps * (0.14 + uHit * 0.08 + uRaise * 0.08 + uFireK * 0.14) * (1.0 - uHouse * 0.88);
-    gl_FragColor = vec4(col, a * mix(0.45, 1.0, fogK(vD)));
+    float a = edge * wisps * (0.16 + uHit * 0.09 + uRaise * 0.09 + uWarmHeat * 0.1 + uFireK * 0.16) * (1.0 - uHouse * 0.88) * (1.0 - uBlackout * 0.85);
+    float gain = mix(1.0, 1.15, uHdr);
+    gl_FragColor = vec4(col * gain, a * mix(0.45, 1.0, fogK(vD)));
+    #include <colorspace_fragment>
   }`;
 
 // ── 3. 銀テープ金屬彩帶噴發（100% GPU 拋物線＋飄落＋翻滾反光）──
@@ -145,46 +151,56 @@ const BLIND_VERT = /* glsl */`
     vD = -mv.z;
     // 燈朝觀眾席微微往下照：正對著的最刺眼，側面、背後看不到什麼
     vDir = pow(max(0.0, dot(vec3(0.0, -0.25, 0.97), normalize(cameraPosition - w.xyz))), 1.5);
-    mv.xy += position.xy * (aMode < 0.5 ? vec2(uSize * 3.0, uSize * 2.2) : vec2(uSize * 1.9, uSize * 0.8));
+    mv.xy += position.xy * (aMode < 0.5 ? vec2(uSize * 2.15, uSize * 1.65) : vec2(uSize * 1.75, uSize * 0.72));
     gl_Position = projectionMatrix * mv;
   }`;
 
 const BLIND_FRAG = /* glsl */`
   varying vec2 vP; varying float vMode; varying float vD; varying float vDir;
-  uniform vec3 uC1; uniform float uHouse, uThermal, uStrobe;
+  uniform vec3 uC1; uniform float uHouse, uThermal, uStrobe, uHdr;
   ${FOG}
-  // 鎢絲色溫（顯示色）：快熄滅時深琥珀紅 1800K → 暖金 2400K → 全亮暖白 3200K
+  // 鎢絲色溫（線性 HDR 表現）：快熄滅時深琥珀紅 1800K → 暖金 2400K → 全亮炙白暖鎢絲 3200K
   vec3 tungsten(float k) {
-    return k < 0.5 ? mix(vec3(1.0, 0.278, 0.031), vec3(1.0, 0.678, 0.278), k * 2.0) : mix(vec3(1.0, 0.678, 0.278), vec3(1.0, 0.922, 0.78), k * 2.0 - 1.0);
+    vec3 ember = vec3(1.0, 0.22, 0.015);
+    vec3 warm  = vec3(1.0, 0.62, 0.18);
+    vec3 full  = vec3(1.0, 0.89, 0.72);
+    return k < 0.5 ? mix(ember, warm, k * 2.0) : mix(warm, full, k * 2.0 - 1.0);
   }
   void main() {
     float a; vec3 col;
-    float rr = dot(vP, vP), edge = 1.0 - smoothstep(0.75, 1.0, max(abs(vP.x), abs(vP.y)));
+    float rr = dot(vP, vP), edge = 1.0 - smoothstep(0.76, 1.0, max(abs(vP.x), abs(vP.y)));
     if (vMode < 0.5) {
-      // 一座 4×2 顆燈泡：看得到一顆顆燈絲，外面一圈暖光暈
-      vec2 q = vP / vec2(0.26, 0.17);
+      // 一座 4×2 顆 Molefay 鎢絲燈泡：清晰獨立暖金燈絲點＋收斂琥珀光暈＋變形水平光絲＋向下傾瀉暖光霧
+      vec2 q = vP / vec2(0.32, 0.21);
       vec2 cell = (fract((q * 0.5 + 0.5) * vec2(4.0, 2.0)) - 0.5) * 2.0;
-      float bulb = max(abs(q.x), abs(q.y)) < 1.0 ? exp(-dot(cell, cell) * 2.6) : 0.0;
-      float halo = exp(-dot(vP * vec2(2.0, 2.4), vP * vec2(2.0, 2.4)));
-      float streak = exp(-abs(vP.y) * 16.0) * exp(-vP.x * vP.x * 3.5);
-      float power = pow(uThermal, 1.5) * (0.12 + 0.88 * vDir);
-      col = mix(tungsten(uThermal), vec3(1.0, 0.95, 0.86), bulb * uThermal * 0.7);
-      a = bulb * min(1.0, power * 1.7 + uThermal * 0.25) + (halo * 0.72 + streak * 0.3) * power;
+      float bulb = max(abs(q.x), abs(q.y)) < 1.0 ? exp(-dot(cell, cell) * 3.6) : 0.0;
+      float halo = exp(-dot(vP * vec2(2.3, 2.6), vP * vec2(2.3, 2.6)));
+      float streak = exp(-abs(vP.y) * 18.0) * exp(-vP.x * vP.x * 3.2);
+      float wash = smoothstep(0.05, -0.78, vP.y) * exp(-vP.x * vP.x * 2.8) * (1.0 - smoothstep(-0.45, -1.0, vP.y));
+      float power = pow(uThermal, 1.5) * (0.14 + 0.86 * vDir);
+      vec3 baseT = tungsten(uThermal);
+      col = mix(baseT, vec3(1.0, 0.86, 0.56), bulb * uThermal * 0.65);
+      a = bulb * min(1.15, power * 1.65 + uThermal * 0.22) + (halo * 0.48 + streak * 0.28 + wash * 0.24) * power;
+      float hdrBoost = mix(1.0, 1.48, uHdr);
+      a *= edge * (1.0 - uHouse) * mix(0.45, 1.0, fogK(vD));
+      float gain = mix(min(1.0, a), min(2.15, a * hdrBoost), uHdr);
+      gl_FragColor = vec4(col * gain, min(1.0, gain));
     } else {
-      // 頻閃燈條：一條冷白橫條，光暈帶一點主色
-      float bar = exp(-pow(abs(vP.y) * 9.0, 2.0)) * (1.0 - smoothstep(0.42, 0.55, abs(vP.x)));
-      float halo = exp(-rr * 5.0);
-      col = mix(mix(uC1, vec3(0.86, 0.93, 1.0), 0.6), vec3(1.0), bar);
-      a = (bar + halo * 0.4) * uStrobe * (0.3 + 0.7 * vDir);
+      // JDC1 混合冷白頻閃條：超高能橫向閃光管＋電光色邊暈
+      float bar = exp(-pow(abs(vP.y) * 8.5, 2.0)) * (1.0 - smoothstep(0.44, 0.58, abs(vP.x)));
+      float halo = exp(-rr * 4.5);
+      col = mix(mix(uC1, vec3(0.86, 0.94, 1.0), 0.55), vec3(1.15), bar);
+      a = (bar * 1.35 + halo * 0.5) * uStrobe * (0.3 + 0.7 * vDir) * edge * (1.0 - uHouse) * mix(0.45, 1.0, fogK(vD));
+      float gain = mix(min(1.0, a), min(3.6, a * 2.5), uHdr);
+      gl_FragColor = vec4(col * gain, min(1.0, gain));
     }
-    a = min(1.0, a * edge) * (1.0 - uHouse) * mix(0.45, 1.0, fogK(vD));
-    gl_FragColor = vec4(col * a, a);
+    #include <colorspace_fragment>
   }`;
 
-// ── 5. 籠子後面一片直立的薄霧：接住背光和主螢幕的光，把 Ado 的剪影從背景推出來 ──
+// ── 5. 籠子後面直立的背光薄霧＋穿透籠柱的丁達爾輻射光紋（Crepuscular Rays）──
 const BACK_FRAG = /* glsl */`
   varying vec2 vUv; varying float vD;
-  uniform vec3 uC1; uniform float uTime, uHit, uFireK, uHouse, uBack;
+  uniform vec3 uC1, uC2; uniform float uTime, uHit, uFireK, uHouse, uBack, uWarmHeat, uHdr;
   ${FOG}
   float h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
   float vn(vec2 p) {
@@ -193,12 +209,21 @@ const BACK_FRAG = /* glsl */`
   }
   void main() {
     vec2 p = vec2(vUv.x * 2.0 - 1.0, vUv.y);
-    float shape = exp(-p.x * p.x * 3.5) * smoothstep(0.0, 0.06, p.y) * pow(1.0 - p.y, 1.4) * (1.0 - smoothstep(0.8, 1.0, abs(p.x)));
+    float shape = exp(-p.x * p.x * 2.8) * smoothstep(0.0, 0.05, p.y) * pow(1.0 - p.y, 1.15) * (1.0 - smoothstep(0.82, 1.0, abs(p.x)));
     if (shape < 0.004) discard;
-    float m = vn(vec2(vUv.x * 5.0 + uTime * 0.05, vUv.y * 3.0 - uTime * 0.14)) * 0.65 + vn(vUv * vec2(11.0, 6.0) - uTime * vec2(0.07, 0.2)) * 0.35;
-    vec3 col = mix(mix(uC1, vec3(0.8, 0.9, 1.0), 0.3), vec3(1.0, 0.5, 0.2), uFireK * 0.6);
-    float a = shape * (0.45 + 0.75 * m) * uBack * (0.34 + uHit * 0.06) * (1.0 - uHouse) * mix(0.5, 1.0, fogK(vD));
-    gl_FragColor = vec4(col * a, a);
+    // 從籠子後方中心（Ado 背後）向外發散的丁達爾光柱（God Rays）
+    vec2 fromAdo = vec2(p.x * 1.4, p.y - 0.16);
+    float ang = atan(fromAdo.x, max(0.04, fromAdo.y));
+    float rays = 0.65 + 0.35 * pow(0.5 + 0.5 * sin(ang * 14.0 + sin(uTime * 0.45) * 0.8), 2.0);
+    float coreBack = exp(-dot(fromAdo * vec2(2.2, 2.6), fromAdo * vec2(2.2, 2.6)));
+    float m = vn(vec2(vUv.x * 5.0 + uTime * 0.06, vUv.y * 3.0 - uTime * 0.16)) * 0.62 + vn(vUv * vec2(11.0, 6.0) - uTime * vec2(0.08, 0.22)) * 0.38;
+    vec3 col = mix(mix(uC1 * 1.25, uC2, smoothstep(0.15, 0.85, p.y) * 0.4), vec3(1.05, 0.98, 0.94), coreBack * 0.55);
+    col = mix(col, vec3(1.0, 0.72, 0.34), uWarmHeat * 0.25);
+    col = mix(col, vec3(1.0, 0.5, 0.2), uFireK * 0.62);
+    float a = (shape * (0.36 + 0.62 * m) * rays + coreBack * 0.34) * uBack * (0.36 + uHit * 0.1) * (1.0 - uHouse) * mix(0.5, 1.0, fogK(vD));
+    float gain = mix(min(0.75, a), min(1.25, a * 1.05), uHdr);
+    gl_FragColor = vec4(col * gain, min(1.0, gain));
+    #include <colorspace_fragment>
   }`;
 
 export function createImmersion({ scene, camera, U, st, front, trussY, zBack, venue, towers = [], backHaze = null, mobile = false, reduce = false, glowTex }) {
@@ -336,7 +361,7 @@ export function createImmersion({ scene, camera, U, st, front, trussY, zBack, ve
     blindGeo.instanceCount = blindN;
     blindU = { uSize: { value: Math.max(1.8, Math.min(3.0, st.w * 0.06)) }, uThermal: { value: 0 }, uStrobe: { value: 0 } };
     const blindMat = new ShaderMaterial({
-      uniforms: { ...U, ...blindU }, ...GLOW,
+      uniforms: { ...U, ...blindU }, ...HDR_ADD,
       vertexShader: BLIND_VERT, fragmentShader: BLIND_FRAG
     });
     blinders = new Mesh(blindGeo, blindMat);
@@ -349,7 +374,7 @@ export function createImmersion({ scene, camera, U, st, front, trussY, zBack, ve
     if (backHaze) {
       backU = { uBack: { value: 0 } };
       backMesh = new Mesh(new PlaneGeometry(backHaze.w, backHaze.h), new ShaderMaterial({
-        uniforms: { ...U, ...backU }, ...GLOW, vertexShader: HAZE_VERT, fragmentShader: BACK_FRAG
+        uniforms: { ...U, ...backU }, ...HDR_ADD, side: DoubleSide, vertexShader: HAZE_VERT, fragmentShader: BACK_FRAG
       }));
       backMesh.position.set(backHaze.x, backHaze.y + backHaze.h / 2, backHaze.z);
       backMesh.visible = false;

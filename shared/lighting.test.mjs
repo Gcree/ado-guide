@@ -143,12 +143,14 @@ test("暫停：不閃、不追逐、盲閃降下來", () => {
   assert.ok(L.blinderThermal < 0.45);
 });
 
-test("沒選歌（idle）每格換陣型；開演前（standby）只留籠頂光；空的輸入不會壞", () => {
+test("沒選歌（idle）每格換一整幕陣型與暖冷對比；中場吊艙 pod 跟隨段落；開演前（standby）只留籠頂光；空的輸入不會壞", () => {
   const ld = LD.createLighting(), seen = new Set();
   for (let k = 0; k < 4; k++) seen.add(ld.step(st(), { type: "idle", key: k }, 0, DT).preset);
   assert.equal(seen.size, 4);
+  const fanAct = run(LD.createLighting(), "idle", 2, { seg: { key: 1 } });
+  assert.ok(fanAct.blinderThermal > 0.35 && fanAct.pod > 0.6, `idle 第二幕暖盲閃 ${fanAct.blinderThermal}、pod ${fanAct.pod}`);
   const s = settle("standby");
-  assert.equal(s.mh + s.truss + s.up + s.boom + s.follow, 0);
+  assert.equal(s.mh + s.truss + s.up + s.boom + s.follow + s.pod, 0);
   const L = LD.createLighting().step(null, null, undefined, undefined);
   for (const [k, v] of Object.entries(L)) if (typeof v === "number") assert.ok(Number.isFinite(v), k);
 });

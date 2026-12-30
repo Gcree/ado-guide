@@ -40,7 +40,7 @@ export function createFlames(U, specs) {
     fragmentShader: /* glsl */`
       varying vec2 vUv;
       varying float vS;
-      uniform float uFireT, uTime;
+      uniform float uFireT, uTime, uHdr;
       void main() {
         float life = uFireT - mod(vS, 3.0) * .07;               // 每支錯開一點點噴
         if (life < 0.0 || life > 2.2) discard;
@@ -53,7 +53,9 @@ export function createFlames(U, specs) {
         float a = smoothstep(w, w * .25, x) * pow(1.0 - y, .5) * smoothstep(1.9, 1.2, life + y * .3);
         vec3 c = mix(vec3(1.0, .93, .72), vec3(1.0, .42, .08), smoothstep(.05, .55, y));
         c = mix(c, vec3(.75, .12, .02), smoothstep(.6, 1.0, y));
-        gl_FragColor = vec4(c, a * .9);
+        float hdr = mix(1.0, 2.75, uHdr);
+        gl_FragColor = vec4(c * hdr, a * .92);
+        #include <colorspace_fragment>
       }`
   });
 
