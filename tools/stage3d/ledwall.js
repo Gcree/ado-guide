@@ -606,21 +606,25 @@ function glowTexture() {
   return t;
 }
 
-// ── 所有 LED 共用的 shader ──
+// ── 所有 LED 共用的 shader（實體 1.0m×0.5m 箱體接縫＋微校色差＋距離自適應 SMD 像素點陣＋HDR 線性色域＋同步舞台燈光師）──
 const VERT = /* glsl */`
-  varying vec2 vUv; varying vec3 vW; varying vec3 vN; varying vec3 vV;
+  varying vec2 vUv; varying vec3 vW; varying vec3 vN; varying vec3 vV; varying float vD;
   void main() {
     vUv = uv;
     vec4 wp = modelMatrix * vec4(position, 1.0);
     vW = wp.xyz;
     vN = normalize(mat3(modelMatrix) * normal);
     vV = normalize(cameraPosition - wp.xyz);
-    gl_Position = projectionMatrix * viewMatrix * wp;
+    vec4 mv = viewMatrix * wp;
+    vD = -mv.z;
+    gl_Position = projectionMatrix * mv;
   }`;
 
 const FRAG = /* glsl */`
-  varying vec2 vUv; varying vec3 vW; varying vec3 vN; varying vec3 vV;
-  uniform vec3 uPal[8], uC1, uC2, uC3; uniform float uNCol, uColIdx, uTime, uSwing, uHit, uRaise, uFireK; uniform vec2 uCen;
+  varying vec2 vUv; varying vec3 vW; varying vec3 vN; varying vec3 vV; varying float vD;
+  uniform vec3 uPal[8], uC1, uC2, uC3, uStageCol;
+  uniform float uNCol, uColIdx, uTime, uSwing, uHit, uRaise, uFireK, uWarmHeat, uStrobeK, uBlackout, uHdr;
+  uniform vec2 uCen;
   uniform vec4 uFrame; uniform float uGAsp, uAsp, uMirror, uModeA, uModeB, uVjA, uVjB, uTr, uTrType, uScreen, uDots, uSeed;
   uniform float uLvl, uReduce, uHouse;
   uniform sampler2D uCrowd; uniform float uCrowdAsp; uniform vec4 uYou; uniform sampler2D uYouTex; uniform float uYouAsp;
@@ -640,108 +644,158 @@ const FRAG = /* glsl */`
     for (int j = 1; j < 8; j++) if (j == k) c = uPal[j];
     return c;
   }
+  // 舞台色與手燈色融合：單曲腳本或翻色時讓全場 LED 牆與光束、雷射完全統一色系
+  vec3 stagePrimary() {
+    float sLen = dot(uStageCol, uStageCol);
+    return sLen > 0.01 ? mix(uC1, uStageCol, 0.72) : uC1;
+  }
   float inside(vec2 q) { return step(0.0, q.x) * step(q.x, 1.0) * step(0.0, q.y) * step(q.y, 1.0); }
   // 貼圖照比例放進這塊（contain）、填滿（cover）；unCover 是反過來
   vec2 fitIn(vec2 uv, float a, float ta) { vec2 p = uv - .5; if (a > ta) p.x *= a / ta; else p.y *= ta / a; return p + .5; }
   vec2 fitCover(vec2 uv, float a, float ta) { vec2 p = uv - .5; if (a > ta) p.y *= ta / a; else p.x *= a / ta; return p + .5; }
   vec2 unCover(vec2 q, float a, float ta) { vec2 p = q - .5; if (a > ta) p.y /= ta / a; else p.x /= a / ta; return p + .5; }
 
-  // 平常的 LED 畫面：Ado 招牌高反差冷藍深黑基底＋緩慢流動的舞台光幕（世界座標，相鄰板子連成一整面）
+  // 平常的 LED 畫面：深邃黑曜石舞台基底＋建築感斜向流動光幕＋呼吸地平線＋控台刻度線（世界座標，相鄰板子連成一整面）
   vec3 flow() {
     vec2 p = vW.xy - uCen;
-    vec3 coldBlue = vec3(0.01, 0.48, 0.96);
-    vec3 base1 = mix(uC1, coldBlue, 0.35);
-    float n1 = noise(p * 0.14 + vec2(uTime * 0.14, -uTime * 0.08));
-    float n2 = noise(p * 0.32 - vec2(uTime * 0.11, uTime * 0.18));
-    float wave = smoothstep(0.28, 0.85, n1 * 0.6 + n2 * 0.4);
-    float band = exp(-pow((p.y * 0.14 + sin(p.x * 0.12 - uTime * 0.55) * 0.7), 2.0) * 3.2);
-    vec3 c = vec3(0.006, 0.012, 0.028) + base1 * (wave * 0.16 + band * 0.32);
-    c += mix(uC2, vec3(0.85, 0.95, 1.0), 0.45) * pow(band, 4.0) * (0.28 + uHit * 0.45 + uRaise * 0.35);
-    c = mix(c, vec3(1.0, 0.38, 0.1), uFireK * 0.62);
-    return c * (0.65 + uHit * 0.42 + uRaise * 0.35 + uFireK * 0.45);
+    float t = uTime * (uReduce > 0.5 ? 0.25 : 1.0);
+    vec3 pri = stagePrimary();
+    vec3 acc = mix(uC2, vec3(0.88, 0.96, 1.0), 0.45);
+    float n1 = noise(p * 0.13 + vec2(t * 0.16, -t * 0.09));
+    float n2 = noise(p * 0.28 + vec2(n1 * 1.1 - t * 0.12, n1 * 0.9 + t * 0.15));
+    float silk = smoothstep(0.3, 0.86, n1 * 0.52 + n2 * 0.48);
+    float contour = smoothstep(0.56, 0.62, n2) * smoothstep(0.71, 0.63, n2);
+    float horizon = exp(-pow((p.y * 0.13 + sin(p.x * 0.11 - t * 0.52) * 0.65), 2.0) * 4.2);
+    // 極細建築格線（世界座標 2m 間隔）增加巨型舞台工程感
+    vec2 gLine = abs(fract(p * 0.5) - 0.5);
+    float grid = smoothstep(0.492, 0.475, max(gLine.x, gLine.y));
+    vec3 c = vec3(0.005, 0.009, 0.018) + pri * (silk * 0.18 + horizon * 0.34 + (1.0 - grid) * 0.045);
+    c += acc * (contour * 0.42 + pow(horizon, 4.0) * (0.35 + uHit * 0.55 + uRaise * 0.35));
+    c = mix(c, vec3(1.0, 0.38, 0.1), uFireK * 0.65);
+    return c * (0.68 + uHit * 0.42 + uRaise * 0.32 + uFireK * 0.48);
   }
 
-  // 現代日系大型演唱會 LED 視覺（Ado 高反差冷藍美學）：
-  //   0 高反差頻閃光柵（Strobe Columns）、1 流動暗黑冷煙（Obsidian Mist）、
-  //   2 掃描光幕（Horizon Light Curtains）、3 高潮爆裂光束（Climax Nova）、4 極簡矩陣脈動（Pulse Matrix）
+  // 現代日系大型 Arena／巨蛋演唱會 LED 視覺（同步 uStageCol、uSwing 拍點與 grandMA3 對稱美學）：
+  //   0 建築感對稱頻閃光柱（Kinetic Monoliths）  1 水墨冷煙＋雙層電光等高線（Smoked Ink Topography）
+  //   2 透視線框隧道＋掃描光刃（Lattice Corridor） 3 高潮蝕日放射光爆＋節拍衝擊波（Eclipse Nova）
+  //   4 對稱立體聲波頻譜＋峰值白點（Spectrum Telemetry）
   vec3 vj(float k, vec2 g) {
     vec2 p = (g - .5) * vec2(uGAsp, 1.0);
     float t = uTime * (uReduce > .5 ? .2 : 1.0), hit = uReduce > .5 ? 0.0 : uHit;
-    vec3 adoBlue = vec3(0.01, 0.58, 1.0);
-    vec3 c1 = mix(palAt(uColIdx), adoBlue, 0.38);
-    vec3 c2 = mix(palAt(uColIdx + 1.0), vec3(0.88, 0.96, 1.0), 0.35);
-    vec3 bg = vec3(0.005, 0.009, 0.022), c = bg;
+    float sw = uReduce > .5 ? 0.0 : uSwing;
+    vec3 pri = stagePrimary();
+    vec3 c1 = mix(palAt(uColIdx), pri, 0.68);
+    vec3 c2 = mix(palAt(uColIdx + 1.0), vec3(0.92, 0.97, 1.0), 0.48);
+    vec3 bg = vec3(0.004, 0.007, 0.016), c = bg;
     float r = length(p) + 1e-3, a = atan(p.y, p.x);
     if (k < .5) {
-      // 0: Architectural Strobe Columns — 高反差直條頻閃光柱
-      float cols = max(4.0, floor(7.0 * uGAsp + 2.0));
+      // 0: Kinetic Strobe Monoliths — grandMA3 Wings=2 中心對稱頻閃建築光柱＋白熱頂緣
+      float cols = max(6.0, floor(8.0 * uGAsp + 4.0));
       float cx = floor(g.x * cols), fx = fract(g.x * cols);
-      float bar = smoothstep(0.08, 0.22, fx) * smoothstep(0.92, 0.78, fx);
-      float ph = sin(cx * 1.35 - t * 3.6 + uSeed);
-      float pulse = smoothstep(0.25, 0.95, 0.5 + 0.5 * ph);
-      float strobe = step(0.62, h11(cx * 3.7 + floor(uSwing * 2.0))) * hit;
-      float vGrad = smoothstep(0.0, 0.35, g.y) * smoothstep(1.0, 0.15, g.y);
-      c += c1 * bar * (0.12 + pulse * 0.58) * vGrad + c2 * bar * (pow(pulse, 5.0) * 0.65 + strobe * 1.15);
-      c += c1 * exp(-abs(g.y - 0.5) * 14.0) * (0.2 + hit * 0.55);
+      float bar = smoothstep(0.09, 0.2, fx) * smoothstep(0.91, 0.8, fx);
+      float distC = abs((cx + 0.5) / cols - 0.5) * 2.0;
+      float ph = fract(sw * 0.5 - distC * 1.15);
+      float wingWave = ph < 0.36 ? sin((ph / 0.36) * 3.14159265) : 0.0;
+      float hCol = 0.28 + 0.62 * (0.4 + 0.6 * wingWave + 0.22 * sin(cx * 1.7 + t * 2.4));
+      float yDist = abs(g.y - 0.5) * 2.0;
+      float body = smoothstep(hCol, hCol - 0.14, yDist);
+      float cap = exp(-pow((yDist - hCol) * 36.0, 2.0));
+      float strobe = step(0.68, h11(cx * 4.3 + floor(sw * 2.0))) * hit;
+      float scan = 0.82 + 0.18 * step(0.4, fract(g.y * 36.0 - t * 2.5));
+      c += c1 * bar * body * scan * (0.28 + wingWave * 0.82);
+      c += c2 * bar * (cap * 1.15 + strobe * 1.25 * smoothstep(1.0, 0.2, yDist));
+      c += c1 * exp(-abs(g.y - 0.5) * 22.0) * (0.28 + hit * 0.65);
     } else if (k < 1.5) {
-      // 1: Liquid Obsidian Mist — 暗黑深藍冷煙與冷白輪廓光（抒情／前奏質感）
-      vec2 q = p * 1.9;
-      float w1 = noise(q + vec2(t * 0.16, -t * 0.11));
-      float w2 = noise(q * 1.8 + vec2(w1 * 1.6 - t * 0.14, w1 * 1.2 + t * 0.09));
-      float mist = smoothstep(0.32, 0.82, w2);
-      float edge = smoothstep(0.54, 0.62, w2) * smoothstep(0.74, 0.64, w2);
-      c += c1 * mist * 0.42 * (1.0 - smoothstep(0.2, 1.25, r) * 0.65);
-      c += c2 * edge * (0.95 + hit * 0.85);
+      // 1: Smoked Ink & Electric Contours — Ado 風格黑曜石水墨＋雙層銳利電光等高線
+      vec2 q = p * 1.75;
+      float w1 = noise(q + vec2(t * 0.15, -t * 0.11));
+      float w2 = noise(q * 1.9 + vec2(w1 * 1.85 - t * 0.14, w1 * 1.35 + t * 0.09));
+      float w3 = noise(q * 3.4 - vec2(w2 * 1.2 + t * 0.18, -t * 0.12));
+      float ink = smoothstep(0.28, 0.82, w2 * 0.72 + w3 * 0.28);
+      float ring1 = smoothstep(0.51, 0.555, w2) * smoothstep(0.61, 0.56, w2);
+      float ring2 = smoothstep(0.68, 0.71, w2) * smoothstep(0.75, 0.715, w2);
+      float vig = 1.0 - smoothstep(0.22, 1.25, r) * 0.55;
+      c += c1 * ink * 0.36 * vig + c1 * ring1 * (0.95 + hit * 0.85) + c2 * ring2 * (1.2 + hit * 1.15);
     } else if (k < 2.5) {
-      // 2: Horizon Light Curtains — 銳利斜向舞台掃描光幕
+      // 2: Perspective Lattice Corridor — 透視線框幾何隧道（呼應 That Band 鐵塔幾何視覺）＋交叉掃描光刃
+      vec2 zUv = p / max(0.14, r);
+      float depth = fract(0.65 / max(0.08, r) - sw * 0.28 - t * 0.35);
+      float boxR = max(abs(p.x / max(uGAsp * 0.5, 0.35)), abs(p.y * 2.0));
+      float frames = exp(-pow((fract(log(max(0.05, boxR)) * 1.9 - sw * 0.35 - t * 0.3) - 0.5) * 18.0, 2.0));
+      float spokes = exp(-pow(sin(a * 6.0 + sin(t * 0.4) * 0.4) * 14.0, 2.0)) * smoothstep(0.06, 0.28, r);
+      c += c1 * (frames * 0.65 + spokes * 0.42) * smoothstep(0.05, 0.35, r) * (0.7 + hit * 0.65);
+      c += c2 * frames * depth * 0.55 * smoothstep(0.12, 0.55, r);
       for (int i = 0; i < 4; i++) {
         float fi = float(i);
-        float ang = sin(t * (0.38 + fi * 0.09) + fi * 1.9 + uSeed) * 0.65;
-        vec2 o = vec2((fi / 3.0 - 0.5) * uGAsp * 0.72, -0.58);
+        float ang = sin(t * (0.42 + fi * 0.11) + fi * 1.7 + uSeed) * 0.72;
+        vec2 o = vec2((fi / 3.0 - 0.5) * uGAsp * 0.76, -0.56);
         vec2 d = vec2(sin(ang), cos(ang)), rel = p - o;
         float along = dot(rel, d), dist = abs(rel.x * d.y - rel.y * d.x);
-        float beam = exp(-dist * dist * 520.0) * step(0.0, along) * (1.0 - smoothstep(0.45, 1.65, along));
-        c += mix(c1, c2, step(1.5, fi)) * beam * (1.15 + hit * 0.9);
+        float beam = exp(-dist * dist * 680.0) * step(0.0, along) * (1.0 - smoothstep(0.45, 1.65, along));
+        c += mix(c1, c2, step(1.5, fi)) * beam * (1.15 + hit * 0.95);
       }
-      float horizon = exp(-abs(g.y - 0.18) * 18.0);
-      c += c1 * horizon * (0.25 + hit * 0.45);
+      c += c1 * exp(-abs(g.y - 0.16) * 20.0) * (0.28 + hit * 0.52);
     } else if (k < 3.5) {
-      // 3: Climax Nova Flash — 副歌高潮強烈放射光束＋熾熱火光點綴
-      float rays = pow(0.5 + 0.5 * cos(a * 12.0 - t * 1.8), 10.0) * exp(-r * 0.95);
-      float sub = pow(0.5 + 0.5 * cos(a * 6.0 + t * 1.1), 16.0) * exp(-r * 0.6);
-      float core = exp(-r * 5.2);
-      c += c1 * rays * (0.9 + hit * 1.1) + c2 * (sub * 0.85 + core * (0.75 + hit * 1.3));
-      c += vec3(1.0, 0.45, 0.16) * uFireK * (0.35 + rays * 0.85);
+      // 3: Climax Eclipse Nova — 暗黑日蝕核心＋雙層反向旋轉放射光束＋節拍擴散衝擊波環
+      float rays1 = pow(0.5 + 0.5 * cos(a * 14.0 - t * 2.1), 10.0) * exp(-r * 0.88);
+      float rays2 = pow(0.5 + 0.5 * cos(a * 7.0 + t * 1.3), 16.0) * exp(-r * 0.58);
+      float ringPh = fract(sw * 0.5);
+      float shock = exp(-pow((r - ringPh * 1.15) * 26.0, 2.0)) * (1.0 - ringPh);
+      float eclipse = smoothstep(0.075, 0.11, r);
+      float corona = exp(-pow((r - 0.11) * 22.0, 2.0));
+      c += (c1 * rays1 * (0.95 + hit * 1.15) + c2 * rays2 * 0.9) * eclipse;
+      c += c2 * (corona * (1.1 + hit * 1.25) + shock * 1.25);
+      c += vec3(1.0, 0.44, 0.14) * uFireK * (0.38 + rays1 * 0.9 + corona * 0.8);
     } else {
-      // 4: Minimalist Pulse Matrix — 極簡高反差橫向光帶脈動
-      float rows = 14.0, ry = floor(g.y * rows), fy = fract(g.y * rows);
-      float thin = smoothstep(0.18, 0.45, fy) * smoothstep(0.82, 0.55, fy);
-      float wave = 0.5 + 0.5 * sin(ry * 0.75 - t * 3.2 + abs(g.x - 0.5) * 4.5);
-      float mask = smoothstep(0.45, 0.96, wave) * (1.0 - abs(g.x - 0.5) * 1.1);
-      c += mix(c1, c2, pow(wave, 3.0)) * thin * max(0.0, mask) * (0.8 + hit * 0.95 + uRaise * 0.35);
+      // 4: Symmetrical Audio Spectrum & Telemetry — 高反差對稱多段頻譜＋白熱峰值鎖定點＋控台刻度
+      float bands = max(12.0, floor(16.0 * uGAsp + 6.0));
+      float bi = floor(g.x * bands), bf = fract(g.x * bands);
+      float bMask = smoothstep(0.12, 0.24, bf) * smoothstep(0.88, 0.76, bf);
+      float sym = abs((bi + 0.5) / bands - 0.5) * 2.0;
+      float env = 0.16 + 0.62 * pow(0.5 + 0.5 * sin(sym * 9.0 - sw * 1.5 - t * 2.2), 2.0) * (1.0 - sym * 0.45);
+      env += 0.24 * h11(bi * 2.7 + floor(sw * 2.0)) * (0.45 + 0.55 * hit);
+      env = clamp(env * (0.72 + hit * 0.45 + uRaise * 0.25), 0.08, 0.92);
+      float ySym = abs(g.y - 0.5) * 2.0;
+      float segs = smoothstep(0.14, 0.34, fract(ySym * 14.0));
+      float fill = step(ySym, env) * segs;
+      float peak = exp(-pow((ySym - min(0.95, env + 0.055)) * 42.0, 2.0));
+      c += mix(c1, c2, ySym) * bMask * fill * (0.85 + hit * 0.65);
+      c += c2 * bMask * peak * 1.35;
+      // 上下極細刻度線（導播時間碼視覺感）
+      float tick = step(0.82, fract(g.x * 24.0)) * (step(0.955, g.y) + step(g.y, 0.045));
+      c += c2 * tick * 0.38;
     }
     return c;
   }
 
-  // 舞台／觀眾即時轉播鏡頭（IMAG）：Ado 高反差冷藍電影級調色＋高光微泛光＋細緻暗角＋極微膠片顆粒
+  // 舞台／觀眾即時轉播鏡頭（IMAG）：電影級高反差調色＋變形鏡頭橫向高光絲＋微細轉播取景框與 LIVE 指示點
   vec3 crowd(vec2 uv) {
     vec2 q = fitCover(uv, uAsp, uCrowdAsp);
     vec3 raw = texture2D(uCrowd, q).rgb;
-    // 微弱橫向變形鏡頭光暈（Anamorphic highlight streak）：高光處拉出一絲冷藍光絲
-    vec3 sL = texture2D(uCrowd, q - vec2(0.012, 0.0)).rgb;
-    vec3 sR = texture2D(uCrowd, q + vec2(0.012, 0.0)).rgb;
+    // 橫向變形鏡頭高光拉絲（Anamorphic streak）
+    vec3 sL = texture2D(uCrowd, q - vec2(0.014, 0.0)).rgb;
+    vec3 sR = texture2D(uCrowd, q + vec2(0.014, 0.0)).rgb;
     float hi = smoothstep(0.45, 1.0, max(raw.r, max(raw.g, raw.b)));
-    vec3 streak = max(vec3(0.0), (sL + sR) * 0.5 - 0.35) * vec3(0.35, 0.78, 1.0) * 0.65;
-    // 電影級 S-curve 高反差＋深藍暗部壓深＋冷白高光提亮
-    vec3 c = raw * 1.28;
-    c = smoothstep(vec3(0.025), vec3(0.96), c);
-    vec3 coldTint = mix(vec3(0.012, 0.03, 0.068), vec3(0.94, 0.98, 1.0), c);
-    c = mix(c, coldTint, 0.42) + streak + vec3(0.08, 0.22, 0.38) * hi * 0.22;
-    // 細緻電影暗角與極輕微有機噪點（減少動態時固定）
-    float vig = 1.0 - smoothstep(0.32, 0.84, length((uv - 0.5) * vec2(1.0, 1.12)));
-    c *= 0.56 + 0.44 * vig;
-    float grain = (h21(floor(uv * 320.0) + floor(uTime * (uReduce > 0.5 ? 0.0 : 18.0))) - 0.5) * 0.032;
+    vec3 pri = stagePrimary();
+    vec3 streak = max(vec3(0.0), (sL + sR) * 0.5 - 0.34) * mix(pri, vec3(0.6, 0.88, 1.0), 0.5) * 0.72;
+    // 電影 S-curve 高反差＋暗部壓深同步當前舞台色調＋亮部清透白熱
+    vec3 c = raw * 1.32;
+    c = smoothstep(vec3(0.022), vec3(0.95), c);
+    vec3 gradeTint = mix(pri * 0.08 + vec3(0.008, 0.015, 0.032), vec3(0.96, 0.98, 1.0), c);
+    c = mix(c, gradeTint, 0.34) + streak + pri * hi * 0.16;
+    // 細緻鏡頭暗角＋極微有機膠片顆粒
+    float vig = 1.0 - smoothstep(0.32, 0.86, length((uv - 0.5) * vec2(1.0, 1.12)));
+    c *= 0.58 + 0.42 * vig;
+    float grain = (h21(floor(uv * 320.0) + floor(uTime * (uReduce > 0.5 ? 0.0 : 18.0))) - 0.5) * 0.028;
     c += grain;
+    // 巨蛋實況轉播（IMAG）極細取景四角線與左上角微小紅點 LIVE 指示燈
+    vec2 bDist = min(uv, 1.0 - uv) * vec2(uAsp, 1.0);
+    float inM = step(0.026, min(bDist.x, bDist.y));
+    float cornerBox = (1.0 - step(0.031, min(bDist.x, bDist.y))) * step(max(bDist.x, bDist.y), 0.095) * inM;
+    c = mix(c, vec3(0.9, 0.95, 1.0), cornerBox * 0.32);
+    vec2 recP = (uv - vec2(0.065, 0.945)) * vec2(uAsp, 1.0);
+    float recDot = smoothstep(0.013, 0.008, length(recP)) * (0.55 + 0.45 * sin(uTime * 4.5));
+    c = mix(c, vec3(1.0, 0.16, 0.18), recDot * 0.85);
     if (uYou.w > .5) {
       vec2 f = unCover(uYou.xy, uAsp, uCrowdAsp);
       float k = uYou.z, h0 = .075 + .12 * (1.0 - k);
@@ -831,12 +885,19 @@ const FRAG = /* glsl */`
     return col;
   }
 
-  // 歌詞：每個字一格，照這句過了多久一個一個出來（樣式見 lyricTypo），唱到的字亮起來，句尾散開
+  // 歌詞動態排版：同步舞台主色、換句斜切光刃掃過、深邃墨色背景＋霓虹字緣發光
   vec3 lyric(vec2 uv) {
-    vec3 c1 = palAt(uColIdx), c2 = palAt(uColIdx + 1.0);
-    vec3 bg = vec3(.012, .014, .03) + mix(c1, c2, uv.y) * .13 * (1.0 - uv.y);
-    bg += c1 * .04 * step(.5, fract((uv.x * uAsp + uv.y) * 4.0 - uTime * .12));
-    bg *= .85 + uHit * .3;
+    vec3 pri = stagePrimary();
+    vec3 c1 = mix(palAt(uColIdx), pri, 0.65), c2 = mix(palAt(uColIdx + 1.0), vec3(0.92, 0.97, 1.0), 0.45);
+    float vig = 1.0 - smoothstep(0.25, 0.92, length(uv - 0.5));
+    vec3 bg = vec3(.007, .009, .018) + mix(c1, c2, uv.y) * (.14 * (1.0 - uv.y) + .06 * vig);
+    // 換句瞬間一道斜切電光掃過背景
+    float el0 = uLyT.x;
+    if (el0 < 0.65 && uReduce < 0.5) {
+      float slash = exp(-pow((uv.x * 0.8 + uv.y * 0.5 - el0 * 2.1 + 0.2) * 18.0, 2.0)) * (1.0 - el0 / 0.65);
+      bg += c2 * slash * 0.55;
+    }
+    bg *= .88 + uHit * .28;
     vec2 q = fitIn(uv, uAsp, uLyS.x / uLyS.y);
     if (inside(q) < .5) return bg;
     vec2 px = vec2(q.x * uLyS.x, (1.0 - q.y) * uLyS.y);
@@ -861,7 +922,7 @@ const FRAG = /* glsl */`
     }
     if (uLyS.z < .5) { float x0 = (uLyS.x - gN * cell) * .5; idx = floor((px.x - x0) / cell); o.x = x0 + idx * cell; }
     float echo = texture2D(uLyTex, (q - .5) * .42 + vec2(.5, .62)).a;
-    bg += c1 * echo * .07;
+    bg += c1 * echo * .09;
     ok = ok && grp > -.5 && grp < ngr - .5 && idx > -.5 && idx < gN - .5;
     if (!ok) { vec4 tr = texture2D(uLyTex, q); return mix(bg, tr.rgb, tr.a * clamp(uLyT.x * 2.0, 0.0, 1.0)); }
     float k = pre + idx, N = max(uLyT.w, 1.0), el = uLyT.x, du = max(uLyT.y, .6), style = uLyT.z;
@@ -881,19 +942,19 @@ const FRAG = /* glsl */`
     vec2 tp = (o + (L + .5) * cell) / uLyS.xy;
     tp.y = 1.0 - tp.y;
     float gA = texture2D(uLyTex, tp).a, glow = texture2D(uLyTex, tp, 3.5).a;
-    vec3 txt = mix(vec3(.62, .66, .74), vec3(1.0), fill);
-    vec3 col = bg + mix(c1, c2, .3) * glow * a * (.35 + .9 * fill);
+    vec3 txt = mix(vec3(.66, .7, .78), vec3(1.08), fill);
+    vec3 col = bg + mix(c1, c2, .35) * glow * a * (.42 + 1.05 * fill);
     return mix(col, txt, gA * a);
   }
 
   vec3 content(float m, float k, vec2 uv, vec2 g) {
     vec3 c;
-    if (m < .5) return flow();
-    if (m < 1.5) c = crowd(uv);
+    if (m < .5) c = flow();
+    else if (m < 1.5) c = crowd(uv);
     else if (m < 2.5) c = chart(uv);
     else if (m < 3.5) c = lyric(uv);
     else c = vj(k, g);
-    return c * (uScreen > .5 ? uLvl : .8);
+    return c * (uScreen > .5 ? uLvl : .84);
   }
 
   void main() {
@@ -903,35 +964,72 @@ const FRAG = /* glsl */`
     if (uTr < 1.0) {
       float t = uTr;
       if (uTrType < 1.5) {
-        // 故障：方塊錯位、色差，方塊一塊塊換成新畫面
-        vec2 blk = floor(vUv * vec2(10.0, 14.0));
+        // 故障：方塊錯位、橫向掃描條裂開與 RGB 色差
+        vec2 blk = floor(vUv * vec2(10.0, 16.0));
         float rnd = h21(blk + floor(uTime * 30.0)), w = 1.0 - abs(t * 2.0 - 1.0);
-        vec2 off = vec2((rnd - .5) * .2 * w, 0.0);
+        vec2 off = vec2((rnd - .5) * .22 * w, 0.0);
         vec3 a = content(uModeA, uVjA, vUv + off, g + off), b = content(uModeB, uVjB, vUv - off, g - off);
         c = h21(blk) < t ? b : a;
-        c.r = mix(c.r, content(uModeB, uVjB, vUv + vec2(.012 * w, 0.0), g).r, w * .6);
+        c.r = mix(c.r, content(uModeB, uVjB, vUv + vec2(.014 * w, 0.0), g).r, w * .65);
+        c.b = mix(c.b, content(uModeA, uVjA, vUv - vec2(.012 * w, 0.0), g).b, w * .5);
       } else if (uTrType < 2.5) {
         vec3 a = content(uModeA, uVjA, vUv, g);
-        c = mix(a, c, step(.45, t)) + vec3(1.0) * (1.0 - abs(t * 2.2 - 1.0)) * 1.3 * (uScreen > .5 ? uLvl : .6);
+        c = mix(a, c, step(.45, t)) + vec3(1.15) * (1.0 - abs(t * 2.2 - 1.0)) * 1.35 * (uScreen > .5 ? uLvl : .65);
       } else if (uTrType < 3.5) {
         float e = vUv.x * .7 + vUv.y * .3, x = t * 1.25 - .1;
         vec3 a = content(uModeA, uVjA, vUv, g);
         c = e < x ? c : a;
-        c += palAt(uColIdx) * exp(-pow((e - x) * 60.0, 2.0)) * (uScreen > .5 ? uLvl : .6);
+        c += mix(stagePrimary(), vec3(1.0), 0.45) * exp(-pow((e - x) * 64.0, 2.0)) * 1.45 * (uScreen > .5 ? uLvl : .68);
       } else c = mix(content(uModeA, uVjA, vUv, g), c, t);
     }
-    // 實體 LED 模組拼接縫（0.5m×0.5m 箱體細縫）＋ LED 燈珠／掃描線＋斜角視角微衰減
-    vec2 cab = abs(fract(vW.xy * 2.0) - 0.5);
-    float seam = smoothstep(0.495, 0.465, max(cab.x, cab.y));
-    c *= 0.84 + 0.16 * seam;
+
+    // 同步硬黑場與 JDC1 冷白頻閃／暖盲閃邊緣暈染
+    float borderEdge = min(min(vUv.x, 1.0 - vUv.x), min(vUv.y, 1.0 - vUv.y));
+    if (uBlackout > 0.5 && uHouse < 0.5) {
+      float rimLine = (1.0 - smoothstep(0.008, 0.025, borderEdge)) * 0.22;
+      c = c * 0.05 + stagePrimary() * rimLine;
+    } else if (uHouse < 0.5) {
+      c += vec3(0.95, 0.98, 1.05) * uStrobeK * (0.28 + 0.35 * (1.0 - smoothstep(0.0, 0.12, borderEdge)));
+      c += vec3(1.0, 0.68, 0.28) * uWarmHeat * 0.08 * (1.0 - smoothstep(0.0, 0.35, borderEdge));
+    }
+
+    // 實體巡演 LED 模組箱體（1.0m × 0.5m ROE Cabinet）：極細拼接黑縫＋每箱 ±2.5% 微校色差
+    vec2 cabIdx = floor(vec2(vW.x, vW.y * 2.0));
+    vec2 cabUV = abs(fract(vec2(vW.x, vW.y * 2.0)) - 0.5);
+    float seam = smoothstep(0.496, 0.472, max(cabUV.x, cabUV.y));
+    float binJitter = 0.975 + 0.05 * h21(cabIdx + vec2(3.1, 7.3));
+    vec3 binTint = mix(vec3(0.985, 0.995, 1.015), vec3(1.015, 0.995, 0.985), h21(cabIdx + vec2(11.7, 2.3)));
+    c *= binJitter * binTint * (0.78 + 0.22 * seam);
+
+    // 距離自適應 SMD LED 燈珠＋抗反光水平百葉遮光條（近看清楚、遠看平滑不閃摩爾紋）
+    float nearPx = smoothstep(52.0, 14.0, vD);
     if (uDots > .5) {
-      float led = smoothstep(.48, .22, length(fract(vW.xy / .13) - .5));
-      c *= .32 + .68 * led;
-    } else c *= .94 + .06 * step(.5, fract(vUv.y * 180.0));
-    float viewK = 0.72 + 0.28 * pow(abs(dot(normalize(vN), normalize(vV))), 0.45);
+      float led = smoothstep(.48, .22, length(fract(vW.xy / .12) - .5));
+      c *= mix(0.86, .34 + .66 * led, 0.45 + 0.55 * nearPx);
+    } else if (nearPx > 0.02) {
+      float louver = 0.88 + 0.12 * smoothstep(0.18, 0.52, fract(vW.y * 22.0));
+      float pitch = 0.91 + 0.09 * smoothstep(0.46, 0.24, length(fract(vW.xy * 18.0) - 0.5));
+      c *= mix(1.0, louver * pitch, nearPx * 0.72);
+    }
+
+    // 斜角觀看的 LED 百葉壓暗（真實百葉在極斜視角會稍微吃掉亮度）
+    float ndv = abs(dot(normalize(vN), normalize(vV)));
+    float viewK = 0.68 + 0.32 * pow(ndv, 0.48);
     c *= viewK;
-    // 場燈亮時的 LED 霧面黑玻環境反光，避免待機螢幕像純黑破洞；開演熄燈後歸零
-    c += vec3(0.055, 0.062, 0.075) * uHouse * (0.6 + 0.4 * seam) * (0.7 + 0.3 * (1.0 - viewK));
-    float edge = min(min(vUv.x, 1.0 - vUv.x), min(vUv.y, 1.0 - vUv.y));
-    gl_FragColor = vec4(c * smoothstep(0.0, .012, edge), 1.0);
+
+    // 場燈亮時的霧面碳黑 LED 百葉環境反光（帶頂燈方向性柔和光澤，避免待機螢幕像平灰方塊）
+    if (uHouse > 0.01) {
+      float carbonSpec = pow(1.0 - ndv, 2.2) * 0.65 + (0.35 + 0.65 * vUv.y) * 0.35;
+      c += vec3(0.036, 0.044, 0.058) * uHouse * (0.55 + 0.45 * seam) * (0.45 + 0.75 * carbonSpec);
+    }
+
+    // 螢幕最外緣 1.2% 壓暗嵌入暗黑鋁框內凹槽（bezel shadow reveal）
+    c *= smoothstep(0.0, .014, borderEdge);
+
+    // 關鍵 HDR 線性轉換：把 sRGB 設計的 LED 畫面轉進線性 HDR 空間，黑底更沉、亮字與高潮光爆觸發真泛光！
+    if (uHdr > 0.5) {
+      c = pow(max(c, vec3(0.0)), vec3(2.15)) * (1.18 + uStrobeK * 0.35);
+    }
+    gl_FragColor = vec4(c, 1.0);
+    #include <colorspace_fragment>
   }`;

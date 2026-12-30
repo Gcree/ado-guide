@@ -623,41 +623,66 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
   const screenHalos = [];
   // 螢幕框、橫樑＋落地柱、舞台燈架：拉絲鋼 matcap（不吃燈光，明暗由 updateShow 照場燈調）；籠子要隨演出發光，維持 MeshStandardMaterial
   const steelMatcap = steelMatcapTexture();
-  const BEZEL_TINT = new Color("#3a404c"), RIG_TINT = new Color("#9aa4b8"), TRUSS_TINT = new Color("#768096");
+  const BEZEL_TINT = new Color("#1d222c"), RIG_TINT = new Color("#8892a6"), TRUSS_TINT = new Color("#6e788e");
   const bezelMat = new MeshMatcapMaterial({ matcap: steelMatcap, color: BEZEL_TINT });
   const rigMat = new MeshMatcapMaterial({ matcap: steelMatcap, color: RIG_TINT });
   const cableMat = new MeshBasicMaterial({ color: "#28324a" });
   const haloTex = adoGlowTex;
-  const screenFrames = [], rigs = [], cables = [];                  // 螢幕框、橫樑＋落地柱、鋼索：收集矩陣，迴圈後各合成一個 InstancedMesh
+  const screenFrames = [], rigs = [], cables = [];                  // 螢幕框、橫樑＋吊掛馬達＋背面結構肋＋落地柱、鋼索：收集矩陣，各合成一個 InstancedMesh
   for (const sc of scr) {
     const pos = V3(sc.at), yaw = ((sc.yaw || 0) * Math.PI) / 180;
     const sinY = Math.sin(yaw), cosY = Math.cos(yaw);
-    // 斜擺的螢幕（yaw）：框往螢幕背面退 0.25m 也要照轉過的方向
-    screenFrames.push(partMatrix(pos.x - sinY * 0.25, pos.y, pos.z - cosY * 0.25, sc.w + 0.5, sc.h + 0.5, 0.42, yaw));
-    const screen = new Mesh(new PlaneGeometry(sc.w, sc.h), sc.feed === "penlight" ? new MeshBasicMaterial({ map: penlightTexture(sc.w / sc.h, screenText), toneMapped: false }) : undefined);
-    if (sc.feed !== "penlight") led.add(screen, sc.role || (sc.feed === "cam" ? "side" : sc.w / sc.h < 0.3 ? "strip" : "wall"), { w: sc.w, h: sc.h, x: pos.x, y: pos.y });
+    // 現代無邊框巡演 ROE LED 箱體背框（窄暗框＋退後陰影槽）
+    screenFrames.push(partMatrix(pos.x - sinY * 0.24, pos.y, pos.z - cosY * 0.24, sc.w + 0.28, sc.h + 0.28, 0.36, yaw));
+    // 寬幅螢幕背面加上實體垂直鋁擠型結構肋條（每 ~2.6m 一根，從側看台與 Ado 視角看背面極具巡演工程真實感）
+    if (sc.w >= 4.5) {
+      const ribs = Math.min(9, Math.max(2, Math.round(sc.w / 2.6)));
+      for (let r = 0; r < ribs; r++) {
+        const rxOff = ((r + 0.5) / ribs - 0.5) * (sc.w * 0.92);
+        const bx = pos.x + cosY * rxOff - sinY * 0.48;
+        const bz = pos.z - sinY * rxOff - cosY * 0.48;
+        screenFrames.push(partMatrix(bx, pos.y, bz, 0.14, sc.h + 0.16, 0.24, yaw));
+      }
+      // 背面上下橫向加強繫樑
+      for (const ryOff of [-sc.h * 0.32, sc.h * 0.32]) {
+        screenFrames.push(partMatrix(pos.x - sinY * 0.52, pos.y + ryOff, pos.z - cosY * 0.52, sc.w * 0.96, 0.16, 0.18, yaw));
+      }
+    }
+    // 四角鋼構補強角鐵（corner rigging gussets）
+    for (const sx of [-1, 1]) for (const sy of [-1, 1]) {
+      const gx = pos.x + cosY * (sx * (sc.w / 2 + 0.12)) - sinY * 0.18;
+      const gz = pos.z - sinY * (sx * (sc.w / 2 + 0.12)) - cosY * 0.18;
+      rigs.push(partMatrix(gx, pos.y + sy * (sc.h / 2 + 0.12), gz, 0.28, 0.28, 0.44, yaw));
+    }
+    const isMainFeed = sc.feed === "penlight";
+    const mainArtMat = isMainFeed ? mainScreenMaterial(U, penlightTexture(sc.w / sc.h, screenText), sc.w / sc.h, reduce) : undefined;
+    const screen = new Mesh(new PlaneGeometry(sc.w, sc.h), mainArtMat);
+    if (!isMainFeed) led.add(screen, sc.role || (sc.feed === "cam" ? "side" : sc.w / sc.h < 0.3 ? "strip" : "wall"), { w: sc.w, h: sc.h, x: pos.x, y: pos.y });
     screen.position.copy(pos);
     screen.rotation.y = yaw;
     scene.add(screen);
-    if (sc.feed === "penlight" && !mainScreen) mainScreen = { sc, mesh: screen, pos, art: screen.material };
-    // 螢幕上方吊掛桁架橫樑（bumper bar）
-    const topY = pos.y + sc.h / 2 + 0.38;
-    rigs.push(partMatrix(pos.x - sinY * 0.22, topY, pos.z - cosY * 0.22, sc.w + 0.6, 0.32, 0.52, yaw));
-    // 室內場館：雙鋼索由桁架橫樑懸吊至屋頂；露天場館：背面雙桁架落地柱支撐（取代原本插在畫面底部的單根細腳架）
+    if (isMainFeed && !mainScreen) mainScreen = { sc, mesh: screen, pos, art: screen.material };
+    // 螢幕上方雙層吊掛桁架橫樑（Touring Bumper Bar）
+    const topY = pos.y + sc.h / 2 + 0.34;
+    rigs.push(partMatrix(pos.x - sinY * 0.22, topY, pos.z - cosY * 0.22, sc.w + 0.48, 0.24, 0.46, yaw));
+    rigs.push(partMatrix(pos.x - sinY * 0.22, topY + 0.24, pos.z - cosY * 0.22, sc.w + 0.32, 0.14, 0.34, yaw));
+    // 室內場館：雙電動鏈條吊機馬達箱（Hoist Motor Cans）＋鋼索懸吊至屋頂；露天場館：背面雙桁架落地柱支撐
     const offX = Math.max(0.55, sc.w * 0.34);
     for (const sgn of [-1, 1]) {
       const rx = pos.x + cosY * (sgn * offX) - sinY * 0.24;
       const rz = pos.z - sinY * (sgn * offX) - cosY * 0.24;
       if (!roof.open) {
+        // 黑色電動鏈條吊機馬達本體（Lodestar / CyberHoist 質感）
+        screenFrames.push(partMatrix(rx, topY + 0.54, rz, 0.46, 0.52, 0.42, yaw));
         const ceilY = roofY(rx, rz);
-        const cableH = ceilY - topY;
-        if (cableH > 0.4) cables.push(partMatrix(rx, topY + cableH / 2, rz, 1, cableH, 1));
+        const cableH = ceilY - (topY + 0.78);
+        if (cableH > 0.4) cables.push(partMatrix(rx, topY + 0.78 + cableH / 2, rz, 1, cableH, 1));
       } else {
         const legH = pos.y + sc.h / 2;
         if (legH > 0.4) {
-          const lx = pos.x + cosY * (sgn * offX) - sinY * 0.56;
-          const lz = pos.z - sinY * (sgn * offX) - cosY * 0.56;
-          rigs.push(partMatrix(lx, legH / 2, lz, 0.36, legH, 0.36, yaw));
+          const lx = pos.x + cosY * (sgn * offX) - sinY * 0.58;
+          const lz = pos.z - sinY * (sgn * offX) - cosY * 0.58;
+          rigs.push(partMatrix(lx, legH / 2, lz, 0.38, legH, 0.38, yaw));
         }
       }
     }
@@ -940,7 +965,8 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
       const lvl = showOn && !reduce && k < 1 ? (k < 0.35 ? (Math.floor(k * 26) % 2 ? 0.85 : 0.12) : 0.35 + 0.65 * (k - 0.35) / 0.65)
         : 0.22 + 0.78 * (1 - house);
       const on = showOn && k >= 1 ? Math.max(lvl, 1 - house * 0.78) : lvl;
-      mainScreen.art.color.setScalar(on);
+      if (mainScreen.art.uniforms && mainScreen.art.uniforms.uLvl) mainScreen.art.uniforms.uLvl.value = on;
+      else if (mainScreen.art.color) mainScreen.art.color.setScalar(on);
       led.setLevel(on);
     }
     if (arriveMs >= 0) crowdCount(dt);
@@ -1982,57 +2008,159 @@ function buildLabelsAtlas(groups, names) {
 function penlightTexture(aspect, text = null) {
   const W = 1024, H = Math.round(W / aspect);
   const [c, g] = canvas(W, H);
-  const bg = g.createLinearGradient(0, 0, 0, H);
-  bg.addColorStop(0, "#04060c"); bg.addColorStop(1, "#0b1830");
-  g.fillStyle = bg; g.fillRect(0, 0, W, H);
-  // 預先畫好 8 種手燈色光斑圖章（只建 8 個徑向漸層，取代原本 240 個 createRadialGradient）
-  const S = 32, stamps = PEN.map(col => {
-    const [sc, sg] = canvas(S, S);
-    const gr = sg.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2);
-    gr.addColorStop(0, col); gr.addColorStop(1, "transparent");
-    sg.fillStyle = gr; sg.fillRect(0, 0, S, S);
-    return sc;
-  });
-  let seed = 7;
-  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  g.globalCompositeOperation = "lighter";
-  for (let i = 0; i < 200; i++) {
-    const x = rnd() * W, y = H * (0.45 + rnd() * 0.6), r = 4 + rnd() * rnd() * 26, st = stamps[Math.floor(rnd() * stamps.length)];
-    g.globalAlpha = 0.35 + rnd() * 0.5;
-    g.drawImage(st, x - r, y - r, r * 2, r * 2);
-  }
-  g.globalAlpha = 1;
-  const band = g.createLinearGradient(0, H * 0.3, 0, H * 0.5);
-  band.addColorStop(0, "transparent"); band.addColorStop(0.5, text ? "rgba(244,114,182,.55)" : "rgba(2,180,245,.55)"); band.addColorStop(1, "transparent");
-  g.fillStyle = band; g.fillRect(0, H * 0.3, W, H * 0.2);
-  g.globalCompositeOperation = "source-over";
-  g.fillStyle = "#f8fafc";
+  // 主螢幕動態標題覆蓋層（透明底高解析排版，底層交給 60fps 即時 HDR 巨型 LED 著色器繪製蝕日光環、頻譜與箱體接縫）
+  g.clearRect(0, 0, W, H);
   g.textAlign = "center"; g.textBaseline = "middle";
-  g.font = `800 ${Math.round(H * 0.14)}px system-ui, sans-serif`;
+  g.shadowColor = "rgba(2,180,245,0.65)"; g.shadowBlur = Math.round(H * 0.045);
+  g.fillStyle = "#f8fafc";
+  g.font = `900 ${Math.round(H * 0.165)}px system-ui, sans-serif`;
   g.fillText("Ado", W / 2, H * 0.36);
+  g.shadowBlur = 0;
   const font = '"Hiragino Sans", "PingFang TC", "Noto Sans CJK TC", system-ui, sans-serif';
   if (text) {
-    g.font = `700 ${Math.round(H * 0.06)}px ${font}`;
+    g.font = `700 ${Math.round(H * 0.056)}px ${font}`;
     g.fillStyle = "#fbcfe8";
-    g.fillText(text.title, W / 2, H * 0.48);
-    g.font = `500 ${Math.round(H * 0.036)}px ${font}`;
-    g.fillStyle = "rgba(248,250,252,.72)";
-    g.fillText(text.sub, W / 2, H * 0.56);
-    // 四角的取景框：一看就知道是放著示意的畫面
-    g.strokeStyle = "rgba(251,207,232,.55)"; g.lineWidth = Math.max(3, H * 0.008);
-    const m = H * 0.06, L = H * 0.12;
+    g.fillText(text.title, W / 2, H * 0.50);
+    g.font = `500 ${Math.round(H * 0.034)}px ${font}`;
+    g.fillStyle = "rgba(248,250,252,.78)";
+    g.fillText(text.sub, W / 2, H * 0.58);
+    // 細緻取景四角框
+    g.strokeStyle = "rgba(251,207,232,.52)"; g.lineWidth = Math.max(2, H * 0.005);
+    const m = H * 0.06, L = H * 0.11;
     for (const [x, y, dx, dy] of [[m, m, 1, 1], [W - m, m, -1, 1], [m, H - m, 1, -1], [W - m, H - m, -1, -1]]) {
       g.beginPath(); g.moveTo(x, y + dy * L); g.lineTo(x, y); g.lineTo(x + dx * L, y); g.stroke();
     }
   } else {
-    g.font = `600 ${Math.round(H * 0.05)}px system-ui, sans-serif`;
-    g.fillStyle = "rgba(248,250,252,.8)";
-    g.fillText("UTATTEMITA TOUR 2027", W / 2, H * 0.47);
+    g.font = `700 ${Math.round(H * 0.044)}px system-ui, sans-serif`;
+    g.fillStyle = "rgba(224,242,254,.88)";
+    g.fillText("UTATTEMITA TOUR 2027", W / 2, H * 0.49);
+    // 精緻細水平裝飾線與兩側端點
+    g.strokeStyle = "rgba(125,211,252,.45)"; g.lineWidth = Math.max(2, H * 0.0035);
+    g.beginPath(); g.moveTo(W * 0.32, H * 0.55); g.lineTo(W * 0.68, H * 0.55); g.stroke();
   }
   const tex = new CanvasTexture(c);
   tex.colorSpace = SRGBColorSpace;
   tex.anisotropy = 4;
   return tex;
+}
+
+// 主螢幕 60fps 即時 HDR 巡演 LED 視覺著色器（待機＆開演空轉用；播 YouTube 時切換為 holeMat）
+//   整合：Ado 招牌背光蝕日光環＋旋轉刻度環＋底部對稱頻譜地平線＋ROE 1.0m×0.5m 實體箱體縫與微校色差＋距離自適應 SMD 燈珠百葉
+function mainScreenMaterial(U, labelTex, aspect, reduce) {
+  return new ShaderMaterial({
+    uniforms: {
+      ...U,
+      uLabel: { value: labelTex },
+      uAsp: { value: aspect },
+      uLvl: { value: 0.22 },
+      uReduce: { value: reduce ? 1 : 0 }
+    },
+    vertexShader: /* glsl */`
+      varying vec2 vUv; varying vec3 vW; varying vec3 vN; varying vec3 vV; varying float vD;
+      void main() {
+        vUv = uv;
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vW = wp.xyz;
+        vN = normalize(mat3(modelMatrix) * normal);
+        vV = normalize(cameraPosition - wp.xyz);
+        vec4 mv = viewMatrix * wp;
+        vD = -mv.z;
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: /* glsl */`
+      varying vec2 vUv; varying vec3 vW; varying vec3 vN; varying vec3 vV; varying float vD;
+      uniform sampler2D uLabel;
+      uniform vec3 uC1, uC2, uStageCol;
+      uniform float uTime, uSwing, uHit, uRaise, uFireK, uWarmHeat, uStrobeK, uBlackout, uHouse, uHdr, uAsp, uLvl, uReduce;
+      float h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float noise(vec2 p) {
+        vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y);
+      }
+      void main() {
+        float t = uTime * (uReduce > 0.5 ? 0.15 : 1.0);
+        float sw = uReduce > 0.5 ? 0.0 : uSwing;
+        float showK = 1.0 - uHouse;
+        vec3 pri = dot(uStageCol, uStageCol) > 0.01 ? mix(uC1, uStageCol, 0.72) : uC1;
+        vec3 acc = mix(uC2, vec3(0.92, 0.97, 1.0), 0.52);
+
+        // 1. 深黑曜石底＋極細多層暗墨冷煙（低調襯托中央蝕日與排版，不搶戲）
+        vec2 p = (vUv - vec2(0.5, 0.46)) * vec2(uAsp, 1.0);
+        float r = length(p) + 1e-4, ang = atan(p.y, p.x);
+        float n1 = noise(p * 2.4 + vec2(t * 0.11, -t * 0.08));
+        float n2 = noise(p * 5.2 + vec2(n1 * 1.4 - t * 0.09, n1 * 1.1 + t * 0.07));
+        float n3 = noise(p * 10.5 - vec2(t * 0.14, n2 * 0.8));
+        float mist = smoothstep(0.30, 0.88, n1 * 0.48 + n2 * 0.36 + n3 * 0.16);
+        float hair = smoothstep(0.60, 0.625, n2) * smoothstep(0.66, 0.63, n2) * smoothstep(0.22, 0.72, r);
+        // 建築感細微背景座標網格（極低調，增加巨型舞台工程質感）
+        vec2 archG = abs(fract(p * 3.0) - 0.5);
+        float gridLine = (1.0 - smoothstep(0.494, 0.482, max(archG.x, archG.y))) * smoothstep(0.18, 0.55, r);
+        vec3 c = vec3(0.005, 0.009, 0.020) + pri * (mist * (0.13 + 0.15 * showK) + gridLine * 0.055 * showK);
+        c += acc * hair * (0.08 + 0.18 * showK + uHit * 0.12);
+
+        // 2. Ado 籠後巨型蝕日光環（Eclipse Corona）：外環銳利發光、中央保留深邃暗心讓 Ado 標題與籠子剪影極致清晰
+        float ringR = 0.285 + uHit * 0.012 + uRaise * 0.018;
+        float corona = exp(-pow((r - ringR) * 18.0, 2.0)) * (0.38 + 0.62 * showK);
+        float outerHalo = exp(-pow((r - ringR) * 5.2, 2.0)) * (0.16 + 0.22 * showK + uHit * 0.14);
+        float innerMask = smoothstep(0.04, ringR * 0.92, r);
+        float ticks = step(0.66, fract((ang / 6.283185 + t * 0.016) * 60.0)) * exp(-pow((r - (ringR + 0.048)) * 68.0, 2.0));
+        float shockPh = fract(sw * 0.25);
+        float shock = exp(-pow((r - (ringR + shockPh * 0.72)) * 30.0, 2.0)) * (1.0 - shockPh) * showK * (0.28 + uHit * 0.55);
+        c *= 0.45 + 0.55 * innerMask;
+        c += pri * (outerHalo * 0.92 + corona * 0.85) + acc * (corona * 0.58 + ticks * 0.48 * showK + shock * 0.58);
+
+        // 3. 底部對稱立體頻譜地平線（開演時隨節拍跳動，不擋中央標題）
+        if (showK > 0.02 && vUv.y < 0.30) {
+          float bands = 42.0;
+          float bi = floor(vUv.x * bands), bf = fract(vUv.x * bands);
+          float bm = smoothstep(0.14, 0.28, bf) * smoothstep(0.86, 0.72, bf);
+          float sym = abs((bi + 0.5) / bands - 0.5) * 2.0;
+          float barH = (0.04 + 0.16 * pow(0.5 + 0.5 * sin(sym * 11.0 - sw * 1.4 - t * 2.0), 2.0) * (1.0 - sym * 0.35)) * (0.65 + uHit * 0.65 + uRaise * 0.25);
+          float fill = step(vUv.y, barH) * smoothstep(0.12, 0.35, fract(vUv.y * 55.0));
+          float cap = exp(-pow((vUv.y - (barH + 0.012)) * 110.0, 2.0));
+          c += (mix(pri, acc, vUv.y / 0.25) * fill * 0.62 + acc * cap * 0.95) * bm * showK;
+        }
+
+        // 4. 疊合高解析 Ado / 巡演主視覺排版＋淡淡掃描流光
+        vec4 lbl = texture2D(uLabel, vUv);
+        float sheen = exp(-pow((vUv.x * 1.1 + vUv.y * 0.4 - fract(t * 0.16) * 2.4 + 0.4) * 14.0, 2.0)) * 0.35;
+        vec3 lblCol = lbl.rgb * (0.95 + sheen + uHit * 0.18);
+        c = mix(c, lblCol, lbl.a * (0.72 + 0.28 * showK));
+
+        // 5. 同步硬黑場、火柱與冷白頻閃
+        c = mix(c, vec3(1.0, 0.42, 0.14), uFireK * 0.55);
+        c *= uLvl;
+        float border = min(min(vUv.x, 1.0 - vUv.x), min(vUv.y, 1.0 - vUv.y));
+        if (uBlackout > 0.5 && showK > 0.5) {
+          c = c * 0.04 + pri * (1.0 - smoothstep(0.006, 0.02, border)) * 0.25;
+        } else if (showK > 0.5) {
+          c += vec3(0.95, 0.98, 1.05) * uStrobeK * 0.35 + vec3(1.0, 0.68, 0.28) * uWarmHeat * 0.07;
+        }
+
+        // 6. 實體 ROE 1.0m×0.5m LED 箱體黑縫＋每箱微校色差＋距離自適應抗反光百葉
+        vec2 cabIdx = floor(vec2(vW.x, vW.y * 2.0));
+        vec2 cabUV = abs(fract(vec2(vW.x, vW.y * 2.0)) - 0.5);
+        float seam = smoothstep(0.496, 0.472, max(cabUV.x, cabUV.y));
+        float binJ = 0.978 + 0.044 * h21(cabIdx + vec2(5.3, 9.1));
+        c *= binJ * (0.80 + 0.20 * seam);
+        float nearPx = smoothstep(54.0, 14.0, vD);
+        if (nearPx > 0.02) {
+          float louver = 0.88 + 0.12 * smoothstep(0.18, 0.52, fract(vW.y * 22.0));
+          float pitch = 0.92 + 0.08 * smoothstep(0.46, 0.24, length(fract(vW.xy * 18.0) - 0.5));
+          c *= mix(1.0, louver * pitch, nearPx * 0.7);
+        }
+        float ndv = abs(dot(normalize(vN), normalize(vV)));
+        c *= 0.72 + 0.28 * pow(ndv, 0.45);
+        if (uHouse > 0.01) {
+          float carbonSpec = pow(1.0 - ndv, 2.2) * 0.65 + (0.35 + 0.65 * vUv.y) * 0.35;
+          c += vec3(0.032, 0.038, 0.052) * uHouse * (0.55 + 0.45 * seam) * (0.45 + 0.75 * carbonSpec);
+        }
+        c *= smoothstep(0.0, 0.012, border);
+        if (uHdr > 0.5) c = pow(max(c, vec3(0.0)), vec3(2.15)) * (1.18 + uStrobeK * 0.32);
+        gl_FragColor = vec4(c, 1.0);
+        #include <colorspace_fragment>
+      }`
+  });
 }
 
 // 主螢幕的備案畫面（iOS、影片載不到）：手燈色的漸層底＋現在這句歌詞＋動作標籤，換句時重畫
