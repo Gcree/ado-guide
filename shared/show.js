@@ -124,7 +124,7 @@
         return {
           t: t, swing: still ? 0 : g.swing, amp: still ? 0 : g.amp, hit: still ? 0 : g.hit, raise: raise,
           colIdx: g.colIdx, bright: g.bright, clap: clap, clapPulse: g.clapPulse, jump: still ? 0 : jump,
-          line: g.line, cue: g.cue, climax: g.climax, fire: fire, playing: !!playing,
+          line: g.line, cue: g.cue, climax: g.climax, toClimax: cx != null ? cx - t : null, fire: fire, playing: !!playing,
           ballad: g.ballad, bar: g.bar, down: g.down, beatF: g.beatF, beatP: g.beatP
         };
       }

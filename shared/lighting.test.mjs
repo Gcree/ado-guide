@@ -88,12 +88,30 @@ test("黑場：閃白轉場前一拍全暗，切過去瞬間爆開；安靜聽�
   assert.ok(ld.state.back > 0.3, "一拍以前還亮著");
   assert.equal(ld.state.preset, "apex", "進高潮前兩小節光束往籠頂收");
   const dark = run(ld, "lyric", 0.4, { t0: 9.55, seg });
+  const lit = LD.createLighting();
+  run(lit, "chart", 9.55, { cue: "jump", seg }, L => { if (L.blackout) assert.equal(L.strobe, 0, "黑場沒有頻閃尾光"); });
+  assert.equal(lit.state.blackout, 1);
   assert.equal(dark.blackout, 1);
   for (const g of LD.GROUPS) assert.equal(dark[g], 0, g);
   const burst = run(ld, "climax", 0.15, { t0: 10, seg: { tr: "flash", next: null } });
   assert.equal(burst.blackout, 0);
   assert.ok(burst.mh > 0.85 && burst.blinderThermal > 0.8, `mh ${burst.mh}、盲閃 ${burst.blinderThermal}`);
   assert.equal(run(LD.createLighting(), "lyric", 0.4, { t0: 9.55, seg, ballad: true }).blackout, 0);
+});
+
+test("黑場跟噴火對得上：高潮秒數沒落在拍子上、LED 換格晚一點時，火一噴燈就亮，不會還黑著", () => {
+  const song = { pen: ["#1e5bff"], beat: [178, 0.505, 1], climax: 40.8, lines: [10, 14, 18, 22, 26, 30, 34, 38, 42, 46].map(t => ({ t, jp: "ああ" })) };
+  const show = SHOW.createShow(song), b = DIR.plan(show.song, { dur: 60 }), ld = LD.createLighting();
+  assert.ok(b.segs.some(s => s.type === "climax" && s.t0 > 40.9), "這首的 LED 換格比標的秒數晚");
+  let dark = 0, fired = null;
+  for (let i = 0; i < 45 / DT; i++) {
+    const t = i * DT, s = show.step(t, true, DT), k = DIR.at(b, t), q = b.segs[k];
+    const L = ld.step(s, { type: q.type, tr: q.tr, key: k, t0: q.t0, next: b.segs[k + 1] }, 0, DT);
+    if (s.fire) fired = t;
+    if (L.blackout) { dark++; assert.ok(t < 40.8 && t > 40.2, `黑場在 ${t}`); }
+    if (t > 40.9 && t < 41.5) assert.ok(L.mh > 0.7, `${t} 秒搖頭燈只有 ${L.mh}`);
+  }
+  assert.ok(fired != null && dark * DT > 0.25, `黑了 ${dark * DT} 秒`);
 });
 
 test("頻閃：只在應援段和高潮，短促，任何速度一秒最多三次；減少動態時完全不閃、也不掃動", () => {
@@ -111,6 +129,8 @@ test("頻閃：只在應援段和高潮，短促，任何速度一秒最多三�
     assert.ok(lit / n < 0.35, "大部分時間是暗的");
   }
   const still = LD.createLighting({ reduce: true });
+  let last = 1;
+  run(still, "climax", 6, {}, (L, t) => { if (t > 1.3) { assert.ok(L.blinderThermal <= last + 1e-9, "盲閃不跟著小節起伏"); last = L.blinderThermal; } });
   run(still, "climax", 3, {}, L => { assert.equal(L.strobe, 0); assert.equal(L.sweep, 0); assert.equal(L.spinPhase, 0); assert.equal(L.chase, 0); });
 });
 

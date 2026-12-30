@@ -363,7 +363,7 @@ export function createVenueFx({ scene, stage, U, st, mainScreen, cagePos, front,
           for (let i = 0; i < laserData.length; i++) {
             const ld = laserData[i];
             const sweep = reduce ? 0 : Math.sin(t * 0.9 + ld.k * 2.2) * 0.28;
-            const pitch = -Math.PI * 0.68 - Math.cos(t * 0.55 + Math.abs(ld.k) * 1.6) * 0.16;
+            const pitch = -Math.PI * 0.68 - Math.cos((reduce ? 0 : t * 0.55) + Math.abs(ld.k) * 1.6) * 0.16;
             dummy.position.set(ld.x, ld.y, ld.z);
             dummy.rotation.set(pitch, ld.k * 0.55 + sweep, ld.k * 0.38);
             dummy.updateMatrix();

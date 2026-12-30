@@ -400,7 +400,7 @@ await test3d("所有 LED 由導播排畫面：開演前平常的流動畫面；�
   // 等 LED 狀態符合；逾時就把是哪一步、當下的狀態印出來
   const until = async (label, fn, arg) => {
     try { await page.waitForFunction(fn, arg, { timeout: 8000 }); }
-    catch (e) { const l = await led(); delete l.board; throw new Error(`${label}：${JSON.stringify(l)}`); }
+    catch (e) { const l = await led(); delete l.board; throw new Error(`${label}：${JSON.stringify(l)} 燈光 ${JSON.stringify((await state3d(page)).lighting)}`); }
   };
   const st0 = await led();
   assert.equal(st0.side.length, 2, "兩面側螢幕");
@@ -417,6 +417,7 @@ await test3d("所有 LED 由導播排畫面：開演前平常的流動畫面；�
   assert.equal(st0.chartMode, false, "預設關閉側螢幕應援譜（真實演唱會模式）");
   await seekSeg("chart", 1, 0.2);
   await until("真實演唱會模式不顯示譜面", () => { const l = window.__venue3d.getState().led; return l.type === "chart" && !l.chartMode && l.side.every(m => m !== "chart") && l.roles.riser !== "chart"; });
+  await until("燈光跟著應援段：追逐陣型、地上有光斑", () => { const L = window.__venue3d.getState().lighting; return L.cue === "chart" && L.pools > 0 && L.energy > 0; });
   // 在「調整」裡手動開啟「側螢幕顯示應援譜」後，兩面側螢幕、外側大螢幕、平台正面都切到譜面
   await page.reveal("#venueLedChart");
   await page.click("#venueLedChart");
@@ -439,6 +440,7 @@ await test3d("所有 LED 由導播排畫面：開演前平常的流動畫面；�
   // 副歌高潮：左邊觀眾空拍
   await page.evaluate(() => window.__venuePage.seekSong(window.__venuePage.song.show.song.climax + 0.1));
   await until("高潮", () => { const l = window.__venue3d.getState().led; return l.type === "climax" && l.side[0] === "crowd" && l.cam === "crane"; });
+  await until("燈光跟著高潮：雷射開、鎢絲盲閃亮起、地上有光斑", () => { const L = window.__venue3d.getState().lighting; return L.cue === "climax" && L.laser > 0 && L.thermal > 0.25 && L.pools > 0 && !L.blackout; });
   // 不選歌：分鏡表清掉，開演中輪播
   await page.reveal("#venueSongClear");
   await page.click("#venueSongClear");

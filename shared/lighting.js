@@ -83,9 +83,10 @@
       segT += dt;
       flashHold = Math.max(0, flashHold - dt);
 
-      // 黑場：閃白轉場（副歌高潮）前一拍全暗，下一拍一次爆開
+      // 黑場：副歌高潮前一拍全暗，下一拍一次爆開。LED 換格會對齊拍子，跟標的高潮秒數（噴火照這個）差一點，先到的那個就結束黑場
       var lead = seg.next && seg.next.tr === "flash" ? seg.next.t0 - t : -1;
-      out.blackout = !paused && !s.ballad && lead > 0 && lead <= clamp(s.beatP || 0.35, 0.25, 0.6) ? 1 : 0;
+      if (lead > 0 && s.toClimax > 0) lead = Math.min(lead, s.toClimax);
+      out.blackout = !paused && !s.ballad && !s.climax && lead > 0 && lead <= clamp(s.beatP || 0.35, 0.25, 0.6) ? 1 : 0;
 
       // 各組亮度：開得快、收得慢一點；黑場瞬間切、爆開也瞬間到
       var sum = 0, hot = name === "climax" || flashHold > 0;
@@ -113,7 +114,7 @@
       if (allow) {
         heat = cue.blind;
         if (name === "sing") heat = clamp(0.5 + (s.hit || 0) * 0.13, 0.45, 0.65);
-        else if (name === "climax") heat = segT < 1.2 || s.down ? 1 : cue.blind;
+        else if (name === "climax") heat = segT < 1.2 || (s.down && !reduce) ? 1 : cue.blind;
         else if (name === "outro") heat = cue.blind * Math.exp(-segT / 5);
         if (paused) heat *= 0.4;
         heat = Math.max(heat, flashHold > 0 ? 1 : 0, clamp(fk * 1.2, 0, 1));
@@ -132,7 +133,7 @@
       }
       if (tick !== null && lastTick !== null && tick !== lastTick && t - lastFlash >= FLASH_GAP) { out.strobe = 1; lastFlash = t; }
       lastTick = tick;
-      if (reduce || !allow) out.strobe = 0;
+      if (reduce || !allow || out.blackout) out.strobe = 0;      // 黑場要全黑，頻閃的尾光也收掉
 
       // 雷射：抒情、主歌不開
       var laser = !allow || out.blackout ? 0 : cue.laser;
