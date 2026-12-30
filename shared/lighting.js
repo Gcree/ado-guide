@@ -18,13 +18,13 @@
   var CUES = {
     standby: { lv: [0, 0, 0, 0.1, 0, 0, 0.22], preset: "standby", spread: 0.9, gobo: 0, spin: 0, speed: 0.15, color: "primary", laser: 0, blind: 0, phaser: 0, prism: 0, bar: 0 },
     idle: { lv: [0.34, 0.42, 0.2, 0.6, 0.2, 0.15, 0.42], preset: "xcross", spread: 0.85, gobo: 0.3, spin: 0.2, speed: 0.5, color: "whiteAccent", laser: 0.5, blind: 0, phaser: 0.35, prism: 0.25, bar: 2 },
-    intro: { lv: [0.12, 0.3, 0.08, 0.75, 0.06, 0, 0.4], preset: "apex", spread: 0.7, gobo: 0.25, spin: 0.15, speed: 0.3, color: "primary", laser: 0.25, blind: 0, phaser: 0.2, prism: 0, bar: 1 },
-    calm: { lv: [0.26, 0, 0, 0.5, 0.04, 0, 0.42], preset: "wave", spread: 1.3, gobo: 0.5, spin: 0.1, speed: 0.28, color: "primary", laser: 0, blind: 0, phaser: 0, prism: 0, bar: 0 },
-    lyric: { lv: [0.4, 0.06, 0, 0.62, 0.08, 0.1, 0.42], preset: "curtain", spread: 0.95, gobo: 0.2, spin: 0.1, speed: 0.35, color: "whiteAccent", laser: 0, blind: 0, phaser: 0.15, prism: 0, bar: 1 },
-    build: { lv: [0.45, 0.42, 0.12, 0.85, 0.12, 0, 0.55], preset: "apex", spread: 0.6, gobo: 0.2, spin: 0.4, speed: 0.6, color: "primary", laser: 0, blind: 0, phaser: 0.72, prism: 0.18, bar: 2 },
-    chart: { lv: [0.4, 0.68, 0.5, 0.55, 0.4, 0.15, 0.4], preset: "chase", spread: 0.65, gobo: 0.15, spin: 0.6, speed: 0.8, color: "splitLR", laser: 0.55, blind: 0, phaser: 0.82, prism: 0.28, bar: 1 },
-    gap: { lv: [0.22, 0.72, 0.3, 0.6, 0.5, 0.15, 0.36], preset: "xcross", spread: 0.6, gobo: 0.35, spin: 0.7, speed: 0.7, color: "dual", laser: 0.75, blind: 0, phaser: 0.6, prism: 0.78, bar: 2 },
-    sing: { lv: [0.72, 0.68, 0.46, 0.8, 0.45, 0.4, 0.52], preset: "fanout", spread: 1.05, gobo: 0.3, spin: 0.35, speed: 0.55, color: "whiteAccent", laser: 0.35, blind: 0.5, phaser: 0.42, prism: 0.32, bar: 2 },
+    intro: { lv: [0.42, 0.56, 0.32, 0.86, 0.24, 0.12, 0.54], preset: "apex", spread: 0.66, gobo: 0.28, spin: 0.22, speed: 0.44, color: "whiteAccent", laser: 0.36, blind: 0, phaser: 0.48, prism: 0.15, bar: 2 },
+    calm: { lv: [0.3, 0, 0, 0.55, 0.04, 0, 0.44], preset: "wave", spread: 1.3, gobo: 0.5, spin: 0.1, speed: 0.28, color: "primary", laser: 0, blind: 0, phaser: 0, prism: 0, bar: 0 },
+    lyric: { lv: [0.54, 0.22, 0.08, 0.78, 0.18, 0.14, 0.52], preset: "curtain", spread: 0.88, gobo: 0.24, spin: 0.2, speed: 0.42, color: "whiteAccent", laser: 0, blind: 0, phaser: 0.34, prism: 0, bar: 1 },
+    build: { lv: [0.56, 0.54, 0.24, 0.88, 0.24, 0.1, 0.58], preset: "apex", spread: 0.58, gobo: 0.22, spin: 0.45, speed: 0.64, color: "primary", laser: 0.18, blind: 0, phaser: 0.76, prism: 0.22, bar: 2 },
+    chart: { lv: [0.66, 0.82, 0.62, 0.74, 0.56, 0.22, 0.5], preset: "chase", spread: 0.62, gobo: 0.2, spin: 0.65, speed: 0.84, color: "splitLR", laser: 0.68, blind: 0, phaser: 0.86, prism: 0.36, bar: 1 },
+    gap: { lv: [0.42, 0.8, 0.42, 0.72, 0.58, 0.24, 0.46], preset: "xcross", spread: 0.58, gobo: 0.35, spin: 0.72, speed: 0.74, color: "dual", laser: 0.78, blind: 0, phaser: 0.65, prism: 0.78, bar: 2 },
+    sing: { lv: [0.82, 0.78, 0.56, 0.88, 0.58, 0.42, 0.6], preset: "fanout", spread: 1.0, gobo: 0.32, spin: 0.4, speed: 0.58, color: "whiteAccent", laser: 0.55, blind: 0.52, phaser: 0.56, prism: 0.38, bar: 2 },
     climax: { lv: [1, 1, 0.9, 1, 0.95, 0.6, 0.75], preset: "ballyhoo", spread: 0.85, gobo: 0.35, spin: 1.2, speed: 1.25, color: "dual", laser: 1, blind: 0.72, phaser: 0.88, prism: 0.86, bar: 3 },
     outro: { lv: [0.42, 0.12, 0.05, 0.6, 0.1, 0.2, 0.42], preset: "wave", spread: 1.35, gobo: 0.4, spin: 0.12, speed: 0.3, color: "whiteAccent", laser: 0, blind: 0.4, phaser: 0.2, prism: 0.15, bar: 0 },
     // 整首安靜聽的歌（ballad）唱到大合唱、高潮：只把頂棚和背光推亮，不放搖頭燈、側燈、盲閃、雷射
@@ -103,6 +103,13 @@
     }
     return cur;
   }
+  // 主歌連續多格時輪換陣型，避免連唱 40 秒都停在同一張靜止 curtain
+  var VERSE_MODS = [
+    { preset: "curtain", spread: 0.88, phaser: 0.26, sparse: 0 },
+    { preset: "razor", spread: 0.52, phaser: 0.56, sparse: 0.5 },
+    { preset: "wave", spread: 1.02, phaser: 0.32, sparse: 0 },
+    { preset: "apex", spread: 0.68, phaser: 0.44, sparse: 0 }
+  ];
   var UP = 0.06, DOWN = 0.55;        // 鎢絲燈：點亮快、冷卻慢（秒）
   var FLASH_GAP = 0.34;              // 頻閃兩次至少隔這麼久：一秒最多閃三次（WCAG 2.3.1 光敏安全）
   var clamp = function (v, a, b) { return v < a ? a : v > b ? b : v; };
@@ -171,12 +178,12 @@
       segT += dt;
       flashHold = Math.max(0, flashHold - dt);
 
-      // 自動從 video-colors 偵測原片黑場與爆閃（僅針對沒有手寫腳本的歌曲，不影響純抒情 ballad）
+      // 自動從 video-colors 偵測真正的全黑過場（luma < 0.024，不誤殺正常暗場演出）與爆閃（Δluma > 0.24）
       var vidAuto = !scCue && !paused && !s.ballad && name !== "standby" && vid && vid.active;
       var autoBlackout = 0, autoFlash = 0;
       if (vidAuto) {
         var vl = clamp(+vid.luma || 0, 0, 1);
-        if (vl < 0.048 && !s.climax && name !== "climax") autoBlackout = 1;
+        if (vl < 0.024 && !s.climax && name !== "climax") autoBlackout = 1;
         if (prevVidLuma != null && vl - prevVidLuma > 0.24 && !reduce && t - lastFlash >= FLASH_GAP) {
           autoFlash = 1;
           flashHold = Math.max(flashHold, 0.36);
@@ -209,28 +216,29 @@
       // 中場懸吊幾何燈具組（pod）：跟隨頂棚與搖頭燈的高能層次，主歌／抒情低調留白，副歌與高潮全開
       out.pod = out.blackout ? 0 : clamp(out.truss * 0.55 + out.mh * 0.6, 0, 1);
 
+      var verseMod = !scCue && name === "lyric" && typeof seg.key === "number" ? VERSE_MODS[((seg.key % VERSE_MODS.length) + VERSE_MODS.length) % VERSE_MODS.length] : null;
       out.cue = name; out.colorMode = cue.color;
-      out.preset = cue.preset;
-      // 舞台色彩優先序：1. 手寫單曲時間碼腳本 > 2. 原片 video-colors 高飽和主副色 > 3. 歌曲手燈預設色（null）
+      out.preset = verseMod ? verseMod.preset : cue.preset;
+      // 舞台色彩優先序：1. 手寫單曲時間碼腳本 > 2. 原片 video-colors 高明度高飽和翻色（避免暗灰底色把舞台洗髒）> 3. 歌曲官方應援主色（null）
       if (scCue && scCue.c1) {
         out.c1 = scCue.c1;
         out.c2 = scCue.c2 || null;
         out.laserCol = scCue.laserCol || null;
-      } else if (vidAuto && vid.vivid && vid.c1) {
+      } else if (vidAuto && vid.vivid && (+vid.luma || 0) > 0.24 && vid.c1) {
         out.c1 = vid.c1;
         out.c2 = vid.c2 || null;
         out.laserCol = (cue.laser > 0.2 ? (vid.c2 || vid.c1) : null);
       } else {
         out.c1 = out.c2 = out.laserCol = null;
       }
-      out.sparse = cue.sparse ? cue.sparse : 0;
-      out.phaser = reduce || paused || out.blackout ? 0 : (cue.phaser || 0);
+      out.sparse = verseMod ? verseMod.sparse : (cue.sparse ? cue.sparse : 0);
+      out.phaser = reduce || paused || out.blackout ? 0 : (verseMod ? verseMod.phaser : (cue.phaser || 0));
       var wantPrism = reduce || out.blackout ? 0 : (cue.prism || 0);
       out.prism += (wantPrism - out.prism) * damp(0.28, dt);
       if (wantPrism === 0 && out.prism < 0.01) out.prism = 0;
       out.solo = scCue && scCue.solo ? scCue.solo : (name === "gap" && !s.ballad ? -1 : 0);
       out.barMode = out.blackout ? (scCue && scCue.bar === 0 ? 0 : 4) : (cue.bar != null ? cue.bar : 0);
-      out.beamSpread += (cue.spread - out.beamSpread) * damp(scCue ? 0.18 : 0.35, dt);
+      out.beamSpread += ((verseMod ? verseMod.spread : cue.spread) - out.beamSpread) * damp(scCue ? 0.18 : 0.35, dt);
       out.goboDepth += (cue.gobo - out.goboDepth) * damp(0.4, dt);
       out.goboSpin = reduce ? 0 : cue.spin;
       // 掃動、條紋轉動用累加的，換段落改速度時不會跳

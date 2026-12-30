@@ -254,12 +254,14 @@ test("全站通用 video-colors 自動推理：無手寫腳本的歌可自動偵
   assert.equal(green.c1, "#1ee848");
   assert.equal(green.laserCol, "#80ff9a");
   assert.equal(green.blackout, 0);
-  // 2. 原片驟暗（luma < 0.048）-> 自動進硬黑場＋前緣細紅餘光條（barMode 4）
-  const dark = ld.step(st({ songId: "show", t: 11 }), { type: "lyric", key: "l1" }, 0, DT, { active: true, c1: "#050406", c2: "#050406", luma: 0.03, vivid: false });
+  // 2. 原片真正全黑過場（luma < 0.024）-> 自動進硬黑場＋前緣細紅餘光條（barMode 4）；正常暗場（luma = 0.04）不誤殺燈光
+  const dimOk = ld.step(st({ songId: "show", t: 10.5 }), { type: "lyric", key: "l0" }, 0, DT, { active: true, c1: "#191225", c2: "#846b94", luma: 0.04, vivid: false });
+  assert.equal(dimOk.blackout, 0, "正常暗場畫面（luma 0.04）不應誤切全黑");
+  const dark = ld.step(st({ songId: "show", t: 11 }), { type: "lyric", key: "l1" }, 0, DT, { active: true, c1: "#050406", c2: "#050406", luma: 0.015, vivid: false });
   assert.equal(dark.blackout, 1);
   assert.equal(dark.barMode, 4);
   assert.equal(dark.truss + dark.mh, 0);
-  // 3. 原片明度爆升（0.03 -> 0.78）-> 自動觸發爆閃與盲閃升溫（遵守 FLASH_GAP）
+  // 3. 原片明度爆升（0.015 -> 0.78）-> 自動觸發爆閃與盲閃升溫（遵守 FLASH_GAP）
   const drop = ld.step(st({ songId: "show", t: 11.6 }), { type: "sing", key: "s1" }, 0, DT, { active: true, c1: "#ff2244", c2: "#ffffff", luma: 0.78, vivid: true });
   assert.equal(drop.blackout, 0);
   assert.equal(drop.strobe, 1);

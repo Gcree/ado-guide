@@ -884,9 +884,9 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
   const STRIP_HOUSE = new Color("#c8b078"), STRIP_SHOW = new Color("#f5c86b");
   const EXIT_HOUSE = new Color("#247a58"), EXIT_SHOW = new Color("#34e09e");
   const FIRE_COL = new Color("#ff6b2b"), CAGE_BASE = new Color("#101c32"), dynCol = new Color(), scriptCol1 = new Color(), scriptCol2 = new Color();
-  // 影片離線色彩時間軸狀態（分層混色：螢幕光暈／舞台面光反射／籠子背光與自動黑場／翻色引擎跟隨影片主色與明度；觀眾手燈海維持歌曲官方色）
+  // 影片離線色彩時間軸狀態（取樣亮部重點色 c2 判斷是否真正高飽和翻色，避免暗灰背景色把舞台光束洗暗洗髒）
   const vidCol = { active: false, c1: new Color("#02b4f5"), c2: new Color("#5fd4ff"), hex1: null, hex2: null, luma: 0.6, vivid: false };
-  const vidHsl = {};
+  const vidHsl1 = {}, vidHsl2 = {};
   function setVideoColor(c1, c2, luma) {
     if (!c1) {
       vidCol.active = false; vidCol.vivid = false; vidCol.hex1 = vidCol.hex2 = null;
@@ -898,14 +898,18 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
     if (c2) vidCol.c2.setRGB(c2[0], c2[1], c2[2]);
     else vidCol.c2.copy(vidCol.c1);
     vidCol.luma = MathUtils.clamp(luma == null ? 0.6 : luma, 0, 1);
-    vidCol.c1.getHSL(vidHsl);
-    vidCol.vivid = vidHsl.s > 0.34 && vidCol.luma > 0.08;
-    vidCol.hex1 = "#" + vidCol.c1.getHexString();
-    vidCol.hex2 = "#" + vidCol.c2.getHexString();
-    spillU.uVidCol.value.copy(vidCol.c1);
+    vidCol.c1.getHSL(vidHsl1);
+    vidCol.c2.getHSL(vidHsl2);
+    // 用兩色中較亮且高飽和的一色當舞台翻色候選，避開暗場影片的暗紫／暗褐背景平均色
+    const best = vidHsl2.l > vidHsl1.l ? vidCol.c2 : vidCol.c1;
+    const bestH = vidHsl2.l > vidHsl1.l ? vidHsl2 : vidHsl1;
+    vidCol.vivid = bestH.s > 0.52 && bestH.l > 0.24 && vidCol.luma > 0.24;
+    vidCol.hex1 = "#" + best.getHexString();
+    vidCol.hex2 = "#" + (best === vidCol.c2 ? vidCol.c1 : vidCol.c2).getHexString();
+    spillU.uVidCol.value.copy(best);
     spillU.uVidMix.value = 1;
     spillU.uVidLuma.value = vidCol.luma;
-    deckReflU.uVidCol.value.copy(vidCol.c1);
+    deckReflU.uVidCol.value.copy(best);
     deckReflU.uVidMix.value = 1;
     deckReflU.uVidLuma.value = vidCol.luma;
   }
@@ -989,16 +993,16 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
       ado.visible = inCage;
       adoGlow.visible = inCage;
     }
-    // 動態舞台反光：若有單曲時間碼燈光腳本（L.c1），舞台光色與籠子背光精準走腳本主色（例如 That Band 副歌二翠綠、C 段冰白）；觀眾手燈海仍維持官方應援色
+    // 動態舞台反光：單曲時間碼腳本直接走腳本色；一般歌曲以歌曲官方應援主色為骨幹、柔和融合影片高光色（不讓暗場畫面把全場亮度砍半）
     const fk = U.uFireK.value, hit = s.hit || 0, raise = s.raise || 0;
-    const vLuma = vidCol.active ? (0.45 + vidCol.luma * 0.95) : 1.0;
+    const vLuma = vidCol.active ? (0.80 + Math.min(0.38, vidCol.luma * 0.68)) : 1.0;
     dynCol.copy(U.uC1.value);
     if (L.c1) {
       scriptCol1.set(L.c1);
       dynCol.copy(scriptCol1);
-      if (vidCol.active) dynCol.lerp(vidCol.c1, 0.25);
+      if (vidCol.active) dynCol.lerp(vidCol.c2, 0.2);
     } else if (vidCol.active) {
-      dynCol.lerp(vidCol.c1, 0.85);
+      dynCol.lerp(vidCol.c2, 0.45);
     }
     dynCol.lerp(FIRE_COL, fk * 0.78);
     rimColU.value.copy(dynCol);

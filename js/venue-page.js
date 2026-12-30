@@ -1684,10 +1684,21 @@
       .then(function (ly) {
         if (song.data !== x || song.src !== (live ? "live" : "mv")) return;
         song.dur = +ly.duration || 0;
-        song.show = SHOW.createShow({ id: x.id, pen: x.pen, beat: live ? null : x.beat, climax: live ? null : x.climax, ballad: x.ballad, hold: x.hold, lines: ly.lyrics || [] }, { still: reduce });
+        // 現場版雖不能照套 MV 的第一拍偏移，仍保留真實 BPM（bars=0）讓燈光／Phaser／頻閃跟上節奏律動；
+        // 非抒情歌亦從後段大合唱／應援段推算現場高潮點，避免 26 首主力現場曲全程沒有 climax 與爆點
+        var lines = ly.lyrics || [];
+        var liveBeat = live ? (x.beat && x.beat[0] > 0 ? [x.beat[0], 0, 0] : null) : x.beat;
+        var liveClimax = live ? null : x.climax;
+        if (live && !x.ballad && x.climax != null && song.dur > 45) {
+          var peakLine = lines.find(function (l) {
+            return (+l.time || 0) >= song.dur * 0.62 && Array.isArray(l.acts) && (l.acts.indexOf("sing") >= 0 || l.acts.indexOf("jump") >= 0 || l.acts.indexOf("call") >= 0);
+          });
+          liveClimax = peakLine ? +peakLine.time : Math.round(song.dur * 0.76);
+        }
+        song.show = SHOW.createShow({ id: x.id, pen: x.pen, beat: liveBeat, climax: liveClimax, ballad: x.ballad, hold: x.hold, lines: lines }, { still: reduce });
         sideSong();
         playBtn.disabled = false;
-        climaxBtn.disabled = live || x.climax == null;
+        climaxBtn.disabled = liveClimax == null;
         paintDur(); paintTools();
         // 從練習頁按「沉浸」過來：接著練習頁的秒數，打開歌曲設定（按播放才有聲音：瀏覽器不讓剛打開的頁面自己出聲）
         if (startAt != null) {
@@ -1703,8 +1714,10 @@
   if (miniPlay) miniPlay.addEventListener("click", function () { if (song.playing) pauseSong(); else playSong(); });
   climaxBtn.addEventListener("click", function () {
     if (!song.show || climaxBtn.disabled) return;
+    var cx = song.show.song.climax;
+    if (cx == null) return;
     setLoop(null);
-    seekSong(song.data.climax - 4);
+    seekSong(Math.max(0, cx - 4));
     if (!song.playing) playSong();
   });
   if ($("venueSongClear")) $("venueSongClear").addEventListener("click", function () { selectSong(""); if (songPick) songPick.focus(); });
