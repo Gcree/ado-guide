@@ -165,7 +165,7 @@
     name: { zh: "東京巨蛋", en: "Tokyo Dome", ja: "東京ドーム" },
     city: { zh: "東京", en: "Tokyo", ja: "東京" },
     country: "JP", region: "kanto",
-    updated: "2026-12-14",
+    updated: "2026-12-31",
     research: "research/venue/tokyo-dome.json",
     example: "A10 15 305",
     disclaimer: "依官方座席表（2023）的分區、排數與座號規則（每區 20 號、從本壘往外數）與球場規格（兩翼 100m、中堅 122m）建模；官方只公布總數約 43,500 席，各層與每排席數、看台前緣形狀是推估，僅供參考。",
@@ -183,10 +183,10 @@
       roof: { y0: 61.7, k: -0.0012, profile: "cap", edgeY: 38, edgeR: 121 },
       structure: { type: "crossed", count: 28, thick: 0.26, color: "#4b4e53" },
       finish: { roof: "membrane", wall: "neutral" },
-      // 尺寸有來源（主螢幕寬約 125.6m、中央往下加一段；環帶兩面合計約 107m、高 1.28m，在外野圍欄上緣）；高度、離圓心多遠是照照片推估
+      // 2022 改修官方尺寸：上段寬幅 125.6×7.5m（942㎡）＋中央下段 20.0×5.4m（108㎡）＝合計 1,050㎡；外野圍欄環帶左右合計 107m、高 1.28m（4.24m 圍欄上緣）
       boards: [
         { id: "main", w: 125.6, h: 7.5, r: 95.8, a: 180, y0: 14, curve: true },
-        { id: "main-low", w: 20, h: 4.5, r: 95.4, a: 180, y0: 9.3 },
+        { id: "main-low", w: 20, h: 5.4, r: 95.4, a: 180, y0: 8.6 },
         { id: "ribbon", w: 53.5, h: 1.28, r: 75, a: 133, y0: 2.72, c: [0, 5.9], pad: 0, curve: true, mirror: true }
       ],
       estimated: ["plan.r", "plan.center", "roof.edgeY", "structure.layout", "boards.position"]

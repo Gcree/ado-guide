@@ -103,7 +103,7 @@
     short: { zh: "日產體育場", en: "Nissan Stadium", ja: "日産スタジアム" },
     city: { zh: "橫濱", en: "Yokohama", ja: "横浜" },
     country: "JP", region: "kanto",
-    updated: "2026-12-14",
+    updated: "2026-12-31",
     research: "research/venue/nissan-stadium.json",
     example: "N13 10 20",
     disclaimer: "依官方座席數（72,327 席：1F 34,371／2F 37,956）、標準 400m 9 道跑道與 S／E／N／W 逆時針前後段（含 B 區，共 94 區）分區建模；各區分配席數、每排席數、排數與高度是推估，僅供參考。",

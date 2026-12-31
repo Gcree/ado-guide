@@ -1,6 +1,6 @@
 {
   "id": "ariake-arena",
-  "updated": "2026-12-13",
+  "updated": "2026-12-31",
   "note": "venues/ariake-arena.js 每個數字的出處。official＝場館官方；chart＝公開座位表（不可轉載，只拿來讀排號與座號範圍）；secondary＝第三方整理；measured＝從官方平面圖量；estimate＝推估。",
   "sources": [
     {
@@ -129,6 +129,7 @@
     { "key": "positions", "value": "從 riyoannai p.8、11、12 的平面圖量（約 10.5 px/m，3.2 倍渲染）：2F 長邊主看台前緣離中線約 31m、D 區後排約 41.8m；2F 可動席 16.1–26.6m；3F E 前段 38.6–43m、後段 46.2–60m；4F F 下段 42.1–44.8m、上段 47.2–54.9m；4F 斜角 x −51～−36、z −58～−43", "source": "riyoannai", "kind": "measured" },
     { "key": "heights", "value": "2F 看台地板 5.5m、3F 11.0m、4F 15.4m；每排升高 0.41（2F）／0.5（3F、4F）；4F 上段起點 18.6m", "kind": "estimate", "note": "官方技術論文未公開 2F–4F 精確地板標高與排坡度角度；目前僅驗證建築最高 36.7m、軒高約 30m、室內天井約 23m，樓層高度維持推估" },
     { "key": "roof.structure", "value": "建築最高 36.7m（軒高約 30m、室內天井約 23m），東西跨距約 120m 主桁架 22 連（最大桁架深約 9m），內凹屋頂搭配杉木百葉與黑化貓道設備", "source": "tokyo-zaimu, mlit-mokuzou" },
+    { "key": "details.3d", "value": "補齊全周型 LED リボンビジョン（2F／3F／4F 前緣）、3F 兩側 VIP 玻璃包廂與暖白室內燈光、外周國產杉木垂直吸音格柵、以及官方論文強調之黑化天花貓道與高出力 LED 吊掛照明", "source": "tokyo-zaimu, mlit-mokuzou, estimate" },
     { "key": "layout.patterns", "value": "官方標準配置：End Stage 約 13,000 人（舞台 500㎡、地板約 4,000 席）、Center Stage 約 15,000 人、Standing 約 14,500 人、Side Stage 約 12,000 人", "source": "layout" },
     { "key": "gates.verified", "value": "票根實測確認 2F B 區為 GATE 2／3、2F D 區為 GATE 9、3F G 區為 GATE 14（且第 6 排緊鄰橫走道後方）；其餘 3F／4F 完整 GATE 座標與 PA 喇叭吊掛高度官方未公開，維持推估", "source": "chipisblog-ariake, watagame-ariake" }
   ],

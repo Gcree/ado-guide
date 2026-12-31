@@ -13,6 +13,11 @@ import {
 import { roofY as calcRoofY } from "./roof.js";
 import { collectBowl } from "./bowl.js";
 import { buildTaipeiDetails } from "./taipei-details.js";
+import { buildTokyoDetails } from "./tokyo-details.js";
+import { buildKyoceraDetails } from "./kyocera-details.js";
+import { buildNtsuDetails } from "./ntsu-details.js";
+import { buildNissanDetails } from "./nissan-details.js";
+import { buildAriakeDetails, buildAsueDetails, buildNagoyaDetails } from "./tour2027-details.js";
 
 const noRay = () => {};
 
@@ -953,22 +958,25 @@ export function collectVenueArch({ venue, prod, seats, zStage, big, bowl = null 
       pushM(beacons, px, 14.75, pz, 0, 0.18, 0.18, 0.18);
     }
 
-    // 控台：製作有寫 foh 就照它的位置和大小（大巨蛋在地板中間），沒寫就放地板最後面
+    // 控台：製作有寫 foh 就照它的位置和大小（大巨蛋在地板中間）；若標記 low（室內低矮開放式控台）則交由 5b 繪製矮桌與螢幕光，不搭黑棚
     const own = zStage && prod && prod.venues && prod.venues[venue.id] && prod.venues[venue.id].foh;
-    const fohX = own ? own.at[0] : 0, fohZ = own ? zStage(own.at[1]) : Math.min(floorMaxZ + 4.5, fHalfD - 3.5), fw = own ? own.w - 0.6 : 9.0, fd = own ? own.d - 0.4 : 5.0, fh = (own && own.h) || 3.0;
-    if (seatClear(fohX, fohZ, 0, fw / 2 + 0.2, fd / 2 + 0.2, -0.5, fh + 1)) {
-      fohDone = !!own;
-      pushM(fohParts, fohX, fh / 2, fohZ, 0, fw, fh, fd);
-      pushM(fohParts, fohX, fh + 0.15, fohZ, 0, fw + 0.6, 0.24, fd + 0.4);
-      pushM(fohGlow, fohX, Math.min(1.35, fh * 0.55), fohZ - (own ? fd / 2 - 0.1 : 1.6), 0, Math.min(5.5, fw * 0.72), 0.18, 0.35);
+    if (!own || !own.low) {
+      const fohX = own ? own.at[0] : 0, fohZ = own ? zStage(own.at[1]) : Math.min(floorMaxZ + 4.5, fHalfD - 3.5), fw = own ? own.w - 0.6 : 9.0, fd = own ? own.d - 0.4 : 5.0, fh = (own && own.h) || 3.0;
+      if (seatClear(fohX, fohZ, 0, fw / 2 + 0.2, fd / 2 + 0.2, -0.5, fh + 1)) {
+        fohDone = !!own;
+        pushM(fohParts, fohX, fh / 2, fohZ, 0, fw, fh, fd);
+        pushM(fohParts, fohX, fh + 0.15, fohZ, 0, fw + 0.6, 0.24, fd + 0.4);
+        pushM(fohGlow, fohX, Math.min(1.35, fh * 0.55), fohZ - (own ? fd / 2 - 0.1 : 1.6), 0, Math.min(5.5, fw * 0.72), 0.18, 0.35);
+      }
     }
   }
 
-  // 5b. 中小型館的控台：位置讀製作的設定（productions/ 的 foh，推測），沒寫就不畫。
+  // 5b. 室內開放式控台（中小型館及標記 low 的室內巨蛋）：位置讀製作的設定（productions/ 的 foh，推測），沒寫就不畫。
   //     只有矮平台、桌子、設備箱和幾片螢幕光，最高 1.3m：不搭棚，後面看台坐著也看得過去
   const foh = prod && prod.venues && prod.venues[venue.id] && prod.venues[venue.id].foh;
   if (foh && zStage && !fohDone) {
-    const [fx, fz] = [foh.at[0], zStage(foh.at[1])], { w, d } = foh;
+    const [fx, fz] = [foh.at[0], zStage(foh.at[1])];
+    const w = Math.min(foh.w, 8.8), d = Math.min(foh.d, 4.4);
     if (seatClear(fx, fz, 0, w / 2, d / 2, -0.5, 1.4)) {
       pushM(fohParts, fx, 0.08, fz, 0, w, 0.16, d);
       pushM(fohParts, fx, 0.56, fz - d / 2 + 0.45, 0, w * 0.86, 0.8, 0.7);
@@ -1122,6 +1130,20 @@ export function buildVenueArch({ scene, venue, prod, seats, zStage, big, ceiling
 
   if (venue.id === "taipei-dome" && venue.frames) {
     buildTaipeiDetails({ scene, venue });
+  } else if (venue.id === "tokyo-dome") {
+    buildTokyoDetails({ scene, venue });
+  } else if (venue.id === "kyocera-dome-osaka") {
+    buildKyoceraDetails({ scene, venue });
+  } else if (venue.id === "ntsu-arena") {
+    buildNtsuDetails({ scene, venue });
+  } else if (venue.id === "nissan-stadium") {
+    buildNissanDetails({ scene, venue });
+  } else if (venue.id === "ariake-arena") {
+    buildAriakeDetails({ scene });
+  } else if (venue.id === "asue-arena-osaka") {
+    buildAsueDetails({ scene });
+  } else if (venue.id === "port-messe-nagoya") {
+    buildNagoyaDetails({ scene });
   }
 
   return { ceilingGroup, stripsMat: stripsMesh ? stripsMat : null, exitMat: exitMesh ? exitMat : null };

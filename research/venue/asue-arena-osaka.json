@@ -1,6 +1,6 @@
 {
   "id": "asue-arena-osaka",
-  "updated": "2026-12-13",
+  "updated": "2026-12-31",
   "note": "venues/asue-arena-osaka.js 每個數字的出處。official＝場館官方；chart＝公開座位表（不可轉載，只拿來讀區名、排號與座號範圍）；secondary＝第三方整理；measured＝從座位表量；estimate＝推估。",
   "sources": [
     {
@@ -221,6 +221,11 @@
       "key": "dome.outer",
       "value": "半地下式（B1F–B3F），圓頂外徑 110m、高度 30m；從地鐵朝潮橋站往西步行經斜坡進入 B2F 正面玄關大廳（B3F 為主場館）",
       "source": "analysis, floorguide"
+    },
+    {
+      "key": "details.3d",
+      "value": "補齊半地下混凝土圓頂中央採光天窗環、雙層同心圓懸吊照明貓道環、外圍 24 根混凝土殼體肋柱、兩端大型映像裝置與 E 側上層貴賓室／放送室玻璃廊道",
+      "source": "outline, analysis, estimate"
     }
   ],
   "checks": [],

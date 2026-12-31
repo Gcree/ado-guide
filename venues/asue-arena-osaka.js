@@ -176,7 +176,7 @@
     },
     // 場館列表（venue/）照國家→地區分組；代碼的名稱和排列順序在 shared/venue-copy.js 的 countries
     country: "JP", region: "kansai",
-    updated: "2026-12-10",
+    updated: "2026-12-31",
     research: "research/venue/asue-arena-osaka.json",
     example: "J 18 20",                                   // 選座位欄的範例座號
     disclaimer: "依官方設施資料（地板 77×46m、天井高中央 26m・周邊 19m）與官方座位表建模：各區座位數、每排席數照官方座位表；座位的實際位置、高度是推估，僅供參考。",

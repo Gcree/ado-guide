@@ -119,8 +119,8 @@
           rows: ["A", "B", "C", "D", "E"], cols: Array(12).fill(14), rowsPer: 13,
           z0: 26, dd: 0.9, pitch: 0.5, colAisle: 1.6, crossAisle: 2.2, fit: 7, clear: 1.5, min: 60
         },
-        // 控台：標準座位圖與 twconcertview 實測在地板後段正中央（z≈+38–41.5m），室內無遮雨棚故高度較低（h=2.2m），兩旁留座位；map：2D 座位圖也畫
-        foh: { at: [0, 88.0], w: 10, d: 7.5, h: 2.2, map: true, status: "predicted" }
+        // 控台：標準座位圖與 twconcertview 實測在地板後段正中央（z≈+38–41.5m），室內巨蛋無防雨棚故採低矮開放式控台（low: true），兩旁留 E4／E5／E8／E9；map：2D 座位圖也畫
+        foh: { at: [0, 88.0], w: 10, d: 7.5, low: true, map: true, status: "predicted" }
       },
       "kaohsiung-national-stadium": {
         demo: true, demoBasis: { zh: "日產體育場（2026）", en: "Nissan Stadium (2026)", ja: "日産スタジアム（2026）" },
@@ -180,14 +180,14 @@
         },
         // 座位圖上沒有票價、只標區名的白框：緊貼舞台兩側的黃1B-2、橙1B-1、黃1A-1、橙1A-2（推估是沒賣）
         behind: ["Y1B-2", "O1B-1", "Y1A-1", "O1A-2"],
-        // 地板：特 A–D，面向舞台左前 A、右前 B、左後 C、右後 D；每區 40 席寬、28 排（推估：官方活動座位約 4,000 席），
-        //   U 字底的弧線外不排（fit）
+        // 地板：特 A–D，面向舞台左前 A、右前 B、左後 C、右後 D；每區 40 席寬、28 排，U 字底弧線外裁切並於特 C／D 後中段挖出控台空間
+        //   （實得特 A／B 各 1,120、特 C／D 各 897＝4,034 席，對齊官方活動座位約 4,000 席，總容量 15,034／可售 14,460 席）
         floor: {
           rows: ["A", "C"], names: [["A", "B"], ["C", "D"]], cols: [40, 40], rowsPer: 28,
-          z0: 17, dd: 0.9, pitch: 0.5, colAisle: 2.5, crossAisle: 2.5, fit: 1
+          z0: 17, dd: 0.9, pitch: 0.5, colAisle: 2.5, crossAisle: 2.5, fit: 1, clear: 1.0
         },
-        // 控台：座位圖標在 C、D 中間後面；大小是推估
-        foh: { at: [0, 70.4], w: 7, d: 1.6, status: "predicted" }
+        // 控台：對齊 Ado 2025「Hibana」座位圖標於特 C、D 後段正中央，採開放式低矮控台（map: true 顯示於平面圖）
+        foh: { at: [0, 67.8], w: 7.4, d: 3.4, map: true, status: "predicted" }
       },
       "nissan-stadium": {
         // demoPast：Ado 2026-07-04／05 在這裡開過（STADIUM LIVE 2026「Ao」），目前沒有新場次——說明文字用 2026 年過去式
@@ -214,11 +214,14 @@
           "S21", "S22", "S23", "S24", "S25", "S26", "S21B", "S22B", "S23B", "S24B", "S25B", "S26B",
           "E11", "E11B", "E21", "E21B", "W16", "W16B", "W26", "W26B"
         ],
-        // 地板：9 × 8 區（中央留直走道，對應現場照的中央縱走道）、每區 12 排 × 16 席，橢圓外裁掉（fit）
+        // 地板（アリーナ）：10 × 10 區（偶數欄保留中央縱走道，對應「Ao」現場廣角照）、每區 14 排 × 15 席，外圈預留 5.5m 給安可繞場台車（トロッコ）；
+        //   後段中央以低矮開放式控台完整取代 J5／J6 兩區，實得 94 區 19,356 席，全場可售 69,928 席，精準貼合 2026「Ao」單場 7 萬人規模
         floor: {
-          rows: ["A", "B", "C", "D", "E", "F", "G", "H", "I"], cols: [16, 16, 16, 16, 16, 16, 16, 16], rowsPer: 12,
-          z0: 24, dd: 0.9, pitch: 0.5, colAisle: 2, crossAisle: 2.5, fit: 1
-        }
+          rows: ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J"], cols: Array(10).fill(15), rowsPer: 14,
+          z0: 21, dd: 0.88, pitch: 0.5, colAisle: 1.8, crossAisle: 1.9, fit: 5.5, clear: 1.5, min: 60
+        },
+        // 開放式低矮控台（FOH）：設於後段中央完整取代 J5／J6（不留殘排），避免大型黑棚遮擋北側 1F 看台（如 N14）視線
+        foh: { at: [0, 155], w: 16, d: 11.5, low: true, map: true, status: "predicted" }
       },
       "tokyo-dome": {
         demo: true, demoPast: 2025, demoBasis: { zh: "2025 年 DOME TOUR「よだか」東京巨蛋場", en: "2025 DOME TOUR 'Yodaka' Tokyo Dome", ja: "2025年DOME TOUR「よだか」東京ドーム" },
@@ -238,10 +241,14 @@
         },
         // 中外野バックスクリーン兩側（F07–F14）在舞台正後方
         behind: ["F07", "F08", "F09", "F10", "F11", "F12", "F13", "F14"],
+        // 地板（アリーナ）：對齊東京巨蛋滿場 end-stage 常見約 10,000–12,000 席規模（A–F × 1–9 區、每區 14 排 × 16 席，裁切並讓出 F5 控台後實得 47 區 10,312 席；
+        //   編號 1–9 與看台兩位數區號 A10–F20 完全不重複，隨一三壘內野收窄自動裁切兩翼；全場可售 51,695 席，貼合 Ado 2025「よだか」單場 5 萬人以上規模）
         floor: {
-          rows: ["A", "B", "C", "D", "E", "F"], cols: Array(8).fill(15), rowsPer: 12,
-          z0: 24, dd: 0.9, pitch: 0.5, colAisle: 2, crossAisle: 2.5, fit: 1
-        }
+          rows: ["A", "B", "C", "D", "E", "F"], cols: Array(9).fill(16), rowsPer: 14,
+          z0: 23, dd: 0.9, pitch: 0.5, colAisle: 1.8, crossAisle: 2.2, fit: 5.5, clear: 1.5, min: 60
+        },
+        // 室內巨蛋控台（FOH）：東京巨蛋無須防雨棚，採低矮開放式控台設於 F5 區塊位置（完整取代 F5 不留零散殘排），不遮擋本壘後方看台視線
+        foh: { at: [0, 103], w: 9.2, d: 10.5, low: true, map: true, status: "predicted" }
       },
       "kyocera-dome-osaka": {
         demo: true, demoPast: 2025, demoBasis: { zh: "2025 年 DOME TOUR「よだか」京瓷巨蛋場", en: "2025 DOME TOUR 'Yodaka' Kyocera Dome", ja: "2025年DOME TOUR「よだか」京セラドーム大阪" },
@@ -265,10 +272,14 @@
           "Y721", "Y701", "Y681", "Y661", "Y641", "Y621", "B621", "B641", "B661", "B681", "B701", "B721",
           "X721", "X701", "X681", "X661", "X641", "X621", "C621", "C641", "C661", "C681", "C701", "C721"
         ],
+        // 地板（アリーナ）：對齊京瓷巨蛋 13,200㎡ 圓形場地 end-stage 常見約 10,000–13,000 席規模（A–F × 1–11 區、每區 14 排 × 15 席，
+        //   隨圓形內野牆自動裁切並以低矮開放式控台完整取代中央 F6 後實得 59 區 12,219 席；全場可售 41,959 席，貼合實務 4–4.5 萬人規模）
         floor: {
-          rows: ["A", "B", "C", "D", "E", "F"], cols: Array(8).fill(14), rowsPer: 12,
-          z0: 24, dd: 0.9, pitch: 0.5, colAisle: 2, crossAisle: 2.5, fit: 1
-        }
+          rows: ["A", "B", "C", "D", "E", "F"], cols: Array(11).fill(15), rowsPer: 14,
+          z0: 22, dd: 0.9, pitch: 0.5, colAisle: 1.8, crossAisle: 2.2, fit: 4.5, clear: 1.5, min: 60
+        },
+        // 室內巨蛋控台（FOH）：採低矮開放式控台完整取代 F6 區塊，不遮擋本壘後方下段看台（如 M61／M41）視線
+        foh: { at: [0, 102], w: 9.2, d: 10.5, low: true, map: true, status: "predicted" }
       }
     },
 

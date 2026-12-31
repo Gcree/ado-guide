@@ -64,7 +64,7 @@
     },
     // 場館列表（venue/）照國家→地區分組；代碼的名稱和排列順序在 shared/venue-copy.js 的 countries
     country: "JP", region: "chubu",
-    updated: "2026-12-13",
+    updated: "2026-12-31",
     research: "research/venue/port-messe-nagoya.json",
     example: "BW2 8 20",                                  // 選座位欄的範例座號
     disclaimer: "依官方設施資料（展示面積 210×96m、天井高 20m・垂壁 13m、可動階段席 12 基 5,848 席）與官方座位表建模；可動階段席每排升高與踏深為推估，僅供參考。",

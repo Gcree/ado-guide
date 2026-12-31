@@ -119,7 +119,7 @@
     short: { zh: "京瓷巨蛋", en: "Kyocera Dome", ja: "京セラドーム" },
     city: { zh: "大阪", en: "Osaka", ja: "大阪" },
     country: "JP", region: "kansai",
-    updated: "2026-12-14",
+    updated: "2026-12-31",
     research: "research/venue/kyocera-dome-osaka.json",
     example: "V201 10 205",
     names: {},
@@ -138,9 +138,10 @@
       roof: { y0: 60, k: -0.0029, profile: "cap", edgeY: 32, edgeR: 96 },
       structure: { type: "rings", color: "#8e9399" },
       finish: { roof: "super-ring", wall: "neutral" },
-      // 尺寸有來源（主螢幕 34.0×8.7m、本壘後副計分板 14.9×2.6m、一三壘側影像 14.4×4.0m＋文字 20×0.9m）；掛的高度、方位是照照片推估
+      // 尺寸有來源（2023 改修：中央主螢幕 34.18×8.45m＋左右新設ウイングビジョン各 14.72×8.64m＝合計寬約 63.62m；本壘後副計分板 14.9×2.6m；一三壘側影像 14.4×4.0m＋文字 20×0.9m）；掛的高度、方位是照照片推估
       boards: [
-        { id: "main", w: 34, h: 8.7, r: 91.6, a: 180, y0: 24.7 },
+        { id: "main", w: 34.18, h: 8.45, r: 91.6, a: 180, y0: 24.7 },
+        { id: "wing", w: 14.72, h: 8.64, r: 91.6, a: 164.3, y0: 24.6, mirror: true },
         { id: "sub", w: 14.9, h: 2.6, r: 93, a: 0, y0: 25.4 },
         { id: "side", w: 14.4, h: 4, r: 93, a: 62, y0: 26.2, mirror: true },
         { id: "side-text", w: 20, h: 0.9, r: 92.6, a: 62, y0: 24.8, mirror: true }

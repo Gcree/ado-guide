@@ -53,7 +53,7 @@
     short: { zh: "林口體育館", en: "Linkou Arena", ja: "林口体育館" },
     city: { zh: "桃園", en: "Taoyuan", ja: "桃園" },
     country: "TW", region: "north",
-    updated: "2026-12-11",
+    updated: "2026-12-31",
     research: "research/venue/ntsu-arena.json",
     example: "黃2B-1 10 5",
     disclaimer: "依官方容量（固定座位約 11,000 席）和 Ado 2025 台北場座位圖的區號、位置、排號建模；場館尺寸、兩層的席數分配、每區席數、每排席數、高度是推估，僅供參考。",

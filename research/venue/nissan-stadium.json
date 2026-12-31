@@ -1,6 +1,6 @@
 {
   "id": "nissan-stadium",
-  "updated": "2026-12-24",
+  "updated": "2026-12-31",
   "note": "venues/nissan-stadium.js 每個數字的出處。official＝場館官方；press＝日本媒體現場報導；secondary＝第三方整理；photo＝現場照片／影片截圖；estimate＝推估。Ado 2026 年在這裡舉辦 STADIUM LIVE 2026「Ao」，目前沒有 2027 巡演場次，場館頁是示意（productions/utattemita-2027.js 的 demoPast 配置）。",
   "sources": [
     {
@@ -48,6 +48,15 @@
       "usedFor": "全場廣角比例：寬幅中央主螢幕＋左右各一面高挑直立 IMAG 螢幕（頂緣齊平）、中央螢幕兩旁黑色喇叭／桁架塔與最外側黑色側翼牆、平台上籠子與兩側藍色房間方塊；舞台設於球門後看台並延伸覆蓋兩側角落區（藍色空席）；地板中央為直走道"
     },
     {
+      "id": "nissan-yokohama-spec",
+      "kind": "official",
+      "title": "横浜国際総合競技場（日産スタジアム）大型映像装置・LED照明・記者席／貴賓室仕様",
+      "publisher": "横浜市 / 日産スタジアム公式サイト",
+      "url": "https://www.nissan-stadium.jp/",
+      "accessed": "2026-12-31",
+      "usedFor": "南北大型 LED 映像裝置各 22.528×8.960m（201.8㎡、955 吋）；無照明鐵塔、屋根下全周 580 灯 Musco LED 投光器；西側メインスタンド 144 席記者席與 VIP 貴賓室配最大伸出 5.5m 可動庇；2023 年跑道維持紅磚色全天候聚氨酯鋪面翻新"
+    },
+    {
       "id": "nissan-photo-stand",
       "kind": "secondary",
       "title": "ISY Stand.jpg",
@@ -85,8 +94,13 @@
     },
     {
       "key": "stage.ao",
-      "value": "依「Ao」廣角實景照與媒體報導配置：南側 S 端舞台寬 72m（往場內退 18m），三面主螢幕（寬幅中央 22×14m＋左右高挑 IMAG 12×17m）配中央桁架塔與兩翼黑牆；中央 24×6×3m 平台放籠子與兩側藍色方塊；南側 S 全區及角落 E11/E21/W16/W26 不賣；地板 9×8 區（中央留縱走道）",
+      "value": "依「Ao」廣角實景照與媒體報導配置：南側 S 端舞台寬 72m（往場內退 18m），三面主螢幕（寬幅中央 22×14m＋左右高挑 IMAG 12×17m）配中央桁架塔與兩翼黑牆；中央 24×6×3m 平台放籠子與兩側藍色方塊；南側 S 全區及角落 E11/E21/W16/W26 不賣；地板 10×10 區（中央留縱走道、外圈預留安可台車跑道並以開放式低矮控台取代 J5／J6，實得 94 區 19,356 席），全場可售 69,928 席，精準貼合 2026「Ao」單場約 7 萬人規模",
       "source": "natalie-ao, nissan-realsound, nissan-ao-wide, block-layout, estimate"
+    },
+    {
+      "key": "details.3d",
+      "value": "補齊南北兩座 22.53×8.96m 大型映像裝置、屋根下全周 580 灯級 LED 環形照明帶（無角塔設計）、西側メインスタンド VIP 貴賓室／144 席記者席玻璃包廂與可動防雨庇、2F 前緣白灰飾帶＋橫濱藍環帶與 1F 跑道擋牆",
+      "source": "nissan-yokohama-spec, nissan-official, estimate"
     },
     {
       "key": "seatColors",

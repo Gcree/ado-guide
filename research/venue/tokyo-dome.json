@@ -1,6 +1,6 @@
 {
   "id": "tokyo-dome",
-  "updated": "2026-12-29",
+  "updated": "2026-12-31",
   "note": "venues/tokyo-dome.js 每個數字的出處。official＝場館官方；press＝日本媒體現場報導；secondary＝第三方整理；estimate＝推估。Ado 2025 年在這裡舉辦 DOME TOUR 2025「よだか」，目前沒有 2027 巡演場次，場館頁是示意（productions/utattemita-2027.js 的 demoPast 配置）。",
   "sources": [
     {
@@ -10,7 +10,7 @@
       "publisher": "東京ドーム公式サイト",
       "url": "https://www.tokyo-dome.co.jp/",
       "accessed": "2026-12-14",
-      "usedFor": "兩翼 100m、中堅 122m、左右中間 110m、場內面積約 13,000㎡、天井高（グラウンド面起）61.69m、外野全壘打牆高約 4.0m"
+      "usedFor": "兩翼 100m、中堅 122m、左右中間 110m、場內面積約 13,000㎡、天井高（グラウンド面起）61.69m、外野全壘打牆高 4.24m（深綠緩衝墊 4.0m＋上方護網 0.24m）"
     },
     {
       "id": "tokyodome-seatchart-2023",
@@ -76,6 +76,15 @@
       "usedFor": "環帶兩面合計約 107m、高 1.28m（4m 圍欄的上 1/3）"
     },
     {
+      "id": "tokyodome-renewal-2022",
+      "kind": "press",
+      "title": "東京ドーム 過去最大規模リニューアル（2022年3月）：1,050㎡ メインビジョン・リボンビジョン・プレミアムラウンジ改修",
+      "publisher": "Mitsui Fudosan / Tokyo Dome Press Release & Impress Watch",
+      "url": "https://www.watch.impress.co.jp/docs/news/1373836.html",
+      "accessed": "2026-12-31",
+      "usedFor": "2022 改修官方尺寸：上段寬幅主螢幕 125.6×7.5m（12,560×750px＝942㎡）＋中央下段 20.0×5.4m（2,000×540px＝108㎡）＝合計 1,050㎡；外野深綠圍欄高 4.24m（橡膠緩衝墊 4.0m＋上方 0.24m）配 1.28m 環帶 LED（左右合計 107m）；2022–2023 新增／擴充 Diamond Box（290 席）、DAZN Excite Seat（+114 席）、THE 3rd PLATINUM BOX、SKY TERRACE，棒球固定席數由過去 45,600 調整為約 43,500 席"
+    },
+    {
       "id": "tokyodome-photo",
       "kind": "secondary",
       "title": "202311191053 IMG 2158.jpg",
@@ -108,18 +117,18 @@
     },
     {
       "key": "stage.yodaka",
-      "value": "外野主舞台（寬 62m×深 16m）＋中央巨型半透明 LED 圓柱籠（11.4×14.2m）與 3.2m 圓弧發光底座＋平面三段螢幕牆（中央主螢幕 26×17.5m、左右直立 IMAG 副螢幕各 11.5×17.5m、頂部 66m 通長橫樑光條）＋高空交叉雷射＋大氣球繞場；中外野 F07–F14 推測不賣；地板 A–F × 1–8 區",
+      "value": "外野主舞台（寬 62m×深 16m）＋中央巨型半透明 LED 圓柱籠（11.4×14.2m）與 3.2m 圓弧發光底座＋平面三段螢幕牆（中央主螢幕 26×17.5m、左右直立 IMAG 副螢幕各 11.5×17.5m、頂部 66m 通長橫樑光條）＋高空交叉雷射＋大氣球繞場；中外野 F07–F14 不賣；地板 A–F × 1–9 區（裁切並以開放式低矮室內控台完整取代 F5 後實得 47 區 10,312 席），全場可售 51,695 席（對齊 2025-11-11／12 單場 5 萬人以上、2 日逾 10 萬人規模）",
       "source": "yodaka-oricon, estimate"
     },
     {
       "key": "shell.roof",
-      "value": "白色膜＋28 條鋼索；兩向各 14 條斜 45° 平均分是照照片推估",
+      "value": "白色二重膜（PTFE 塗層玻璃纖維）＋28 條鋼索；兩向各 14 條斜 45° 菱形格是照場內照片推估",
       "source": "tokyodome-roof, tokyodome-photo, estimate"
     },
     {
       "key": "shell.boards",
-      "value": "主螢幕 125.6×7.5m＋中央往下 20×4.5m；外野圍欄環帶左右各 53.5×1.28m。高度、離圓心距離、起點方位是推估；上段與中央的高度出自報導的搜尋摘要，還沒逐頁核對",
-      "source": "tokyodome-facility, tokyodome-ribbon, tokyodome-photo, estimate"
+      "value": "主螢幕上段 125.6×7.5m＋中央下段 20.0×5.4m（合計 1,050㎡ 官方尺寸）；外野圍欄環帶左右各 53.5×1.28m（合計 107m）；並補齊 3D 建築細節（4.24m 深綠外野牆＋黃線、左右 20m 黃色全壘打標竿、本壘後方 BAL 層 VIP 玻璃包廂、2F 白灰外緣飾帶與 1F 休息區）",
+      "source": "tokyodome-facility, tokyodome-renewal-2022, tokyodome-photo, estimate"
     },
     {
       "key": "seatColors",
@@ -137,10 +146,9 @@
     "validate：0 錯誤，每席間距 0.54–0.58m，無重疊、看台不落在地板、離屋頂 ≥2.2m（scripts/check-data.mjs）"
   ],
   "open": [
-    "官方 1F／2F 各自的席數（目前依容量比例推估）",
-    "エキサイトシート（G 區）與包廂未建模",
-    "Ado 2025「よだか」東京巨蛋公演實際地板分區圖與注釈付き指定席範圍",
-    "屋頂鋼索的實際間距與方向",
-    "主螢幕上段、中央段的官方高度"
+    "官方 1F／2F 各自的精確席數內譯（官方僅公布 2023 改修後總固定席約 43,500 席，目前依各層區塊容量比例推估）",
+    "エキサイトシート（DAZN Excite Seat）單獨分區尚未獨立拆區建模",
+    "Ado 2025「よだか」東京巨蛋公演官方確切地板分區圖與注釈付き指定席範圍",
+    "屋頂 28 條鋼索與兩翼黃色標竿的官方精確建築圖尺寸"
   ]
 }

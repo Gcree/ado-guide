@@ -11,6 +11,11 @@ import { fileURLToPath } from "node:url";
 import { collectVenueArch } from "./arch.js";
 import { collectBowl } from "./bowl.js";
 import { collectTaipeiDetails } from "./taipei-details.js";
+import { collectTokyoDetails } from "./tokyo-details.js";
+import { collectKyoceraDetails } from "./kyocera-details.js";
+import { collectNtsuDetails } from "./ntsu-details.js";
+import { collectNissanDetails } from "./nissan-details.js";
+import { collectAriakeDetails, collectAsueDetails, collectNagoyaDetails } from "./tour2027-details.js";
 import { roofY as calcRoofY } from "./roof.js";
 import { boardMatrix, collectBoards } from "./boards.js";
 import { seatColorOf } from "./seatcolor.js";
@@ -268,11 +273,12 @@ test("taipei-dome：上層屋簷不擋下面看籠子、主螢幕", () => {
   }
 });
 
-test("taipei-dome：控台照製作的位置、只畫一座、不壓地板席、不擋看台看籠子", () => {
+test("taipei-dome：控台照製作的位置、採開放式矮台只畫一座、不壓地板席、不擋看台看籠子", () => {
   const { venue, prod, seats, zStage, big, sold } = setup("taipei-dome"), foh = prod.venues["taipei-dome"].foh;
   const { fohParts } = collectVenueArch({ venue, prod, seats, zStage, big });
-  assert.equal(fohParts.length, 2, "一座控台＝棚身＋棚頂");
-  for (const m of fohParts) assert.ok(Math.abs(m.elements[12] - foh.at[0]) < 0.01 && Math.abs(m.elements[14] - zStage(foh.at[1])) < 0.01, "在設定的位置");
+  assert.ok(fohParts.length >= 6, `開放式控台應含平台、控台桌、兩側機櫃與三面螢幕（實際 ${fohParts.length} 件）`);
+  const fz = zStage(foh.at[1]);
+  for (const m of fohParts) assert.ok(Math.abs(m.elements[12] - foh.at[0]) <= foh.w / 2 && Math.abs(m.elements[14] - fz) <= foh.d / 2, "控台零件皆落在設定範圍內");
   const floor = seats.filter(s => s.kind === "floor");
   for (const m of fohParts) { const inv = m.clone().invert().elements; for (const s of floor) for (const h of [0.4, 1.4]) assert.ok(!inside(toLocal(inv, s.x, h, s.z)), `控台壓到 ${s.block}-${s.row}-${s.num}`); }
   const c = prod.cage.at, blocked = blockedRays(fohParts, sold, [c[0], c[1] + 1.5, zStage(c[2])]);
@@ -492,4 +498,130 @@ test("Ado 3D 剪影模型（ado-model.js）：符合 1.62m 真實舞台身高（
   model.group.updateMatrixWorld(true);
   const b2 = new Box3().setFromObject(model.group);
   assert.ok(Number.isFinite(b2.min.y) && Number.isFinite(b2.max.y) && b2.min.y >= -0.02);
+});
+
+test("東京巨蛋建築細節（tokyo-details.js）：外野 4.24m 深綠牆、黃色標竿、VIP 玻璃包廂與 2F 飾帶皆有限值且不壓到任何座位眼睛或擋住籠子視線", () => {
+  const { venue, prod, zStage, sold } = setup("tokyo-dome");
+  const g = collectTokyoDetails(venue);
+  for (const k of ["greenPad", "yellow", "poleWing", "backscreen", "fascia", "suiteFrame", "suiteGlass", "suiteGlow", "concrete", "netPosts"]) {
+    assert.ok(Array.isArray(g[k]) && g[k].length > 0, `tokyo-details.${k} 應有幾何`);
+    for (const m of g[k]) for (let i = 0; i < 16; i++) assert.ok(Number.isFinite(m.elements[i]), `${k} 矩陣含 NaN`);
+  }
+  const solid = [...g.greenPad, ...g.backscreen, ...g.fascia, ...g.suiteFrame, ...g.concrete];
+  const hit = [];
+  for (const m of solid) {
+    const inv = m.clone().invert().elements;
+    for (const s of sold) {
+      for (const h of [1.15, 1.55]) if (inside(toLocal(inv, s.x, s.y + h, s.z))) hit.push(`${s.block}-${s.row}-${s.num} @${h}`);
+    }
+  }
+  assert.equal(hit.length, 0, `東京巨蛋細節不應蓋住任何座位眼睛：${summary(hit)}`);
+  // 外野牆、飾帶、休息區與包廂皆不可擋到看台任何座位看 Ado 籠子的視線
+  const stand = sold.filter(s => s.kind !== "floor");
+  const cage = prod.cage.at;
+  const blocked = blockedRays(solid, stand, [cage[0], cage[1] + 1.5, zStage(cage[2])]);
+  assert.equal(blocked.length, 0, `東京巨蛋細節不應擋到看台看籠子：${summary(blocked)}`);
+  // 低矮 2.1m 室內控台（foh）亦不可擋到本壘後方任何看台（如 A25）看籠子
+  const arch = collectVenueArch({ venue, seats: sold, prod, zStage, big: Math.max(1, venue.shell.walls.x / 57) });
+  const fohBlocked = blockedRays(arch.fohParts, stand, [cage[0], cage[1] + 1.5, zStage(cage[2])]);
+  assert.equal(fohBlocked.length, 0, `東京巨蛋室內控台不應擋到看台看籠子：${summary(fohBlocked)}`);
+});
+
+test("京瓷巨蛋建築細節（kyocera-details.js）：外野 4.2m 深藍牆、黃色標竿、6F–8F ビスタルーム包廂、3F／5F 飾帶與開放式控台皆有限值且不壓座位眼睛或擋住籠子視線", () => {
+  const { venue, prod, zStage, sold } = setup("kyocera-dome-osaka");
+  const g = collectKyoceraDetails(venue);
+  for (const k of ["bluePad", "yellow", "poleWing", "backscreen", "fascia", "suiteFrame", "suiteGlass", "suiteGlow", "concrete", "netPosts"]) {
+    assert.ok(Array.isArray(g[k]) && g[k].length > 0, `kyocera-details.${k} 應有幾何`);
+    for (const m of g[k]) for (let i = 0; i < 16; i++) assert.ok(Number.isFinite(m.elements[i]), `${k} 矩陣含 NaN`);
+  }
+  const solid = [...g.bluePad, ...g.backscreen, ...g.fascia, ...g.suiteFrame, ...g.concrete];
+  const hit = [];
+  for (const m of solid) {
+    const inv = m.clone().invert().elements;
+    for (const s of sold) {
+      for (const h of [1.15, 1.55]) if (inside(toLocal(inv, s.x, s.y + h, s.z))) hit.push(`${s.block}-${s.row}-${s.num} @${h}`);
+    }
+  }
+  assert.equal(hit.length, 0, `京瓷巨蛋細節不應蓋住任何座位眼睛：${summary(hit)}`);
+  const stand = sold.filter(s => s.kind !== "floor");
+  const cage = prod.cage.at;
+  const blocked = blockedRays(solid, stand, [cage[0], cage[1] + 1.5, zStage(cage[2])]);
+  assert.equal(blocked.length, 0, `京瓷巨蛋細節不應擋到看台看籠子：${summary(blocked)}`);
+  const arch = collectVenueArch({ venue, seats: sold, prod, zStage, big: Math.max(1, venue.shell.walls.x / 57) });
+  const fohBlocked = blockedRays(arch.fohParts, stand, [cage[0], cage[1] + 1.5, zStage(cage[2])]);
+  assert.equal(fohBlocked.length, 0, `京瓷巨蛋開放式控台不應擋到看台看籠子：${summary(fohBlocked)}`);
+});
+
+test("林口體育館建築細節（ntsu-details.js）：48 根 V 型 SRC 柱、PC 拉力環樑、黃橙藍分色帶、舞台黑幕與中央懸吊喇叭皆有限值且不壓座位眼睛或擋住籠子視線", () => {
+  const { venue, prod, zStage, sold } = setup("ntsu-arena");
+  const g = collectNtsuDetails(venue);
+  for (const k of ["vCols", "clerestory", "bandY", "bandO", "bandL", "blackDrape", "rigDark", "rigGlow"]) {
+    assert.ok(Array.isArray(g[k]) && g[k].length > 0, `ntsu-details.${k} 應有幾何`);
+    for (const m of g[k]) for (let i = 0; i < 16; i++) assert.ok(Number.isFinite(m.elements[i]), `${k} 矩陣含 NaN`);
+  }
+  const solid = [...g.vCols, ...g.bandY, ...g.bandO, ...g.bandL, ...g.blackDrape, ...g.rigDark];
+  const hit = [];
+  for (const m of solid) {
+    const inv = m.clone().invert().elements;
+    for (const s of sold) {
+      for (const h of [1.15, 1.55]) if (inside(toLocal(inv, s.x, s.y + h, s.z))) hit.push(`${s.block}-${s.row}-${s.num} @${h}`);
+    }
+  }
+  assert.equal(hit.length, 0, `林口體育館細節不應蓋住任何座位眼睛：${summary(hit)}`);
+  const stand = sold.filter(s => s.kind !== "floor");
+  const cage = prod.cage.at;
+  const blocked = blockedRays(solid, stand, [cage[0], cage[1] + 1.5, zStage(cage[2])]);
+  assert.equal(blocked.length, 0, `林口體育館細節不應擋到看台看籠子：${summary(blocked)}`);
+});
+
+test("日產體育場建築細節（nissan-details.js）：南北 22.5×9.0m 大螢幕、全周 580 灯照明帶、西側 VIP／記者席、2F 飾帶與開放式控台皆有限值且不壓座位或擋視線", () => {
+  const { venue, prod, zStage, sold } = setup("nissan-stadium");
+  const g = collectNissanDetails(venue);
+  for (const k of ["boardFrame", "boardFace", "lightHousing", "lightGlow", "vipFrame", "vipGlass", "vipGlow", "fascia", "ribbon"]) {
+    assert.ok(Array.isArray(g[k]) && g[k].length > 0, `nissan-details.${k} 應有幾何`);
+    for (const m of g[k]) for (let i = 0; i < 16; i++) assert.ok(Number.isFinite(m.elements[i]), `${k} 矩陣含 NaN`);
+  }
+  const solid = [...g.boardFrame, ...g.lightHousing, ...g.vipFrame, ...g.fascia];
+  const hit = [];
+  for (const m of solid) {
+    const inv = m.clone().invert().elements;
+    for (const s of sold) {
+      for (const h of [1.15, 1.55]) if (inside(toLocal(inv, s.x, s.y + h, s.z))) hit.push(`${s.block}-${s.row}-${s.num} @${h}`);
+    }
+  }
+  assert.equal(hit.length, 0, `日產體育場細節不應蓋住任何座位眼睛：${summary(hit)}`);
+  const stand = sold.filter(s => s.kind !== "floor");
+  const cage = prod.cage.at;
+  const blocked = blockedRays(solid, stand, [cage[0], cage[1] + 1.5, zStage(cage[2])]);
+  assert.equal(blocked.length, 0, `日產體育場細節不應擋到看台看籠子：${summary(blocked)}`);
+  const arch = collectVenueArch({ venue, seats: sold, prod, zStage, big: Math.max(1, venue.shell.walls.x / 57) });
+  const fohBlocked = blockedRays(arch.fohParts, stand, [cage[0], cage[1] + 1.5, zStage(cage[2])]);
+  assert.equal(fohBlocked.length, 0, `日產體育場開放式控台不應擋到看台看籠子：${summary(fohBlocked)}`);
+});
+
+test("2027 巡演三館建築細節（tour2027-details.js）：有明・Asue 大阪・Port Messe 名古屋皆有限值且不壓任何座位眼睛或擋住籠子視線", () => {
+  const cases = [
+    ["ariake-arena", collectAriakeDetails, ["bezel", "ribbon", "cedar", "vipFrame", "vipGlass", "vipGlow", "lightGlow"], ["bezel", "ribbon", "cedar", "vipFrame"]],
+    ["asue-arena-osaka", collectAsueDetails, ["catwalk", "lightGlow", "concrete", "boardFrame", "boardFace", "vipGlass", "vipGlow"], ["catwalk", "concrete", "boardFrame"]],
+    ["port-messe-nagoya", collectNagoyaDetails, ["steel", "lightGlow", "cedar", "doorDark", "doorGlow", "blackDrape"], ["steel", "cedar", "blackDrape"]]
+  ];
+  for (const [id, collectFn, allKeys, solidKeys] of cases) {
+    const { prod, zStage, sold } = setup(id);
+    const g = collectFn();
+    for (const k of allKeys) {
+      assert.ok(Array.isArray(g[k]) && g[k].length > 0, `${id}.${k} 應有幾何`);
+      for (const m of g[k]) for (let i = 0; i < 16; i++) assert.ok(Number.isFinite(m.elements[i]), `${id}.${k} 矩陣含 NaN`);
+    }
+    const solid = solidKeys.flatMap(k => g[k]);
+    const hit = [];
+    for (const m of solid) {
+      const inv = m.clone().invert().elements;
+      for (const s of sold) for (const h of [1.15, 1.55]) if (inside(toLocal(inv, s.x, s.y + h, s.z))) hit.push(`${s.block}-${s.row}-${s.num}@${h}`);
+    }
+    assert.equal(hit.length, 0, `${id} 建築細節不應蓋住任何座位眼睛：${summary(hit)}`);
+    const stand = sold.filter(s => s.kind !== "floor");
+    const cage = prod.cage.at;
+    const blocked = blockedRays(solid, stand, [cage[0], cage[1] + 1.5, zStage(cage[2])]);
+    assert.equal(blocked.length, 0, `${id} 建築細節不應擋到看台看籠子：${summary(blocked)}`);
+  }
 });

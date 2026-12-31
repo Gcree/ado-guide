@@ -141,7 +141,7 @@
     name: { zh: "臺北大巨蛋", en: "Taipei Dome", ja: "台北ドーム" },
     city: { zh: "台北", en: "Taipei", ja: "台北" },
     country: "TW", region: "north",
-    updated: "2026-12-29",
+    updated: "2026-12-31",
     research: "research/venue/taipei-dome.json",
     example: "113 20 12",
     disclaimer: "依臺北大巨蛋官方座位區域圖與實拍校正幾何（各層高度、排數、逐排座號與標準演唱會舞台）建模；包廂與部分無障礙微調未畫，僅供參考。",
@@ -163,10 +163,10 @@
       roof: { y0: 74.5, k: -0.0016, profile: "cap", edgeY: 50, edgeR: 122 },
       structure: { type: "crossed", count: 36, thick: 0.55, color: "#aeb2b4" },
       finish: { roof: "lattice", wall: "neutral" },
-      // 中外野主螢幕 30.54×17.25m（[0, 43.0, -88.3] → 距中心 111.8m，y0=34.4）、左右外野各 11.2×7.2m（[±72.0, 13.85, -36.9] → 距中心 94.0m，a=130°，y0=10.25）
+      // 中外野主螢幕官方尺寸 30.72×17.28m（1920×1080＝531㎡，距中心 111.8m，y0=34.4）、左右外野輔助螢幕官方各 11.0×6.0m（距中心 94.0m，a=130°，y0=10.85）
       boards: [
-        { id: "main", w: 30.54, h: 17.25, r: 111.8, a: 180, y0: 34.4 },
-        { id: "side", w: 11.2, h: 7.2, r: 94.0, a: 130, y0: 10.25, mirror: true }
+        { id: "main", w: 30.72, h: 17.28, r: 111.8, a: 180, y0: 34.4 },
+        { id: "side", w: 11.0, h: 6.0, r: 94.0, a: 130, y0: 10.85, mirror: true }
       ],
       estimated: ["plan.r", "roof.edgeY", "structure.layout"]
     },

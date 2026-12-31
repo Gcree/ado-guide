@@ -1,6 +1,6 @@
 {
   "id": "port-messe-nagoya",
-  "updated": "2026-12-13",
+  "updated": "2026-12-31",
   "note": "venues/port-messe-nagoya.js 每個數字的出處。official＝場館官方；secondary＝第三方整理、粉絲心得；measured＝從官方平面圖量；estimate＝推估。",
   "sources": [
     {
@@ -176,6 +176,11 @@
       "value": "演唱會整館使用（約 15,000 席＝アリーナ約 9,200＋ブリージア 5,848，粉絲整理），舞台通常設於南端 Hall D 朝北，舞台框原點離南牆 77m（展示ホールC 前段），舞台後面當後台",
       "source": "estimate",
       "note": "地板 A–H × 1–11、每區 11 排 × 9 席（縦約 88 列，粉絲整理「縦約 90 列」）＝8,712；地板排到 N1 前面"
+    },
+    {
+      "key": "details.3d",
+      "value": "補齊 5 條貫穿全館的 20m 連續直線天花 LED 照明帶、西側コンコース 5 處耐火木質大開口出入口（W5.2×H2.6m）、外牆重型鋼構桁架柱、三處 13m 可動間仕切壁軌道樑與南端展示ホールD 後台隔離霧黑吸音布幕",
+      "source": "tenjikan01, plan-1f-2f, estimate"
     }
   ],
   "checks": [],
