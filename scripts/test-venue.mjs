@@ -1281,6 +1281,80 @@ await test("鍵盤控制與並排 A↔B 對調：? 開啟快捷鍵說明、Esc �
   }
 });
 
+await test3d("單鈕自動應援：按 #venueCheer 自動開演並完全照應援標示走（平時維持揮手燈、不隨意拍手或跳躍）", async page => {
+  await page.goto(BASE + PAGE + "?seat=D-20-70");
+  await ready3d(page);
+  await settled(page);
+  assert.ok(await page.isVisible("#venueCheer"), "3D 載好後要有應援按鈕");
+  assert.equal((await page.textContent("#venueCheer")).trim(), "應援");
+
+  // 開演前直接按應援：自動開演並觸發揮手燈
+  await page.click("#venueCheer");
+  await page.waitForFunction(() => window.__venue3d.getState().show === true, null, { timeout: 3000 });
+  const c1 = await page.evaluate(() => window.__venuePage.cheer());
+  assert.equal(c1.action, "wave", "單按預設維持揮手燈");
+  assert.ok(await page.isVisible("#venueCheerFx"), "應顯示動作標籤");
+  assert.match(await page.textContent("#venueCheerFx"), /揮手燈/);
+  assert.equal((await state3d(page)).immersion.cheer.action, "wave");
+
+  // 未播歌時快速連按：一律維持揮手燈，不隨便跳起來或拍手
+  const seq = await page.evaluate(() => {
+    const btn = document.getElementById("venueCheer");
+    const out = [];
+    for (let i = 0; i < 4; i++) {
+      btn.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0 }));
+      btn.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, button: 0 }));
+      out.push(window.__venuePage.cheer().action);
+    }
+    return { out, cheer3d: window.__venue3d.getState().immersion.cheer };
+  });
+  assert.ok(seq.out.every(a => a === "wave"), `未播歌連按應一律維持揮手燈：${JSON.stringify(seq.out)}`);
+  assert.equal(seq.cheer3d.jumping, false, "未播歌不應自行跳躍");
+  assert.equal(seq.cheer3d.clapping, false, "未播歌不應自行拍手");
+
+  // 播歌中：嚴格依照曲目當下逐句應援標示執行，按鈕文字與光圈即時切換（不顯示連擊數字）
+  await pickSong(page, "unravel");
+  await page.waitForFunction(() => !document.getElementById("venueSongPlay").disabled, null, { timeout: 5000 });
+  await page.click("#venueSongPlay");
+  const pickedCue = await page.evaluate(() => {
+    const lines = window.__venuePage.song.show?.song?.lines || [];
+    const target = lines.find(l => l.acts && l.acts.some(a => a === "clap" || a === "jump" || a === "sing" || a === "call" || a === "sway"));
+    if (!target) return null;
+    window.__venuePage.seekSong(target.t + 0.15);
+    return { t: target.t, act: target.acts[0] };
+  });
+  if (pickedCue) {
+    await page.waitForFunction(
+      () => window.__venuePage.song.lastState && window.__venuePage.song.lastState.cue && window.__venuePage.song.lastState.cue !== "free",
+      null,
+      { timeout: 5000 }
+    );
+    const cueUi = await page.evaluate(() => {
+      const b = document.getElementById("venueCheer");
+      return { hasCue: b.classList.contains("is-cue"), cue: b.getAttribute("data-cue"), lbl: document.getElementById("venueCheerLbl").textContent.trim() };
+    });
+    assert.equal(cueUi.hasCue, true, "可應援段落按鈕應亮起光圈提示");
+    assert.ok(cueUi.cue, "按鈕應帶入目前應援標示 data-cue");
+    assert.notEqual(cueUi.lbl, "應援", `進入可應援段落時按鈕文字應即時切換為對應動作，實際：${cueUi.lbl}`);
+    await page.click("#venueCheer");
+    const cSong = await page.evaluate(() => window.__venuePage.cheer());
+    assert.equal(cSong.source, "song", "播歌遇到指定應援句應由曲目自動辨識");
+    const expectAct = pickedCue.act === "sing" ? "raise" : pickedCue.act;
+    assert.equal(cSong.action, expectAct, `曲目應援 ${pickedCue.act} 應對應 ${expectAct}，實際 ${cSong.action}`);
+    assert.doesNotMatch(await page.textContent("#venueCheerFx"), /×\d+/, "回饋標籤不應出現手遊連擊數字");
+  }
+
+  // 純觀演模式下仍保留可點擊的半透明應援圓鈕
+  await page.click("#vfPureBtn");
+  assert.ok(await page.isVisible("#venueCheer"), "純觀演模式下應援圓鈕仍應保留可互動");
+  await page.click("#vfPureExit");
+
+  // 快捷鍵 P 同樣可觸發應援
+  await page.evaluate(() => document.activeElement && document.activeElement.blur());
+  await page.keyboard.press("p");
+  assert.ok(await page.evaluate(() => !!window.__venuePage.cheer()), "按 P 快捷鍵應觸發應援");
+});
+
 // SwiftShader 軟體 WebGL 吃滿 CPU，預設併發 1 避免多實例互搶掉幀；無 GPU 2D 模式維持 4 併發（皆可用環境變數覆寫）
 const DEFAULT_CONCURRENCY = HAS_GL ? 1 : 4;
 const CONCURRENCY = Math.max(1, Number(process.env.VENUE_TEST_CONCURRENCY) || DEFAULT_CONCURRENCY);

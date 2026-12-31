@@ -17,7 +17,8 @@ import { seatColorOf } from "./seatcolor.js";
 import { buildBalloonTrack, buildCartTrack } from "./fx/venue-fx.js";
 import { placeSigns } from "./signs.js";
 import { buildVenueShell } from "./shell.js";
-import { Group, Matrix4, Quaternion, Scene, Texture, Vector3 } from "three";
+import { createAdoModel, ADO_STAGE_HEIGHT } from "./ado-model.js";
+import { Box3, Color, Group, Matrix4, Quaternion, Scene, Texture, Vector3 } from "three";
 
 const require = createRequire(import.meta.url);
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -468,4 +469,27 @@ test("臺北大巨蛋建築細節（taipei-details.js）：標竿、包廂、柱
     const blocked = blockedRays(g.soffit, stand, target).filter(s => s.endsWith("@1.15"));
     assert.equal(blocked.length, 0, `B1 懸挑天花擋到${name}：${summary(blocked)}`);
   }
+});
+
+test("Ado 3D 剪影模型（ado-model.js）：符合 1.62m 真實舞台身高（157cm＋5cm 舞台靴）、腳底貼地且頂點皆有限值", () => {
+  const U = { uHit: { value: 0 }, uRaise: { value: 0 }, uFireK: { value: 0 }, uHouse: { value: 0 }, uWarmHeat: { value: 0 }, uBlackout: { value: 0 }, uHdr: { value: 0 } };
+  const model = createAdoModel({ U, rimColU: { value: new Color("#5fd4ff") }, reduce: false });
+  model.group.updateMatrixWorld(true);
+  const box = new Box3().setFromObject(model.group);
+  assert.ok(Math.abs(box.min.y) < 0.02, `腳底應精準貼地 y≈0，實際 ${box.min.y.toFixed(3)}`);
+  const h = box.max.y - box.min.y;
+  assert.ok(Math.abs(h - ADO_STAGE_HEIGHT) < 0.06, `舞台身高應約 ${ADO_STAGE_HEIGHT}m，實際 ${h.toFixed(3)}m`);
+  let verts = 0;
+  model.group.traverse(o => {
+    const p = o.geometry && o.geometry.attributes && o.geometry.attributes.position;
+    if (!p) return;
+    verts += p.count;
+    for (let i = 0; i < p.array.length; i++) assert.ok(Number.isFinite(p.array[i]), `Ado 模型頂點 ${i} 含 NaN`);
+  });
+  assert.ok(verts > 300, `Ado 3D 模型應具足夠立體網格精度，實際 ${verts} 頂點`);
+  // 驗證高潮演唱動畫不產生 NaN
+  for (let i = 0; i < 30; i++) model.update(i * 0.1, { playing: true, hit: 0.7, raise: 1, jump: 0.16, swing: i * 0.25, cue: "sing", climax: true }, true);
+  model.group.updateMatrixWorld(true);
+  const b2 = new Box3().setFromObject(model.group);
+  assert.ok(Number.isFinite(b2.min.y) && Number.isFinite(b2.max.y) && b2.min.y >= -0.02);
 });

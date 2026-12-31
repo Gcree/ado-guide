@@ -126,12 +126,36 @@
           songId: sh.id,
           t: t, swing: still ? 0 : g.swing, amp: still ? 0 : g.amp, hit: still ? 0 : g.hit, raise: raise,
           colIdx: g.colIdx, bright: g.bright, clap: clap, clapPulse: g.clapPulse, jump: still ? 0 : jump,
-          line: g.line, cue: g.cue, climax: g.climax, toClimax: cx != null ? cx - t : null, fire: fire, playing: !!playing,
+          line: g.line, cue: g.cue, offbeat: g.offbeat, climax: g.climax, toClimax: cx != null ? cx - t : null, fire: fire, playing: !!playing,
           ballad: g.ballad, bar: g.bar, down: g.down, beatF: g.beatF, beatP: g.beatP
         };
       }
     };
   }
 
-  return { prepare: prepare, lineAt: lineAt, cueAt: cueAt, beatAt: beatAt, lampLook: lampLook, target: target, createShow: createShow };
+  // 單鈕自動辨識應援動作：完全依目前播歌的逐句應援標記執行（拍手／反拍／跳躍／舉燈／喊聲／輕搖／揮手燈）；
+  // 未播歌或該句沒有指定應援標記時，一律維持揮手燈，不自行亂跳或亂拍手
+  function resolveCheer(ctx) {
+    var c = ctx || {};
+    var now = typeof c.now === "number" ? c.now : 0;
+    var recent = Array.isArray(c.taps) ? c.taps.filter(function (ts) { return now - ts <= 1800 && ts <= now; }) : [];
+    var streak = Math.max(1, recent.length);
+    var cue = c.playing ? String(c.cue || "") : "";
+    if (cue === "clap" || cue === "offbeat" || (c.playing && c.offbeat)) {
+      var isOff = cue === "offbeat" || !!c.offbeat;
+      return { action: "clap", sub: isOff ? "offbeat" : "clap", source: "song", streak: streak };
+    }
+    if (cue === "jump") return { action: "jump", sub: "jump", source: "song", streak: streak };
+    if (cue === "sing") return { action: "raise", sub: "raise", source: "song", streak: streak };
+    if (cue === "call") return { action: "call", sub: "call", source: "song", streak: streak };
+    if (cue === "sway" || cue === "listen") {
+      return { action: "sway", sub: "sway", source: "song", streak: streak };
+    }
+    if (cue === "wave" || cue === "gesture") {
+      return { action: "wave", sub: "wave", source: "song", streak: streak };
+    }
+    return { action: "wave", sub: "wave", source: "default", streak: streak };
+  }
+
+  return { prepare: prepare, lineAt: lineAt, cueAt: cueAt, beatAt: beatAt, lampLook: lampLook, target: target, createShow: createShow, resolveCheer: resolveCheer };
 });

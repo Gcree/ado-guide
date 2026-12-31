@@ -201,15 +201,15 @@ export function createLedWall({ renderer, scene, U, reduce = false, mobile = fal
       const sx = camSeed > 0.5 ? 1 : -1, k = ease(u / Math.max(3.5, len));
       // 圓柱底座（東京巨蛋、大巨蛋）很寬：鏡頭要高過底座頂面，不然整個畫面都是底座、拍不到 Ado
       camPos.set(cageAt.x + sx * (3.2 - k * 1.4), cageAt.y + (stage.drum ? 0.5 : -0.6) + k * 0.4, cageAt.z + 6.5 - k * 1.2);
-      camLook.set(cageAt.x, cageAt.y + 1.65, cageAt.z);
-      fov = 40 - 6 * k;
+      camLook.set(cageAt.x, cageAt.y + 1.15, cageAt.z);
+      fov = 38 - 6 * k;
     } else if (type === "cageOrbit") {
       // 繞籠子側面慢推環拍，背光剪影置中、後方光束與觀眾燈海帶出景深
       const dir = camSeed > 0.5 ? 1 : -1, a = dir * (0.42 + u * 0.09);
       const R = 7.4;
-      camPos.set(cageAt.x + Math.sin(a) * R, cageAt.y + 1.4 + Math.sin(u * 0.25) * 0.35, cageAt.z + Math.cos(a) * R);
-      camLook.set(cageAt.x, cageAt.y + 1.55, cageAt.z);
-      fov = 38;
+      camPos.set(cageAt.x + Math.sin(a) * R, cageAt.y + 1.2 + Math.sin(u * 0.25) * 0.3, cageAt.z + Math.cos(a) * R);
+      camLook.set(cageAt.x, cageAt.y + 1.12, cageAt.z);
+      fov = 36;
     } else if (type === "bandLow") {
       // 舞台下層樂團剪影特寫＋微仰角掃過舞台燈光
       const sx = camSeed > 0.5 ? 1 : -1, k = ease(u / Math.max(4, len));

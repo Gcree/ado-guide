@@ -965,9 +965,9 @@
     return r2(male ? 1.715 + z * 0.058 : 1.583 + z * 0.054);
   }
 
-  // 肉眼模式：Ado 的剪影（高約 1.6m）在你眼中占幾度。伸直手臂時一根小指寬約 1°（天文觀測常用的估法）
+  // 肉眼模式：Ado 舞台身高約 1.62m（公開身高 157cm＋現場舞台靴約 5cm）在你眼中占幾度。伸直手臂時一根小指寬約 1°（天文觀測常用的估法）
   //   screenFirst：小於 2.5°（大約 37m 外）就看不清楚動作，主要看大螢幕
-  function nakedEye(dist, h = 1.6) {
+  function nakedEye(dist, h = 1.62) {
     const deg = 2 * Math.atan(h / 2 / Math.max(dist, 0.1)) * 180 / Math.PI;
     return { deg: Math.round(deg * 10) / 10, fingers: Math.max(0.5, Math.round(deg * 2) / 2), screenFirst: deg < 2.5 };
   }
@@ -1071,7 +1071,7 @@
     return { entry, idx };
   }
 
-  // 遮擋：籠子裡的 Ado（腳在 adoBase、寬 0.44m、高 1.6m）被前面觀眾擋住幾 %
+  // 遮擋：籠子裡的 Ado（腳在 adoBase、寬 0.44m、舞台身高 1.62m＝157cm＋5cm 舞台靴）被前面觀眾擋住幾 %
   //   從眼睛往剪影打 5 × 12 條視線，算有幾條碰到人：人是直立的柱子，頭（半徑 10cm）＋肩膀以下（半寬 22cm）
   //   前面的人會晃、你的頭也會偏：眼睛在正中、往左、往右 15cm（opts.lean）各算一次取平均
   //   opts：heightOf(seat) 那個人的身高、stand 大家站著還是坐著、skip(seat) 沒有人的座位（舞台後方不賣的區）
@@ -1166,7 +1166,7 @@
     // 每一欄（c = 0..4）水平視線固定，t 與水平偏移 p2 與 12 個高度點無關：對每位擋線人只算一次，
     // 求出該欄最高被擋到的剪影高度後直接計算 12 個高度點中有幾點落於下方
     let blocked = 0;
-    const tyBase = ay + 0.05, tyStep = 1.5 / 11;
+    const tyBase = ay + 0.05, tyStep = 1.52 / 11;
     for (let c = 0; c < 5; c++) {
       const off = (c / 4 - 0.5) * 0.44;
       const Dx = ax + uz * off - ex, Dz = az - ux * off - ez;

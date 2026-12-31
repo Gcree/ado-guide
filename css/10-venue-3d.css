@@ -1440,6 +1440,340 @@
   margin-right: auto;
 }
 
+/* 單鈕自動應援：右側拇指熱區的大型圓形按鈕，點按或長按自動辨識揮手燈／拍手／跳躍 */
+.vf-cheer-wrap {
+  position: absolute;
+  right: max(14px, env(safe-area-inset-right));
+  top: -34px;
+  z-index: 6;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  transition: opacity 200ms cubic-bezier(.22, 1, .36, 1), transform 200ms cubic-bezier(.22, 1, .36, 1), bottom 200ms cubic-bezier(.22, 1, .36, 1), top 200ms cubic-bezier(.22, 1, .36, 1);
+}
+
+/* 手機有播歌／字幕或收起面板時，自動浮到字幕與操控列正上方右側拇指熱區，完全不擋按鈕與歌詞 */
+.vf.is-song .vf-cheer-wrap,
+.vf.is-caption .vf-cheer-wrap,
+.vf.is-sheet-off .vf-cheer-wrap {
+  top: auto;
+  bottom: calc(100% + 12px);
+}
+
+.vf-cheer-btn {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  width: 72px;
+  height: 72px;
+  padding: 0;
+  border: 1.5px solid color-mix(in srgb, var(--venue-pen, var(--vf-accent)) 52%, rgba(255, 255, 255, .24));
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 28%, color-mix(in srgb, var(--venue-pen, var(--vf-accent)) 22%, rgba(22, 32, 54, .82)), rgba(7, 11, 22, .84) 76%);
+  backdrop-filter: var(--vf-blur);
+  -webkit-backdrop-filter: var(--vf-blur);
+  color: var(--vf-text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: .04em;
+  line-height: 1;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, .48), 0 0 22px color-mix(in srgb, var(--venue-pen, var(--vf-accent)) 24%, transparent), inset 0 1px 0 rgba(255, 255, 255, .2);
+  cursor: var(--cur-pointer);
+  pointer-events: auto;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 110ms cubic-bezier(.22, 1, .36, 1), background 160ms ease, border-color 160ms ease, box-shadow 180ms ease;
+}
+
+.vf-cheer-btn svg {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* 依目前曲目應援標示切換圓鈕內圖示（平時顯示手燈） */
+.vf-cheer-btn .ico-cheer-clap,
+.vf-cheer-btn .ico-cheer-jump,
+.vf-cheer-btn .ico-cheer-sing {
+  display: none;
+}
+
+.vf-cheer-btn.is-cue[data-cue="clap"] .ico-cheer-wave,
+.vf-cheer-btn.is-cue[data-cue="offbeat"] .ico-cheer-wave,
+.vf-cheer-btn.is-cue[data-cue="jump"] .ico-cheer-wave,
+.vf-cheer-btn.is-cue[data-cue="sing"] .ico-cheer-wave,
+.vf-cheer-btn.is-cue[data-cue="call"] .ico-cheer-wave {
+  display: none;
+}
+
+.vf-cheer-btn.is-cue[data-cue="clap"] .ico-cheer-clap,
+.vf-cheer-btn.is-cue[data-cue="offbeat"] .ico-cheer-clap,
+.vf-cheer-btn.is-cue[data-cue="jump"] .ico-cheer-jump,
+.vf-cheer-btn.is-cue[data-cue="sing"] .ico-cheer-sing,
+.vf-cheer-btn.is-cue[data-cue="call"] .ico-cheer-sing {
+  display: block;
+}
+
+/* 準拍點按時的細膩外環亮閃回饋 */
+.vf-cheer-btn.is-onbeat {
+  box-shadow: 0 0 38px color-mix(in srgb, var(--cheer-cue-col, var(--venue-pen, var(--vf-accent))) 88%, #fff), inset 0 0 20px color-mix(in srgb, var(--cheer-cue-col, var(--venue-pen, var(--vf-accent))) 44%, #fff);
+}
+
+.vf-cheer-btn.is-onbeat::after {
+  border-width: 2.5px;
+  border-color: color-mix(in srgb, var(--cheer-cue-col, var(--venue-pen, var(--vf-accent))) 70%, #fff);
+}
+
+/* 純觀演模式：保留低調半透明應援圓鈕在右下角，有可應援段落或互動時亮起 */
+.vf.is-pure .vf-cheer-wrap {
+  position: fixed;
+  top: auto;
+  right: max(16px, env(safe-area-inset-right));
+  bottom: max(18px, env(safe-area-inset-bottom));
+  z-index: 25;
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+}
+
+.vf.is-pure .vf-cheer-btn {
+  opacity: .36;
+  transition: opacity 180ms cubic-bezier(.22, 1, .36, 1), transform 110ms cubic-bezier(.22, 1, .36, 1), border-color 160ms ease, box-shadow 180ms ease;
+}
+
+.vf.is-pure .vf-cheer-btn.is-cue {
+  opacity: .84;
+}
+
+.vf.is-pure .vf-cheer-btn:hover,
+.vf.is-pure .vf-cheer-btn:focus-visible,
+.vf.is-pure .vf-cheer-btn:active,
+.vf.is-pure .vf-cheer-btn.is-hit {
+  opacity: 1;
+}
+
+@media (max-width: 999px) {
+  .vf.is-pure.is-caption .vf-cheer-wrap {
+    bottom: calc(max(var(--vf-edge), env(safe-area-inset-bottom)) + 58px);
+  }
+}
+
+.vf-cheer-btn::before {
+  content: "";
+  position: absolute;
+  inset: -6px;
+  border-radius: 50%;
+  border: 2px solid var(--cheer-cue-col, var(--venue-pen, var(--vf-accent)));
+  box-shadow: 0 0 18px color-mix(in srgb, var(--cheer-cue-col, var(--venue-pen, var(--vf-accent))) 68%, transparent);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.vf-cheer-btn.is-cue {
+  --cheer-cue-col: var(--venue-pen, var(--vf-accent));
+  border-color: color-mix(in srgb, var(--cheer-cue-col) 86%, #fff);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .52), 0 0 28px color-mix(in srgb, var(--cheer-cue-col) 52%, transparent), inset 0 1px 0 rgba(255, 255, 255, .3);
+}
+
+.vf-cheer-btn.is-cue[data-cue="clap"],
+.vf-cheer-btn.is-cue[data-cue="offbeat"] {
+  --cheer-cue-col: #ff7ab8;
+}
+
+.vf-cheer-btn.is-cue[data-cue="jump"] {
+  --cheer-cue-col: #4ee08a;
+}
+
+.vf-cheer-btn.is-cue[data-cue="sing"],
+.vf-cheer-btn.is-cue[data-cue="call"] {
+  --cheer-cue-col: #ffd84a;
+}
+
+.vf-cheer-btn.is-cue::before {
+  animation: vf-cheer-cue var(--cheer-beat, 0.9s) cubic-bezier(.18, .72, .32, 1) infinite;
+}
+
+@keyframes vf-cheer-cue {
+  0% { opacity: .88; transform: scale(.98); }
+  72% { opacity: .24; transform: scale(1.24); }
+  100% { opacity: 0; transform: scale(1.32); }
+}
+
+.vf-cheer-btn::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  border: 2px solid color-mix(in srgb, var(--venue-pen, var(--vf-accent)) 85%, #fff);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.vf-cheer-btn[hidden] {
+  display: none;
+}
+
+.vf-cheer-btn:hover {
+  border-color: color-mix(in srgb, var(--venue-pen, var(--vf-accent)) 78%, #fff);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, .54), 0 0 28px color-mix(in srgb, var(--venue-pen, var(--vf-accent)) 42%, transparent), inset 0 1px 0 rgba(255, 255, 255, .28);
+}
+
+.vf.is-show .vf-cheer-btn {
+  border-color: color-mix(in srgb, var(--venue-pen, var(--vf-accent)) 74%, rgba(255, 255, 255, .32));
+  background: radial-gradient(circle at 35% 28%, color-mix(in srgb, var(--venue-pen, var(--vf-accent)) 36%, rgba(16, 26, 48, .82)), rgba(7, 11, 22, .82) 78%);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .52), 0 0 28px color-mix(in srgb, var(--venue-pen, var(--vf-accent)) 40%, transparent), inset 0 1px 0 rgba(255, 255, 255, .26);
+}
+
+.vf-cheer-btn:active,
+.vf-cheer-btn.is-hit {
+  transform: scale(.91);
+}
+
+.vf-cheer-btn.is-hit {
+  border-color: color-mix(in srgb, var(--venue-pen, var(--vf-accent)) 92%, #fff);
+  box-shadow: 0 0 34px color-mix(in srgb, var(--venue-pen, var(--vf-accent)) 72%, transparent), inset 0 0 18px color-mix(in srgb, var(--venue-pen, var(--vf-accent)) 38%, transparent);
+}
+
+.vf-cheer-btn.is-hit::after {
+  animation: vf-cheer-ring 340ms cubic-bezier(.15, .8, .3, 1);
+}
+
+.vf-cheer-btn[data-act="clap"].is-hit {
+  border-color: #ff7ab8;
+  box-shadow: 0 0 32px rgba(255, 122, 184, .68), inset 0 0 16px rgba(255, 122, 184, .32);
+}
+
+.vf-cheer-btn[data-act="clap"].is-hit::after {
+  border-color: #ff7ab8;
+}
+
+.vf-cheer-btn[data-act="jump"].is-hit {
+  border-color: #4ee08a;
+  box-shadow: 0 0 32px rgba(78, 224, 138, .68), inset 0 0 16px rgba(78, 224, 138, .32);
+}
+
+.vf-cheer-btn[data-act="jump"].is-hit::after {
+  border-color: #4ee08a;
+}
+
+.vf-cheer-btn[data-act="raise"].is-hit,
+.vf-cheer-btn[data-act="call"].is-hit {
+  border-color: #ffd84a;
+  box-shadow: 0 0 32px rgba(255, 216, 74, .68), inset 0 0 16px rgba(255, 216, 74, .32);
+}
+
+.vf-cheer-btn[data-act="raise"].is-hit::after,
+.vf-cheer-btn[data-act="call"].is-hit::after {
+  border-color: #ffd84a;
+}
+
+@keyframes vf-cheer-ring {
+  from { opacity: .85; transform: scale(.96); }
+  to { opacity: 0; transform: scale(1.36); }
+}
+
+.vf-cheer-fx {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 10px);
+  z-index: 7;
+  padding: 4px 11px;
+  border: 1px solid color-mix(in srgb, var(--venue-pen, var(--vf-accent)) 55%, rgba(255, 255, 255, .22));
+  border-radius: 999px;
+  background: rgba(6, 10, 20, .88);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  color: #f8fafc;
+  font-size: 12.5px;
+  font-weight: 800;
+  letter-spacing: .02em;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, .44), 0 0 16px color-mix(in srgb, var(--venue-pen, var(--vf-accent)) 32%, transparent);
+}
+
+.vf-cheer-fx[hidden] {
+  display: none;
+}
+
+.vf-cheer-fx.is-pop {
+  animation: vf-cheer-pop 240ms cubic-bezier(.2, .9, .3, 1.15);
+}
+
+.vf-cheer-fx[data-act="clap"] { border-color: rgba(255, 122, 184, .7); color: #ffd4e8; }
+.vf-cheer-fx[data-act="jump"] { border-color: rgba(78, 224, 138, .72); color: #cffce1; }
+.vf-cheer-fx[data-act="raise"],
+.vf-cheer-fx[data-act="call"] { border-color: rgba(255, 216, 74, .75); color: #fff0b3; }
+
+@keyframes vf-cheer-pop {
+  from { opacity: 0; transform: translateY(8px) scale(.86); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@media (max-width: 360px) {
+  .vf-cheer-btn {
+    width: 64px;
+    height: 64px;
+    font-size: 12px;
+  }
+
+  .vf-cheer-btn svg {
+    width: 21px;
+    height: 21px;
+  }
+}
+
+@media (max-height: 520px) and (orientation: landscape) {
+  .vf-cheer-wrap,
+  .vf.is-song .vf-cheer-wrap,
+  .vf.is-caption .vf-cheer-wrap,
+  .vf.is-sheet-off .vf-cheer-wrap {
+    position: fixed;
+    top: auto;
+    right: max(14px, env(safe-area-inset-right));
+    bottom: max(14px, env(safe-area-inset-bottom));
+  }
+
+  .vf-cheer-btn {
+    width: 64px;
+    height: 64px;
+    font-size: 12px;
+  }
+}
+
+/* 平板／桌面：大圓鈕靠右下浮動面板左側（舞台右下熱區），收起面板時貼右下角操控列上方 */
+@media (min-width: 640px) and (min-height: 521px) {
+  .vf-cheer-wrap,
+  .vf.is-song .vf-cheer-wrap {
+    top: auto;
+    right: calc(100% + 16px);
+    bottom: 0;
+  }
+
+  .vf.is-caption .vf-cheer-wrap {
+    top: auto;
+    right: calc(100% + 16px);
+    bottom: 96px;
+  }
+
+  .vf.is-sheet-off .vf-cheer-wrap {
+    top: auto;
+    right: 0;
+    bottom: calc(100% + 14px);
+  }
+}
+
 .vf-now span {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2242,8 +2576,19 @@
   .vf-actions,
   .vf-sheet,
   .vf-pure-exit,
+  .vf-cheer-wrap,
+  .vf-cheer-btn,
+  .vf-cheer-btn.is-cue::before,
+  .vf-cheer-btn.is-hit::after,
+  .vf-cheer-fx.is-pop,
   .venue-full .vf-hint {
     transition: none;
+    animation: none;
+  }
+
+  .vf-cheer-btn.is-cue::before {
+    opacity: .82;
+    transform: scale(1.06);
   }
 }
 

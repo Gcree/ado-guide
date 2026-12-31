@@ -848,7 +848,7 @@
     else if (e.key === " " && v3d && !playBtn.disabled) { e.preventDefault(); playBtn.click(); }
     else if (e.key === "/") { e.preventDefault(); if (vf.isPure && vf.isPure()) vf.setPure(false); vf.openPick(); codeIn.select(); }
     else if (e.key === "h" || e.key === "H") { if (vf.setPure) { e.preventDefault(); vf.setPure(!vf.isPure()); } }
-    else if ((e.key === "p" || e.key === "P") && v3d && state.show) { e.preventDefault(); if (v3d.pump) v3d.pump(); }
+    else if ((e.key === "p" || e.key === "P") && v3d) { e.preventDefault(); triggerCheer(false); }
     else if ((e.key === "f" || e.key === "F") && v3d && state.show) { e.preventDefault(); if (v3d.fire) v3d.fire(); ambBoom(); }
     else if (e.key === "S" || (e.key === "s" && !v3d)) { e.preventDefault(); toggleEyePosture(); }
   });
@@ -937,6 +937,7 @@
     if (v3d.setSideText) v3d.setSideText(sideNow);
     if (life.on) v3d.lifeSize({ mm: life.mm, dist: life.dist });
     $("venueShow").hidden = false;
+    if ($("venueCheer")) $("venueCheer").hidden = false;
     $("venueSong").hidden = false;
     if (song.data) v3d.setPen(song.data.pen);
     if (state.show) v3d.setShow(true, showFrame);
@@ -982,8 +983,9 @@
     app.classList.toggle("is-show", on);
     if (v3d) v3d.setShow(on, on ? showFrame : null);
     if (on && !wasOn) ambBlackout();
-    else if (!on) { stopAmb(); if (v3d && v3d.setVideoColor) v3d.setVideoColor(null); }
+    else if (!on) { stopAmb(); stopCheerHold(); if ($("venueCheerFx")) $("venueCheerFx").hidden = true; if (v3d && v3d.setVideoColor) v3d.setVideoColor(null); }
     if (!on && song.playing) pauseSong();
+    paintCheerCue();
   }
   $("venueShow").addEventListener("click", function () { setShow(!state.show); });
 
@@ -1039,7 +1041,7 @@
       });
     return songsPromise;
   }
-  var song = { data: null, show: null, src: "mv", playing: false, t0: 0, at: 0, lastWall: 0, line: -2, cue: "", tick: -1, rate: 1, loop: null };
+  var song = { data: null, show: null, src: "mv", playing: false, t0: 0, at: 0, lastWall: 0, line: -2, cue: "", tick: -1, rate: 1, loop: null, lastState: null };
   var playBtn = $("venueSongPlay"), climaxBtn = $("venueSongClimax");
   var miniPlay = $("vfMiniPlay"), seekIn = $("venueSongSeek");
   var mmss = function (t) { t = Math.max(0, Math.floor(t)); return Math.floor(t / 60) + ":" + ("0" + (t % 60)).slice(-2); };
@@ -1252,6 +1254,7 @@
       else { b.setAttribute("aria-label", bare); b.title = bare; }
     });
     paintScreen();
+    paintCheerCue();
   }
   function paintDur() {
     var d = songDur();
@@ -1288,7 +1291,13 @@
   }
   // 每一幀（3D 的畫面迴圈呼叫）：回傳給 3D 的演出狀態；沒選歌時回 null（3D 自己空轉）
   function showFrame() {
-    if (!song.show) { clickTick(performance.now() / 1000 * 2, true); return null; }   // 沒選歌：跟 3D 空轉一樣 120 BPM
+    if (!song.show) {
+      song.lastState = null;
+      var idleSw = performance.now() / 1000 * 2;
+      clickTick(idleSw, true);
+      cheerHoldTick(idleSw, null);
+      return null;
+    }   // 沒選歌：跟 3D 空轉一樣 120 BPM
     var now = performance.now(), dt = song.lastWall ? Math.min(0.1, (now - song.lastWall) / 1000) : 0;
     song.lastWall = now;
     var t = songTime();
@@ -1303,7 +1312,9 @@
     var dur = songDur();
     if (song.playing && !vid.ready && dur && t >= dur) { song.at = dur; song.playing = false; paintPlay(); t = song.at; }
     var s = song.show.step(t, song.playing, dt);
+    song.lastState = s;
     if (song.show.song.beat) clickTick(s.swing, song.playing);
+    cheerHoldTick(song.playing ? s.swing : performance.now() / 1000 * 2, song.playing ? s : null);
     if (s.fire) ambBoom();
     ambDuck(song.playing, false);
     if (v3d && v3d.setVideoColor) {
@@ -1335,6 +1346,8 @@
     song.line = s.line; song.cue = cueKey;
     var cap = $("venueCaption"), on = !!(song.playing || song.at > 0) && s.line >= 0;
     cap.hidden = !on;
+    app.classList.toggle("is-caption", on);
+    paintCheerCue();
     paintScreen();
     sideText(on ? l : null, cueKey, s.line);
     if (!on) return;
@@ -1567,6 +1580,187 @@
     else stopAmb();
   });
 
+  // ── 單鈕自動應援：完全依曲目應援標示執行（拍手／反拍／跳躍／舉燈／喊聲／輕搖），平時維持揮手燈；長按鎖定歌曲拍點 ──
+  var cheerBtn = $("venueCheer"), cheerLbl = $("venueCheerLbl"), cheerFx = $("venueCheerFx");
+  var CHEER_CUES = { wave: 1, clap: 1, offbeat: 1, jump: 1, sing: 1, call: 1, sway: 1, gesture: 1 };
+  var cheer = { taps: [], last: null, lastFxKey: "", fxTimer: 0, hitTimer: 0, onBeatTimer: 0, holding: false, holdStartAt: 0, holdBeat: null, lastDownAt: 0, noiseBuf: null };
+  function paintCheerCue() {
+    if (!cheerBtn) return;
+    var activeCue = song.playing && state.show && song.cue && CHEER_CUES[song.cue] ? song.cue : "";
+    cheerBtn.classList.toggle("is-cue", !!activeCue);
+    if (activeCue) {
+      cheerBtn.setAttribute("data-cue", activeCue);
+      var bpm = song.show && song.show.song && song.show.song.beat ? song.show.song.beat[0] : 120;
+      var beatSec = Math.max(0.42, Math.min(1.2, 60 / Math.max(60, bpm)));
+      if (activeCue === "offbeat" || activeCue === "sway") beatSec = Math.min(1.6, beatSec * 2);
+      cheerBtn.style.setProperty("--cheer-beat", beatSec.toFixed(2) + "s");
+      if (cheerLbl) cheerLbl.textContent = (UI.cheerShort && UI.cheerShort[activeCue]) || UI.cheer || "";
+    } else {
+      cheerBtn.removeAttribute("data-cue");
+      cheerBtn.style.removeProperty("--cheer-beat");
+      if (cheerLbl) cheerLbl.textContent = UI.cheer || "";
+    }
+  }
+  function cheerNoise(ac) {
+    var sr = ac.sampleRate || 44100;
+    if (cheer.noiseBuf && cheer.noiseBuf.sampleRate === sr) return cheer.noiseBuf;
+    var len = Math.round(sr * 0.14), buf = ac.createBuffer(1, len, sr), d = buf.getChannelData(0);
+    for (var i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    cheer.noiseBuf = buf;
+    return buf;
+  }
+  function cheerSfx(action) {
+    if (!amb || !amb.on) return;
+    var ac = ensureAudio();
+    if (!ac) return;
+    var now = ac.currentTime, duck = song.playing ? 0.55 : 0.9;
+    try {
+      if (action === "clap") {
+        // 雙瞬態擊掌聲（間隔 12ms 模擬雙掌貼合＋場館殘響）
+        var nb = cheerNoise(ac);
+        [0, 0.012].forEach(function (off, idx) {
+          var s = ac.createBufferSource(), bp = ac.createBiquadFilter(), g = ac.createGain();
+          s.buffer = nb; bp.type = "bandpass"; bp.frequency.value = idx ? 1750 : 1250; bp.Q.value = 1.4;
+          var pk = (idx ? 0.18 : 0.13) * duck;
+          g.gain.setValueAtTime(0.0001, now + off);
+          g.gain.exponentialRampToValueAtTime(pk, now + off + 0.004);
+          g.gain.exponentialRampToValueAtTime(0.0001, now + off + 0.085);
+          s.connect(bp); bp.connect(g); g.connect(ac.destination);
+          if (click.rev) g.connect(click.rev);
+          s.start(now + off); s.stop(now + off + 0.09);
+        });
+      } else if (action === "jump") {
+        // 跳躍低頻踏地回彈
+        var o = ac.createOscillator(), og = ac.createGain();
+        o.type = "sine";
+        o.frequency.setValueAtTime(108, now);
+        o.frequency.exponentialRampToValueAtTime(44, now + 0.14);
+        og.gain.setValueAtTime(0.0001, now);
+        og.gain.exponentialRampToValueAtTime(0.2 * duck, now + 0.012);
+        og.gain.exponentialRampToValueAtTime(0.0001, now + 0.16);
+        o.connect(og); og.connect(ac.destination);
+        if (click.rev) og.connect(click.rev);
+        o.start(now); o.stop(now + 0.17);
+      } else {
+        // 揮手燈／舉燈／喊聲／輕搖：細膩手燈破風聲
+        var ws = ac.createBufferSource(), wbp = ac.createBiquadFilter(), wg = ac.createGain();
+        ws.buffer = cheerNoise(ac);
+        wbp.type = "bandpass";
+        wbp.frequency.setValueAtTime(action === "sway" ? 900 : 1350, now);
+        wbp.frequency.exponentialRampToValueAtTime(action === "call" || action === "raise" ? 2300 : 1850, now + 0.085);
+        wbp.Q.value = 1.6;
+        var wpk = (action === "sway" ? 0.045 : action === "call" || action === "raise" ? 0.09 : 0.07) * duck;
+        wg.gain.setValueAtTime(0.0001, now);
+        wg.gain.exponentialRampToValueAtTime(wpk, now + 0.024);
+        wg.gain.exponentialRampToValueAtTime(0.0001, now + 0.1);
+        ws.connect(wbp); wbp.connect(wg); wg.connect(ac.destination);
+        ws.start(now); ws.stop(now + 0.11);
+      }
+    } catch (e) {}
+  }
+  function stopCheerHold() {
+    cheer.holding = false;
+    cheer.holdBeat = null;
+  }
+  // 長按鎖定演出時鐘的真實拍點：每拍過線精準觸發，反拍拍手自動只在第 2、4 拍合掌
+  function cheerHoldTick(swing, s) {
+    if (!cheer.holding || !v3d || !state.show) return;
+    if (performance.now() - cheer.holdStartAt < 240) {
+      cheer.holdBeat = Math.floor(swing);
+      return;
+    }
+    var k = Math.floor(swing);
+    if (cheer.holdBeat != null && k > cheer.holdBeat) {
+      var isOff = !!(s && (s.offbeat || song.cue === "offbeat"));
+      var isSlow = !!(s && (song.cue === "sway" || song.cue === "listen"));
+      var fire = isOff ? (s.bar === 1 || s.bar === 3) : isSlow ? (k % 2 === 0) : true;
+      if (fire) triggerCheer(true);
+    }
+    cheer.holdBeat = k;
+  }
+  function isCheerOnBeat(cur, isOff) {
+    if (!cur || !cur.playing || !(cur.beatP > 0)) return false;
+    if (isOff) {
+      return (cur.bar === 1 && cur.beatF <= 0.22) || (cur.bar === 0 && cur.beatF >= 0.78) ||
+             (cur.bar === 3 && cur.beatF <= 0.22) || (cur.bar === 2 && cur.beatF >= 0.78);
+    }
+    return cur.beatF <= 0.20 || cur.beatF >= 0.80;
+  }
+  function triggerCheer(isHold) {
+    if (!v3d) return;
+    if (!state.show) setShow(true);
+    var now = performance.now();
+    cheer.taps = cheer.taps.filter(function (ts) { return now - ts <= 1800; });
+    cheer.taps.push(now);
+    if (cheer.taps.length > 12) cheer.taps = cheer.taps.slice(-12);
+    var cur = song.lastState;
+    var isOff = !!(cur && cur.offbeat) || song.cue === "offbeat";
+    var res = SHOW && SHOW.resolveCheer ? SHOW.resolveCheer({
+      cue: cur ? cur.cue : song.cue,
+      offbeat: isOff,
+      climax: !!(cur && cur.climax),
+      playing: !!song.playing,
+      ballad: !!(song.data && song.data.ballad),
+      hold: !!isHold,
+      taps: cheer.taps,
+      now: now
+    }) : { action: "wave", sub: "wave", source: "default", streak: cheer.taps.length };
+    var onBeat = !isHold && isCheerOnBeat(cur, isOff);
+    res.onBeat = onBeat;
+    cheer.last = res;
+    if (v3d.cheer) v3d.cheer(res.action, { stand: state.eye !== "sit", streak: res.streak, sub: res.sub });
+    else if (v3d.pump) v3d.pump();
+    cheerSfx(res.action);
+    try { if (!isHold && navigator.vibrate) navigator.vibrate(res.action === "jump" ? 20 : 10); } catch (e) {}
+    if (cheerBtn) {
+      cheerBtn.setAttribute("data-act", res.action);
+      cheerBtn.classList.remove("is-hit");
+      void cheerBtn.offsetWidth;
+      cheerBtn.classList.add("is-hit");
+      clearTimeout(cheer.hitTimer);
+      cheer.hitTimer = setTimeout(function () { cheerBtn.classList.remove("is-hit"); }, 175);
+      if (onBeat) {
+        cheerBtn.classList.add("is-onbeat");
+        clearTimeout(cheer.onBeatTimer);
+        cheer.onBeatTimer = setTimeout(function () { cheerBtn.classList.remove("is-onbeat"); }, 260);
+      }
+    }
+    // 僅在切換動作或標籤收起後再點按時簡潔顯示動作名（不跳手遊連擊數字），長按同動作保持安靜
+    if (cheerFx) {
+      var fxKey = res.sub || res.action;
+      var changed = fxKey !== cheer.lastFxKey;
+      if (changed || (!isHold && cheerFx.hidden)) {
+        cheer.lastFxKey = fxKey;
+        var acts = UI.cheerActs || {};
+        cheerFx.textContent = acts[res.sub] || acts[res.action] || UI.cheer || "";
+        cheerFx.setAttribute("data-act", res.action);
+        cheerFx.hidden = false;
+        cheerFx.classList.remove("is-pop");
+        void cheerFx.offsetWidth;
+        cheerFx.classList.add("is-pop");
+        clearTimeout(cheer.fxTimer);
+        cheer.fxTimer = setTimeout(function () { cheerFx.hidden = true; }, 1050);
+      }
+    }
+  }
+  if (cheerBtn) {
+    cheerBtn.addEventListener("pointerdown", function (e) {
+      if (e.button && e.button !== 0) return;
+      cheer.lastDownAt = performance.now();
+      cheer.holding = true;
+      cheer.holdStartAt = cheer.lastDownAt;
+      cheer.holdBeat = null;
+      triggerCheer(false);
+    });
+    ["pointerup", "pointercancel", "pointerleave", "blur"].forEach(function (ev) {
+      cheerBtn.addEventListener(ev, stopCheerHold);
+    });
+    cheerBtn.addEventListener("click", function () {
+      if (performance.now() - cheer.lastDownAt <= 400) return;
+      triggerCheer(false);
+    });
+  }
+
   // ── 側螢幕應援譜面開關（預設關閉：走真實演唱會導播畫面；開啟才顯示應援練習譜面）──
   var ledChartBtn = $("venueLedChart"), ledChartOn = false;
   if (ledChartBtn) ledChartBtn.addEventListener("click", function () {
@@ -1589,6 +1783,7 @@
   // 選了哪首：選歌卡上的歌名、現場／MV、底下迷你播放列
   function paintSongNow() {
     var x = song.data, now = $("venueSongNow");
+    app.classList.toggle("is-song", !!x);
     if (miniPlay) miniPlay.hidden = !x;
     if ($("vfNowBtn")) { $("vfNowBtn").hidden = !x; $("vfNowName").textContent = x ? x.ja : ""; }
     if (!now) return;
@@ -1658,7 +1853,7 @@
     var x = songById[id];
     dropVideo();
     if (v3d) { v3d.setScreen("art"); if (v3d.setVideoColor) v3d.setVideoColor(null); }
-    song.playing = false; song.at = 0; song.show = null; song.data = x || null; song.line = -2; song.cue = ""; song.tick = -1; song.dur = 0;
+    song.playing = false; song.at = 0; song.show = null; song.data = x || null; song.line = -2; song.cue = ""; song.tick = -1; song.dur = 0; song.lastState = null;
     sideText(null); sideSong();
     song.src = srcOf(x);
     if (x) loadVidCol(id, song.src);
@@ -1668,6 +1863,8 @@
     playBtn.disabled = climaxBtn.disabled = true;
     setLoop(null); paintTools();
     $("venueCaption").hidden = true;
+    app.classList.remove("is-caption");
+    paintCheerCue();
     $("venueSongTime").textContent = "0:00";
     if (seekIn) { seekIn.value = "0"; seekIn.disabled = true; }
     paintSongNow();
@@ -1889,7 +2086,7 @@
       else closePops();
     });
 
-    // 純觀演模式：隱藏全部 HUD（左上座位卡、右上按鈕、底下操控列與面板），只留 3D 舞台、應援字幕與右上懸浮退出鈕
+    // 純觀演模式：隱藏全部 HUD（左上座位卡、右上按鈕、底下操控列與面板），保留低調半透明應援圓鈕與右上退出鈕
     var pure = false, pureBtn = $("vfPureBtn"), pureExit = $("vfPureExit");
     var pureTargets = [ui.querySelector(".vf-tl"), ui.querySelector(".vf-tr"), ui.querySelector(".vf-actions"), $("vfSheet")].filter(Boolean);
     function setPure(on) {
@@ -2098,5 +2295,5 @@
   if (!probeGl()) show2d(T.noGl, false);
   else if (reduce) show2d(T.reduced, true);
   else load3d();
-  window.__venuePage = { seats: seats, state: state, song: song, click: click, seekSong: seekSong, video: function () { return { kind: vid.kind, ready: vid.ready, src: song.src }; } };
+  window.__venuePage = { seats: seats, state: state, song: song, click: click, seekSong: seekSong, cheer: function () { return cheer.last; }, video: function () { return { kind: vid.kind, ready: vid.ready, src: song.src }; } };
 })();

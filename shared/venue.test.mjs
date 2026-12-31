@@ -679,7 +679,7 @@ test("occlusion 空間索引效能與正確性：東京巨蛋全場熱區 < 100m
     }
     if (!near.length) return 0;
     let blocked = 0;
-    const tyBase = ay + 0.05, tyStep = 1.5 / 11;
+    const tyBase = ay + 0.05, tyStep = 1.52 / 11;
     for (let c = 0; c < 5; c++) {
       const off = (c / 4 - 0.5) * 0.44, Dx = ax + uz * off - ex, Dz = az - ux * off - ez, invDD = 1 / (Dx * Dx + Dz * Dz);
       let maxH = -Infinity, inc = false;

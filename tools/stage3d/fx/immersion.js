@@ -8,7 +8,7 @@
 import {
   Group, Mesh, Points, BufferGeometry, InstancedBufferGeometry,
   BufferAttribute, InstancedBufferAttribute, PlaneGeometry, CylinderGeometry,
-  ShaderMaterial, MeshBasicMaterial, MeshStandardMaterial,
+  ShaderMaterial, MeshStandardMaterial,
   AdditiveBlending, DoubleSide, Color
 } from "three";
 import { FOG, GLOW, HDR_ADD } from "./common.js";
@@ -241,11 +241,15 @@ export function createImmersion({ scene, camera, U, st, front, trussY, zBack, ve
   let built = false;
   let dust = null, dustGeo = null, dustU = null;
   let hazePlanes = [], confGeo = null, confU = null, confetti = null;
-  let blinders = null, blindU = null, backMesh = null, backU = null, myStick = null, tubeMat = null, stickGlowMat = null;
+  let blinders = null, blindU = null, backMesh = null, backU = null, myStick = null, tubeMat = null;
+  let leftHand = null;
 
   let tier = mobile ? 1 : 2;
   let confAge = 99;
   let pumpBoost = 0;
+  let cheerAct = "wave", cheerEnergy = 0, waveAge = 9, waveSmooth = 0;
+  let clapAge = 9, jumpAge = 9, jumpAmp = 0.34, raiseBoost = 0, raiseSmooth = 0, callAge = 9, swayPhase = 0, swayBoost = 0, swaySmooth = 0;
+  const camOff = { dy: 0, dYaw: 0, dPitch: 0 };
   let lastClimaxFire = -99;
   const tmpCol = new Color();
   const WHITE = new Color("#ffffff");
@@ -436,15 +440,24 @@ export function createImmersion({ scene, camera, U, st, front, trussY, zBack, ve
     tube.position.y = 0.252;
     const cap = new Mesh(new CylinderGeometry(0.013, 0.0185, 0.022, 16), tubeMat);
     cap.position.y = 0.37;
-    stickGlowMat = new MeshBasicMaterial({
-      map: glowTex, color: "#02b4f5", transparent: true, opacity: 0.42,
-      blending: AdditiveBlending, depthWrite: false, side: DoubleSide
-    });
-    const stickGlow = new Mesh(new PlaneGeometry(0.28, 0.40), stickGlowMat);
-    stickGlow.position.set(0, 0.255, -0.012);
-    myStick.add(handle, collar, tube, cap, stickGlow);
+    // 移除第一人稱平面加色光暈（手機上易形成霧塊與色帶），保留清晰的磨砂壓克力 LED 管體本身
+    myStick.add(handle, collar, tube, cap);
     myStick.traverse(o => { o.layers.set(2); o.renderOrder = 8; });
     camera.add(myStick);
+
+    // 拍手時的左手剪影（掛在鏡頭左下，只在拍手瞬間出現合掌）
+    leftHand = new Group();
+    leftHand.visible = false;
+    const handMat = new MeshStandardMaterial({ color: "#151a28", roughness: 0.72, metalness: 0.12 });
+    const palm = new Mesh(new CylinderGeometry(0.036, 0.032, 0.11, 12), handMat);
+    palm.scale.set(1.0, 1.0, 0.45);
+    palm.position.y = 0.055;
+    const wrist = new Mesh(new CylinderGeometry(0.026, 0.03, 0.14, 10), handMat);
+    wrist.position.y = -0.06;
+    leftHand.add(palm, wrist);
+    leftHand.traverse(o => { o.layers.set(2); o.renderOrder = 8; });
+    camera.add(leftHand);
+
     if (!camera.parent) scene.add(camera);
 
     applyTier();
@@ -458,18 +471,53 @@ export function createImmersion({ scene, camera, U, st, front, trussY, zBack, ve
     confetti.visible = true;
   }
 
-  function pump() {
-    pumpBoost = Math.min(1.0, pumpBoost + 0.85);
+  function cheer(action = "wave", opts = {}) {
+    const act = action || "wave";
+    cheerAct = act;
+    cheerEnergy = 1;
+    pumpBoost = Math.min(1.0, pumpBoost + (act === "sway" ? 0.35 : 0.78));
+    if (act === "clap") {
+      clapAge = 0;
+    } else if (act === "jump") {
+      jumpAmp = opts.stand === false ? 0.11 : 0.34;
+      if (jumpAge > 0.24) jumpAge = 0;
+      raiseBoost = Math.min(1.0, raiseBoost + 0.85);
+    } else if (act === "raise") {
+      raiseBoost = 1.0;
+    } else if (act === "call") {
+      callAge = 0;
+      raiseBoost = Math.min(1.0, raiseBoost + 0.65);
+    } else if (act === "sway") {
+      swayBoost = 1.0;
+    } else {
+      waveAge = 0;
+    }
   }
+
+  function pump() { cheer("wave"); }
 
   function update(dt, showOn, s, { house, mode, cmp, pr, light }) {
     const active = showOn && house < 0.92;
+    camOff.dy = camOff.dYaw = camOff.dPitch = 0;
     if (!built) {
       if (!active && confAge >= 11) return;
       ensureBuilt();
     }
     dustU.uPR.value = pr || 1;
-    pumpBoost = Math.max(0, pumpBoost - dt * 3.4);
+    pumpBoost = Math.max(0, pumpBoost - dt * 3.0);
+    cheerEnergy = Math.max(0, cheerEnergy - dt * 1.9);
+    raiseBoost = Math.max(0, raiseBoost - dt * 1.4);
+    swayBoost = Math.max(0, swayBoost - dt * 0.85);
+    if (waveAge < 2) waveAge += dt;
+    if (clapAge < 2) clapAge += dt;
+    if (jumpAge < 2) jumpAge += dt;
+    if (callAge < 2) callAge += dt;
+    const waveTarget = waveAge < 0.44
+      ? (waveAge < 0.13 ? Math.sin((waveAge / 0.13) * (Math.PI / 2)) : Math.cos(((waveAge - 0.13) / 0.31) * (Math.PI / 2)))
+      : 0;
+    waveSmooth += (waveTarget - waveSmooth) * Math.min(1, dt * 22);
+    raiseSmooth += (raiseBoost - raiseSmooth) * Math.min(1, dt * 8);
+    swaySmooth += (swayBoost - swaySmooth) * Math.min(1, dt * 6);
 
     if (confAge < 11) {
       confAge += dt;
@@ -501,28 +549,105 @@ export function createImmersion({ scene, camera, U, st, front, trussY, zBack, ve
       }
     }
 
-    // 第一人稱手燈：座位視角＋開演中＋非並排時顯示，隨節奏揮舞
+    // 第一人稱手燈與主動應援動作：常駐自然垂直小揮手，主動應援時平滑順暢前推／高舉／拍手／跳躍（零瞬間跳幀）
     const showStick = active && mode === "seat" && !cmp;
     myStick.visible = showStick;
     if (showStick && s) {
       const sw = reduce ? 0 : Math.sin(s.swing * Math.PI);
       const hit = s.hit || 0;
       const raise = s.raise || 0;
-      const thrust = pumpBoost * 0.11 + raise * 0.04;
-      myStick.position.set(0.24 - sw * 0.018, -0.34 + Math.abs(sw) * 0.038 + hit * 0.016 + thrust, -0.52);
-      myStick.rotation.set(0.18 - sw * 0.34 - pumpBoost * 0.45 - raise * 0.14, -0.14, 0.24 - sw * 0.18);
+      // 自然右手握持基準姿勢：手燈微微朝前傾（-Z 方向），隨拍子柔和上下輕揮
+      let px = 0.23;
+      let py = -0.34 + sw * 0.016 + raise * 0.022;
+      let pz = -0.52 - sw * 0.008;
+      let rx = -0.10 - sw * 0.11 - raise * 0.06;
+      let ry = -0.08;
+      let rz = 0.12 - sw * 0.025;
+
+      if (!reduce) {
+        // 揮手燈（自然前上方縱揮）：從 0 平滑加速前推上揚、再柔順回手，不左右亂甩
+        if (waveSmooth > 0.002) {
+          px -= waveSmooth * 0.014;
+          py += waveSmooth * 0.085;
+          pz -= waveSmooth * 0.055;
+          rx -= waveSmooth * 0.38;
+          rz += waveSmooth * 0.035;
+        }
+        // 大合唱舉高手燈／跳躍時自然高舉
+        const jumpArc = jumpAge < 0.48
+          ? (jumpAge < 0.39 ? Math.pow(Math.max(0, Math.sin((jumpAge / 0.39) * Math.PI)), 0.88) : -Math.sin(((jumpAge - 0.39) / 0.09) * Math.PI) * 0.12)
+          : 0;
+        const lift = raiseSmooth * 0.13 + Math.max(0, jumpArc) * 0.11;
+        if (lift > 0.002) {
+          py += lift;
+          px -= lift * 0.14;
+          pz -= lift * 0.12;
+          rx -= lift * 0.95;
+        }
+        if (jumpAge < 0.48) {
+          camOff.dy += jumpArc * jumpAmp;
+          camOff.dPitch += jumpArc * 0.022;
+        }
+        // 喊聲應援：俐落朝舞台前上方推舉
+        if (callAge < 0.40) {
+          const cEnv = Math.sin((callAge / 0.40) * Math.PI);
+          px -= cEnv * 0.018;
+          py += cEnv * 0.105;
+          pz -= cEnv * 0.09;
+          rx -= cEnv * 0.48;
+          camOff.dy += cEnv * 0.015;
+        }
+        // 抒情輕搖：柔順左右擺動
+        if (swaySmooth > 0.004) {
+          swayPhase += dt * 2.8;
+          const swU = Math.sin(swayPhase) * swaySmooth;
+          px += swU * 0.075;
+          py += Math.abs(swU) * 0.02;
+          rz -= swU * 0.24;
+        }
+        // 拍手：右手握燈向胸前中央合掌＋左手同步靠攏＋微幅擊掌震動
+        const clK = clapAge < 0.38
+          ? Math.sin(Math.min(1, clapAge / 0.065) * (Math.PI / 2)) * (1 - Math.max(0, (clapAge - 0.1) / 0.28))
+          : 0;
+        if (clK > 0.01) {
+          px += (0.055 - px) * clK;
+          py += (-0.255 - py) * clK;
+          pz += (-0.46 - pz) * clK;
+          rx += (0.26 - rx) * clK;
+          ry += (0.26 - ry) * clK;
+          rz += (0.68 - rz) * clK;
+          leftHand.visible = true;
+          leftHand.position.set(-0.32 + 0.275 * clK, -0.34 + 0.105 * clK, -0.49 + 0.03 * clK);
+          leftHand.rotation.set(0.24, -0.24, -0.30 - 0.40 * clK);
+          if (clapAge < 0.22) {
+            const snap = Math.exp(-clapAge * 20) * Math.sin(clapAge * 36);
+            camOff.dPitch -= snap * 0.006;
+            camOff.dy -= snap * 0.012;
+          }
+        } else {
+          leftHand.visible = false;
+        }
+      } else {
+        leftHand.visible = false;
+      }
+
+      myStick.position.set(px, py, pz);
+      myStick.rotation.set(rx, ry, rz);
       tmpCol.copy(U.uC1.value);
       tubeMat.userData.u.uStickCol.value.copy(tmpCol);
-      tubeMat.userData.u.uBoost.value = Math.min(1, hit * 0.45 + pumpBoost * 0.75);
-      stickGlowMat.color.copy(tmpCol);
-      stickGlowMat.opacity = 0.34 + hit * 0.2 + raise * 0.14 + pumpBoost * 0.24;
+      tubeMat.userData.u.uBoost.value = Math.min(1, hit * 0.35 + waveSmooth * 0.45 + pumpBoost * 0.45 + raiseSmooth * 0.25);
+    } else {
+      if (leftHand) leftHand.visible = false;
     }
   }
 
   return {
     update,
     launchConfetti,
+    cheer,
     pump,
+    getCamOffset: () => camOff,
+    cheerEnergy: () => cheerEnergy,
     setTier(t) { tier = Math.max(0, Math.min(2, t)); applyTier(); },
     state() {
       return {
@@ -531,7 +656,8 @@ export function createImmersion({ scene, camera, U, st, front, trussY, zBack, ve
         blinders: built ? blinders.visible : false,
         thermal: built ? +blindU.uThermal.value.toFixed(2) : 0,
         penlight: built ? myStick.visible : false,
-        haze: built ? hazePlanes.filter(m => m.visible).length : 0
+        haze: built ? hazePlanes.filter(m => m.visible).length : 0,
+        cheer: { action: cheerAct, energy: +cheerEnergy.toFixed(2), jumping: jumpAge < 0.48, clapping: clapAge < 0.38 }
       };
     }
   };

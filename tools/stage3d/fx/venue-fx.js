@@ -369,8 +369,8 @@ export function createVenueFx({ scene, stage, U, st, mainScreen, cagePos, front,
       basket.position.y = 0.55;
       roamGroup.add(basket);
       const adoSp = new Sprite(new SpriteMaterial({ map: silhouetteTex, transparent: true, depthWrite: false }));
-      adoSp.scale.set(1.25, 2.1, 1);
-      adoSp.position.set(0, 1.55, 0);
+      adoSp.scale.set(1.12, 1.68, 1);
+      adoSp.position.set(0, 1.48, 0);
       roamGroup.add(adoSp);
       roamGroup.visible = false;
       scene.add(roamGroup);
@@ -390,8 +390,8 @@ export function createVenueFx({ scene, stage, U, st, mainScreen, cagePos, front,
       roamGlow.position.y = 2.4;
       roamGroup.add(roamGlow);
       const adoSp = new Sprite(new SpriteMaterial({ map: silhouetteTex, transparent: true, depthWrite: false }));
-      adoSp.scale.set(1.25, 2.1, 1);
-      adoSp.position.set(0, 2.45, 0);
+      adoSp.scale.set(1.12, 1.68, 1);
+      adoSp.position.set(0, 2.25, 0);
       roamGroup.add(adoSp);
       roamGroup.visible = false;
       scene.add(roamGroup);

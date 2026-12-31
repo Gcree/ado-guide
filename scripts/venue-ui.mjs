@@ -38,6 +38,7 @@ export const ICO = {
   zoomIn: `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M20.5 20.5l-4.9-4.9M11 8v6M8 11h6"/></svg>`,
   eyeOff: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18M10.6 10.6a2.5 2.5 0 0 0 3.4 3.4M9.4 5.5A9.7 9.7 0 0 1 12 5c5 0 8.5 4.2 9.5 7a11.3 11.3 0 0 1-3.1 4.3M6.2 6.2A11.4 11.4 0 0 0 2.5 12c1 2.8 4.5 7 9.5 7 1.6 0 3.1-.4 4.4-1"/></svg>`,
   eye: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12C3.5 9.2 7 5 12 5s8.5 4.2 9.5 7c-1 2.8-4.5 7-9.5 7S3.5 14.8 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg>`,
+  cheer: `<svg class="ico-cheer-wave" viewBox="0 0 24 24" aria-hidden="true"><path d="M13.5 14.5L7 21M12.2 13.2l6.2-6.2a1.8 1.8 0 0 1 2.6 2.6l-6.2 6.2a1.8 1.8 0 0 1-2.6-2.6zM6.5 4v3M5 5.5h3M11.5 3v2M19.5 14.5h2"/></svg><svg class="ico-cheer-clap" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 11.5L6.8 8.8a1.4 1.4 0 0 1 2-2l2.7 2.7m-1.5-4.3a1.4 1.4 0 0 1 2-2l3.8 3.8M11 19.5a5.5 5.5 0 0 1-4.8-2.8l-2-3.4a1.4 1.4 0 0 1 2.4-1.4L8 14m3 5.5c3 0 5.5-2.5 5.5-5.5V9.5a1.4 1.4 0 0 0-2.8 0M17.5 4.5l1.5-1.5M20 8.5h2M14 3.5V2"/></svg><svg class="ico-cheer-jump" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6.5 10.5L12 5l5.5 5.5M7 20.5h10"/></svg><svg class="ico-cheer-sing" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v3M5.6 5.6l2.1 2.1M18.4 5.6l-2.1 2.1M12 9v12M9.5 11.5h5a1 1 0 0 1 1 1v3.5a3.5 3.5 0 0 1-7 0v-3.5a1 1 0 0 1 1-1z"/></svg>`,
   help: `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .8-1 1.7v.5M12 17h.01"/></svg>`
 };
 
@@ -384,8 +385,17 @@ ${TABS.map(([k, id], i) => `
       </section>`;
 }
 
+export function cheerFab(c) {
+  const { UI } = c;
+  return `<div class="vf-cheer-wrap">
+        <span class="vf-cheer-fx" id="venueCheerFx" aria-live="polite" hidden></span>
+        <button type="button" class="vf-cheer-btn" id="venueCheer" title="${esc(UI.cheerTip)}" aria-label="${esc(UI.cheerTip)}" hidden>${ICO.cheer}<span id="venueCheerLbl">${esc(UI.cheer)}</span></button>
+      </div>`;
+}
+
 export function bottom(c) {
   return `<div class="vf-bottom">
+      ${cheerFab(c)}
       ${caption()}
       ${actionBar(c)}
       ${sheet(c)}

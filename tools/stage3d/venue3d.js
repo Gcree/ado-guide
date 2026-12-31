@@ -31,6 +31,7 @@ import { roofY as calcRoofY } from "./roof.js";
 import { buildVenueShell } from "./shell.js";
 import { buildBoards } from "./boards.js";
 import { seatColorOf } from "./seatcolor.js";
+import { createAdoModel, ADO_EYE_HEIGHT } from "./ado-model.js";
 
 const PEN = ["#5d9dfe", "#5fd4ff", "#f2efe8", "#ff4a5a", "#ff7ab8", "#a374ff", "#ffd84a", "#4ee08a"];
 // 樓層顏色：日本的場館寫 1F–4F；臺北大巨蛋照官方分層寫 B1（下層）、L2（中層）、L3（VIP）、L4、L5（上層）
@@ -574,16 +575,15 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
       top.position.y = cg.h;
       cage.add(top);
     }
-    // 籠子裡的 Ado：動態背光光暈＋Y 軸柱狀公告板高解析剪影（附動態舞台背光勾邊，隨節奏與副歌微微律動）
+    // 籠子裡的 Ado：真實 1.62m（157cm 身高＋5cm 舞台靴）立體關節剪影模型（參考 Bad Apple!! 實拍影繪）＋動態背光光暈
     var adoGlowTex = glowSpriteTexture(), adoSilTex = silhouetteTexture();
     var adoGlow = new Sprite(new SpriteMaterial({ map: adoGlowTex, color: "#5fd4ff", transparent: true, opacity: 0.55, blending: AdditiveBlending, depthWrite: false, toneMapped: false }));
-    adoGlow.scale.set(2.8, 3.2, 1);
-    adoGlow.position.set(0, 1.25, -0.05);
+    adoGlow.scale.set(2.3, 2.5, 1);
+    adoGlow.position.set(0, 0.95, -0.18);
     cage.add(adoGlow);
-    var ado = makeSilhouetteMesh(adoSilTex, 1.0, 0.85);
-    ado.scale.set(1.25, 2.1, 1);
-    ado.position.set(0, 1.05, 0);
-    ado.renderOrder = 1;
+    var adoModel = createAdoModel({ U, rimColU, reduce });
+    var ado = adoModel.group;
+    ado.position.set(0, 0, 0);
     cage.add(ado);
     // 頭頂打下來的籠頂光錐（HDR 雙層核心＋外暈）：vT 0 是錐頂、1 是籠子地板
     var coneMat = new ShaderMaterial({
@@ -983,7 +983,8 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
       metal.emissive.copy(CAGE_BASE); metal.emissiveIntensity = 0.24;
       coneMat.uniforms.uCol.value.set("#7cc8ff"); coneMat.uniforms.uI.value = 0.22;
       adoGlow.material.color.set("#5fd4ff"); adoGlow.material.opacity = 0.45;
-      ado.position.set(0, 1.05, 0); ado.scale.set(1.25, 2.1, 1);
+      adoGlow.position.set(0, 0.95, -0.18);
+      adoModel.reset();
       const preHalo = 0.055 * (0.4 + 0.6 * led.level());
       for (const h of screenHalos) { h.mat.color.set("#3898e8"); h.mat.opacity = preHalo; }
       venueFx.update(dt, showOn, null, house);
@@ -1066,12 +1067,11 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
       h.mat.color.copy(h.isMain && vidCol.active ? vidCol.c1 : dynCol);
       h.mat.opacity = ((h.isMain ? 0.24 : 0.28) * ledLvl + hit * 0.14 + raise * 0.07 + fk * 0.12) * vLuma;
     }
+    adoModel.update(t, s, showOn);
     if (!reduce) {
-      const sway = Math.sin(s.swing * Math.PI * 0.5) * (0.06 + raise * 0.05);
-      const bob = hit * 0.055 + (s.jump || 0) * Math.abs(Math.sin(s.swing * Math.PI)) * 0.14;
-      ado.position.set(sway, 1.05 + bob, 0);
-      ado.scale.set(1.25 * (1 + hit * 0.025), 2.1 * (1 + hit * 0.03), 1);
-      adoGlow.position.set(sway, 1.25 + bob, -0.05);
+      const sway = Math.sin(s.swing * Math.PI * 0.5) * (0.045 + raise * 0.04);
+      const bob = hit * 0.026 + (s.jump || 0) * Math.abs(Math.sin(s.swing * Math.PI)) * 0.14;
+      adoGlow.position.set(sway, 0.95 + bob, -0.18);
     }
     BEAMS.update(s, {
       light: L, dt, floorY: 0, decks, apex,
@@ -1285,7 +1285,7 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
   let fly = null;
   const cageTarget = new Vector3(...targets.cage);
   // Ado 視角：眼睛在籠子正中、離籠子地板 1.5m，面向觀眾（+z）
-  const adoEye = cagePos.clone().add(new Vector3(0, 1.5, 0));
+  const adoEye = cagePos.clone().add(new Vector3(0, ADO_EYE_HEIGHT, 0));
   const HFOV_ADO = 80;
   const eyePos = () => (mode === "ado" ? adoEye.clone() : new Vector3(seat.x, seat.y + eyeH, seat.z));
   const looking = () => mode === "seat" || mode === "ado";      // 眼睛固定、拖曳轉頭的模式
@@ -1627,19 +1627,26 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
     else if (walk) stepWalk(now);
     else if (mode === "over") orbit.update();
     else if (mode === "seat" && seat && showOn && !reduce && lastShowS) {
-      // 現場手持呼吸微震＋拍點低頻震動＋噴火衝擊波（不更動使用者轉好的 yaw/pitch）
+      // 現場手持呼吸微震＋拍點低頻震動＋噴火衝擊波＋主動應援跳躍／拍手體感（不更動使用者轉好的 yaw/pitch）
       const t = now / 1000, hit = lastShowS.hit || 0, raise = lastShowS.raise || 0;
+      const ch = immersion.getCamOffset();
       const sway = Math.sin(t * 1.15) * 0.0022 + Math.sin(t * 2.7) * 0.0009;
-      const bob = Math.sin(t * 1.75) * 0.014 + hit * 0.012 + (lastShowS.jump || 0) * Math.abs(Math.sin(lastShowS.swing * Math.PI)) * 0.045;
+      const bob = Math.sin(t * 1.75) * 0.014 + hit * 0.012 + (lastShowS.jump || 0) * Math.abs(Math.sin(lastShowS.swing * Math.PI)) * 0.045 + ch.dy;
       const sh = shock > 0.01 ? shock * shock : 0;
-      const dYaw = sway + (sh ? Math.sin(t * 48) * 0.009 * sh : 0);
-      const dPitch = Math.cos(t * 0.92) * 0.0016 + hit * 0.0018 * (0.5 + raise * 0.5) + (sh ? Math.cos(t * 54) * 0.008 * sh : 0);
+      const dYaw = sway + (sh ? Math.sin(t * 48) * 0.009 * sh : 0) + ch.dYaw;
+      const dPitch = Math.cos(t * 0.92) * 0.0016 + hit * 0.0018 * (0.5 + raise * 0.5) + (sh ? Math.cos(t * 54) * 0.008 * sh : 0) + ch.dPitch;
       applySeatCam(bob, dYaw, dPitch);
       handheldWasOn = true;
     } else if (handheldWasOn && mode === "seat" && seat && !fly && !walk) {
       // showOn 關閉時立刻歸零手持偏移，避免殘留約 1.5 秒直到場燈亮完
       handheldWasOn = false;
       applySeatCam();
+    }
+    // 俯瞰／Ado 視角按應援時，自己座位的光柱也跟著脈衝發亮
+    if (pin.visible) {
+      const ce = immersion.cheerEnergy();
+      const sc = 1 + ce * 0.45;
+      pin.scale.set(sc, 1 + ce * 0.25, sc);
     }
     U.uHdr.value = 0;                                             // 觀眾轉播（IMAG）畫在 8-bit SDR target，避免 HDR 裁切與重複壓暗
     led.render(camera, container.clientHeight * pixelRatio, Math.min(100, Math.max(0, rawDt)), now);   // 觀眾鏡頭（有需要才畫）
@@ -1892,6 +1899,7 @@ export function createVenue3D(container, { venue, prod, seats, targets, heights,
     setSideSong: o => led.setSong(o),
     setSideInfo: o => led.setInfo(o),
     fire() { fireAt = lastT > 0 ? lastT : performance.now() / 1000; fireAge = 0.02; shock = 1; venueFx.triggerWater(); immersion.launchConfetti(); },
+    cheer: (action, opts) => immersion.cheer(action, opts),
     pump: () => immersion.pump(),
     confetti: () => immersion.launchConfetti(),
     resize,
@@ -2213,8 +2221,8 @@ function lyricsTexture(aspect) {
 }
 
 function silhouetteTexture() {
-  const [c, g] = canvas(256, 432);
-  drawSilhouette(g, 128, 20, 400, "#020308");
+  const [c, g] = canvas(512, 768);
+  drawSilhouette(g, 256, 36, 704, "#020308");
   const tex = new CanvasTexture(c);
   tex.colorSpace = SRGBColorSpace;
   return tex;
@@ -2379,28 +2387,109 @@ function bandSilhouetteTexture(role) {
   return tex;
 }
 
-// 人形剪影：頭、長髮、一手舉麥克風、長外套下擺
+// Ado 招牌全身剪影（參考《Bad Apple!!》實拍影繪 sm47153146：過肩直長髮、俐落肩線 A 字及膝長大衣、露出雙腿寬褲與粗跟靴、右手持麥就口、左手曲肘留白）
 function drawSilhouette(g, cx, top, h, color) {
   const u = h / 100;
+  const x = v => cx + v * u, y = v => top + v * u;
   g.fillStyle = color;
-  g.beginPath(); g.ellipse(cx, top + 9 * u, 6.5 * u, 8 * u, 0, 0, Math.PI * 2); g.fill();
+  g.strokeStyle = color;
+  g.lineJoin = "round";
+  g.lineCap = "round";
+
+  // 頭型（微 3/4 側臉＋瀏海輪廓，7.1 頭身）
   g.beginPath();
-  g.moveTo(cx - 7 * u, top + 8 * u);
-  g.quadraticCurveTo(cx - 10 * u, top + 26 * u, cx - 8 * u, top + 30 * u);
-  g.lineTo(cx + 8 * u, top + 30 * u);
-  g.quadraticCurveTo(cx + 10 * u, top + 26 * u, cx + 7 * u, top + 8 * u);
+  g.ellipse(x(1.0), y(6.8), 5.0 * u, 6.4 * u, 0.08, 0, Math.PI * 2);
   g.fill();
+  // 細頸
+  g.fillRect(x(-2.4), y(11.8), 5.0 * u, 5.2 * u);
+
+  // 過肩柔順長直髮（從頭頂圓弧自然順流至肩胛後方）
   g.beginPath();
-  g.moveTo(cx - 12 * u, top + 22 * u);
-  g.lineTo(cx + 12 * u, top + 22 * u);
-  g.lineTo(cx + 9 * u, top + 52 * u);
-  g.lineTo(cx + 19 * u, top + 98 * u);
-  g.lineTo(cx - 19 * u, top + 98 * u);
-  g.lineTo(cx - 9 * u, top + 52 * u);
-  g.closePath(); g.fill();
-  g.lineWidth = 5 * u; g.lineCap = "round"; g.strokeStyle = color;
-  g.beginPath(); g.moveTo(cx - 11 * u, top + 24 * u); g.lineTo(cx - 15 * u, top + 42 * u); g.lineTo(cx - 13 * u, top + 58 * u); g.stroke();
-  g.beginPath(); g.moveTo(cx + 11 * u, top + 24 * u); g.lineTo(cx + 15 * u, top + 34 * u); g.lineTo(cx + 7 * u, top + 15 * u); g.stroke();
-  g.lineWidth = 3 * u;
-  g.beginPath(); g.moveTo(cx + 7 * u, top + 15 * u); g.lineTo(cx + 4 * u, top + 11 * u); g.stroke();
+  g.moveTo(x(-4.2), y(3.6));
+  g.bezierCurveTo(x(-8.8), y(8.5), x(-10.5), y(18.5), x(-11.8), y(24.5));
+  g.lineTo(x(-4.5), y(24.5));
+  g.lineTo(x(4.2), y(19.5));
+  g.bezierCurveTo(x(6.2), y(13.0), x(6.8), y(6.5), x(4.2), y(2.4));
+  g.bezierCurveTo(x(1.2), y(-0.4), x(-2.2), y(0.4), x(-4.2), y(3.6));
+  g.closePath();
+  g.fill();
+
+  // 俐落修身 A 字及膝長大衣（肩線清晰、收腰、於 72% 身高處俐落收擺）
+  g.beginPath();
+  g.moveTo(x(-9.8), y(17.4));
+  g.lineTo(x(-3.5), y(15.6));
+  g.lineTo(x(3.8), y(15.6));
+  g.lineTo(x(9.4), y(17.6));
+  g.lineTo(x(8.6), y(35.0));
+  g.quadraticCurveTo(x(12.2), y(53.0), x(15.4), y(72.0));
+  g.quadraticCurveTo(x(0.0), y(73.6), x(-15.6), y(72.2));
+  g.quadraticCurveTo(x(-11.8), y(53.0), x(-8.8), y(35.0));
+  g.closePath();
+  g.fill();
+
+  // 大衣下擺露出的雙腿寬褲（微開自信站姿，左右腿間留清晰空隙）
+  // 左腿（微往前站）
+  g.beginPath();
+  g.moveTo(x(-10.5), y(70.5));
+  g.lineTo(x(-2.4), y(70.5));
+  g.lineTo(x(-4.0), y(94.0));
+  g.lineTo(x(-12.6), y(94.2));
+  g.closePath();
+  g.fill();
+  // 右腿（微往後微張）
+  g.beginPath();
+  g.moveTo(x(2.2), y(70.5));
+  g.lineTo(x(10.0), y(70.5));
+  g.lineTo(x(12.4), y(93.5));
+  g.lineTo(x(4.4), y(93.5));
+  g.closePath();
+  g.fill();
+
+  // 5cm 粗跟舞台靴（左前腳厚底靴、右後腳可見明顯鞋跟足弓線條）
+  g.beginPath();
+  g.moveTo(x(-12.2), y(93.5));
+  g.lineTo(x(-4.6), y(93.5));
+  g.lineTo(x(-3.2), y(98.2));
+  g.lineTo(x(-5.4), y(99.6));
+  g.lineTo(x(-13.2), y(99.4));
+  g.lineTo(x(-13.0), y(97.0));
+  g.closePath();
+  g.fill();
+
+  g.beginPath();
+  g.moveTo(x(4.6), y(93.0));
+  g.lineTo(x(11.8), y(93.0));
+  g.lineTo(x(15.6), y(98.0));
+  g.lineTo(x(14.8), y(99.6));
+  g.lineTo(x(9.4), y(99.5));
+  g.lineTo(x(8.2), y(97.4));
+  g.lineTo(x(6.8), y(97.4));
+  g.lineTo(x(6.4), y(99.6));
+  g.lineTo(x(4.2), y(99.6));
+  g.closePath();
+  g.fill();
+
+  // 左手（曲肘微靠腰側，保留 Bad Apple!! 經典腰間三角形負空間）
+  g.lineWidth = 4.2 * u;
+  g.beginPath();
+  g.moveTo(x(-9.2), y(19.0));
+  g.lineTo(x(-13.8), y(33.5));
+  g.lineTo(x(-8.8), y(43.5));
+  g.stroke();
+
+  // 右手（舉手持無線動圈麥克風就口演唱）
+  g.beginPath();
+  g.moveTo(x(8.8), y(19.0));
+  g.lineTo(x(14.2), y(30.5));
+  g.lineTo(x(17.8), y(17.8));
+  g.stroke();
+  // 無線麥克風（水平伸向口部，含清晰圓形收音網頭）
+  g.lineWidth = 1.9 * u;
+  g.beginPath();
+  g.moveTo(x(20.6), y(15.0));
+  g.lineTo(x(10.6), y(14.4));
+  g.stroke();
+  g.beginPath();
+  g.arc(x(9.8), y(14.3), 1.9 * u, 0, Math.PI * 2);
+  g.fill();
 }

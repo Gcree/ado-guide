@@ -147,3 +147,24 @@ test("給燈光的訊號：小節第幾拍、第一拍、拍內進度、一拍�
   const free = SHOW.createShow({ ballad: true, lines: [{ time: 0, jp: "a" }] }).step(1, false, .016);
   assert.deepEqual([free.bar, free.down, free.beatF, free.beatP, free.ballad, free.playing], [0, false, 0, 0, true, false]);
 });
+
+test("單鈕自動應援辨識：完全依曲目應援標示執行，未播歌或無標記一律維持揮手燈（不隨意拍手或跳躍）", () => {
+  // 播歌中：對應各類逐句應援標示
+  assert.deepEqual(SHOW.resolveCheer({ playing: true, cue: "clap", now: 1000, taps: [1000] }), { action: "clap", sub: "clap", source: "song", streak: 1 });
+  assert.deepEqual(SHOW.resolveCheer({ playing: true, cue: "clap", offbeat: true, now: 1000, taps: [1000] }), { action: "clap", sub: "offbeat", source: "song", streak: 1 });
+  assert.equal(SHOW.resolveCheer({ playing: true, cue: "jump", now: 1000, taps: [1000] }).action, "jump");
+  assert.equal(SHOW.resolveCheer({ playing: true, cue: "sing", now: 1000, taps: [1000] }).action, "raise");
+  assert.equal(SHOW.resolveCheer({ playing: true, cue: "call", now: 1000, taps: [1000] }).action, "call");
+  assert.equal(SHOW.resolveCheer({ playing: true, cue: "sway", now: 1000, taps: [1000] }).action, "sway");
+  assert.equal(SHOW.resolveCheer({ playing: true, cue: "listen", now: 1000, taps: [1000] }).action, "sway");
+  assert.equal(SHOW.resolveCheer({ playing: true, cue: "wave", now: 1000, taps: [1000] }).action, "wave");
+  assert.equal(SHOW.resolveCheer({ playing: true, cue: "wave", climax: true, now: 1900, taps: [1000, 1300, 1600, 1900] }).action, "wave");
+  assert.equal(SHOW.resolveCheer({ playing: true, cue: "free", climax: true, now: 1900, taps: [1000, 1300, 1600, 1900] }).action, "wave");
+
+  // 未播歌：不論單按、快節奏連按或長按，一律維持揮手燈，不隨便跳起來或拍手
+  assert.equal(SHOW.resolveCheer({ playing: false, now: 1000, taps: [1000] }).action, "wave");
+  assert.equal(SHOW.resolveCheer({ playing: false, now: 1300, taps: [1000, 1300] }).action, "wave");
+  assert.equal(SHOW.resolveCheer({ playing: false, now: 1600, taps: [1000, 1300, 1600] }).action, "wave");
+  assert.equal(SHOW.resolveCheer({ playing: false, now: 1900, taps: [1000, 1300, 1600, 1900] }).action, "wave");
+  assert.equal(SHOW.resolveCheer({ playing: false, hold: true, now: 1900, taps: [1000, 1300, 1600, 1900] }).action, "wave");
+});
