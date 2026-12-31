@@ -44,13 +44,14 @@
       const wrap = o => ((o % N) + N * 1.5) % N - N / 2;
       const cur = () => ((Math.round(tw ? tw.to : t) % N) + N) % N;
 
-      // 縮圖先用中尺寸（快），靠近中間才換高解析；YouTube 沒有高解析時回 120×90 的灰圖，就留在中尺寸
+      // 縮圖先用中尺寸 WebP（快、體積省約 40%），靠近中間才換高解析 WebP；YouTube 沒有高解析時回 120×90 的灰圖，就留在中尺寸
+      const isBot = /Googlebot|Google-InspectionTool|Storebot-Google|AdsBot-Google|Mediapartners-Google|bingbot|Applebot|YandexBot|DuckDuckBot|Baiduspider/i.test(navigator.userAgent || "");
       const hiRes = li => {
-        if (li._hi) return;
+        if (li._hi || isBot) return;
         li._hi = true;
         const probe = new Image();
         probe.onload = () => { if (probe.naturalWidth >= 200) li.querySelector("img").src = probe.src; };
-        probe.src = `https://i.ytimg.com/vi/${li._song.yt}/maxresdefault.jpg`;
+        probe.src = `https://i.ytimg.com/vi_webp/${li._song.yt}/maxresdefault.webp`;
       };
       function build() {
         picks = [...POOL].sort(() => Math.random() - .5).slice(0, N);
@@ -60,7 +61,8 @@
           li.className = "glass-card";
           li.setAttribute("aria-roledescription", T("投影片"));
           li.setAttribute("aria-label", T("第 {0}／{1} 首", i + 1, N));
-          li.innerHTML = `<a href="song/${s.id}/" data-glass="${s.id}" draggable="false" aria-label="${esc(T("{0}，打開應援頁", s.ja))}"><img src="https://i.ytimg.com/vi/${s.yt}/mqdefault.jpg" alt="" decoding="async" draggable="false"><span class="glass-sheen" aria-hidden="true"></span></a>`;
+          const imgAttrs = i === 0 ? ' fetchpriority="high"' : (i >= 3 && i <= N - 3 ? ' loading="lazy"' : "");
+          li.innerHTML = `<a href="song/${s.id}/" data-glass="${s.id}" draggable="false" aria-label="${esc(T("{0}，打開應援頁", s.ja))}"><img src="https://i.ytimg.com/vi_webp/${s.yt}/mqdefault.webp" alt="" width="320" height="180" decoding="async"${imgAttrs} draggable="false"><span class="glass-sheen" aria-hidden="true"></span></a>`;
           li._song = s;
           li._a = li.firstElementChild;
           li._img = li._a.firstElementChild;
@@ -122,7 +124,8 @@
           }
           li.style.setProperty("--sheen", (d * .7).toFixed(3));
           li.classList.toggle("is-on", a < .2);
-          if (a < 2.2) hiRes(li);
+          // 手機版（卡片 ≤ 200px）只升正中間那張高解析，桌面版升正中間與相鄰未模糊的卡片
+          if (a < (card <= 200 ? .5 : 1.2)) hiRes(li);
         });
       }
       const syncGoWidth = () => {

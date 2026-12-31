@@ -153,7 +153,10 @@ const songUpdated = id => {
   const base = (SONG_DATES && SONG_DATES[id]) || UPDATED;
   return STARTER_GUIDE_NOTES[id] && STARTER_GUIDE_UPDATED > base ? STARTER_GUIDE_UPDATED : base;
 };
-const guideUpdatedOf = lang => [GUIDE.updated, ...indexableSongsOf(lang).map(s => songUpdated(s.id))].filter(Boolean).sort().pop();
+const songsUpdatedOf = lang => indexableSongsOf(lang).map(s => songUpdated(s.id)).filter(Boolean).sort().pop() || UPDATED;
+const guideUpdatedOf = lang => [GUIDE.updated, songsUpdatedOf(lang)].filter(Boolean).sort().pop() || UPDATED;
+const ACTIVE_TOUR_UPDATED = TOURS.filter(t => t.active).map(t => t.updated).filter(Boolean).sort().pop();
+const homeUpdatedOf = lang => [guideUpdatedOf(lang), ACTIVE_TOUR_UPDATED, VENUE_LIST_UPDATED].filter(Boolean).sort().pop() || UPDATED;
 
 // Ado 本人：維基百科與 Wikidata 讓搜尋引擎、AI 確定是哪一位 Ado（同名的人很多）
 const ADO = {
@@ -254,7 +257,7 @@ function renderLang(L) {
 
   const homeHtml = renderHomeAndSongsPages({
     L, T, tpl, up, home, GC, arrowIco, helpers,
-    SITE, THREADS, INSTAGRAM, GSC_VERIFY, UPDATED, ADO,
+    SITE, THREADS, INSTAGRAM, GSC_VERIFY, UPDATED, homeUpdatedOf, songsUpdatedOf, ADO,
     SONGS, SONG_BY_ID, TOURS, PEN, PENC, PEN_ORDER, ACT_MAP,
     FREQ_1, FREQ_2, FREQ_3, STARTERS, FREQ_ALL_CNT, LATEST,
     LIVE_ALL_CNT, LIVE_VID_CNT, LIVE_AUD_CNT,
@@ -315,7 +318,7 @@ for (const [code, text] of Object.entries(i18nFiles)) write(`i18n/${code}.js`, t
 
 writeSitemapAnd404({
   SITE, UPDATED, urls, SONG_BY_ID, TOUR_BY_ID, VENUE_BY_ID, VENUE_SETUP_BY_ID, VENUE_LIST_UPDATED,
-  songUpdated, guideUpdatedOf, isIndexable, isVenueIndexable, write
+  songUpdated, guideUpdatedOf, songsUpdatedOf, homeUpdatedOf, isIndexable, isVenueIndexable, write
 });
 write("llms.txt", generateLlmsTxt({ SITE, SONGS, GUIDE, TOURS, ACT_MAP, penOf }));
 write("llms-full.txt", generateLlmsFullTxt({ SITE, SONGS, LYRICS_BY_ID, ACT_MAP, fmt, penOf }));

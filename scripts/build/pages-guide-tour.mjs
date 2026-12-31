@@ -1,7 +1,7 @@
 // 演唱會新手攻略（guide/）與巡演專頁（tour/<id>/）靜態頁面產生
 import { mustReplace } from "./assets.mjs";
 import { htmlLang } from "./i18n.mjs";
-import { hasLive, json, namePart, songTitle, thumbSrc } from "./pages-song.mjs";
+import { hasLive, json, namePart, songTitle, thumbWebpSrc } from "./pages-song.mjs";
 
 // 新手須知的線條圖示（24×24、只描邊；顏色、粗細由 CSS 給）：首頁「新手須知」那塊和新手須知頁共用
 export const GUIDE_ICONS = {
@@ -191,7 +191,7 @@ export function renderTourPages({
     // 這台裝置練過的歌（主站記的練習次數）由頁面腳本加 .is-played，封面右上角打勾
     const tourTile = (s, badge = "") => {
       const glow = tileGlow(s);
-      const cover = thumbSrc(s, true) ? `<img class="thumb" src="${thumbSrc(s, true)}" alt="" width="480" height="360" decoding="async" loading="lazy">` : thumbHtml(s, 480, 360, true);
+      const cover = thumbWebpSrc(s, true) ? `<img class="thumb" src="${thumbWebpSrc(s, true)}" alt="" width="480" height="360" decoding="async" loading="lazy">` : thumbHtml(s, 480, 360, true);
       const tagList = [badge ? `<span class="tier-tag is-t1">${esc(badge)}</span>` : "", s.orig ? `<span class="orig-tag">${esc(T("參考原曲"))}</span>` : ""].filter(Boolean).join("");
       const tags = tagList ? `<span class="cover-tags">${tagList}</span>` : "";
       const acts = `${actIcons(s)}${s.free ? `<span class="free">${T("自由搖")}</span>` : ""}`;
@@ -229,8 +229,8 @@ export function renderTourPages({
     const outArrow = svgIco('<path d="M8 16l8-8M10 8h6v6"/>', "wu-go");
     const warmRow = (s, badge) => {
       const no = ++warmNo, p = sharedPenOf(s, PEN, T);
-      const thumb = thumbSrc(s) ? `<img class="wu-thumb" src="${thumbSrc(s)}" alt="" width="320" height="180" loading="lazy" decoding="async">` : `<span class="wu-thumb is-ph" aria-hidden="true"></span>`;
-      return `<li class="wu-li" data-song="${s.id}"><a class="wu-row" href="song/${s.id}/" data-id="${s.id}" data-n="${no}"${thumbSrc(s) ? ` data-thumb="${thumbSrc(s)}"` : ""} data-cols="${p.cols.join(",")}" data-glow="${esc(p.shortText)}" style="--rc:${p.cols[0]}"><span class="wu-no">${pad2(no)}</span>${thumb}<span class="wu-t" lang="ja">${esc(s.ja)}</span><span class="wu-meta"><span class="wu-sub">${esc(subOf(s))}</span>${s.orig ? `<span class="orig-tag">${esc(T("參考原曲"))}</span>` : ""}${badge ? `<span class="tier-tag is-t1">${esc(badge)}</span>` : ""}</span><span class="wu-pen">${penDots(s)}</span><span class="wu-check" aria-hidden="true">${svgIco('<path d="M5 12.5l4.5 4.5L19 7.5"/>')}</span>${outArrow}</a>${pvBtn(s, "pv-btn-row")}</li>`;
+      const thumb = thumbWebpSrc(s) ? `<img class="wu-thumb" src="${thumbWebpSrc(s)}" alt="" width="320" height="180" loading="lazy" decoding="async">` : `<span class="wu-thumb is-ph" aria-hidden="true"></span>`;
+      return `<li class="wu-li" data-song="${s.id}"><a class="wu-row" href="song/${s.id}/" data-id="${s.id}" data-n="${no}"${thumbWebpSrc(s) ? ` data-thumb="${thumbWebpSrc(s)}"` : ""} data-cols="${p.cols.join(",")}" data-glow="${esc(p.shortText)}" style="--rc:${p.cols[0]}"><span class="wu-no">${pad2(no)}</span>${thumb}<span class="wu-t" lang="ja">${esc(s.ja)}</span><span class="wu-meta"><span class="wu-sub">${esc(subOf(s))}</span>${s.orig ? `<span class="orig-tag">${esc(T("參考原曲"))}</span>` : ""}${badge ? `<span class="tier-tag is-t1">${esc(badge)}</span>` : ""}</span><span class="wu-pen">${penDots(s)}</span><span class="wu-check" aria-hidden="true">${svgIco('<path d="M5 12.5l4.5 4.5L19 7.5"/>')}</span>${outArrow}</a>${pvBtn(s, "pv-btn-row")}</li>`;
     };
     const blocksHtml = (tour.groups || []).map((g, gi) => {
       const ordered = groupOrdered[gi];
@@ -516,12 +516,12 @@ export function renderTourPages({
 
     // 主視覺：滿版的暗舞台（不分深淺色），頂欄蓋在上面。三道聚光燈慢慢搖；中間是 MV 封面排成的一圈彎曲卡片，自己慢慢轉，
     // 可以拖曳：左右甩是轉圈、上下甩是整圈翻滾，放手後慢慢回到原本的角度繼續轉；點一張封面進那首歌。往下捲時整圈往後翻倒
-    const ringBase = (tour.hero && tour.hero.length ? tour.hero.map(id => SONG_BY_ID.get(id)) : uniqueTourSongs).filter(s => s && thumbSrc(s, true)).slice(0, 12);
+    const ringBase = (tour.hero && tour.hero.length ? tour.hero.map(id => SONG_BY_ID.get(id)) : uniqueTourSongs).filter(s => s && thumbWebpSrc(s, true)).slice(0, 12);
     // 少於 10 首就重複排滿一圈（太少張圈會破）
     const ringSongs = ringBase.length && ringBase.length < 10 ? Array.from({ length: 10 }, (_, i) => ringBase[i % ringBase.length]) : ringBase;
     // 每張卡切成 5 條直條，各自轉一個角度貼在圓柱上，看起來就是彎的；正反面都有圖（反面暗一點），翻滾到背面也好看
     const RING_STRIPS = 5;
-    const ringHtml = ringSongs.map((s, i) => `<a class="tb-card" href="song/${s.id}/" tabindex="-1" draggable="false" style="--i:${i};--img:url(${thumbSrc(s, true)});--glow:${tileGlow(s) || "var(--ta)"}">${Array.from({ length: RING_STRIPS }, (_, k) => `<i style="--k:${k}"></i>`).join("")}</a>`).join("");
+    const ringHtml = ringSongs.map((s, i) => `<a class="tb-card" href="song/${s.id}/" tabindex="-1" draggable="false" style="--i:${i};--img:url(${thumbWebpSrc(s, true)});--glow:${tileGlow(s) || "var(--ta)"}">${Array.from({ length: RING_STRIPS }, (_, k) => `<i style="--k:${k}"></i>`).join("")}</a>`).join("");
     const theme = tour.theme || {};
     const themeStyle = `--ta:${theme.a || "#3d8bff"};--tb:${theme.b || "#ff5c9a"}`;
 
@@ -622,8 +622,8 @@ export function renderTourPages({
     const wishRow = (e, i) => {
       const lab = `EN${i + 1}`, s = e.song, p = sharedPenOf(s, PEN, T);
       const sub = e.note || (s ? subOf(s) : UI.notOnSite);
-      const attrs = `data-n="${lab}"${s && thumbSrc(s) ? ` data-thumb="${thumbSrc(s)}"` : ""} data-cols="${p.cols.join(",")}" data-glow="${esc(p.shortText)}" style="--rc:${p.cols[0]}"`;
-      const thumb = s && s.yt ? `<img class="wu-thumb" src="https://i.ytimg.com/vi/${s.yt}/mqdefault.jpg" alt="" width="320" height="180" loading="lazy" decoding="async">` : `<span class="wu-thumb is-ph" aria-hidden="true"></span>`;
+      const attrs = `data-n="${lab}"${s && thumbWebpSrc(s) ? ` data-thumb="${thumbWebpSrc(s)}"` : ""} data-cols="${p.cols.join(",")}" data-glow="${esc(p.shortText)}" style="--rc:${p.cols[0]}"`;
+      const thumb = s && s.yt ? `<img class="wu-thumb" src="https://i.ytimg.com/vi_webp/${s.yt}/mqdefault.webp" alt="" width="320" height="180" loading="lazy" decoding="async">` : `<span class="wu-thumb is-ph" aria-hidden="true"></span>`;
       const inner = `<span class="wu-no">${lab}</span>${thumb}<span class="wu-t" lang="ja">${esc(s ? s.ja : e.text)}</span><span class="wu-meta"><span class="wu-sub">${esc(sub)}</span></span><span class="wu-pen">${s ? penDots(s) : ""}</span>`;
       if (!s) return `<li class="wu-li"><span class="wu-row tour-wish-card is-plain" data-wish-text="${esc(e.text)}" ${attrs}>${inner}</span></li>`;
       return `<li class="wu-li" data-song="${s.id}"><a class="wu-row tour-wish-card" href="song/${s.id}/" data-wish-id="${s.id}" ${attrs}>${inner}<span class="wu-check" aria-hidden="true">${svgIco('<path d="M5 12.5l4.5 4.5L19 7.5"/>')}</span>${outArrow}</a>${pvBtn(s, "pv-btn-row")}</li>`;

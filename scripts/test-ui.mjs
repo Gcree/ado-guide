@@ -918,8 +918,10 @@ checkSync("建置產物檢查：多語 manifest、字型剝離、karaoke JSON、
   assert.ok(htmlFiles.length > 0, "dist/ 應該包含建置好的 HTML 檔");
   for (const f of htmlFiles) {
     const html = fs.readFileSync(f, "utf8");
-    assert.equal(/ytimg\.com\/vi\/\//.test(html), false, `${path.relative(dir, f)} 不應含 ytimg.com/vi//`);
-    assert.equal(/watch\?v=(?:["'&<\s]|$)/.test(html), false, `${path.relative(dir, f)} 不應含空的 watch?v= 連結`);
+    const rel = path.relative(dir, f);
+    assert.equal(/ytimg\.com\/vi(?:_webp)?\/\//.test(html), false, `${rel} 不應含空的 ytimg 縮圖路徑`);
+    assert.equal(/watch\?v=(?:["'&<\s]|$)/.test(html), false, `${rel} 不應含空的 watch?v= 連結`);
+    assert.equal(/<html[^>]*\s\$1(?:\s|>)/.test(html), false, `${rel} 的 <html> 不應殘留字面 $1`);
   }
 
   // SEO 檢查：hold / upcoming 頁標 noindex 並移出 sitemap；歌曲頁不輸出不可見 FAQPage、不夾帶首頁文案、含 MV 專屬 og:image、英文 CJK 歌名退回羅馬拼音
@@ -944,6 +946,14 @@ checkSync("建置產物檢查：多語 manifest、字型剝離、karaoke JSON、
 
   const homeZhHtml = fs.readFileSync(path.join(dir, "index.html"), "utf8");
   assert.equal(homeZhHtml.includes('"@type":"FAQPage"'), true, "首頁有可見 FAQ，應保留 FAQPage JSON-LD");
+  for (const [label, h] of [["index.html", homeZhHtml], ["songs/index.html", songsZhHtml], ["song/show/index.html", showSongHtml]]) {
+    assert.match(h, /<html[^>]*data-share-card="[^"]+"[^>]*data-pip-js="[^"]+"[^>]*data-penlight-js="[^"]+"/, `${label} 應保留 data-share-card 與延遲載入屬性`);
+  }
+  assert.match(homeZhHtml, /i\.ytimg\.com\/vi_webp\/[^"]+\/mqdefault\.webp/, "首頁入口卡縮圖應使用 WebP");
+  assert.match(songsZhHtml, /id="paperFlat"[^>]*><img[^>]*i\.ytimg\.com\/vi_webp\/[^"]+\/mqdefault\.webp/, "歌曲練習頁首屏預設圖應使用 WebP");
+  const venueListHtml = fs.readFileSync(path.join(dir, "venue/index.html"), "utf8");
+  assert.match(venueListHtml, /<h1[^>]*>沉浸導覽[^<]*<\/h1>/, "場館列表頁 h1 應對應頁面主題而非單一場館名");
+  assert.equal((venueListHtml.match(/<h1[ >]/g) || []).length, 1, "場館列表頁只有一個 h1");
 
   for (const rel of ["song/renaesaiban/index.html", "en/song/renaesaiban/index.html", "jp/song/renaesaiban/index.html", "song/gerende/index.html"]) {
     const h = fs.readFileSync(path.join(dir, rel), "utf8");
@@ -1131,7 +1141,7 @@ await test("預留曲目（#gerende）：顯示 #vstatus、#cardYt 不含 watch?
   assert.equal((await page.textContent("#cardYt")).trim(), "尚未公開");
   assert.equal(await page.isDisabled("#toolLoop"), true, "沒有歌詞的預留曲目應停用重複這句");
   const badImgs = await page.evaluate(() =>
-    [...document.querySelectorAll("img[src]")].map(i => i.getAttribute("src")).filter(s => /ytimg\.com\/vi\/\//.test(s || ""))
+    [...document.querySelectorAll("img[src]")].map(i => i.getAttribute("src")).filter(s => /ytimg\.com\/vi(?:_webp)?\/\//.test(s || ""))
   );
   assert.deepEqual(badImgs, [], "不應出現 https://i.ytimg.com/vi// 圖片網址");
 });
@@ -1294,7 +1304,7 @@ await test("巡演專頁（tour/utattemita-2027/）：首頁橫幅導流、倒�
   // 滑鼠指到別首：那首亮起來、MV 封面跟著游標出來
   await page.hover('#group-album-1 .wu-row[data-id="aishite"] .wu-t');
   await page.waitForFunction(() => document.querySelector("#tourWarm .wu-li.is-on")?.dataset.song === "aishite" && document.querySelector(".wu-peek").classList.contains("is-show"));
-  assert.match(await page.getAttribute(".wu-peek img", "src"), /i\.ytimg\.com\/vi\/.+\/mqdefault\.jpg/, "封面應是那首的 MV 縮圖");
+  assert.match(await page.getAttribute(".wu-peek img", "src"), /i\.ytimg\.com\/vi(?:_webp)?\/.+\/mqdefault\.(?:jpg|webp)/, "封面應是那首的 MV 縮圖");
   await page.mouse.move(5, 5);
   // 主視覺往下捲會內縮（--hp > 0）
   assert.ok(await page.evaluate(() => parseFloat(document.querySelector(".tour-hero-band").style.getPropertyValue("--hp")) > .9), "捲過主視覺後應內縮完");
@@ -1924,11 +1934,11 @@ await test("首頁訪客人數徽章：未設端點隱藏、有端點首次 POST
   await page.goto(BASE);
   assert.equal(await page.getAttribute("#heroVisit", "hidden"), "", "離線／無快取時應維持 hidden");
 
-  // 模擬實際對 https://ado.kuti.cc/api/visit 呼叫（預設 index.html 已設定該端點）
+  // 模擬實際對 Worker 端點呼叫（預設 index.html 已設定該端點）
   let postHits = 0;
   let getHits = 0;
   let remoteCount = 1234;
-  await ctx.route("https://ado.kuti.cc/api/visit*", async route => {
+  await ctx.route("https://ado-visits.kuti36.workers.dev/api/visit*", async route => {
     const m = route.request().method();
     if (m === "POST") postHits++;
     if (m === "GET") getHits++;

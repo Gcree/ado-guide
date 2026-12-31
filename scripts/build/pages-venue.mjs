@@ -549,8 +549,10 @@ export function renderVenueListPage({
   const heroDataJson = JSON.stringify(heroInfos).replace(/</g, "\\u003c");
   const heroCountStr = `01 / ${String(heroInfos.length).padStart(2, "0")}`;
 
+  const pageH1Text = VC.listTitle.split(/[｜|]/)[0].trim() || VC.listH1;
   const listMain = `<main class="col venue-main venue-list-main" id="main">
-      <section class="stage-hero venue-hero" aria-labelledby="venueListH">
+      <section class="stage-hero venue-hero" aria-labelledby="venuePageH">
+        <h1 class="sr-only" id="venuePageH">${esc(pageH1Text)}</h1>
         <div class="stage-band venue-band is-intro" id="venueStage" data-venue="${esc(firstInfo.id)}">
           <div class="vh-atmos" aria-hidden="true">
             <div class="vh-grid"></div>
@@ -577,7 +579,7 @@ export function renderVenueListPage({
 
           <div class="vh-copy">
             <p class="vh-kicker" id="vhKicker">${esc(firstInfo.kicker)}</p>
-            <h1 class="vh-title" id="venueListH">${esc(firstInfo.name)}</h1>
+            <h2 class="vh-title" id="venueListH">${esc(firstInfo.name)}</h2>
             <p class="vh-lead" id="vhLead">${esc(firstInfo.lead)}</p>
             <a class="vh-cta" id="vhCta" href="venue/${esc(firstInfo.id)}/">${esc(VC.heroCta)}</a>
           </div>

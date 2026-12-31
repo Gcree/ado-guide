@@ -122,26 +122,48 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="dns-prefetch" href="https://www.youtube.com">
 <link rel="dns-prefetch" href="https://i.ytimg.com">
-<!-- 全球訪客計數器端點（Cloudflare Worker，設定見 tools/visitor-worker/README.md；留空則不顯示訪客徽章） -->
-<meta name="ado-visit-api" content="https://ado.kuti.cc/api/visit">
+<!-- 全球訪客計數器端點（Cloudflare Worker，ado.kuti.cc 為 DNS-only 直連 GitHub Pages，改走 workers.dev 避免同源 405） -->
+<meta name="ado-visit-api" content="https://ado-visits.kuti36.workers.dev/api/visit">
 <!-- build:seo（scripts/build.mjs 在這裡放網址、分享圖與結構化資料） -->
 <!-- fonts:tw:start -->
-<link rel="preconnect" href="https://font.emtech.cc">
-<link rel="preconnect" href="https://font.emtech.cc" crossorigin>
-<!-- 只載入實際用到的字重；整包網址會再用 @import 串 4 個檔，包含用不到的 100。
-     不載 800：它的字型片段約 260 KiB，font-weight: 800 的地方會自動改用 700 -->
-<link rel="stylesheet" href="https://font.emtech.cc/css/LINESeedTW/400" crossorigin media="print" onload="this.media='all'">
-<link rel="stylesheet" href="https://font.emtech.cc/css/LINESeedTW/700" crossorigin media="print" onload="this.media='all'">
+<!-- 繁中品牌字型 LINESeedTW（font.emtech.cc 單頁約 2.3 MB／33 請求）：僅桌面版非同步載入，手機版沿用系統繁中字型，大幅縮減行動端傳輸量與 LCP -->
+<script>
+  if (matchMedia("(min-width: 769px)").matches) {
+    ["400", "700"].forEach(function (w) {
+      var l = document.createElement("link");
+      l.rel = "stylesheet";
+      l.href = "https://font.emtech.cc/css/LINESeedTW/" + w;
+      l.crossOrigin = "anonymous";
+      l.media = "print";
+      l.onload = function () { this.media = "all"; };
+      document.head.appendChild(l);
+    });
+  }
+</script>
 <noscript>
-  <link rel="stylesheet" href="https://font.emtech.cc/css/LINESeedTW/400" crossorigin>
-  <link rel="stylesheet" href="https://font.emtech.cc/css/LINESeedTW/700" crossorigin>
+  <link rel="stylesheet" href="https://font.emtech.cc/css/LINESeedTW/400" crossorigin media="screen and (min-width: 769px)">
+  <link rel="stylesheet" href="https://font.emtech.cc/css/LINESeedTW/700" crossorigin media="screen and (min-width: 769px)">
 </noscript>
 <!-- fonts:tw:end -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<!-- Google Fonts 的 CSS 很大（約 217 KiB）：改成先不擋畫面，載完再套用（media=print 換成 all）；沒開 JS 時由 noscript 照常載入 -->
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=LINE+Seed+JP:wght@400;700&display=swap" crossorigin media="print" onload="this.media='all'">
-<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=LINE+Seed+JP:wght@400;700&display=swap" crossorigin></noscript>
+<!-- 行動端僅載輕量拉丁字型 Inter（避免 LINE Seed JP 備援接管繁中字元、一次拉取 140+ 支 woff2 約 2.5 MB）；桌面版載入完整 Inter ＋ LINE Seed JP -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" crossorigin media="print" onload="this.media='all'">
+<script>
+  if (matchMedia("(min-width: 769px)").matches) {
+    var jp = document.createElement("link");
+    jp.rel = "stylesheet";
+    jp.href = "https://fonts.googleapis.com/css2?family=LINE+Seed+JP:wght@400;700&display=swap";
+    jp.crossOrigin = "anonymous";
+    jp.media = "print";
+    jp.onload = function () { this.media = "all"; };
+    document.head.appendChild(jp);
+  }
+</script>
+<noscript>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=LINE+Seed+JP:wght@400;700&display=swap" crossorigin media="screen and (min-width: 769px)">
+</noscript>
 <link rel="stylesheet" href="style.css?v=dev2">
 </head>
 <body>

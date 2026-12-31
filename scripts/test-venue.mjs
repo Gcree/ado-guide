@@ -864,13 +864,14 @@ await test("示意場館（臺北大巨蛋、世運、林口）：沒有場次�
 });
 
 await test("場館列表頁：照國家 → 地區分組、每個場館一張有平面圖的卡、三種語言、場館頁連回列表", async page => {
-  for (const [dir, h, countries, regions, demo, demoPast] of [
-    ["", "有明競技場", ["日本", "台灣"], ["關東", "中部", "關西", "北部", "南部"], "尚無場次・示意", "沒有新場次・示意"],
-    ["en/", "Ariake Arena", ["Japan", "Taiwan"], ["Kanto", "Chubu", "Kansai", "Northern Taiwan", "Southern Taiwan"], "No shows yet · mock-up", "No new shows · mock-up"],
-    ["jp/", "有明アリーナ", ["日本", "台湾"], ["関東", "中部", "関西", "北部", "南部"], "公演なし・イメージ", "新しい公演なし・イメージ"]
+  for (const [dir, pageH1Re, h, countries, regions, demo, demoPast] of [
+    ["", /^沉浸導覽/, "有明競技場", ["日本", "台灣"], ["關東", "中部", "關西", "北部", "南部"], "尚無場次・示意", "沒有新場次・示意"],
+    ["en/", /^Immersive View/, "Ariake Arena", ["Japan", "Taiwan"], ["Kanto", "Chubu", "Kansai", "Northern Taiwan", "Southern Taiwan"], "No shows yet · mock-up", "No new shows · mock-up"],
+    ["jp/", /^没入ビュー/, "有明アリーナ", ["日本", "台湾"], ["関東", "中部", "関西", "北部", "南部"], "公演なし・イメージ", "新しい公演なし・イメージ"]
   ]) {
     await page.goto(BASE + dir + "venue/");
-    assert.equal((await page.textContent("h1")).trim(), h);
+    assert.match((await page.textContent("h1")).trim(), pageH1Re);
+    assert.equal((await page.textContent(".vh-title")).trim(), h);
     assert.deepEqual(await page.$$eval(".venue-country-h", hs => hs.map(x => x.textContent.trim())), countries);
     assert.deepEqual(await page.$$eval(".venue-region-h", hs => hs.map(x => x.textContent.trim())), regions);
     const hrefs = await page.$$eval(".venue-card", as => as.map(a => a.getAttribute("href")));

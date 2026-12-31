@@ -286,8 +286,8 @@
   let filter = "original", sort = store.get("list-sort") === "cheer" ? "cheer" : "date";
   // 目前排序下的歌曲順序；切換上一首、下一首也照這個
   const ordered = () => sort === "cheer" ? [...SONGS].sort((a, b) => b.cheer - a.cheer || a.no - b.no) : SONGS;
-  // 縮圖網址：YouTube 的 mq（320×180）／hq（480×360）；只在 niconico 的歌用 niconico 的 .M（320×180）／.L（360×270）
-  const thumbSrc = (s, big) => s.yt ? `https://i.ytimg.com/vi/${s.yt}/${big ? "hq" : "mq"}default.jpg` : s.nico && s.nicoThumb ? `${s.nicoThumb}.${big ? "L" : "M"}` : "";
+  // 縮圖網址：YouTube 改用 WebP（mq 320×180／hq 480×360，體積省約 30–50%）；只在 niconico 的歌用 niconico 的 .M／.L
+  const thumbSrc = (s, big) => s.yt ? `https://i.ytimg.com/vi_webp/${s.yt}/${big ? "hq" : "mq"}default.webp` : s.nico && s.nicoThumb ? `${s.nicoThumb}.${big ? "L" : "M"}` : "";
   const thumb = (s, w, h, lazy) => thumbSrc(s)
     ? `<img class="thumb" src="${thumbSrc(s)}" alt="" width="${w}" height="${h}" decoding="async"${lazy ? ' loading="lazy"' : ""}>`
     : `<span class="thumb thumb-ph" aria-hidden="true" data-ch="${esc([...s.ja][0] || "")}"><span>${esc(s.upcoming ? T("預留曲目") : T("尚無 MV"))}</span></span>`;
@@ -1180,6 +1180,7 @@
     const glowOf = s => cardColors(s).find(c => c !== "rainbow") || (cardColors(s)[0] === "rainbow" ? "#a374ff" : "");
 
     if (paper) {
+      // WebGL 材質需 crossOrigin="anonymous"；YouTube 僅 vi/*.jpg 帶 Access-Control-Allow-Origin: *，vi_webp 不帶 CORS 標頭
       paper.setCards(songs.map((s, i) => ({
         lo: `https://i.ytimg.com/vi/${s.yt}/mqdefault.jpg`,
         hi: `https://i.ytimg.com/vi/${s.yt}/maxresdefault.jpg`,
@@ -1188,7 +1189,7 @@
       })), () => { hero.classList.add("is-ready"); kick(); });
     } else {
       // 平面卡片：每首一張圖，位置跟 WebGL 版一樣算
-      flat.innerHTML = songs.map(s => `<img class="sh-card" src="https://i.ytimg.com/vi/${s.yt}/mqdefault.jpg" alt="" width="320" height="180" decoding="async" draggable="false">`).join("");
+      flat.innerHTML = songs.map(s => `<img class="sh-card" src="https://i.ytimg.com/vi_webp/${s.yt}/mqdefault.webp" alt="" width="320" height="180" decoding="async" draggable="false">`).join("");
     }
     const flatCards = paper ? [] : [...flat.querySelectorAll("img")];
 
@@ -5205,7 +5206,7 @@
   }
   function syncHeroVisit() {
     const el = document.getElementById("heroVisit");
-    if (!el || homeV.hidden || visitInited) return;
+    if (!el || homeV.hidden || visitInited || IS_SEARCH_BOT) return;
     // 換語系的預先載入（js/nav.js）：還在背景、使用者不一定會切過來，等真的顯示了才登記
     if (document.prerendering) { document.addEventListener("prerenderingchange", syncHeroVisit, { once: true }); return; }
     visitInited = true;

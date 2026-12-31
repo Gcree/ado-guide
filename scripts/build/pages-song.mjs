@@ -53,8 +53,9 @@ export const STARTER_GUIDE_NOTES = {
 };
 
 export const hasLiveVideo = s => Boolean(s.liveVideo || (s.live && s.yt));
-// 縮圖、影片連結：YouTube 沒有官方版、只在 niconico 的歌（songs.js 的 nico／nicoThumb）用 niconico 的；跟 app.js 的 thumbSrc 一致
+// 縮圖、影片連結：og:image／JSON-LD 沿用 .jpg（社群預覽相容性最佳）；頁內 <img> 改用 WebP（thumbWebpSrc，省約 30–50%）
 export const thumbSrc = (s, big) => s.yt ? `https://i.ytimg.com/vi/${s.yt}/${big ? "hq" : "mq"}default.jpg` : s.nico && s.nicoThumb ? `${s.nicoThumb}.${big ? "L" : "M"}` : "";
+export const thumbWebpSrc = (s, big) => s.yt ? `https://i.ytimg.com/vi_webp/${s.yt}/${big ? "hq" : "mq"}default.webp` : thumbSrc(s, big);
 export const videoUrl = s => s.yt ? `https://www.youtube.com/watch?v=${s.yt}` : s.nico ? `https://www.nicovideo.jp/watch/${s.nico}` : "";
 export const hasLiveAudio = s => Boolean((s.lives && s.lives.length > 0) && !s.liveVideo && !s.live);
 export const hasLive = s => Boolean((s.lives && s.lives.length > 0) || s.liveVideo || s.live);
@@ -120,8 +121,8 @@ export function songDesc(s, code, p, tips, T) {
 }
 
 export function createSongHelpers({ L, T, ACT_MAP, PEN, PENC, APPLE, esc, sharedPenOf, sharedPenDots, previewBtn }) {
-  const thumbHtml = (s, w, h, lazy) => thumbSrc(s)
-    ? `<img class="thumb" src="${thumbSrc(s)}" alt="" width="${w}" height="${h}" decoding="async"${lazy ? ' loading="lazy"' : ""}>`
+  const thumbHtml = (s, w, h, lazy) => thumbWebpSrc(s)
+    ? `<img class="thumb" src="${thumbWebpSrc(s)}" alt="" width="${w}" height="${h}" decoding="async"${lazy ? ' loading="lazy"' : ""}>`
     : `<span class="thumb thumb-ph" aria-hidden="true" data-ch="${esc([...s.ja][0] || "")}"><span>${esc(s.upcoming ? T("預留曲目") : T("尚無 MV"))}</span></span>`;
   const icon = a => `<svg class="a-${a}" role="img" aria-label="${esc(T(ACT_MAP[a]?.name || a))}"><use href="#${ACT_MAP[a]?.icon || "i-sing"}"/></svg>`;
   const penDots = s => sharedPenDots(s, PEN, T);
@@ -141,7 +142,7 @@ export function createSongHelpers({ L, T, ACT_MAP, PEN, PENC, APPLE, esc, shared
 
 export function renderHomeAndSongsPages({
   L, T, tpl, up, home, GC, arrowIco, helpers,
-  SITE, THREADS, INSTAGRAM, GSC_VERIFY, UPDATED, ADO,
+  SITE, THREADS, INSTAGRAM, GSC_VERIFY, UPDATED, homeUpdatedOf, songsUpdatedOf, ADO,
   SONGS, SONG_BY_ID, TOURS, PEN, PENC, PEN_ORDER, ACT_MAP,
   FREQ_1, FREQ_2, FREQ_3, STARTERS, FREQ_ALL_CNT, LATEST,
   LIVE_ALL_CNT, LIVE_VID_CNT, LIVE_AUD_CNT,
@@ -153,7 +154,7 @@ export function renderHomeAndSongsPages({
   const setLazyAppAttrs = (html, label) => mustReplace(
     html,
     /(data-share-card="[^"]*")/,
-    `$1 data-pip-js="${up}pip.js?v=${PIP_V}" data-penlight-js="${up}penlight.js?v=${PENLIGHT_V}"`,
+    m => `${m} data-pip-js="${up}pip.js?v=${PIP_V}" data-penlight-js="${up}penlight.js?v=${PENLIGHT_V}"`,
     label
   );
 
@@ -164,7 +165,7 @@ export function renderHomeAndSongsPages({
   // 全部歌曲的音樂牆（跟 app.js 的 rowHtml／yearTileHtml 同一個樣子）：預渲染預設分類（原創曲）全部，每年前面一格年份
   const tileHtml = s => {
     const glow = tileGlow(s);
-    const cover = thumbSrc(s, true) ? `<img class="thumb" src="${thumbSrc(s, true)}" alt="" width="480" height="360" decoding="async" loading="lazy">` : thumbHtml(s, 480, 360, true);
+    const cover = thumbWebpSrc(s, true) ? `<img class="thumb" src="${thumbWebpSrc(s, true)}" alt="" width="480" height="360" decoding="async" loading="lazy">` : thumbHtml(s, 480, 360, true);
     const live = s.liveVideo || (s.live && s.yt) ? `<span class="live-tag is-video">${T("Live 影片")}</span>` : "";
     const orig = s.orig ? `<span class="orig-tag">${T("參考原曲")}</span>` : "";
     const tags = `${live}${orig}`;
@@ -176,7 +177,7 @@ export function renderHomeAndSongsPages({
   ORIGINAL_SONGS.forEach(s => { const y = (s.date || "").slice(0, 4); let g = yearGroups[yearGroups.length - 1]; if (!g || g.y !== y) yearGroups.push(g = { y, items: [] }); g.items.push(s); });
   const homeSongListHtml = yearGroups.map(g => `<li class="wall-yr"${g.y ? ` data-year="${g.y}"` : ""}>${g.y ? `<h3 class="wall-yr-head"><span class="wall-year-n">${g.y}</span><span class="wall-year-c">${esc(T("{0} 首", g.items.length))}</span></h3>` : ""}<ul class="wall-yr-tiles">${g.items.map(tileHtml).join("")}</ul></li>`).join("");
   // 最近幾首＝唱片櫃最前面的展示位：封套＋抽出一點的黑膠（圈心是手燈色）；樣子跟 app.js 的 setupShelf 一致
-  const shelfHtml = (list, lazy = false) => list.map((s, i) => { const glow = tileGlow(s); return `<li${glow ? ` style="--glow:${glow}"` : ""}><a class="card" href="song/${s.id}/" data-id="${s.id}"><span class="lw-rec"><span class="lw-vinyl" aria-hidden="true"></span><span class="lw-sleeve">${thumbSrc(s, true) ? `<img class="thumb" src="${thumbSrc(s, true)}" alt="" width="480" height="360" decoding="async"${lazy && i ? ' loading="lazy"' : ""}>` : thumbHtml(s, 480, 360, lazy)}</span></span><span class="card-text">${s.date ? `<span class="card-date">${esc(s.date.replace(/-/g, "."))}</span>` : ""}<span class="card-ja" lang="ja">${esc(s.ja)}</span><span class="card-sub"><span>${esc(subOf(s))}</span><span class="acts">${actIcons(s)}</span></span></span></a></li>`; }).join("");
+  const shelfHtml = (list, lazy = false) => list.map((s, i) => { const glow = tileGlow(s); return `<li${glow ? ` style="--glow:${glow}"` : ""}><a class="card" href="song/${s.id}/" data-id="${s.id}"><span class="lw-rec"><span class="lw-vinyl" aria-hidden="true"></span><span class="lw-sleeve">${thumbWebpSrc(s, true) ? `<img class="thumb" src="${thumbWebpSrc(s, true)}" alt="" width="480" height="360" decoding="async"${lazy && i ? ' loading="lazy"' : ""}>` : thumbHtml(s, 480, 360, lazy)}</span></span><span class="card-text">${s.date ? `<span class="card-date">${esc(s.date.replace(/-/g, "."))}</span>` : ""}<span class="card-ja" lang="ja">${esc(s.ja)}</span><span class="card-sub"><span>${esc(subOf(s))}</span><span class="acts">${actIcons(s)}</span></span></span></a></li>`; }).join("");
   // 歌曲練習頁主視覺：推薦練習 9 首（底下那排小縮圖＝歌單連結，滑過或聚焦會把那首轉到正中間）＋正中間那首的說明，先預渲染第一首
   const PAPER = STARTERS.filter(s => s.yt);
   const paperPicksHtml = PAPER.map((s, i) => `<li><a class="sh-pick" href="song/${s.id}/" data-id="${s.id}"${i ? "" : ' aria-current="true"'}><span class="card-text"><span class="card-ja" lang="ja">${esc(s.ja)}</span></span></a></li>`).join("");
@@ -226,7 +227,7 @@ export function renderHomeAndSongsPages({
         "inLanguage": htmlLang(L),
         "description": COPY.site,
         "publisher": { "@id": `${SITE}#author` },
-        "dateModified": UPDATED,
+        "dateModified": homeUpdatedOf ? homeUpdatedOf(L.code) : UPDATED,
         "about": ADO
       },
       {
@@ -282,7 +283,7 @@ export function renderHomeAndSongsPages({
       const o = i - mid, a = Math.abs(o), sg = o < 0 ? -1 : 1;
       const dist = sg * (Math.min(a, 1) * 1.067 + Math.max(0, a - 1) * .267);
       const vars = `--dx:${(dist * .848).toFixed(3)};--dy:${(dist * .53).toFixed(3)};--r:${(sg * 15 * a).toFixed(1)}deg;--s:${(1 + .1 * a).toFixed(2)};z-index:${1 + Math.round(a * 2)}`;
-      return `<span class="hl-card${a >= 2 ? " is-far" : ""}" style="${vars}"><img src="https://i.ytimg.com/vi/${s.yt}/mqdefault.jpg" alt="" width="320" height="180" decoding="async" loading="lazy"></span>`;
+      return `<span class="hl-card${a >= 2 ? " is-far" : ""}" style="${vars}"><img src="https://i.ytimg.com/vi_webp/${s.yt}/mqdefault.webp" alt="" width="320" height="180" decoding="async" loading="lazy"></span>`;
     }).join("");
     // 主視覺下面的斜貼膠帶：一條寫推薦練習的歌名（日文），一條寫應援動作；只是裝飾，讀屏跳過
     const tapeA = art.concat(STARTERS.slice(7)).map((s, i) => {
@@ -508,7 +509,7 @@ export function renderHomeAndSongsPages({
         "description": COPY.songsDesc,
         "inLanguage": htmlLang(L),
         "isPartOf": { "@type": "WebSite", "@id": `${home}#website` },
-        "dateModified": UPDATED,
+        "dateModified": songsUpdatedOf ? songsUpdatedOf(L.code) : UPDATED,
         "mainEntity": { "@id": `${home}songs/#songlist` },
         "breadcrumb": {
           "@type": "BreadcrumbList",
@@ -549,7 +550,7 @@ export function renderHomeAndSongsPages({
     songsHtml = mustReplace(songsHtml, '<a class="sh-all" id="paperAll" href="#songs"></a>', `<a class="sh-all" id="paperAll" href="#songs">${esc(T("看全部 {0} 首", SONGS.length))}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v13M6 12l6 6 6-6"/></svg></a>`, "songs #paperAll");
     songsHtml = mustReplace(songsHtml, '<a class="sh-go" id="paperGo" href="songs/">', `<a class="sh-go" id="paperGo" href="song/${s0.id}/" data-id="${s0.id}" aria-label="${esc(T("開始練習〈{0}〉", s0.ja))}">`, "songs #paperGo");
     // 輪播的圖還沒畫出來之前，先放正中間那張的縮圖（也是這頁最大的圖）
-    songsHtml = mustReplace(songsHtml, '<div class="sh-flat" id="paperFlat" aria-hidden="true"></div>', `<div class="sh-flat" id="paperFlat" aria-hidden="true"><img class="sh-card is-on" src="https://i.ytimg.com/vi/${s0.yt}/mqdefault.jpg" alt="" width="320" height="180" fetchpriority="high"></div>`, "songs #paperFlat");
+    songsHtml = mustReplace(songsHtml, '<div class="sh-flat" id="paperFlat" aria-hidden="true"></div>', `<div class="sh-flat" id="paperFlat" aria-hidden="true"><img class="sh-card is-on" src="https://i.ytimg.com/vi_webp/${s0.yt}/mqdefault.webp" alt="" width="320" height="180" fetchpriority="high"></div>`, "songs #paperFlat");
   }
   songsHtml = mustReplace(songsHtml, '<ul class="shelf latest-wall" id="latestShelf"></ul>', `<ul class="shelf latest-wall" id="latestShelf">${homeLatestShelfHtml}</ul>`, "songs #latestShelf");
   songsHtml = mustReplace(songsHtml, '<span class="count" id="songCount"></span>', `<span class="count" id="songCount">${T("{0} 首", ORIGINAL_SONGS.length)}</span>`, "songs #songCount");
@@ -663,7 +664,7 @@ export function renderSongPages({
       extra: songLyV ? `<link rel="preload" as="fetch" href="${up}lyrics/${s.id}.json?v=${songLyV}" crossorigin>` : ""
     });
     if (songLyV) songHtml = mustReplace(songHtml, `data-song="${s.id}" `, `data-song="${s.id}" data-song-ly-v="${songLyV}" `, "song data-song-ly-v");
-    songHtml = mustReplace(songHtml, /(data-share-card="[^"]*")/, `$1 data-pip-js="${up}pip.js?v=${PIP_V}" data-penlight-js="${up}penlight.js?v=${PENLIGHT_V}"`, "song lazy app attrs");
+    songHtml = mustReplace(songHtml, /(data-share-card="[^"]*")/, m => `${m} data-pip-js="${up}pip.js?v=${PIP_V}" data-penlight-js="${up}penlight.js?v=${PENLIGHT_V}"`, "song lazy app attrs");
     songHtml = setRouteCss(songHtml, up, ["core", "song"], "song route css");
 
     // 靜態預渲染歌詞行與應援標記；第二行：中文版放中譯、英文版放羅馬拼音、日文版不放
@@ -865,13 +866,13 @@ export function generateLlmsFullTxt({ SITE, SONGS, LYRICS_BY_ID, ACT_MAP, fmt, p
 
 export function writeSitemapAnd404({
   SITE, UPDATED, urls, SONG_BY_ID, TOUR_BY_ID, VENUE_BY_ID, VENUE_SETUP_BY_ID, VENUE_LIST_UPDATED,
-  songUpdated, guideUpdatedOf, isIndexable, isVenueIndexable, write
+  songUpdated, guideUpdatedOf, songsUpdatedOf, homeUpdatedOf, isIndexable, isVenueIndexable, write
 }) {
   // 找不到的網址：不放 meta refresh=0（避免被 Google 判成 Soft-404），直接提供清晰導覽連結
   write("404.html", `<!doctype html><html lang="zh-Hant-TW"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex, follow"><title>找不到這一頁｜Ado 應援指南</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;background:#05070d;color:#f1f5f9;font:16px/1.6 system-ui,-apple-system,sans-serif;text-align:center}main{max-width:460px}h1{margin:0 0 8px;font-size:28px}p{margin:0 0 20px;color:#94a3b8}nav{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}a{padding:10px 18px;border-radius:999px;background:#1e293b;color:#f8fafc;text-decoration:none;font-weight:700}a.p{background:#02b4f5;color:#020617}</style><main><h1>找不到這一頁（404）</h1><p>你造訪的網址可能已移動或不存在。</p><nav><a class="p" href="${SITE}">回到首頁</a><a href="${SITE}songs/">歌曲練習</a><a href="${SITE}guide/">新手須知</a><a href="${SITE}tour/utattemita-2027/">2027 巡迴</a><a href="${SITE}en/">English</a><a href="${SITE}jp/">日本語</a></nav></main></html>\n`);
 
   // 網站地圖：每個網址只列出可索引的語言版本（xhtml:link），Google 才知道它們是同一頁的不同語言
-  // lastmod：首頁用 CHANGELOG 最新一版的日期；歌曲頁用那首歌自己最後改動的日期。只有內容真的變了日期才動，Google 才會相信
+  // lastmod：各類頁面依實際資料最後改動日期計算，避免無關發版（如 3D 燈光或更新日誌）頻繁刷新首頁與列表日期
   const lastmodOf = (rest, lang = "zh") => {
     const m = /^song\/([^/]+)\/$/.exec(rest);
     if (m) return songUpdated(m[1]);
@@ -881,6 +882,8 @@ export function writeSitemapAnd404({
     if (vm) return VENUE_BY_ID.get(vm[1])?.updated || UPDATED;
     if (rest === "venue/") return VENUE_LIST_UPDATED;
     if (rest === "guide/") return guideUpdatedOf(lang);
+    if (rest === "songs/") return songsUpdatedOf ? songsUpdatedOf(lang) : UPDATED;
+    if (rest === "") return homeUpdatedOf ? homeUpdatedOf(lang) : UPDATED;
     return UPDATED;
   };
   const alts = rest => {
