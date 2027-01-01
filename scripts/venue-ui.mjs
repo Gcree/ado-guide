@@ -39,7 +39,13 @@ export const ICO = {
   eyeOff: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18M10.6 10.6a2.5 2.5 0 0 0 3.4 3.4M9.4 5.5A9.7 9.7 0 0 1 12 5c5 0 8.5 4.2 9.5 7a11.3 11.3 0 0 1-3.1 4.3M6.2 6.2A11.4 11.4 0 0 0 2.5 12c1 2.8 4.5 7 9.5 7 1.6 0 3.1-.4 4.4-1"/></svg>`,
   eye: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12C3.5 9.2 7 5 12 5s8.5 4.2 9.5 7c-1 2.8-4.5 7-9.5 7S3.5 14.8 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg>`,
   cheer: `<svg class="ico-cheer-wave" viewBox="0 0 24 24" aria-hidden="true"><path d="M13.5 14.5L7 21M12.2 13.2l6.2-6.2a1.8 1.8 0 0 1 2.6 2.6l-6.2 6.2a1.8 1.8 0 0 1-2.6-2.6zM6.5 4v3M5 5.5h3M11.5 3v2M19.5 14.5h2"/></svg><svg class="ico-cheer-clap" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 11.5L6.8 8.8a1.4 1.4 0 0 1 2-2l2.7 2.7m-1.5-4.3a1.4 1.4 0 0 1 2-2l3.8 3.8M11 19.5a5.5 5.5 0 0 1-4.8-2.8l-2-3.4a1.4 1.4 0 0 1 2.4-1.4L8 14m3 5.5c3 0 5.5-2.5 5.5-5.5V9.5a1.4 1.4 0 0 0-2.8 0M17.5 4.5l1.5-1.5M20 8.5h2M14 3.5V2"/></svg><svg class="ico-cheer-jump" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6.5 10.5L12 5l5.5 5.5M7 20.5h10"/></svg><svg class="ico-cheer-sing" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v3M5.6 5.6l2.1 2.1M18.4 5.6l-2.1 2.1M12 9v12M9.5 11.5h5a1 1 0 0 1 1 1v3.5a3.5 3.5 0 0 1-7 0v-3.5a1 1 0 0 1 1-1z"/></svg>`,
-  help: `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .8-1 1.7v.5M12 17h.01"/></svg>`
+  help: `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .8-1 1.7v.5M12 17h.01"/></svg>`,
+  brand: `<svg class="vf-brand-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#02b4f5"/><path d="M12 5.2c-2.3 0-3.7 1.7-3.7 4 0 1.6-.5 3.4-1.2 5.2-.5 1.3-.6 2.6-.2 3.6h10.2c.4-1 .3-2.3-.2-3.6-.7-1.8-1.2-3.6-1.2-5.2 0-2.3-1.4-4-3.7-4z" fill="#070a12"/></svg>`,
+  chevR: `<svg class="vf-menu-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>`,
+  home: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 10.5L12 3.5l8.5 7M5.5 9.5v10h13v-10M10 19.5v-5.5h4v5.5"/></svg>`,
+  book: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 5.5A2.5 2.5 0 0 1 7 3h12.5v16H7a2.5 2.5 0 0 0-2.5 2.5zM7 19h12.5M9 7.5h6.5M9 11h4.5"/></svg>`,
+  check: `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8.5 12.2l2.4 2.4 4.8-5.2"/></svg>`,
+  spark: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l1.9 5.6 5.6 1.9-5.6 1.9L12 18.5l-1.9-5.6-5.6-1.9 5.6-1.9z"/></svg>`
 };
 
 // 文案裡的按鈕字（例如「▶ 播放」）拿掉前面的符號：圖示另外畫
@@ -143,6 +149,19 @@ export function venueDialogs(c) {
     <p class="vf-modal-sub">${esc(UI.mapHint)}</p>
     <div class="vf-mapdlg-body" id="vfMapBody"></div>
   </dialog>`;
+  const guideSteps = [
+    [UI.helpG1T, UI.helpG1B],
+    [UI.helpG2T, UI.helpG2B],
+    [UI.helpG3T, UI.helpG3B],
+    [UI.helpG4T, UI.helpG4B]
+  ];
+  const touchRows = [
+    [UI.helpT1K, UI.helpT1D],
+    [UI.helpT2K, UI.helpT2D],
+    [UI.helpT3K, UI.helpT3D],
+    [UI.helpT4K, UI.helpT4D],
+    [UI.helpT5K, UI.helpT5D]
+  ];
   const helpRows = [
     ["1 / 2 / 3", UI.helpCam],
     ["← ↑ ↓ → / WASD", UI.helpPan],
@@ -159,9 +178,28 @@ export function venueDialogs(c) {
   const helpDlg = `<dialog class="vf-modal vf-help" id="venueHelpDlg" aria-labelledby="venueHelpH">
     <div class="vf-modal-head"><h2 id="venueHelpH">${esc(UI.helpTitle)}</h2>${x}</div>
     <p class="vf-modal-sub">${esc(UI.helpSub)}</p>
-    <dl style="display:grid;grid-template-columns:auto 1fr;gap:8px 14px;align-items:center;margin:4px 0 0;font-size:13px;overflow-y:auto">
-      ${helpRows.map(([k, desc]) => `<dt style="margin:0"><kbd style="display:inline-block;padding:2px 7px;border-radius:6px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.16);font:700 12px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:nowrap">${esc(k)}</kbd></dt><dd style="margin:0;color:var(--vf-faint,#cbd5e1)">${esc(desc)}</dd>`).join("")}
-    </dl>
+    <div class="help-tabs" role="tablist" aria-label="${esc(UI.helpTitle)}">
+      <button type="button" class="help-tab" role="tab" id="venueHelpTab1" aria-selected="true" aria-controls="venueHelpPanel1">${esc(UI.helpTabGuide)}</button>
+      <button type="button" class="help-tab" role="tab" id="venueHelpTab2" aria-selected="false" aria-controls="venueHelpPanel2" tabindex="-1">${esc(UI.helpTabKeys)}</button>
+    </div>
+    <div class="help-panel" id="venueHelpPanel1" role="tabpanel" aria-labelledby="venueHelpTab1">
+      <ol class="help-steps">
+        ${guideSteps.map(([t, b], i) => `<li class="help-step"><span class="help-num">${i + 1}</span><div><b>${esc(t)}</b><p>${esc(b)}</p></div></li>`).join("")}
+      </ol>
+    </div>
+    <div class="help-panel" id="venueHelpPanel2" role="tabpanel" aria-labelledby="venueHelpTab2" hidden>
+      <p class="help-subh">${esc(UI.helpTouchH)}</p>
+      <dl class="help-kbd">
+        ${touchRows.map(([k, desc]) => `<dt><kbd>${esc(k)}</kbd></dt><dd>${esc(desc)}</dd>`).join("")}
+      </dl>
+      <p class="help-subh">${esc(UI.helpKeysH)}</p>
+      <dl class="help-kbd">
+        ${helpRows.map(([k, desc]) => `<dt><kbd>${esc(k)}</kbd></dt><dd>${esc(desc)}</dd>`).join("")}
+      </dl>
+    </div>
+    <div class="help-foot">
+      <button type="button" class="help-replay" id="venueHelpReplay">${esc(UI.helpReplay)}</button>
+    </div>
   </dialog>`;
   if (venues.length < 2) return `${mapDlg}\n  ${helpDlg}`;
   const demo = new Set(c.venueDemo || []);
@@ -402,32 +440,52 @@ export function bottom(c) {
     </div>`;
 }
 
-// ── 右側選單：這個場館的場次、巡演、清單、網站各頁、語言（語言連結由 build 從模板頂欄抓，換掉 <!-- vf:langs -->） ──
+// ── 右側選單：依格式塔分區重整資訊架構（頂欄品牌 → 這個場館情境卡 → 站內導覽群組 → 底部語言切換器） ──
 export function menu(c) {
-  const { UI, VC, L, shows, tc, tourRest, venues } = c;
+  const { UI, VC, L, shows, tc, tourRest, venues, vName } = c;
+  const navRow = (href, ico, text, isCur = false) =>
+    `<li><a class="vf-menu-nav${isCur ? " is-here" : ""}" href="${href}">${ico}<span>${esc(text)}</span>${isCur ? '<i class="vf-menu-dot" aria-hidden="true"></i>' : ""}${ICO.chevR}</a></li>`;
   return `<div class="vf-scrim" id="vfScrim" hidden></div>
   <nav class="vf-menu" id="vfMenu" aria-label="${esc(UI.menu)}" aria-hidden="true" inert>
     <div class="vf-menu-head">
-      <a class="vf-brand" href="./">${esc(L.name)}</a>
+      <a class="vf-brand" href="./">${ICO.brand}<span>${esc(L.name)}</span></a>
       ${round("vfMenuClose", UI.close, ICO.close)}
     </div>
-    <p class="venue-countdown" id="venueCountdown" aria-live="off" hidden></p>
-    <h2>${esc(UI.thisVenue)}</h2>
-    <ul>
-      ${c.demo ? `<li class="vf-menu-demo">${esc(c.demoNote)}</li>` : `${shows.map(sh => `<li><a href="${tourRest}#show-${esc(sh.id)}"><b>${esc(c.fmtShow(sh))}</b><small>${esc(tc.name)}${sh.note && sh.note[L.code] ? `・${esc(sh.note[L.code])}` : ""}</small></a></li>`).join("")}
-      <li><a href="${tourRest}">${esc(VC.toTour)}</a></li>`}
-      <li><a href="guide/#check">${esc(VC.toCheck)}</a></li>
-      ${venues.length > 1 ? `<li><a href="venue/">${esc(UI.venues)}</a></li>` : ""}
-    </ul>
-    <h2>${esc(UI.pages)}</h2>
-    <ul>
-      <li><a href="./">${esc(UI.home)}</a></li>
-      <li><a href="songs/">${esc(UI.songs)}</a></li>
-      <li><a href="guide/">${esc(UI.guide)}</a></li>
-      ${c.demo ? "" : `<li><a href="${tourRest}">${esc(tc.shortName)}</a></li>`}
-    </ul>
-    <h2>${esc(UI.lang)}</h2>
-    <p class="vf-langs"><!-- vf:langs --></p>
+    <div class="vf-menu-body">
+      <section class="vf-menu-sec" aria-labelledby="vfMenuVenueH">
+        <h2 class="vf-menu-h" id="vfMenuVenueH">${esc(UI.thisVenue)}</h2>
+        <div class="vf-menu-card">
+          <div class="vf-menu-vhead">
+            <strong class="vf-menu-vname">${esc(vName)}</strong>
+            <span class="venue-tag${c.demo ? " is-demo" : ""}">${esc(c.demo ? VC.demoTag : VC.predicted)}</span>
+          </div>
+          <p class="venue-countdown" id="venueCountdown" aria-live="off" hidden></p>
+          ${c.demo
+            ? `<p class="vf-menu-demo">${esc(c.demoNote)}</p>`
+            : `<ul class="vf-menu-shows">${shows.map(sh => `<li><a class="vf-menu-show" href="${tourRest}#show-${esc(sh.id)}"><span><b>${esc(c.fmtShow(sh))}</b><small>${esc(tc.name)}${sh.note && sh.note[L.code] ? `・${esc(sh.note[L.code])}` : ""}</small></span>${ICO.chevR}</a></li>`).join("")}</ul>`}
+          <div class="vf-menu-quick${c.demo ? " is-single" : ""}">
+            <a class="vf-menu-qbtn" href="guide/#check">${ICO.check}<span>${esc(VC.toCheck)}</span></a>
+            ${c.demo ? "" : `<a class="vf-menu-qbtn" href="${tourRest}">${ICO.spark}<span>${esc(VC.toTour)}</span></a>`}
+          </div>
+        </div>
+      </section>
+
+      <section class="vf-menu-sec" aria-labelledby="vfMenuPagesH">
+        <h2 class="vf-menu-h" id="vfMenuPagesH">${esc(UI.pages)}</h2>
+        <ul class="vf-menu-group">
+          ${navRow("./", ICO.home, UI.home)}
+          ${navRow("songs/", ICO.note, UI.songs)}
+          ${venues.length > 1 ? navRow("venue/", ICO.over, UI.venues, true) : ""}
+          ${navRow("guide/", ICO.book, UI.guide)}
+          ${c.demo ? "" : navRow(tourRest, ICO.spark, tc.shortName)}
+        </ul>
+      </section>
+    </div>
+
+    <div class="vf-menu-foot">
+      <h2 class="vf-menu-h" id="vfMenuLangH">${esc(UI.lang)}</h2>
+      <p class="vf-langs" aria-labelledby="vfMenuLangH"><!-- vf:langs --></p>
+    </div>
   </nav>`;
 }
 

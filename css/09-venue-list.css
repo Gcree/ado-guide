@@ -472,89 +472,7 @@ main.col.venue-list-main {
   pointer-events: none;
 }
 
-/* ── 大氣層：細微藍圖格線＋5 道逐盞亮起的體積光束＋舞台地面光池＋漂浮微塵 ── */
-.vh-atmos {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  overflow: hidden;
-  pointer-events: none;
-}
-
-.vh-grid {
-  position: absolute;
-  inset: 0;
-  background-image:
-    linear-gradient(rgba(118, 217, 255, .045) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(118, 217, 255, .045) 1px, transparent 1px);
-  background-size: 64px 64px;
-  -webkit-mask-image: radial-gradient(68% 60% at 50% 56%, #000 0%, transparent 76%);
-  mask-image: radial-gradient(68% 60% at 50% 56%, #000 0%, transparent 76%);
-}
-
-.vh-beams {
-  position: absolute;
-  inset: -4% 0 6%;
-  overflow: hidden;
-  -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 58%, transparent 98%);
-  mask-image: linear-gradient(180deg, #000 0%, #000 58%, transparent 98%);
-}
-
-/* 真實演唱會體積光束：柔和羽化邊緣＋亮白核心，從頂部桁架斜射向中央舞台 */
-.vh-beam {
-  position: absolute;
-  top: -14%;
-  left: var(--bx, 50%);
-  width: var(--bw, 260px);
-  height: 108%;
-  translate: -50% 0;
-  transform-origin: 50% 0%;
-  rotate: var(--ba, 0deg);
-  background:
-    radial-gradient(50% 82% at 50% 0%, rgba(222, 243, 255, .44) 0%, rgba(118, 217, 255, .18) 32%, rgba(2, 180, 245, .06) 62%, transparent 92%),
-    linear-gradient(90deg, transparent 0%, rgba(118, 217, 255, .14) 38%, rgba(222, 243, 255, .28) 50%, rgba(118, 217, 255, .14) 62%, transparent 100%);
-  clip-path: polygon(45% 0%, 55% 0%, 100% 100%, 0% 100%);
-  -webkit-mask-image: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, .65) 28%, #000 50%, rgba(0, 0, 0, .65) 72%, transparent 100%);
-  mask-image: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, .65) 28%, #000 50%, rgba(0, 0, 0, .65) 72%, transparent 100%);
-  filter: blur(12px);
-  mix-blend-mode: screen;
-  opacity: .78;
-}
-
-.vh-pool {
-  position: absolute;
-  left: 50%;
-  top: 52%;
-  width: min(760px, 78vw);
-  height: min(380px, 44vh);
-  translate: -50% -50%;
-  background: radial-gradient(ellipse at center, rgba(14, 34, 62, .48) 0%, rgba(10, 22, 42, .22) 44%, transparent 74%);
-  filter: blur(22px);
-  opacity: .75;
-}
-
-.vh-motes i {
-  position: absolute;
-  width: 2px;
-  height: 2px;
-  border-radius: 50%;
-  background: var(--color-bahama-blue-200);
-  opacity: .35;
-  animation: vh-mote 9s ease-in-out infinite;
-}
-.vh-motes i:nth-child(1) { left: 22%; top: 28%; animation-delay: 0s; animation-duration: 10s; }
-.vh-motes i:nth-child(2) { left: 36%; top: 42%; animation-delay: -2s; animation-duration: 8s; }
-.vh-motes i:nth-child(3) { left: 48%; top: 22%; animation-delay: -4s; animation-duration: 11s; }
-.vh-motes i:nth-child(4) { left: 56%; top: 38%; animation-delay: -1s; animation-duration: 9.5s; }
-.vh-motes i:nth-child(5) { left: 68%; top: 30%; animation-delay: -3.5s; animation-duration: 12s; }
-.vh-motes i:nth-child(6) { left: 77%; top: 46%; animation-delay: -5s; animation-duration: 8.5s; }
-.vh-motes i:nth-child(7) { left: 28%; top: 58%; animation-delay: -6s; animation-duration: 10.5s; }
-.vh-motes i:nth-child(8) { left: 62%; top: 62%; animation-delay: -2.8s; animation-duration: 9s; }
-
-@keyframes vh-mote {
-  0%, 100% { transform: translateY(0) translateX(0); opacity: .15; }
-  50% { transform: translateY(-28px) translateX(8px); opacity: .55; }
-}
+/* ── 大氣層共用規則（.vh-atmos／.vh-grid／.vh-beams／.vh-beam／.vh-pool／.vh-motes）已抽至 08-guide.css 共用區塊 ── */
 
 /* ── 全幅 3D 互動 Viewport（滑鼠拖曳／觸控水平拖曳／方向鍵旋轉） ── */
 .vh-viewport {
@@ -834,7 +752,7 @@ main.col.venue-list-main {
   background: var(--vh-accent-strong);
 }
 
-/* 右下：拖曳提示＋切換場館左右按鈕（取代原本右上 3 顆 chips，上方留給光束與呼吸空間） */
+/* 右下：拖曳提示＋切換場館左右按鈕（.vh-pager／.vh-arrow／.vh-count 已抽至 08-guide.css 共用區塊） */
 .vh-br {
   position: absolute;
   right: var(--vh-gutter);
@@ -844,75 +762,6 @@ main.col.venue-list-main {
   flex-direction: column;
   align-items: flex-end;
   gap: 14px;
-}
-
-.vh-pager {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  padding: 5px;
-  border-radius: 999px;
-  background: rgba(7, 10, 18, .66);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(148, 163, 184, .26);
-}
-
-.vh-arrow {
-  position: relative;
-  appearance: none;
-  display: grid;
-  place-items: center;
-  width: 38px;
-  height: 38px;
-  border-radius: 50%;
-  border: 1px solid rgba(148, 163, 184, .24);
-  background: rgba(14, 24, 42, .62);
-  color: var(--text);
-  cursor: var(--cur-pointer);
-  transition: background .18s var(--ease), border-color .18s var(--ease), color .18s var(--ease), transform .16s var(--ease);
-}
-
-.vh-arrow::before {
-  content: "";
-  position: absolute;
-  inset: var(--tap-hit-sm);
-}
-
-.vh-arrow svg {
-  width: 18px;
-  height: 18px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2.2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.vh-arrow:hover {
-  background: var(--vh-accent);
-  border-color: var(--vh-accent);
-  color: var(--color-slate-950);
-}
-
-.vh-arrow:active {
-  transform: scale(.92);
-}
-
-.vh-arrow:focus-visible {
-  outline: 2px solid var(--vh-accent);
-  outline-offset: 2px;
-}
-
-.vh-count {
-  min-width: 56px;
-  text-align: center;
-  color: var(--muted);
-  font-family: var(--font-mono, ui-monospace, SFMono-Regular, monospace);
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: .12em;
-  font-variant-numeric: tabular-nums;
 }
 
 /* 短點舞台（非拖曳）：燈控閃光脈衝 */
@@ -1208,13 +1057,6 @@ main.col.venue-list-main {
 
 @keyframes vh-rise-in {
   to { opacity: 1; transform: translateY(0); }
-}
-
-@keyframes vh-beam-on {
-  0% { opacity: 0; transform: scaleY(.76); }
-  28% { opacity: .95; transform: scaleY(1.02); }
-  46% { opacity: .45; }
-  100% { opacity: .85; transform: scaleY(1); }
 }
 
 @keyframes vh-lamp-on {

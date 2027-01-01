@@ -1355,6 +1355,45 @@ await test3d("單鈕自動應援：按 #venueCheer 自動開演並完全照應�
   assert.ok(await page.evaluate(() => !!window.__venuePage.cheer()), "按 P 快捷鍵應觸發應援");
 });
 
+await test("3D 場館使用教學：雙分頁指南、重播步驟聚光燈引導與 ?tour=1 自動啟動（不超出畫面）", async page => {
+  await page.goto(BASE + PAGE + "?seat=D-20-70");
+  if (HAS_GL) { await ready3d(page); await settled(page); }
+
+  // 打開 ? 雙分頁使用教學
+  await page.click("#venueHelpBtn");
+  await page.waitForFunction(() => document.getElementById("venueHelpDlg")?.open === true);
+  assert.equal(await page.getAttribute("#venueHelpTab1", "aria-selected"), "true");
+  await page.click("#venueHelpTab2");
+  assert.equal(await page.getAttribute("#venueHelpTab2", "aria-selected"), "true");
+  assert.equal(await page.isVisible("#venueHelpPanel2"), true);
+  await page.click("#venueHelpTab1");
+
+  // 重播引導並走完全部步驟
+  await page.click("#venueHelpReplay");
+  await page.waitForSelector(".coach-root .coach-card");
+  let steps = 0;
+  while (await page.locator(".coach-root").count() > 0 && steps < 8) {
+    const box = await page.evaluate(() => {
+      const r = document.querySelector(".coach-card").getBoundingClientRect();
+      return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, vw: innerWidth, vh: innerHeight };
+    });
+    assert.ok(box.left >= 4 && box.top >= 4 && box.right <= box.vw - 4 && box.bottom <= box.vh - 4, `3D 場館引導卡片不可超出視窗：${JSON.stringify(box)}`);
+    await page.click(".coach-next");
+    steps++;
+  }
+  assert.equal(steps, HAS_GL ? 5 : 1, `3D 場館引導步數應為 ${HAS_GL ? 5 : 1}，實際 ${steps}`);
+  assert.equal(await page.evaluate(() => localStorage.getItem("ado-tour-venue-v1")), "1");
+
+  // ?tour=1 應自動開啟引導，按 Esc 可關閉
+  await page.goto(BASE + "en/" + PAGE + "?seat=D-20-70&tour=1");
+  if (HAS_GL) await ready3d(page);
+  await page.waitForSelector(".coach-root .coach-card", { timeout: 6000 });
+  const enCard = await page.textContent(".coach-card");
+  assert.equal(/[\u4e00-\u9fff]/.test(enCard || ""), false, `英文版 3D 場館引導不應殘留中文：${enCard}`);
+  await page.keyboard.press("Escape");
+  await page.waitForFunction(() => !document.querySelector(".coach-root"));
+});
+
 // SwiftShader 軟體 WebGL 吃滿 CPU，預設併發 1 避免多實例互搶掉幀；無 GPU 2D 模式維持 4 併發（皆可用環境變數覆寫）
 const DEFAULT_CONCURRENCY = HAS_GL ? 1 : 4;
 const CONCURRENCY = Math.max(1, Number(process.env.VENUE_TEST_CONCURRENCY) || DEFAULT_CONCURRENCY);

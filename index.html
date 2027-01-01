@@ -434,6 +434,9 @@
           <span class="lamp-lbl">連動手燈</span>
           <small class="tool-sub" id="tool-lamp-status"></small>
         </button>
+        <button type="button" class="ib" id="songHelpBtn" aria-label="使用教學" title="使用教學（?）" aria-haspopup="dialog" aria-expanded="false" aria-controls="songHelpDlg">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .8-1 1.7v.5M12 17h.01"/></svg>
+        </button>
       </nav>
 
       <div class="grid">
@@ -504,6 +507,7 @@
             <button type="button" class="ly-btn" id="dispBtn" aria-haspopup="dialog" aria-expanded="false" aria-controls="dispDlg">顯示</button>
           </div>
           <div class="legend" id="legend" aria-label="顏色代表的動作"></div>
+          <p class="lyrics-tap-hint" id="lyricsTapHint" hidden>點任一句歌詞直接跳播</p>
           <div class="lyrics-scroll" id="lyScroll">
             <div id="lines"></div>
           </div>
@@ -711,9 +715,50 @@
     </div>
     <div class="sheet-group">
       <p class="sheet-h">其他</p>
+      <button type="button" class="pop-item" id="mobHelpBtn" aria-haspopup="dialog" aria-expanded="false" aria-controls="songHelpDlg"><span>使用教學</span></button>
       <button type="button" class="pop-item" id="shareBtn"><span>分享目前時間</span></button>
       <button type="button" class="pop-item" id="reportBtn"><span>回報錯誤</span></button>
       <button type="button" class="pop-item" id="toolInstallBtn"><span>加到主畫面</span></button>
+    </div>
+  </div>
+</dialog>
+
+<dialog class="sheet sheet-help" id="songHelpDlg" aria-labelledby="songHelpH">
+  <div class="sheet-panel">
+    <div class="sheet-grip" aria-hidden="true"></div>
+    <button type="button" class="sheet-close" aria-label="關閉"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    <h2 class="sheet-title" id="songHelpH">應援練習使用教學</h2>
+    <div class="help-tabs" role="tablist" aria-label="使用教學分類">
+      <button type="button" class="help-tab" role="tab" id="songHelpTab1" aria-selected="true" aria-controls="songHelpPanel1">怎麼練</button>
+      <button type="button" class="help-tab" role="tab" id="songHelpTab2" aria-selected="false" aria-controls="songHelpPanel2" tabindex="-1">手勢與快捷鍵</button>
+    </div>
+    <div class="help-panel" id="songHelpPanel1" role="tabpanel" aria-labelledby="songHelpTab1">
+      <ol class="help-steps">
+        <li class="help-step"><span class="help-num">1</span><div><b>看色塊與歌詞顏色做動作</b><p>歌詞顏色與時間軸色塊對應大合唱、拍手、喊聲、揮手與跳躍，播歌時會自動跳出動作提醒。</p></div></li>
+        <li class="help-step"><span class="help-num">2</span><div><b>點歌詞或時間軸直接跳播</b><p>哪一句不熟直接點那一句歌詞，或點擊、拖曳應援時間軸就能跳到該段落；點「大合唱」可只看合唱段落。</p></div></li>
+        <li class="help-step"><span class="help-num">3</span><div><b>重複與放慢速度精練</b><p>按「重複」反覆播這一句，重複中點別句還能延伸成 A–B 區間；搭配 0.5×／0.75× 速度與起拍提示音更好抓拍。</p></div></li>
+        <li class="help-step"><span class="help-num">4</span><div><b>換歌、切現場版與 3D 場館</b><p>點上方歌名可快速搜尋換歌；影片下方有 MV／Live 可切換官方現場版；按「沉浸」會帶著目前秒數直接坐進 3D 場館。</p></div></li>
+      </ol>
+    </div>
+    <div class="help-panel" id="songHelpPanel2" role="tabpanel" aria-labelledby="songHelpTab2" hidden>
+      <p class="help-subh">觸控與顯示技巧</p>
+      <dl class="help-kbd">
+        <dt><kbd>點歌詞</kbd></dt><dd>跳到該句重播（重複模式中點別句可拉成區間）</dd>
+        <dt><kbd>滑時間軸</kbd></dt><dd>點擊或左右拖曳色塊快速跳段</dd>
+        <dt><kbd>顯示 / 設定</kbd></dt><dd>切換假名、羅馬拼音、卡拉 OK、字體大小與「遮住後面的歌詞」背詞模式</dd>
+      </dl>
+      <p class="help-subh">電腦鍵盤快捷鍵</p>
+      <dl class="help-kbd">
+        <dt><kbd>Space / K</kbd></dt><dd>播放／暫停</dd>
+        <dt><kbd>← / →</kbd></dt><dd>跳到上一句／下一句（重複中整段前後移動）</dd>
+        <dt><kbd>R</kbd></dt><dd>開啟／取消重複這句</dd>
+        <dt><kbd>F</kbd></dt><dd>帶著目前秒數進入 3D 場館</dd>
+        <dt><kbd>P</kbd></dt><dd>開啟／關閉懸浮歌詞小窗</dd>
+        <dt><kbd>?</kbd></dt><dd>打開／關閉使用教學</dd>
+      </dl>
+    </div>
+    <div class="help-foot">
+      <button type="button" class="help-replay" id="songHelpReplay">再看一次步驟引導</button>
     </div>
   </div>
 </dialog>
@@ -762,6 +807,7 @@
 <script defer src="js/player.js?v=dev2"></script>
 <script defer src="js/pip.js?v=dev2"></script>
 <script defer src="js/home-hero.js?v=dev2"></script>
+<script defer src="js/coach.js?v=dev2"></script>
 <script defer src="app.js?v=dev2"></script>
 <!-- build:app-scripts:end -->
 </body>

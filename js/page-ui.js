@@ -35,7 +35,7 @@
   var ENDED=4*3600e3,TD=null,tdEl=document.getElementById("tourCountData");
   if(tdEl){try{TD=JSON.parse(tdEl.textContent);}catch(e){}}
   // 主視覺滿版：往上拉到頁面最頂端、頂欄蓋在上面（跟首頁、歌曲練習頁一樣量 --hero-pull、--bar-h；--sbw 是捲軸寬，吊繩那排也用）
-  var heroSec=document.querySelector(".tour-hero, .stage-hero");
+  var heroSec=document.querySelector(".tour-hero, .stage-hero, .guide-hero");
   function heroFit(){
     var root=document.documentElement;
     root.style.setProperty("--sbw",Math.max(0,innerWidth-root.clientWidth)+"px");
@@ -45,8 +45,8 @@
     if(bar)heroSec.style.setProperty("--bar-h",Math.round(bar.offsetHeight)+"px");
   }
   heroFit();addEventListener("resize",heroFit);
-  // 主視覺往下捲：滿版的暗舞台慢慢內縮成內容欄寬的圓角卡（--hp 0→1，捲過半個畫面高就縮完）；減少動態時不縮；3D 場館列表頁維持全幅不縮
-  var hpBand=document.querySelector(".tour-hero-band, .stage-band:not(.gs-stage):not(.venue-band)");
+  // 主視覺往下捲：巡演頁與新手須知的暗舞台慢慢內縮成圓角卡（--hp 0→1）；3D 場館列表頁維持全幅不縮
+  var hpBand=document.querySelector(".tour-hero-band, .stage-band:not(.venue-band)");
   if(hpBand&&!reduce){
     var hpTick=0;
     function hpSync(){
@@ -61,7 +61,7 @@
   // 本頁導覽：電腦黏在頂欄下、捲過主視覺後變毛玻璃；手機捲過主視覺才從底部浮上來。捲到哪一段，底下那塊膠囊就滑過去，細線是整頁讀到哪
   var local=document.getElementById("tourLocal");
   if(local){
-    var chipBox=local.querySelector(".tl-chips"),ind=local.querySelector(".tl-ind"),bar2=local.querySelector(".tl-progress i"),heroEl=document.querySelector(".tour-hero-band, #guideTrack, .guide-hero");
+    var chipBox=local.querySelector(".tl-chips"),ind=local.querySelector(".tl-ind"),bar2=local.querySelector(".tl-progress i"),heroEl=document.querySelector(".tour-hero-band, .guide-hero");
     var chips=[].slice.call(local.querySelectorAll(".tl-chip")).map(function(a){return{a:a,el:document.getElementById(a.getAttribute("data-sec"))};}).filter(function(x){return x.el;});
     var curChip=null,tick3=0,indReady=false;
     // 頂欄實際多高，本頁導覽就黏在那下面（段落捲到的位置也跟著扣）
@@ -638,44 +638,221 @@
   }
   // 段落標題進場（js/micro.js 的 heads）：巡演頁、新手須知、場館列表共用
   if(MI&&MI.heads)MI.heads(".tour-sec-head,.wu-head,.home-head");
-  // 新手須知主視覺：九支手燈跟著滑鼠往左右傾、柔光跟著走；點舞台（連結、按鈕以外）一支接一支揮起來，進場時先揮一次
+  // 新手須知主視覺（伸縮展開式單色海報畫廊＋手機直向疊紙＋手燈整張染色擴散＋九格出發清單蓋章同步）
   var gStage=document.getElementById("guideStage");
   if(gStage){
-    var gWaveT=0;
-    var gWave=function(){if(reduce)return;clearTimeout(gWaveT);gStage.classList.remove("is-wave");void gStage.offsetWidth;gStage.classList.add("is-wave");gWaveT=setTimeout(function(){gStage.classList.remove("is-wave");},1700);};
-    if(!reduce&&matchMedia("(hover: hover)").matches){
-      gStage.addEventListener("pointermove",function(e){
-        var r=gStage.getBoundingClientRect(),x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;
-        gStage.style.setProperty("--mx",(x*100).toFixed(1)+"%");gStage.style.setProperty("--my",(y*100).toFixed(1)+"%");
-        gStage.style.setProperty("--lean",((x-.5)*22).toFixed(2)+"deg");
-      });
-      gStage.addEventListener("pointerleave",function(){gStage.style.setProperty("--lean","0deg");});
-    }
-    gStage.addEventListener("click",function(e){if(!e.target.closest("a,button"))gWave();});
-    setTimeout(gWave,700);
-  }
-  // 新手須知主視覺的捲動故事：舞台黏在畫面上（html.gs-on 才把軌道拉長），捲到哪一幕就亮哪一幕（data-ch 0～3）；
-  // --cp 是這一幕裡捲到哪（0～1）：第 2 幕手燈照它輪流換九色，第 3 幕照它一項一項打勾；最後 12% 縮成圓角卡（--hp）
-  var gTrack=document.getElementById("guideTrack");
-  if(gStage&&gTrack&&!reduce){
-    document.documentElement.classList.add("gs-on");
-    var gsTick=0,gsCh=-1,gsChecks=[].slice.call(gStage.querySelectorAll(".gs-checks li"));
-    var gsSync=function(){
-      gsTick=0;
-      var r=gTrack.getBoundingClientRect(),span=Math.max(1,gTrack.offsetHeight-innerHeight);
-      var p=Math.max(0,Math.min(1,-r.top/span));
-      var x=Math.min(p/.88,1)*4,ch=Math.min(3,Math.floor(x)),cp=Math.min(1,x-ch);
-      if(ch!==gsCh){gsCh=ch;gStage.setAttribute("data-ch",String(ch));}
-      gStage.style.setProperty("--cp",cp.toFixed(3));
-      var hp=Math.max(0,(p-.88)/.12);hp=1-(1-hp)*(1-hp);
-      gStage.style.setProperty("--hp",hp.toFixed(4));
-      if(ch===2)gStage.style.setProperty("--lamp","var(--c"+Math.min(8,Math.floor(cp*9))+")");
-      var done=ch<3?0:Math.floor(cp*(gsChecks.length+1));
-      gsChecks.forEach(function(li,i){li.classList.toggle("is-done",i<done);});
+    var geTrack=document.getElementById("geTrack");
+    var gePanels=[].slice.call(gStage.querySelectorAll(".ge-panel"));
+    var geSegs=[].slice.call(gStage.querySelectorAll(".ge-seg"));
+    var geCount=document.getElementById("geCount");
+    var geFader=document.getElementById("geFader");
+    var gePrev=document.getElementById("gePrev");
+    var geNext=document.getElementById("geNext");
+    var geN=gePanels.length,geCur=0,geHoverT=0,geSnapAnim=null,gePad=function(n){return n<10?"0"+n:""+n;};
+
+    // 推桿卡點微回饋：切張或拖曳放手落位時輕輕回彈一次，模擬混音台機械卡點（播完即停）
+    var geKickCap=function(strong){
+      if(reduce||!geCount||!geCount.animate)return;
+      if(geSnapAnim)geSnapAnim.cancel();
+      geSnapAnim=geCount.animate(
+        strong
+          ?[{transform:"scale(1.06, .94)"},{transform:"scale(.97, 1.04)",offset:.55},{transform:"none"}]
+          :[{transform:"scale(.94, 1.05)"},{transform:"scale(1.03, .98)",offset:.52},{transform:"none"}],
+        {duration:260,easing:"cubic-bezier(.22, 1.35, .36, 1)"}
+      );
     };
-    addEventListener("scroll",function(){if(!gsTick)gsTick=requestAnimationFrame(gsSync);},{passive:true});
-    addEventListener("resize",gsSync);
-    gsSync();
+
+    var geSet=function(idx){
+      if(!geN)return;
+      clearTimeout(geHoverT);
+      idx=((idx%geN)+geN)%geN;
+      var changed=idx!==geCur;
+      geCur=idx;
+      gePanels.forEach(function(p,i){
+        var on=i===idx;
+        p.classList.toggle("is-open",on);
+        p.setAttribute("data-d",String(Math.abs(i-idx)));
+        p.setAttribute("data-side",i<idx?"L":i>idx?"R":"0");
+        var sp=p.querySelector(".ge-spine");
+        if(sp)sp.setAttribute("aria-expanded",on?"true":"false");
+      });
+      geSegs.forEach(function(s,i){
+        var on=i===idx;
+        s.classList.toggle("is-on",on);
+        s.setAttribute("aria-pressed",on?"true":"false");
+      });
+      if(geFader)geFader.setAttribute("data-at",idx);
+      if(geCount)geCount.textContent=gePad(idx+1)+" / "+gePad(geN);
+      if(changed&&(!geFader||!geFader.classList.contains("is-drag")))geKickCap(false);
+    };
+
+    gePanels.forEach(function(p,i){
+      p.addEventListener("pointerenter",function(e){
+        if(e.pointerType==="mouse"&&matchMedia("(min-width: 861px)").matches&&!p.classList.contains("is-open")){
+          clearTimeout(geHoverT);
+          geHoverT=setTimeout(function(){geSet(i);},90);
+        }
+      });
+      p.addEventListener("pointerleave",function(){clearTimeout(geHoverT);});
+      p.addEventListener("click",function(e){
+        if(e.target.closest("a,button.ge-pdot"))return;
+        if(!p.classList.contains("is-open"))geSet(i);
+      });
+      var sp=p.querySelector(".ge-spine");
+      if(sp)sp.addEventListener("click",function(e){e.stopPropagation();geSet(i);});
+    });
+
+    geSegs.forEach(function(s,i){
+      s.addEventListener("click",function(){geSet(i);});
+    });
+    // 推桿：拖到哪一格就展開哪一張；沒拖動時照常由 .ge-seg 的 click 處理
+    if(geFader){
+      var fd=null;
+      geFader.addEventListener("pointerdown",function(e){
+        if(e.button)return;
+        fd={id:e.pointerId,x:e.clientX,on:false};
+      });
+      geFader.addEventListener("pointermove",function(e){
+        if(!fd||e.pointerId!==fd.id)return;
+        if(!fd.on){
+          if(Math.abs(e.clientX-fd.x)<5)return;
+          fd.on=true;geFader.setPointerCapture(e.pointerId);geFader.classList.add("is-drag");
+        }
+        var r=geFader.getBoundingClientRect(),w=r.width/geN;
+        var at=Math.max(0,Math.min(r.width-w,e.clientX-r.left-w/2)),i=Math.round(at/w);
+        if(i!==geCur)geSet(i);
+        geFader.style.setProperty("--dx",(at-i*w).toFixed(1)+"px");
+      });
+      var fdEnd=function(){
+        var wasDrag=!!(fd&&fd.on);
+        fd=null;geFader.classList.remove("is-drag");geFader.style.removeProperty("--dx");
+        if(wasDrag)geKickCap(true);
+      };
+      geFader.addEventListener("pointerup",fdEnd);
+      geFader.addEventListener("pointercancel",fdEnd);
+    }
+    var geKickArrow=function(btn,dir){
+      if(reduce||!btn)return;
+      var svg=btn.querySelector("svg");
+      if(svg&&svg.animate)svg.animate([{transform:"translateX(0)"},{transform:"translateX("+(dir*9)+"px) scale(.94)",offset:.38},{transform:"translateX(0)"}],{duration:260,easing:"cubic-bezier(.22, 1.4, .36, 1)"});
+    };
+    if(gePrev)gePrev.addEventListener("click",function(){geKickArrow(gePrev,-1);geSet(geCur-1);});
+    if(geNext)geNext.addEventListener("click",function(){geKickArrow(geNext,1);geSet(geCur+1);});
+    if(geTrack){
+      geTrack.addEventListener("keydown",function(e){
+        var mob=matchMedia("(max-width: 860px)").matches;
+        if(e.key==="ArrowLeft"||(mob&&e.key==="ArrowUp")){e.preventDefault();geSet(geCur-1);}
+        else if(e.key==="ArrowRight"||(mob&&e.key==="ArrowDown")){e.preventDefault();geSet(geCur+1);}
+      });
+    }
+
+    // 第 3 片手燈海報 9 色印刷色票條：僅點擊換色（整張海報紙色＋手燈暗面網點同步換色）
+    var lightPanel=gStage.querySelector(".ge-panel.is-light");
+    if(lightPanel){
+      var pdots=[].slice.call(lightPanel.querySelectorAll(".ge-pdot"));
+      pdots.forEach(function(btn){
+        btn.addEventListener("click",function(){
+          var col=btn.getAttribute("data-col");
+          if(col)lightPanel.style.setProperty("--ge-pen",col);
+          if(col&&geFader)geFader.style.setProperty("--ge-pen",col);
+          pdots.forEach(function(b){
+            var on=b===btn;
+            b.classList.toggle("is-on",on);
+            b.setAttribute("aria-pressed",on?"true":"false");
+          });
+        });
+      });
+    }
+
+    // 面板內 CTA 平滑捲動至對應段落
+    [].forEach.call(gStage.querySelectorAll('a[href^="#"]'),function(a){
+      a.addEventListener("click",function(e){
+        var href=a.getAttribute("href")||"";
+        var t=document.getElementById(href.slice(1));
+        if(!t)return;
+        e.preventDefault();
+        if(ss)ss.toEl(t);else t.scrollIntoView({behavior:reduce?"auto":"smooth",block:"start"});
+        history.replaceState(null,"",location.pathname+location.search+href);
+      });
+    });
+
+    // 即時同步「出發檢查清單」進度至第 5 片九宮格、說明文案與螢幕閱讀器文字
+    var ghProg=document.getElementById("ghCheckProg");
+    var checkPanel=gStage.querySelector(".ge-panel.is-check");
+    var checkCells=checkPanel?[].slice.call(checkPanel.querySelectorAll(".gx-grid i")):[];
+    var checkNote=checkPanel?checkPanel.querySelector(".ge-note"):null;
+    if(ghProg||checkCells.length){
+      var syncGhProg=function(){
+        var box=document.querySelector('[data-check-key="guide-check"]');
+        var inputs=box?[].slice.call(box.querySelectorAll('input[data-check]')):[];
+        var total=inputs.length||(ghProg?+ghProg.getAttribute("data-total")||9:9);
+        var done=inputs.filter(function(i){return i.checked;}).length;
+        var ready=done>=total&&total>0;
+        checkCells.forEach(function(c,i){c.classList.toggle("on",!!(inputs[i]&&inputs[i].checked));});
+        if(ghProg)ghProg.textContent=done+"/"+total;
+        if(checkNote){
+          var nextTxt=ready?checkNote.getAttribute("data-all"):checkNote.getAttribute("data-default");
+          if(nextTxt)checkNote.textContent=nextTxt;
+        }
+      };
+      syncGhProg();
+      document.addEventListener("change",function(e){if(e.target&&e.target.matches&&e.target.matches('input[data-check]'))syncGhProg();});
+      document.addEventListener("click",function(e){if(e.target&&e.target.closest&&e.target.closest("[data-check-reset]"))setTimeout(syncGhProg,0);});
+    }
+
+    // 手燈中控染色擴散＋五支同一拍齊跳（捕獲階段搶先記下舊紙色，讓新色從點擊位置染滿整張紙）
+    var moStrip=gStage.querySelector(".gx-strip"),moWash=gStage.querySelector(".ge-wash"),moRun=[];
+    if(moStrip&&moWash&&!reduce&&moWash.animate){
+      moStrip.addEventListener("click",function(e){
+        var b=e.target.closest(".ge-pdot"),p=b&&b.closest(".ge-panel");
+        if(!b||b.classList.contains("is-on"))return;
+        var r=p.getBoundingClientRect(),q=b.getBoundingClientRect();
+        var x=q.left+q.width/2-r.left,y=q.top+q.height/2-r.top;
+        var far=Math.hypot(Math.max(x,r.width-x),Math.max(y,r.height-y));
+        var old=p.querySelector(".ge-pdot.is-on");
+        moRun.forEach(function(a){a.cancel();});
+        p.style.setProperty("--ge-hold",old?old.getAttribute("data-col"):"");
+        moWash.style.background=b.getAttribute("data-col");
+        moWash.style.visibility="visible";
+        var w=moWash.animate([{clipPath:"circle(0px at "+x+"px "+y+"px)"},{clipPath:"circle("+far+"px at "+x+"px "+y+"px)"}],{duration:460,easing:"cubic-bezier(.3,0,.2,1)"});
+        w.onfinish=function(){p.style.removeProperty("--ge-hold");moWash.style.visibility="";};
+        moRun=[w];
+        var crew=p.querySelector(".m-crew");
+        if(crew)moRun.push(crew.animate([{transform:"translateY(0)"},{transform:"translateY(-26px)",offset:.38,easing:"cubic-bezier(.5,0,.3,1)"},{transform:"translateY(5px)",offset:.74},{transform:"translateY(0)"}],{duration:520,easing:"cubic-bezier(.2,.8,.3,1)"}));
+        // 桌機波形共鳴：換色瞬間四片收合海報＋底部推桿與波形依距離往外輕微波動一次，強化中控現場感
+        if(matchMedia("(min-width: 861px)").matches){
+          gePanels.forEach(function(np){
+            if(np===p)return;
+            var d=+(np.getAttribute("data-d")||1),dir=d%2?-1:1;
+            moRun.push(np.animate([{transform:"translateY(0)"},{transform:"translateY("+(dir*11)+"px)",offset:.42,easing:"cubic-bezier(.3,0,.2,1)"},{transform:"translateY(0)"}],{duration:440,delay:d*45,easing:"cubic-bezier(.22,1,.36,1)"}));
+          });
+          geKickCap(true);
+          if(geFader){
+            geSegs.forEach(function(s,si){
+              var dist=Math.abs(si-geCur);
+              moRun.push(s.animate([{transform:"scaleY(1)"},{transform:"scaleY("+(dist===0?1.18:1.12)+")",offset:.4},{transform:"scaleY(1)"}],{duration:360,delay:dist*42,easing:"cubic-bezier(.22,1,.36,1)"}));
+            });
+          }
+        }
+      },true);
+    }
+
+    // 出發清單蓋章：清單在頁面下方勾選，記住新勾的格子，等第 5 張展開又回到視窗時補蓋
+    var moCheck=gStage.querySelector(".ge-panel.is-check");
+    if(moCheck&&!reduce&&"IntersectionObserver" in window){
+      var moCells=[].slice.call(moCheck.querySelectorAll(".gx-grid i")),moSeen=moCells.map(function(c){return c.classList.contains("on");}),moVis=false;
+      var moStamp=function(){
+        if(!moVis||!moCheck.classList.contains("is-open"))return;
+        moCells.forEach(function(c,i){
+          var on=c.classList.contains("on");
+          if(on&&!moSeen[i])c.animate([{transform:"scale(1.5) rotate(-9deg)"},{transform:"scale(.9)",offset:.55},{transform:"none"}],{duration:340,delay:(i%3+Math.floor(i/3))*45,fill:"backwards",easing:"cubic-bezier(.3,0,.1,1)"});
+          moSeen[i]=on;
+        });
+      };
+      new IntersectionObserver(function(es){moVis=es[es.length-1].isIntersecting;moStamp();},{threshold:.6}).observe(moCheck);
+      document.addEventListener("change",function(){setTimeout(moStamp,0);});
+      new MutationObserver(moStamp).observe(moCheck,{attributes:true,attributeFilter:["class"]});
+    }
   }
   // 3D 場館列表全幅主視覺：
   // 1) 開場「燈亮」動畫（黑場 → 燈束逐盞亮起 → 場館分層亮起 → 文字與數據條淡入上浮，約 1.6s）

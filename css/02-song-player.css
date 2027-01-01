@@ -848,7 +848,7 @@
   background: var(--raised);
 }
 
-.ib:not([href]) {
+a.ib:not([href]) {
   visibility: hidden;
 }
 

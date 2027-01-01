@@ -67,7 +67,7 @@
   var state = { seat: null, eye: "stand", mode: "over", show: false, song: null, height: 0 };
   var v3d = null;
   // 版面（vf-*，scripts/venue-ui.mjs）的開關：下面的控制器載好前先是空的，呼叫都不做事
-  var vf = { closePops: function () {}, openPick: function () { codeIn.focus(); }, zoom: function () {}, immerse: function () {} };
+  var vf = { closePops: function () {}, openPick: function () { codeIn.focus(); }, zoom: function () {}, immerse: function () {}, ensureUi: function () {}, openSong: function () {}, openSeat: function () {} };
 
   // ── 區的清單：地板、各層看台（一區跨兩層的寫成「1F・2F」）──
   var blockIds = [], blockSet = {};
@@ -615,6 +615,7 @@
     syncZoom = !syncZoom;
     enforceSyncZoom();
     renderCompare();
+    maybeStartVenueCoach();
   });
   addEventListener("resize", function () { if (state.vs) renderCompare(); });
 
@@ -663,11 +664,21 @@
 
   // ── 鏡頭模式 ──
   function setMode(m) {
+    var prev = state.mode;
     state.mode = m;
     if (app) app.classList.toggle("is-over", m === "over");
     [].forEach.call(document.querySelectorAll("[data-mode]"), function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-mode") === m)); });
     $("venueHint").textContent = m === "seat" ? T.hint : m === "ado" ? T.hintAdo : T.hintOver;
     syncUrl();
+    if (booted && m === "over" && prev !== "over" && v3d && window.ADO_COACH && !window.ADO_COACH.active() && UI.hintHeat) {
+      var hb = $("vfHeat");
+      if (hb && !window.ADO_COACH.seen("ado-hint-venue-heat-v1")) {
+        hb.classList.remove("is-pulse");
+        void hb.offsetWidth;
+        hb.classList.add("is-pulse");
+      }
+      window.ADO_COACH.microHint("ado-hint-venue-heat-v1", UI.hintHeat, { pos: "top", theme: "dark", closeLabel: UI.close });
+    }
   }
   // ── 俯瞰熱區色圖：依距離／遮擋率／票種幫全場座位上色（3D 俯瞰視角使用）──
   var heatMode = "level", heatCache = {};
@@ -777,14 +788,126 @@
     });
   });
 
-  // ── 鍵盤操控與快捷鍵說明：1–3 視角、方向鍵／WASD 轉頭或旋轉、+/-/0 縮放、[/] 換號換排、? 快捷鍵視窗、/ 選座位、Shift+S 坐站、H 純觀演、Space 播放、P 揮手燈、F 特效 ──
-  var helpDlg = $("venueHelpDlg"), helpBtn = $("venueHelpBtn");
+  // ── 鍵盤操控與使用教學視窗：1–3 視角、方向鍵／WASD 轉頭或旋轉、+/-/0 縮放、[/] 換號換排、? 使用教學視窗、/ 選座位、Shift+S 坐站、H 純觀演、Space 播放、P 揮手燈、F 特效 ──
+  var helpDlg = $("venueHelpDlg"), helpBtn = $("venueHelpBtn"), helpReplay = $("venueHelpReplay");
   function toggleHelp() {
     if (!helpDlg) return;
     if (helpDlg.open) helpDlg.close();
     else { vf.closePops(); helpDlg.showModal(); }
   }
   if (helpBtn) helpBtn.addEventListener("click", function (e) { e.stopPropagation(); toggleHelp(); });
+  if (helpDlg) {
+    var vhTabs = [].slice.call(helpDlg.querySelectorAll('[role="tab"]'));
+    var setVhTab = function (tab) {
+      vhTabs.forEach(function (t) {
+        var on = t === tab;
+        t.setAttribute("aria-selected", String(on));
+        t.tabIndex = on ? 0 : -1;
+        var p = document.getElementById(t.getAttribute("aria-controls"));
+        if (p) p.hidden = !on;
+      });
+    };
+    vhTabs.forEach(function (t) {
+      t.addEventListener("click", function () { setVhTab(t); });
+      t.addEventListener("keydown", function (e) {
+        if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+        e.preventDefault();
+        var i = (vhTabs.indexOf(t) + (e.key === "ArrowRight" ? 1 : -1) + vhTabs.length) % vhTabs.length;
+        vhTabs[i].focus(); setVhTab(vhTabs[i]);
+      });
+    });
+  }
+  var venueCoachStarted = false;
+  function startVenueCoach(manual) {
+    if (!window.ADO_COACH) return false;
+    if (helpDlg && helpDlg.open) helpDlg.close();
+    if (vf.isPure && vf.isPure()) vf.setPure(false);
+    vf.closePops();
+    var isTouch = matchMedia("(pointer: coarse)").matches;
+    var has3d = !!v3d;
+    var prevTabWasSeat = true;
+    var steps = [
+      {
+        beforeEnter: function () { vf.ensureUi({ tl: true }); },
+        target: [".vf-seatcard", "#vfSeatBtn"],
+        title: UI.tour1T,
+        body: function () { return state.randomSeat ? UI.tour1BRand : UI.tour1B; },
+        sub: UI.tour1S
+      },
+      {
+        when: function () { return has3d; },
+        beforeEnter: function () { vf.ensureUi({ tr: true }); },
+        target: [".vf-modes"],
+        title: UI.tour2T,
+        body: isTouch ? UI.tour2BTouch : UI.tour2BMouse,
+        sub: UI.tour2S
+      },
+      {
+        when: function () { return has3d; },
+        beforeEnter: function () {
+          var seatTabEl = document.querySelector('[data-tab="seat"]');
+          prevTabWasSeat = !seatTabEl || seatTabEl.getAttribute("aria-selected") === "true";
+          vf.ensureUi({ sheet: true });
+          vf.openSong();
+        },
+        afterLeave: function () {
+          if (prevTabWasSeat && !state.song) vf.openSeat();
+        },
+        target: ["#vfSheet", "#vfTabSongBtn", ".vf-actions"],
+        title: UI.tour3T,
+        body: UI.tour3B,
+        sub: isTouch ? UI.tour3STouch : UI.tour3SMouse
+      },
+      {
+        when: function () { return has3d && !!$("venueCheer") && !$("venueCheer").hidden; },
+        target: ["#venueCheer"],
+        radius: 999,
+        pad: 8,
+        title: UI.tourCheerT,
+        body: UI.tourCheerB,
+        sub: isTouch ? UI.tourCheerSTouch : UI.tourCheerSMouse
+      },
+      {
+        when: function () { return has3d; },
+        beforeEnter: function () { vf.ensureUi({ tr: true }); },
+        target: ["#vfAdjustBtn", "#venueHelpBtn"],
+        title: UI.tour4T,
+        body: UI.tour4B,
+        sub: isTouch ? UI.tour4STouch : UI.tour4SMouse
+      }
+    ];
+    return window.ADO_COACH.start(steps, {
+      key: "ado-tour-venue-v1",
+      theme: "dark",
+      labels: {
+        prev: UI.tourPrev,
+        next: UI.tourNext,
+        done: UI.tourDone,
+        skip: UI.tourSkip,
+        close: UI.tourClose,
+        ariaLabel: UI.helpTitle,
+        stepOf: UI.tourStepOf
+      }
+    });
+  }
+  function maybeStartVenueCoach() {
+    if (venueCoachStarted || !window.ADO_COACH) return;
+    var force = false;
+    try { force = new URLSearchParams(location.search).get("tour") === "1"; } catch (e) {}
+    if (!force && (autoPlay || fromSong || song.playing)) return;
+    if (!window.ADO_COACH.shouldAuto("ado-tour-venue-v1")) return;
+    venueCoachStarted = true;
+    setTimeout(function () {
+      if (document.querySelector("dialog[open]") || song.playing) return;
+      startVenueCoach(false);
+    }, 500);
+  }
+  if (helpReplay) {
+    helpReplay.addEventListener("click", function () {
+      if (helpDlg && helpDlg.open) helpDlg.close();
+      setTimeout(function () { startVenueCoach(true); }, 80);
+    });
+  }
   function nudgeCanvas(dx, dy) {
     var canvas = stage && stage.querySelector("canvas");
     if (!canvas || typeof PointerEvent !== "function") return;
@@ -879,6 +1002,7 @@
     $("venueFallbackMsg").textContent = text;
     $("venueOpen3d").hidden = !canOpen;
     $("venueFallback").hidden = false;
+    maybeStartVenueCoach();
   }
   function load3d() {
     app.classList.remove("is-2d");
@@ -963,6 +1087,7 @@
     }
     enforceSyncZoom();
     renderCompare();
+    maybeStartVenueCoach();
   }
   function dispose3d() {
     if (v3d) { try { v3d.dispose(); } catch (e) {} v3d = null; window.__venue3d = null; }
@@ -2178,9 +2303,22 @@
       closePops: function () { closePops(); },
       openPick: function () { var p = pops[0]; openPop(p); codeIn.focus(); },
       // 開始播歌（窄畫面）：座位圖、視角按鈕、面板都收起來，只留螢幕、歌詞和底下的迷你播放列
-      immerse: function () { setBlock(tl, tlBtn, false); setBlock(tr, trBtn, false); setSheet(false); },
+      immerse: function () {
+        setBlock(tl, tlBtn, false); setBlock(tr, trBtn, false); setSheet(false);
+        if (window.ADO_COACH && !window.ADO_COACH.active() && UI.hintImmerse) {
+          window.ADO_COACH.microHint("ado-hint-venue-immerse-v1", UI.hintImmerse, { pos: "top", theme: "dark", closeLabel: UI.close });
+        }
+      },
+      // 確保指定面板展開（供教學引導高亮前呼叫）
+      ensureUi: function (o) {
+        o = o || {};
+        if (o.tl) setBlock(tl, tlBtn, true);
+        if (o.tr) setBlock(tr, trBtn, true);
+        if (o.sheet) setSheet(true);
+      },
       // 從練習頁過來：打開面板的歌曲設定
       openSong: function () { setTab(songTab); },
+      openSeat: function () { var st = ui.querySelector('[data-tab="seat"]'); if (st) setTab(st); },
       setPure: setPure,
       isPure: function () { return pure; },
       stepZoom: stepZoom,
@@ -2235,8 +2373,9 @@
   var h0 = +q.get("h");
   if (h0 >= 120 && h0 <= 210) { state.height = h0 / 100; hIn.value = h0; }
   if (q.get("src") === "mv") state.src = "mv";
-  var startAt = +q.get("t") > 0 ? +q.get("t") : q.get("from") === "song" ? 0 : null;
-  var autoPlay = q.get("from") === "song" && !!q.get("song");
+  var fromSong = q.get("from") === "song";
+  var startAt = +q.get("t") > 0 ? +q.get("t") : fromSong ? 0 : null;
+  var autoPlay = fromSong && !!q.get("song");
   var qSong = q.get("song");
   if (qSong) {
     if (songsLoaded) { if (songById[qSong]) selectSong(qSong); else startAt = null; }

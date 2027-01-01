@@ -2046,6 +2046,8 @@
     }
     lyRenderedKey = `${S.id}:${currentVideoSource(S)}`;
     box.innerHTML = "";
+    const lyricsTapHint = document.getElementById("lyricsTapHint");
+    if (lyricsTapHint) lyricsTapHint.hidden = !LINES.length;
     if (!LINES.length) {
       box.innerHTML = `<div class="empty">${SHARED.alertArt.cameo("notes")}<b>${T("這首還沒有逐行時間軸")}</b>${S.tips.length ? `<ul class="summary">${S.tips.map(t => `<li>${esc(t)}</li>`).join("")}</ul><span>${T("先邊看 MV 邊照上面的重點練。")}</span>` : `<span>${T("應援還在整理，先看 MV 熟悉旋律，副歌跟著現場氣氛就好。")}</span>`}<span>${T('歌詞請看<a href="{0}" target="_blank" rel="noopener">歌ネット的正版歌詞頁</a>。', S.ut)}</span></div>`;
       legend.innerHTML = ""; legend.hidden = true; SING = []; singJump.hidden = true; setTop(0); padEnd(); return;
@@ -3130,6 +3132,7 @@
     }
     syncInlineCues(s);
     ensureFrame();
+    scheduleSongCoach(START > 0);
   }
 
   // 現在動作：以目前這一行為準。沒有動作的行不提示（聽 Ado 唱）
@@ -3947,7 +3950,8 @@
     { dlg: document.getElementById("dispDlg"), btns: ["dispBtn"] },
     { dlg: document.getElementById("moreDlg"), btns: ["dockMore"] },
     { dlg: document.getElementById("rateDlg"), btns: ["rateBtn"] },
-    { dlg: document.getElementById("songPickDlg"), btns: ["songPickBtn"] }
+    { dlg: document.getElementById("songPickDlg"), btns: ["songPickBtn"] },
+    { dlg: document.getElementById("songHelpDlg"), btns: ["songHelpBtn", "mobHelpBtn"] }
   ].map(x => ({ ...x, btns: x.btns.map(id => document.getElementById(id)).filter(Boolean) }));
   let sheetFrom = null, sheetOpenY = 0, sheetOpenAt = 0;
   function placeSheet(sh, btn) {
@@ -4036,8 +4040,142 @@
     SHEETS.forEach(sh => { if (sh.dlg.open && !sh.dlg.classList.contains("as-sheet")) sh.dlg.close(); });
   }, { passive: true });
   addEventListener("resize", () => SHEETS.forEach(sh => { if (sh.dlg.open && sh.dlg.classList.contains("as-sheet") !== SHEET_MQ.matches) sh.dlg.close(); }));
-  // 選單裡的動作（分享、回報、沉浸模式這些）做完就收起來；開關類的（日文、卡拉OK…）留著，可以連續切
-  document.querySelectorAll("#moreDlg button:not([aria-pressed]), #moreDlg a, #toolPipMenuBtn, #rateDlg [data-rate]").forEach(el => el.addEventListener("click", () => setTimeout(closeSheets, 0)));
+  // 選單裡的動作（分享、回報、沉浸模式這些）做完就收起來；開關類的（日文、卡拉OK…）和會開啟其他視窗的留著，避免剛開就被關掉
+  document.querySelectorAll("#moreDlg button:not([aria-pressed]):not([aria-haspopup='dialog']), #moreDlg a, #toolPipMenuBtn, #rateDlg [data-rate]").forEach(el => el.addEventListener("click", () => setTimeout(closeSheets, 0)));
+
+  // ── 一般應援頁使用教學：雙分頁切換、首次 4 步聚光燈引導、重播與 Live 情境微提示 ──
+  const songHelpDlg = document.getElementById("songHelpDlg");
+  const songHelpReplay = document.getElementById("songHelpReplay");
+  if (songHelpDlg) {
+    const hTabs = [...songHelpDlg.querySelectorAll('[role="tab"]')];
+    const setHelpTab = tab => {
+      hTabs.forEach(t => {
+        const on = t === tab;
+        t.setAttribute("aria-selected", String(on));
+        t.tabIndex = on ? 0 : -1;
+        const panel = document.getElementById(t.getAttribute("aria-controls"));
+        if (panel) panel.hidden = !on;
+      });
+    };
+    hTabs.forEach(t => {
+      t.addEventListener("click", () => setHelpTab(t));
+      t.addEventListener("keydown", e => {
+        if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+        e.preventDefault();
+        const i = (hTabs.indexOf(t) + (e.key === "ArrowRight" ? 1 : -1) + hTabs.length) % hTabs.length;
+        hTabs[i].focus(); setHelpTab(hTabs[i]);
+      });
+    });
+  }
+
+  let songCoachTimer = 0;
+  function startSongCoach(manual) {
+    if (!window.ADO_COACH || !S || songV.hidden) return false;
+    closeSheets();
+    const isCompact = matchMedia("(max-width: 900px)").matches;
+    const isTouch = matchMedia("(pointer: coarse)").matches;
+    const hasLines = LINES.length > 0;
+    const steps = [
+      {
+        target: isCompact ? ["#miniCueTrack", "#screen"] : ["#cueTrack", "#screen"],
+        scrollIntoView: !isCompact,
+        getRect: el => {
+          const r = el.getBoundingClientRect();
+          if (!isCompact || el.id !== "miniCueTrack") return r;
+          const timeEl = document.querySelector(".mct-time");
+          if (!timeEl) return r;
+          const tr = timeEl.getBoundingClientRect();
+          const left = Math.min(r.left, tr.left), right = Math.max(r.right, tr.right);
+          const top = Math.min(r.top, tr.top), bottom = Math.max(r.bottom, tr.bottom);
+          return { left, top, right, bottom, width: right - left, height: bottom - top };
+        },
+        title: () => hasLines ? T("看色塊掌握應援段落") : T("跟著影片與手燈色練習"),
+        body: () => hasLines
+          ? T("播 MV 時跟著顏色準備動作；點或拖時間軸上的色塊，直接跳到想練的那段。")
+          : T("先按下播放跟著 MV 熟悉旋律，影片下方會標出這首歌的推薦手燈色與重點。"),
+        sub: () => S && S.liveVideo ? T("影片下方可切換 MV 與官方 Live 現場版。") : ""
+      },
+      {
+        when: () => hasLines,
+        target: ["#lyScroll", "#lines"],
+        scrollIntoView: !isCompact,
+        maxHeightRatio: isCompact ? 0.36 : 0.42,
+        getRect: el => {
+          const r = el.getBoundingClientRect();
+          if (!isCompact) return r;
+          const mvEl = document.querySelector("#song .mv");
+          const mvBottom = mvEl ? mvEl.getBoundingClientRect().bottom : 0;
+          const top = Math.max(r.top, mvBottom + 6);
+          const bottom = Math.min(r.bottom, top + Math.round(innerHeight * 0.32));
+          return { left: r.left, top, right: r.right, bottom: Math.max(top + 72, bottom), width: r.width, height: Math.max(72, bottom - top) };
+        },
+        title: T("點任一句歌詞直接跳播"),
+        body: T("歌詞顏色對應大合唱、拍手、喊聲等動作；哪句不熟，直接點那一句就會從頭重播。"),
+        sub: () => isCompact ? T("上下滑歌詞可自由預覽，點「回到目前這句」恢復自動捲動。") : T("右上「大合唱」可快速跳到合唱段，「顯示」能切假名、羅馬拼音與背詞遮罩。")
+      },
+      {
+        when: () => hasLines,
+        target: ["#toolLoop"],
+        scrollIntoView: false,
+        radius: isCompact ? 999 : 14,
+        title: T("難的地方放慢、重複練"),
+        body: () => isCompact
+          ? T("點右下循環圖示（重複）會一直重播這一句，重複中點別句還能延伸成 A–B 區間反覆練。")
+          : T("按「重複」會一直重播這一句，重複中點別句還能延伸成 A–B 區間反覆練。"),
+        sub: () => isCompact ? T("播放速度、字體大小、起拍提示音都在右下「設定」裡。") : T("左側可調 0.5×／0.75× 速度，按鍵盤 R 也能快速開關重複。")
+      },
+      {
+        target: ["#tool-immersive", "#dockMore"],
+        scrollIntoView: false,
+        radius: isCompact ? 999 : 14,
+        title: T("一鍵進 3D 場館預習"),
+        body: () => isCompact
+          ? T("點右下「沉浸」圖示會帶著這首歌與目前秒數坐進 3D 演唱會場館；點最上方歌名就能快速換歌。")
+          : T("按「沉浸」會帶著這首歌與目前秒數坐進 3D 演唱會場館；點最上方歌名就能快速換歌。"),
+        sub: () => isTouch ? T("忘記操作隨時點右上角「？」重看教學。") : T("忘記操作隨時點右上角「？」（快捷鍵 ?）重看教學。")
+      }
+    ];
+    return window.ADO_COACH.start(steps, {
+      key: "ado-tour-song-v1",
+      labels: {
+        prev: T("上一步"),
+        next: T("下一步"),
+        done: T("開始練習"),
+        skip: T("略過"),
+        close: T("關閉教學"),
+        ariaLabel: T("應援練習使用教學"),
+        stepOf: (a, b) => T("第 {0}／{1} 步", a, b)
+      }
+    });
+  }
+  function scheduleSongCoach(hasTimestamp) {
+    clearTimeout(songCoachTimer);
+    if (!window.ADO_COACH || !S || songV.hidden) return;
+    const forceTour = (() => { try { return new URLSearchParams(location.search).get("tour") === "1"; } catch (e) { return false; } })();
+    if (window.ADO_COACH.shouldAuto("ado-tour-song-v1") && (!hasTimestamp || forceTour)) {
+      songCoachTimer = setTimeout(() => {
+        if (!S || songV.hidden || isPlaying()) return;
+        if (dlg.open || logDlg.open || SHEETS.some(sh => sh.dlg.open) || shellMenus.isAnyOpen()) return;
+        startSongCoach(false);
+      }, 650);
+      return;
+    }
+    // 已看過主引導時，若這首有官方 Live 現場版且還沒提示過，顯示一次不阻斷的情境微提示
+    if (S.liveVideo && currentVideoSource(S) !== "live" && window.ADO_COACH.seen("ado-tour-song-v1")) {
+      songCoachTimer = setTimeout(() => {
+        if (!S || songV.hidden || !S.liveVideo || currentVideoSource(S) === "live") return;
+        window.ADO_COACH.microHint("ado-hint-song-live-v1", T("這首有官方現場版，點影片下方的 Live 就能切換"), {
+          closeLabel: T("關閉")
+        });
+      }, 1800);
+    }
+  }
+  if (songHelpReplay) {
+    songHelpReplay.addEventListener("click", () => {
+      closeSheets();
+      setTimeout(() => startSongCoach(true), 80);
+    });
+  }
 
   // ── 歌曲頁左上角歌名下拉選單：快速搜尋、篩選、換歌 ──
   const songPickBtn = document.getElementById("songPickBtn");
@@ -4949,6 +5087,11 @@
       return;
     }
     if (!S || songV.hidden) return;
+    if (e.key === "?") {
+      const sh = SHEETS.find(x => x.dlg && x.dlg.id === "songHelpDlg");
+      if (sh && sh.btns[0]) { e.preventDefault(); openSheet(sh, sh.btns[0]); }
+      return;
+    }
     if (e.key === "f" || e.key === "F") {
       e.preventDefault();
       toggleImmersive();
@@ -5087,6 +5230,8 @@
       }
       ensureHomeReady();
       closeSheets();
+      clearTimeout(songCoachTimer);
+      if (window.ADO_COACH) window.ADO_COACH.stop(false);
       stopFrame();
       clearTimeout(readyTimer); clearTimeout(muteTimer); clearRippleTimers();
       switchSeq++; karaokeLoadSeq++; karaokeLoadingId = null; karaokeTiming = null;

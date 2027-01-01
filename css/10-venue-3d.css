@@ -718,10 +718,11 @@
 }
 
 .vf-menu .vf-menu-demo {
-  padding: 8px 0;
-  font-size: 13px;
-  line-height: 1.55;
-  color: color-mix(in srgb, currentColor 80%, transparent);
+  margin: 0;
+  padding: var(--space-1) 0;
+  font-size: var(--vf-fs-sm);
+  line-height: 1.6;
+  color: var(--vf-faint);
 }
 
 .venue-full .vf-map {
@@ -1155,8 +1156,7 @@
   font-size: var(--vf-fs-sm);
 }
 
-.vf-venues ul,
-.vf-menu ul {
+.vf-venues ul {
   display: grid;
   gap: 2px;
   margin: 0;
@@ -1164,8 +1164,7 @@
   list-style: none;
 }
 
-.vf-venues a,
-.vf-menu li a {
+.vf-venues a {
   display: grid;
   gap: 2px;
   padding: 8px 10px;
@@ -1175,7 +1174,6 @@
 }
 
 .vf-venues a:hover,
-.vf-menu li a:hover,
 .vf-venues a[aria-current] {
   background: var(--vf-bg-hi);
 }
@@ -1187,8 +1185,7 @@
   vertical-align: 2px;
 }
 
-.vf-venues small,
-.vf-menu li small {
+.vf-venues small {
   color: var(--vf-faint);
   font-size: var(--vf-fs-sm);
   font-weight: 400;
@@ -2476,95 +2473,385 @@
   position: absolute;
   inset: 0;
   z-index: 9;
-  background: rgba(0, 0, 0, .45);
+  background: rgba(2, 6, 17, .58);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
 }
 
 .vf-scrim[hidden] {
   display: none;
 }
 
+/* ── 右側選單抽屜：套用全站設計 Token（--ground / --card / --vf-* / --space-* / --radius-* / --tap-min）與格式塔分區 ── */
 .vf-menu {
   position: absolute;
   top: 0;
   right: 0;
   bottom: 0;
   z-index: 10;
-  display: block;
-  width: min(84vw, 320px);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) 12px;
+  display: flex;
+  flex-direction: column;
+  width: min(86vw, 336px);
   border-left: 1px solid var(--vf-line);
-  background: var(--vf-bg-solid);
+  background: color-mix(in srgb, var(--ground) 92%, var(--card));
+  backdrop-filter: var(--vf-blur);
+  -webkit-backdrop-filter: var(--vf-blur);
+  box-shadow: var(--menu-shadow);
   color: var(--vf-text);
   transform: translate3d(105%, 0, 0);
   visibility: hidden;
   will-change: transform;
-  transition: transform .26s cubic-bezier(.2, .8, .2, 1), visibility 0s linear .26s;
+  transition: transform var(--dur-base) var(--ease-out), visibility 0s linear var(--dur-base);
 }
 
 .vf-menu.is-open {
   transform: translate3d(0, 0, 0);
   visibility: visible;
-  transition: transform .26s cubic-bezier(.2, .8, .2, 1), visibility 0s;
+  transition: transform var(--dur-base) var(--ease-out), visibility 0s;
 }
 
+/* Region 0：固定品牌頂欄 */
 .vf-menu-head {
+  flex: none;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--vf-gap);
-  margin-bottom: 6px;
+  gap: var(--space-3);
+  padding: max(var(--space-3), env(safe-area-inset-top)) max(var(--space-4), env(safe-area-inset-right)) var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--vf-line);
 }
 
 .vf-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
   color: var(--vf-text);
-  font-size: calc(var(--vf-fs) + 2px);
+  font-size: 15px;
   font-weight: 800;
+  letter-spacing: -.01em;
   text-decoration: none;
 }
 
-.vf-menu h2 {
-  margin: 14px 10px 4px;
+.vf-brand-ico {
+  width: 24px !important;
+  height: 24px !important;
+  flex: none;
+  stroke: none !important;
+}
+
+/* 中央可捲動區域：群組間距拉開（Proximity），群組內緊密（Common Region） */
+.vf-menu-body {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  padding: var(--space-4) max(var(--space-4), env(safe-area-inset-right)) var(--space-5) var(--space-4);
+}
+
+.vf-menu-sec {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.vf-menu-h {
+  margin: 0;
+  padding-left: var(--space-1);
   color: var(--vf-faint);
   font-size: var(--vf-fs-sm);
   font-weight: 700;
-  letter-spacing: .06em;
+  letter-spacing: .08em;
 }
 
-.vf-menu li a {
-  font-size: var(--vf-fs);
-  font-weight: 700;
+/* Region 1：這個場館情境卡（場館名＋狀態＋倒數＋公演場次＋行前捷徑） */
+.vf-menu-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--vf-line);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--card) 76%, transparent);
+}
+
+.vf-menu-vhead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.vf-menu-vname {
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1.3;
+  color: var(--vf-text);
 }
 
 .vf-menu .venue-countdown {
-  margin: 2px 0 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid color-mix(in srgb, var(--primary) 34%, transparent);
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--primary) 13%, transparent);
+  color: var(--color-bahama-blue-200);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+}
+
+.vf-menu .venue-countdown::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-radius: var(--radius-pill);
+  background: var(--vf-accent);
+  box-shadow: 0 0 8px var(--vf-accent);
+}
+
+.vf-menu .venue-countdown.is-live {
+  border-color: transparent;
+  background: var(--vf-accent);
+  color: var(--vf-accent-ink);
+}
+
+.vf-menu .venue-countdown.is-live::before {
+  background: var(--vf-accent-ink);
+  box-shadow: none;
+}
+
+.vf-menu-shows {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: var(--space-2) 0 0;
+  border-top: 1px solid var(--vf-line);
+  list-style: none;
+}
+
+.vf-menu-show {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: var(--tap-min);
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  position: relative;
+  color: var(--vf-text);
+  text-decoration: none;
+  transition: var(--tr-color);
+}
+
+.vf-menu-show::before {
+  content: "";
+  position: absolute;
+  left: 3px;
+  top: 10px;
+  bottom: 10px;
+  width: 2px;
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--vf-accent) 65%, transparent);
+}
+
+.vf-menu-show > span {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.vf-menu-show b {
+  font-size: var(--vf-fs);
+  font-weight: 700;
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+}
+
+.vf-menu-show small {
+  color: var(--vf-faint);
+  font-size: var(--vf-fs-sm);
+  font-weight: 400;
+  line-height: 1.4;
+}
+
+.vf-menu-show:hover,
+.vf-menu-show:active {
+  background: var(--vf-bg-hi);
+}
+
+.vf-menu-quick {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--vf-line);
+}
+
+.vf-menu-quick.is-single {
+  grid-template-columns: 1fr;
+}
+
+.vf-menu svg:not(.vf-brand-ico) {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.vf-menu-qbtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 6px var(--space-2);
+  border: 1px solid var(--vf-line);
+  border-radius: var(--radius-sm);
   background: var(--vf-bg-hi);
   color: var(--vf-text);
-  font-size: var(--vf-fs-sm);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.25;
+  text-decoration: none;
+  text-align: center;
+  transition: var(--tr-color);
+}
+
+.vf-menu-qbtn svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  color: var(--vf-accent);
+}
+
+.vf-menu-qbtn:hover,
+.vf-menu-qbtn:active {
+  background: var(--fill-hover);
+}
+
+/* Region 2：站內導覽群組容器（統一圖示列＋細分隔線＋右箭頭） */
+.vf-menu-group {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--vf-line);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--card) 58%, transparent);
+  overflow: hidden;
+}
+
+.vf-menu-group li + li {
+  border-top: 1px solid var(--vf-line);
+}
+
+.vf-menu-nav {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--tap-min);
+  padding: 0 var(--space-3);
+  color: var(--vf-text);
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+  transition: var(--tr-color);
+}
+
+.vf-menu-nav > svg:first-child {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  color: var(--vf-faint);
+}
+
+.vf-menu-nav > span {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.vf-menu-nav.is-here {
+  background: color-mix(in srgb, var(--primary) 10%, transparent);
+}
+
+.vf-menu-nav.is-here > svg:first-child {
+  color: var(--vf-accent);
+}
+
+.vf-menu-dot {
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-radius: var(--radius-pill);
+  background: var(--vf-accent);
+}
+
+.vf-menu-chev {
+  width: 15px !important;
+  height: 15px !important;
+  flex: none;
+  color: var(--vf-faint);
+  opacity: .55;
+}
+
+.vf-menu-nav:hover,
+.vf-menu-nav:active {
+  background: var(--vf-bg-hi);
+}
+
+/* Region 3：底部固定語言切換器（三等寬 Segmented Control） */
+.vf-menu-foot {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3) max(var(--space-4), env(safe-area-inset-right)) max(var(--space-4), env(safe-area-inset-bottom)) var(--space-4);
+  border-top: 1px solid var(--vf-line);
+  background: color-mix(in srgb, var(--ground) 96%, var(--card));
 }
 
 .vf-langs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--vf-gap);
-  margin: 0 10px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-1);
+  margin: 0;
+  padding: var(--space-1);
+  border: 1px solid var(--vf-line);
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--card) 72%, transparent);
 }
 
 .vf-langs a {
-  padding: 5px 11px;
-  border: 1px solid var(--vf-line);
-  border-radius: 999px;
-  color: var(--vf-text);
-  font-size: var(--vf-fs-sm);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: calc(var(--radius-sm) - 3px);
+  color: var(--vf-faint);
+  font-size: 12.5px;
   font-weight: 700;
   text-decoration: none;
+  transition: var(--tr-color);
+}
+
+.vf-langs a:hover {
+  color: var(--vf-text);
+  background: var(--vf-bg-hi);
 }
 
 .vf-langs a[aria-current] {
-  border-color: transparent;
-  background: var(--vf-text);
-  color: #0b0f19;
+  background: var(--vf-accent);
+  color: var(--vf-accent-ink);
 }
 
 @media (prefers-reduced-motion: reduce) {

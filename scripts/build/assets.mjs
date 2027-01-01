@@ -11,6 +11,7 @@ export const FRONTEND_SCRIPTS = [
   "js/nav.js",
   "js/shell.js",
   "js/player.js",
+  "js/coach.js",
   "app.js"
 ];
 
@@ -35,6 +36,7 @@ export const PAGE_UI_SCRIPTS = [
 export const VENUE_APP_SCRIPTS = [
   "shared/venue.js",
   "shared/show.js",
+  "js/coach.js",
   "js/venue-page.js"
 ];
 

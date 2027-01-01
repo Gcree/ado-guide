@@ -790,54 +790,245 @@ export function renderGuidePage({
   const starIco = `<svg class="guide-star" viewBox="0 0 24 24" aria-hidden="true">${GUIDE_ICONS.star}</svg>`;
   const penKeys = PEN_ORDER.filter(k => PENC[k] && k !== "彩");
 
-  // 主標：一張大卡（跟首頁「新手須知」入口卡同一把九色手燈扇，放大），左邊標題、一句話、兩顆按鈕
-  const pm = (penKeys.length - 1) / 2;
-  const fan = penKeys.map((k, i) => `<i style="--c:${PENC[k][1]};--i:${i};--r:${((i - pm) * 8).toFixed(1)}deg;--y:${((i - pm) ** 2 * 3.2).toFixed(1)}px"></i>`).join("");
-  // 主視覺：捲動說故事。整塊暗舞台黏在畫面上，往下捲依序播四幕：
-  //   0 標題（手燈扇）→ 1 兩件絕對不能做的事 → 2 官方手燈（九色輪流亮）→ 3 出門前檢查（一項一項打勾）→ 縮成圓角卡、接到下面的內容。
-  // 第 1～3 幕是下面各段的預告（螢幕閱讀器略過，內容在下面都有）；沒有 JS 或減少動態效果時只顯示標題那一幕
-  const bans = GC.rules.filter(r => r.warn);
-  const lampRule = GC.rules.find(r => r.id === "rule-penlight");
-  const storyChecks = GC.checks.filter(c => c.home !== false).slice(0, 5);
-  const lampStops = penKeys.map((k, i) => `--c${i}:${PENC[k][1]}`).join(";");
+  // 主視覺（伸縮展開式單色印刷海報畫廊）：
+  // 5 張純向量單色海報（紅禁拍／黃望遠鏡／手燈即時全卡變色／深藍玫瑰／白紙九格進度），去掉裝飾編號與英文小標：
+  // - 桌機：5 片實色海報並排（1 片展開＋4 片直式書脊露出實物局部），滑過（90ms 意圖延遲）／點擊／左右鍵絲滑展開
+  // - 手機（<= 860px）：直向疊紙（5 片同尺寸海報互疊露出 60px 紙邊，只動 GPU transform 切換、頁高不變、首屏五片全見）
+  const CAROUSEL = {
+    zh: {
+      region: "新手須知 5 張單色海報畫廊",
+      prev: "上一張",
+      next: "下一張",
+      cards: [
+        {
+          kind: "ban1", href: "#rule-photo",
+          spine: "禁拍錄影",
+          title: "全程禁止拍照錄影",
+          note: "錄音也不行，開演前的空舞台也一樣。手機靜音，收進包包。",
+          cta: "看現場規定"
+        },
+        {
+          kind: "ban2", href: "#rule-binoculars",
+          spine: "禁帶望遠鏡",
+          title: "望遠鏡不能帶進場",
+          note: "Ado 不公開長相，雙筒、單筒、看劇用的都禁止。",
+          cta: "看現場規定"
+        },
+        {
+          kind: "light", href: "#rule-penlight",
+          spine: "手燈中控",
+          title: "有中控，手燈會自己變色",
+          note: "沒中控就照色表切，不確定或 MC 時用藍色。",
+          cta: "看手燈用法"
+        },
+        {
+          kind: "rose", href: "#rule-dresscode",
+          spine: "玫瑰禮儀",
+          title: "玫瑰穿搭，想戴再戴",
+          note: "不強制。大合唱再一起唱，手燈別舉過頭。",
+          cta: "看穿搭與禮儀"
+        },
+        {
+          kind: "check", href: "#check",
+          spine: "出發清單",
+          title: "出門前，確認這 9 項",
+          note: "電子票、身分證、備用電池、飲用水，逐項打勾。",
+          cta: "開始打勾"
+        }
+      ]
+    },
+    en: {
+      region: "Five-panel concert poster beginner guide",
+      prev: "Previous panel",
+      next: "Next panel",
+      cards: [
+        {
+          kind: "ban1", href: "#rule-photo",
+          spine: "No photos",
+          title: "No photos, video or audio",
+          note: "Not even of the empty stage. Silence your phone and keep it in your bag.",
+          cta: "Read the rules"
+        },
+        {
+          kind: "ban2", href: "#rule-binoculars",
+          spine: "No binoculars",
+          title: "Leave the binoculars at home",
+          note: "Ado keeps her face private, so monoculars and opera glasses are banned too.",
+          cta: "Read the rules"
+        },
+        {
+          kind: "light", href: "#rule-penlight",
+          spine: "Penlight",
+          title: "Synced shows change the color for you",
+          note: "No sync? Follow the color chart, or use blue when unsure and during MCs.",
+          cta: "How penlights work"
+        },
+        {
+          kind: "rose", href: "#rule-dresscode",
+          spine: "Blue rose",
+          title: "Roses are welcome, never required",
+          note: "Sing in the big choruses, and keep your penlight below head height.",
+          cta: "Outfits and manners"
+        },
+        {
+          kind: "check", href: "#check",
+          spine: "Checklist",
+          title: "Nine things to check before you go",
+          note: "E-ticket, photo ID, spare batteries and water. Tick them off one by one.",
+          cta: "Start checking"
+        }
+      ]
+    },
+    ja: {
+      region: "初心者ガイド 5 枚ポスターギャラリー",
+      prev: "前のパネル",
+      next: "次のパネル",
+      cards: [
+        {
+          kind: "ban1", href: "#rule-photo",
+          spine: "撮影禁止",
+          title: "撮影・録音はすべて禁止",
+          note: "開演前の無人ステージもNG。スマホはマナーモードにしてカバンへ。",
+          cta: "会場ルールを見る"
+        },
+        {
+          kind: "ban2", href: "#rule-binoculars",
+          spine: "双眼鏡NG",
+          title: "双眼鏡は持ち込めません",
+          note: "Ado は顔を公開していないため、単眼鏡やオペラグラスも禁止です。",
+          cta: "会場ルールを見る"
+        },
+        {
+          kind: "light", href: "#rule-penlight",
+          spine: "ペンライト",
+          title: "制御ありなら、色は自動で変わる",
+          note: "制御なしは色表を見て手動で。迷ったときと MC 中は青に。",
+          cta: "使い方を見る"
+        },
+        {
+          kind: "rose", href: "#rule-dresscode",
+          spine: "薔薇・マナー",
+          title: "薔薇コーデは、したい人だけ",
+          note: "強制ではありません。歌うのは合唱で、ペンライトは頭より下に。",
+          cta: "服装とマナーを見る"
+        },
+        {
+          kind: "check", href: "#check",
+          spine: "持ち物確認",
+          title: "出発前に確認する 9 項目",
+          note: "電子チケット、身分証、予備の電池、飲み物を一つずつチェック。",
+          cta: "チェックを始める"
+        }
+      ]
+    }
+  }[L.code];
+
+  const downArrow = `<svg class="ge-arr" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg>`;
+  const penDotHtml = penKeys.map((k, i) => `<button type="button" class="ge-pdot${i === 0 ? " is-on" : ""}" style="--pc:${PENC[k][1]}" data-col="${PENC[k][1]}" aria-label="${esc(colorName(k))}" aria-pressed="${i === 0 ? "true" : "false"}"></button>`).join("");
+
+  // 純向量單色印刷海報實物插畫（大比例裁切、白膠帶打叉＝禁止、手燈暗面網點隨選色變化、九格對應出發清單，內含動畫分層 class）
+  const tape = (x, y, len, w, r, i) => `<g transform="translate(${x} ${y}) rotate(${r})"><rect class="t" style="--t:${i}" x="${-len / 2}" y="${-w / 2}" width="${len}" height="${w}"/></g>`;
+  const tapeX = (x, y, len, w, i = 0) => tape(x, y, len, w, 43, i) + tape(x, y, len, w, -47, i + 1);
+  const phoneBody = `<g class="m-body"><g transform="rotate(-12 210 240)"><rect class="k" x="82" y="34" width="262" height="520" rx="46"/><rect class="o" x="92" y="44" width="242" height="500" rx="37"/><rect class="o f2" x="108" y="62" width="150" height="158" rx="38"/>${[[148, 104], [148, 178], [218, 141]].map(([x, y]) => `<circle class="o f1" cx="${x}" cy="${y}" r="30"/><circle class="s" cx="${x}" cy="${y}" r="17"/><circle class="k" cx="${x}" cy="${y}" r="9"/>`).join("")}${tapeX(183, 141, 262, 40)}</g></g>`;
+  const binoBody = `<g class="m-body"><g transform="rotate(-9 210 220)"><path class="k" d="M68 42C66 96 42 132 24 198L182 212C174 142 156 96 146 42Z"/><path class="k" d="M254 42C244 96 226 142 218 212L376 198C358 132 334 96 332 42Z"/><rect class="k" x="158" y="128" width="84" height="82" rx="18"/><rect class="s" x="180" y="92" width="40" height="58" rx="12"/><path class="k" d="M180 112h40M180 124h40" stroke="var(--ink)" stroke-width="5"/><rect class="k" x="58" y="18" width="96" height="34" rx="14"/><rect class="k" x="246" y="18" width="96" height="34" rx="14"/>${[104, 296].map((x, n) => `<circle class="k" cx="${x}" cy="248" r="108"/><circle class="o" cx="${x}" cy="248" r="94"/><circle class="s" cx="${x}" cy="248" r="78"/><path class="w" pathLength="100" d="M${x - 54} 232a56 56 0 0 1 38-38"/>${tapeX(x, 248, 222, 40, n * 2)}`).join("")}</g></g>`;
+  const penStick = (x, y, r, s, i) => `<g transform="translate(${x} ${y}) rotate(${r}) scale(${s})"><g class="m-pen" style="--i:${i}"><rect class="t" x="-27" y="0" width="54" height="250" rx="27"/><rect x="5" y="14" width="16" height="230" rx="8" fill="url(#ge-ht-light)"/><path class="k" d="M-31 246h62v26h-62z"/><path class="k" d="M-27 278h54v180h-54z"/><circle class="s" cx="0" cy="312" r="9"/></g></g>`;
+  const lightBody = `<defs><pattern id="ge-ht-light" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(38)"><circle cx="4.5" cy="4.5" r="2.5" class="d"/></pattern></defs><g class="m-crew">${[[92, 196, .8], [168, 116, .8], [244, 166, .8], [320, 76, .8], [396, 140, .8]].map(([x, y, s], i) => penStick(x, y, 11, s, i)).join("")}</g>`;
+  const roseBody = (() => {
+    let s = "";
+    const petal = (cx, cy, a, r, w, c) => {
+      const q = (d, t) => {
+        const A = (a + t) * Math.PI / 180;
+        return `${(cx + Math.cos(A) * d).toFixed(1)} ${(cy + Math.sin(A) * d).toFixed(1)}`;
+      };
+      return `<path class="p ${c}" d="M${q(r * .2, -90)}C${q(r * .75, -w)} ${q(r * 1.06, -w * .82)} ${q(r * 1.02, -w * .3)}Q${q(r * 1.1, -2)} ${q(r * .98, w * .34)}C${q(r * 1.02, w * .9)} ${q(r * .7, w)} ${q(r * .2, 90)}Z"/>`;
+    };
+    const cx = 205, cy = 165;
+    s += `<path class="st" d="M214 300C226 380 214 430 198 520"/><path class="lf" d="M216 400c40-62 102-66 142-42-26 44-88 70-142 42z"/><path class="lf" d="M210 440c-34-54-86-60-128-38 24 42 78 62 128 38z"/>`;
+    [[158, 5, 52, 8, "a"], [128, 5, 54, 44, "b"], [98, 4, 62, 12, "a"], [70, 3, 76, 50, "b"], [45, 3, 78, 0, "a"]].forEach(([r, n, w, o, c], i) => {
+      s += `<g class="m-ring" style="--i:${i};--d:${i % 2 ? 1 : -1}">`;
+      for (let k = 0; k < n; k++) s += petal(cx, cy, o + k * 360 / n, r, w, c);
+      s += `</g>`;
+    });
+    return s + `<g class="m-ring" style="--i:5;--d:1"><circle class="p b" cx="${cx}" cy="${cy}" r="21"/><path class="cu" d="M${cx - 10} ${cy + 4}a11 11 0 1 1 13 9"/></g>`;
+  })();
+  const posterSvg = body => `<svg class="gx-art" viewBox="0 0 400 480" aria-hidden="true">${body}</svg>`;
+  const sceneArt = {
+    ban1: posterSvg(phoneBody),
+    ban2: posterSvg(binoBody),
+    light: `<span class="ge-wash" aria-hidden="true"></span>${posterSvg(lightBody)}`,
+    rose: posterSvg(roseBody),
+    check: `<div class="gx-art gx-grid" aria-hidden="true">${Array.from({ length: GC.checks.length }, (_, i) => `<i style="--i:${Math.floor(i / 3) + i % 3}"><svg viewBox="0 0 40 40"><path d="M9 21l8 8 15-18"/></svg></i>`).join("")}</div>`
+  };
+
+  const panelsHtml = CAROUSEL.cards.map((c, i) => `<article class="ge-panel is-${c.kind}${i === 0 ? " is-open" : ""}" data-idx="${i}" data-d="${i}" data-side="${i === 0 ? "0" : "R"}" data-href="${c.href}">
+              ${sceneArt[c.kind]}
+              <button type="button" class="ge-spine" aria-expanded="${i === 0 ? "true" : "false"}">
+                <span class="ge-spine-t">${esc(c.spine)}</span>
+              </button>
+              <div class="ge-content">
+                <h2 class="ge-title">${esc(c.title)}</h2>
+                <div class="gx-foot">
+                  <p class="ge-note"${c.kind === "check" ? ` data-default="${esc(c.note)}" data-all="${esc(GC.checkAll)}"` : ""}>${esc(c.note)}</p>${c.kind === "light" ? `
+                  <div class="gx-strip" role="group" aria-label="${esc(GC.colorsTitle)}">${penDotHtml}</div>` : ""}${c.kind === "check" ? `
+                  <span class="sr-only" id="ghCheckProg" data-tpl="${esc(GC.checkDone)}" data-all="${esc(GC.checkAll)}" data-total="${GC.checks.length}">0/${GC.checks.length}</span>` : ""}
+                  <a class="ge-cta" href="${c.href}">${esc(c.cta)}${downArrow}</a>
+                </div>
+              </div>
+            </article>`).join("\n            ");
+
+  // 底部中控推桿波形直條高度：單數段反向排，接起來不顯重複
+  const WAVE = [.35, .6, .45, .85, .55, 1, .7, .95, .5, .8, .4, .65, .3];
+  const waveBars = i => WAVE.map((_, k) => `<i style="--a:${WAVE[(k * (i % 2 ? 12 : 1) + i * 3) % 13]};--k:${k}"></i>`).join("");
+  const segsHtml = CAROUSEL.cards.map((c, i) => `<button type="button" class="ge-seg${i === 0 ? " is-on" : ""}" data-to="${i}" aria-label="${esc(c.spine)}" aria-pressed="${i === 0 ? "true" : "false"}">${waveBars(i)}</button>`).join("");
+
   // 主視覺放一行大標（例如「Ado 演唱會新手須知」）＋一句說明；h1 後半（＆手燈顏色）留給螢幕閱讀器和搜尋，畫面上不顯示
   const heroTitle = GC.h1Lines && GC.h1Lines.join(L.code === "en" ? " " : "") === GC.h1 ? GC.h1Lines[0] : GC.h1;
   const heroRest = GC.h1.slice(heroTitle.length);
-  const heroHtml = `<section class="stage-hero guide-hero guide-story" aria-labelledby="guideH">
-      <div class="gs-track" id="guideTrack">
-      <div class="stage-band guide-band gs-stage" id="guideStage" data-ch="0" style="${lampStops}">
-        <div class="gs-ch gs-intro guide-hero-txt" data-ch="0">
-          <h1 id="guideH">${esc(heroTitle)}${heroRest ? `<span class="sr-only">${esc(heroRest)}</span>` : ""}</h1>
-          <p class="guide-lead">${rich(GC.lead)}</p>
-        </div>
-        <span class="guide-fan" aria-hidden="true">${fan}</span>
-        <div class="gs-ch gs-bans" data-ch="1" aria-hidden="true">
-          <p class="gs-k"><b>01</b>${esc(GC.rulesTitle)}</p>
-          <ul>${bans.map(r => `<li><span class="gs-ban-ico">${ico((RULE_ART[r.id] || ["", GUIDE_ICONS.info])[1])}</span><span class="gs-ban-t">${esc(plain(r.title))}</span><span class="gs-ban-d">${esc(plain(r.body))}</span></li>`).join("")}</ul>
-        </div>
-        <div class="gs-ch gs-lamp" data-ch="2" aria-hidden="true">
-          <p class="gs-k"><b>02</b>${esc((RULE_ART["rule-penlight"] || ["PENLIGHT"])[0])}</p>
-          <span class="gs-stick"><i></i></span>
-          <div class="gs-lamp-txt">
-            <p class="gs-t">${esc(plain(lampRule ? lampRule.title : ""))}</p>
-            <p class="gs-d">${esc(plain(lampRule ? lampRule.body : ""))}</p>
+  const heroHtml = `<section class="guide-hero ge-hero" aria-labelledby="guideH">
+      <div class="guide-band ge-band" id="guideStage">
+        <div class="ge-in">
+          <div class="ge-bar">
+            <div class="guide-hero-txt">
+              <h1 id="guideH">${esc(heroTitle)}${heroRest ? `<span class="sr-only">${esc(heroRest)}</span>` : ""}</h1>
+              <p class="guide-lead">${rich(GC.lead)}</p>
+            </div>
+          </div>
+
+          <div class="ge-track" id="geTrack" role="region" aria-label="${esc(CAROUSEL.region)}" tabindex="0">
+            ${panelsHtml}
+          </div>
+
+          <div class="ge-foot">
+            <button type="button" class="ge-btn" id="gePrev" aria-label="${esc(CAROUSEL.prev)}"><svg viewBox="0 0 40 32" aria-hidden="true"><path d="M40 16H5M18 3L5 16l13 13"/></svg></button>
+            <div class="ge-fader" id="geFader" data-at="0">
+              <div class="ge-progress" id="geProgress">
+                ${segsHtml}
+              </div>
+              <div class="ge-thumb">
+                <span class="ge-count" id="geCount" aria-live="polite">01 / 05</span>
+              </div>
+            </div>
+            <button type="button" class="ge-btn" id="geNext" aria-label="${esc(CAROUSEL.next)}"><svg viewBox="0 0 40 32" aria-hidden="true"><path d="M0 16h35M22 3l13 13-13 13"/></svg></button>
           </div>
         </div>
-        <div class="gs-ch gs-checks" data-ch="3" aria-hidden="true">
-          <p class="gs-k"><b>03</b>${esc(GC.checkTitle)}</p>
-          <ul>${storyChecks.map((c, i) => `<li style="--i:${i}"><span class="gs-box">${ico('<path d="M5 12.5l4.5 4.5L19 7.5"/>')}</span>${esc(plain((GC.homeChecks || {})[c.id] || c.text))}</li>`).join("")}</ul>
-        </div>
-        <span class="gs-dots" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
-        <span class="gs-cue" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></svg></span>
-      </div>
       </div>
       </section>`;
 
   // ① 現場規定：跟首頁同一種卡（禁令＝警示膠帶＋禁止標誌，其他＝發光圖示，手燈那張是會換色的手燈），但不是連結、用完整版文案
   const lamp = `<span class="hl-lamp-stick hn-stick" style="${penKeys.map((k, i) => `--c${i}:${PENC[k][1]}`).join(";")}"><i></i></span>`;
+  // 規定卡插畫：實色平面向量，禁令那兩張貼白膠帶打叉
+  const ruleTape = (x, y, len, w) => `<g class="gr-x" style="transform-origin:${x}px ${y}px"><rect class="t" x="${x - len / 2}" y="${y - w / 2}" width="${len}" height="${w}" transform="rotate(43 ${x} ${y})"/><rect class="t t2" x="${x - len / 2}" y="${y - w / 2}" width="${len}" height="${w}" transform="rotate(-47 ${x} ${y})"/></g>`;
+  const ruleSvg = (k, body) => `<svg class="gr-art is-${k}" viewBox="0 0 300 300" aria-hidden="true">${body}</svg>`;
+  const ruleArt = {
+    "rule-photo": ruleSvg("cam", `<g transform="rotate(-9 150 170)"><path class="k" d="M96 84l14-26h80l14 26z"/><rect class="k" x="10" y="78" width="280" height="182" rx="28"/><rect class="o" x="10" y="122" width="280" height="96"/><rect class="s" x="36" y="94" width="40" height="18" rx="5"/><circle class="k" cx="150" cy="170" r="76"/><circle class="o2" cx="150" cy="170" r="62"/><circle class="k" cx="150" cy="170" r="44"/><circle class="s" cx="150" cy="170" r="24"/><circle class="k" cx="150" cy="170" r="11"/></g>${ruleTape(150, 170, 300, 38)}`),
+    "rule-binoculars": ruleSvg("scope", `<g transform="rotate(-38 150 160)"><rect class="k" x="-36" y="124" width="98" height="72" rx="10"/><rect class="o2" x="56" y="116" width="96" height="88" rx="8"/><rect class="k" x="146" y="102" width="130" height="116" rx="10"/><rect class="s" x="160" y="102" width="16" height="116"/><rect class="k" x="262" y="90" width="44" height="140" rx="14"/><rect class="k" x="-50" y="116" width="22" height="88" rx="9"/></g>${ruleTape(150, 160, 290, 38)}`),
+    "rule-dresscode": ruleSvg("tee", `<path class="a p" d="M98 34L22 74L44 150L82 136V282H218V136L256 150L278 74L202 34C188 62 112 62 98 34Z"/><svg x="88" y="92" width="124" height="116" viewBox="25 -12 362 356">${roseBody}</svg>`),
+    "rule-etiquette": ruleSvg("mic", `<g transform="rotate(36 150 150)"><path class="r" d="M116 142h68l-14 190h-40z"/><rect class="k" x="106" y="120" width="88" height="30" rx="8"/><circle class="b2" cx="150" cy="66" r="62"/><g class="k">${[-36, -12, 12, 36].map(y => [-36, -12, 12, 36].filter(x => Math.hypot(x, y) < 50).map(x => `<circle cx="${150 + x}" cy="${66 + y}" r="5"/>`).join("")).join("")}</g></g>`)
+  };
   const ruleHtml = r => {
     const [kicker, d] = RULE_ART[r.id] || ["", GUIDE_ICONS.info];
-    const art = r.id === "rule-penlight" ? lamp : r.warn ? `<span class="hn-sign">${ico(d)}</span>` : `<span class="hn-ico">${ico(d)}</span>`;
+    const pic = ruleArt[r.id] || ico(d);
+    const art = r.id === "rule-penlight" ? lamp : r.warn ? `<span class="hn-sign">${pic}</span>` : `<span class="hn-ico">${pic}</span>`;
     return `<li class="home-note guide-rule${r.warn ? " is-warn" : ""}" id="${r.id}" aria-labelledby="${r.id}-h">
               <span class="hn-art" aria-hidden="true">${art}</span>
               ${kicker ? `<p class="hn-kicker" aria-hidden="true">${kicker}</p>` : ""}
@@ -874,6 +1065,7 @@ export function renderGuidePage({
             <div class="hn-ticket">
               <div class="guide-check-top">
                 <p class="guide-check-prog" data-check-prog aria-live="polite">${esc(fill(GC.checkDone, { 0: 0, 1: GC.checks.length }))}</p>
+                <span class="gk-wave" aria-hidden="true"><i data-check-fill></i></span>
                 <button type="button" class="guide-check-reset" data-check-reset hidden>${esc(GC.checkReset)}</button>
               </div>
               <ul class="home-check">${GC.checks.map(c => `<li><label><input type="checkbox" data-check="${esc(c.id)}"><span class="home-check-box" aria-hidden="true">${checkIco}</span><span class="home-check-txt">${rich(c.text)}</span></label>${c.link ? `<a class="guide-check-link" href="${esc(c.link)}">${esc(c.linkText)}${chev}</a>` : ""}</li>`).join("")}</ul>
@@ -896,6 +1088,7 @@ export function renderGuidePage({
               ${tryFig}
               <ol class="try-beats" aria-hidden="true"><li>1</li><li>2</li><li>3</li><li>4</li></ol>
               <p class="try-cap" aria-live="polite" data-idle="${esc(GC.tryIdle)}">${esc(GC.tryIdle)}</p>
+              <span class="try-wave" aria-hidden="true"></span>
             </div>
             <div class="guide-try-btns" role="group" aria-label="${esc(GC.tryTitle)}">${GC.tryActs.map(a => `
               <button type="button" class="guide-try-btn a-${esc(a.act)}" data-try-act="${esc(a.id)}" data-hits="${esc(a.hits)}" data-how="${esc(a.how)}" aria-pressed="false"><span class="gt-ico"><svg aria-hidden="true"><use href="#i-${esc(a.act)}"/></svg></span><span class="gt-name">${esc(a.name)}</span>${beatMini(a.hits)}</button>`).join("")}

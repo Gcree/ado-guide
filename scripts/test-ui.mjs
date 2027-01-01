@@ -1104,11 +1104,11 @@ checkSync("攻略＆手燈小抄（guide/）：三語輸出、sitemap、hreflang
     assert.equal((h.match(/<span class="gc-stick" aria-hidden="true"><\/span>/g) || []).length, rowTags.length, `${p.rel} 每張色卡都應有一支手燈`);
     // 必練曲在膠囊上有星號（螢幕閱讀器念出「必練」）
     assert.ok((h.match(/class="guide-pill-song is-must"/g) || []).length >= 5, `${p.rel} 必練曲應有標記`);
-    // 主標：一行大標（h1 後半留給螢幕閱讀器）＋一句說明，不放按鈕；旁邊一把手燈扇；頁尾不再重複放導流
-    const hero = h.match(/<section class="stage-hero guide-hero[^"]*"[\s\S]*?<\/section>/)[0];
+    // 主標：一行大標（h1 後半留給螢幕閱讀器）＋一句說明＋5 片伸縮展開式畫廊輪播；頁尾不再重複放導流
+    const hero = h.match(/<section class="(?:stage-hero )?guide-hero[^"]*"[\s\S]*?<\/section>/)[0];
     assert.match(hero, /<h1 id="guideH">[^<]+<span class="sr-only">[^<]+<\/span><\/h1>\s*<p class="guide-lead">/, `${p.rel} 主標應是一行大標＋給螢幕閱讀器的後半，底下一句說明`);
     assert.equal(/guide-cta|tour-crumb/.test(hero), false, `${p.rel} 主標不應再有按鈕、麵包屑`);
-    assert.ok((hero.match(/<span class="guide-fan" aria-hidden="true">([\s\S]*?)<\/span>/)[1].match(/<i /g) || []).length >= 6, `${p.rel} 主標應有一把手燈扇`);
+    assert.equal((hero.match(/class="ge-panel /g) || []).length, 5, `${p.rel} 主標應有 5 片伸縮展開式畫廊面板`);
     assert.equal(/guide-foot-cta|tour-foot-cta/.test(h), false, `${p.rel} 頁尾不應再重複放導流連結`);
   }
 
@@ -1486,7 +1486,7 @@ await test("攻略＆手燈小抄（guide/）：首頁導流、規定在手燈�
   await page.waitForURL("**/en/song/usseewa/");
 });
 
-await test("攻略＆手燈小抄（手機版面）：三語無橫向捲動、規定一欄、動作卡兩欄、色卡一欄、手燈扇不壓到標題", async page => {
+await test("攻略＆手燈小抄（手機版面）：三語無橫向捲動、規定一欄、動作卡兩欄、色卡一欄、主標輪播不重疊", async page => {
   for (const url of ["guide/", "en/guide/", "jp/guide/"]) {
     await page.goto(BASE + url);
     const [sw, cw] = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]);
@@ -1494,20 +1494,29 @@ await test("攻略＆手燈小抄（手機版面）：三語無橫向捲動、�
     const r = await page.evaluate(() => {
       const cw = document.documentElement.clientWidth, cols = s => getComputedStyle(document.querySelector(s)).gridTemplateColumns.split(" ").length;
       const out = sel => [...document.querySelectorAll(sel)].filter(a => a.getBoundingClientRect().right > cw + 0.5).length;
-      // 手燈扇在標題上面：最低的那支（外側幾支會往下沉）也不能壓到大標
-      const fanBottom = Math.max(...[...document.querySelectorAll(".guide-fan i")].map(i => i.getBoundingClientRect().bottom));
+      const leadBottom = document.querySelector(".guide-lead").getBoundingClientRect().bottom;
+      const trackRect = document.getElementById("geTrack").getBoundingClientRect();
+      const collapsedHidden = [...document.querySelectorAll(".ge-panel:not(.is-open) .ge-content")].every(c => getComputedStyle(c).visibility === "hidden");
       return {
         cols: [cols(".guide-rules"), cols(".guide-try"), cols(".guide-try-btns")],
         wallCols: getComputedStyle(document.querySelector(".guide-wall")).columnCount,
-        // 常見問題的泡泡捲到之前是從旁邊滑進來的（還在畫面外），不算超出；真的超出會讓 scrollWidth 變大，上面已經量過
         over: out(".guide-hero, .guide-rule, .guide-check, .guide-try-btn, .guide-color, .guide-pill-song"),
-        fanClear: fanBottom <= document.getElementById("guideH").getBoundingClientRect().top + 1
+        trackClear: trackRect.top >= leadBottom - 1,
+        stackInView: trackRect.bottom <= innerHeight + 4,
+        collapsedHidden,
+        docH: document.documentElement.scrollHeight
       };
     });
     assert.deepEqual(r.cols, [1, 1, 2], `${url}：手機規定一欄、舞台和動作卡上下排、動作卡兩欄：${r.cols}`);
     assert.equal(r.wallCols, "1", `${url}：手機色卡應排成一欄`);
     assert.equal(r.over, 0, `${url}：有卡片、膠囊或對話泡泡超出畫面`);
-    assert.equal(r.fanClear, true, `${url}：主標的手燈扇壓到大標`);
+    assert.equal(r.trackClear, true, `${url}：主標疊紙不應壓到引文`);
+    assert.equal(r.stackInView, true, `${url}：手機 375×812 首屏應完整呈現五片直向疊紙`);
+    assert.equal(r.collapsedHidden, true, `${url}：收合片內文應為 visibility:hidden 避免鍵盤 Tab 聚焦`);
+    // 點擊第 3 片展開：頁高不變
+    await page.locator(".ge-panel").nth(2).locator(".ge-spine").click();
+    const docHAfter = await page.evaluate(() => document.documentElement.scrollHeight);
+    assert.equal(docHAfter, r.docH, `${url}：手機直向疊紙切換時頁高不應跳動`);
   }
 }, { viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true });
 
@@ -1522,8 +1531,8 @@ await test("攻略＆手燈小抄（桌機版面）：規定兩張禁令＋三�
       const ruleRows = Object.keys(rows).sort((a, b) => a - b).map(k => rows[k]);
       const stub = box(document.querySelector(".guide-check .hn-stub")), ticket = box(document.querySelector(".guide-check .hn-ticket"));
       const stage = box(document.querySelector(".guide-try-stage")), btns = box(document.querySelector(".guide-try-btns"));
-      // 主標卡、各段標題和內容、常見問題左欄的左緣都是同一條
-      const lefts = [".guide-hero-txt", "#rules .home-head", ".guide-rules", "#check .home-head", ".guide-check", "#try .home-head", ".guide-try", "#colors .home-head", ".guide-wall", ".faq-side"].map(s => Math.round(box(document.querySelector(s)).left));
+      // 主標標題、展開畫廊軌道、各段標題和內容、常見問題左欄的左緣都是同一條
+      const lefts = [".guide-hero-txt", "#geTrack", "#rules .home-head", ".guide-rules", "#check .home-head", ".guide-check", "#try .home-head", ".guide-try", "#colors .home-head", ".guide-wall", ".faq-side"].map(s => Math.round(box(document.querySelector(s)).left));
       return {
         ruleRows,
         ticketSide: stub.right <= ticket.left + 1,
@@ -1533,7 +1542,7 @@ await test("攻略＆手燈小抄（桌機版面）：規定兩張禁令＋三�
         cardLefts: new Set([...document.querySelectorAll(".guide-color")].map(c => Math.round(box(c).left))).size,
         faqCols: cols(document.getElementById("faq")),
         lefts,
-        fan: getComputedStyle(document.querySelector(".guide-fan")).display
+        panelCount: document.querySelectorAll("#geTrack .ge-panel").length
       };
     });
     assert.deepEqual(r.ruleRows, [2, 3], `${url}：規定應是兩張禁令一排、其他三張一排：${r.ruleRows}`);
@@ -1543,8 +1552,8 @@ await test("攻略＆手燈小抄（桌機版面）：規定兩張禁令＋三�
     assert.equal(r.btnCols, 2, `${url}：動作卡應兩欄`);
     assert.equal(r.cardLefts, 2, `${url}：色卡應排成兩欄`);
     assert.equal(r.faqCols, 2, `${url}：常見問題應是左標題｜右對話`);
-    assert.equal(new Set(r.lefts).size, 1, `${url}：主標卡和各段左緣應一致：${r.lefts}`);
-    assert.notEqual(r.fan, "none", `${url}：主標應有手燈扇`);
+    assert.equal(new Set(r.lefts).size, 1, `${url}：主標和各段左緣應一致：${r.lefts}`);
+    assert.equal(r.panelCount, 5, `${url}：桌機主標應有 5 片伸縮展開式畫廊面板`);
   }
 }, { viewport: { width: 1280, height: 900 } });
 
@@ -2133,6 +2142,112 @@ await test("i18n 與標題階層回歸：英文版日文歌副標顯示羅馬拼
   });
   assert.deepEqual(skipped, [], `歌曲頁標題階層不應跳級：${skipped.join(", ")}`);
 });
+
+await test("一般應援頁使用教學：? 雙分頁指南、重播 4 步聚光燈引導（桌機＋手機不溢位）、英文版無殘留中文", async page => {
+  await openSong(page, "song/usseewa/");
+  await page.waitForFunction(() => !document.getElementById("lyricsTapHint")?.hidden);
+
+  // 開啟 ? 使用教學視窗並切換雙分頁
+  await page.click("#songHelpBtn");
+  await page.waitForFunction(() => document.getElementById("songHelpDlg")?.open === true);
+  assert.equal(await page.getAttribute("#songHelpTab1", "aria-selected"), "true");
+  await page.click("#songHelpTab2");
+  assert.equal(await page.getAttribute("#songHelpTab2", "aria-selected"), "true");
+  assert.equal(await page.isVisible("#songHelpPanel2"), true);
+  await page.click("#songHelpTab1");
+
+  // 點擊「再看一次步驟引導」走完 4 步並檢查卡片不超出視窗
+  await page.click("#songHelpReplay");
+  await page.waitForSelector(".coach-root .coach-card");
+  let stepCount = 0;
+  while (await page.locator(".coach-root").count() > 0 && stepCount < 8) {
+    const box = await page.evaluate(() => {
+      const r = document.querySelector(".coach-card").getBoundingClientRect();
+      const count = document.querySelector(".coach-count")?.textContent || "";
+      return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, vw: innerWidth, vh: innerHeight, count };
+    });
+    assert.equal(box.count.includes("undefined"), false, `步驟編號不應出現 undefined：${box.count}`);
+    assert.ok(box.left >= 4 && box.top >= 4 && box.right <= box.vw - 4 && box.bottom <= box.vh - 4, `桌機引導卡片不可超出視窗：${JSON.stringify(box)}`);
+    await page.click(".coach-next");
+    stepCount++;
+  }
+  assert.equal(stepCount, 4, `一般應援頁應有 4 步引導，實際 ${stepCount}`);
+  assert.equal(await page.evaluate(() => localStorage.getItem("ado-tour-song-v1")), "1");
+
+  // 手機版（390×844）從「設定」也能開啟使用教學並重跑引導不溢位
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.click("#dockMore");
+  await page.waitForFunction(() => document.getElementById("moreDlg")?.open === true);
+  await page.click("#mobHelpBtn");
+  await page.waitForFunction(() => document.getElementById("songHelpDlg")?.open === true);
+  await page.click("#songHelpReplay");
+  await page.waitForSelector(".coach-root .coach-card");
+  const mobBox = await page.evaluate(() => {
+    const r = document.querySelector(".coach-card").getBoundingClientRect();
+    return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, vw: innerWidth, vh: innerHeight };
+  });
+  assert.ok(mobBox.left >= 4 && mobBox.top >= 4 && mobBox.right <= mobBox.vw - 4 && mobBox.bottom <= mobBox.vh - 4, `手機引導卡片不可超出視窗：${JSON.stringify(mobBox)}`);
+  await page.click(".coach-skip");
+  await page.waitForFunction(() => !document.querySelector(".coach-root"));
+
+  // 英文版使用教學視窗無殘留中文
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await openSong(page, "en/song/usseewa/");
+  await page.click("#songHelpBtn");
+  await page.waitForFunction(() => document.getElementById("songHelpDlg")?.open === true);
+  const enHelpText = await page.evaluate(() => document.getElementById("songHelpDlg").textContent || "");
+  assert.equal(/[\u4e00-\u9fff]/.test(enHelpText), false, `英文版歌曲使用教學不應殘留中文：${enHelpText.slice(0, 120)}`);
+});
+
+await test("新手須知主視覺（Aesthetic Expanding Carousel）：1280×720 三語首屏完整呈現、展開切換與出發進度同步", async page => {
+  for (const [url, checkSingleLine] of [["guide/", true], ["en/guide/", false], ["jp/guide/", false]]) {
+    await page.goto(BASE + url);
+    await page.waitForSelector("#geTrack");
+    const m = await page.evaluate(() => {
+      const box = s => document.querySelector(s).getBoundingClientRect();
+      const prog = box("#geProgress");
+      const h1 = box("#guideH");
+      const h1Fs = parseFloat(getComputedStyle(document.getElementById("guideH")).fontSize);
+      const lead = box(".guide-lead");
+      const track = box("#geTrack");
+      return {
+        inView: prog.bottom <= innerHeight + 12,
+        belowLead: track.top >= lead.bottom - 2,
+        h1Lines: h1.height / Math.max(1, h1Fs),
+        panels: document.querySelectorAll("#geTrack .ge-panel").length
+      };
+    });
+    assert.equal(m.panels, 5, `${url} 應有 5 片伸縮展開面板`);
+    assert.equal(m.belowLead, true, `${url} 展開畫廊應在引文下方：${JSON.stringify(m)}`);
+    assert.equal(m.inView, true, `${url} 展開畫廊與進度條應在 1280×720 首屏內完整可見：${JSON.stringify(m)}`);
+    if (checkSingleLine) assert.ok(m.h1Lines < 1.5, `${url} 中文標題在 1280 寬應為單行：ratio=${m.h1Lines}`);
+  }
+
+  // 點擊下一片、色票條與底部進度條可切換展開面板並更新編號；勾選清單同步第 5 片九格進度
+  await page.goto(BASE + "guide/");
+  await page.click("#geNext");
+  assert.equal(await page.textContent("#geCount"), "02 / 05");
+  await page.locator('#geProgress .ge-seg').nth(2).click();
+  assert.equal(await page.textContent("#geCount"), "03 / 05");
+  const redSwatch = page.locator(".ge-panel.is-light .ge-pdot").nth(3);
+  const swatchW = await redSwatch.evaluate(el => el.getBoundingClientRect().width);
+  assert.ok(swatchW >= 24, `桌機手燈色票寬度應 >= 24px（實測 ${swatchW}）`);
+  await redSwatch.click();
+  assert.equal(await redSwatch.getAttribute("aria-pressed"), "true", "點擊手燈色票應標記 aria-pressed");
+  assert.equal(await page.evaluate(() => document.querySelector(".ge-panel.is-light").style.getPropertyValue("--ge-pen").trim()), "#ff4a5a", "點紅色色票應切換整張手燈海報底色");
+  const hiddenLinks = await page.evaluate(() => [...document.querySelectorAll(".ge-panel:not(.is-open) .ge-content")].every(c => getComputedStyle(c).visibility === "hidden"));
+  assert.equal(hiddenLinks, true, "桌機收合片內文應為 visibility:hidden 避免鍵盤 Tab 誤聚焦");
+  await page.locator('#geProgress .ge-seg').nth(4).click();
+  assert.equal(await page.textContent("#geCount"), "05 / 05");
+  await page.evaluate(() => localStorage.removeItem("guide-check"));
+  await page.reload();
+  assert.match(await page.textContent("#ghCheckProg"), /0\//);
+  assert.equal(await page.locator(".ge-panel.is-check .gx-grid i.on").count(), 0);
+  await page.locator('.guide-check label:has(input[data-check="strap"])').click();
+  assert.match(await page.textContent("#ghCheckProg"), /1\//);
+  assert.equal(await page.locator(".ge-panel.is-check .gx-grid i.on").count(), 1, "勾選一項應點亮第 5 片對應一格");
+  await page.evaluate(() => localStorage.removeItem("guide-check"));
+}, { viewport: { width: 1280, height: 720 } });
 
 const CONCURRENCY = Math.max(1, Number(process.env.UI_TEST_CONCURRENCY) || 4);
 let nextIdx = 0;
