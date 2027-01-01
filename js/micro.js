@@ -94,7 +94,7 @@
     }
     function step(now) {
       raf = 0;
-      let dt = Math.min(.05, (now - (last || now - 16)) / 1000);
+      const dt = Math.min(.1, (now - (last || now - 16)) / 1000);
       last = now;
       // 接近臨界阻尼的彈簧：先快後慢、途中改目標也不會頓；切小步算，掉幀時也穩
       for (let left = dt; left > 0; left -= .008) {
@@ -112,16 +112,16 @@
     }
     const wake = () => { if (!raf) raf = requestAnimationFrame(step); };
     function to(cx, width, bottom, hover) {
+      // 只有滑鼠移進來、換項、移開才滑動；進頁、字型載入、視窗縮放直接就位畫一次（升起的動畫在 css/14-waveform.css）
+      const glide = hover || hot || raf;
       tx = cx; tw = width; hot = hover;
       if (top !== bottom) { top = bottom; cv.style.top = `${bottom - H + 1}px`; }
-      if (reduce()) { x = tx; w = tw; amp = .78; draw(); return; }
-      // 第一次：直接在目前這頁的位置，由平快速升起就停
-      if (!live) { live = true; x = tx; w = tw; }
+      if (reduce() || !live || !glide) { live = true; x = tx; w = tw; vx = vw = 0; amp = .78; draw(); return; }
       wake();
     }
-    const repaint = () => { if (live || reduce()) draw(); };
+    const repaint = () => { if (live) draw(); };
     new MutationObserver(repaint).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme", "class"] });
-    document.addEventListener("visibilitychange", () => { if (!document.hidden && live) wake(); });
+    document.addEventListener("visibilitychange", () => { if (!document.hidden && hot) wake(); });
     return { to };
   }
 
