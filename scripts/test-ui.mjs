@@ -156,6 +156,60 @@ await test("首頁（落地頁）：入口卡、新手須知重點、常見問�
   assert.equal(await page.getAttribute('.bar-nav a[data-nav="songs"]', "aria-current"), "page");
 });
 
+await test("全站波形：頂欄底線、頁尾、輪播點、場館頁碼會反應；播放時跟拍、暫停停住；頁面不橫向溢出", async page => {
+  const maskOf = (sel, pseudo) => page.evaluate(([q, ps]) => {
+    const c = getComputedStyle(document.querySelector(q), ps);
+    return c.maskImage || c.webkitMaskImage || "";
+  }, [sel, pseudo]);
+  for (const u of ["", "songs/", "tour/utattemita-2027/", "guide/", "venue/"]) {
+    await page.goto(BASE + u);
+    await page.waitForSelector(".bar-nav .seg-ind.is-line", { state: "attached" });
+    await page.waitForFunction(() => window.__navWave = (() => {
+      const cv = document.querySelector(".bar-nav canvas.seg-ind"), g = cv && cv.width && cv.getContext("2d");
+      if (!g) return null;
+      const d = g.getImageData(0, 0, cv.width, cv.height).data;
+      let sum = 0, n = 0;
+      for (let i = 3; i < d.length; i += 4) if (d[i]) { sum += (i >> 2) % cv.width; n++; }
+      return n > 20 ? { x: sum / n / cv.width * cv.clientWidth } : null;
+    })());
+    assert.ok(await page.evaluate(() => {
+      const a = document.querySelector('.bar-nav-link[aria-current="page"]');
+      return Math.abs(window.__navWave.x - (a.offsetLeft + a.offsetWidth / 2)) < 8 && getComputedStyle(a).backgroundColor === "rgba(0, 0, 0, 0)";
+    }), `/${u} 波形應在目前這頁底下、不墊底色`);
+    assert.ok(await page.evaluate(() => document.querySelector(".site-foot").classList.contains("wv-pre")), `/${u} 頁尾波形捲到前應先壓平`);
+    await page.evaluate(() => scrollTo({ top: 1e6, behavior: "instant" }));
+    await page.waitForSelector(".site-foot.wv-in");
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `/${u} 不應橫向溢出`);
+  }
+  // 換場館：頁碼下的波形跳一下（目前在 venue/）
+  await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
+  await page.click("#vhNext");
+  assert.ok(await page.evaluate(() => document.getElementById("vhCount").classList.contains("is-kick")));
+  // 首頁輪播：選中的那一點是波形，其他不是
+  await page.goto(BASE);
+  assert.match(await maskOf('.hnc-dot[aria-selected="true"]', "::after"), /svg/);
+  assert.equal(await maskOf('.hnc-dot[aria-selected="false"]', "::after"), "none");
+  // 歌曲頁：播放時每拍更新 --ph，暫停後回到靜態
+  await openSong(page, "song/show/");
+  await page.evaluate(() => window.__yt.playVideo());
+  await page.waitForSelector(".cue h2.is-beat", { state: "attached" });
+  const ph = () => page.evaluate(() => document.querySelector(".cue h2").style.getPropertyValue("--ph"));
+  const p0 = await ph();
+  await page.waitForFunction(v => document.querySelector(".cue h2").style.getPropertyValue("--ph") !== v, p0);
+  await page.evaluate(() => window.__yt.pauseVideo());
+  await page.waitForSelector(".cue h2:not(.is-beat)", { state: "attached" });
+}, { viewport: { width: 1280, height: 800 } });
+
+await test("全站波形：減少動態效果時只留靜態波形", async page => {
+  await page.goto(BASE);
+  assert.equal(await page.locator(".wv-pre").count(), 0);
+  assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('.hnc-dot[aria-selected="true"]'), "::after").animationName), "none");
+  await openSong(page, "song/show/");
+  await page.evaluate(() => window.__yt.playVideo());
+  await page.waitForTimeout(300);
+  assert.equal(await page.locator(".cue h2.is-beat").count(), 0);
+}, { viewport: { width: 1280, height: 800 }, reducedMotion: "reduce" });
+
 await test("舊網址：首頁的 #songs、#list= 轉到歌曲練習頁", async page => {
   await page.goto(BASE + "#list=usseewa,show");
   await page.waitForFunction(() => location.pathname === "/songs/" && location.hash === "#list=usseewa,show" && !document.getElementById("setlistBar").hidden);

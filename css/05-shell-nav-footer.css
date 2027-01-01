@@ -200,20 +200,18 @@ body,
   transition: var(--tr-color), background-color var(--dur-hover) var(--ease), transform var(--dur-press) var(--ease);
 }
 
+/* 目前這頁與滑過都不墊底色，只靠字色＋底下那排波形（css/14-waveform.css）表示 */
 .bar-nav-link[aria-current="page"] {
-  background: var(--fill);
   color: var(--text);
 }
 
 @media (hover: hover) {
   .bar-nav-link:hover {
-    background: var(--fill);
     color: var(--text);
   }
 }
 
 .bar-nav-link:active {
-  background: var(--fill-press);
   transform: scale(.96);
 }
 

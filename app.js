@@ -359,6 +359,7 @@
   if (MICRO) {
     // 頂欄導覽：底線跟著滑鼠走；歌詞字體大小：實心膠囊滑過去
     document.querySelectorAll(".bar-nav").forEach(box => MICRO.seg(box, { item: ".bar-nav-link", mode: "line", follow: true }));
+    if (MICRO.waves) MICRO.waves(".site-foot");
     document.querySelectorAll(".sheet-seg").forEach(box => MICRO.seg(box, { item: "button", mode: "pill" }));
     // 電腦上的平滑捲動；練歌頁（歌詞會自己跟著捲）不接管，# 路由也交給主站自己處理
     if (MICRO.smooth) smoothCtrl = MICRO.smooth({ skip: () => document.body.classList.contains("on-song"), anchors: false });
@@ -3699,12 +3700,23 @@
     });
   });
 
+  // 「現在要做的事」前面的波形：播放時每一拍彈一下；沒有拍點資料時用已知 BPM，都沒有就每秒 2 拍。暫停回到靜態
+  const cueH2 = cueBox.querySelector("h2");
+  function paintCueWave(t, playing) {
+    const on = playing && !reduce;
+    if (cueH2.classList.contains("is-beat") !== on) cueH2.classList.toggle("is-beat", on);
+    if (!on || !cueH2.offsetParent) return;
+    const b = beatAt(t), x = t / beatLen(t, b);
+    cueH2.style.setProperty("--ph", (b ? b.f : x - Math.floor(x)).toFixed(2));
+  }
+
   function update() {
     if (!S || songV.hidden) return null;
     const t = now(), playing = isPlaying();
     // 跳轉偵測（點歌詞、拖時間軸、YouTube 自己的進度條都算）：往回跳，或一格往前超過 1.2 秒
     if (lastUpdateT >= 0 && (t < lastUpdateT - .25 || t > lastUpdateT + 1.2)) seekSnap();
     paintCueMore(t);
+    paintCueWave(t, playing);
     if (mobPlayBtn) mobPlayBtn.setAttribute("aria-pressed", String(playing));
     // 行內間奏倒數節點：前奏／間奏／尾奏一律依時間區間高亮、更新倒數秒數與進度線，並自動置中
     let activeImplicitGap = false;

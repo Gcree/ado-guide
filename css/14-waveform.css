@@ -1,0 +1,345 @@
+/* ══ 全站波形元素（源自新手須知頁的印刷波形）══
+   原則：只替換各頁原本就有的短線、輪播點、進度線與載入圈，不加新區塊、不改版面尺寸；顏色沿用原本那條線的顏色。
+   動態只在有事發生時出現：換頁籤／換張時跳一下、播放時跟著動、載入時循環、捲到時長出來；減少動態效果時全部停在靜態波形。
+   --wv      6 條一組、上下疊 4 格的波形（逐格播放＝等化器）；元素高度寫在 --wv-h
+   --wv-long 26 條一組的長波形（進度條用）
+   --wv-rule 段落分隔用，左高右平，同新手須知頁的 --w-rule
+   新手須知頁自己那一套在 08-guide.css，這裡只共用頂欄與頁尾。 */
+/* venue-css:start */
+:root {
+  --wv: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='30' height='48' viewBox='0 0 30 48' preserveAspectRatio='none'%3E%3Cpath d='M0 4h2v4h-2zM5 2h2v8h-2zM10 3.5h2v5h-2zM15 0h2v12h-2zM20 2.5h2v7h-2zM25 4.5h2v3h-2zM0 14.5h2v7h-2zM5 15.5h2v5h-2zM10 13h2v10h-2zM15 15h2v6h-2zM20 12.5h2v11h-2zM25 16h2v4h-2zM0 28.5h2v3h-2zM5 25h2v10h-2zM10 26.5h2v7h-2zM15 25.5h2v9h-2zM20 28h2v4h-2zM25 27h2v6h-2zM0 39h2v6h-2zM5 40h2v4h-2zM10 36h2v12h-2zM15 39.5h2v5h-2zM20 37.5h2v9h-2zM25 38h2v8h-2z'/%3E%3C/svg%3E");
+  --wv-h: 12px;
+}
+
+@keyframes wv-live {
+  to {
+    -webkit-mask-position: 0 calc(var(--wv-h) * -4);
+    mask-position: 0 calc(var(--wv-h) * -4);
+  }
+}
+/* venue-css:end */
+
+:root {
+  --wv-long: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='130' height='12' viewBox='0 0 130 12' preserveAspectRatio='none'%3E%3Cpath d='M0 4h2v4h-2zM5 2.5h2v7h-2zM10 3.25h2v5.5h-2zM15 1h2v10h-2zM20 2.75h2v6.5h-2zM25 0h2v12h-2zM30 1.75h2v8.5h-2zM35 0.25h2v11.5h-2zM40 3h2v6h-2zM45 1.25h2v9.5h-2zM50 3.5h2v5h-2zM55 2h2v8h-2zM60 4.25h2v3.5h-2zM65 1h2v10h-2zM70 3.25h2v5.5h-2zM75 2.5h2v7h-2zM80 4h2v4h-2zM85 4.25h2v3.5h-2zM90 2h2v8h-2zM95 3.5h2v5h-2zM100 1.25h2v9.5h-2zM105 3h2v6h-2zM110 0.25h2v11.5h-2zM115 1.75h2v8.5h-2zM120 0h2v12h-2zM125 2.75h2v6.5h-2z'/%3E%3C/svg%3E");
+  --wv-rule: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1080' height='36'%3E%3Cpath d='M0 11.5h4v13h-4zM13 7h4v22h-4zM26 10h4v16h-4zM39 4h4v28h-4zM52 9h4v18h-4zM65 2.5h4v31h-4zM78 7.5h4v21h-4zM91 4.5h4v27h-4zM104 11.5h4v13h-4zM117 7.5h4v21h-4zM130 13h4v10h-4zM143 10h4v16h-4zM156 14.5h4v7h-4zM169 8.5h4v19h-4zM182 13h4v10h-4zM195 12h4v12h-4zM208 14.5h4v7h-4zM221 15h4v6h-4zM234 12h4v12h-4zM247 14.5h4v7h-4zM260 11.5h4v13h-4zM273 14h4v8h-4zM286 10.5h4v15h-4zM299 12.5h4v11h-4zM312 10.5h4v15h-4zM325 14h4v8h-4zM338 13.5h4v9h-4zM351 12h4v12h-4zM364 15h4v6h-4zM377 13h4v10h-4zM390 15.5h4v5h-4zM403 14.5h4v7h-4zM416 16h4v4h-4zM429 16h4v4h-4zM442 15h4v6h-4zM455 15.5h4v5h-4zM468 14h4v8h-4zM481 15.5h4v5h-4zM494 13.5h4v9h-4zM507 14.5h4v7h-4zM520 16h4v4h-4zM533 14h4v8h-4zM546 15h4v6h-4zM559 14h4v8h-4zM572 16h4v4h-4zM585 15h4v6h-4zM598 16h4v4h-4zM611 16h4v4h-4zM624 16h4v4h-4zM637 16h4v4h-4zM650 16h4v4h-4zM663 16h4v4h-4zM676 16h4v4h-4zM689 16h4v4h-4zM702 16h4v4h-4zM715 16h4v4h-4zM728 15.5h4v5h-4zM741 16h4v4h-4zM754 15h4v6h-4zM767 16h4v4h-4zM780 15.5h4v5h-4zM793 16h4v4h-4zM806 16h4v4h-4zM819 16h4v4h-4zM832 16h4v4h-4zM845 16h4v4h-4zM858 16h4v4h-4zM871 16h4v4h-4zM884 16h4v4h-4zM897 16h4v4h-4zM910 16h4v4h-4zM923 16h4v4h-4zM936 16h4v4h-4zM949 16h4v4h-4zM962 16h4v4h-4zM975 15.5h4v5h-4zM988 16h4v4h-4zM1001 16h4v4h-4zM1014 16h4v4h-4zM1027 16h4v4h-4zM1040 16h4v4h-4zM1053 16h4v4h-4zM1066 16h4v4h-4z'/%3E%3C/svg%3E");
+}
+
+/* ── 頂欄導覽的波形：標示目前這頁的唯一記號，由 js/micro.js 的 waveLine 畫在 canvas 上 ── */
+.seg-ind.is-line {
+  border-radius: 0;
+  background: none;
+  color: var(--tint);
+  transition: opacity var(--dur-quick) var(--ease);
+}
+
+/* ── 英文小標前面的短線：標題進場時由平變高 ── */
+.home-eyebrow::before {
+  flex: none;
+  width: 27px;
+  height: var(--wv-h);
+  border-radius: 0;
+  -webkit-mask: var(--wv) 0 0 / 30px calc(var(--wv-h) * 4) repeat;
+  mask: var(--wv) 0 0 / 30px calc(var(--wv-h) * 4) repeat;
+}
+
+.hd-pre .home-eyebrow::before {
+  transform: scaleY(.1);
+}
+
+.hd-in .home-eyebrow::before {
+  transform: none;
+  transition: transform .7s var(--ease-spring) .3s;
+}
+
+/* ── 頁尾上緣：跨在交界線上，不佔高度；捲到底時長出來（js/micro.js 的 waves）── */
+.site-foot::before {
+  content: "";
+  position: absolute;
+  top: -12px;
+  left: max(var(--home-pad), calc(50% - 540px + var(--home-pad)));
+  right: max(var(--home-pad), calc(50% - 540px + var(--home-pad)));
+  height: 24px;
+  background: color-mix(in srgb, var(--text) 30%, var(--foot-bg));
+  pointer-events: none;
+  -webkit-mask: var(--wv-rule) 0 50% / 1080px 24px no-repeat;
+  mask: var(--wv-rule) 0 50% / 1080px 24px no-repeat;
+}
+
+.wv-pre::before,
+.wv-pre::after {
+  transform: scaleY(.1);
+}
+
+.wv-pre.wv-in::before,
+.wv-pre.wv-in::after {
+  transform: none;
+  transition: transform .9s var(--ease-spring) .1s;
+}
+
+/* route-css:start home,tour */
+/* ── 輪播指示點：選中那張是波形、左右鄰居略高，跟新手須知的中控推桿同一個邏輯 ── */
+.hnc-dot::after {
+  width: 4px;
+  height: 6px;
+  border-radius: 1px;
+  transition: height 260ms var(--ease-spring), background-color 200ms var(--ease);
+}
+
+.hnc-dot:has(+ .hnc-dot[aria-selected="true"])::after,
+.hnc-dot[aria-selected="true"] + .hnc-dot::after {
+  height: 11px;
+}
+
+.hnc-dot[aria-selected="true"]::after {
+  --wv-h: 16px;
+  width: 27px;
+  height: var(--wv-h);
+  border-radius: 0;
+  -webkit-mask: var(--wv) 0 0 / 30px calc(var(--wv-h) * 4) repeat;
+  mask: var(--wv) 0 0 / 30px calc(var(--wv-h) * 4) repeat;
+  animation: wv-live .4s steps(4) 2;
+}
+
+@media (hover: hover) {
+  .hnc-dot:not([aria-selected="true"]):hover::after {
+    height: 14px;
+    background: color-mix(in srgb, var(--text) 50%, transparent);
+  }
+}
+/* route-css:end */
+
+/* route-css:start tour */
+.ly-dot::before {
+  width: 4px;
+  height: 6px;
+  border-radius: 1px;
+  transition: height .3s var(--ease-spring), background-color .3s var(--ease);
+}
+
+.ly-dot:has(+ .ly-dot.is-on)::before,
+.ly-dot.is-on + .ly-dot::before {
+  height: 11px;
+}
+
+.ly-dot.is-on::before {
+  --wv-h: 16px;
+  width: 27px;
+  height: var(--wv-h);
+  border-radius: 0;
+  -webkit-mask: var(--wv) 0 0 / 30px calc(var(--wv-h) * 4) repeat;
+  mask: var(--wv) 0 0 / 30px calc(var(--wv-h) * 4) repeat;
+  animation: wv-live .4s steps(4) 2;
+}
+/* route-css:end */
+
+/* route-css:start songs */
+/* ── 推薦練習的九段進度：正中間那首從細線隆起成波形，自動輪播時由左往右填滿（--p 照舊）── */
+.sh-pick[aria-current="true"] {
+  width: 42px;
+  background: none;
+}
+
+.sh-pick[aria-current="true"]::after {
+  --wv-h: 16px;
+  inset: -6px 0;
+  border-radius: 0;
+  background: linear-gradient(90deg, var(--text) calc(var(--p, 0) * 100%), color-mix(in srgb, var(--text) 34%, transparent) 0);
+  transform: none;
+  -webkit-mask: var(--wv) 0 0 / 30px calc(var(--wv-h) * 4) repeat;
+  mask: var(--wv) 0 0 / 30px calc(var(--wv-h) * 4) repeat;
+  animation: wv-live .4s steps(4) 2;
+}
+
+@media (max-width: 600px) {
+  .sh-pick[aria-current="true"] {
+    width: 27px;
+  }
+}
+/* route-css:end */
+
+/* route-css:start home,songs,tour,guide,venue-list */
+/* ── 試聽條：小標前的波形播放時跳動；底邊進度改成波形，播到哪亮到哪 ── */
+.pv-eyebrow::before {
+  --wv-h: 9px;
+  content: "";
+  display: inline-block;
+  width: 27px;
+  height: var(--wv-h);
+  margin-right: 8px;
+  background: var(--pv-acc);
+  transform: scaleY(.3);
+  transition: transform var(--dur-base) var(--ease-out);
+  -webkit-mask: var(--wv) 0 0 / 30px calc(var(--wv-h) * 4) repeat;
+  mask: var(--wv) 0 0 / 30px calc(var(--wv-h) * 4) repeat;
+}
+
+.pv-bar.is-playing .pv-eyebrow::before {
+  transform: none;
+  animation: wv-live .6s steps(4) infinite;
+}
+
+.pv-prog {
+  bottom: 1px;
+  height: 8px;
+  border-radius: 0;
+  background: color-mix(in srgb, var(--text) 20%, transparent);
+  -webkit-mask: var(--wv-long) 0 0 / 130px 100% repeat-x;
+  mask: var(--wv-long) 0 0 / 130px 100% repeat-x;
+}
+
+@media (max-width: 600px) {
+  .pv-prog {
+    height: 6px;
+  }
+}
+/* route-css:end */
+
+/* route-css:start song */
+/* ── 歌曲頁：「現在要做的事」前的波形播放時跟著拍子彈（--ph 由 app.js 寫，0＝正拍）── */
+body.on-song:not(.immersive-mode) .cue h2::before {
+  --wv-h: 10px;
+  flex: none;
+  width: 27px;
+  height: var(--wv-h);
+  border-radius: 0;
+  -webkit-mask: var(--wv) 0 0 / 30px calc(var(--wv-h) * 4) repeat;
+  mask: var(--wv) 0 0 / 30px calc(var(--wv-h) * 4) repeat;
+}
+
+body.on-song:not(.immersive-mode) .cue h2.is-beat::before {
+  transform: scaleY(calc(1.4 - var(--ph, 0) * .9));
+}
+
+body.on-song:not(.immersive-mode) .song-guide-inline .guide-inline-h::before {
+  --wv-h: 14px;
+  width: 27px;
+  height: var(--wv-h);
+  margin-bottom: 9px;
+  border-radius: 0;
+  -webkit-mask: var(--wv) 0 0 / 30px calc(var(--wv-h) * 4) repeat;
+  mask: var(--wv) 0 0 / 30px calc(var(--wv-h) * 4) repeat;
+}
+
+.rel-title::before {
+  --wv-h: 10px;
+  flex: none;
+  width: 27px;
+  height: var(--wv-h);
+  border-radius: 0;
+  -webkit-mask: var(--wv) 0 0 / 30px calc(var(--wv-h) * 4) repeat;
+  mask: var(--wv) 0 0 / 30px calc(var(--wv-h) * 4) repeat;
+}
+
+/* 影片載入中：文字下方一排波形循環 */
+.vload p::after,
+.vstatus.is-loading p::after {
+  --wv-h: 14px;
+  content: "";
+  display: block;
+  width: 57px;
+  height: var(--wv-h);
+  margin: 10px auto 0;
+  background: var(--song-c1, var(--tint));
+  -webkit-mask: var(--wv) 0 0 / 30px calc(var(--wv-h) * 4) repeat;
+  mask: var(--wv) 0 0 / 30px calc(var(--wv-h) * 4) repeat;
+  animation: wv-live .6s steps(4) infinite;
+}
+
+/* 自動下一首的倒數 */
+.next-up-prog {
+  right: 14px;
+  bottom: 1px;
+  left: 14px;
+  height: 8px;
+  -webkit-mask: var(--wv-long) 0 0 / 130px 100% repeat-x;
+  mask: var(--wv-long) 0 0 / 130px 100% repeat-x;
+}
+/* route-css:end */
+
+/* route-css:start venue-list */
+/* ── 場館列表：國家標題右邊接一段波形；主視覺換場館時頁碼下的波形跳一下 ── */
+.venue-country-h {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+
+.venue-country-h::after {
+  content: "";
+  flex: 1;
+  height: 20px;
+  background: color-mix(in srgb, var(--text) 34%, transparent);
+  -webkit-mask: var(--wv-rule) 0 50% / 1080px 20px no-repeat;
+  mask: var(--wv-rule) 0 50% / 1080px 20px no-repeat;
+}
+
+.vh-count::after {
+  --wv-h: 8px;
+  content: "";
+  display: block;
+  width: 27px;
+  height: var(--wv-h);
+  margin: 3px auto 0;
+  background: var(--tint);
+  -webkit-mask: var(--wv) 0 0 / 30px calc(var(--wv-h) * 4) repeat;
+  mask: var(--wv) 0 0 / 30px calc(var(--wv-h) * 4) repeat;
+}
+
+.vh-count.is-kick::after {
+  animation: wv-live .4s steps(4) 2;
+}
+/* route-css:end */
+
+/* venue-css:start */
+/* ── 3D 場館：載入中的波形；按應援時動作標籤裡的波形跟著跳 ── */
+.venue-loading::before {
+  --wv-h: 24px;
+  content: "";
+  width: 87px;
+  height: var(--wv-h);
+  background: var(--vf-accent, var(--tint));
+  -webkit-mask: var(--wv) 0 0 / 30px calc(var(--wv-h) * 4) repeat;
+  mask: var(--wv) 0 0 / 30px calc(var(--wv-h) * 4) repeat;
+  animation: wv-live .6s steps(4) infinite;
+}
+
+.vf-cheer-fx::after {
+  --wv-h: 10px;
+  content: "";
+  display: inline-block;
+  width: 27px;
+  height: var(--wv-h);
+  margin-left: 8px;
+  background: currentColor;
+  transition: transform .3s var(--ease-out, ease-out);
+  -webkit-mask: var(--wv) 0 0 / 30px calc(var(--wv-h) * 4) repeat;
+  mask: var(--wv) 0 0 / 30px calc(var(--wv-h) * 4) repeat;
+  animation: wv-live .4s steps(4) infinite;
+}
+
+.vf-cheer-wrap:has(.vf-cheer-btn.is-hit) .vf-cheer-fx::after {
+  transform: scaleY(1.6);
+  transition-duration: .04s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .venue-loading::before,
+  .vf-cheer-fx::after {
+    animation: none !important;
+    transform: none !important;
+  }
+}
+/* venue-css:end */
+
+@media (prefers-reduced-motion: reduce) {
+  .hnc-dot[aria-selected="true"]::after,
+  .ly-dot.is-on::before,
+  .sh-pick[aria-current="true"]::after,
+  .pv-bar .pv-eyebrow::before,
+  .vload p::after,
+  .vstatus.is-loading p::after,
+  .vh-count::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

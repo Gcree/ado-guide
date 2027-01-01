@@ -66,18 +66,78 @@
     }, ms);
   }
 
+  // 頂欄導覽的波形：整條導覽底下是一排固定位置的細條，只有波峰附近那幾條看得到；波峰用彈簧滑到目標，
+  // 經過的細條依序升起再落下。滑鼠在導覽上時持續起伏，移開後慢慢停住就不再重畫（閒置時不跑 requestAnimationFrame）
+  function waveLine(box, cv) {
+    const H = 12, PITCH = 5, BAR = 2, ctx = cv.getContext("2d");
+    let x = 0, w = 0, tx = 0, tw = 0, vx = 0, vw = 0, amp = 0, energy = 0, hot = false, phase = 0, live = false, raf = 0, last = 0, W = 0, top = null;
+    function draw() {
+      const dpr = Math.min(3, window.devicePixelRatio || 1), nw = box.clientWidth;
+      if (nw !== W || cv.width !== Math.round(nw * dpr)) {
+        W = nw; cv.width = Math.round(W * dpr); cv.height = H * dpr;
+        cv.style.width = `${W}px`; cv.style.height = `${H}px`;
+      }
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, W, H);
+      ctx.fillStyle = getComputedStyle(cv).color;
+      const half = w / 2;
+      for (let i = Math.max(0, Math.floor((x - half) / PITCH)); i * PITCH <= Math.min(W, x + half); i++) {
+        const cx = i * PITCH + BAR / 2, d = Math.abs(cx - x) / half;
+        if (d >= 1) continue;
+        const env = Math.cos(d * Math.PI / 2) ** 1.2;
+        const osc = .62 + .24 * Math.sin(i * 1.9 - phase) + .14 * Math.sin(i * .83 + phase * .6);
+        const h = (H - 1) * env * osc * amp;
+        if (h < .4) continue;
+        ctx.globalAlpha = Math.min(1, h / 2);
+        ctx.fillRect(i * PITCH, (H - h) / 2, BAR, h);
+      }
+    }
+    function step(now) {
+      raf = 0;
+      let dt = Math.min(.05, (now - (last || now - 16)) / 1000);
+      last = now;
+      // 接近臨界阻尼的彈簧：先快後慢、途中改目標也不會頓；切小步算，掉幀時也穩
+      for (let left = dt; left > 0; left -= .008) {
+        const k = Math.min(.008, left);
+        vx += ((tx - x) * 130 - vx * 21) * k; x += vx * k;
+        vw += ((tw - w) * 130 - vw * 21) * k; w += vw * k;
+      }
+      const want = hot ? 1 : Math.min(1, Math.abs(vx) / 160);
+      energy += (want - energy) * (1 - Math.exp(-dt * (want > energy ? 9 : 4.5)));
+      amp += (.78 + .22 * energy - amp) * (1 - Math.exp(-dt * 14));
+      phase += dt * 7.5 * energy;
+      draw();
+      const still = !hot && energy < .03 && Math.abs(tx - x) < .1 && Math.abs(vx) < .5 && Math.abs(tw - w) < .1 && Math.abs(amp - .78) < .012;
+      if (still || !cv.offsetParent || document.hidden) last = 0; else raf = requestAnimationFrame(step);
+    }
+    const wake = () => { if (!raf) raf = requestAnimationFrame(step); };
+    function to(cx, width, bottom, hover) {
+      tx = cx; tw = width; hot = hover;
+      if (top !== bottom) { top = bottom; cv.style.top = `${bottom - H + 1}px`; }
+      if (reduce()) { x = tx; w = tw; amp = .78; draw(); return; }
+      // 第一次：直接在目前這頁的位置，由平快速升起就停
+      if (!live) { live = true; x = tx; w = tw; }
+      wake();
+    }
+    const repaint = () => { if (live || reduce()) draw(); };
+    new MutationObserver(repaint).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme", "class"] });
+    document.addEventListener("visibilitychange", () => { if (!document.hidden && live) wake(); });
+    return { to };
+  }
+
   // 滑動指示：box 裡選中的那一項（aria-pressed="true" 或 aria-current="page"）底下有一塊會滑過去的指示
   //   mode "pill"：墊在按鈕底下的實心膠囊（分段切換）
   //   mode "ring"：浮在上面的外框，滑動時看得到、到了就淡掉，由選中的膠囊自己的底色接手（篩選膠囊）
-  //   mode "line"：底線，滑鼠移到哪一項就跟過去，離開回到目前這頁（頂欄導覽）
+  //   mode "line"：一排波形，波峰滑到滑鼠所在那一項，離開回到目前這頁（頂欄導覽，畫法見 waveLine）
   function seg(box, { item, target = el => el, mode = "pill", follow = false } = {}) {
     if (!hasWin || !box || box._seg) return;
-    const ind = document.createElement("span");
+    const ind = document.createElement(mode === "line" ? "canvas" : "span");
     ind.className = `seg-ind is-${mode}`;
     ind.setAttribute("aria-hidden", "true");
     box.classList.add("has-seg", `has-seg-${mode}`);
     box.appendChild(ind);
     let placed = false, hovered = null, last = "", fadeT = 0;
+    const wave = mode === "line" ? waveLine(box, ind) : null;
     const items = () => [...box.querySelectorAll(item)];
     const active = () => items().find(el => el.getAttribute("aria-pressed") === "true" || el.getAttribute("aria-current") === "page");
     // 用版面位置（offsetLeft／Top），不受按下時縮放的 transform 影響
@@ -89,8 +149,8 @@
     function place() {
       const el = hovered || active(), tg = el && target(el), p = tg && tg.offsetWidth ? rel(tg) : null;
       if (!p) { ind.style.opacity = "0"; placed = false; last = ""; return; }
-      let x = p.x, y = p.y, w = tg.offsetWidth, h = tg.offsetHeight;
-      if (mode === "line") { const inset = Math.min(12, w / 4); x += inset; w -= inset * 2; y += h - 3; h = 2; }
+      const x = p.x, y = p.y, w = tg.offsetWidth, h = tg.offsetHeight;
+      if (wave) { ind.style.opacity = "1"; wave.to(x + w / 2, w, y + h, !!hovered); return; }
       const key = `${x},${y},${w},${h}`;
       if (key === last) return;
       const moving = placed && !reduce();
@@ -297,6 +357,22 @@
       }
       el.classList.add("hd-pre");
       hdIo.observe(el);
+    });
+  }
+
+  // 波形分隔線（頁尾上緣、場館列表的國家標題）：還在畫面下方的先壓平，捲到時長出來；樣式在 css/14-waveform.css
+  function waves(sel) {
+    if (!hasWin || reduce() || !("IntersectionObserver" in window)) return;
+    const io = new IntersectionObserver(es => es.forEach(e => {
+      if (!e.isIntersecting) return;
+      e.target.classList.add("wv-in");
+      io.unobserve(e.target);
+    }), { rootMargin: "0px 0px -6% 0px" });
+    document.querySelectorAll(sel).forEach(el => {
+      if (el._wv || el.getBoundingClientRect().top < innerHeight) return;
+      el._wv = 1;
+      el.classList.add("wv-pre");
+      io.observe(el);
     });
   }
 
@@ -636,5 +712,5 @@
     else cursorFx();
   }
 
-  return { SPRING, reduce, pop, countTo, done, announce, seg, reveal, enter, smooth, heads, cursorFx, rosePetals: cursorFx };
+  return { SPRING, reduce, pop, countTo, done, announce, seg, reveal, enter, smooth, heads, waves, cursorFx, rosePetals: cursorFx };
 });

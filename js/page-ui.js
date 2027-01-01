@@ -638,6 +638,7 @@
   }
   // 段落標題進場（js/micro.js 的 heads）：巡演頁、新手須知、場館列表共用
   if(MI&&MI.heads)MI.heads(".tour-sec-head,.wu-head,.home-head");
+  if(MI&&MI.waves)MI.waves(".site-foot,.venue-country-h");
   // 新手須知主視覺（伸縮展開式單色海報畫廊＋手機直向疊紙＋手燈整張染色擴散＋九格出發清單蓋章同步）
   var gStage=document.getElementById("guideStage");
   if(gStage){
@@ -962,7 +963,10 @@
       vOn=i;
       var d=vData[i];
       vStage.setAttribute("data-venue",d.id);
-      if(vCount)vCount.textContent=pad2(i+1)+" / "+pad2(vData.length);
+      if(vCount){
+        vCount.textContent=pad2(i+1)+" / "+pad2(vData.length);
+        vCount.classList.remove("is-kick");void vCount.offsetWidth;vCount.classList.add("is-kick");
+      }
       vPlanes.forEach(function(p,k){p.classList.toggle("is-on",k===i);});
       resetCam();
       clearTimeout(vSwapT);
