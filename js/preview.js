@@ -112,6 +112,10 @@
   const queuePlace = () => { if (!placeTick && isOn()) placeTick = requestAnimationFrame(place); };
   addEventListener("scroll", queuePlace, { passive: true });
   addEventListener("resize", queuePlace);
+  // 底部導覽滑進來或收起的動畫結束後再量一次：裝置慢時它會比試聽條晚到，只靠 show() 裡的定時重量會疊在一起
+  doc.addEventListener("transitionend", e => {
+    if (e.target.matches && e.target.matches("#tourLocal, #dock, [data-pv-avoid]")) queuePlace();
+  });
 
   function show() {
     clearTimeout(hideT);

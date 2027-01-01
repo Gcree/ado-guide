@@ -1949,6 +1949,20 @@ await test("試聽條：巡演頁、新手須知頁也能試聽；手機版墊�
   await page.waitForFunction(() => !document.getElementById("pvBar").classList.contains("is-on"));
 }, { viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true });
 
+await test("試聽條：底部導覽比試聽條晚滑進來（慢裝置）時，仍會重新墊到導覽上面", async (page, ctx) => {
+  await routeApple(ctx);
+  await page.goto(BASE + "tour/utattemita-2027/");
+  await page.addStyleTag({ content: "#tourLocal { transition-delay: 600ms !important; }" });
+  const btn = page.locator(".wu-li .pv-btn, .tour-wall .pv-btn").first();
+  await btn.scrollIntoViewIfNeeded();
+  await page.evaluate(() => scrollBy(0, 1));
+  await btn.click({ force: true });
+  await page.waitForFunction(() => {
+    const bar = document.getElementById("pvBar"), nav = document.getElementById("tourLocal").getBoundingClientRect();
+    return bar && bar.classList.contains("is-on") && nav.bottom <= innerHeight && bar.getBoundingClientRect().bottom <= nav.top + 1;
+  }, null, { timeout: 6000 });
+}, { viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true });
+
 await test("試聽條：換到站內別頁從同一秒接著播；瀏覽器擋自動播放時點條繼續；進練歌頁不接", async (page, ctx) => {
   await routeApple(ctx);
   // 第二頁起假裝瀏覽器擋住自動播放（iPhone Safari 的情況），直到測試放行
