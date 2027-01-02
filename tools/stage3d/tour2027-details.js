@@ -7,6 +7,7 @@ import {
   BoxGeometry, InstancedMesh,
   MeshBasicMaterial, MeshStandardMaterial, Object3D
 } from "three";
+import { applyWorldConcrete } from "./fx/triplanar.js";
 
 const LAYER_DETAIL = 4;
 const noRay = () => {};
@@ -36,47 +37,150 @@ export function collectAriakeDetails() {
     bezel: [],      // リボンビジョン黑色外框（2F／3F／4F 掛在看台前緣，俯瞰保留）
     catwalk: [],    // 黑化天花貓道與吊燈殼體（掛在 ceilingGroup，俯瞰時隨屋頂一起隱藏不切過場館中央）
     ribbon: [],     // 全周型 LED リボンビジョン冷藍光帶
-    cedar: [],      // 上層外周國產杉木垂直格柵（呼應杉木百葉天花）
-    vipFrame: [],   // 3F 兩側 VIP 玻璃包廂窗框與隔間立柱
-    vipGlass: [],   // 3F VIP 包廂深色玻璃面
-    vipGlow: [],    // 3F VIP 包廂暖白室內微光
+    cedar: [],      // 上層八角切角外周國產杉木垂直吸音格柵（掛在 ceilingGroup，呼應杉木百葉天花與久米設計實景，俯瞰時不擋鏡頭）
+    concrete: [],   // 2F 四角 45° 連續護牆／樓板、4F 四角斜角平台與東北／西南機房調整室混凝土量體
+    cornerWall: [], // 下層四角建築收邊深灰吸音牆（消除四角落空洞峽谷）
+    upperWall: [],  // 上層八角切角外牆封板與收邊橫樑（掛在 ceilingGroup，座位視角密合包覆、俯瞰時隨屋頂一起掀開）
+    vipFrame: [],   // 3F 兩側 VIP 玻璃包廂與調整室窗框、2F／4F 轉角護欄頂桿
+    vipGlass: [],   // 3F VIP 包廂與四角調整室深色玻璃面、2F／4F 轉角玻璃護欄
+    vipGlow: [],    // 3F VIP 包廂與調整室暖白室內微光
     lightGlow: []   // 黑化貓道下方高出力 LED 吊掛照明發光條（掛在 ceilingGroup）
   };
 
-  // 全周型リボンビジョン（緊貼各層第 1 排腳底下方，絕不遮擋任何座位視線）
-  //   2F B／D 側前緣（x = ±27.35m, y = 5.05m）、3F E／G 端前緣（z = ±38.35m, y = 10.58m）、4F F／H 側前緣（x = ±41.85m, y = 14.96m）
+  const ariakeRoofY = (rx, rz) => 23 + 0.00098 * (rx * rx + rz * rz);
+  const SQ2 = Math.SQRT1_2;
+
+  // ── 1A. 四邊直線段：全周型リボンビジョン與 3F VIP 玻璃包廂 ──
+  //   2F B／D 長邊（x = ±27.35m, z = ±34.7m）、3F G 端（z = +38.38m）、4F F／H 長邊（x = ±41.25m, z = ±38.4m）
   for (const sgn of [-1, 1]) {
     const yawX = sgn > 0 ? -Math.PI / 2 : Math.PI / 2;
-    // 2F 兩長邊
-    pushBox(out.bezel, sgn * 27.42, 5.05, 0, yawX, 70.0, 0.56, 0.16);
-    pushBox(out.ribbon, sgn * 27.32, 5.05, 0, yawX, 69.6, 0.34, 0.06);
-    // 4F 兩長邊（底緣 14.68m > 2F 末排站姿眼高 12.46m；舞台端收在 z = -31m 避開 F／H 斜角區視線）
-    pushBox(out.bezel, sgn * 41.88, 14.96, 3.0, yawX, 66.0, 0.56, 0.16);
-    pushBox(out.ribbon, sgn * 41.78, 14.96, 3.0, yawX, 65.6, 0.34, 0.06);
-    // 3F 正對舞台短邊（G 區前緣 z = +38.38m）；舞台正後方 E 區不跨至兩角以避開 4F F／H 斜角區視線
-    const yawZ = sgn > 0 ? Math.PI : 0;
+    // 2F 兩長邊（貼齊 69.4m 直段看台，兩端無縫接入 45° 轉角）
+    pushBox(out.bezel, sgn * 27.38, 5.05, 0, yawX, 69.6, 0.56, 0.16);
+    pushBox(out.ribbon, sgn * 27.28, 5.05, 0, yawX, 69.2, 0.34, 0.06);
+    // 4F 兩長邊（底緣 14.68m > 2F D 末排站姿眼高 12.46m；長 76.6m 對齊 z = ±38.4m 轉折角）
+    pushBox(out.bezel, sgn * 41.28, 14.96, 0, yawX, 76.6, 0.56, 0.16);
+    pushBox(out.ribbon, sgn * 41.18, 14.96, 0, yawX, 76.2, 0.34, 0.06);
+    // 3F 正對舞台短邊（G 區前緣 z = +38.38m）
     if (sgn > 0) {
-      pushBox(out.bezel, 0, 10.58, 38.38, Math.PI, 54.0, 0.56, 0.16);
-      pushBox(out.ribbon, 0, 10.58, 38.28, Math.PI, 53.6, 0.34, 0.06);
+      pushBox(out.bezel, 0, 10.58, 38.38, Math.PI, 61.0, 0.56, 0.16);
+      pushBox(out.ribbon, 0, 10.58, 38.28, Math.PI, 60.6, 0.34, 0.06);
     }
 
-    // 3F 兩側 VIP 玻璃包廂（x = ±41.35m 位於 2F 末排 40.35m 後方、4F 15.4m 下方，y = 12.6..14.65m）
-    const bays = 10, span = 56, bayW = span / bays;
+    // 3F 兩側 VIP 玻璃包廂（x = ±40.85m，位於 2F 末排 40.35m 後方、4F 15.4m 下方，y = 12.6..14.65m）
+    const bays = 10, span = 58, bayW = span / bays;
     for (let i = 0; i < bays; i++) {
-      const vz = 2.0 - span / 2 + (i + 0.5) * bayW;
-      pushBox(out.vipGlass, sgn * 41.45, 13.65, vz, yawX, bayW - 0.14, 1.85, 0.10);
-      pushBox(out.vipFrame, sgn * 41.35, 12.68, vz, yawX, bayW + 0.06, 0.20, 0.38);
-      pushBox(out.vipFrame, sgn * 41.35, 14.62, vz, yawX, bayW + 0.06, 0.20, 0.38);
-      pushBox(out.vipFrame, sgn * 41.32, 13.65, 2.0 - span / 2 + i * bayW, yawX, 0.16, 2.0, 0.28);
-      pushBox(out.vipGlow, sgn * 41.85, 14.15, vz, yawX, bayW * 0.68, 0.24, 0.08);
+      const vz = -span / 2 + (i + 0.5) * bayW;
+      pushBox(out.vipGlass, sgn * 40.95, 13.65, vz, yawX, bayW - 0.14, 1.85, 0.10);
+      pushBox(out.vipFrame, sgn * 40.85, 12.68, vz, yawX, bayW + 0.06, 0.20, 0.38);
+      pushBox(out.vipFrame, sgn * 40.85, 14.62, vz, yawX, bayW + 0.06, 0.20, 0.38);
+      pushBox(out.vipFrame, sgn * 40.82, 13.65, -span / 2 + i * bayW, yawX, 0.16, 2.0, 0.28);
+      pushBox(out.vipGlow, sgn * 41.35, 14.15, vz, yawX, bayW * 0.68, 0.24, 0.08);
     }
+  }
 
-    // 上層外周國產杉木垂直吸音格柵（位於 4F／3F 末排之上 y = 23.6..27.6m，緊貼外牆內側）
-    for (let z = -52; z <= 52; z += 4) {
-      pushBox(out.cedar, sgn * 56.3, 25.5, z, yawX, 0.42, 4.2, 0.35);
+  // ── 1B. 四個轉角建築銜接（對照官方 riyoannai.pdf p.8/11/12 與久米設計竣工照）──
+  //   (sx, sz) = (-1,-1) NW 大角 F 1–30；(+1,+1) SE 大角 H 1–30
+  //              (+1,-1) NE 小角 H 183–191＋調整室；(-1,+1) SW 小角 F 183–191＋調整室
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      const yawIn = Math.atan2(-sx, -sz); // 面向場館中心的 45° 朝向
+      const ox = sx * SQ2, oz = sz * SQ2; // 往外角（遠離中心）的單位向量
+      const isSmallCorner = sx * sz < 0;  // NE (+1,-1) 與 SW (-1,+1)
+
+      // (1) 2F 45° 切角連續看台邊樑、玻璃護欄與轉角基座（連接 B/D z=±34.7 與 A/C x=±22.5）
+      const c2x = sx * 25.3, c2z = sz * 36.5;
+      pushBox(out.concrete, c2x + ox * 0.4, 5.20, c2z + oz * 0.4, yawIn, 7.6, 0.72, 1.4);
+      pushBox(out.cornerWall, c2x + ox * 1.4, 2.45, c2z + oz * 1.4, yawIn, 7.4, 4.9, 1.2);
+      pushBox(out.bezel, c2x - ox * 0.32, 5.05, c2z - oz * 0.32, yawIn, 7.4, 0.54, 0.14);
+      pushBox(out.ribbon, c2x - ox * 0.39, 5.05, c2z - oz * 0.39, yawIn, 7.1, 0.32, 0.06);
+      pushBox(out.vipGlass, c2x - ox * 0.20, 6.02, c2z - oz * 0.20, yawIn, 7.3, 0.96, 0.08);
+      pushBox(out.vipFrame, c2x - ox * 0.20, 6.52, c2z - oz * 0.20, yawIn, 7.4, 0.08, 0.12);
+      // 2F 轉角後方走道封牆（嚴格在 |x|∈[29,40], |z|∈[36,44], y∈[0,10.5]：低於 3F 且在 2F B/D 外側）
+      pushBox(out.cornerWall, sx * 35.0, 5.25, sz * 40.5, yawIn, 11.5, 10.5, 2.2);
+
+      // (2) 4F 四角 45° 連續下層前緣平台（|x|+|z| = 80.5m，連接 F/H 主段 z=±38.4 與 E/G 側緣外側 |x|>=33.1m，零碰觸 E/G 7–8 排座位腳部）
+      //     高度嚴格壓在 y <= 16.45m（遠低於 4F 上層看台第 7/9 排往籠子視線 y >= 18.8m）
+      const t4x = sx * 37.9, t4z = sz * 42.6;
+      pushBox(out.concrete, t4x + ox * 2.0, 15.18, t4z + oz * 2.0, yawIn, 12.6, 0.64, 4.4);
+      pushBox(out.bezel, t4x - ox * 0.30, 14.96, t4z - oz * 0.30, yawIn, 12.6, 0.56, 0.16);
+      pushBox(out.ribbon, t4x - ox * 0.38, 14.96, t4z - oz * 0.38, yawIn, 12.2, 0.34, 0.06);
+      pushBox(out.vipGlass, t4x - ox * 0.16, 15.96, t4z - oz * 0.16, yawIn, 12.4, 0.94, 0.08);
+      pushBox(out.vipFrame, t4x - ox * 0.16, 16.45, t4z - oz * 0.16, yawIn, 12.5, 0.08, 0.12);
+      // 下層平台後方封底支撐牆（y = 10.5..15.0m，避免從下往上看平台懸空透黑）
+      pushBox(out.cornerWall, t4x + ox * 3.8, 12.75, t4z + oz * 3.8, yawIn, 11.4, 4.5, 1.4);
+
+      if (isSmallCorner) {
+        // (3A) 東北角（H 183–191 旁）與西南角（F 183–191 旁）：
+        //      45° 上層機房／音響調整室建築量體，退縮於 4F 斜角走道後方（|x|+|z|=90.2m，完全對齊 riyoannai.pdf p.12 並零遮擋 183–191 視線）
+        //      一路沿斜角直連 E／G 外擴側緣，並補齊 183–191 號前緣下方退縮階梯支撐牆
+        const rx = sx * 40.2, rz = sz * 50.0; // 量體前緣中點 (|x|+|z| = 90.2m)
+        pushBox(out.concrete, rx + ox * 2.8, 19.15, rz + oz * 2.8, yawIn, 10.6, 7.6, 5.6);
+        // 建築水平飾帶（對齊 4F 上段護牆 y=19.8m 與頂緣收邊帶 y=22.9m）
+        pushBox(out.vipFrame, rx - ox * 0.08, 19.80, rz - oz * 0.08, yawIn, 10.8, 0.28, 0.34);
+        pushBox(out.vipFrame, rx - ox * 0.08, 22.85, rz - oz * 0.08, yawIn, 10.8, 0.34, 0.38);
+        // 調整室／轉播室深色長條觀景窗與低調微光（呼應 3F VIP 包廂語彙）
+        pushBox(out.vipGlass, rx - ox * 0.06, 21.15, rz - oz * 0.06, yawIn, 7.6, 1.45, 0.12);
+        pushBox(out.vipFrame, rx - ox * 0.12, 20.38, rz - oz * 0.12, yawIn, 7.8, 0.16, 0.22);
+        pushBox(out.vipFrame, rx - ox * 0.12, 21.92, rz - oz * 0.12, yawIn, 7.8, 0.16, 0.22);
+        pushBox(out.vipGlow, rx + ox * 0.35, 21.45, rz + oz * 0.35, yawIn, 6.0, 0.24, 0.08);
+        // 183–191 小斜段座位前緣下方實心階梯支撐牆（y = 15.4..19.9m，承接第 9 排地板至 4F 平台）
+        const ux = sx * 46.8, uz = sz * 41.8;
+        pushBox(out.concrete, ux + ox * 1.4, 17.65, uz + oz * 1.4, yawIn, 5.2, 4.5, 3.2);
+      } else {
+        // (3B) 西北角（F 1–30）與東南角（H 1–30）：
+        //      第 7 排下方退縮支撐牆（y = 15.4..18.9m，封實看台底腹不透空）＋ 貼緊 E／G 側緣的收邊銜接柱牆
+        const bx = sx * 40.4, bz = sz * 45.8;
+        pushBox(out.concrete, bx + ox * 1.2, 17.15, bz + oz * 1.2, yawIn, 16.0, 3.5, 2.8);
+        // 3F E／G（|x|<=36.9, |z|<=59.1）與 4F 大斜角 1 號端（|x|<=39.3, |z|<=55.8）間接縫收邊牆（嚴格落在兩區之外）
+        pushBox(out.concrete, sx * 38.4, 19.2, sz * 58.6, 0, 2.2, 7.6, 3.4);
+      }
     }
-    for (let x = -48; x <= 48; x += 4) {
-      pushBox(out.cedar, x, 25.5, sgn * 61.3, yawZ, 0.42, 4.2, 0.35);
+  }
+
+  // ── 1C. 上層八角切角（45° 導角）外周背牆＋密集國產杉木垂直吸音格柵 ──
+  //   緊貼最上排看台背後（東西 x=±55.6m、南北 z=±60.6m，四角以 |x|+|z|=98.2m 45° 切角連續包覆），
+  //   格柵自收邊帶 y=21.8m 一路密合伸入內凹杉木屋頂（roofY + 0.45），完全消除背後方角黑洞
+  const yBot = 21.8;
+  const slatStep = 1.3;
+  for (const sgn of [-1, 1]) {
+    const yawX = sgn > 0 ? -Math.PI / 2 : Math.PI / 2;
+    const yawZ = sgn > 0 ? Math.PI : 0;
+    // 東西直牆（z = -42.4..+42.4）
+    for (let z = -42.2; z <= 42.2; z += slatStep) {
+      const yTop = ariakeRoofY(sgn * 55.6, z) + 0.45;
+      pushBox(out.cedar, sgn * 55.55, (yBot + yTop) / 2, z, yawX, 0.26, yTop - yBot, 0.24);
+    }
+    pushBox(out.upperWall, sgn * 56.05, 24.5, 0, yawX, 85.4, 10.5, 0.55);
+    pushBox(out.upperWall, sgn * 55.45, yBot - 0.16, 0, yawX, 85.6, 0.42, 0.38);
+
+    // 南北直牆（x = -37.4..+37.4）
+    for (let x = -37.2; x <= 37.2; x += slatStep) {
+      const yTop = ariakeRoofY(x, sgn * 60.6) + 0.45;
+      pushBox(out.cedar, x, (yBot + yTop) / 2, sgn * 60.55, yawZ, 0.26, yTop - yBot, 0.24);
+    }
+    pushBox(out.upperWall, 0, 24.5, sgn * 61.05, yawZ, 75.4, 10.5, 0.55);
+    pushBox(out.upperWall, 0, yBot - 0.16, sgn * 60.45, yawZ, 75.6, 0.42, 0.38);
+  }
+  // 四個 45° 切角外牆（連接 (sx*55.6, sz*42.6) 至 (sx*37.6, sz*60.6)，全長 25.5m）
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      const yawIn = Math.atan2(-sx, -sz);
+      const ox = sx * SQ2, oz = sz * SQ2;
+      const mx = sx * 46.6, mz = sz * 51.6; // |x|+|z| = 98.2m
+      // 切角吸音背牆（從 y=14.8m 封至屋頂上方，把四個大直角死角完全隔絕在場館外；掛在 ceilingGroup 俯瞰時不擋鏡頭）
+      pushBox(out.upperWall, mx + ox * 0.55, 22.8, mz + oz * 0.55, yawIn, 26.2, 16.5, 0.65);
+      // 切角收邊橫樑（與東西／南北收邊帶在 45° 完美密合）
+      pushBox(out.upperWall, mx - ox * 0.12, yBot - 0.16, mz - oz * 0.12, yawIn, 26.0, 0.42, 0.38);
+      // 切角密集杉木垂直吸音格柵
+      const diagLen = 25.4;
+      const steps = Math.floor(diagLen / slatStep);
+      for (let i = 0; i <= steps; i++) {
+        const f = i / steps;
+        const px = sx * (55.6 - 18.0 * f);
+        const pz = sz * (42.6 + 18.0 * f);
+        const yTop = ariakeRoofY(px, pz) + 0.45;
+        pushBox(out.cedar, px, (yBot + yTop) / 2, pz, yawIn, 0.26, yTop - yBot, 0.24);
+      }
     }
   }
 
@@ -99,11 +203,18 @@ export function buildAriakeDetails({ scene, ceilingGroup = null }) {
   const g = collectAriakeDetails();
   const box = new BoxGeometry(1, 1, 1);
   const ceil = ceilingGroup || scene;
+  const concreteMat = applyWorldConcrete(
+    new MeshStandardMaterial({ color: "#5c6472", roughness: 0.84, metalness: 0.04, envMapIntensity: 0.8 }),
+    { scale: 0.34, seamY: 2.4, strength: 0.13 }
+  );
   const batches = [
     [scene, box, new MeshStandardMaterial({ color: "#181b22", roughness: 0.46, metalness: 0.55, envMapIntensity: 0.85 }), g.bezel, LAYER_DETAIL],
     [ceil, box, new MeshStandardMaterial({ color: "#181b22", roughness: 0.46, metalness: 0.55, envMapIntensity: 0.85 }), g.catwalk, LAYER_DETAIL],
     [scene, box, new MeshBasicMaterial({ color: "#2563a8" }), g.ribbon, null],
-    [scene, box, new MeshStandardMaterial({ color: "#8c6744", roughness: 0.76, metalness: 0.0, envMapIntensity: 0.7 }), g.cedar, LAYER_DETAIL],
+    [ceil, box, new MeshStandardMaterial({ color: "#846243", roughness: 0.76, metalness: 0.0, envMapIntensity: 0.72 }), g.cedar, LAYER_DETAIL],
+    [scene, box, concreteMat, g.concrete, LAYER_DETAIL],
+    [scene, box, new MeshStandardMaterial({ color: "#242830", roughness: 0.90, metalness: 0.04, envMapIntensity: 0.58 }), g.cornerWall, LAYER_DETAIL],
+    [ceil, box, new MeshStandardMaterial({ color: "#242830", roughness: 0.90, metalness: 0.04, envMapIntensity: 0.58 }), g.upperWall, LAYER_DETAIL],
     [scene, box, new MeshStandardMaterial({ color: "#3b414e", roughness: 0.48, metalness: 0.48, envMapIntensity: 0.85 }), g.vipFrame, LAYER_DETAIL],
     [scene, box, new MeshStandardMaterial({ color: "#7aa6d4", roughness: 0.12, metalness: 0.15, transparent: true, opacity: 0.28, depthWrite: false, envMapIntensity: 1.1 }), g.vipGlass, LAYER_DETAIL],
     [scene, box, new MeshBasicMaterial({ color: "#f6d49b", transparent: true, opacity: 0.42 }), g.vipGlow, LAYER_DETAIL],

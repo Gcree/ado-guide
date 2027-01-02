@@ -14,15 +14,16 @@
   font-size: 12.5px;
 }
 
-/* 應援字幕：一排。動作標籤＋現在這句（＋翻譯），換句時往上捲進來；太長就左右跑馬 */
+/* 應援字幕：動作／喊聲短句／反拍節拍燈＋字句高亮（＋翻譯），換句往上捲；太長左右跑馬 */
 .venue-caption {
+  --cue-col: #02b4f5;
   position: absolute;
   z-index: 2;
   left: 50%;
   bottom: 14px;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   max-width: calc(100% - 24px);
   margin: 0;
   padding: 6px 14px;
@@ -32,32 +33,183 @@
   -webkit-backdrop-filter: blur(8px);
   color: #f8fafc;
   font-size: 15px;
-  line-height: 1.4;
+  line-height: 1.35;
   transform: translateX(-50%);
   pointer-events: none;
+  transition: border-color 180ms ease, opacity 180ms ease;
 }
 
+.venue-caption[data-cue="sing"],
+.venue-caption[data-cue="call"],
+.venue-cue[data-cue="sing"],
+.venue-cue[data-cue="call"],
+.venue-call[data-cue="sing"],
+.venue-call[data-cue="call"],
+.venue-next[data-cue="sing"],
+.venue-next[data-cue="call"],
+.venue-rhythm[data-cue="sing"],
+.venue-rhythm[data-cue="call"] { --cue-col: #ffd84a; }
+
+.venue-caption[data-cue="clap"],
+.venue-caption[data-cue="offbeat"],
+.venue-cue[data-cue="clap"],
+.venue-cue[data-cue="offbeat"],
+.venue-call[data-cue="clap"],
+.venue-call[data-cue="offbeat"],
+.venue-next[data-cue="clap"],
+.venue-next[data-cue="offbeat"],
+.venue-rhythm[data-cue="clap"],
+.venue-rhythm[data-cue="offbeat"] { --cue-col: #ff7ab8; }
+
+.venue-caption[data-cue="jump"],
+.venue-cue[data-cue="jump"],
+.venue-call[data-cue="jump"],
+.venue-next[data-cue="jump"],
+.venue-rhythm[data-cue="jump"] { --cue-col: #4ee08a; }
+
+.venue-caption[data-cue="gesture"],
+.venue-cue[data-cue="gesture"],
+.venue-call[data-cue="gesture"],
+.venue-next[data-cue="gesture"],
+.venue-rhythm[data-cue="gesture"] { --cue-col: #c084fc; }
+
+.venue-caption[data-cue="sway"],
+.venue-cue[data-cue="sway"],
+.venue-call[data-cue="sway"],
+.venue-next[data-cue="sway"],
+.venue-rhythm[data-cue="sway"] { --cue-col: #5fd4ff; }
+
+.venue-caption[data-cue="listen"],
+.venue-cue[data-cue="listen"] { --cue-col: #cbd5e1; }
+
 .venue-caption[hidden],
+.venue-next[hidden],
+.venue-next-phrase[hidden],
+.venue-cue-row[hidden],
 .venue-cue[hidden],
+.venue-call[hidden],
+.venue-rhythm[hidden],
 .venue-ly-sub[hidden] {
   display: none;
 }
 
-.venue-cue {
-  flex: none;
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: #02b4f5;
-  color: #020617;
-  font-size: 12.5px;
-  font-weight: 700;
+/* 手機單排模式：進行中不疊第二行預告條（空檔仍透過 .venue-caption.is-lead 預告） */
+.venue-next {
+  display: none;
 }
 
-.venue-cue[data-cue="sing"] { background: #ffd84a; }
-.venue-cue[data-cue="clap"],
-.venue-cue[data-cue="offbeat"] { background: #ff7ab8; }
-.venue-cue[data-cue="jump"] { background: #4ee08a; }
-.venue-cue[data-cue="listen"] { background: #cbd5e1; }
+.venue-cue-row {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  max-width: 58%;
+}
+
+.venue-cue-row.is-beat {
+  animation: venue-cue-beat 220ms cubic-bezier(.2, .85, .3, 1);
+}
+
+@keyframes venue-cue-beat {
+  0% { transform: scale(1.045); }
+  100% { transform: scale(1); }
+}
+
+.venue-cue {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--cue-col, #02b4f5);
+  color: #020617;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+/* 空檔進拍預告：改為描邊半透明膠囊，進拍瞬間切換成實心高對比 */
+.venue-caption.is-lead .venue-cue {
+  border: 1px solid color-mix(in srgb, var(--cue-col, #ffd84a) 74%, transparent);
+  background: rgba(6, 10, 20, .74);
+  color: var(--cue-col, #ffd84a);
+}
+
+.venue-call {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 136px;
+  padding: 2px 8px;
+  border: 1px solid color-mix(in srgb, var(--cue-col, #ffd84a) 62%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--cue-col, #ffd84a) 16%, rgba(5, 7, 13, .76));
+  color: #fff;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.venue-rhythm {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.venue-rhythm.is-offbeat i {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 16px;
+  padding: 1px 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .1);
+  color: rgba(248, 250, 252, .56);
+  font-style: normal;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1.25;
+  transition: background-color 90ms ease, color 90ms ease, transform 90ms ease;
+}
+
+.venue-rhythm.is-offbeat i.is-hit-beat {
+  background: color-mix(in srgb, var(--cue-col, #ff7ab8) 26%, rgba(5, 7, 13, .6));
+  color: #ffd4e8;
+}
+
+.venue-rhythm.is-offbeat i.is-now {
+  background: rgba(255, 255, 255, .28);
+  color: #fff;
+  transform: scale(1.08);
+}
+
+.venue-rhythm.is-offbeat i.is-hit-beat.is-now {
+  background: var(--cue-col, #ff7ab8);
+  color: #020617;
+  box-shadow: 0 0 10px color-mix(in srgb, var(--cue-col, #ff7ab8) 72%, transparent);
+}
+
+.venue-rhythm.is-countdown i,
+.venue-next-beats i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, .32);
+  transition: background-color 110ms ease, transform 110ms ease, box-shadow 110ms ease;
+}
+
+.venue-rhythm.is-countdown i.is-on,
+.venue-next-beats i.is-on {
+  background: var(--cue-col, #ffd84a);
+  transform: scale(1.22);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--cue-col, #ffd84a) 84%, transparent);
+  transition: none;
+}
 
 .venue-ticker {
   flex: 1 1 auto;
@@ -95,6 +247,34 @@
   text-shadow: 0 0 14px var(--venue-pen, transparent);
 }
 
+.venue-line rt {
+  display: none;
+}
+
+.venue-line.has-sung {
+  color: rgba(248, 250, 252, .62);
+}
+
+.venue-line .venue-sung {
+  padding: 0 3px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--cue-col, #ffd84a) 22%, transparent);
+  color: #fff8d6;
+  font-weight: 800;
+  box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--cue-col, #ffd84a) 86%, #fff);
+  text-shadow: 0 0 12px color-mix(in srgb, var(--cue-col, #ffd84a) 72%, transparent);
+}
+
+.venue-line.is-sing-all {
+  color: #fff8d6;
+  text-shadow: 0 0 14px color-mix(in srgb, var(--cue-col, #ffd84a) 74%, transparent);
+}
+
+.venue-line.is-lead-line {
+  color: rgba(248, 250, 252, .88);
+  font-weight: 700;
+}
+
 .venue-ly-sub {
   color: rgba(248, 250, 252, .66);
   font-size: .82em;
@@ -102,7 +282,9 @@
 
 @media (prefers-reduced-motion: reduce) {
   .venue-ticker-in.is-in,
-  .venue-ticker-in.is-long {
+  .venue-ticker-in.is-long,
+  .venue-cue-row.is-beat,
+  .venue-next {
     animation: none;
   }
 }
@@ -2452,6 +2634,15 @@
   transform: none;
 }
 
+.venue-full .venue-caption.is-act {
+  border-color: color-mix(in srgb, var(--cue-col, var(--vf-accent)) 52%, var(--vf-line));
+}
+
+.venue-full .venue-caption.is-lead {
+  border-style: dashed;
+  border-color: color-mix(in srgb, var(--cue-col, var(--vf-accent)) 62%, var(--vf-line));
+}
+
 .venue-full .venue-cue {
   font-size: var(--vf-fs-sm);
 }
@@ -3022,7 +3213,9 @@
 /* 桌面：應援字幕跟沉浸模式差不多——大字、沒有外框、在畫面下方置中；動作標籤在上、翻譯在下
    寬度左右對稱讓開右下的面板（面板收起來時放寬、往上移到操控列上方）；畫面不夠寬時改成在面板左邊那塊置中 */
 @media (min-width: 1000px) and (min-height: 600px) {
-  .venue-full .venue-caption {
+  .venue-full .venue-caption,
+  .venue-full .venue-caption.is-act,
+  .venue-full .venue-caption.is-lead {
     position: fixed;
     left: 50%;
     bottom: max(calc(var(--vf-edge) + 6px), env(safe-area-inset-bottom));
@@ -3055,9 +3248,102 @@
     transform: translateX(-50%);
   }
 
+  .venue-full .venue-next {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    max-width: 100%;
+    padding: 3px 11px;
+    border: 1px solid color-mix(in srgb, var(--cue-col, #02b4f5) 45%, rgba(255, 255, 255, .16));
+    border-radius: 999px;
+    background: rgba(7, 10, 18, .68);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    color: rgba(244, 246, 251, .9);
+    font-size: 12.5px;
+    line-height: 1.3;
+    animation: venue-next-in 220ms cubic-bezier(.2, .8, .2, 1);
+  }
+
+  .venue-full .venue-next[hidden] {
+    display: none;
+  }
+
+  @keyframes venue-next-in {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: none; }
+  }
+
+  .venue-full .venue-next-tag {
+    flex: none;
+    color: var(--cue-col, #ffd84a);
+    font-weight: 800;
+    letter-spacing: .02em;
+  }
+
+  .venue-full .venue-next-phrase {
+    min-width: 0;
+    max-width: 34ch;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: #fff;
+    font-weight: 700;
+  }
+
+  .venue-full .venue-next-beats {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .venue-full .venue-cue-row {
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    max-width: 100%;
+  }
+
   .venue-full .venue-cue {
-    padding: 3px 10px;
+    padding: 3px 11px;
     font-size: 13px;
+    letter-spacing: .03em;
+    box-shadow: 0 2px 14px color-mix(in srgb, var(--cue-col, #02b4f5) 42%, transparent);
+  }
+
+  .venue-full .venue-caption.is-lead .venue-cue {
+    box-shadow: 0 2px 16px rgba(0, 0, 0, .45);
+  }
+
+  .venue-full .venue-call {
+    max-width: min(72vw, 480px);
+    padding: 3px 12px;
+    border-width: 1.5px;
+    font-size: 14px;
+    box-shadow: 0 4px 18px rgba(0, 0, 0, .42), 0 0 18px color-mix(in srgb, var(--cue-col, #ffd84a) 32%, transparent);
+  }
+
+  .venue-full .venue-rhythm.is-offbeat i {
+    min-width: 24px;
+    padding: 2px 7px;
+    font-size: 12px;
+  }
+
+  .venue-full .venue-rhythm.is-countdown {
+    gap: 5px;
+    padding: 6px 10px;
+    border: 1px solid color-mix(in srgb, var(--cue-col, #ffd84a) 38%, rgba(255, 255, 255, .14));
+    border-radius: 999px;
+    background: rgba(7, 10, 18, .66);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+  }
+
+  .venue-full .venue-rhythm.is-countdown i,
+  .venue-full .venue-next-beats i {
+    width: 7px;
+    height: 7px;
   }
 
   /* 只裁左右（跑馬用），上下讓字的光暈露出來，不會被裁成一塊方框；太長在跑馬時左右淡出 */
@@ -3085,6 +3371,40 @@
     color: #fff;
     letter-spacing: -.01em;
     text-shadow: 0 1px 14px rgba(0, 0, 0, .85), 0 0 22px var(--venue-pen, transparent), 0 0 44px var(--venue-pen, transparent);
+  }
+
+  .venue-full .venue-line rt {
+    display: ruby-text;
+    font-size: .36em;
+    font-weight: 600;
+    color: rgba(244, 246, 251, .78);
+    letter-spacing: .04em;
+    text-shadow: 0 1px 6px rgba(0, 0, 0, .92);
+  }
+
+  .venue-full .venue-line.has-sung {
+    color: rgba(244, 246, 251, .52);
+    text-shadow: 0 1px 12px rgba(0, 0, 0, .86);
+  }
+
+  .venue-full .venue-line .venue-sung {
+    padding: 0 .06em;
+    border-radius: 0;
+    border-bottom: 2.5px solid color-mix(in srgb, var(--cue-col, #ffd84a) 88%, #fff);
+    background: none;
+    color: #fff8d6;
+    box-shadow: none;
+    text-shadow: 0 1px 14px rgba(0, 0, 0, .92), 0 0 18px color-mix(in srgb, var(--cue-col, #ffd84a) 85%, transparent), 0 0 38px color-mix(in srgb, var(--cue-col, #ffd84a) 55%, transparent);
+  }
+
+  .venue-full .venue-line.is-sing-all {
+    color: #fff8d6;
+    text-shadow: 0 1px 14px rgba(0, 0, 0, .9), 0 0 22px color-mix(in srgb, var(--cue-col, #ffd84a) 82%, transparent), 0 0 46px color-mix(in srgb, var(--cue-col, #ffd84a) 48%, transparent);
+  }
+
+  .venue-full .venue-line.is-lead-line {
+    color: rgba(244, 246, 251, .86);
+    text-shadow: 0 1px 14px rgba(0, 0, 0, .88), 0 0 20px color-mix(in srgb, var(--cue-col, #ffd84a) 38%, transparent);
   }
 
   .venue-full .venue-ly-sub {

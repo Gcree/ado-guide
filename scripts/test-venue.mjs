@@ -1355,6 +1355,91 @@ await test3d("單鈕自動應援：按 #venueCheer 自動開演並完全照應�
   assert.ok(await page.evaluate(() => !!window.__venuePage.cheer()), "按 P 快捷鍵應觸發應援");
 });
 
+await test3d("字句應援提示：句內高亮、複合動作、喊聲短句、翻譯與進拍前 4 拍預告（無外框不破版）", async page => {
+  await page.goto(BASE + PAGE + "?seat=D-20-70&song=kawaikute");
+  await ready3d(page);
+  await page.waitForFunction(() => !document.getElementById("venueSongPlay").disabled, null, { timeout: 6000 });
+  await page.click("#venueSongPlay");
+  await page.waitForFunction(() => window.__venuePage.song.playing, null, { timeout: 4000 });
+
+  // 42.5 秒是「Chu！ 可愛くてごめん」（acts: ["gesture","call"], sing: ["Chu！"], call: "いいよ！"）
+  // 提前 1.4 秒：應出現 #venueNext 進拍預告條＋節拍點
+  await page.evaluate(() => window.__venuePage.seekSong(41.1));
+  await page.waitForFunction(() => {
+    const nx = document.getElementById("venueNext");
+    return nx && !nx.hidden && (document.getElementById("venueNextPhrase").textContent || "").includes("いいよ");
+  }, null, { timeout: 4000 });
+  const leadCheck = await page.evaluate(() => ({
+    tag: document.getElementById("venueNextTag").textContent.trim(),
+    phrase: document.getElementById("venueNextPhrase").textContent.trim(),
+    lit: document.querySelectorAll("#venueNextBeats i.is-on").length
+  }));
+  assert.match(leadCheck.tag, /即將/, `預告條應標示即將：${leadCheck.tag}`);
+  assert.ok(leadCheck.lit >= 1 && leadCheck.lit <= 4, `應亮起 1–4 顆節拍燈：${leadCheck.lit}`);
+
+  // 進到 42.8 秒：應顯示複合動作、喊聲短句、句內 <mark class="venue-sung"> 與中文翻譯
+  await page.evaluate(() => window.__venuePage.seekSong(42.8));
+  await page.waitForFunction(() => {
+    const sung = document.querySelector("#venueLine .venue-sung");
+    return sung && sung.textContent.includes("Chu");
+  }, null, { timeout: 4000 });
+  const activeCheck = await page.evaluate(() => {
+    const cap = document.getElementById("venueCaption");
+    const cs = getComputedStyle(cap);
+    return {
+      border: cs.borderTopWidth,
+      bg: cs.backgroundColor,
+      cue: document.getElementById("venueCue").textContent.trim(),
+      call: document.getElementById("venueCall").textContent.trim(),
+      callHidden: document.getElementById("venueCall").hidden,
+      hasSungCls: document.getElementById("venueLine").classList.contains("has-sung"),
+      sungTxt: document.querySelector("#venueLine .venue-sung")?.textContent.trim(),
+      subTxt: document.getElementById("venueLySub").textContent.trim(),
+      subHidden: document.getElementById("venueLySub").hidden
+    };
+  });
+  assert.equal(activeCheck.border, "0px", "桌面應援字幕維持無外框");
+  assert.equal(activeCheck.bg, "rgba(0, 0, 0, 0)", "桌面應援字幕維持透明底");
+  assert.match(activeCheck.cue, /＋/, `複合動作應以＋串接：${activeCheck.cue}`);
+  assert.equal(activeCheck.callHidden, false, "非 call 主動作時仍應顯示喊聲短句");
+  assert.equal(activeCheck.call, "いいよ！");
+  assert.equal(activeCheck.hasSungCls, true, "部分合唱句應套用 has-sung 區分主唱與觀眾字詞");
+  assert.match(activeCheck.sungTxt || "", /Chu/);
+  assert.equal(activeCheck.subHidden, false, "應還原顯示歌詞翻譯");
+  assert.ok(activeCheck.subTxt.length > 0);
+  await page.screenshot({ path: path.join(shots, "desktop-cheer-phrase.png") });
+
+  // 前奏／間奏括號句 + call：改播 hibana MV（t=10 是「（前奏）」+ call "Hey! Hey!"），空檔預告與主字放大顯示 Hey! Hey!
+  await page.goto(BASE + PAGE + "?seat=D-20-70&song=hibana&src=mv");
+  await ready3d(page);
+  await page.waitForFunction(() => !document.getElementById("venueSongPlay").disabled, null, { timeout: 6000 });
+  await page.click("#venueSongPlay");
+  await page.waitForFunction(() => window.__venuePage.song.playing, null, { timeout: 4000 });
+  await settled(page);
+  await page.evaluate(() => window.__venuePage.seekSong(8.5));
+  await page.waitForFunction(() => {
+    const cap = document.getElementById("venueCaption");
+    return cap && !cap.hidden && cap.classList.contains("is-lead");
+  }, null, { timeout: 5000 });
+  assert.match(await page.textContent("#venueLine"), /Hey! Hey!/, "空檔進拍前應預告 upcoming 喊聲短句");
+  await page.screenshot({ path: path.join(shots, "desktop-cheer-lead.png") });
+
+  await page.evaluate(() => window.__venuePage.seekSong(10.3));
+  await page.waitForFunction(() => {
+    const cap = document.getElementById("venueCaption");
+    return cap && !cap.hidden && !cap.classList.contains("is-lead") && (document.getElementById("venueLine").textContent || "").includes("Hey! Hey!");
+  }, null, { timeout: 5000 });
+  const noteCall = await page.evaluate(() => ({
+    line: document.getElementById("venueLine").textContent.trim(),
+    callHidden: document.getElementById("venueCall").hidden,
+    sung: document.querySelector("#venueLine .venue-sung")?.textContent.trim()
+  }));
+  assert.equal(noteCall.line, "Hey! Hey!", "（前奏）括號句應直接放大顯示喊聲短句，不顯示生硬括號");
+  assert.equal(noteCall.sung, "Hey! Hey!");
+  assert.equal(noteCall.callHidden, true, "已提升至主字的喊聲短句不重複顯示於 #venueCall");
+  await page.screenshot({ path: path.join(shots, "desktop-cheer-shout.png") });
+});
+
 await test("3D 場館使用教學：雙分頁指南、重播步驟聚光燈引導與 ?tour=1 自動啟動（不超出畫面）", async page => {
   await page.goto(BASE + PAGE + "?seat=D-20-70");
   if (HAS_GL) { await ready3d(page); await settled(page); }

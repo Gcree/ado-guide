@@ -596,7 +596,7 @@
           }
           a0 -= 0.3; a1 += 0.3; o0 -= 0.45; o1 += 0.45;
           const P = (a, o) => [part.c[0] + part.dir[0] * a + n[0] * o, part.c[1] + part.dir[1] * a + n[1] * o];
-          polys.push({ kind, pts: venue.mapWedge ? wedgeOutline(inPart, part, n).map(([a, o]) => P(a, o)) : [P(a0, o0), P(a1, o0), P(a1, o1), P(a0, o1)] });
+          polys.push({ kind, pts: (venue.mapWedge || part.mapWedge) ? wedgeOutline(inPart, part, n).map(([a, o]) => P(a, o)) : [P(a0, o0), P(a1, o0), P(a1, o1), P(a0, o1)] });
           nxSum += n[0]; nzSum += n[1];
         }
       }

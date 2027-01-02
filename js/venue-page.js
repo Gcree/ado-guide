@@ -1171,7 +1171,7 @@
       });
     return songsPromise;
   }
-  var song = { data: null, show: null, src: "mv", playing: false, t0: 0, at: 0, lastWall: 0, line: -2, cue: "", tick: -1, rate: 1, loop: null, lastState: null };
+  var song = { data: null, show: null, src: "mv", playing: false, t0: 0, at: 0, lastWall: 0, line: -2, cue: "", leadKey: "", nextKey: "", barMark: -1, beatKick: -1, tick: -1, rate: 1, loop: null, lastState: null };
   var playBtn = $("venueSongPlay"), climaxBtn = $("venueSongClimax");
   var miniPlay = $("vfMiniPlay"), seekIn = $("venueSongSeek");
   var mmss = function (t) { t = Math.max(0, Math.floor(t)); return Math.floor(t / 60) + ":" + ("0" + (t % 60)).slice(-2); };
@@ -1264,7 +1264,10 @@
   function screenText() {
     if (!v3d || !song.data || vid.kind !== "fail") return;
     var l = song.show && song.show.song.lines[song.line];
-    v3d.setScreenText({ line: l ? l.jp : "", cue: song.cue && T.cues[song.cue] ? T.cues[song.cue] : "", pen: song.data.pen });
+    var callTxt = l && l.call && !isOffbeatTxt(l.call) ? trCall(l.call) : "";
+    var lineTxt = l ? (isStageNote(l.jp) && callTxt ? callTxt : stripRuby(l.jp)) : "";
+    var cueTxt = cueComboLabel(l, song.cue) + (callTxt && !isStageNote(l.jp) ? "「" + callTxt + "」" : "");
+    v3d.setScreenText({ line: lineTxt, cue: cueTxt, pen: song.data.pen });
   }
   function paintScreen() {
     app.classList.toggle("has-screen", !!song.data && (vid.kind === "yt" || vid.kind === "loading"));
@@ -1385,6 +1388,7 @@
     });
     paintScreen();
     paintCheerCue();
+    if ($("venueCaption")) $("venueCaption").classList.toggle("is-playing", !!song.playing);
   }
   function paintDur() {
     var d = songDur();
@@ -1462,8 +1466,105 @@
     seekIn.addEventListener("input", function () { seeking = true; setLoop(null); seekSong(+seekIn.value); $("venueSongTime").textContent = mmss(+seekIn.value); });
     seekIn.addEventListener("change", function () { seeking = false; });
   }
-  // 應援字幕：一排——動作標籤＋現在這句（＋翻譯或羅馬拼音），換句時往上捲進來；太長就左右跑馬
+  // 應援字幕：保留全螢幕一致視覺，補上句內大合唱字詞高亮（<mark class="venue-sung">）、假名注音、複合動作、喊聲／動作指令、反拍即時節拍燈與進拍前 4 拍預告
   var subOf = function (l) { return !l ? "" : lang === "en" ? l.ro || "" : lang === "ja" ? "" : l.tr || ""; };
+  var escHtml = function (s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+      return c === "&" ? "&amp;" : c === "<" ? "&lt;" : c === ">" ? "&gt;" : c === '"' ? "&quot;" : "&#39;";
+    });
+  };
+  var isStageNote = function (jp) { return /^[（(][^）)]+[）)]$/.test(String(jp || "").trim()); };
+  var isOffbeatTxt = function (txt) { return !!txt && String(txt).indexOf("反拍") >= 0; };
+  var stripRuby = function (s) { return String(s || "").replace(/[(（][ぁ-ゖァ-ヺー・]+[)）]/g, ""); };
+  var trCall = function (txt) {
+    if (!txt) return "";
+    var s = String(txt);
+    return (T.callTr && T.callTr[s]) || s;
+  };
+  function cueComboLabel(l, cueKey) {
+    if (!cueKey) return "";
+    var primary = T.cues && T.cues[cueKey] ? T.cues[cueKey] : "";
+    if (!primary || !l || !l.acts || l.acts.length < 2) return primary;
+    var join = (UI && UI.cueJoin) || "＋", out = [primary];
+    for (var i = 0; i < l.acts.length; i++) {
+      var a = l.acts[i];
+      if (a === cueKey || (cueKey === "offbeat" && a === "clap")) continue;
+      var lbl = T.cues && T.cues[a];
+      if (lbl && out.indexOf(lbl) < 0) out.push(lbl);
+    }
+    return out.join(join);
+  }
+  function nextPhraseSummary(nl, nCue) {
+    if (!nl) return "";
+    if (nl.call && !isOffbeatTxt(nl.call)) return trCall(nl.call);
+    if (nl.sing && nl.sing.length) return nl.sing.join(" / ");
+    if (nCue === "sing" && nl.jp && !isStageNote(nl.jp)) return stripRuby(nl.jp);
+    if (nCue === "offbeat") return ((UI && UI.offbeatBeats) || ["空", "拍", "空", "拍"]).join("・");
+    return "";
+  }
+  // 把日文歌詞轉成帶 <ruby> 與 <mark class="venue-sung">（觀眾要唱的片段）的 HTML（與歌曲頁 shared/render.js 同一套命中規則：取最後一次出現位置）
+  function formatLineHtml(jp, singList) {
+    var str = String(jp || "");
+    if (!str) return { html: "", hasPartialSing: false, isFullSing: false };
+    var hit = new Uint8Array(str.length);
+    if (Array.isArray(singList)) {
+      for (var s = 0; s < singList.length; s++) {
+        var w = singList[s];
+        if (!w) continue;
+        var pos = str.lastIndexOf(w);
+        if (pos >= 0) for (var j = pos; j < pos + w.length; j++) hit[j] = 1;
+      }
+    }
+    var segs = [], re = /([\u4e00-\u9fff々〆ヵヶ]+)[(（]([\u3040-\u30ffー]+)[)）]/g, last = 0, m;
+    var sungCount = 0, totalCount = 0;
+    function pushPlain(chunk, offset) {
+      var buf = "", curSung = -1;
+      for (var k = 0; k < chunk.length; k++) {
+        var ch = chunk[k], isS = hit[offset + k] ? 1 : 0;
+        if (!/\s/.test(ch)) { totalCount++; if (isS) sungCount++; }
+        if (curSung !== isS && buf) { segs.push({ html: escHtml(buf), sung: curSung === 1 }); buf = ""; }
+        curSung = isS; buf += ch;
+      }
+      if (buf) segs.push({ html: escHtml(buf), sung: curSung === 1 });
+    }
+    while ((m = re.exec(str))) {
+      if (m.index > last) pushPlain(str.slice(last, m.index), last);
+      var rubySung = !!hit[m.index];
+      totalCount += m[1].length;
+      if (rubySung) sungCount += m[1].length;
+      segs.push({ html: "<ruby>" + escHtml(m[1]) + "<rt>" + escHtml(m[2]) + "</rt></ruby>", sung: rubySung });
+      last = re.lastIndex;
+    }
+    if (last < str.length) pushPlain(str.slice(last), last);
+    var out = [], inMark = false;
+    for (var i = 0; i < segs.length; i++) {
+      if (segs[i].sung && !inMark) { out.push('<mark class="venue-sung">'); inMark = true; }
+      else if (!segs[i].sung && inMark) { out.push("</mark>"); inMark = false; }
+      out.push(segs[i].html);
+    }
+    if (inMark) out.push("</mark>");
+    var isFull = sungCount > 0 && totalCount > 0 && sungCount >= totalCount * 0.9;
+    var hasPartial = sungCount > 0 && !isFull;
+    return { html: out.join(""), hasPartialSing: hasPartial, isFullSing: isFull };
+  }
+  function paintBeats(el, litCount) {
+    if (!el) return;
+    var dots = el.children;
+    for (var i = 0; i < dots.length; i++) dots[i].classList.toggle("is-on", i < litCount);
+  }
+  function paintOffbeatBar(el, bar) {
+    if (!el) return;
+    var dots = el.children;
+    for (var i = 0; i < dots.length; i++) dots[i].classList.toggle("is-now", i === bar);
+  }
+  function retriggerTicker(tk) {
+    if (!tk) return;
+    tk.classList.remove("is-in", "is-long");
+    void tk.offsetWidth;   // 重新觸發往上捲的動畫
+    tk.classList.add("is-in");
+    var over = tk.scrollWidth - tk.parentNode.clientWidth;
+    if (over > 4) { tk.style.setProperty("--over", -over + "px"); tk.classList.add("is-long"); }
+  }
   function paintCaption(s) {
     var tick = Math.floor(s.t * 4);
     if (tick !== song.tick) {
@@ -1471,40 +1572,163 @@
       $("venueSongTime").textContent = mmss(s.t);
       if (seekIn && !seeking) { seekIn.value = String(s.t); seekIn.setAttribute("aria-valuetext", mmss(s.t)); }
     }
-    var lines = song.show.song.lines, l = lines[s.line], cueKey = s.cue === "clap" && l && l.call && l.call.indexOf("反拍") >= 0 ? "offbeat" : s.cue;
-    if (s.line === song.line && cueKey === song.cue) return;
-    song.line = s.line; song.cue = cueKey;
-    var cap = $("venueCaption"), on = !!(song.playing || song.at > 0) && s.line >= 0;
-    cap.hidden = !on;
-    app.classList.toggle("is-caption", on);
-    paintCheerCue();
-    paintScreen();
-    sideText(on ? l : null, cueKey, s.line);
-    if (!on) return;
-    var cue = $("venueCue"), label = cueKey && T.cues[cueKey] ? T.cues[cueKey] : "";
-    cue.textContent = label + (l && l.call && cueKey === "call" ? "「" + l.call + "」" : "");
-    cue.hidden = !label;
-    cue.setAttribute("data-cue", cueKey || "");
-    $("venueLine").textContent = l ? l.jp : "";
-    var sub = $("venueLySub"), tk = $("venueTicker");
-    if (sub) { sub.textContent = subOf(l); sub.hidden = !sub.textContent; }
-    if (tk) {
-      tk.classList.remove("is-in", "is-long");
-      void tk.offsetWidth;   // 重新觸發往上捲的動畫
-      tk.classList.add("is-in");
-      var over = tk.scrollWidth - tk.parentNode.clientWidth;
-      if (over > 4) { tk.style.setProperty("--over", -over + "px"); tk.classList.add("is-long"); }
+    var sh = song.show.song, lines = sh.lines, l = lines[s.line];
+    var cueKey = s.cue === "clap" && l && l.call && l.call.indexOf("反拍") >= 0 ? "offbeat" : s.cue;
+    var nx = song.playing && SHOW && SHOW.nextCue ? SHOW.nextCue(sh, s.t, s.line) : null;
+    var activeLine = !!(song.playing || song.at > 0) && s.line >= 0;
+    var gapLead = !activeLine && !!nx;
+    var on = activeLine || gapLead;
+    var leadKey = gapLead ? ("lead:" + nx.idx) : "";
+    var lineChanged = s.line !== song.line || cueKey !== song.cue;
+    var modeChanged = lineChanged || leadKey !== song.leadKey;
+    var cap = $("venueCaption"), cueRow = $("venueCueRow"), cue = $("venueCue"), callEl = $("venueCall"), rhythmEl = $("venueRhythm");
+    var nextEl = $("venueNext"), nextTag = $("venueNextTag"), nextPhrase = $("venueNextPhrase"), nextBeats = $("venueNextBeats");
+    var lineEl = $("venueLine"), sub = $("venueLySub"), tk = $("venueTicker");
+
+    if (modeChanged) {
+      song.line = s.line; song.cue = cueKey; song.leadKey = leadKey;
+      song.barMark = -1; song.nextKey = ""; song.beatKick = -1;
+      cap.hidden = !on;
+      app.classList.toggle("is-caption", on);
+      cap.classList.toggle("is-lead", gapLead);
+      cap.classList.toggle("is-playing", !!song.playing);
+      if (lineChanged) {
+        paintCheerCue();
+        paintScreen();
+        sideText(activeLine ? l : null, activeLine ? cueKey : "", s.line);
+      }
+      if (activeLine) {
+        var isActCue = !!(cueKey && cueKey !== "listen" && cueKey !== "free");
+        cap.setAttribute("data-cue", cueKey || "");
+        cap.classList.toggle("is-act", isActCue);
+        var label = cueComboLabel(l, cueKey);
+        cue.textContent = label;
+        cue.hidden = !label;
+        cue.setAttribute("data-cue", cueKey || "");
+        var rawCall = l && l.call ? String(l.call) : "";
+        var callTxt = rawCall && !isOffbeatTxt(rawCall) ? trCall(rawCall) : "";
+        var noteLine = !!(l && isStageNote(l.jp));
+        lineEl.classList.remove("is-lead-line");
+        if (noteLine && callTxt) {
+          lineEl.innerHTML = '<mark class="venue-sung">' + escHtml(callTxt) + "</mark>";
+          lineEl.classList.remove("has-sung");
+          lineEl.classList.add("is-sing-all");
+          callEl.textContent = "";
+          callEl.hidden = true;
+        } else {
+          var fmt = formatLineHtml(l ? l.jp : "", (l && l.sing) || []);
+          lineEl.innerHTML = fmt.html;
+          lineEl.classList.toggle("has-sung", fmt.hasPartialSing);
+          lineEl.classList.toggle("is-sing-all", fmt.isFullSing || !!(l && l.acts && l.acts.indexOf("sing") >= 0 && !fmt.hasPartialSing && !callTxt));
+          callEl.textContent = callTxt;
+          callEl.hidden = !callTxt;
+          callEl.setAttribute("data-cue", cueKey || "");
+        }
+        var isOff = cueKey === "offbeat";
+        rhythmEl.hidden = !isOff;
+        rhythmEl.classList.remove("is-countdown");
+        rhythmEl.classList.toggle("is-offbeat", isOff);
+        rhythmEl.setAttribute("data-cue", cueKey || "");
+        if (isOff) {
+          var beats = (UI && UI.offbeatBeats) || ["空", "拍", "空", "拍"];
+          for (var bi = 0; bi < rhythmEl.children.length; bi++) {
+            var bEl = rhythmEl.children[bi];
+            bEl.textContent = beats[bi] || "";
+            bEl.classList.toggle("is-hit-beat", bi === 1 || bi === 3);
+            bEl.classList.remove("is-on", "is-now");
+          }
+        }
+        cueRow.hidden = cue.hidden && callEl.hidden && rhythmEl.hidden;
+        if (sub) { sub.textContent = noteLine && callTxt ? "" : subOf(l); sub.hidden = !sub.textContent; }
+        retriggerTicker(tk);
+        screenText();
+      } else if (gapLead) {
+        cap.setAttribute("data-cue", nx.cue || "");
+        cap.classList.add("is-act");
+        if (nextEl) nextEl.hidden = true;
+        cue.textContent = ((UI && UI.cueNext) || "即將") + " · " + cueComboLabel(nx.line, nx.cue);
+        cue.hidden = false;
+        cue.setAttribute("data-cue", nx.cue || "");
+        callEl.textContent = "";
+        callEl.hidden = true;
+        rhythmEl.hidden = false;
+        rhythmEl.classList.remove("is-offbeat");
+        rhythmEl.classList.add("is-countdown");
+        rhythmEl.setAttribute("data-cue", nx.cue || "");
+        for (var ci = 0; ci < rhythmEl.children.length; ci++) {
+          var cEl = rhythmEl.children[ci];
+          cEl.textContent = "";
+          cEl.classList.remove("is-hit-beat", "is-now");
+        }
+        cueRow.hidden = false;
+        var preview = nextPhraseSummary(nx.line, nx.cue) || stripRuby(nx.line.jp || "");
+        lineEl.textContent = preview;
+        lineEl.classList.remove("has-sung", "is-sing-all");
+        lineEl.classList.add("is-lead-line");
+        if (sub) { sub.textContent = ""; sub.hidden = true; }
+        retriggerTicker(tk);
+      } else {
+        if (nextEl) nextEl.hidden = true;
+      }
     }
-    screenText();
+
+    if (!on) return;
+
+    // 進行中句子的進拍前 4 拍預告條（僅在有新動作／新喊聲或合唱短句要接上時出現，低頻只於拍數變化時更新 DOM）
+    if (activeLine && nextEl) {
+      var nKey = nx ? (nx.idx + ":" + nx.beatsLeft) : "";
+      if (nKey !== song.nextKey) {
+        song.nextKey = nKey;
+        if (nx) {
+          nextEl.hidden = false;
+          nextEl.setAttribute("data-cue", nx.cue || "");
+          if (nextTag) nextTag.textContent = ((UI && UI.cueNext) || "即將") + " · " + cueComboLabel(nx.line, nx.cue);
+          if (nextPhrase) {
+            var np = nextPhraseSummary(nx.line, nx.cue);
+            nextPhrase.textContent = np;
+            nextPhrase.hidden = !np;
+          }
+          paintBeats(nextBeats, Math.max(1, 5 - nx.beatsLeft));
+        } else {
+          nextEl.hidden = true;
+        }
+      }
+    } else if (gapLead) {
+      var gKey = "g:" + nx.beatsLeft;
+      if (gKey !== song.nextKey) {
+        song.nextKey = gKey;
+        paintBeats(rhythmEl, Math.max(1, 5 - nx.beatsLeft));
+      }
+    }
+
+    // 反拍拍手即時小節燈（第 1–4 拍隨演出時鐘走）＋節拍微脈衝（僅換拍時觸發，不佔每幀排版）
+    if (activeLine && song.playing) {
+      if (cueKey === "offbeat" && s.bar !== song.barMark) {
+        song.barMark = s.bar;
+        paintOffbeatBar(rhythmEl, s.bar);
+      }
+      if (!reduce && cueKey && cueKey !== "listen" && cueKey !== "free") {
+        var bk = Math.floor(s.swing);
+        if (bk !== song.beatKick) {
+          song.beatKick = bk;
+          cueRow.classList.remove("is-beat");
+          void cueRow.offsetWidth;
+          cueRow.classList.add("is-beat");
+        }
+      }
+    }
   }
-  // 3D 側螢幕的字：上方打這句歌詞（＋翻譯或拼音），該喊、拍手、跳、揮手燈、做動作時中間閃大字（喊聲就閃喊的內容）
+  // 3D 側螢幕的字：上方打這句歌詞（＋翻譯或拼音），該喊、拍手、跳、揮手燈、做動作時中間閃大字（含複合動作與喊聲短句）
   var sideNow = null, POP = { call: 1, clap: 1, offbeat: 1, jump: 1, wave: 1, gesture: 1 };
   function sideText(l, cueKey, idx) {
-    var label = cueKey && T.cues[cueKey] ? T.cues[cueKey] : "", pop = "", small = "";
-    if (l && POP[cueKey]) {
-      if (cueKey === "call" && l.call) { pop = String(l.call); small = label; } else pop = label;
+    var label = cueComboLabel(l, cueKey), pop = "", small = "";
+    var rawCall = l && l.call ? String(l.call) : "";
+    var callTxt = rawCall && !isOffbeatTxt(rawCall) ? trCall(rawCall) : "";
+    if (l && (POP[cueKey] || (cueKey === "sing" && callTxt))) {
+      if (callTxt) { pop = callTxt; small = label; } else pop = label;
     }
-    sideNow = l ? { idx: idx, line: l.jp || "", sub: subOf(l), pop: pop, popLabel: small, kind: pop ? cueKey : "", pen: song.data && song.data.pen } : null;
+    var dispLine = l ? (isStageNote(l.jp) && callTxt ? callTxt : (l.jp || "")) : "";
+    sideNow = l ? { idx: idx, line: dispLine, sub: isStageNote(l.jp) && callTxt ? "" : subOf(l), pop: pop, popLabel: small, kind: pop ? cueKey : "", pen: song.data && song.data.pen } : null;
     if (v3d && v3d.setSideText) v3d.setSideText(sideNow);
   }
   // 整首歌給 LED 的導播排分鏡（拍點、副歌高潮跟演出時鐘用同一份）；動作名稱、「你在這裡」的座位給 LED 上的字
@@ -1983,7 +2207,7 @@
     var x = songById[id];
     dropVideo();
     if (v3d) { v3d.setScreen("art"); if (v3d.setVideoColor) v3d.setVideoColor(null); }
-    song.playing = false; song.at = 0; song.show = null; song.data = x || null; song.line = -2; song.cue = ""; song.tick = -1; song.dur = 0; song.lastState = null;
+    song.playing = false; song.at = 0; song.show = null; song.data = x || null; song.line = -2; song.cue = ""; song.leadKey = ""; song.nextKey = ""; song.barMark = -1; song.beatKick = -1; song.tick = -1; song.dur = 0; song.lastState = null;
     sideText(null); sideSong();
     song.src = srcOf(x);
     if (x) loadVidCol(id, song.src);
@@ -1992,7 +2216,10 @@
     paintPlay();
     playBtn.disabled = climaxBtn.disabled = true;
     setLoop(null); paintTools();
-    $("venueCaption").hidden = true;
+    var capEl = $("venueCaption");
+    capEl.hidden = true;
+    capEl.classList.remove("is-lead", "is-act", "is-playing");
+    if ($("venueNext")) $("venueNext").hidden = true;
     app.classList.remove("is-caption");
     paintCheerCue();
     $("venueSongTime").textContent = "0:00";

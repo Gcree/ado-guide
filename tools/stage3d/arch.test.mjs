@@ -601,7 +601,7 @@ test("日產體育場建築細節（nissan-details.js）：南北 22.5×9.0m 大
 
 test("2027 巡演三館建築細節（tour2027-details.js）：有明・Asue 大阪・Port Messe 名古屋皆有限值且不壓任何座位眼睛或擋住籠子視線", () => {
   const cases = [
-    ["ariake-arena", collectAriakeDetails, ["bezel", "ribbon", "cedar", "vipFrame", "vipGlass", "vipGlow", "lightGlow"], ["bezel", "ribbon", "cedar", "vipFrame"]],
+    ["ariake-arena", collectAriakeDetails, ["bezel", "ribbon", "cedar", "concrete", "cornerWall", "upperWall", "vipFrame", "vipGlass", "vipGlow", "lightGlow"], ["bezel", "ribbon", "cedar", "concrete", "cornerWall", "upperWall", "vipFrame"]],
     ["asue-arena-osaka", collectAsueDetails, ["catwalk", "lightGlow", "concrete", "boardFrame", "boardFace", "vipGlass", "vipGlow"], ["catwalk", "concrete", "boardFrame"]],
     ["port-messe-nagoya", collectNagoyaDetails, ["steel", "lightGlow", "cedar", "doorDark", "doorGlow", "blackDrape"], ["steel", "cedar", "blackDrape"]]
   ];

@@ -24,8 +24,11 @@
         t: +it.time || 0,
         dur: it.duration != null && +it.duration > 0 ? +it.duration : null,
         jp: String(it.jp || "").trim(),
+        tr: it.tr ? String(it.tr) : "",
+        ro: it.ro ? String(it.ro) : "",
         acts: acts.filter(function (a) { return a !== "listen"; }),
         listen: acts.indexOf("listen") >= 0,
+        sing: song.hold ? [] : (Array.isArray(it.sing) ? it.sing.filter(Boolean).map(String) : []),
         call: song.hold ? null : it.call || null
       };
     }).sort(function (a, b) { return a.t - b.t; });
@@ -157,5 +160,42 @@
     return { action: "wave", sub: "wave", source: "default", streak: streak };
   }
 
-  return { prepare: prepare, lineAt: lineAt, cueAt: cueAt, beatAt: beatAt, lampLook: lampLook, target: target, createShow: createShow, resolveCheer: resolveCheer };
+  // 這一句的細分應援種類（含反拍判斷），供字幕與預告共用
+  function lineCue(sh, l) {
+    if (!l) return "";
+    if (l.listen) return "listen";
+    if (!l.acts || !l.acts.length) return sh && sh.ballad ? "listen" : "";
+    var m = mainAct(l.acts);
+    if (m === "clap" && l.call && String(l.call).indexOf("反拍") >= 0) return "offbeat";
+    return m;
+  }
+
+  // 進拍前 4 拍預告：找接下來即將出現的新應援句（不同動作，或新的唱／喊短句），讓觀眾來得及準備
+  function nextCue(sh, t, curIdx) {
+    if (!sh || !sh.tagged || !sh.lines || !sh.lines.length) return null;
+    var b = beatAt(sh, t), P = b ? b.P : 0.65;
+    var leadWin = b ? Math.min(3.6, Math.max(1.8, 4 * P)) : 2.6;
+    var curL = curIdx >= 0 ? sh.lines[curIdx] : null;
+    var curC = curL ? lineCue(sh, curL) : "";
+    var curActive = !!(curC && curC !== "listen" && curC !== "free");
+    var curCall = curL && curL.call ? String(curL.call) : "";
+    var curSing = curL && curL.sing && curL.sing.length ? curL.sing.join("|") : "";
+    var start = curIdx >= 0 ? curIdx + 1 : 0;
+    for (var i = start; i < sh.lines.length; i++) {
+      var nl = sh.lines[i], rem = nl.t - t;
+      if (rem <= 0.12) continue;
+      if (rem > leadWin) break;
+      var nc = lineCue(sh, nl);
+      if (!nc || nc === "listen" || nc === "free") continue;
+      var nCall = nl.call ? String(nl.call) : "";
+      var nSing = nl.sing && nl.sing.length ? nl.sing.join("|") : "";
+      var isNew = !curActive || nc !== curC || (nCall && nCall !== curCall) || (nSing && nSing !== curSing);
+      if (!isNew) continue;
+      var beatsLeft = Math.min(4, Math.max(1, Math.ceil(rem / P)));
+      return { idx: i, t: nl.t, rem: rem, cue: nc, line: nl, beatsLeft: beatsLeft, totalBeats: 4 };
+    }
+    return null;
+  }
+
+  return { prepare: prepare, lineAt: lineAt, cueAt: cueAt, lineCue: lineCue, nextCue: nextCue, beatAt: beatAt, lampLook: lampLook, target: target, createShow: createShow, resolveCheer: resolveCheer };
 });

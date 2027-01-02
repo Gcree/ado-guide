@@ -300,8 +300,8 @@ export function topRight(c) {
     </div>`;
 }
 
-// ── 應援字幕：一排；換句往上捲、太長左右跑馬（手機在操控列上方，桌面大字置中） ──
-export const caption = () => `<p class="venue-caption" id="venueCaption" hidden><span class="venue-cue" id="venueCue" hidden></span><span class="venue-ticker"><span class="venue-ticker-in" id="venueTicker"><span class="venue-line" id="venueLine" lang="ja"></span><span class="venue-ly-sub" id="venueLySub" hidden></span></span></span></p>`;
+// ── 應援字幕：進拍預告＋動作／喊聲短句／反拍節拍＋字句高亮（手機單排在操控列上方，桌面大字置中） ──
+export const caption = () => `<p class="venue-caption" id="venueCaption" hidden><span class="venue-next" id="venueNext" hidden><span class="venue-next-tag" id="venueNextTag"></span><span class="venue-next-phrase" id="venueNextPhrase"></span><span class="venue-next-beats" id="venueNextBeats" aria-hidden="true"><i></i><i></i><i></i><i></i></span></span><span class="venue-cue-row" id="venueCueRow" hidden><span class="venue-cue" id="venueCue" hidden></span><span class="venue-call" id="venueCall" hidden></span><span class="venue-rhythm" id="venueRhythm" hidden aria-hidden="true"><i></i><i></i><i></i><i></i></span></span><span class="venue-ticker"><span class="venue-ticker-in" id="venueTicker"><span class="venue-line" id="venueLine" lang="ja"></span><span class="venue-ly-sub" id="venueLySub" hidden></span></span></span></p>`;
 
 // ── 底下操控列：迷你播放、現在的歌、開演、面板收合 ──
 export function actionBar(c) {

@@ -182,6 +182,18 @@ export function renderVenuePages({
   venueDataFiles, prodDataFiles, venueSongsFiles,
   esc, penOf, page, setRouteCss, write
 }) {
+  const callTr = {};
+  if (L.code !== "zh") {
+    for (const b of LYRICS_BY_ID.values()) {
+      for (const l of (b.lyrics || [])) {
+        if (l.call && !(l.call in callTr)) {
+          const tr = T(l.call);
+          if (tr && tr !== l.call) callTr[l.call] = tr;
+        }
+      }
+    }
+  }
+  const hasCallTr = Object.keys(callTr).length > 0;
   for (const setup of VENUE_PAGES) {
     const { v: venue, tour, prod, demo } = setup;
     const VC = VENUE_COPY[L.code];
@@ -266,7 +278,7 @@ export function renderVenuePages({
       asset: `${up}assets/venue3d.js${VENUE3DV ? `?v=${VENUE3DV}` : ""}`,
       // 示意場館：主螢幕不寫巡演名，改成「示意畫面」和舞台照 Ado 哪一場擺
       screenText: demo ? { title: VC.demoScreen, sub: (VENUE.layout(venue, prod).demoScreenSub || {})[L.code] || vf(VC.demoScreenSub, basis) } : null,
-      t: Object.fromEntries(RUNTIME_KEYS.map(k => [k, VC[k]]))
+      t: Object.assign(Object.fromEntries(RUNTIME_KEYS.map(k => [k, VC[k]])), hasCallTr ? { callTr } : {})
     };
 
     // 3 座 2027 正式巡演場館的實戰導覽文字（容量、樓層分區、依 3D 模型實算的視距範圍、遮擋提醒、最近車站與置物櫃、場次）：

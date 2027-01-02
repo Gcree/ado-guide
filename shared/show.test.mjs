@@ -168,3 +168,46 @@ test("單鈕自動應援辨識：完全依曲目應援標示執行，未播歌�
   assert.equal(SHOW.resolveCheer({ playing: false, now: 1900, taps: [1000, 1300, 1600, 1900] }).action, "wave");
   assert.equal(SHOW.resolveCheer({ playing: false, hold: true, now: 1900, taps: [1000, 1300, 1600, 1900] }).action, "wave");
 });
+
+test("保留逐句 sing / tr / ro 與進拍前 4 拍預告（nextCue）", () => {
+  const sh = SHOW.prepare({
+    beat: [120, 0, 1], // P = 0.5s, leadWin = 2.0s
+    lines: [
+      { time: 5, jp: "前奏後唱這句", tr: "翻譯", ro: "romaji", acts: ["sing", "clap"], sing: ["唱這句"], call: "拍三下" },
+      { time: 10, jp: "普通聽歌" },
+      { time: 14, jp: "（間奏）", acts: ["call"], call: "Hey! Hey!" },
+      { time: 16, jp: "連續喊同一句", acts: ["call"], call: "Hey! Hey!" },
+      { time: 20, jp: "反拍段", acts: ["clap"], call: "第 2、4 拍反拍" }
+    ]
+  });
+  assert.deepEqual(sh.lines[0].sing, ["唱這句"]);
+  assert.equal(sh.lines[0].tr, "翻譯");
+  assert.equal(sh.lines[0].ro, "romaji");
+  assert.equal(SHOW.lineCue(sh, sh.lines[4]), "offbeat");
+
+  // 開場空檔 3.4 秒（距離 t=5 還有 1.6 秒 = 4 拍內）：預告第 0 句
+  const n0 = SHOW.nextCue(sh, 3.4, -1);
+  assert.ok(n0, "空檔 4 拍內應回傳預告");
+  assert.equal(n0.idx, 0);
+  assert.equal(n0.cue, "sing");
+  assert.equal(n0.beatsLeft, 4);
+
+  // 太遠（t=1.0 距離 t=5 還有 4 秒）不預告
+  assert.equal(SHOW.nextCue(sh, 1.0, -1), null);
+
+  // 普通聽歌段（第 1 句，t=12.6，距離第 2 句 Hey! Hey! 剩 1.4 秒 = 3 拍）應預告喊聲
+  const n2 = SHOW.nextCue(sh, 12.6, 1);
+  assert.ok(n2);
+  assert.equal(n2.idx, 2);
+  assert.equal(n2.cue, "call");
+  assert.equal(n2.beatsLeft, 3);
+
+  // 連續相同動作＋相同喊聲短句（第 2 句 -> 第 3 句）不重複洗版預告
+  assert.equal(SHOW.nextCue(sh, 14.5, 2), null);
+
+  // hold 狀態清空 sing / call，且不回傳預告
+  const held = SHOW.prepare({ hold: true, lines: [{ time: 5, jp: "a", acts: ["sing"], sing: ["a"], call: "Hey" }] });
+  assert.deepEqual(held.lines[0].sing, []);
+  assert.equal(held.lines[0].call, null);
+  assert.equal(SHOW.nextCue(held, 4.0, -1), null);
+});

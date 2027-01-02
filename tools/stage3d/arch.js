@@ -557,10 +557,11 @@ export function collectVenueArch({ venue, prod, seats, zStage, big, bowl = null 
       if (p === nBays && r0.link[1] && r0.link[1].dist < 4) continue;   // 走道兩側只留一支，窄區才不會每 3m 就立兩支
       const has = [bots[p - 1], bots[p]].filter(v => v != null);
       if (!has.length) continue;
+      const wallBot = Math.max(...has);
       const [bx, bz] = bowl.at(r0, lo + ((hi - lo) * p) / nBays, r0.grounded ? 0.32 : 0.22), yTop = r0.y - 0.35;
-      // 壁柱比牆凸出、兩端多出半根，自己再檢查一次視線
-      const yb = sightYBot(bx, bz, r0.yaw, 0.26, 0.25, Math.max(...has), yTop);
-      if (yb !== null && yTop - yb >= 1.2 && seatClear(bx, bz, r0.yaw, 0.28, 0.28, yb + 0.08, yTop)) pushM(pilasters, bx, yb + (yTop - yb) / 2, bz, r0.yaw, 0.52, yTop - yb, 0.5);
+      // 壁柱比牆凸出、兩端多出半根，自己再檢查一次視線；若因避讓視線被截斷懸空（無法接到底部牆底）則不畫，避免半空掛短柱
+      const yb = sightYBot(bx, bz, r0.yaw, 0.26, 0.25, wallBot, yTop);
+      if (yb !== null && yb <= wallBot + 0.05 && yTop - yb >= 1.2 && seatClear(bx, bz, r0.yaw, 0.28, 0.28, yb + 0.08, yTop)) pushM(pilasters, bx, yb + (yTop - yb) / 2, bz, r0.yaw, 0.52, yTop - yb, 0.5);
     }
 
     for (let i = 1; i < rows.length; i++) {
@@ -620,7 +621,9 @@ export function collectVenueArch({ venue, prod, seats, zStage, big, bowl = null 
         const back = i + 1 < rows.length && pitch(i + 1) <= 1.35 ? Math.max(0.48, pitch(i + 1) - 0.42) : 0.56;
         const t = side ? r.hi + 0.09 : r.lo - 0.09, m = (0.46 - back) / 2, hd = (0.46 + back) / 2, [x, z] = bowl.at(r, t, m);
         const clear = findClearYBot(x, z, r.yaw, 0.17, hd - 0.02, r.y + 0.2);
-        const y0 = clear === null ? r.y - 1.0 : Math.max(clear, r.bottom);
+        // 首排若下方已有落地的背陰牆（wallBot），側牆同步向下銜接，消除前排懸挑鋸齒缺口
+        const floorBase = r.i === 0 && r.part.wallBot !== null ? Math.min(r.bottom, r.part.wallBot) : r.bottom;
+        const y0 = clear === null ? r.y - 1.0 : Math.max(clear, floorBase);
         // 高出踏面 0.25m；旁邊的人斜看舞台會被擋到就跟踏面切齊
         const sees = up => sightYBot(x, z, r.yaw, 0.17, hd, y0, r.y + up, 0) === y0;
         const up = sees(0.25) ? 0.25 : sees(0.01) ? 0.01 : -9, h = r.y + up - y0;
