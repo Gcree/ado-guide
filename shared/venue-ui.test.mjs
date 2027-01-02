@@ -51,7 +51,7 @@ test("venue-ui.mjs 與 js/venue-page.js、scripts/test-venue.mjs 的 DOM ID 契�
   const missingTest = [...testIds].filter(id => !renderedIds.has(id));
   assert.deepEqual(missingTest, [], `scripts/test-venue.mjs 查詢的 DOM ID 不存在於 venue-ui.mjs 渲染結果：${missingTest.join(", ")}`);
 
-  for (const requiredId of ["venueHelpDlg", "venueHelpBtn", "venueSwapVs", "venueSyncZoom", "vfPresets", "venueCtxLost", "venueCtxReload", "venueCtx2d", "venueCheer", "venueCheerLbl", "venueCheerFx", "venueNext", "venueNextTag", "venueNextPhrase", "venueNextBeats", "venueCueRow", "venueCall", "venueRhythm"]) {
+  for (const requiredId of ["venueHelpDlg", "venueHelpBtn", "venueSwapVs", "venueSyncZoom", "vfPresets", "venueCtxLost", "venueCtxReload", "venueCtx2d", "venueCheer", "venueCheerLbl", "venueCheerFx", "venueNext", "venueNextTag", "venueNextPhrase", "venueNextBeats", "venueCueRow", "venueCall", "venueRhythm", "venueLampRow", "venueLamp", "venueLampStatus"]) {
     assert.ok(renderedIds.has(requiredId), `venue-ui.mjs 應渲染新互動元件 #${requiredId}`);
   }
 });

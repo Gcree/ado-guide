@@ -263,6 +263,10 @@ export function adjust(c) {
           <button type="button" class="vf-pill" id="venueLedChart" aria-pressed="false">${esc(UI.ledChart)}</button>
           <p class="venue-click-note">${esc(UI.ledChartNote)}</p>
         </div>
+        <div class="vf-adjust-row vf-lamp-row" id="venueLampRow">
+          <button type="button" class="vf-pill" id="venueLamp" aria-pressed="false">${esc(UI.lamp)}<span class="vf-lamp-st" id="venueLampStatus" aria-live="polite"></span></button>
+          <p class="venue-click-note">${esc(UI.lampNote)}</p>
+        </div>
         ${c.roam ? `<div class="vf-adjust-row">
           <button type="button" class="vf-pill" id="venueRoam" aria-pressed="false">${esc(c.roam === "balloon" ? UI.roamBalloon : UI.roamCart)}</button>
           <p class="venue-click-note">${esc(UI.roamNote)}</p>

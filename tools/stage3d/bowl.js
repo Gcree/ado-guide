@@ -43,16 +43,18 @@ function makeGrid() {
 export const partKey = s => `${s.block}|${s.yaw.toFixed(2)}`;
 
 export function collectBowl(seats) {
-  const grid = makeGrid(), partMap = new Map();
+  const grid = makeGrid(), byBlock = new Map();
   for (let i = 0; i < seats.length; i++) {
     const s = seats[i];
     grid.add(s.x, s.z, s);
     if (s.kind === "floor") continue;
-    const pk = partKey(s);
-    let byRow = partMap.get(pk);
-    if (!byRow) partMap.set(pk, byRow = new Map());
-    let r = byRow.get(s.row);
-    if (!r) byRow.set(s.row, r = { block: s.block, row: s.row, y: s.y, yaw: s.yaw, ax: Math.cos(s.yaw), az: -Math.sin(s.yaw), nx: Math.sin(s.yaw), nz: Math.cos(s.yaw), t0: Infinity, t1: -Infinity, v: 0, n: 0 });
+    let byYaw = byBlock.get(s.block);
+    if (!byYaw) byBlock.set(s.block, byYaw = new Map());
+    const yk = Math.round(s.yaw * 100);
+    let entry = byYaw.get(yk);
+    if (!entry) byYaw.set(yk, entry = { pk: partKey(s), byRow: new Map() });
+    let r = entry.byRow.get(s.row);
+    if (!r) entry.byRow.set(s.row, r = { block: s.block, row: s.row, y: s.y, yaw: s.yaw, ax: Math.cos(s.yaw), az: -Math.sin(s.yaw), nx: Math.sin(s.yaw), nz: Math.cos(s.yaw), t0: Infinity, t1: -Infinity, v: 0, n: 0 });
     const t = s.x * r.ax + s.z * r.az;
     if (t < r.t0) r.t0 = t;
     if (t > r.t1) r.t1 = t;
@@ -60,7 +62,7 @@ export function collectBowl(seats) {
     r.n++;
   }
   const parts = [], rows = [];
-  for (const [pk, byRow] of partMap) {
+  for (const byYaw of byBlock.values()) for (const { pk, byRow } of byYaw.values()) {
     const list = [...byRow.values()].sort((a, b) => a.y - b.y), part = { key: pk, rows: list };
     list.forEach((r, i) => {
       r.v /= r.n; r.i = i; r.part = part;
@@ -84,10 +86,12 @@ export function collectBowl(seats) {
   // 方塊範圍（沿 yaw）裡、比 y 低至少 0.4m 的最高座位；沒有就是 -Infinity
   function highestBelow(x, z, yaw, hw, hd, y) {
     const ax = Math.cos(yaw), az = -Math.sin(yaw), nx = Math.sin(yaw), nz = Math.cos(yaw);
-    const r = Math.hypot(hw, hd) + 0.3, limY = y - 0.4;
-    const x0 = Math.floor((x - r) / CELL), x1 = Math.floor((x + r) / CELL);
-    const z0 = Math.floor((z - r) / CELL), z1 = Math.floor((z + r) / CELL);
-    const map = grid.map, hwP = hw + 0.25, hdP = hd + 0.25;
+    const hwP = hw + 0.25, hdP = hd + 0.25, limY = y - 0.4;
+    const ex = Math.abs(ax) * hwP + Math.abs(nx) * hdP + 0.05;
+    const ez = Math.abs(az) * hwP + Math.abs(nz) * hdP + 0.05;
+    const x0 = Math.floor((x - ex) / CELL), x1 = Math.floor((x + ex) / CELL);
+    const z0 = Math.floor((z - ez) / CELL), z1 = Math.floor((z + ez) / CELL);
+    const map = grid.map;
     let top = -Infinity;
     for (let gx = x0; gx <= x1; gx++) for (let gz = z0; gz <= z1; gz++) {
       const b = map.get(key(gx, gz));
@@ -105,10 +109,12 @@ export function collectBowl(seats) {
   // 方塊會不會蓋到人（座位地板往上 2.1m）
   function hitsSeat(x, z, yaw, hw, hd, yMin, yMax) {
     const ax = Math.cos(yaw), az = -Math.sin(yaw), nx = Math.sin(yaw), nz = Math.cos(yaw);
-    const r = Math.hypot(hw, hd) + 0.3;
-    const x0 = Math.floor((x - r) / CELL), x1 = Math.floor((x + r) / CELL);
-    const z0 = Math.floor((z - r) / CELL), z1 = Math.floor((z + r) / CELL);
-    const map = grid.map, hwP = hw + 0.23, hdP = hd + 0.2;
+    const hwP = hw + 0.23, hdP = hd + 0.2;
+    const ex = Math.abs(ax) * hwP + Math.abs(nx) * hdP + 0.05;
+    const ez = Math.abs(az) * hwP + Math.abs(nz) * hdP + 0.05;
+    const x0 = Math.floor((x - ex) / CELL), x1 = Math.floor((x + ex) / CELL);
+    const z0 = Math.floor((z - ez) / CELL), z1 = Math.floor((z + ez) / CELL);
+    const map = grid.map;
     for (let gx = x0; gx <= x1; gx++) for (let gz = z0; gz <= z1; gz++) {
       const b = map.get(key(gx, gz));
       if (!b || b.maxY + 2.1 <= yMin || b.minY >= yMax) continue;

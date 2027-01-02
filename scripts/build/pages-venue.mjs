@@ -178,7 +178,7 @@ export function renderVenuePages({
   SITE, UPDATED, REPORT_FORM,
   SONGS, SONG_BY_ID, LYRICS_BY_ID, lyIndex, mvHashes, liveHashes, BEAT, CLIMAX,
   VENUE, VENUE_COPY, VENUE_PAGES, cachedSeats, venueMapSvg, venueOg, isVenueIndexable,
-  VENUE3DV, VENUE_APP_V, SHARE_CARD_V, VCV,
+  VENUE3DV, VENUE_APP_V, SHARE_CARD_V, PENLIGHT_V, VCV,
   venueDataFiles, prodDataFiles, venueSongsFiles,
   esc, penOf, page, setRouteCss, write
 }) {
@@ -244,8 +244,9 @@ export function renderVenuePages({
         // 現場版：有現場影片和它的逐句歌詞（lyrics-live/）就預設放現場版；live 是這首的主影片本身就是現場
         // start／end：現場影片是整場演唱會的一段時，從哪一秒到哪一秒（逐句歌詞的時間從片段開頭算）
         const lv = x.liveVideo && liveHashes[x.id] ? { yt: x.liveVideo.yt, concert: x.liveVideo.concert || "", v: liveHashes[x.id], start: +x.liveVideo.start > 0 ? +x.liveVideo.start : 0, end: +x.liveVideo.end > 0 ? +x.liveVideo.end : 0 } : null;
+        const penInfo = penOf(x);
         return {
-          id: x.id, name: np ? `${x.ja}（${np}）` : x.ja, ja: x.ja, sub: np || "", yt: x.yt, ...(x.yt ? {} : { nico: x.nico }), pen: penOf(x).cols, beat: BEAT[x.id] || null, climax: CLIMAX[x.id] ?? null,
+          id: x.id, name: np ? `${x.ja}（${np}）` : x.ja, ja: x.ja, sub: np || "", yt: x.yt, ...(x.yt ? {} : { nico: x.nico }), pen: penInfo.cols, ...(penInfo.none ? { penNone: true } : {}), beat: BEAT[x.id] || null, climax: CLIMAX[x.id] ?? null,
           ballad: (x.acts || []).length === 1 && x.acts[0] === "listen", hold: !!x.hold, dur: (b && +b.duration) || lenSec(x.len), v: mvHashes[x.id],
           q: [x.ja, x.zh, x.en, x.ro, x.id, ...(x.alias || [])].filter(Boolean).join("\n").toLowerCase(),
           live: lv, liveMain: !!x.live
@@ -267,6 +268,7 @@ export function renderVenuePages({
       venue: venue.id, prod: prod.id, lang: L.code,
       songsUrl: `${up}venue/songs/${songsKey}.json?v=${venueSongsFiles[songsKey].v}`,
       cardAsset: `${up}share-card.js?v=${SHARE_CARD_V}`,
+      penlightAsset: `${up}penlight.js${PENLIGHT_V ? `?v=${PENLIGHT_V}` : ""}`,
       lyrics: `${up}lyrics/`, lyricsLive: `${up}lyrics-live/`,
       videoColors: `${up}video-colors/`, ...(VCV ? { videoColorsV: VCV } : {}),
       // 這個場館的場次（開演倒數、開演時間到了自動熄燈）；時間是日本時間

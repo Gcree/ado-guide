@@ -1479,6 +1479,58 @@ await test("3D 場館使用教學：雙分頁指南、重播步驟聚光燈引�
   await page.waitForFunction(() => !document.querySelector(".coach-root"));
 });
 
+await test3d("3D 場館手燈連動（PenlightSync）：開關與練習頁共用 localStorage、握手顯示已連動、播歌送出同步狀態、熄演送 stop", async page => {
+  await page.addInitScript(() => {
+    window.__mockLampMsgs = [];
+    window.__mockLampUrls = [];
+    class MockWS {
+      static CONNECTING = 0; static OPEN = 1; static CLOSING = 2; static CLOSED = 3;
+      constructor(url) {
+        this.url = url;
+        this.readyState = 0;
+        window.__mockLampUrls.push(url);
+        setTimeout(() => {
+          this.readyState = 1;
+          if (this.onopen) this.onopen({});
+          if (this.onmessage) this.onmessage({ data: JSON.stringify({ type: "hello", lamp: "linked" }) });
+        }, 15);
+      }
+      send(raw) {
+        try { window.__mockLampMsgs.push(JSON.parse(raw)); } catch (e) { window.__mockLampMsgs.push(raw); }
+      }
+      close() {
+        this.readyState = 3;
+        if (this.onclose) this.onclose({});
+      }
+    }
+    window.WebSocket = MockWS;
+  });
+  await page.route(/youtube\.com|youtu\.be|nicovideo\.jp/, route => route.abort());
+  await page.goto(BASE + PAGE + "?seat=D-20-70");
+  await ready3d(page);
+  await page.click("#vfAdjustBtn");
+  await page.click("#venueLamp");
+  await page.waitForFunction(() => document.querySelector("#venueLamp").classList.contains("is-linked"), null, { timeout: 6000 });
+  assert.equal(await page.evaluate(() => localStorage.getItem("tool-lamp")), "1", "開關應共用 localStorage tool-lamp");
+  assert.match((await page.textContent("#venueLampStatus")) || "", /已連動/);
+  assert.equal(await page.evaluate(() => window.__mockLampUrls[0]), "ws://127.0.0.1:51730/ado");
+
+  // 選歌並開演播放：應送出 v1 state（含 colors、colorsSet、playing: true）
+  await openTab(page, "song");
+  await pickSong(page, "unravel");
+  await page.waitForFunction(() => !document.querySelector("#venueSongPlay").disabled, null, { timeout: 8000 });
+  await page.click("#venueSongPlay");
+  await page.waitForFunction(() => window.__mockLampMsgs.some(m => m && m.type === "state" && m.playing === true), null, { timeout: 8000 });
+  const stMsg = await page.evaluate(() => window.__mockLampMsgs.find(m => m && m.type === "state" && m.playing === true));
+  assert.equal(stMsg.v, 1);
+  assert.ok(Array.isArray(stMsg.colors) && stMsg.colors.length >= 1, "state 應包含手燈色盤");
+  assert.equal(typeof stMsg.colorsSet, "boolean");
+
+  // 結束開演（場燈亮起）：應送出 stop
+  await page.click("#venueShow");
+  await page.waitForFunction(() => window.__mockLampMsgs.some(m => m && m.type === "stop"), null, { timeout: 5000 });
+});
+
 // SwiftShader 軟體 WebGL 吃滿 CPU，預設併發 1 避免多實例互搶掉幀；無 GPU 2D 模式維持 4 併發（皆可用環境變數覆寫）
 const DEFAULT_CONCURRENCY = HAS_GL ? 1 : 4;
 const CONCURRENCY = Math.max(1, Number(process.env.VENUE_TEST_CONCURRENCY) || DEFAULT_CONCURRENCY);

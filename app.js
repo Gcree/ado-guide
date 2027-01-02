@@ -4772,10 +4772,11 @@
       }
       lampLastSent = null;
     } else if (nextState === "unavailable") {
-      setLampStatus(T("找不到 PenlightSync"), false);
+      const isSec = detail.reason === "SecurityError" || (detail.error && detail.error.name === "SecurityError");
+      setLampStatus(isSec ? T("瀏覽器阻擋本機連線（建議用 Chrome／Edge）") : T("找不到 PenlightSync"), false);
     } else if (nextState === "error") {
       if (detail.reason === "SecurityError" || (detail.error && detail.error.name === "SecurityError")) {
-        setLampStatus(T("找不到 PenlightSync"), false);
+        setLampStatus(T("瀏覽器阻擋本機連線（建議用 Chrome／Edge）"), false);
       }
     } else if (nextState === "disconnected") {
       lampLastSent = null;
@@ -4858,7 +4859,7 @@
   function getOrCreateLampClient(mod) {
     if (lampClient) return lampClient;
     lampClient = mod && mod.createPenlightClient
-      ? mod.createPenlightClient({ url: "ws://127.0.0.1:51730/ado", throttleMs: 200, onState: handleLampState })
+      ? mod.createPenlightClient({ url: "ws://127.0.0.1:51730/ado", throttleMs: 200, maxRetries: 8, onState: handleLampState })
       : createFallbackLampClient(handleLampState);
     return lampClient;
   }

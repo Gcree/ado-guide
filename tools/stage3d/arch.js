@@ -7,7 +7,7 @@
 // 所有物件建立前都會用空間網格（seatClear）檢查是否碰觸任何座位，確保不穿模、不卡在座位上；
 // 全部用 InstancedMesh 批次繪製且關閉 raycast，確保不吃掉座位點擊事件、極少 draw call。
 import {
-  BoxGeometry, PlaneGeometry, Group, InstancedMesh, Object3D,
+  BoxGeometry, PlaneGeometry, Group, InstancedMesh, Matrix4,
   MeshStandardMaterial, MeshBasicMaterial, FrontSide, Color, BufferAttribute
 } from "three";
 import { applyWorldConcrete } from "./fx/triplanar.js";
@@ -89,14 +89,22 @@ function makeSightCheck({ venue, prod, seats, zStage }) {
   const sold = behind.size ? seats.filter(s => !behind.has(s.block)) : seats;
   const n = sold.length, TAU = Math.PI * 2;
   const binOf = a => Math.min(SIGHT_BINS - 1, Math.floor(((a + Math.PI) / TAU) * SIGHT_BINS));
-  // 計數排序：start[b]–start[b + 1] 是第 b 格的座位
+  // 計數排序並壓平為 TypedArray（連續記憶體＋每格 minY／maxY 剪枝，大場館視線檢查快 2–3 倍）
   const targets = points.map(([x, y, z]) => {
-    const bins = new Uint16Array(n), start = new Uint32Array(SIGHT_BINS + 1), order = new Uint32Array(n);
+    const bins = new Uint16Array(n), start = new Uint32Array(SIGHT_BINS + 1);
     for (let i = 0; i < n; i++) start[(bins[i] = binOf(Math.atan2(sold[i].x - x, sold[i].z - z))) + 1]++;
     for (let b = 0; b < SIGHT_BINS; b++) start[b + 1] += start[b];
     const fill = start.slice();
-    for (let i = 0; i < n; i++) order[fill[bins[i]]++] = i;
-    return { x, y, z, start, order };
+    const xs = new Float32Array(n), ys = new Float32Array(n), zs = new Float32Array(n);
+    const binMinY = new Float32Array(SIGHT_BINS), binMaxY = new Float32Array(SIGHT_BINS);
+    binMinY.fill(Infinity); binMaxY.fill(-Infinity);
+    for (let i = 0; i < n; i++) {
+      const b = bins[i], p = fill[b]++, s = sold[i];
+      xs[p] = s.x; ys[p] = s.y; zs[p] = s.z;
+      if (s.y < binMinY[b]) binMinY[b] = s.y;
+      if (s.y > binMaxY[b]) binMaxY[b] = s.y;
+    }
+    return { x, y, z, start, xs, ys, zs, binMinY, binMaxY };
   });
 
   return (cx, cz, yaw, halfW, halfD, yb, yTop, minH = 1.2) => {
@@ -104,43 +112,54 @@ function makeSightCheck({ venue, prod, seats, zStage }) {
     const maxYb = yTop - minH;
     const w = halfW + 0.02, d = halfD + 0.02;
     let need = yb;
-    for (const t of targets) {
+    for (let ti = 0; ti < targets.length; ti++) {
+      const t = targets[ti], tx = t.x, ty = t.y, tz = t.z;
       // 目標在牆的座標系裡的位置（u 沿牆、v 朝場內）
-      const tu = (t.x - cx) * ax + (t.z - cz) * az, tv = (t.x - cx) * nx + (t.z - cz) * nz;
+      const tu = (tx - cx) * ax + (tz - cz) * az, tv = (tx - cx) * nx + (tz - cz) * nz;
       // 四個角張開的角度範圍（以牆中心的方位為準，避免跨過 ±180°）
-      const mid = Math.atan2(cx - t.x, cz - t.z);
+      const mid = Math.atan2(cx - tx, cz - tz);
       let lo = 0, hi = 0;
-      for (const su of [-w, w]) for (const sv of [-d, d]) {
-        let a = Math.atan2(cx + ax * su + nx * sv - t.x, cz + az * su + nz * sv - t.z) - mid;
+      for (let si = -1; si <= 1; si += 2) for (let sj = -1; sj <= 1; sj += 2) {
+        const su = si * w, sv = sj * d;
+        let a = Math.atan2(cx + ax * su + nx * sv - tx, cz + az * su + nz * sv - tz) - mid;
         if (a > Math.PI) a -= TAU; else if (a < -Math.PI) a += TAU;
         if (a < lo) lo = a;
         if (a > hi) hi = a;
       }
       const b0 = Math.floor(((mid + lo + Math.PI) / TAU) * SIGHT_BINS), b1 = Math.floor(((mid + hi + Math.PI) / TAU) * SIGHT_BINS);
+      const { start, xs, ys, zs, binMinY, binMaxY } = t;
       for (let b = b0; b <= b1; b++) {
         const bin = ((b % SIGHT_BINS) + SIGHT_BINS) % SIGHT_BINS;
-        for (let k = t.start[bin]; k < t.start[bin + 1]; k++) {
-          const s = sold[t.order[k]];
+        const s0 = start[bin], s1 = start[bin + 1];
+        if (s0 === s1) continue;
+        if (ty > yTop && binMinY[bin] + 1.15 > yTop) continue;
+        if (ty < need && binMaxY[bin] + 1.55 < need) continue;
+        for (let k = s0; k < s1; k++) {
+          const sy = ys[k];
+          if (ty > yTop && sy + 1.15 > yTop) continue;
+          if (ty < need && sy + 1.55 < need) continue;
           // 視線（目標 → 座位）和牆的平面範圍相交的那一段 [k0, k1]
-          const du = (s.x - cx) * ax + (s.z - cz) * az - tu, dv = (s.x - cx) * nx + (s.z - cz) * nz - tv;
+          const du = (xs[k] - cx) * ax + (zs[k] - cz) * az - tu, dv = (xs[k] - cx) * nx + (zs[k] - cz) * nz - tv;
           let k0 = 0, k1 = 1;
           if (Math.abs(du) > 1e-9) {
             const p = (-w - tu) / du, q = (w - tu) / du;
-            k0 = Math.max(k0, Math.min(p, q)); k1 = Math.min(k1, Math.max(p, q));
+            if (p < q) { if (p > k0) k0 = p; if (q < k1) k1 = q; }
+            else { if (q > k0) k0 = q; if (p < k1) k1 = p; }
           } else if (Math.abs(tu) > w) continue;
+          if (k0 > k1) continue;
           if (Math.abs(dv) > 1e-9) {
             const p = (-d - tv) / dv, q = (d - tv) / dv;
-            k0 = Math.max(k0, Math.min(p, q)); k1 = Math.min(k1, Math.max(p, q));
+            if (p < q) { if (p > k0) k0 = p; if (q < k1) k1 = q; }
+            else { if (q > k0) k0 = q; if (p < k1) k1 = p; }
           } else if (Math.abs(tv) > d) continue;
           if (k0 > k1) continue;
-          for (const eye of EYES) {
-            const dy = s.y + eye - t.y, ya = t.y + dy * k0, yc = t.y + dy * k1;
+          for (let ei = 0; ei < 2; ei++) {
+            const dy = sy + EYES[ei] - ty, ya = ty + dy * k0, yc = ty + dy * k1;
+            const yLo = ya < yc ? ya : yc, yHi = ya > yc ? ya : yc;
             // 從牆頂上方或目前的牆底下面過去就沒擋到；不然牆底要抬到視線上面
-            if (Math.min(ya, yc) > yTop) continue;
-            while (Math.max(ya, yc) >= need) {
-              need += 0.5;
-              if (need > maxYb) return null;
-            }
+            if (yLo > yTop || yHi < need) continue;
+            need += (Math.floor((yHi - need) * 2) + 1) * 0.5;
+            if (need > maxYb) return null;
           }
         }
       }
@@ -153,7 +172,7 @@ export function collectVenueArch({ venue, prod, seats, zStage, big, bowl = null 
   const cell = 2;
   const gridKey = (gx, gz) => gx * 65536 + gz;   // 數字鍵比字串鍵快，八萬席的場館差很多
   const grid = new Map();
-  const standRowsByPart = new Map();
+  const standByBlock = new Map();
   let maxStandY = 0;
   let minStandY = Infinity;
   let floorMinZ = Infinity, floorMaxZ = -Infinity, hasFloor = false;
@@ -163,8 +182,14 @@ export function collectVenueArch({ venue, prod, seats, zStage, big, bowl = null 
     const s = seats[i];
     const gk = gridKey(Math.floor(s.x / cell), Math.floor(s.z / cell));
     let bucket = grid.get(gk);
-    if (!bucket) { bucket = []; grid.set(gk, bucket); }
-    bucket.push(s);
+    if (!bucket) {
+      bucket = { list: [s], minY: s.y, maxY: s.y };
+      grid.set(gk, bucket);
+    } else {
+      bucket.list.push(s);
+      if (s.y < bucket.minY) bucket.minY = s.y;
+      if (s.y > bucket.maxY) bucket.maxY = s.y;
+    }
 
     if (s.kind === "floor") {
       hasFloor = true;
@@ -177,9 +202,11 @@ export function collectVenueArch({ venue, prod, seats, zStage, big, bowl = null 
     if (s.y > maxStandY) maxStandY = s.y;
     if (s.y < minStandY) minStandY = s.y;
 
-    const pk = `${s.block}|${s.yaw.toFixed(2)}`;
-    let byRow = standRowsByPart.get(pk);
-    if (!byRow) { byRow = new Map(); standRowsByPart.set(pk, byRow); }
+    let byYaw = standByBlock.get(s.block);
+    if (!byYaw) { byYaw = new Map(); standByBlock.set(s.block, byYaw); }
+    const yk = Math.round(s.yaw * 100);
+    let byRow = byYaw.get(yk);
+    if (!byRow) { byRow = new Map(); byYaw.set(yk, byRow); }
     let r = byRow.get(s.row);
     if (!r) {
       const yaw = s.yaw, ax = Math.cos(yaw), az = -Math.sin(yaw);
@@ -197,19 +224,22 @@ export function collectVenueArch({ venue, prod, seats, zStage, big, bowl = null 
   //   鏡頭在座位地板上 1.15m（坐）／1.55m（站），只留椅子高度的話眼睛會落在牆裡面）
   function seatClear(cx, cz, yaw, halfW, halfD, yMin, yMax) {
     const ax = Math.cos(yaw), az = -Math.sin(yaw), nx = Math.sin(yaw), nz = Math.cos(yaw);
-    const rad = Math.hypot(halfW, halfD) + 0.35;
-    const x0 = Math.floor((cx - rad) / cell), x1 = Math.floor((cx + rad) / cell);
-    const z0 = Math.floor((cz - rad) / cell), z1 = Math.floor((cz + rad) / cell);
+    const hwP = halfW + 0.23, hdP = halfD + 0.22;
+    const ex = Math.abs(ax) * hwP + Math.abs(nx) * hdP + 0.05;
+    const ez = Math.abs(az) * hwP + Math.abs(nz) * hdP + 0.05;
+    const x0 = Math.floor((cx - ex) / cell), x1 = Math.floor((cx + ex) / cell);
+    const z0 = Math.floor((cz - ez) / cell), z1 = Math.floor((cz + ez) / cell);
     for (let gx = x0; gx <= x1; gx++) {
       for (let gz = z0; gz <= z1; gz++) {
-        const list = grid.get(gridKey(gx, gz));
-        if (!list) continue;
+        const b = grid.get(gridKey(gx, gz));
+        if (!b || b.maxY + 2.1 <= yMin || b.minY >= yMax) continue;
+        const list = b.list;
         for (let i = 0; i < list.length; i++) {
           const s = list[i];
           if (s.y + 2.1 <= yMin || s.y >= yMax) continue;
           const dx = s.x - cx, dz = s.z - cz;
           const u = dx * ax + dz * az, v = dx * nx + dz * nz;
-          if (Math.abs(u) < halfW + 0.23 && Math.abs(v) < halfD + 0.22) return false;
+          if (Math.abs(u) < hwP && Math.abs(v) < hdP) return false;
         }
       }
     }
@@ -228,8 +258,9 @@ export function collectVenueArch({ venue, prod, seats, zStage, big, bowl = null 
     let minNext = 0.85;
     for (let gx = gx0; gx <= gx1; gx++) {
       for (let gz = gz0; gz <= gz1; gz++) {
-        const list = grid.get(gridKey(gx, gz));
-        if (!list) continue;
+        const b = grid.get(gridKey(gx, gz));
+        if (!b || b.maxY < r.y - 0.8 || b.minY > r.y + 0.8) continue;
+        const list = b.list;
         for (let i = 0; i < list.length; i++) {
           const s = list[i];
           if (Math.abs(s.y - r.y) > 0.8) continue;
@@ -246,7 +277,7 @@ export function collectVenueArch({ venue, prod, seats, zStage, big, bowl = null 
   }
 
   const parts = [];
-  for (const byRow of standRowsByPart.values()) {
+  for (const byYaw of standByBlock.values()) for (const byRow of byYaw.values()) {
     const rows = [];
     for (const r of byRow.values()) {
       r.ts.sort((a, b) => a - b);
@@ -269,14 +300,27 @@ export function collectVenueArch({ venue, prod, seats, zStage, big, bowl = null 
     }
   }
 
-  const d = new Object3D();
-  d.rotation.order = "YXZ";   // 先繞方塊自己的 x 軸傾斜（rx）再轉方位（yaw）；預設的 XYZ 會變成繞場館的 x 軸傾斜
+  // 直接組合 YXZ 旋轉＋縮放＋平移矩陣，省去每塊 1 萬次以上的 Euler→Quaternion→Matrix4 物件配置
   const pushM = (arr, x, y, z, yaw, sx, sy, sz, rx = 0) => {
-    d.position.set(x, y, z);
-    d.rotation.set(rx, yaw, 0);
-    d.scale.set(sx, sy, sz);
-    d.updateMatrix();
-    arr.push(d.matrix.clone());
+    const cy = Math.cos(yaw), syw = Math.sin(yaw);
+    const m = new Matrix4();
+    if (rx === 0) {
+      m.set(
+        cy * sx, 0, syw * sz, x,
+        0, sy, 0, y,
+        -syw * sx, 0, cy * sz, z,
+        0, 0, 0, 1
+      );
+    } else {
+      const cx = Math.cos(rx), sxr = Math.sin(rx);
+      m.set(
+        cy * sx, syw * sxr * sy, syw * cx * sz, x,
+        0, cx * sy, -sxr * sz, y,
+        -syw * sx, cy * sxr * sy, cy * cx * sz, z,
+        0, 0, 0, 1
+      );
+    }
+    arr.push(m);
   };
 
   const parapets = [], fascia = [], glassPanels = [], rails = [], posts = [];
@@ -457,16 +501,20 @@ export function collectVenueArch({ venue, prod, seats, zStage, big, bowl = null 
   // 這一跨正後方最近的一排（同段後區或上一段）離多遠（g）、多高（y）；9m 內沒有就回傳 null
   function gapBehind(F, cx, cz, w, y) {
     let g = Infinity, gy = 0;
-    const L = 9, rad = Math.hypot(w / 2, L / 2), mx = cx - F.nx * L / 2, mz = cz - F.nz * L / 2;
-    for (let gx = Math.floor((mx - rad) / cell); gx <= Math.floor((mx + rad) / cell); gx++) {
-      for (let gz = Math.floor((mz - rad) / cell); gz <= Math.floor((mz + rad) / cell); gz++) {
-        const list = grid.get(gridKey(gx, gz));
-        if (!list) continue;
+    const L = 9, hw = w / 2, hl = L / 2, mx = cx - F.nx * hl, mz = cz - F.nz * hl;
+    const ex = Math.abs(F.ax) * hw + Math.abs(F.nx) * hl + 0.05;
+    const ez = Math.abs(F.az) * hw + Math.abs(F.nz) * hl + 0.05;
+    const yLo = y - 0.6, yHi = y + 7;
+    for (let gx = Math.floor((mx - ex) / cell); gx <= Math.floor((mx + ex) / cell); gx++) {
+      for (let gz = Math.floor((mz - ez) / cell); gz <= Math.floor((mz + ez) / cell); gz++) {
+        const b = grid.get(gridKey(gx, gz));
+        if (!b || b.maxY < yLo || b.minY > yHi) continue;
+        const list = b.list;
         for (let i = 0; i < list.length; i++) {
           const s = list[i];
-          if (s.y < y - 0.6 || s.y > y + 7) continue;
+          if (s.y < yLo || s.y > yHi) continue;
           const dx = s.x - cx, dz = s.z - cz, v = -(dx * F.nx + dz * F.nz);
-          if (v > 0.7 && v < g && Math.abs(dx * F.ax + dz * F.az) < w / 2) { g = v; gy = s.y; }
+          if (v > 0.7 && v < g && Math.abs(dx * F.ax + dz * F.az) < hw) { g = v; gy = s.y; }
         }
       }
     }

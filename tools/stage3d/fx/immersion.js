@@ -248,6 +248,7 @@ export function createImmersion({ scene, camera, U, st, front, trussY, zBack, ve
   let confAge = 99;
   let pumpBoost = 0;
   let cheerAct = "wave", cheerEnergy = 0, waveAge = 9, waveSmooth = 0;
+  let stickColReady = false;
   let clapAge = 9, jumpAge = 9, jumpAmp = 0.34, raiseBoost = 0, raiseSmooth = 0, callAge = 9, swayPhase = 0, swayBoost = 0, swaySmooth = 0;
   const camOff = { dy: 0, dYaw: 0, dPitch: 0 };
   let lastClimaxFire = -99;
@@ -408,7 +409,7 @@ export function createImmersion({ scene, camera, U, st, front, trussY, zBack, ve
       new MeshStandardMaterial({ color: "#cbd5e1", roughness: 0.24, metalness: 0.88 })
     );
     collar.position.y = 0.134;
-    const tubeU = { uStickCol: { value: new Color("#02b4f5") }, uBoost: { value: 0 }, uHdr: U.uHdr };
+    const tubeU = { uStickCol: { value: new Color("#02b4f5") }, uBoost: { value: 0 }, uBright: U.uBright, uHdr: U.uHdr };
     tubeMat = new ShaderMaterial({
       uniforms: tubeU,
       vertexShader: /* glsl */`
@@ -422,7 +423,7 @@ export function createImmersion({ scene, camera, U, st, front, trussY, zBack, ve
         }`,
       fragmentShader: /* glsl */`
         varying vec2 vUv; varying vec3 vN; varying vec3 vV;
-        uniform vec3 uStickCol; uniform float uBoost, uHdr;
+        uniform vec3 uStickCol; uniform float uBoost, uBright, uHdr;
         float h21(vec2 p) { vec3 q = fract(p.xyx * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
         float frost(vec2 p) {
           vec2 i = floor(p), f = p - i;
@@ -440,10 +441,11 @@ export function createImmersion({ scene, camera, U, st, front, trussY, zBack, ve
           // 約 0.7mm 的磨砂顆粒，小於一個像素就淡出，揮動時不閃
           vec2 g = vUv * vec2(170.0, 330.0);
           float grain = (frost(g) - 0.5) * 0.07 * (1.0 - smoothstep(0.6, 1.4, fwidth(g.y)));
-          float white = min(core * (0.40 + uBoost * 0.28) + led * ndv * 0.28, 0.92);
+          float dim = mix(0.45, 1.0, clamp(uBright, 0.0, 1.0));
+          float white = min(core * (0.40 + uBoost * 0.28) + led * ndv * 0.28, 0.92) * dim;
           vec3 col = mix(uStickCol * mix(0.84, 1.14, ndv), vec3(1.0), white) * grad * (1.0 + grain)
             + mix(uStickCol, vec3(1.0), 0.55) * edge * 0.42;
-          float gain = mix(1.0, 1.38 + uBoost * 0.45, uHdr);
+          float gain = mix(1.0, 1.38 + uBoost * 0.45, uHdr) * dim;
           gl_FragColor = vec4(col * gain, 1.0);
           #include <colorspace_fragment>
         }`
@@ -655,10 +657,21 @@ export function createImmersion({ scene, camera, U, st, front, trussY, zBack, ve
 
       myStick.position.set(px, py, pz);
       myStick.rotation.set(rx, ry, rz);
-      tmpCol.copy(U.uC1.value);
-      tubeMat.userData.u.uStickCol.value.copy(tmpCol);
+      // 跟全場觀眾手燈及 PenlightSync 使用同一套色盤與拍點順位（uPal[uColIdx]），不再卡死在第一色
+      const pal = U.uPal && U.uPal.value;
+      const nCol = Math.max(1, Math.min(8, Math.round(U.uNCol ? U.uNCol.value : 1)));
+      const colIdx = ((Math.floor(U.uColIdx ? U.uColIdx.value : 0) % nCol) + nCol) % nCol;
+      tmpCol.copy((pal && pal[colIdx]) || U.uC1.value);
+      const stickColU = tubeMat.userData.u.uStickCol.value;
+      if (!stickColReady || reduce) {
+        stickColU.copy(tmpCol);
+        stickColReady = true;
+      } else {
+        stickColU.lerp(tmpCol, Math.min(1, dt * 16));
+      }
       tubeMat.userData.u.uBoost.value = Math.min(1, hit * 0.35 + waveSmooth * 0.45 + pumpBoost * 0.45 + raiseSmooth * 0.25);
     } else {
+      stickColReady = false;
       if (leftHand) leftHand.visible = false;
     }
   }
@@ -678,6 +691,7 @@ export function createImmersion({ scene, camera, U, st, front, trussY, zBack, ve
         blinders: built ? blinders.visible : false,
         thermal: built ? +blindU.uThermal.value.toFixed(2) : 0,
         penlight: built ? myStick.visible : false,
+        penlightColor: built ? "#" + tubeMat.userData.u.uStickCol.value.getHexString() : null,
         haze: built ? hazePlanes.filter(m => m.visible).length : 0,
         cheer: { action: cheerAct, energy: +cheerEnergy.toFixed(2), jumping: jumpAge < 0.48, clapping: clapAge < 0.38 }
       };

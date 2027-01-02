@@ -15,7 +15,7 @@
   const GUIDE = {
     id: "guide",
     // 頁面內容實際改動的日期（sitemap lastmod、結構化資料 dateModified）；改文案時一起更新
-    updated: "2027-01-01",
+    updated: "2027-01-02",
     copy: {
       zh: {
         title: "Ado 演唱會新手須知＆全曲手燈顏色｜禁止事項與中控",
@@ -79,7 +79,7 @@
             id: "rule-penlight",
             title: "官方手燈：有的場有中控，有的要自己切",
             body: "有無線中控的場次，開演前先用官方 App 綁定座位就會自動變色；沒中控時照下面的色表或跟著周圍切換（迷路或 MC 時就選藍色）。",
-            points: ["常見為 3 顆 4 號（AAA）電池、另帶備用；中控場彩排可能隔空點亮耗電，建議進場就座再裝電池", "套上手繩才不會甩飛；「大進化！キラキラペンライト」底座可拆下更輕巧，散場可捲收銀彩帶", "提早入場能跟著場內廣播做一次中控點燈測試"]
+            points: ["常見為 3 顆 4 號（AAA）電池、另帶備用；中控場彩排可能隔空點亮耗電，建議進場就座再裝電池", "套上手繩才不會甩飛；「大進化！キラキラペンライト」底座可拆下更輕巧，散場可捲收銀彩帶", "提早入場能跟著場內廣播做一次中控點燈測試", "在家練習可在電腦安裝 PenlightSync（首頁底部下載），於練習頁或 3D 場館「調整」開手燈連動，讓實體手燈跟拍同步變色"]
           },
           {
             id: "rule-dresscode",
@@ -204,7 +204,7 @@
             id: "rule-penlight",
             title: "Penlights: auto-synced or manual",
             body: "On shows with wireless central control, pair your seat in the official app beforehand and colors switch automatically; without it, follow the chart below or match the crowd (blue when unsure or during MCs).",
-            points: ["Usually 3 × AAA batteries plus spares — remove them until seated on synced shows so rehearsal tests don't drain power", "Wear the wrist strap; the Kirakira penlight's lower cap detaches for lighter waving and doubles as a silver-streamer case", "Enter early to catch the pre-show penlight sync check"]
+            points: ["Usually 3 × AAA batteries plus spares — remove them until seated on synced shows so rehearsal tests don't drain power", "Wear the wrist strap; the Kirakira penlight's lower cap detaches for lighter waving and doubles as a silver-streamer case", "Enter early to catch the pre-show penlight sync check", "Practicing at home on a computer? Install PenlightSync (link on the home page) and turn on Penlight Sync in the song toolbar or 3D Venue Adjust menu so your real penlight switches colors on beat"]
           },
           {
             id: "rule-dresscode",
@@ -326,7 +326,7 @@
             id: "rule-penlight",
             title: "公式ペンライトは制御あり自動・なし手動",
             body: "無線制御のある公演は開演前に公式アプリで座席登録すれば自動で変色。制御がない公演は下の色表や周りに合わせて手動切替（迷ったときや MC 中は青）。",
-            points: ["単4形3本＋予備を準備。無線制御公演は入場前のリハ制御で電池が減ることがあるため、着席してから電池を入れると安心", "ストラップを手首へ。「大進化！キラキラペンライト」の下部パーツは外して軽く振れ、終演後は銀テープ入れにもなる", "早めに入場すると場内アナウンスで点灯チェックができる"]
+            points: ["単4形3本＋予備を準備。無線制御公演は入場前のリハ制御で電池が減ることがあるため、着席してから電池を入れると安心", "ストラップを手首へ。「大進化！キラキラペンライト」の下部パーツは外して軽く振れ、終演後は銀テープ入れにもなる", "早めに入場すると場内アナウンスで点灯チェックができる", "自宅練習ではPC用アプリ PenlightSync（トップページから入手）を入れ、曲練習ツールや3D会場「調整」のペンライト連動をオンにすると実物も拍に合わせて自動変色"]
           },
           {
             id: "rule-dresscode",

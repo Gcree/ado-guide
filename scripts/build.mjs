@@ -291,7 +291,7 @@ function renderLang(L) {
     SITE, UPDATED, REPORT_FORM,
     SONGS, SONG_BY_ID, LYRICS_BY_ID, lyIndex, mvHashes, liveHashes, BEAT, CLIMAX,
     VENUE, VENUE_COPY, VENUE_PAGES, cachedSeats, venueMapSvg, venueOg, isVenueIndexable,
-    VENUE3DV: assets.VENUE3DV, VENUE_APP_V: assets.VENUE_APP_V, SHARE_CARD_V: assets.SHARE_CARD_V, VCV,
+    VENUE3DV: assets.VENUE3DV, VENUE_APP_V: assets.VENUE_APP_V, SHARE_CARD_V: assets.SHARE_CARD_V, PENLIGHT_V: assets.PENLIGHT_V, VCV,
     venueDataFiles: assets.venueDataFiles, prodDataFiles: assets.prodDataFiles, venueSongsFiles,
     esc, penOf, page, setRouteCss: assets.setRouteCss, write
   });

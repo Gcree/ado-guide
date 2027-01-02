@@ -1113,7 +1113,7 @@
     app.classList.toggle("is-show", on);
     if (v3d) v3d.setShow(on, on ? showFrame : null);
     if (on && !wasOn) ambBlackout();
-    else if (!on) { stopAmb(); stopCheerHold(); if ($("venueCheerFx")) $("venueCheerFx").hidden = true; if (v3d && v3d.setVideoColor) v3d.setVideoColor(null); }
+    else if (!on) { stopAmb(); stopCheerHold(); lampStop(); if ($("venueCheerFx")) $("venueCheerFx").hidden = true; if (v3d && v3d.setVideoColor) v3d.setVideoColor(null); }
     if (!on && song.playing) pauseSong();
     paintCheerCue();
   }
@@ -1375,6 +1375,7 @@
     $("venueSongTime").textContent = mmss(t);
     if (seekIn && !seeking) seekIn.value = String(t);
     paintScreen();
+    if (song.show && state.show) lampFrame(t, song.playing, song.lastState, true);
   }
   // 播放鍵：選歌卡那顆（有字）和底下迷你播放鍵（只有圖示）一起換
   function paintPlay() {
@@ -1417,6 +1418,7 @@
   function pauseSong() {
     song.at = songTime(); song.playing = false; paintPlay();
     if (vid.ready) { try { vid.player.pauseVideo(); } catch (e) {} }
+    if (song.show) lampFrame(song.at, false, song.lastState, true);
   }
   function songDur() {
     if (clipDur()) return clipDur();
@@ -1458,6 +1460,7 @@
       else v3d.setVideoColor(null);
     }
     paintCaption(s);
+    lampFrame(t, song.playing, s, false);
     return s;
   }
   // 拖進度條的時候不要每一幀把它拉回去
@@ -2123,6 +2126,136 @@
     if (v3d && v3d.setLedChart) v3d.setLedChart(ledChartOn);
   });
 
+  // ── 實體手燈連動（PenlightSync，共用 js/penlight.js 與練習頁 localStorage["tool-lamp"]）──
+  var lampRow = $("venueLampRow"), lampBtn = $("venueLamp"), lampSt = $("venueLampStatus");
+  var lampCoarse = false;
+  try { lampCoarse = matchMedia("(pointer: coarse)").matches; } catch (e) {}
+  var lampEnabled = false;
+  if (!lampCoarse) {
+    try { lampEnabled = localStorage.getItem("tool-lamp") === "1"; } catch (e) {}
+  } else if (lampRow) {
+    lampRow.hidden = true;
+  }
+  var lampClient = null, lampScriptP = null, lampLast = null, lampLastWall = 0, lampSeq = 0, lampErrKind = "";
+  function setLampUi(text, linked, errKind) {
+    lampErrKind = errKind || "";
+    if (lampBtn) {
+      lampBtn.setAttribute("aria-pressed", String(lampEnabled));
+      lampBtn.classList.toggle("is-linked", !!linked);
+    }
+    if (lampSt) lampSt.textContent = text ? " · " + text : "";
+  }
+  function loadPenlightLib() {
+    if (window.ADO_PENLIGHT && window.ADO_PENLIGHT.createPenlightClient) return Promise.resolve(window.ADO_PENLIGHT);
+    if (lampScriptP) return lampScriptP;
+    var src = cfg.penlightAsset || (lang === "en" || lang === "ja" ? "../penlight.js" : "penlight.js");
+    lampScriptP = new Promise(function (resolve) {
+      var s = document.createElement("script");
+      s.src = new URL(src, document.baseURI).href;
+      s.async = true;
+      s.onload = function () {
+        if (!window.ADO_PENLIGHT) lampScriptP = null;
+        resolve(window.ADO_PENLIGHT || null);
+      };
+      s.onerror = function () { lampScriptP = null; resolve(null); };
+      document.head.appendChild(s);
+    });
+    return lampScriptP;
+  }
+  function handleLampState(nextState, detail) {
+    detail = detail || {};
+    if (detail.msg && detail.msg.type === "hello") {
+      if (detail.lamp === "linked") setLampUi(UI.lampOn || "已連動", true, "");
+      else if (detail.lamp === "connecting") setLampUi(UI.lampStickConnecting || "手燈連線中…", false, "");
+      else setLampUi(UI.lampAppOnly || "App 已開，手燈未連", false, "");
+      return;
+    }
+    if (nextState === "connecting" || nextState === "reconnecting") {
+      if (lampEnabled) setLampUi(UI.lampConnecting || "連線中…", false, "");
+    } else if (nextState === "connected") {
+      lampLast = null;
+      if (song.show && state.show) lampFrame(songTime(), song.playing, song.lastState, true);
+    } else if (nextState === "unavailable") {
+      var isSec = detail.error && detail.error.name === "SecurityError";
+      setLampUi(isSec ? (UI.lampSafari || UI.lampMissing || "") : (UI.lampMissing || ""), false, isSec ? "sec" : "miss");
+    } else if (nextState === "error") {
+      if (detail.error && detail.error.name === "SecurityError") setLampUi(UI.lampSafari || UI.lampMissing || "", false, "sec");
+    } else if (nextState === "disconnected") {
+      lampLast = null;
+      if (!lampEnabled || detail.enabled === false) setLampUi("", false, "");
+    }
+  }
+  function lampStop() {
+    if (lampClient && lampClient.isConnected()) lampClient.sendImmediate({ v: 1, type: "stop" });
+    lampLast = null;
+  }
+  function lampConnect() {
+    if (!lampEnabled || lampCoarse) return;
+    setLampUi(UI.lampConnecting || "連線中…", false, "");
+    if (lampClient) { lampClient.setEnabled(true); lampClient.connect(); return; }
+    loadPenlightLib().then(function (mod) {
+      if (!lampEnabled || lampCoarse) return;
+      if (!mod || !mod.createPenlightClient) { setLampUi(UI.lampMissing || "", false, "miss"); return; }
+      if (!lampClient) {
+        lampClient = mod.createPenlightClient({ url: "ws://127.0.0.1:51730/ado", throttleMs: 200, maxRetries: 8, onState: handleLampState });
+      }
+      lampClient.setEnabled(true);
+      lampClient.connect();
+    });
+  }
+  function lampDisconnect(sendStop) {
+    if (lampClient) {
+      lampClient.setEnabled(false);
+      lampClient.disconnect(sendStop ? { v: 1, type: "stop" } : undefined);
+    }
+    setLampUi("", false, "");
+    lampLast = null;
+  }
+  function lampFrame(t, playing, s, force) {
+    if (!lampEnabled || lampCoarse || !lampClient || !lampClient.isConnected()) return;
+    if (!song.data || !song.show) return;
+    var nowWall = performance.now();
+    if (!force && nowWall - lampLastWall < 200) return;
+    var x = song.data, sh = song.show.song;
+    var cue = (s && s.cue) || "";
+    var shouldSend = !!force || !lampLast || lampLast.song !== x.id || lampLast.playing !== !!playing || lampLast.rate !== song.rate || lampLast.cue !== cue;
+    if (!shouldSend) {
+      var elapsed = (nowWall - lampLastWall) / 1000;
+      var predicted = lampLast.playing ? lampLast.t + elapsed * lampLast.rate : lampLast.t;
+      if (Math.abs(t - predicted) > 0.3 || (playing && nowWall - lampLastWall >= 1000)) shouldSend = true;
+    }
+    if (!shouldSend) return;
+    var b = sh.beat ? { bpm: sh.beat[0], offset: sh.beat[1], barKnown: Boolean(sh.beat[2]) } : null;
+    var cx = sh.climax != null ? sh.climax : null;
+    var roundedT = Math.round(t * 100) / 100;
+    lampSeq++;
+    var payload = {
+      v: 1, type: "state", seq: lampSeq,
+      song: x.id, title: x.name || x.ja || x.id,
+      playing: Boolean(playing), t: roundedT, rate: song.rate,
+      colors: x.pen && x.pen.length ? x.pen : ["#5d9dfe"],
+      colorsSet: !x.penNone,
+      beat: b, climax: cx, cue: cue
+    };
+    var ok = force ? lampClient.sendImmediate(payload) : lampClient.send(payload);
+    if (ok !== false) {
+      lampLast = { song: x.id, playing: Boolean(playing), rate: song.rate, cue: cue, t: roundedT };
+      lampLastWall = nowWall;
+    }
+  }
+  if (lampBtn) {
+    setLampUi("", false, "");
+    lampBtn.addEventListener("click", function () {
+      if (lampEnabled && (lampErrKind === "miss" || lampErrKind === "sec")) { lampConnect(); return; }
+      lampEnabled = !lampEnabled;
+      try { localStorage.setItem("tool-lamp", lampEnabled ? "1" : "0"); } catch (e) {}
+      if (lampEnabled) lampConnect();
+      else lampDisconnect(true);
+    });
+  }
+  if (lampEnabled) lampConnect();
+  window.addEventListener("pagehide", lampStop);
+
   // ── 大場館安可繞場（大巨蛋氣球／世運台車）手動開關 ──
   var roamBtn = $("venueRoam"), roamOn = false, roamManual = null;
   function setRoamState(on, manual) {
@@ -2227,7 +2360,7 @@
     paintSongNow();
     paintDur();
     syncUrl();
-    if (!x) { if (v3d) v3d.setPen(null); return; }
+    if (!x) { lampStop(); if (v3d) v3d.setPen(null); return; }
     if (v3d) v3d.setPen(x.pen);
     if (x.pen && x.pen[0]) app.style.setProperty("--venue-pen", x.pen[0]);   // 應援字幕的光暈
     // 現場版：用現場影片的逐句歌詞，拍點和副歌高潮是 MV 的時間，不用（跟練習頁一樣）
