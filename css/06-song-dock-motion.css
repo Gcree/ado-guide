@@ -69,7 +69,7 @@
 .ib:active,
 .songbar .lamp-btn:active:not(:disabled) {
   background: var(--card-press);
-  transform: scale(.95);
+  transform: scale(var(--press-sm, .94));
 }
 
 .pick .ib:active {
@@ -138,7 +138,7 @@
 
 .jump button:active:not(:disabled) {
   background: color-mix(in srgb, var(--sing) 32%, transparent);
-  transform: scale(.94);
+  transform: scale(var(--press-sm, .94));
 }
 
 .jump .mid {
@@ -179,7 +179,7 @@
 
 .song-guide-card dd a.live-chip:active {
   background: var(--fill-press);
-  transform: scale(.97);
+  transform: scale(var(--press-lg, .98));
 }
 
 .song-guide-card dd a:focus-visible {
@@ -251,7 +251,7 @@
 
 .log .x:active {
   background: var(--fill-press);
-  transform: scale(.94);
+  transform: scale(var(--press-sm, .94));
 }
 
 .log .x:focus-visible {
@@ -582,7 +582,7 @@
 }
 
 .song:active .thumb {
-  transform: scale(.94);
+  transform: scale(var(--press-sm, .94));
 }
 
 /* 對話框（回報錯誤、更新日誌）：從下方浮起並放大落定，背景淡入；關掉時快速沉下 */
@@ -1114,7 +1114,7 @@ html[lang="ja"] body {
 }
 
 .dock-btn:active:not(:disabled) {
-  transform: scale(.95);
+  transform: scale(var(--press-sm, .94));
 }
 
 .dock-btn:focus-visible,
@@ -1339,7 +1339,7 @@ html[lang="ja"] body {
 
 .sheet-close:active {
   background: var(--fill-press);
-  transform: scale(.92);
+  transform: scale(var(--press-sm, .94));
 }
 
 .sheet-close:focus-visible {
@@ -2633,7 +2633,7 @@ html[lang="ja"] body {
 }
 
 .tcd-go:active {
-  transform: scale(.96);
+  transform: scale(var(--press-sm, .94));
 }
 
 .tcd-go:focus-visible {

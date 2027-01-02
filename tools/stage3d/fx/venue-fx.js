@@ -550,9 +550,16 @@ export function createVenueFx({ scene, stage, U, st, mainScreen, cagePos, front,
     }
   }
 
+  // 閒置預熱：先建立水柱／雷射幾何與材質（保持隱藏），讓瀏覽器在待機空檔預先編譯著色器，避免按「開演」瞬間卡頓
+  function prewarm() {
+    if (cfg.water) ensureWater();
+    if (cfg.lasers) ensureLasers();
+  }
+
   return {
     update,
     setRoam,
+    prewarm,
     triggerWater() { if (cfg.water) { ensureWater(); waterHold = 2.4; } },
     isRoam: () => roamOn && !!roamKind,
     roamKind: () => roamKind,

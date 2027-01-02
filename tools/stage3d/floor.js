@@ -44,11 +44,14 @@ export function buildVenueFloor({ venue, seats, prod, zStage }) {
   }
   for (let i = 0; i < pos.count; i++) uv.setXY(i, (pos.getX(i) - x0) / (x1 - x0), (pos.getY(i) - y0) / (y1 - y0));
 
+  const { map, roughnessMap } = floorTexture({ venue, seats, prod, zStage, poly, x0, x1, y0, y1 });
   const mat = new MeshStandardMaterial({
     color: "#c4c8d0",
-    map: floorTexture({ venue, seats, prod, zStage, poly, x0, x1, y0, y1 }),
-    roughness: 0.88,
-    metalness: 0.04
+    map,
+    roughnessMap,
+    roughness: 1.0,
+    metalness: 0.04,
+    envMapIntensity: 0.85
   });
   const mesh = new Mesh(geo, mat);
   mesh.rotation.x = -Math.PI / 2;                         // 本地 (x, y) → 世界 (x, 0, -y)
@@ -118,13 +121,18 @@ function floorTexture({ venue, seats, prod, zStage, poly, x0, x1, y0, y1 }) {
     if (box) drawTiles(ctx, "#3e414a", box.x0 - MAT_PAD, zFront, box.x1 + MAT_PAD, Math.min(zMax, box.z1 + MAT_PAD), true);
   }
   grain(g);
+  // 靜態接觸陰影（Contact AO）：靠看台牆邊與舞台四周壓暗，讓建築與舞台真實「落地」，每幀 0 額外 GPU 成本
+  drawContactAO(ctx, { stage, zStage, zFront, stW, box, zMax, toCX, toCY });
   if (box) {
     // 舞台前的護欄溝
     const pitEnd = Math.max(zFront + 1.2, box.z0 - 0.5);
     rect("#262932", -stW / 2, zFront, stW / 2, pitEnd);
     hLine("#5a606e", pitEnd, -stW / 2, stW / 2, 0.12);
+    // 護欄溝接縫陰影
+    hLine("rgba(4,6,12,0.34)", pitEnd + 0.14, -stW / 2, stW / 2, 0.22);
     // 線槽蓋板：從護欄溝沿著最靠中間的走道拉到控台
     const { x, w } = centerAisle(floorSeats), za = zFront + 1, zb = Math.min(zMax, box.z1 + 3);
+    rect("rgba(4,6,12,0.26)", x - w / 2 - 0.14, za, x + w / 2 + 0.14, zb);
     rect("#282b33", x - w / 2, za, x + w / 2, zb);
     for (const s of [-1, 1]) vLine("#6e6a56", x + s * (w / 2 - 0.06), za, zb, 0.1);
   }
@@ -132,7 +140,52 @@ function floorTexture({ venue, seats, prod, zStage, poly, x0, x1, y0, y1 }) {
   const tex = new CanvasTexture(c);
   tex.colorSpace = SRGBColorSpace;
   tex.anisotropy = 4;
-  return tex;
+
+  // 物理粗糙度貼圖（512×512 線性空間 NoColorSpace）：草皮全霧面（0.94）、跑道霧面橡膠（0.82）、
+  // 保護墊與場館模組地磚採逐塊 2m 板塊粗糙度變化（0.74–0.86）＋霧面接縫（0.90），線槽改防滑霧面橡膠（0.76），避免反光成一整片鏡面冰層
+  const RW = 512, RH = 512;
+  const rc = document.createElement("canvas");
+  rc.width = RW; rc.height = RH;
+  const rg = rc.getContext("2d");
+  const rkx = RW / (x1 - x0), rky = RH / (y1 - y0);
+  const rX = x => (x - x0) * rkx, rY = z => (z + y1) * rky;
+  const rRect = (v, xa, za, xb, zb) => {
+    const u = Math.round(v * 255);
+    rg.fillStyle = `rgb(${u},${u},${u})`;
+    rg.fillRect(rX(xa), rY(za), (xb - xa) * rkx, (zb - za) * rky);
+  };
+  const rTiles = (xa, za, xb, zb, baseLo, span, seamV) => {
+    const T = 2, nx = Math.ceil((xb - xa) / T), nz = Math.ceil((zb - za) / T);
+    rRect(baseLo + span * 0.5, xa, za, xb, zb);
+    for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
+      const rv = baseLo + noise(i + 11, j + 17) * span;
+      rRect(rv, xa + i * T, za + j * T, Math.min(xb, xa + (i + 1) * T), Math.min(zb, za + (j + 1) * T));
+    }
+    const su = Math.round(seamV * 255);
+    rg.fillStyle = `rgb(${su},${su},${su})`;
+    for (let i = 1; i < nx; i++) rg.fillRect(Math.round(rX(xa + i * T)), rY(za), 1, (zb - za) * rky);
+    for (let j = 1; j < nz; j++) rg.fillRect(rX(xa), Math.round(rY(za + j * T)), (xb - xa) * rkx, 1);
+  };
+  if (kind === "hall") {
+    rTiles(x0, -y1, x1, zMax, 0.70, 0.14, 0.88);
+  } else {
+    // 球場／田徑場底層草皮全霧面、跑道微霧面橡膠
+    rRect(kind === "track" ? 0.82 : 0.94, x0, -y1, x1, zMax);
+    if (box) {
+      // 演唱會塑膠保護墊（HDPE）：逐塊 2m 粗糙度變化＋接縫壓霧，讓舞台反光真實破碎不平塗
+      rTiles(box.x0 - MAT_PAD, zFront, box.x1 + MAT_PAD, Math.min(zMax, box.z1 + MAT_PAD), 0.74, 0.12, 0.90);
+    }
+  }
+  if (box) {
+    const pitEnd = Math.max(zFront + 1.2, box.z0 - 0.5);
+    rRect(0.72, -stW / 2, zFront, stW / 2, pitEnd);
+    const { x, w } = centerAisle(floorSeats), za = zFront + 1, zb = Math.min(zMax, box.z1 + 3);
+    rRect(0.76, x - w / 2, za, x + w / 2, zb);
+  }
+  const roughnessMap = new CanvasTexture(rc);
+  roughnessMap.anisotropy = 4;
+
+  return { map: tex, roughnessMap };
 }
 
 function floorKind(venue) {
@@ -157,6 +210,60 @@ function centerAisle(floorSeats) {
 function noise(i, j) {
   const n = Math.sin(i * 12.9898 + j * 78.233) * 43758.5453;
   return n - Math.floor(n);
+}
+
+// 靜態接觸遮蔽陰影（看台內圍裙牆＋舞台四周落地陰影＋保護墊邊緣陰影）
+function drawContactAO({ g, strokePoly }, { stage, zStage, zFront, stW, box, zMax, toCX, toCY }) {
+  // 1. 看台裙牆內圈落地陰影（柔和兩層）
+  strokePoly("rgba(4,6,12,0.16)", 4.6);
+  strokePoly("rgba(4,6,12,0.34)", 1.9);
+
+  // 2. 保護墊四周微暗收邊（棒球／田徑場有保護墊時避免像平面貼紙）
+  if (box) {
+    const padX0 = toCX(box.x0 - MAT_PAD), padX1 = toCX(box.x1 + MAT_PAD);
+    const padZ0 = toCY(zFront), padZ1 = toCY(Math.min(zMax, box.z1 + MAT_PAD));
+    g.save();
+    g.strokeStyle = "rgba(4,6,12,0.28)";
+    g.lineWidth = Math.max(2, (padX1 - padX0) * 0.008);
+    g.strokeRect(padX0, padZ0, padX1 - padX0, padZ1 - padZ0);
+    g.restore();
+  }
+
+  // 3. 舞台底座四周落地接觸陰影（前緣與左右兩翼外擴漸層）
+  if (stage && zStage) {
+    const zBackSt = zStage(stage.setback);
+    const xL = toCX(-stW / 2), xR = toCX(stW / 2);
+    const yTop = toCY(zBackSt), yFront = toCY(zFront);
+    const frontSpread = Math.max(6, toCY(zFront + 3.4) - yFront);
+    const sideSpread = Math.max(5, toCX(stW / 2 + 2.8) - xR);
+
+    g.save();
+    // 舞台正前方外擴陰影
+    const gFront = g.createLinearGradient(0, yFront, 0, yFront + frontSpread);
+    gFront.addColorStop(0, "rgba(4,6,12,0.46)");
+    gFront.addColorStop(0.45, "rgba(4,6,12,0.18)");
+    gFront.addColorStop(1, "rgba(4,6,12,0)");
+    g.fillStyle = gFront;
+    g.fillRect(xL - sideSpread * 0.4, yFront, (xR - xL) + sideSpread * 0.8, frontSpread);
+
+    // 舞台左右兩翼外擴陰影
+    const gLeft = g.createLinearGradient(xL, 0, xL - sideSpread, 0);
+    gLeft.addColorStop(0, "rgba(4,6,12,0.42)");
+    gLeft.addColorStop(1, "rgba(4,6,12,0)");
+    g.fillStyle = gLeft;
+    g.fillRect(xL - sideSpread, yTop, sideSpread, yFront - yTop + frontSpread * 0.35);
+
+    const gRight = g.createLinearGradient(xR, 0, xR + sideSpread, 0);
+    gRight.addColorStop(0, "rgba(4,6,12,0.42)");
+    gRight.addColorStop(1, "rgba(4,6,12,0)");
+    g.fillStyle = gRight;
+    g.fillRect(xR, yTop, sideSpread, yFront - yTop + frontSpread * 0.35);
+
+    // 舞台本體正下方壓黑（防止底座接縫透亮）
+    g.fillStyle = "rgba(4,6,12,0.52)";
+    g.fillRect(xL, yTop, xR - xL, yFront - yTop);
+    g.restore();
+  }
 }
 
 // 整張的細微顆粒：霧面、不反光的感覺

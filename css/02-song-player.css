@@ -402,7 +402,7 @@
 }
 
 .pwa-toast-btn:active {
-  transform: scale(.96);
+  transform: scale(var(--press-sm, .94));
 }
 
 .pwa-toast-x {
@@ -539,7 +539,7 @@
 }
 
 .clip-btn:active {
-  transform: scale(.93);
+  transform: scale(var(--press-sm, .94));
 }
 
 .clip-btn svg {
@@ -704,7 +704,7 @@
 }
 
 .video-source-pill button:active {
-  transform: scale(.95);
+  transform: scale(var(--press-sm, .94));
 }
 
 /* 歌曲頁不顯示網站頂欄，頂部是返回、上一首、歌名、下一首 */

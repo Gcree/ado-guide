@@ -1,20 +1,33 @@
 /* ══ 全站波形元素（源自新手須知頁的印刷波形）══
    原則：只替換各頁原本就有的短線、輪播點、進度線與載入圈，不加新區塊、不改版面尺寸；顏色沿用原本那條線的顏色。
    動態只在有事發生時出現：換頁籤／換張時跳一下、播放時跟著動、載入時循環、捲到時長出來；減少動態效果時全部停在靜態波形。
-   --wv      6 條一組、上下疊 4 格的波形（逐格播放＝等化器）；元素高度寫在 --wv-h
+   --wv      平滑的波形輪廓，和 --wv-bars（固定不動的細條）取交集；輪廓橫移時，每一條的高度就連續起伏；元素高度寫在 --wv-h
+   --wv-mix  手燈色混進文字色的比例：深色模式用原色，淺色模式調深，黃、白也看得清楚
    --wv-long 26 條一組的長波形（進度條用）
    --wv-rule 段落分隔用，左高右平，同新手須知頁的 --w-rule
    新手須知頁自己那一套在 08-guide.css，這裡只共用頂欄與頁尾。 */
 /* venue-css:start */
 :root {
-  --wv: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='30' height='48' viewBox='0 0 30 48' preserveAspectRatio='none'%3E%3Cpath d='M0 4h2v4h-2zM5 2h2v8h-2zM10 3.5h2v5h-2zM15 0h2v12h-2zM20 2.5h2v7h-2zM25 4.5h2v3h-2zM0 14.5h2v7h-2zM5 15.5h2v5h-2zM10 13h2v10h-2zM15 15h2v6h-2zM20 12.5h2v11h-2zM25 16h2v4h-2zM0 28.5h2v3h-2zM5 25h2v10h-2zM10 26.5h2v7h-2zM15 25.5h2v9h-2zM20 28h2v4h-2zM25 27h2v6h-2zM0 39h2v6h-2zM5 40h2v4h-2zM10 36h2v12h-2zM15 39.5h2v5h-2zM20 37.5h2v9h-2zM25 38h2v8h-2z'/%3E%3C/svg%3E");
+  --wv: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='12' viewBox='0 0 60 12' preserveAspectRatio='none'%3E%3Cpath d='M0 3.8L1 3.7L2 3.6L3 3.4L4 3.1L5 2.7L6 2.2L7 1.8L8 1.4L9 1.3L10 1.4L11 1.7L12 2.3L13 2.9L14 3.5L15 3.9L16 3.9L17 3.5L18 2.8L19 1.8L20 0.8L21 0.1L22 0.1L23 0.1L24 0.2L25 1.2L26 2.3L27 3.5L28 4.3L29 4.7L30 4.6L31 4.0L32 3.1L33 2.0L34 1.1L35 0.6L36 0.5L37 0.9L38 1.7L39 2.7L40 3.8L41 4.7L42 5.1L43 5.1L44 5.1L45 4.5L46 3.8L47 3.2L48 2.7L49 2.4L50 2.4L51 2.7L52 3.0L53 3.4L54 3.7L55 4.0L56 4.1L57 4.0L58 4.0L59 3.9L60 3.8L60 8.2L59 8.1L58 8.0L57 8.0L56 7.9L55 8.0L54 8.3L53 8.6L52 9.0L51 9.3L50 9.6L49 9.6L48 9.3L47 8.8L46 8.2L45 7.5L44 6.9L43 6.9L42 6.9L41 7.3L40 8.2L39 9.3L38 10.3L37 11.1L36 11.5L35 11.4L34 10.9L33 10.0L32 8.9L31 8.0L30 7.4L29 7.3L28 7.7L27 8.5L26 9.7L25 10.8L24 11.8L23 11.9L22 11.9L21 11.9L20 11.2L19 10.2L18 9.2L17 8.5L16 8.1L15 8.1L14 8.5L13 9.1L12 9.7L11 10.3L10 10.6L9 10.7L8 10.6L7 10.2L6 9.8L5 9.3L4 8.9L3 8.6L2 8.4L1 8.3L0 8.2Z'/%3E%3C/svg%3E");
+  --wv-bars: repeating-linear-gradient(90deg, #000 0 2px, transparent 2px 5px);
   --wv-h: 12px;
+  --wv-mix: 100%;
+}
+
+:root[data-theme="light"] {
+  --wv-mix: 58%;
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme]) {
+    --wv-mix: 58%;
+  }
 }
 
 @keyframes wv-live {
   to {
-    -webkit-mask-position: 0 calc(var(--wv-h) * -4);
-    mask-position: 0 calc(var(--wv-h) * -4);
+    -webkit-mask-position: 0 0, 60px 0;
+    mask-position: 0 0, 60px 0;
   }
 }
 /* venue-css:end */
@@ -28,9 +41,33 @@
 .seg-ind.is-line {
   border-radius: 0;
   background: none;
-  color: var(--tint);
-  transition: opacity var(--dur-quick) var(--ease);
+  color: var(--wave-c, var(--tint));
+  transition: opacity var(--dur-quick) var(--ease), color .4s var(--ease);
   animation: wv-rise .6s var(--ease-out);
+}
+
+/* 從上一頁接著滑過來的：不重新升起 */
+.seg-ind.is-line.is-carried {
+  animation: none;
+}
+
+/* 手機漢堡清單：目前這頁前面的圓點換成波形，清單打開時起伏 */
+@media (max-width: 760px) {
+  .bar-nav-link[aria-current="page"]::before {
+    flex: none;
+    width: 27px;
+    height: 18px;
+    border-radius: 0;
+    box-shadow: none;
+    -webkit-mask: var(--wv-bars) 0 0, var(--wv) 0 0 / 60px 100% repeat-x;
+    -webkit-mask-composite: source-in;
+    mask: var(--wv-bars) 0 0, var(--wv) 0 0 / 60px 100% repeat-x;
+    mask-composite: intersect;
+  }
+
+  .nav-open .bar-nav-link[aria-current="page"]::before {
+    animation: wv-live 1.5s linear infinite;
+  }
 }
 
 @keyframes wv-rise {
@@ -43,8 +80,10 @@
   width: 27px;
   height: var(--wv-h);
   border-radius: 0;
-  -webkit-mask: var(--wv) 0 0 / 30px calc(var(--wv-h) * 4) repeat;
-  mask: var(--wv) 0 0 / 30px calc(var(--wv-h) * 4) repeat;
+  -webkit-mask: var(--wv-bars) 0 0, var(--wv) 0 0 / 60px 100% repeat-x;
+  -webkit-mask-composite: source-in;
+  mask: var(--wv-bars) 0 0, var(--wv) 0 0 / 60px 100% repeat-x;
+  mask-composite: intersect;
 }
 
 .hd-pre .home-eyebrow::before {
@@ -100,9 +139,11 @@
   width: 27px;
   height: var(--wv-h);
   border-radius: 0;
-  -webkit-mask: var(--wv) 0 0 / 30px calc(var(--wv-h) * 4) repeat;
-  mask: var(--wv) 0 0 / 30px calc(var(--wv-h) * 4) repeat;
-  animation: wv-live .4s steps(4) 2;
+  -webkit-mask: var(--wv-bars) 0 0, var(--wv) 0 0 / 60px 100% repeat-x;
+  -webkit-mask-composite: source-in;
+  mask: var(--wv-bars) 0 0, var(--wv) 0 0 / 60px 100% repeat-x;
+  mask-composite: intersect;
+  animation: wv-live 1.1s cubic-bezier(.22, 1, .36, 1);
 }
 
 @media (hover: hover) {
@@ -131,9 +172,11 @@
   width: 27px;
   height: var(--wv-h);
   border-radius: 0;
-  -webkit-mask: var(--wv) 0 0 / 30px calc(var(--wv-h) * 4) repeat;
-  mask: var(--wv) 0 0 / 30px calc(var(--wv-h) * 4) repeat;
-  animation: wv-live .4s steps(4) 2;
+  -webkit-mask: var(--wv-bars) 0 0, var(--wv) 0 0 / 60px 100% repeat-x;
+  -webkit-mask-composite: source-in;
+  mask: var(--wv-bars) 0 0, var(--wv) 0 0 / 60px 100% repeat-x;
+  mask-composite: intersect;
+  animation: wv-live 1.1s cubic-bezier(.22, 1, .36, 1);
 }
 /* route-css:end */
 
@@ -148,11 +191,13 @@
   --wv-h: 16px;
   inset: -6px 0;
   border-radius: 0;
-  background: linear-gradient(90deg, var(--text) calc(var(--p, 0) * 100%), color-mix(in srgb, var(--text) 34%, transparent) 0);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--glow) var(--wv-mix), var(--text)) calc(var(--p, 0) * 100%), color-mix(in srgb, var(--text) 34%, transparent) 0);
   transform: none;
-  -webkit-mask: var(--wv) 0 0 / 30px calc(var(--wv-h) * 4) repeat;
-  mask: var(--wv) 0 0 / 30px calc(var(--wv-h) * 4) repeat;
-  animation: wv-live .4s steps(4) 2;
+  -webkit-mask: var(--wv-bars) 0 0, var(--wv) 0 0 / 60px 100% repeat-x;
+  -webkit-mask-composite: source-in;
+  mask: var(--wv-bars) 0 0, var(--wv) 0 0 / 60px 100% repeat-x;
+  mask-composite: intersect;
+  animation: wv-live 1.1s cubic-bezier(.22, 1, .36, 1);
 }
 
 @media (max-width: 600px) {
@@ -171,16 +216,22 @@
   width: 27px;
   height: var(--wv-h);
   margin-right: 8px;
-  background: var(--pv-acc);
+  background: color-mix(in srgb, var(--pv-acc) var(--wv-mix), var(--text));
   transform: scaleY(.3);
   transition: transform var(--dur-base) var(--ease-out);
-  -webkit-mask: var(--wv) 0 0 / 30px calc(var(--wv-h) * 4) repeat;
-  mask: var(--wv) 0 0 / 30px calc(var(--wv-h) * 4) repeat;
+  -webkit-mask: var(--wv-bars) 0 0, var(--wv) 0 0 / 60px 100% repeat-x;
+  -webkit-mask-composite: source-in;
+  mask: var(--wv-bars) 0 0, var(--wv) 0 0 / 60px 100% repeat-x;
+  mask-composite: intersect;
 }
 
 .pv-bar.is-playing .pv-eyebrow::before {
   transform: none;
-  animation: wv-live .6s steps(4) infinite;
+  animation: wv-live 1.5s linear infinite;
+}
+
+.pv-prog i {
+  background: color-mix(in srgb, var(--pv-acc) var(--wv-mix), var(--text));
 }
 
 .pv-prog {
@@ -199,16 +250,76 @@
 }
 /* route-css:end */
 
+/* route-css:start songs,tour,guide */
+/* ── 正在試聽的那首：試聽鍵裡的停止圖示平常是波形（滑過、聚焦時變回停止），封面底邊的手燈色線隆起成波形 ── */
+:root:has(.pv-bar.is-playing) .pv-btn.is-on:not(:hover, :focus-visible) .pv-ico-off {
+  display: none;
+}
+
+:root:has(.pv-bar.is-playing) .pv-btn.is-on:not(:hover, :focus-visible)::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 17px;
+  height: 14px;
+  margin: auto;
+  background: currentColor;
+  -webkit-mask: var(--wv-bars) 0 0, var(--wv) 0 0 / 60px 100% repeat-x;
+  -webkit-mask-composite: source-in;
+  mask: var(--wv-bars) 0 0, var(--wv) 0 0 / 60px 100% repeat-x;
+  mask-composite: intersect;
+  animation: wv-live 1.5s linear infinite;
+}
+
+:root:has(.pv-bar.is-playing) .tile:has(> .pv-btn.is-on) .tile-a .cover::after {
+  height: 12px;
+  background: var(--glow, #fff);
+  box-shadow: none;
+  opacity: 1;
+  -webkit-mask: var(--wv-bars) 0 0, var(--wv) 0 0 / 60px 100% repeat-x;
+  -webkit-mask-composite: source-in;
+  mask: var(--wv-bars) 0 0, var(--wv) 0 0 / 60px 100% repeat-x;
+  mask-composite: intersect;
+  animation: wv-live 1.5s linear infinite;
+}
+/* route-css:end */
+
+/* route-css:start home,songs,guide */
+/* ── 完成時刻（清單全勾、推薦練習全練過）：波形從中間往兩側展開一次就消失（js/micro.js 的 burst）── */
+.wv-burst {
+  position: absolute;
+  z-index: 15;
+  height: 40px;
+  margin-top: -20px;
+  background: var(--tint);
+  pointer-events: none;
+  -webkit-mask: var(--wv-bars) 0 0, var(--wv) 0 0 / 60px 100% repeat-x;
+  -webkit-mask-composite: source-in;
+  mask: var(--wv-bars) 0 0, var(--wv) 0 0 / 60px 100% repeat-x;
+  mask-composite: intersect;
+  animation: wv-burst 1.7s var(--ease-out) both, wv-live 1.7s linear;
+}
+
+@keyframes wv-burst {
+  0% { clip-path: inset(0 50%); opacity: 1; }
+  50% { clip-path: inset(0 0); opacity: 1; }
+  100% { clip-path: inset(0 0); opacity: 0; }
+}
+/* route-css:end */
+
 /* route-css:start song */
 /* ── 歌曲頁：「現在要做的事」前的波形播放時跟著拍子彈（--ph 由 app.js 寫，0＝正拍）── */
 body.on-song:not(.immersive-mode) .cue h2::before {
   --wv-h: 10px;
+  background: color-mix(in srgb, var(--song-c1, var(--tint)) var(--wv-mix), var(--text));
   flex: none;
   width: 27px;
   height: var(--wv-h);
   border-radius: 0;
-  -webkit-mask: var(--wv) 0 0 / 30px calc(var(--wv-h) * 4) repeat;
-  mask: var(--wv) 0 0 / 30px calc(var(--wv-h) * 4) repeat;
+  -webkit-mask: var(--wv-bars) 0 0, var(--wv) 0 0 / 60px 100% repeat-x;
+  -webkit-mask-composite: source-in;
+  mask: var(--wv-bars) 0 0, var(--wv) 0 0 / 60px 100% repeat-x;
+  mask-composite: intersect;
 }
 
 body.on-song:not(.immersive-mode) .cue h2.is-beat::before {
@@ -221,18 +332,23 @@ body.on-song:not(.immersive-mode) .song-guide-inline .guide-inline-h::before {
   height: var(--wv-h);
   margin-bottom: 9px;
   border-radius: 0;
-  -webkit-mask: var(--wv) 0 0 / 30px calc(var(--wv-h) * 4) repeat;
-  mask: var(--wv) 0 0 / 30px calc(var(--wv-h) * 4) repeat;
+  -webkit-mask: var(--wv-bars) 0 0, var(--wv) 0 0 / 60px 100% repeat-x;
+  -webkit-mask-composite: source-in;
+  mask: var(--wv-bars) 0 0, var(--wv) 0 0 / 60px 100% repeat-x;
+  mask-composite: intersect;
 }
 
 .rel-title::before {
   --wv-h: 10px;
+  background: color-mix(in srgb, var(--song-c1, var(--tint)) var(--wv-mix), var(--text));
   flex: none;
   width: 27px;
   height: var(--wv-h);
   border-radius: 0;
-  -webkit-mask: var(--wv) 0 0 / 30px calc(var(--wv-h) * 4) repeat;
-  mask: var(--wv) 0 0 / 30px calc(var(--wv-h) * 4) repeat;
+  -webkit-mask: var(--wv-bars) 0 0, var(--wv) 0 0 / 60px 100% repeat-x;
+  -webkit-mask-composite: source-in;
+  mask: var(--wv-bars) 0 0, var(--wv) 0 0 / 60px 100% repeat-x;
+  mask-composite: intersect;
 }
 
 /* 影片載入中：文字下方一排波形循環 */
@@ -245,9 +361,11 @@ body.on-song:not(.immersive-mode) .song-guide-inline .guide-inline-h::before {
   height: var(--wv-h);
   margin: 10px auto 0;
   background: var(--song-c1, var(--tint));
-  -webkit-mask: var(--wv) 0 0 / 30px calc(var(--wv-h) * 4) repeat;
-  mask: var(--wv) 0 0 / 30px calc(var(--wv-h) * 4) repeat;
-  animation: wv-live .6s steps(4) infinite;
+  -webkit-mask: var(--wv-bars) 0 0, var(--wv) 0 0 / 60px 100% repeat-x;
+  -webkit-mask-composite: source-in;
+  mask: var(--wv-bars) 0 0, var(--wv) 0 0 / 60px 100% repeat-x;
+  mask-composite: intersect;
+  animation: wv-live 1.5s linear infinite;
 }
 
 /* 自動下一首的倒數 */
@@ -286,12 +404,14 @@ body.on-song:not(.immersive-mode) .song-guide-inline .guide-inline-h::before {
   height: var(--wv-h);
   margin: 3px auto 0;
   background: var(--tint);
-  -webkit-mask: var(--wv) 0 0 / 30px calc(var(--wv-h) * 4) repeat;
-  mask: var(--wv) 0 0 / 30px calc(var(--wv-h) * 4) repeat;
+  -webkit-mask: var(--wv-bars) 0 0, var(--wv) 0 0 / 60px 100% repeat-x;
+  -webkit-mask-composite: source-in;
+  mask: var(--wv-bars) 0 0, var(--wv) 0 0 / 60px 100% repeat-x;
+  mask-composite: intersect;
 }
 
 .vh-count.is-kick::after {
-  animation: wv-live .4s steps(4) 2;
+  animation: wv-live 1.1s cubic-bezier(.22, 1, .36, 1);
 }
 /* route-css:end */
 
@@ -302,10 +422,12 @@ body.on-song:not(.immersive-mode) .song-guide-inline .guide-inline-h::before {
   content: "";
   width: 87px;
   height: var(--wv-h);
-  background: var(--vf-accent, var(--tint));
-  -webkit-mask: var(--wv) 0 0 / 30px calc(var(--wv-h) * 4) repeat;
-  mask: var(--wv) 0 0 / 30px calc(var(--wv-h) * 4) repeat;
-  animation: wv-live .6s steps(4) infinite;
+  background: var(--wv-c, var(--vf-accent, var(--tint)));
+  -webkit-mask: var(--wv-bars) 0 0, var(--wv) 0 0 / 60px 100% repeat-x;
+  -webkit-mask-composite: source-in;
+  mask: var(--wv-bars) 0 0, var(--wv) 0 0 / 60px 100% repeat-x;
+  mask-composite: intersect;
+  animation: wv-live 1.5s linear infinite;
 }
 
 .vf-cheer-fx::after {
@@ -317,9 +439,11 @@ body.on-song:not(.immersive-mode) .song-guide-inline .guide-inline-h::before {
   margin-left: 8px;
   background: currentColor;
   transition: transform .3s var(--ease-out, ease-out);
-  -webkit-mask: var(--wv) 0 0 / 30px calc(var(--wv-h) * 4) repeat;
-  mask: var(--wv) 0 0 / 30px calc(var(--wv-h) * 4) repeat;
-  animation: wv-live .4s steps(4) infinite;
+  -webkit-mask: var(--wv-bars) 0 0, var(--wv) 0 0 / 60px 100% repeat-x;
+  -webkit-mask-composite: source-in;
+  mask: var(--wv-bars) 0 0, var(--wv) 0 0 / 60px 100% repeat-x;
+  mask-composite: intersect;
+  animation: wv-live 1s linear infinite;
 }
 
 .vf-cheer-wrap:has(.vf-cheer-btn.is-hit) .vf-cheer-fx::after {
@@ -338,6 +462,9 @@ body.on-song:not(.immersive-mode) .song-guide-inline .guide-inline-h::before {
 
 @media (prefers-reduced-motion: reduce) {
   .seg-ind.is-line,
+  .nav-open .bar-nav-link[aria-current="page"]::before,
+  :root:has(.pv-bar.is-playing) .pv-btn.is-on:not(:hover, :focus-visible)::after,
+  :root:has(.pv-bar.is-playing) .tile:has(> .pv-btn.is-on) .tile-a .cover::after,
   .hnc-dot[aria-selected="true"]::after,
   .ly-dot.is-on::before,
   .sh-pick[aria-current="true"]::after,

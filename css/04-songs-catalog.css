@@ -127,7 +127,7 @@
 }
 
 .sh-all:active {
-  transform: scale(.96);
+  transform: scale(var(--press-sm, .94));
 }
 
 .sh-all:focus-visible {
@@ -438,7 +438,7 @@
 }
 
 .sh-go:active {
-  transform: scale(.97);
+  transform: scale(var(--press-lg, .98));
 }
 
 .sh-go:focus-visible {
@@ -511,7 +511,7 @@
 }
 
 .sh-btn:active {
-  transform: scale(.92);
+  transform: scale(var(--press-sm, .94));
 }
 
 .sh-btn:focus-visible {
@@ -1279,7 +1279,7 @@ html[data-page="songs"] .list-bar .chips.is-stuck {
 }
 
 #songList .tile-a:active .cover {
-  transform: scale(.97);
+  transform: scale(var(--press-lg, .98));
 }
 
 #songList .tile-a:focus-visible .cover {

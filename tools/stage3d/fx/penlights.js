@@ -109,6 +109,29 @@ const BODY = /* glsl */`
   }
 `;
 
+// 遠景簡化版（場館頁 13m 以外，一個人只剩十幾到幾十像素高）：沒有三角函數，只留頭、髮長、斜肩、手臂
+// 外框跟 BODY 一樣：頭頂 y = .69、頭半寬 .105、肩膀位置相同，切換時看不出跳動
+const BODY_FAR = /* glsl */`
+  float hairFar(vec2 p, float kind) {
+    float h = sdE(p - vec2(0.0, .565), vec2(kind < .5 ? .098 : .105, .125));
+    if (kind > .5) {
+      // 鮑伯、長直髮、馬尾都用一塊圓角方片代表垂下來的頭髮
+      vec3 k = kind < 1.5 ? vec3(.5, .098, .105) : kind < 2.5 ? vec3(.42, .092, .175) : vec3(.45, .030, .125);
+      h = min(h, sdR(p - vec2(0.0, k.x), k.yz, min(.05, k.y)));
+    }
+    return max(h, max(abs(p.x) - .105, p.y - .69));
+  }
+  float torsoFar(vec2 p, float lit) {
+    float x = abs(p.x);
+    vec2 q = vec2(dot(vec2(x - .04, p.y - .352), vec2(.3872, .922)), x - .250 - .012 * lit + .02 * clamp(1.0 - p.y * 5.0, 0.0, 1.0)) + .06;
+    return min(max(x - .040, abs(p.y - .385) - .085), length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - .06);
+  }
+  float armFar(vec2 p, float side, vec2 hand) {
+    vec2 sh = vec2(side * .202, .312), elbow = .5 * (sh + hand) + vec2(side * .037, -.054);
+    return min(min(sdSeg(p, sh, elbow) - .028, sdSeg(p, elbow, hand) - .021), length(p - hand) - .023);
+  }
+`;
+
 // 場燈亮著時的樣子（場館頁）：深色頭髮有髮絲和一圈光澤、衣服大多是黑灰深藍，少數 Ado 藍和灰白；amb 是場燈打在身上的顏色
 const DRESSED = /* glsl */`
   vec3 wardrobe(float k) {
@@ -153,11 +176,61 @@ const DRESSED = /* glsl */`
     c *= 1.0 - .22 * smoothstep(.012, 0.0, abs(x - .188 - .05 * p.y)) * smoothstep(.24, .14, p.y);   // 手臂和身體的縫
     return c * mix(.62, 1.0, smoothstep(0.0, .035, hair));                          // 頭髮落在衣服上的影子
   }
+  // 遠景：同一套髮色、膚色、衣服顏色，省掉髮絲、光澤、領口與縫線
+  vec3 dressedFar(vec2 p, float kind, float hair, float seed, float lit, vec3 amb) {
+    vec3 hairCol = mix(vec3(.063, .071, .094), vec3(.145, .118, .102), fract(seed * 13.7 + lit * 3.1));
+    if (hair < 0.0) return hairCol * (.62 + .5 * smoothstep(0.0, -.055, hair)) + amb * .05;
+    if (p.y > .372 + 5.0 * p.x * p.x) return kind > .5 && kind < 2.5 ? hairCol * .6 : mix(vec3(.34, .242, .191), vec3(.476, .361, .293), fract(seed * 5.3 + lit));
+    return wardrobe(fract(seed * 53.17 + lit * 17.9)) * (.9 + .2 * lit) * mix(.58, 1.04, smoothstep(0.0, .33, p.y)) + amb * smoothstep(.15, .3, p.y) * .05;
+  }
 `;
 
 // 剪影：頭頂、肩膀與舉起握燈的手臂；開演時手燈光會真實照亮拳頭、前臂與側臉輪廓
+// 場館頁（billboard）是半透明柔邊＋寫入深度：3m 內像失焦的前景，13m 外換簡化版。
+//   柔邊要疊在已經畫好的舞台、螢幕上，又不能蓋掉後面才畫的光束，所以 mesh.renderOrder 要設 -1（不透明物件之後、其他半透明之前）
 export function headMaterial(U, { billboard = false, base = [.012, .014, .022], lit = null } = {}) {
   const v3 = c => `vec3(${c.map(v => v.toFixed(3)).join(", ")})`;
+  // 遠景整段獨立：先用外框把方片的空白處丟掉（方片大半是空的），再算簡化輪廓和跟近景同一套配方的燈光
+  const FAR_MAIN = /* glsl */`
+      void farMain(float kind) {
+        float ax = abs(vP.x);
+        float armShow = ${lit ? "1.0 - smoothstep(.35, .85, uHouse)" : "1.0"};
+        bool armOn = armShow > .02;
+        // 頭與肩膀的外框（斜肩往外一路降低）、手臂的外框
+        bool inBody = vP.y < .694 && (ax < .108 || (ax < .272 && vP.y < .46 - .42 * ax));
+        float side = handSide(vSeed);
+        vec2 hand = mix(vec2(side * .24, .18), vHand, armShow);
+        bool inArm = armOn && vP.y < hand.y + .027 && vP.y > .10 && (uClap > .05 || vP.x * side > min(hand.x * side, .17) - .04);
+        if (!inBody && !inArm) { discard; return; }
+        float hair = hairFar(vP, kind), body = min(hair, torsoFar(vP, vLit)), arm = 1.0;
+        if (inArm) {
+          arm = armFar(vP, side, hand);
+          if (uClap > .05) arm = min(arm, armFar(vP, -side, mix(vec2(-side * .24, .18), vec2(-vHand.x, vHand.y), uClap * armShow)));
+        }
+        float d = min(body, arm);
+        // 這麼遠柔邊不到一個像素，又會寫入深度在人群裡留下黑點，所以直接硬切
+        if (d > 0.0) { discard; return; }
+        vec3 col = vec3(0.0);
+        ${lit ? "if (uHouse < 1.0) {" : "{"}
+          float edge = smoothstep(.5, .7, vP.y) + .5 * smoothstep(.18, .3, vP.y) * smoothstep(.4, .33, vP.y);
+          float rim = clamp(1.0 + d * 33.0, 0.0, 1.0) * edge;
+          float top = clamp(1.0 + d * 22.0, 0.0, 1.0) * clamp((vP.y - .35) * 2.94, 0.0, 1.0);
+          vec2 hd = vP - vHand;
+          float nearHand = max(0.0, 1.0 - dot(hd, hd) * 90.0) * armShow * clamp(1.0 + d * 55.0, 0.0, 1.0);
+          if (arm < body + .01) top += clamp(1.0 + arm * 71.0, 0.0, 1.0) * .32;
+          float wv = .5 + .5 * sin(vW.x * .085 + vW.z * .04 - uBeamSweep * 1.6);
+          wv *= wv; wv *= wv;
+          float stageFade = exp(-max(0.0, vW.z + 40.0) * .0085);
+          vec3 wash = uStageCol * top * (.12 + .32 * wv + uHit * .12) * stageFade
+            + vec3(1.0, .64, .24) * (top * .38 + rim * .14) * uWarmHeat * (.45 + .55 * stageFade)
+            + vec3(.92, .96, 1.0) * top * uStrobeK * .52;
+          col = ${v3(base)} + vCol * (rim * (.16 + uRaise * .26 + uHit * .1) + nearHand * (.34 + uHit * .18)) * uBright * fogK(vD)
+            + wash * (1.0 - uBlackout)${lit ? " * (1.0 - uHouse)" : ""};
+        }
+        ${lit ? `if (uHouse > 0.0) col = mix(col, body < arm ? dressedFar(vP, kind, hair, vSeed, vLit, ${v3(lit)}) : vec3(.10, .11, .14), uHouse);` : ""}
+        if (uHdr > 0.5) col = pow(max(col, vec3(1e-5)), vec3(2.2));
+        gl_FragColor = vec4(col, 1.0);
+      }`;
   // 擴大局部平面範圍以容納高舉的手臂與拳頭（x ∈ [-.42, .42]，y ∈ [-.02, 1.04]），原本頭頂 y=.69 位置完全不變
   const place = billboard ? /* glsl */`
         vec2 localP = vec2(position.x * .84, position.y * 1.06 + .51);
@@ -168,7 +241,7 @@ export function headMaterial(U, { billboard = false, base = [.012, .014, .022], 
         vec2 localP = vec2(position.x * .84, position.y * 1.06 + .51);
         vec3 w = aBase + vec3(localP, 0.0) * aSeed.w;`;
   return new ShaderMaterial({
-    uniforms: U,
+    uniforms: U, ...(billboard ? { transparent: true, depthWrite: true } : {}),
     vertexShader: /* glsl */`
       attribute vec3 aBase; attribute vec4 aSeed;
       varying vec2 vP; varying float vD; varying vec3 vCol; varying float vSeed; varying float vLit; varying vec3 vW;
@@ -194,9 +267,12 @@ export function headMaterial(U, { billboard = false, base = [.012, .014, .022], 
       ${FOG}
       ${CROWD}
       ${BODY}
+      ${billboard ? BODY_FAR : ""}
       ${lit ? DRESSED : ""}
+      ${billboard ? FAR_MAIN : ""}
       void main() {
         float kind = hairKind(vSeed);
+        ${billboard ? "if (vD > 13.0) { farMain(kind); return; }" : ""}
         float hair = hairSd(vP, kind, vSeed), skin = skinSd(vP, kind), torso = torsoSd(vP, vLit);
         float body = min(min(hair, skin), torso);
         // 舉手握燈手臂：場燈熄掉開演時平滑升起，待機開燈時放下不干擾座位遮擋畫面
@@ -214,29 +290,46 @@ export function headMaterial(U, { billboard = false, base = [.012, .014, .022], 
           }
         }
         float d = smin(body, arm, .022);
-        if (d > 0.0) discard;
+        ${billboard ? `// 柔邊寬度跟著距離走：貼近鏡頭約 1.3cm（失焦），3m 外收到 2.2mm；場燈亮時一律保持乾淨細邊
+        float show = ${lit ? "1.0 - uHouse" : "1.0"};
+        float fw = mix(.0025, mix(.013, .0022, smoothstep(.5, 3.0, vD)), show);
+        float alpha = 1.0 - smoothstep(-fw, fw, d);
+        if (alpha < .02) { discard; return; }
+        float nearK = (1.0 - smoothstep(1.2, 3.5, vD)) * show;`
+    : "if (d > 0.0) discard;"}
         // 勾邊：頭頂、肩膀上緣與手臂外側輪廓
         float edge = smoothstep(.5, .7, vP.y) + .5 * smoothstep(.18, .3, vP.y) * smoothstep(.4, .33, vP.y);
-        float rim = smoothstep(-.03, 0.0, d) * edge;
-        float topEdge = smoothstep(-.045, 0.0, d) * smoothstep(.35, .69, vP.y);
-        // 1. 自己手燈照亮拳頭邊緣與側臉輪廓（僅勾勒外緣，避免手臂中間泛成實心亮塊）
+        float rim = smoothstep(${billboard ? "mix(-.03, -.022, nearK)" : "-.03"}, 0.0, d) * edge;
+        float closeGuard = smoothstep(0.6, 2.2, vD);
+        float topEdge = smoothstep(${billboard ? "mix(-.045, -.020, nearK)" : "-.045"}, 0.0, d) * smoothstep(.35, .69, vP.y);
+        // 1. 自己手燈照亮側臉、手臂外緣（只勾邊，避免手臂中間泛成實心亮塊）
         float nearHand = exp(-length(vP - vHand) * 16.0) * armShow;
         float outlineRim = smoothstep(-.018, 0.0, d);
+        // 拳頭只有 2cm 大，勾邊會變成空心的甜甜圈：改成由上往下、整顆柔和受光。
+        // 往手腕方向、12m 前都淡回勾邊（接得上手臂與遠景簡化版）；身體擋住的部分不算
+        float fistK = (1.0 - smoothstep(.022, .042, length(vP - vHand))) * smoothstep(-.034, -.006, vP.y - vHand.y) * smoothstep(-.004, .008, body) * armShow * (1.0 - smoothstep(6.0, 12.0, vD));
+        float handSoft = mix(.35, 1.0, smoothstep(-.026, 0.0, d)) * smoothstep(-.03, .02, vP.y - vHand.y + .015) * (.55 + .45 * closeGuard);
+        outlineRim = mix(outlineRim, handSoft, fistK);
+        rim = mix(rim, handSoft * edge * .5, fistK);
+        topEdge = mix(topEdge, handSoft * smoothstep(.35, .69, vP.y) * .5, fistK);
         vec3 glow = vCol * (rim * (.16 + uRaise * .26 + uHit * .1) + nearHand * (.34 + uHit * .18) * outlineRim) * uBright * fogK(vD);
         // 2. 舞台光與暖鎢絲盲閃掃過全場觀眾席頭頂、肩膀與手臂最外緣輪廓線
         float live = (1.0 - uBlackout)${lit ? " * (1.0 - uHouse)" : ""};
-        float closeGuard = smoothstep(0.6, 2.2, vD);
         float wv = 0.5 + 0.5 * sin(vW.x * 0.085 + vW.z * 0.04 - uBeamSweep * 1.6);
         float wave = wv * wv * wv * wv;
         float stageFade = exp(-max(0.0, vW.z + 40.0) * 0.0085);
-        float armRim = smoothstep(-.014, 0.0, arm) * step(arm, body + .01) * .32 * (0.35 + 0.65 * closeGuard);
+        float armRim = smoothstep(-.014, 0.0, arm) * step(arm, body + .01) * .32 * (0.35 + 0.65 * closeGuard) * (1.0 - fistK * .7);
         vec3 stageWash = uStageCol * (topEdge + armRim) * (0.12 + 0.32 * wave + uHit * 0.12) * stageFade;
         vec3 warmWash = vec3(1.0, 0.64, 0.24) * ((topEdge + armRim * .45) * 0.38 + rim * 0.14) * uWarmHeat * (0.45 + 0.55 * stageFade) * (0.28 + 0.72 * closeGuard);
         vec3 strobeRim = vec3(0.92, 0.96, 1.0) * (topEdge + armRim) * uStrobeK * 0.52;
-        vec3 col = ${v3(base)} + glow + (stageWash + warmWash + strobeRim) * live;
+        ${billboard ? `// 近處的人：身體內側壓暗成真正的剪影，只留髮際與肩線一道窄窄的舞台色輪廓光
+        vec3 fill = ${v3(base)} * mix(1.0, .38, nearK);
+        stageWash += uStageCol * smoothstep(-.012, -.001, d) * edge * nearK * (1.0 - fistK * .7) * (.16 + .16 * wave + uHit * .1) * stageFade;`
+    : `vec3 fill = ${v3(base)};`}
+        vec3 col = fill + glow + (stageWash + warmWash + strobeRim) * live;
         ${lit ? `if (uHouse > 0.0) { vec3 dr = body < arm ? dressed(vP, kind, hair, skin, torso, vSeed, vLit, vD, ${v3(lit)}) : vec3(.10, .11, .14); col = mix(col, dr, uHouse); }` : ""}
         if (uHdr > 0.5) col = pow(max(col, vec3(1e-5)), vec3(2.2));
-        gl_FragColor = vec4(col, 1.0);
+        gl_FragColor = vec4(col, ${billboard ? "alpha" : "1.0"});
       }`
   });
 }

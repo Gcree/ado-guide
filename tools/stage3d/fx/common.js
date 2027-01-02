@@ -24,14 +24,22 @@ export const HDR_ADD = {
 
 // 光束共用的算法（beams.js 的光束、venue3d.js 的籠頂光錐）
 export const BEAM_GLSL = /* glsl */`
-  // 薄霧的 Mie 前向散射（Henyey-Greenstein，g = 0.64）：c 是光走的方向和「往鏡頭」方向的夾角餘弦，光朝你來最亮、背著你最暗
-  float hazePhase(float c) { return clamp(0.46 + 0.44 * 0.5904 / pow(max(0.08, 1.4096 - 1.28 * c), 1.5), 0.55, 2.95); }
+  // 薄霧的 Mie 散射：c 是光走的方向和「往鏡頭」方向的夾角餘弦，光朝你來最亮，側面與後方座位仍看得到柔和光柱
+  // 三項權重合計 1（能量守恆）：前向 HG（g = 0.62）0.72＋微弱背向 HG（g = -0.25）0.16＋均勻浮塵 0.12
+  // 最後一行對齊原本側看的亮度（c = 0 約 0.61），並用平滑肩部取代硬截斷，光束掃過鏡頭時不會突然跳亮
+  float hazePhase(float c) {
+    c = clamp(c, -1.0, 1.0);
+    float fwd = 0.6156 / pow(max(1.3844 - 1.24 * c, 1e-4), 1.5);
+    float back = 0.9375 / pow(max(1.0625 + 0.5 * c, 1e-4), 1.5);
+    float p = 0.72 * fwd + 0.16 * back + 0.12;
+    return 1.27 * p / (1.0 + 0.2 * p);
+  }
   // 直視光束的軸時圓錐側面會塌成空心環：淡掉，交給燈口眩光
   float axialFade(float c) { return 1.0 - smoothstep(0.84, 0.988, abs(c)); }
   // 雙層電光色彩：外層維持極高飽和電光純色，只有最窄核心推向熾亮，避免多束交錯發白洗淡
   vec3 beamColor(vec3 col, float core, float hdrGain) {
     float hot = pow(max(clamp(core, 0.0, 1.0), 1e-4), 4.5);
-    vec3 vivid = pow(max(col, vec3(1e-5)), vec3(1.12)) * 1.32;
+    vec3 vivid = pow(max(col, vec3(1e-4)), vec3(1.12)) * 1.32;
     vec3 c = mix(vivid, mix(col * 1.55, vec3(1.08), 0.38), hot * 0.58);
     return mix(c / (1.0 + 0.32 * max(c.r, max(c.g, c.b))) * 1.38, c * 1.24, hdrGain);
   }

@@ -164,18 +164,17 @@ await test("全站波形：頂欄底線、頁尾、輪播點、場館頁碼會�
   for (const u of ["", "songs/", "tour/utattemita-2027/", "guide/", "venue/"]) {
     await page.goto(BASE + u);
     await page.waitForSelector(".bar-nav .seg-ind.is-line", { state: "attached" });
-    await page.waitForFunction(() => window.__navWave = (() => {
+    // 波峰會從上一頁的位置滑過來：等它停在目前這頁底下
+    await page.waitForFunction(() => {
       const cv = document.querySelector(".bar-nav canvas.seg-ind"), g = cv && cv.width && cv.getContext("2d");
       if (!g) return null;
       const d = g.getImageData(0, 0, cv.width, cv.height).data;
       let sum = 0, n = 0;
       for (let i = 3; i < d.length; i += 4) if (d[i]) { sum += (i >> 2) % cv.width; n++; }
-      return n > 20 ? { x: sum / n / cv.width * cv.clientWidth } : null;
-    })());
-    assert.ok(await page.evaluate(() => {
       const a = document.querySelector('.bar-nav-link[aria-current="page"]');
-      return Math.abs(window.__navWave.x - (a.offsetLeft + a.offsetWidth / 2)) < 8 && getComputedStyle(a).backgroundColor === "rgba(0, 0, 0, 0)";
-    }), `/${u} 波形應在目前這頁底下、不墊底色`);
+      return n > 20 && Math.abs(sum / n / cv.width * cv.clientWidth - (a.offsetLeft + a.offsetWidth / 2)) < 8;
+    }, null, { timeout: 5000 });
+    assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('.bar-nav-link[aria-current="page"]')).backgroundColor), "rgba(0, 0, 0, 0)", `/${u} 目前這頁不墊底色`);
     assert.ok(await page.evaluate(() => document.querySelector(".site-foot").classList.contains("wv-pre")), `/${u} 頁尾波形捲到前應先壓平`);
     await page.evaluate(() => scrollTo({ top: 1e6, behavior: "instant" }));
     await page.waitForSelector(".site-foot.wv-in");
@@ -209,6 +208,43 @@ await test("全站波形：減少動態效果時只留靜態波形", async page 
   await page.waitForTimeout(300);
   assert.equal(await page.locator(".cue h2.is-beat").count(), 0);
 }, { viewport: { width: 1280, height: 800 }, reducedMotion: "reduce" });
+
+await test("波形貫通：換頁從上一頁位置滑過來、滑過歌曲染成手燈色、試聽中的歌有波形、清單全勾展開一次", async (page, ctx) => {
+  await routeApple(ctx);
+  // 換頁接續：記下的位置會被下一頁接手，不重新升起，最後停在目前這頁底下
+  await page.goto(BASE + "guide/");
+  await page.waitForSelector(".bar-nav canvas.seg-ind", { state: "attached" });
+  await page.goto(BASE + "songs/");
+  await page.waitForSelector(".bar-nav canvas.seg-ind.is-carried", { state: "attached" });
+  assert.equal(await page.evaluate(() => sessionStorage.getItem("ado-wave")), null, "接手後應清掉記號");
+  // 滑過歌曲格：染成那首的手燈色；移開就退回
+  const waveC = () => page.evaluate(() => document.querySelector(".bar-nav canvas").style.getPropertyValue("--wave-c"));
+  await page.waitForFunction(() => !document.querySelector(".bar-nav canvas").style.getPropertyValue("--wave-c"));
+  const tile = page.locator('#songList .tile[style*="--glow"]:has(> .pv-btn)').first();
+  const glow = await tile.evaluate(el => el.style.getPropertyValue("--glow").trim());
+  await tile.scrollIntoViewIfNeeded();
+  await tile.hover();
+  await page.waitForFunction(g => document.querySelector(".bar-nav canvas").style.getPropertyValue("--wave-c").includes(g), glow);
+  await page.locator(".pv-btn", { has: page.locator("svg") }).and(tile.locator("> .pv-btn")).click();
+  await page.waitForSelector("#pvBar.is-playing");
+  await page.mouse.move(2, 400);
+  const rgb = await tile.evaluate(el => getComputedStyle(el).getPropertyValue("--glow").trim());
+  assert.ok((await waveC()).includes(rgb), "試聽中應維持那首的手燈色");
+  const coverH = await tile.evaluate(el => getComputedStyle(el.querySelector(".cover"), "::after").height);
+  assert.equal(coverH, "12px", "試聽中的封面底邊應隆起成波形");
+  await page.click("#pvBar .pv-stop");
+  await page.waitForFunction(() => !document.querySelector(".bar-nav canvas").style.getPropertyValue("--wave-c"));
+  // 出發清單：勾到最後一項才展開，結束後移除
+  await page.goto(BASE + "guide/");
+  const boxes = page.locator('[data-check-key="guide-check"] input[data-check]');
+  const n = await boxes.count();
+  for (let i = 0; i < n; i++) {
+    assert.equal(await page.locator(".wv-burst").count(), 0, "還沒全勾不應慶祝");
+    await boxes.nth(i).evaluate(el => el.click());
+  }
+  assert.equal(await page.locator(".wv-burst").count(), 1);
+  await page.waitForSelector(".wv-burst", { state: "detached" });
+}, { viewport: { width: 1280, height: 800 } });
 
 await test("舊網址：首頁的 #songs、#list= 轉到歌曲練習頁", async page => {
   await page.goto(BASE + "#list=usseewa,show");

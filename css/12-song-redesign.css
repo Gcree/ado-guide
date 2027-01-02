@@ -979,7 +979,7 @@ body.on-song:not(.immersive-mode) .guide-cue-acts b {
   }
 
   body.on-song:not(.immersive-mode) .dock-btn:active:not(:disabled) {
-    transform: scale(.92);
+    transform: scale(var(--press-sm, .94));
   }
 
   /* 底部不再有整條工具列：往下的留白、提示膠囊都收回來，並避開右側圓鈕 */

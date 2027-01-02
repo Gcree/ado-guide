@@ -4,10 +4,11 @@
 //   - 場燈全亮待機、並排比較（cmp）、效能階級 0 或軟體算圖（SwiftShader）時自動旁路，不拖慢 CI 或低階裝置
 //   - 效能階級 2：4 階 Dual-Kawase Bloom ＋ 橫向變形鏡頭光條（Anamorphic Streak）＋ 鏡頭暗角
 //   - 效能階級 1：3 階 Dual-Kawase Bloom（關閉橫向光條，省一半頻寬）
+//   - renderScale（0.65–1）：只縮小內部 RenderTarget，DOM canvas 尺寸不動；數值請分段給，每次換尺寸都要重建 RT
 import {
   WebGLRenderTarget, OrthographicCamera, Scene, Mesh, BufferGeometry, Float32BufferAttribute,
   ShaderMaterial, HalfFloatType, UnsignedByteType, LinearFilter, ClampToEdgeWrapping, NoToneMapping,
-  Vector2
+  Vector2, Color
 } from "three";
 
 // 全螢幕單一三角形（比 Quad 少一條對角線 seam，省頂點著色）
@@ -116,24 +117,51 @@ const STREAK_FRAG = /* glsl */`
   }
 `;
 
-// 5. 最終合成：HDR Scene + Dual-Kawase Bloom + Anamorphic Streak → 保留彩度的電影曲線（AgX-style / ACES）→ sRGB
+// 5. 最終合成：HDR Scene + Dual-Kawase Bloom + Anamorphic Streak + 舞台方向的 Mie 薄霧 → 保留彩度的電影曲線（AgX-style）→ sRGB → 底片顆粒／抗色帶
 const COMPOSITE_FRAG = /* glsl */`
   uniform sampler2D tScene;
   uniform sampler2D tBloom;
   uniform sampler2D tStreak;
-  uniform float uBloomStrength, uStreakStrength, uExposure, uVignette, uShow;
+  uniform float uBloomStrength, uStreakStrength, uExposure, uVignette, uShow, uTime, uReduce;
+  uniform vec2 uStageUv;
+  uniform vec3 uHazeCol;
+  uniform float uStageFacing, uHazeAmt, uAspect;
   varying vec2 vUv;
 
-  // 近似 ACES Filmic，但在極高亮度藍／青／紅上稍微保留彩度（避免全變死白）
+  // AgX 風格的保彩度高光滾降：亮部先沿著原本的色相變亮，只有疊了很多束的最核心才平順地褪成白
+  float curve(float x) { return clamp(x * (2.51 * x + 0.03) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
   vec3 filmic(vec3 x) {
-    x *= uExposure;
-    // 輕微色相保護：把極亮通道做柔和滾降
-    vec3 a = x * (2.51 * x + 0.03);
-    vec3 b = x * (2.43 * x + 0.59) + 0.14;
-    vec3 mapped = clamp(a / b, 0.0, 1.0);
-    // 在中間調以上補回一點飽和度，讓演唱會藍／紅／金光柱更有電光感
-    float l = dot(mapped, vec3(0.2126, 0.7152, 0.0722));
-    return clamp(mix(vec3(l), mapped, 1.0 + 0.14 * uShow), 0.0, 1.0);
+    x = clamp(x * uExposure, 0.0, 64.0);
+    float peak = max(max(x.r, max(x.g, x.b)), 1e-4);
+    float tp = curve(peak);
+    // 逐通道曲線（中間調跟原本一樣）混入保色相曲線：亮部的藍／青／紅／金不會歪色、也不會三個通道一起撞頂
+    vec3 perCh = vec3(curve(x.r), curve(x.g), curve(x.b));
+    vec3 col = mix(perCh, x / peak * tp, 0.55 * smoothstep(0.25, 1.4, peak));
+    // 中高亮度補一點飽和度，越接近頂端補得越少，避免硬邊裁切
+    float l = dot(col, vec3(0.2126, 0.7152, 0.0722));
+    col = mix(vec3(l), col, 1.0 + 0.16 * uShow * (1.0 - tp * tp));
+    // 以對數亮度（曝光檔數）決定褪白：約 1.3 檔開始、4 檔以上幾乎全白
+    float white = smoothstep(1.3, 4.2, log2(peak));
+    return clamp(mix(col, vec3(tp), white * 0.94), 0.0, 1.0);
+  }
+
+  // 三角分布雜訊（-1 到 1），每秒換 24 次，像底片顆粒
+  float h12(vec2 p) {
+    vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+    p3 += dot(p3, p3.yzx + 33.33);
+    return fract((p3.x + p3.y) * p3.z);
+  }
+  float grain() {
+    vec2 p = gl_FragCoord.xy + floor(uTime * 24.0) * vec2(5.3, 9.7);
+    return h12(p) - h12(p + 47.13);
+  }
+
+  // 薄霧的前向散射：看向舞台時空氣微微發亮，離舞台光中心越遠越淡（Henyey-Greenstein 風格的寬緩衰減，沒有圓形邊界）
+  // 乘上長寬比，光暈在畫面上是正圓；0.25 把正中央峰值壓在約 0.09，暗部保持深黑
+  float hazeScatter() {
+    vec2 d = (vUv - uStageUv) * vec2(uAspect, 1.0);
+    float r2 = dot(d, d);
+    return 0.25 * (0.045 / (0.14 + r2 * 2.2) + 0.022 / (0.55 + r2 * 0.8)) * uStageFacing * uHazeAmt * uShow;
   }
 
   void main() {
@@ -141,6 +169,7 @@ const COMPOSITE_FRAG = /* glsl */`
     vec3 bloom = texture2D(tBloom, vUv).rgb * uBloomStrength;
     vec3 streak = texture2D(tStreak, vUv).rgb * uStreakStrength;
     vec3 glow = bloom + streak;
+    vec3 veil = uHazeCol * hazeScatter();
 
     // 輕微電影暗角（只在開演時開啟，聚焦中央舞台與光束）
     vec2 q = vUv * 2.0 - 1.0;
@@ -148,19 +177,28 @@ const COMPOSITE_FRAG = /* glsl */`
 
     if (sc.a < 0.02) {
       // YouTube 挖洞區：保留 alpha = 0 讓底層影片完整顯示，同時把前景光束／薄霧與泛光以 premultiplied additive 疊在影片上
-      vec3 spill = filmic(sc.rgb + glow * 0.42);
+      vec3 spill = filmic(sc.rgb + glow * 0.42 + veil * 0.25);
       gl_FragColor = vec4(spill, 1.0);
       #include <colorspace_fragment>
       gl_FragColor = vec4(gl_FragColor.rgb * 0.55, 0.0);
       return;
     }
 
-    vec3 hdr = (sc.rgb + glow) * vig;
+    vec3 hdr = (sc.rgb + glow + veil) * vig;
     vec3 col = filmic(hdr);
     gl_FragColor = vec4(col, sc.a);
     #include <colorspace_fragment>
+    // 顆粒加在 sRGB 輸出上才對得到 8-bit 色階；暗部色帶最明顯所以最強，減少動態時關掉
+    if (uReduce < 0.5) {
+      float luma = dot(gl_FragColor.rgb, vec3(0.2126, 0.7152, 0.0722));
+      float amp = 0.009 * mix(1.0, 0.3, smoothstep(0.05, 0.6, luma)) * sc.a;
+      gl_FragColor.rgb = clamp(gl_FragColor.rgb + grain() * amp, 0.0, 1.0);
+    }
   }
 `;
+
+const HAZE_COL = new Color("#38b6ff");
+const unit = v => Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 0;
 
 export function createConcertBloom(renderer, { mobile = false } = {}) {
   const gl = renderer.getContext();
@@ -208,7 +246,10 @@ export function createConcertBloom(renderer, { mobile = false } = {}) {
     uniforms: {
       tScene: { value: null }, tBloom: { value: null }, tStreak: { value: null },
       uBloomStrength: { value: 0.58 }, uStreakStrength: { value: 0.32 },
-      uExposure: { value: 1.12 }, uVignette: { value: 0.14 }, uShow: { value: 1 }
+      uExposure: { value: 1.12 }, uVignette: { value: 0.14 }, uShow: { value: 1 },
+      uTime: { value: 0 }, uReduce: { value: 0 },
+      uStageUv: { value: new Vector2(0.5, 0.5) }, uStageFacing: { value: 0 },
+      uHazeCol: { value: HAZE_COL.clone() }, uHazeAmt: { value: 0 }, uAspect: { value: 1.6 }
     },
     vertexShader: VERT, fragmentShader: COMPOSITE_FRAG, depthTest: false, depthWrite: false
   });
@@ -217,7 +258,7 @@ export function createConcertBloom(renderer, { mobile = false } = {}) {
   quadScene.add(quad);
 
   let sceneRT = null, downRTs = [], upRTs = [], streakA = null, streakB = null;
-  let curW = 0, curH = 0;
+  let curW = 0, curH = 0, scale = 1;   // curW／curH 是縮放後的 RT 尺寸
 
   function makeRT(w, h, opts = {}) {
     return new WebGLRenderTarget(Math.max(1, w), Math.max(1, h), {
@@ -228,10 +269,17 @@ export function createConcertBloom(renderer, { mobile = false } = {}) {
     });
   }
 
+  // 內部解析度倍率；下一次 render 才真的換尺寸
+  function setScale(s) {
+    if (Number.isFinite(s)) scale = Math.min(1, Math.max(0.65, s));
+    return scale;
+  }
+
+  // w、h 是畫布的實際像素；縮放後的整數尺寸沒變就不重建
   function ensureSize(w, h) {
     if (!supported) return;
-    w = Math.max(2, Math.floor(w));
-    h = Math.max(2, Math.floor(h));
+    w = Math.max(2, Math.round(w * scale));
+    h = Math.max(2, Math.round(h * scale));
     if (w === curW && h === curH && sceneRT) return;
     disposeRTs();
     curW = w; curH = h;
@@ -259,11 +307,13 @@ export function createConcertBloom(renderer, { mobile = false } = {}) {
     if (streakB) { streakB.dispose(); streakB = null; }
   }
 
-  function render(scene, camera, { tier = 2, showK = 1, energy = 0.5, thermal = 0, strobe = 0 } = {}) {
+  // stageUv 舞台光中心的畫面座標（0–1，可超出畫面）、stageFacing 鏡頭朝向舞台 0–1、hazeCol 空氣染色、hazeAmt 薄霧量 0–1；沒給就沒有薄霧
+  function render(scene, camera, { tier = 2, showK = 1, energy = 0.5, thermal = 0, strobe = 0, time = 0, reduce = false, renderScale, stageUv, stageFacing = 0, hazeCol, hazeAmt = 0 } = {}) {
     if (!supported || tier <= 0 || showK < 0.04) {
       renderer.render(scene, camera);
       return false;
     }
+    setScale(renderScale);                                  // 沒給就沿用上次（預設 1），截圖時不會來回重建 RT
     const sz = renderer.getDrawingBufferSize(_sz);
     ensureSize(sz.x, sz.y);
     if (!sceneRT) { renderer.render(scene, camera); return false; }
@@ -338,6 +388,16 @@ export function createConcertBloom(renderer, { mobile = false } = {}) {
       compMat.uniforms.uBloomStrength.value = (0.26 + energy * 0.12 + thermal * 0.1 + strobe * 0.1) * showK;
       compMat.uniforms.uStreakStrength.value = streakAmt;
       compMat.uniforms.uShow.value = showK;
+      compMat.uniforms.uTime.value = time % 60;             // 取餘數，開很久雜訊也不會掉精度
+      compMat.uniforms.uReduce.value = reduce ? 1 : 0;
+      // 舞台在鏡頭後方時投影座標可能是無限大：座標無效就不畫薄霧，避免 NaN 進到著色器
+      const uvOk = !stageUv || (Number.isFinite(stageUv.x) && Number.isFinite(stageUv.y));
+      if (stageUv && uvOk) compMat.uniforms.uStageUv.value.set(Math.min(5, Math.max(-4, stageUv.x)), Math.min(5, Math.max(-4, stageUv.y)));
+      else compMat.uniforms.uStageUv.value.set(0.5, 0.5);
+      compMat.uniforms.uStageFacing.value = uvOk ? unit(stageFacing) : 0;
+      compMat.uniforms.uHazeCol.value.set(hazeCol ?? HAZE_COL);
+      compMat.uniforms.uHazeAmt.value = unit(hazeAmt);
+      compMat.uniforms.uAspect.value = curW / curH;
       renderer.setRenderTarget(null);
       renderer.render(quadScene, cam);
     } finally {
@@ -351,7 +411,8 @@ export function createConcertBloom(renderer, { mobile = false } = {}) {
   return {
     supported,
     render,
-    resize(w, h) { if (curW && (w !== curW || h !== curH)) ensureSize(w, h); },
+    setScale,
+    resize(w, h) { if (sceneRT) ensureSize(w, h); },
     dispose() {
       disposeRTs();
       triGeo.dispose();

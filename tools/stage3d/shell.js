@@ -52,7 +52,8 @@ export function buildVenueShell({ scene, venue, roofY = (x, z) => venueRoofY(ven
   const lightsMat = lights.length ? new MeshBasicMaterial({ color: "#fff4e0", transparent: true, opacity: 0.92 }) : null;
   const meshes = [
     buildRoof(ctx),
-    instanced(strutGeometry(), new MeshLambertMaterial({ color: struct.color || "#626873" }), steel),
+    // 屋頂鋼構採金屬 PBR（接雙態 PMREM 反光與舞台光高光，0 額外 draw call）
+    instanced(strutGeometry(), new MeshStandardMaterial({ color: struct.color || "#626873", roughness: 0.44, metalness: 0.62, envMapIntensity: 0.9 }), steel),
     instanced(new CylinderGeometry(0.5, 0.5, 1, 12), lightsMat, lights)
   ];
   for (const mesh of meshes) {
@@ -112,9 +113,17 @@ const CAP_COLOR = { concrete: "#7a7e86", steel: "#454a54", membrane: "#d3dae4", 
 function buildRoof({ wx, wz, plan, struct, finish, roof, center, profile, depth, yAt }) {
   if (profile === "cap") {
     const color = CAP_COLOR[finish.roof] || "#646874", rings = struct.type === "rings";
-    const mat = new MeshLambertMaterial({ color, vertexColors: true, side: rings ? DoubleSide : FrontSide });
+    const isMembrane = finish.roof === "membrane";
+    // 圓頂採物理粗糙度：PTFE 氣膜微緞面（0.64）、鋼板／混凝土霧面（0.82），接住場館 PMREM 與舞台反光
+    const mat = new MeshStandardMaterial({
+      color, vertexColors: true,
+      roughness: isMembrane ? 0.64 : (finish.roof === "steel" || finish.roof === "lattice" ? 0.62 : 0.84),
+      metalness: finish.roof === "steel" || finish.roof === "lattice" ? 0.25 : 0.02,
+      envMapIntensity: 0.78,
+      side: rings ? DoubleSide : FrontSide
+    });
     const geo = capGeometry(center, plan.r + 0.5, yAt, rings ? (pos, col, idx) => ringBands({ plan, center, yAt }, pos, col, idx) : null);
-    if (finish.roof === "membrane") {
+    if (isMembrane) {
       // 貼圖的格線對齊鋼索（crossedRibs 的兩個方向），一格一片膜
       const { pitch, offset } = ribGrid(plan, struct), p = geo.attributes.position, uv = [];
       for (let i = 0; i < p.count; i++) {
@@ -130,17 +139,17 @@ function buildRoof({ wx, wz, plan, struct, finish, roof, center, profile, depth,
   const geo = new PlaneGeometry(wx * 2, wz * 2, div, div);
   geo.rotateX(Math.PI / 2);                               // 法線 +Z → -Y
   if (flat) {
-    const mesh = new Mesh(geo, new MeshLambertMaterial({ color: "#42464e", side: FrontSide }));
+    const mesh = new Mesh(geo, new MeshStandardMaterial({ color: "#42464e", roughness: 0.86, metalness: 0.08, envMapIntensity: 0.75, side: FrontSide }));
     mesh.position.y = roof.y0 + (struct.side === "above" ? depth : 0) + 0.15;
     return mesh;
   }
   const pos = geo.attributes.position;
   for (let i = 0; i < pos.count; i++) pos.setY(i, yAt(pos.getX(i), pos.getZ(i)) + SKIN);
   geo.computeVertexNormals();
-  if (finish.roof !== "timber-louver") return new Mesh(geo, new MeshLambertMaterial({ color: "#42464e", side: FrontSide }));
+  if (finish.roof !== "timber-louver") return new Mesh(geo, new MeshStandardMaterial({ color: "#42464e", roughness: 0.84, metalness: 0.08, envMapIntensity: 0.75, side: FrontSide }));
   const map = timberLouverTexture();
   map.repeat.set(Math.max(4, Math.round(wx / 14)), Math.max(4, Math.round(wz / 10)));
-  return new Mesh(geo, new MeshLambertMaterial({ color: "#c4b4a0", map, side: FrontSide }));
+  return new Mesh(geo, new MeshStandardMaterial({ color: "#c4b4a0", map, roughness: 0.76, metalness: 0.0, envMapIntensity: 0.72, side: FrontSide }));
 }
 
 // 圓頂：中心一點＋同心圓環；頂點色由中央往牆邊漸暗（假 AO）

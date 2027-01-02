@@ -4,8 +4,9 @@
 // 座標系同 venues/taipei-dome.js：原點球場中心（本壘 [0, 53.5]、中外野 -z、一壘 +x），全高程已含 +0.45m 場地偏移。
 import {
   BoxGeometry, BufferAttribute, BufferGeometry, Color, DoubleSide, Float32BufferAttribute,
-  InstancedMesh, Mesh, MeshBasicMaterial, MeshLambertMaterial, Object3D
+  InstancedMesh, Mesh, MeshBasicMaterial, MeshLambertMaterial, MeshStandardMaterial, Object3D
 } from "three";
+import { applyWorldConcrete } from "./fx/triplanar.js";
 
 const CENTER = [0, 23.5];
 const LAYER_DETAIL = 4;
@@ -570,7 +571,7 @@ export function buildTaipeiDetails({ scene, venue }) {
   bowlGeo.setAttribute("color", new Float32BufferAttribute(g.bowl.col, 3));
   bowlGeo.setIndex(g.bowl.idx);
   bowlGeo.computeVertexNormals();
-  const bowlMesh = new Mesh(bowlGeo, new MeshLambertMaterial({ vertexColors: true, side: DoubleSide }));
+  const bowlMesh = new Mesh(bowlGeo, applyWorldConcrete(new MeshStandardMaterial({ vertexColors: true, roughness: 0.88, metalness: 0.02, envMapIntensity: 0.78, side: DoubleSide }), { strength: 0.08 }));
   bowlMesh.raycast = noRay;
   bowlMesh.frustumCulled = false;
   scene.add(bowlMesh);
@@ -584,7 +585,7 @@ export function buildTaipeiDetails({ scene, venue }) {
     aoCol[i * 3] = aoCol[i * 3 + 1] = aoCol[i * 3 + 2] = k;
   }
   aoBox.setAttribute("color", new BufferAttribute(aoCol, 3));
-  const aoMat = new MeshLambertMaterial({ vertexColors: true });
+  const aoMat = applyWorldConcrete(new MeshStandardMaterial({ vertexColors: true, roughness: 0.84, metalness: 0.04, envMapIntensity: 0.82 }), { strength: 0.12 });
 
   const meshes = [
     // 受光不透明建築主體（1 個 draw call）
@@ -606,8 +607,8 @@ export function buildTaipeiDetails({ scene, venue }) {
     makeInstanced(box, new MeshBasicMaterial({ color: "#5e1c26" }), g.ribbon),
     // 包廂暖色照明燈條
     makeInstanced(box, new MeshBasicMaterial({ color: "#ffe3b8", transparent: true, opacity: 0.65 }), g.warmGlow, LAYER_DETAIL),
-    // 全景深色玻璃（包廂窗＋標竿翼網）
-    makeInstanced(box, new MeshBasicMaterial({ color: "#1c2a3d", transparent: true, opacity: 0.52, depthWrite: false, side: DoubleSide }), g.glass, LAYER_DETAIL),
+    // 全景深色玻璃（包廂窗＋標竿翼網，改低粗糙 PBR 接住 PMREM 反光）
+    makeInstanced(box, new MeshStandardMaterial({ color: "#1c2a3d", roughness: 0.14, metalness: 0.18, transparent: true, opacity: 0.54, depthWrite: false, side: DoubleSide, envMapIntensity: 1.1 }), g.glass, LAYER_DETAIL),
     // B1 內野極淡安全護網
     makeInstanced(box, new MeshBasicMaterial({ color: "#14181e", transparent: true, opacity: 0.08, depthWrite: false, side: DoubleSide }), g.netMesh, LAYER_DETAIL)
   ];

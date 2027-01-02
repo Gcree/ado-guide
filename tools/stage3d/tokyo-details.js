@@ -7,7 +7,7 @@
 // 座標系同 venues/tokyo-dome.js：原點球場中心（本壘 [0, 53.5]、中外野 -z、一壘 +x），全數以 InstancedMesh 批次繪製。
 import {
   BoxGeometry, CylinderGeometry, DoubleSide, InstancedMesh,
-  MeshBasicMaterial, MeshLambertMaterial, Object3D
+  MeshBasicMaterial, MeshStandardMaterial, Object3D
 } from "three";
 
 const LAYER_DETAIL = 4;
@@ -217,16 +217,16 @@ export function buildTokyoDetails({ scene, venue }) {
   const g = collectTokyoDetails(venue);
   const box = new BoxGeometry(1, 1, 1);
   const batches = [
-    [box, new MeshLambertMaterial({ color: "#173c2a" }), g.greenPad, null],
-    [box, new MeshLambertMaterial({ color: "#151923" }), g.backscreen, null],
+    [box, new MeshStandardMaterial({ color: "#173c2a", roughness: 0.78, metalness: 0.02, envMapIntensity: 0.6 }), g.greenPad, null],
+    [box, new MeshStandardMaterial({ color: "#151923", roughness: 0.90, metalness: 0.04, envMapIntensity: 0.5 }), g.backscreen, null],
     [box, new MeshBasicMaterial({ color: "#f6cf33" }), g.yellow, null],
     [box, new MeshBasicMaterial({ color: "#f6cf33", transparent: true, opacity: 0.34, side: DoubleSide, depthWrite: false }), g.poleWing, LAYER_DETAIL],
-    [box, new MeshLambertMaterial({ color: "#8c93a0" }), g.fascia, null],
-    [box, new MeshLambertMaterial({ color: "#3b414d" }), g.suiteFrame, LAYER_DETAIL],
-    [box, new MeshBasicMaterial({ color: "#7aa4cc", transparent: true, opacity: 0.24, depthWrite: false }), g.suiteGlass, LAYER_DETAIL],
+    [box, new MeshStandardMaterial({ color: "#8c93a0", roughness: 0.84, metalness: 0.04, envMapIntensity: 0.8 }), g.fascia, null],
+    [box, new MeshStandardMaterial({ color: "#3b414d", roughness: 0.48, metalness: 0.48, envMapIntensity: 0.85 }), g.suiteFrame, LAYER_DETAIL],
+    [box, new MeshStandardMaterial({ color: "#7aa4cc", roughness: 0.12, metalness: 0.15, transparent: true, opacity: 0.28, depthWrite: false, envMapIntensity: 1.1 }), g.suiteGlass, LAYER_DETAIL],
     [box, new MeshBasicMaterial({ color: "#f6cf94", transparent: true, opacity: 0.42 }), g.suiteGlow, LAYER_DETAIL],
-    [box, new MeshLambertMaterial({ color: "#525864" }), g.concrete, LAYER_DETAIL],
-    [box, new MeshLambertMaterial({ color: "#222730" }), g.netPosts, LAYER_DETAIL]
+    [box, new MeshStandardMaterial({ color: "#525864", roughness: 0.86, metalness: 0.02, envMapIntensity: 0.8 }), g.concrete, LAYER_DETAIL],
+    [box, new MeshStandardMaterial({ color: "#222730", roughness: 0.46, metalness: 0.55, envMapIntensity: 0.85 }), g.netPosts, LAYER_DETAIL]
   ];
   for (const [geo, mat, mats, layer] of batches) {
     const m = makeInstanced(geo, mat, mats, layer);

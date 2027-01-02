@@ -867,7 +867,7 @@ main.col.venue-list-main {
 }
 
 .vh-cta:active {
-  transform: scale(.97);
+  transform: scale(var(--press-lg, .98));
 }
 
 .vh-cta:focus-visible {
@@ -1294,7 +1294,7 @@ main.col.venue-list-main {
 }
 
 .venue-card:active {
-  transform: scale(.98);
+  transform: scale(var(--press-lg, .98));
 }
 
 .venue-card-map {

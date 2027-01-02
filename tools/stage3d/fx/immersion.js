@@ -7,9 +7,9 @@
 //   6. 第一人稱手中手燈（First-Person Penlight）：座位開演時右下角自己手裡揮舞的發光手燈（掛在鏡頭空間、第 2 層不入轉播鏡頭）
 import {
   Group, Mesh, Points, BufferGeometry, InstancedBufferGeometry,
-  BufferAttribute, InstancedBufferAttribute, PlaneGeometry, CylinderGeometry,
+  BufferAttribute, InstancedBufferAttribute, PlaneGeometry, CylinderGeometry, LatheGeometry,
   ShaderMaterial, MeshStandardMaterial,
-  AdditiveBlending, DoubleSide, Color
+  AdditiveBlending, DoubleSide, Color, Vector2
 } from "three";
 import { FOG, GLOW, HDR_ADD } from "./common.js";
 
@@ -394,18 +394,18 @@ export function createImmersion({ scene, camera, U, st, front, trussY, zBack, ve
       root.add(backMesh);
     }
 
-    // ── 6. 第一人稱手中手燈（官方磨砂壓克力導光管＋內芯 LED＋頂部水晶蓋，掛在鏡頭右下角）──
+    // ── 6. 第一人稱手中手燈（磨砂聚碳酸酯燈管＋底部 LED＋圓頂，燈管一體成形 1 個 draw call，掛在鏡頭右下角）──
     myStick = new Group();
     myStick.visible = false;
     myStick.layers.set(2);
     const handle = new Mesh(
-      new CylinderGeometry(0.0165, 0.0145, 0.13, 14),
-      new MeshStandardMaterial({ color: "#121622", roughness: 0.48, metalness: 0.4 })
+      new CylinderGeometry(0.0165, 0.0145, 0.13, 24),
+      new MeshStandardMaterial({ color: "#121622", roughness: 0.55, metalness: 0.4 })
     );
     handle.position.y = 0.065;
     const collar = new Mesh(
-      new CylinderGeometry(0.0205, 0.0175, 0.022, 14),
-      new MeshStandardMaterial({ color: "#cbd5e1", roughness: 0.22, metalness: 0.88 })
+      new CylinderGeometry(0.0205, 0.0175, 0.022, 28),
+      new MeshStandardMaterial({ color: "#cbd5e1", roughness: 0.24, metalness: 0.88 })
     );
     collar.position.y = 0.134;
     const tubeU = { uStickCol: { value: new Color("#02b4f5") }, uBoost: { value: 0 }, uHdr: U.uHdr };
@@ -423,25 +423,47 @@ export function createImmersion({ scene, camera, U, st, front, trussY, zBack, ve
       fragmentShader: /* glsl */`
         varying vec2 vUv; varying vec3 vN; varying vec3 vV;
         uniform vec3 uStickCol; uniform float uBoost, uHdr;
+        float h21(vec2 p) { vec3 q = fract(p.xyx * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+        float frost(vec2 p) {
+          vec2 i = floor(p), f = p - i;
+          f = f * f * (3.0 - 2.0 * f);
+          return mix(mix(h21(i), h21(i + vec2(1.0, 0.0)), f.x), mix(h21(i + vec2(0.0, 1.0)), h21(i + vec2(1.0, 1.0)), f.x), f.y);
+        }
         void main() {
           float ndv = clamp(abs(dot(normalize(vN), normalize(vV))), 1e-4, 0.9999);
-          // 中心高亮 LED 導光芯＋外層磨砂壓克力飽和色＋菲涅爾玻璃反光邊
-          float core = pow(ndv, 2.8);
-          float rim = pow(1.0 - ndv, 2.6);
-          float grad = mix(1.15, 0.82, smoothstep(0.0, 1.0, vUv.y));
-          vec3 col = mix(uStickCol * 1.15, vec3(1.0), core * (0.42 + uBoost * 0.28)) * grad + mix(uStickCol, vec3(1.0), 0.5) * rim * 0.35;
+          float y = clamp(vUv.y, 0.0, 1.0);
+          // 底部 LED 熱點往上柔和擴散；管芯亮、邊緣一圈磨砂壓克力的菲涅爾光
+          float led = exp(-y * y * 42.0);
+          float grad = 0.80 + 0.32 * exp(-y * 2.6) + 0.20 * led;
+          float core = pow(max(ndv, 1e-4), 3.2);
+          float edge = pow(max(1.0 - ndv, 1e-4), 3.0);
+          // 約 0.7mm 的磨砂顆粒，小於一個像素就淡出，揮動時不閃
+          vec2 g = vUv * vec2(170.0, 330.0);
+          float grain = (frost(g) - 0.5) * 0.07 * (1.0 - smoothstep(0.6, 1.4, fwidth(g.y)));
+          float white = min(core * (0.40 + uBoost * 0.28) + led * ndv * 0.28, 0.92);
+          vec3 col = mix(uStickCol * mix(0.84, 1.14, ndv), vec3(1.0), white) * grad * (1.0 + grain)
+            + mix(uStickCol, vec3(1.0), 0.55) * edge * 0.42;
           float gain = mix(1.0, 1.38 + uBoost * 0.45, uHdr);
           gl_FragColor = vec4(col * gain, 1.0);
           #include <colorspace_fragment>
         }`
     });
     tubeMat.userData = { u: tubeU };
-    const tube = new Mesh(new CylinderGeometry(0.0185, 0.0175, 0.215, 16), tubeMat);
-    tube.position.y = 0.252;
-    const cap = new Mesh(new CylinderGeometry(0.013, 0.0185, 0.022, 16), tubeMat);
-    cap.position.y = 0.37;
+    // 燈管輪廓（公尺，y 從燈環上緣起算）：底部微收、往上略展開，最後收成圓頂
+    const TUBE_H = 0.236, R0 = 0.0175, R1 = 0.0188, DOME = 0.024;
+    const profile = [new Vector2(R0, 0), new Vector2(R0 + 0.0006, 0.03), new Vector2(R1 - 0.0002, 0.09), new Vector2(R1, 0.15)];
+    for (let i = 0; i <= 10; i++) {
+      const a = (i / 10) * Math.PI / 2;
+      profile.push(new Vector2(i === 10 ? 0 : R1 * Math.cos(a), TUBE_H - DOME + DOME * Math.sin(a)));
+    }
+    const tubeGeo = new LatheGeometry(profile, 28);
+    // LatheGeometry 的 v 是照點的編號分配；改成照實際高度，著色器的熱點才會落在對的位置
+    const tPos = tubeGeo.attributes.position, tUv = tubeGeo.attributes.uv;
+    for (let i = 0; i < tPos.count; i++) tUv.setY(i, tPos.getY(i) / TUBE_H);
+    const tube = new Mesh(tubeGeo, tubeMat);
+    tube.position.y = 0.1445;
     // 移除第一人稱平面加色光暈（手機上易形成霧塊與色帶），保留清晰的磨砂壓克力 LED 管體本身
-    myStick.add(handle, collar, tube, cap);
+    myStick.add(handle, collar, tube);
     myStick.traverse(o => { o.layers.set(2); o.renderOrder = 8; });
     camera.add(myStick);
 
@@ -558,7 +580,7 @@ export function createImmersion({ scene, camera, U, st, front, trussY, zBack, ve
       const raise = s.raise || 0;
       // 自然右手握持基準姿勢：手燈微微朝前傾（-Z 方向），隨拍子柔和上下輕揮
       let px = 0.23;
-      let py = -0.34 + sw * 0.016 + raise * 0.022;
+      let py = -0.305 + sw * 0.016 + raise * 0.022;
       let pz = -0.52 - sw * 0.008;
       let rx = -0.10 - sw * 0.11 - raise * 0.06;
       let ry = -0.08;

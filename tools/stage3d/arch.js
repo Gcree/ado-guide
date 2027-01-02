@@ -8,8 +8,9 @@
 // 全部用 InstancedMesh 批次繪製且關閉 raycast，確保不吃掉座位點擊事件、極少 draw call。
 import {
   BoxGeometry, PlaneGeometry, Group, InstancedMesh, Object3D,
-  MeshLambertMaterial, MeshBasicMaterial, FrontSide, Color, BufferAttribute
+  MeshStandardMaterial, MeshBasicMaterial, FrontSide, Color, BufferAttribute
 } from "three";
+import { applyWorldConcrete } from "./fx/triplanar.js";
 import { roofY as calcRoofY } from "./roof.js";
 import { collectBowl } from "./bowl.js";
 import { buildTaipeiDetails } from "./taipei-details.js";
@@ -1046,7 +1047,7 @@ const LAYER_DETAIL = 4;
 export function buildVenueArch({ scene, venue, prod, seats, zStage, big, ceilingGroup = null, bowl = null }) {
   const g = collectVenueArch({ venue, prod, seats, zStage, big, bowl });
   const box = new BoxGeometry(1, 1, 1);
-  // 露天棚頂面：正面朝下（-Y）並帶細微結構頂點色（內緣略亮、外緣受陰影壓暗），改用受光 MeshLambertMaterial 反應場燈與舞台反光
+  // 露天棚頂面：正面朝下（-Y）並帶細微結構頂點色（內緣略亮、外緣受陰影壓暗），改用受光 PBR 反應場燈與舞台反光
   const canopyGeo = new PlaneGeometry(1, 1, 2, 2);
   canopyGeo.rotateX(Math.PI / 2);
   {
@@ -1061,7 +1062,7 @@ export function buildVenueArch({ scene, venue, prod, seats, zStage, big, ceiling
     canopyGeo.setAttribute("color", new BufferAttribute(cc, 3));
   }
 
-  // 假的環境遮蔽：方塊下緣暗、上緣亮，用頂點色乘上 instanceColor
+  // 假的環境遮蔽：方塊下緣暗、上緣亮，用頂點色乘上 instanceColor，再以世界座標三平面清水模微紋理避免長牆貼圖拉伸
   const aoBox = new BoxGeometry(1, 1, 1);
   const aoPos = aoBox.attributes.position;
   const aoCol = new Float32Array(aoPos.count * 3);
@@ -1070,7 +1071,8 @@ export function buildVenueArch({ scene, venue, prod, seats, zStage, big, ceiling
     aoCol[i * 3] = aoCol[i * 3 + 1] = aoCol[i * 3 + 2] = k;
   }
   aoBox.setAttribute("color", new BufferAttribute(aoCol, 3));
-  const aoMat = new MeshLambertMaterial({ vertexColors: true });
+  // 建築結構採介電 PBR（roughness 0.86 / metalness 0.02）＋ 1:1 世界座標清水模微粒與 2.4m 模板縫，0 額外 draw call、長牆不拉伸
+  const aoMat = applyWorldConcrete(new MeshStandardMaterial({ vertexColors: true, roughness: 0.86, metalness: 0.02, envMapIntensity: 0.82 }));
 
   const meshes = [
     // 結構（不透明、受光）
@@ -1100,8 +1102,8 @@ export function buildVenueArch({ scene, venue, prod, seats, zStage, big, ceiling
       ["#0b0d12", g.vomTunnels],
       ["#ef4444", g.beacons]
     ]),
-    // 半透明
-    makeInstanced(box, new MeshBasicMaterial({ color: "#cfe0f2", transparent: true, opacity: 0.2, depthWrite: false }), g.glassPanels, LAYER_DETAIL),
+    // 半透明：看台前排玻璃護欄改用低粗糙度 Standard 材質以承接 PMREM 場館反射高光
+    makeInstanced(box, new MeshStandardMaterial({ color: "#cfe0f2", roughness: 0.14, metalness: 0.12, transparent: true, opacity: 0.22, depthWrite: false }), g.glassPanels, LAYER_DETAIL),
     makeInstanced(box, new MeshBasicMaterial({ color: "#38bdf8", transparent: true, opacity: 0.72 }), g.fohGlow)
   ];
   for (const m of meshes) if (m) scene.add(m);
@@ -1119,9 +1121,9 @@ export function buildVenueArch({ scene, venue, prod, seats, zStage, big, ceiling
     scene.add(ceilingGroup);
   }
   const cBatches = [
-    [box, new MeshLambertMaterial({ color: "#5a606c" }), g.trusses],
-    [canopyGeo, new MeshLambertMaterial({ color: "#505766", vertexColors: true, side: FrontSide }), g.canopies],
-    [box, new MeshLambertMaterial({ color: "#3a3f4a" }), g.canopyLips]
+    [box, new MeshStandardMaterial({ color: "#5a606c", roughness: 0.42, metalness: 0.65, envMapIntensity: 0.9 }), g.trusses],
+    [canopyGeo, new MeshStandardMaterial({ color: "#505766", vertexColors: true, roughness: 0.68, metalness: 0.14, envMapIntensity: 0.8, side: FrontSide }), g.canopies],
+    [box, new MeshStandardMaterial({ color: "#3a3f4a", roughness: 0.46, metalness: 0.55, envMapIntensity: 0.85 }), g.canopyLips]
   ];
   for (const [geo, mat, mats] of cBatches) {
     const m = makeInstanced(geo, mat, mats, LAYER_DETAIL);
@@ -1139,11 +1141,11 @@ export function buildVenueArch({ scene, venue, prod, seats, zStage, big, ceiling
   } else if (venue.id === "nissan-stadium") {
     buildNissanDetails({ scene, venue });
   } else if (venue.id === "ariake-arena") {
-    buildAriakeDetails({ scene });
+    buildAriakeDetails({ scene, ceilingGroup });
   } else if (venue.id === "asue-arena-osaka") {
-    buildAsueDetails({ scene });
+    buildAsueDetails({ scene, ceilingGroup });
   } else if (venue.id === "port-messe-nagoya") {
-    buildNagoyaDetails({ scene });
+    buildNagoyaDetails({ scene, ceilingGroup });
   }
 
   return { ceilingGroup, stripsMat: stripsMesh ? stripsMat : null, exitMat: exitMesh ? exitMat : null };

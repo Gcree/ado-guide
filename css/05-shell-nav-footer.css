@@ -212,7 +212,7 @@ body,
 }
 
 .bar-nav-link:active {
-  transform: scale(.96);
+  transform: scale(var(--press-sm, .94));
 }
 
 .bar-nav-link:focus-visible {
@@ -447,7 +447,7 @@ body,
 
 .bar-btn:active:not(:disabled) {
   background: var(--fill-press);
-  transform: scale(.94);
+  transform: scale(var(--press-sm, .94));
 }
 
 .bar-btn:disabled {
@@ -864,7 +864,7 @@ body,
 
 .field-clear:active {
   background: var(--fill-press);
-  transform: scale(.92);
+  transform: scale(var(--press-sm, .94));
 }
 
 .field-clear:focus-visible {
@@ -1208,7 +1208,7 @@ html[lang="ja"] .hero #heroH {
 
 .qs-more:active {
   background: var(--row-press);
-  transform: scale(.985);
+  transform: scale(var(--press-lg, .98));
 }
 
 .qs-more:focus-visible {
@@ -1540,7 +1540,7 @@ html[lang="ja"] .hero #heroH {
 }
 
 .glass-go:active {
-  transform: scale(.96);
+  transform: scale(var(--press-sm, .94));
 }
 
 .glass-go:focus-visible {
@@ -1722,7 +1722,7 @@ html[lang="ja"] .hero #heroH {
 }
 
 .shelf .card:active .thumb {
-  transform: scale(.97);
+  transform: scale(var(--press-lg, .98));
   filter: brightness(.9);
 }
 
@@ -1917,7 +1917,7 @@ html[lang="ja"] .hero #heroH {
 }
 
 .latest-wall .card:active .lw-sleeve {
-  transform: scale(.97);
+  transform: scale(var(--press-lg, .98));
 }
 
 .latest-wall .card:focus-visible .lw-sleeve {
@@ -2111,7 +2111,7 @@ html[lang="ja"] .hero #heroH {
 
 .round-btn:active:not(:disabled)>span {
   background: var(--fill-press);
-  transform: scale(.88);
+  transform: scale(var(--press-sm, .94));
 }
 
 .round-btn:focus-visible>span {
@@ -2253,7 +2253,7 @@ html[lang="ja"] .hero #heroH {
 
 .chip.sm:active:not(:disabled) {
   background: var(--fill-press);
-  transform: scale(.96);
+  transform: scale(var(--press-sm, .94));
 }
 
 .chip.sm:focus-visible {
@@ -2293,7 +2293,7 @@ html[lang="ja"] .hero #heroH {
 }
 
 .chip:active:not(:disabled)>span {
-  transform: scale(.95);
+  transform: scale(var(--press-sm, .94));
 }
 
 .chip:active:not(:disabled):not([aria-pressed="true"])>span {
@@ -2376,7 +2376,7 @@ html[lang="ja"] .hero #heroH {
 }
 
 .sub-chip:active>span {
-  transform: scale(.96);
+  transform: scale(var(--press-sm, .94));
 }
 
 .sub-chip[aria-pressed="true"]>span {
@@ -2474,7 +2474,7 @@ html[lang="ja"] .hero #heroH {
 
 .pill-btn:active:not(:disabled) {
   background: var(--fill-press);
-  transform: scale(.97);
+  transform: scale(var(--press-lg, .98));
 }
 
 .pill-btn:disabled {
@@ -2726,7 +2726,7 @@ html[lang="ja"] .hero #heroH {
 
 .setlist-btn:active {
   background: var(--fill-press);
-  transform: scale(.92);
+  transform: scale(var(--press-sm, .94));
 }
 
 .setlist-btn[aria-pressed="true"] {
@@ -2818,7 +2818,7 @@ html[lang="ja"] .hero #heroH {
 
 .text-link-btn:active {
   background: var(--card-press);
-  transform: scale(.96);
+  transform: scale(var(--press-sm, .94));
 }
 
 .text-link-btn:focus-visible {

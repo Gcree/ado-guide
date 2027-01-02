@@ -71,6 +71,8 @@
   function waveLine(box, cv) {
     const H = 12, PITCH = 5, BAR = 2, ctx = cv.getContext("2d");
     let x = 0, w = 0, tx = 0, tw = 0, vx = 0, vw = 0, amp = 0, energy = 0, hot = false, phase = 0, live = false, raf = 0, last = 0, W = 0, top = null;
+    let hoverC = "", pvC = "", carryC = "", tintUntil = 0;
+    const KEY = "ado-wave";
     function draw() {
       const dpr = Math.min(3, window.devicePixelRatio || 1), nw = box.clientWidth;
       if (nw !== W || cv.width !== Math.round(nw * dpr)) {
@@ -107,17 +109,55 @@
       amp += (.78 + .22 * energy - amp) * (1 - Math.exp(-dt * 14));
       phase += dt * 7.5 * energy;
       draw();
-      const still = !hot && energy < .03 && Math.abs(tx - x) < .1 && Math.abs(vx) < .5 && Math.abs(tw - w) < .1 && Math.abs(amp - .78) < .012;
+      const still = !hot && energy < .03 && Math.abs(tx - x) < .1 && Math.abs(vx) < .5 && Math.abs(tw - w) < .1 && Math.abs(amp - .78) < .012 && now > tintUntil;
       if (still || !cv.offsetParent || document.hidden) last = 0; else raf = requestAnimationFrame(step);
     }
     const wake = () => { if (!raf) raf = requestAnimationFrame(step); };
     function to(cx, width, bottom, hover) {
       // 只有滑鼠移進來、換項、移開才滑動；進頁、字型載入、視窗縮放直接就位畫一次（升起的動畫在 css/14-waveform.css）
-      const glide = hover || hot || raf;
+      const from = live ? null : carried();
+      if (from) { live = true; cv.classList.add("is-carried"); x = from.x; w = from.w; amp = .78; }
+      const glide = hover || hot || raf || (from && Math.abs(from.x - cx) > 2);
       tx = cx; tw = width; hot = hover;
       if (top !== bottom) { top = bottom; cv.style.top = `${bottom - H + 1}px`; }
       if (reduce() || !live || !glide) { live = true; x = tx; w = tw; vx = vw = 0; amp = .78; draw(); return; }
       wake();
+    }
+    // 手燈色：滑過或聚焦一首歌、正在試聽時，波形染成那首的手燈色（歌曲格子上的 --glow）；淺色模式由 --wv-mix 調深
+    function tint() {
+      const c = hoverC || pvC || carryC, v = c ? `color-mix(in srgb, ${c} var(--wv-mix), var(--text))` : "";
+      if (cv.style.getPropertyValue("--wave-c") === v) return;
+      if (v) cv.style.setProperty("--wave-c", v); else cv.style.removeProperty("--wave-c");
+      if (!live) return;
+      if (reduce()) { draw(); return; }
+      tintUntil = performance.now() + 480;
+      wake();
+    }
+    const glowAt = e => {
+      const el = e.target && e.target.closest && e.target.closest('li[style*="--glow"], a[style*="--glow"]');
+      return el ? el.style.getPropertyValue("--glow").trim() : "";
+    };
+    const onPoint = e => { const c = glowAt(e); if (c !== hoverC) { hoverC = c; tint(); } };
+    document.addEventListener("pointerover", onPoint, { passive: true });
+    document.addEventListener("focusin", onPoint);
+    addEventListener("ado-preview", e => { pvC = (e.detail && e.detail.c) || ""; tint(); });
+    // 跨頁接續：離開時記下波峰位置（離畫面右緣多遠，導覽靠右對齊）和歌的顏色，下一頁從那裡滑過來、顏色慢慢退回品牌藍
+    addEventListener("pagehide", () => {
+      const song = document.body.classList.contains("on-song") && document.getElementById("song");
+      const c = hoverC || pvC || (song ? song.style.getPropertyValue("--song-c1").trim() : "");
+      const seen = live && cv.offsetParent;
+      try { sessionStorage.setItem(KEY, JSON.stringify({ r: seen ? innerWidth - box.getBoundingClientRect().left - x : null, w, c, at: Date.now() })); } catch (e) {}
+    });
+    function carried() {
+      let st = null;
+      try { st = JSON.parse(sessionStorage.getItem(KEY) || "null"); sessionStorage.removeItem(KEY); } catch (e) {}
+      if (!st || reduce() || !(Date.now() - st.at < 8000)) return null;
+      if (st.c) {
+        carryC = st.c;
+        cv.style.transition = "none"; tint(); void getComputedStyle(cv).color; cv.style.transition = "";
+        setTimeout(() => { carryC = ""; tint(); }, 700);
+      }
+      return st.r != null && st.w > 0 ? { x: innerWidth - st.r - box.getBoundingClientRect().left, w: st.w } : null;
     }
     const repaint = () => { if (live) draw(); };
     new MutationObserver(repaint).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme", "class"] });
@@ -176,6 +216,7 @@
     if (follow && window.matchMedia && matchMedia("(hover: hover)").matches) {
       items().forEach(el => el.addEventListener("pointerenter", () => { hovered = el; schedule(); }));
       box.addEventListener("pointerleave", () => { hovered = null; schedule(); });
+      addEventListener("pageshow", e => { if (e.persisted) { hovered = null; schedule(); } });
     }
     box._seg = { place: schedule };
     place();
@@ -374,6 +415,20 @@
       el.classList.add("wv-pre");
       io.observe(el);
     });
+  }
+
+  // 完成時刻：一道波形從 el 上緣中間往兩側展開一次（清單全勾、推薦練習全練過）；樣式在 css/14-waveform.css
+  function burst(el) {
+    if (!hasWin || !el || reduce()) return;
+    const r = el.getBoundingClientRect();
+    if (!r.width) return;
+    const b = document.createElement("span");
+    b.className = "wv-burst";
+    b.setAttribute("aria-hidden", "true");
+    // 上緣捲到頂欄後面時，改放在看得到的地方
+    b.style.cssText = `left:${r.left + scrollX}px;width:${r.width}px;top:${Math.max(r.top, 96) + scrollY}px`;
+    document.body.appendChild(b);
+    setTimeout(() => b.remove(), 1750);
   }
 
   // 全套 16-bit 像素游標互動特效（只在電腦滑鼠、未開減少動態效果時啟用）
@@ -712,5 +767,5 @@
     else cursorFx();
   }
 
-  return { SPRING, reduce, pop, countTo, done, announce, seg, reveal, enter, smooth, heads, waves, cursorFx, rosePetals: cursorFx };
+  return { SPRING, reduce, pop, countTo, done, announce, seg, reveal, enter, smooth, heads, waves, burst, cursorFx, rosePetals: cursorFx };
 });

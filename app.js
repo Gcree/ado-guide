@@ -1237,6 +1237,12 @@
       const n = songs.filter(s => plays[s.id]).length;
       progT.textContent = n === N ? T("{0} 首都練過了", N) : T("練過 {0}／{1} 首", n, N);
       picks.forEach((a, k) => a.classList.toggle("is-played", !!plays[songs[k].id]));
+      // 全部練過的那一次，進度上方展開一道波形；記在這台裝置，只慶祝一次
+      if (n < N) store.set("starter-done", null);
+      else if (!store.get("starter-done")) {
+        store.set("starter-done", "1");
+        if (MICRO && MICRO.burst) setTimeout(() => MICRO.burst(picksEl.parentElement), 900);
+      }
       if (shown >= 0) { const k = shown; shown = -2; caption(k, true); }
     }
 

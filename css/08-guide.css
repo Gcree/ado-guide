@@ -287,7 +287,7 @@ main.col.tour-main.guide-main {
 }
 
 .vh-arrow:active {
-  transform: scale(.92);
+  transform: scale(var(--press-sm, .94));
 }
 
 .vh-arrow:focus-visible {
@@ -1602,7 +1602,7 @@ html[lang="ja"] .on-guide .ge-title {
 }
 
 .on-guide .guide-check-reset:active {
-  transform: scale(.95);
+  transform: scale(var(--press-sm, .94));
 }
 
 .on-guide .guide-check-reset:focus-visible {

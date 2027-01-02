@@ -5,7 +5,7 @@
 // 全數以 InstancedMesh 批次繪製並關閉 raycast，確保 0 座位碰撞與 0 視線遮擋。
 import {
   BoxGeometry, InstancedMesh,
-  MeshBasicMaterial, MeshLambertMaterial, Object3D
+  MeshBasicMaterial, MeshStandardMaterial, Object3D
 } from "three";
 
 const LAYER_DETAIL = 4;
@@ -33,13 +33,14 @@ function makeInstanced(geo, mat, mats, layer) {
 // ── 1. 有明競技場（Ariake Arena）────────────────────────────────────────────
 export function collectAriakeDetails() {
   const out = {
-    bezel: [],      // リボンビジョン黑色外框＋黑化天花貓道與吊燈殼體
+    bezel: [],      // リボンビジョン黑色外框（2F／3F／4F 掛在看台前緣，俯瞰保留）
+    catwalk: [],    // 黑化天花貓道與吊燈殼體（掛在 ceilingGroup，俯瞰時隨屋頂一起隱藏不切過場館中央）
     ribbon: [],     // 全周型 LED リボンビジョン冷藍光帶
     cedar: [],      // 上層外周國產杉木垂直格柵（呼應杉木百葉天花）
     vipFrame: [],   // 3F 兩側 VIP 玻璃包廂窗框與隔間立柱
     vipGlass: [],   // 3F VIP 包廂深色玻璃面
     vipGlow: [],    // 3F VIP 包廂暖白室內微光
-    lightGlow: []   // 黑化貓道下方高出力 LED 吊掛照明發光條
+    lightGlow: []   // 黑化貓道下方高出力 LED 吊掛照明發光條（掛在 ceilingGroup）
   };
 
   // 全周型リボンビジョン（緊貼各層第 1 排腳底下方，絕不遮擋任何座位視線）
@@ -79,36 +80,38 @@ export function collectAriakeDetails() {
     }
   }
 
-  // 黑化天花貓道＋高出力 LED 吊掛照明（緊貼 23m 內凹杉木屋頂下方 y = 22.85m，呈現官方論文強調的黑化天花視覺）
+  // 黑化天花貓道＋高出力 LED 吊掛照明（緊貼 23m 內凹杉木屋頂下方 y = 22.85m，裝進 ceilingGroup，俯瞰時不懸空切過搖滾區）
   for (const cx of [-15, 15]) {
-    pushBox(out.bezel, cx, 22.95, 2, 0, 1.0, 0.34, 62.0);
+    pushBox(out.catwalk, cx, 22.95, 2, 0, 1.0, 0.34, 62.0);
     for (let z = -26; z <= 30; z += 8) {
-      pushBox(out.bezel, cx, 22.60, z, 0, 1.35, 0.24, 0.72);
+      pushBox(out.catwalk, cx, 22.60, z, 0, 1.35, 0.24, 0.72);
       pushBox(out.lightGlow, cx, 22.45, z, 0, 1.10, 0.10, 0.46);
     }
   }
   for (const cz of [-22, 26]) {
-    pushBox(out.bezel, 0, 23.0, cz, 0, 31.0, 0.32, 0.85);
+    pushBox(out.catwalk, 0, 23.0, cz, 0, 31.0, 0.32, 0.85);
   }
 
   return out;
 }
 
-export function buildAriakeDetails({ scene }) {
+export function buildAriakeDetails({ scene, ceilingGroup = null }) {
   const g = collectAriakeDetails();
   const box = new BoxGeometry(1, 1, 1);
+  const ceil = ceilingGroup || scene;
   const batches = [
-    [box, new MeshLambertMaterial({ color: "#181b22" }), g.bezel, LAYER_DETAIL],
-    [box, new MeshBasicMaterial({ color: "#2563a8" }), g.ribbon, null],
-    [box, new MeshLambertMaterial({ color: "#8c6744" }), g.cedar, LAYER_DETAIL],
-    [box, new MeshLambertMaterial({ color: "#3b414e" }), g.vipFrame, LAYER_DETAIL],
-    [box, new MeshBasicMaterial({ color: "#7aa6d4", transparent: true, opacity: 0.24, depthWrite: false }), g.vipGlass, LAYER_DETAIL],
-    [box, new MeshBasicMaterial({ color: "#f6d49b", transparent: true, opacity: 0.42 }), g.vipGlow, LAYER_DETAIL],
-    [box, new MeshBasicMaterial({ color: "#eef6ff", transparent: true, opacity: 0.82 }), g.lightGlow, LAYER_DETAIL]
+    [scene, box, new MeshStandardMaterial({ color: "#181b22", roughness: 0.46, metalness: 0.55, envMapIntensity: 0.85 }), g.bezel, LAYER_DETAIL],
+    [ceil, box, new MeshStandardMaterial({ color: "#181b22", roughness: 0.46, metalness: 0.55, envMapIntensity: 0.85 }), g.catwalk, LAYER_DETAIL],
+    [scene, box, new MeshBasicMaterial({ color: "#2563a8" }), g.ribbon, null],
+    [scene, box, new MeshStandardMaterial({ color: "#8c6744", roughness: 0.76, metalness: 0.0, envMapIntensity: 0.7 }), g.cedar, LAYER_DETAIL],
+    [scene, box, new MeshStandardMaterial({ color: "#3b414e", roughness: 0.48, metalness: 0.48, envMapIntensity: 0.85 }), g.vipFrame, LAYER_DETAIL],
+    [scene, box, new MeshStandardMaterial({ color: "#7aa6d4", roughness: 0.12, metalness: 0.15, transparent: true, opacity: 0.28, depthWrite: false, envMapIntensity: 1.1 }), g.vipGlass, LAYER_DETAIL],
+    [scene, box, new MeshBasicMaterial({ color: "#f6d49b", transparent: true, opacity: 0.42 }), g.vipGlow, LAYER_DETAIL],
+    [ceil, box, new MeshBasicMaterial({ color: "#eef6ff", transparent: true, opacity: 0.82 }), g.lightGlow, LAYER_DETAIL]
   ];
-  for (const [geo, mat, mats, layer] of batches) {
+  for (const [parent, geo, mat, mats, layer] of batches) {
     const m = makeInstanced(geo, mat, mats, layer);
-    if (m) scene.add(m);
+    if (m) parent.add(m);
   }
   return g;
 }
@@ -171,21 +174,22 @@ export function collectAsueDetails() {
   return out;
 }
 
-export function buildAsueDetails({ scene }) {
+export function buildAsueDetails({ scene, ceilingGroup = null }) {
   const g = collectAsueDetails();
   const box = new BoxGeometry(1, 1, 1);
+  const ceil = ceilingGroup || scene;
   const batches = [
-    [box, new MeshLambertMaterial({ color: "#2b303a" }), g.catwalk, LAYER_DETAIL],
-    [box, new MeshBasicMaterial({ color: "#e6f2ff", transparent: true, opacity: 0.78 }), g.lightGlow, LAYER_DETAIL],
-    [box, new MeshLambertMaterial({ color: "#6a717e" }), g.concrete, LAYER_DETAIL],
-    [box, new MeshLambertMaterial({ color: "#232833" }), g.boardFrame, LAYER_DETAIL],
-    [box, new MeshBasicMaterial({ color: "#1c3352" }), g.boardFace, LAYER_DETAIL],
-    [box, new MeshBasicMaterial({ color: "#7aa6d4", transparent: true, opacity: 0.24, depthWrite: false }), g.vipGlass, LAYER_DETAIL],
-    [box, new MeshBasicMaterial({ color: "#f6d49b", transparent: true, opacity: 0.42 }), g.vipGlow, LAYER_DETAIL]
+    [ceil, box, new MeshStandardMaterial({ color: "#2b303a", roughness: 0.44, metalness: 0.58, envMapIntensity: 0.88 }), g.catwalk, LAYER_DETAIL],
+    [ceil, box, new MeshBasicMaterial({ color: "#e6f2ff", transparent: true, opacity: 0.78 }), g.lightGlow, LAYER_DETAIL],
+    [scene, box, new MeshStandardMaterial({ color: "#6a717e", roughness: 0.86, metalness: 0.02, envMapIntensity: 0.8 }), g.concrete, LAYER_DETAIL],
+    [scene, box, new MeshStandardMaterial({ color: "#232833", roughness: 0.46, metalness: 0.52, envMapIntensity: 0.85 }), g.boardFrame, LAYER_DETAIL],
+    [scene, box, new MeshBasicMaterial({ color: "#1c3352" }), g.boardFace, LAYER_DETAIL],
+    [scene, box, new MeshStandardMaterial({ color: "#7aa6d4", roughness: 0.12, metalness: 0.15, transparent: true, opacity: 0.28, depthWrite: false, envMapIntensity: 1.1 }), g.vipGlass, LAYER_DETAIL],
+    [scene, box, new MeshBasicMaterial({ color: "#f6d49b", transparent: true, opacity: 0.42 }), g.vipGlow, LAYER_DETAIL]
   ];
-  for (const [geo, mat, mats, layer] of batches) {
+  for (const [parent, geo, mat, mats, layer] of batches) {
     const m = makeInstanced(geo, mat, mats, layer);
-    if (m) scene.add(m);
+    if (m) parent.add(m);
   }
   return g;
 }
@@ -242,20 +246,21 @@ export function collectNagoyaDetails() {
   return out;
 }
 
-export function buildNagoyaDetails({ scene }) {
+export function buildNagoyaDetails({ scene, ceilingGroup = null }) {
   const g = collectNagoyaDetails();
   const box = new BoxGeometry(1, 1, 1);
+  const ceil = ceilingGroup || scene;
   const batches = [
-    [box, new MeshLambertMaterial({ color: "#3a404c" }), g.steel, LAYER_DETAIL],
-    [box, new MeshBasicMaterial({ color: "#ebf4ff", transparent: true, opacity: 0.72 }), g.lightGlow, LAYER_DETAIL],
-    [box, new MeshLambertMaterial({ color: "#9c744c" }), g.cedar, LAYER_DETAIL],
-    [box, new MeshBasicMaterial({ color: "#0b0d12" }), g.doorDark, LAYER_DETAIL],
-    [box, new MeshBasicMaterial({ color: "#f6d79c", transparent: true, opacity: 0.65 }), g.doorGlow, LAYER_DETAIL],
-    [box, new MeshLambertMaterial({ color: "#11141b" }), g.blackDrape, null]
+    [scene, box, new MeshStandardMaterial({ color: "#3a404c", roughness: 0.44, metalness: 0.62, envMapIntensity: 0.88 }), g.steel, LAYER_DETAIL],
+    [ceil, box, new MeshBasicMaterial({ color: "#ebf4ff", transparent: true, opacity: 0.72 }), g.lightGlow, LAYER_DETAIL],
+    [scene, box, new MeshStandardMaterial({ color: "#9c744c", roughness: 0.76, metalness: 0.0, envMapIntensity: 0.7 }), g.cedar, LAYER_DETAIL],
+    [scene, box, new MeshBasicMaterial({ color: "#0b0d12" }), g.doorDark, LAYER_DETAIL],
+    [scene, box, new MeshBasicMaterial({ color: "#f6d79c", transparent: true, opacity: 0.65 }), g.doorGlow, LAYER_DETAIL],
+    [scene, box, new MeshStandardMaterial({ color: "#11141b", roughness: 0.94, metalness: 0.0, envMapIntensity: 0.4 }), g.blackDrape, null]
   ];
-  for (const [geo, mat, mats, layer] of batches) {
+  for (const [parent, geo, mat, mats, layer] of batches) {
     const m = makeInstanced(geo, mat, mats, layer);
-    if (m) scene.add(m);
+    if (m) parent.add(m);
   }
   return g;
 }

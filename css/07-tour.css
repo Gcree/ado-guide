@@ -912,7 +912,7 @@ main.col.tour-main.tour-page {
 }
 
 .tl-play:active {
-  transform: scale(.96);
+  transform: scale(var(--press-sm, .94));
 }
 
 .tl-play:focus-visible {
@@ -1279,7 +1279,7 @@ main.col.tour-main.tour-page {
 }
 
 .wu-play:active {
-  transform: scale(.96);
+  transform: scale(var(--press-sm, .94));
 }
 
 .wu-play:focus-visible {
@@ -2195,7 +2195,7 @@ main.col.tour-main.tour-page {
 }
 
 .ps-flip:active {
-  transform: scale(.94);
+  transform: scale(var(--press-sm, .94));
 }
 
 .ps-flip:focus-visible {
@@ -2313,7 +2313,7 @@ main.col.tour-main.tour-page {
 }
 
 .ps-setbtn:active {
-  transform: scale(.97);
+  transform: scale(var(--press-lg, .98));
 }
 
 .ps-setbtn:focus-visible {
@@ -2386,7 +2386,7 @@ main.col.tour-main.tour-page {
 }
 
 .tour-venue-3d:active {
-  transform: scale(.97);
+  transform: scale(var(--press-lg, .98));
 }
 
 .tour-venue-3d:focus-visible {
@@ -2716,7 +2716,7 @@ main.col.tour-main.tour-page {
 }
 
 .tsd-close:active {
-  transform: scale(.94);
+  transform: scale(var(--press-sm, .94));
 }
 
 .tsd-close:focus-visible {
@@ -2892,7 +2892,7 @@ main.col.tour-main.tour-page {
 }
 
 .tsd-reveal:active {
-  transform: scale(.98);
+  transform: scale(var(--press-lg, .98));
 }
 
 .tsd-reveal:focus-visible {
@@ -2936,7 +2936,7 @@ main.col.tour-main.tour-page {
 }
 
 .tsd-keep:active {
-  transform: scale(.98);
+  transform: scale(var(--press-lg, .98));
 }
 
 .tsd-keep:focus-visible {
@@ -3192,7 +3192,7 @@ a.tsd-row:focus-visible {
 }
 
 .tour-cal-link:active {
-  transform: scale(.96);
+  transform: scale(var(--press-sm, .94));
 }
 
 .tour-cal-link:focus-visible {
@@ -3391,7 +3391,7 @@ details[open] > summary .tour-day-reveal svg {
 }
 
 .tn-link:active {
-  transform: scale(.97);
+  transform: scale(var(--press-lg, .98));
 }
 
 .tn-link:focus-visible {
@@ -3479,7 +3479,7 @@ details[open] > summary .tour-day-reveal svg {
 }
 
 .tour-older > summary:active {
-  transform: scale(.97);
+  transform: scale(var(--press-lg, .98));
 }
 
 .tour-older > summary:focus-visible {
@@ -3555,7 +3555,7 @@ details[open] > summary .tour-day-reveal svg {
 }
 
 .tour-page .tile-a:active .cover {
-  transform: scale(.97);
+  transform: scale(var(--press-lg, .98));
 }
 
 .tour-page .tile-a:focus-visible .cover {

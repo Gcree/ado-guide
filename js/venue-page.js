@@ -1096,6 +1096,11 @@
     app.classList.remove("is-3d");
     if ($("venueCtxLost")) $("venueCtxLost").hidden = true;
   }
+  // 從歌曲頁過來：載入中的波形沿用那首的手燈色（js/micro.js 離開時記的）
+  try {
+    var wv = JSON.parse(sessionStorage.getItem("ado-wave") || "null");
+    if (wv && wv.c && Date.now() - wv.at < 8000) $("venueLoading").style.setProperty("--wv-c", wv.c);
+  } catch (e) {}
   $("venueOpen3d").addEventListener("click", load3d);
   if ($("venueCtxReload")) $("venueCtxReload").addEventListener("click", function () { dispose3d(); load3d(); });
   if ($("venueCtx2d")) $("venueCtx2d").addEventListener("click", function () { dispose3d(); show2d(T.noGl, true); openMap(); });

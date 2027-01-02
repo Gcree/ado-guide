@@ -263,7 +263,7 @@ html[data-page="home"] .home {
 }
 
 a.home-link:active {
-  transform: scale(.985);
+  transform: scale(var(--press-lg, .98));
 }
 
 a.home-link:focus-visible {
@@ -610,7 +610,7 @@ a.home-link:focus-visible {
 }
 
 .hl-dl:active {
-  transform: scale(.96);
+  transform: scale(var(--press-sm, .94));
 }
 
 .hl-dl:focus-visible {
@@ -1731,7 +1731,7 @@ a.home-link:focus-visible {
 }
 
 .hnc-btn:active {
-  transform: scale(.93);
+  transform: scale(var(--press-sm, .94));
 }
 
 .hnc-btn:focus-visible {
@@ -2087,7 +2087,7 @@ html[data-page="home"] .faq,
 }
 
 .faq-ask:active {
-  transform: scale(.96);
+  transform: scale(var(--press-sm, .94));
 }
 
 .faq-ask:focus-visible {

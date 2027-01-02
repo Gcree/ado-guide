@@ -187,7 +187,7 @@
     });
     cancelAnimationFrame(raf);
     raf = requestAnimationFrame(tick);
-    try { window.dispatchEvent(new CustomEvent("ado-preview", { detail: { id: d.id } })); } catch (e) {}
+    try { window.dispatchEvent(new CustomEvent("ado-preview", { detail: { id: d.id, c: d.c || "" } })); } catch (e) {}
   }
 
   function stop() {
@@ -204,6 +204,7 @@
     }
     setPressed();
     if (had || isOn()) hide();
+    if (had) { try { window.dispatchEvent(new CustomEvent("ado-preview", { detail: { id: null, c: "" } })); } catch (e) {} }
   }
 
   // 播完：計時停在 00:15，試聽條往下淡出

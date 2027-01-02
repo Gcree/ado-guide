@@ -60,7 +60,7 @@ export function createBeams(parent, U, counts, { scale = 1, tier = 2, reduce = f
       attribute vec4 aGeom; attribute vec3 aCol; attribute vec2 aDyn; attribute vec3 aGobo;
       uniform float uSpread;
       varying float vT; varying vec3 vN; varying vec3 vV; varying float vD; varying vec3 vAxis;
-      varying vec3 vCol; varying float vI; varying float vAng; varying vec3 vW; varying vec3 vGobo;
+      varying vec3 vCol; varying float vI; varying float vAng; varying vec3 vW; varying vec3 vGobo; varying float vTau;
       void main() {
         if (aDyn.y * aGeom.w < 0.004) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
         float t = -position.y, len = aDyn.x;
@@ -70,6 +70,7 @@ export function createBeams(parent, U, counts, { scale = 1, tier = 2, reduce = f
         vec4 mv = viewMatrix * w;
         mat3 nm = mat3(viewMatrix) * mat3(modelMatrix) * mat3(instanceMatrix);
         vT = t;
+        vTau = 0.018 * t * len;                                       // 光學深度：霧的消光係數 × 離燈口的公尺數
         vN = nm * normalize(vec3(normal.x, slope, normal.z));
         vAxis = nm * vec3(0.0, -1.0, 0.0);
         vV = -mv.xyz;
@@ -81,7 +82,7 @@ export function createBeams(parent, U, counts, { scale = 1, tier = 2, reduce = f
       }`,
     fragmentShader: /* glsl */`
       varying float vT; varying vec3 vN; varying vec3 vV; varying float vD; varying vec3 vAxis;
-      varying vec3 vCol; varying float vI; varying float vAng; varying vec3 vW; varying vec3 vGobo;
+      varying vec3 vCol; varying float vI; varying float vAng; varying vec3 vW; varying vec3 vGobo; varying float vTau;
       uniform float uTime, uTier, uSpread, uGobo, uSpin, uPrism, uFloorY, uHdr;
       ${FOG}
       ${BEAM_GLSL}
@@ -95,15 +96,19 @@ export function createBeams(parent, U, counts, { scale = 1, tier = 2, reduce = f
         float c = dot(A, V);
         float ndv = max(dot(normalize(vN), V), 1e-4);
         // 雙層輪廓：窄光束（uSpread < 0.65，如 Sharpy 剃刀光）收緊外暈並拉高白熱核心銳利度
-        float razorK = smoothstep(0.68, 0.36, uSpread);
-        float sheath = pow(ndv, mix(1.45, 1.85, razorK));
-        float core = pow(ndv, mix(4.6, 5.8, razorK));
-        float profile = sheath * mix(0.56, 0.34, razorK) + core * mix(0.92, 1.38, razorK);
-        // 燈口出光熱點（throat）＋距離反平方衰減＋柔切地板
-        float throat = 1.0 + 1.35 * exp(-vT * 14.0);
-        float fall = (1.0 - smoothstep(0.76, 1.0, vT)) * smoothstep(0.0, 0.014, vT) * throat / (1.0 + vT * vT * 2.2);
+        float razorK = 1.0 - smoothstep(0.36, 0.68, uSpread);
+        // 外暈往邊緣緩緩化開、核心收細：三四束交錯時疊起來仍是空氣感的薄光，不會變成實心白棍
+        float sheath = pow(ndv, mix(1.8, 2.15, razorK));
+        float core = pow(ndv, mix(6.2, 8.0, razorK));
+        float profile = sheath * mix(0.46, 0.28, razorK) + core * mix(0.94, 1.36, razorK);
+        // 燈口出光熱點（throat）＋光束擴散衰減＋Beer-Lambert 霧氣消光＋柔切地板
+        // 遠端變暗主要交給消光（跟實際公尺數有關），擴散項放輕，半空中的光柱才不會被扣兩次
+        float throat = 1.1 + 1.25 * exp(-vT * 14.0);
+        float fall = (1.0 - smoothstep(0.76, 1.0, vT)) * smoothstep(0.0, 0.014, vT) * throat * exp(-vTau) / (1.0 + vT * vT * 0.6);
         float ground = smoothstep(uFloorY - 0.15, uFloorY + 1.4, vW.y);
-        float a = vI * profile * fall * ground * hazePhase(c) * axialFade(c) * mix(0.45, 1.0, fogK(vD)) * smoothstep(0.4, 2.8, vD);
+        // 薄霧高度：舞台到桁架一帶較濃，越往屋頂越淡
+        float air = mix(1.06, 0.72, smoothstep(10.0, 42.0, vW.y - uFloorY));
+        float a = vI * profile * fall * ground * air * hazePhase(c) * axialFade(c) * mix(0.45, 1.0, fogK(vD)) * smoothstep(0.4, 2.8, vD);
         if (a < 0.004) discard;
         if (uTier > 0.5) {
           float dir = vGobo.z < 0.0 ? -1.0 : 1.0;
@@ -126,8 +131,10 @@ export function createBeams(parent, U, counts, { scale = 1, tier = 2, reduce = f
           a *= 0.58 + 0.92 * haze;
         }
         // HDR 模式下讓核心可突破 1.0 觸發 Bloom，同時維持外暈通透不糊白
-        float gain = mix(min(a, 0.68), min(a * 0.64, 1.48), uHdr);
-        vec3 col = beamColor(vCol, ndv, uHdr);
+        // 只有外暈的地方增益再低一點（很多束重疊的就是外暈），核心和燈口喉部維持原本的力道
+        float hotK = clamp(core + exp(-vT * 14.0), 0.0, 1.0);
+        float gain = mix(min(a * mix(0.84, 1.0, hotK), 0.66), min(a * mix(0.5, 0.66, hotK), 1.46), uHdr);
+        vec3 col = beamColor(vCol, pow(ndv, 1.35), uHdr);
         gl_FragColor = vec4(col * gain, gain);
         #include <colorspace_fragment>
       }`
@@ -141,7 +148,7 @@ export function createBeams(parent, U, counts, { scale = 1, tier = 2, reduce = f
   // ── 2. 實體搖頭燈具外殼（低面數霧黑燈頭，跟隨每支光束即時轉向）──
   const headGeo = new CylinderGeometry(0.18, 0.24, 0.52, 8);
   headGeo.translate(0, 0.24, 0);                                      // 鏡頭朝 -Y，與光束方向對齊
-  const headMat = new MeshStandardMaterial({ color: "#151923", metalness: 0.72, roughness: 0.36 });
+  const headMat = new MeshStandardMaterial({ color: "#151923", metalness: 0.78, roughness: 0.32 });
   const headMesh = new InstancedMesh(headGeo, headMat, Math.max(1, NL));
   headMesh.count = NL;
   headMesh.frustumCulled = false;

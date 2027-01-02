@@ -217,6 +217,7 @@
       if (!b) return;
       save();
       const state = paint();
+      if (state.all && b.checked && window.ADO_MICRO && window.ADO_MICRO.burst) window.ADO_MICRO.burst(box);
       if (typeof opts.onChange === "function") opts.onChange(b, state);
     });
 
